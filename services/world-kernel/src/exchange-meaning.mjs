@@ -5,7 +5,11 @@
 // port, and kept a week as a derived index of public words: never memory,
 // never shown to the Thread. Without the port, shared words are the measure.
 import { repetitionOf, recentExchanges, sameGround } from "./engagement.mjs";
-import { encodeMeaning, meaningSameness, nearestMeaning, unit } from "./meaning-vectors.mjs";
+import { closeness, encodeMeaning, meaningSameness, nearestMeaning, unit } from "./meaning-vectors.mjs";
+
+// A talk is on a ground when it comes as close to it as exchanges on the
+// same ground come to one another (repeated-ground.mjs).
+const ON_GROUND=0.65;
 
 export function createExchangeMeaning({embedder=null,experienceStore,log=null}={}){
   const measured=embedder!==null&&typeof embedder?.embed==="function"
@@ -41,8 +45,23 @@ export function createExchangeMeaning({embedder=null,experienceStore,log=null}={
     }
   }
 
+  // The meaning of other public words, such as what a book is (C3): kept in
+  // the same week-long index by ref, measured again once it has lapsed.
+  async function measure(items){
+    if(!measured||items.length===0)return new Map();
+    const known=experienceStore.exchangeMeanings(items.map(item=>item.ref));
+    const missing=items.filter(item=>!known.has(item.ref));
+    if(missing.length===0)return new Map([...known].map(([ref,item])=>[ref,item.vector]));
+    const {vectors,modelId}=await embedder.embed(missing.map(item=>item.text));
+    experienceStore.recordExchangeMeanings(missing.map((item,index)=>({
+      ref:item.ref,at:item.at,model:modelId,vector:encodeMeaning(vectors[index])})));
+    return new Map([...[...known].map(([ref,item])=>[ref,item.vector]),
+      ...missing.map((item,index)=>[item.ref,unit(vectors[index])])]);
+  }
+
   return Object.freeze({
     measured,
+    measure,
     // Whether an exchange goes over ground this Thread covered lately.
     async sameGround({threadId,text,at,excludeRefs=[]}){
       if(!text)return null;
@@ -58,7 +77,9 @@ export function createExchangeMeaning({embedder=null,experienceStore,log=null}={
     },
     // A conversation under way: against this Thread's earlier exchanges, and
     // whether its last turns go back over its own first ones; the stronger.
-    async conversationGround({threadId,utterances,at,earlier:exchanges=null}){
+    // When the talk is on the ground this Thread keeps coming back to, the
+    // fact names it, in the Thread's own words (C3).
+    async conversationGround({threadId,utterances,at,earlier:exchanges=null,ground=null}){
       const text=utterances.join(" ");
       if(!text)return null;
       const recent=(exchanges??recentExchanges({experienceStore,threadId,at}))
@@ -75,7 +96,9 @@ export function createExchangeMeaning({embedder=null,experienceStore,log=null}={
         const {current,earlier}=await meaningsOf(tail===null?[text]:[text,tail,head],recent);
         const against=meaningSameness(current[0],earlier);
         const circling=tail===null?0:meaningSameness(current[1],[current[2]]);
-        return {ground:sameGround(Math.max(against,circling),{measure:"meaning"}),
+        const onIt=ground!==null&&closeness(current[0],ground.vector)>=ON_GROUND;
+        const fact=sameGround(Math.max(against,circling),{measure:"meaning"});
+        return {ground:onIt?[fact,`This talk keeps coming back to ${ground.name}.`].filter(Boolean).join(" "):fact,
           cosine:Math.max(nearestMeaning(current[0],earlier)??0,tail===null?0:nearestMeaning(current[1],[current[2]])),
           kind:"conversation"};
       },words);

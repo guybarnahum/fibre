@@ -430,6 +430,39 @@ export function learningFelt(regulationFrame){
   });
 }
 
+// Having had enough, attached to the things in front of it (Body-drives plan
+// C3). A vague line did not move Sol; the same feeling on each book did
+// (npm run model:felt-probe, named arm). World says which books on offer are
+// nearer the ground the Thread keeps coming back to than the rest (nearer);
+// whether that is felt is the weariness drive's.
+const wearyOf=(regulationFrame)=>regulationFrame?.repeatedGround?(regulationFrame.drives??[]).find(item=>item.family==="exploration"
+  &&item.targetRef==="self:weariness"&&item.felt!==false&&item.pressure>0)??null:null;
+// Whether that named fullness is felt now.
+export const fullOfItsGround=(regulationFrame)=>wearyOf(regulationFrame)!==null;
+export function feltOnBooks(regulationFrame,{nearer=new Set(),other=new Set()}={}){
+  if(wearyOf(regulationFrame)===null)return new Map();
+  const ground=regulationFrame.repeatedGround,hungry=learningFelt(regulationFrame).hungry!==null;
+  return new Map([...[...nearer].map(ref=>[ref,`More of ${ground}, which you have had your fill of for now.`]),
+    ...[...other].map(ref=>[ref,`Something other than ${ground}${hungry?", and you are hungry for something new":""}.`])]);
+}
+// And on the places it could go today (C3): where it has been again and
+// again lately, and where it has not been, from where World enacted it.
+export function feltOnPlaces(regulationFrame,{places=[],visits=new Map()}={}){
+  const weary=(regulationFrame?.drives??[]).find(item=>item.family==="exploration"&&item.targetRef==="self:weariness"
+    &&item.felt!==false&&item.pressure>0)??null;
+  if(weary===null)return new Map();
+  return new Map(places.flatMap(ref=>{
+    const times=visits.get(ref)??0;
+    return times>=3?[[ref,"You have been here again and again lately."]]
+      :times===0?[[ref,"Somewhere you have not been lately."]]:[];
+  }));
+}
+// The same, toward the book in its hands.
+export function feltInReading(regulationFrame){
+  return wearyOf(regulationFrame)===null?null
+    :`You have had your fill of ${regulationFrame.repeatedGround} for now; whatever else these pages hold is welcome.`;
+}
+
 export function feltSocialBody(regulationFrame){
   if(regulationFrame===null)return [];
   const felt=(family)=>regulationFrame.drives.find(item=>item.family===family&&item.felt!==false&&item.pressure>0)??null;
@@ -457,7 +490,9 @@ export function feltSocialBody(regulationFrame){
   }
   const weary=regulationFrame.drives.find(item=>item.family==="exploration"&&item.targetRef==="self:weariness"
     &&item.felt!==false&&item.pressure>0)??null;
-  if(weary!==null)lines.push(WEARY[weary.inheritedDirection]??WEARY_ANY);
+  // Of what, when it has named what it keeps coming back to (C1).
+  const of=(line)=>regulationFrame.repeatedGround?line.replace("enough of this",`enough of ${regulationFrame.repeatedGround}`):line;
+  if(weary!==null)lines.push(of(WEARY[weary.inheritedDirection]??WEARY_ANY));
   const learned=learningFelt(regulationFrame);
   if(learned.share!==null)lines.push(learned.share,...(learned.onMind===null?[]:[learned.onMind]));
   if(learned.lift!==null)lines.push(learned.lift);

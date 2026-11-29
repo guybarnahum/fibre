@@ -6,7 +6,37 @@ import {createEncounterVisualization} from "./lived-encounter-visualization.mjs"
 import {assertIsoTimestamp} from "./persistence-common.mjs";
 import {observablePerson} from "./world-observable-person.mjs";
 import {bodyTowardPeople,livedRegulationForLivedHistory} from "./lived-now-regulation.mjs";
-import {feltSocialBody,feltTowardPeople} from "./interoceptive-cognition.mjs";
+import {feltInReading,feltOnBooks,feltSocialBody,feltTowardPeople,fullOfItsGround} from "./interoceptive-cognition.mjs";
+import {createExchangeMeaning} from "./exchange-meaning.mjs";
+import {namedGround} from "./repeated-ground.mjs";
+import {closeness} from "./meaning-vectors.mjs";
+
+// Which books on offer are more of the ground this Thread keeps coming back
+// to, and which are something other, by meaning: a book near that ground (at
+// least MORE_OF) is more of it, one far from it (under OTHER_THAN) is other,
+// and one between is left as it is. Absolute, so a table of books all far
+// from that ground is never split into "more" and "other" (review, Nov 26).
+// First guesses: each glance logs how close its books came, never their
+// titles, so staging can set them. Only when that fullness is felt; nothing
+// without meaning.
+const MORE_OF=0.55,OTHER_THAN=0.45;
+export async function booksFelt({frame,items,threadId,at,experienceStore,meaning,log=null}){
+  const books=items.filter(item=>item.kind==="book");
+  const ground=namedGround({experienceStore,threadId,at});
+  if(books.length===0||ground===null||!fullOfItsGround(frame))return new Map();
+  try{
+    const vectors=await meaning.measure(books.map(item=>({ref:`book:${item.ref}`,at,
+      text:`${item.title} by ${item.by}: ${(item.about??[]).join("; ")}`})));
+    const near=books.filter(item=>vectors.has(`book:${item.ref}`))
+      .map(item=>({ref:item.ref,close:closeness(vectors.get(`book:${item.ref}`),ground.vector)}));
+    log?.(JSON.stringify({event:"books-felt",threadId,closeness:near.map(item=>Math.round(item.close*1000)/1000)}));
+    return feltOnBooks(frame,{nearer:new Set(near.filter(item=>item.close>=MORE_OF).map(item=>item.ref)),
+      other:new Set(near.filter(item=>item.close<OTHER_THAN).map(item=>item.ref))});
+  }catch(error){
+    log?.(JSON.stringify({event:"books-felt-unmeasured",threadId,message:String(error?.message??error).slice(0,160)}));
+    return new Map();
+  }
+}
 
 const FRESH_ATTENTION_MS=60*60_000;
 
@@ -17,8 +47,11 @@ const FRESH_ATTENTION_MS=60*60_000;
 export function createWorldArrivalPerception({
   experienceStore,livedNowStore,worldReader,semanticStateStore,memoryStore,
   modelAdapter,onExperienceQueued=null,now=()=>new Date().toISOString(),
-  embodimentStore=null,catalogue=null,
+  embodimentStore=null,catalogue=null,embedder=null,log=null,
 }={}){
+  // What each book on offer is about, by meaning, to say which are more of
+  // the ground the Thread keeps coming back to (C3).
+  const meaning=createExchangeMeaning({embedder,experienceStore});
   return Object.freeze({
     async runOnce(){
       const at=now();
@@ -182,9 +215,13 @@ export function createWorldArrivalPerception({
             }).filter(m=>Date.parse(m.asOf)<=Date.parse(obligation.dueAt));
             // The Body at the moment of choosing: weariness of the same and
             // what it would welcome instead, company wanted (W1). Felt, not an order.
-            const body=feltSocialBody(livedRegulationForLivedHistory({thread:arrivingThread,livedNowStore,
-              currentSituation:arrival,experienceStore,asOf:obligation.dueAt}));
-            const appraisal=await appraiseGlance({thread:arrivingThread,situation:arrival,venueName,items,
+            const frame=livedRegulationForLivedHistory({thread:arrivingThread,livedNowStore,
+              currentSituation:arrival,experienceStore,asOf:obligation.dueAt});
+            const body=feltSocialBody(frame);
+            const onBooks=await booksFelt({frame,items,threadId:arrival.threadId,at:obligation.dueAt,
+              experienceStore,meaning,log});
+            const shown=items.map(item=>onBooks.has(item.ref)?{...item,felt:onBooks.get(item.ref)}:item);
+            const appraisal=await appraiseGlance({thread:arrivingThread,situation:arrival,venueName,items:shown,
               semanticStates,memories,body,modelAdapter});
             await admitGlance({thread:arrivingThread,situation:arrival,arrivalStory:encounter,items,appraisal,
               describeSelf:describe(arrival),experienceStore,onExperienceQueued});
@@ -198,7 +235,8 @@ export function createWorldArrivalPerception({
             // moment; the arrival itself still completes.
             if(taken?.kind==="book")await readHolding({thread:arrivingThread,situation:arrival,holdingRef:taken.ref,
               describeSelf:describe(arrival),catalogue,experienceStore,semanticStates,memories,modelAdapter,
-              onExperienceQueued}).catch(error=>console.warn(JSON.stringify({event:"book-reading-failed",
+              // The fullness goes with a book only when it was felt as more of it.
+              onExperienceQueued,body,felt:onBooks.get(taken.ref)?.startsWith("More of")?feltInReading(frame):null}).catch(error=>console.warn(JSON.stringify({event:"book-reading-failed",
                 holdingRef:taken.ref,message:String(error?.message??error).slice(0,160)})));
             glanced=true;
             if(appraisal.focus!==null)noticed++;

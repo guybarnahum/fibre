@@ -281,7 +281,7 @@ export async function keepLibraryBooks({catalogue,experienceStore,at,limit=6,pau
 // in the book is kept, with whether it means to go on. If the pages cannot be
 // fetched, nothing is read and nothing is invented.
 export async function readHolding({thread,situation,holdingRef,describeSelf,catalogue,experienceStore,
-  semanticStates=[],memories=[],modelAdapter,onExperienceQueued=null}){
+  semanticStates=[],memories=[],modelAdapter,onExperienceQueued=null,body=[],felt=null}){
   const holding=experienceStore.getVenueHolding(holdingRef);
   if(holding===null||typeof catalogue?.readPassage!=="function")return null;
   const workRef=workRefOf(holding.work);
@@ -309,7 +309,9 @@ export async function readHolding({thread,situation,holdingRef,describeSelf,cata
       target:state.target??null,state:state.state})),
     autobiographicalMemories:[...memories].slice(0,6).map(memory=>({memoryId:memory.memoryId,...memoryInMind(memory)})),
     currentSituation:situationInMind(situation),
-    book:{title:book.title,by:book.by,about:book.about},
+    // How its own Body feels as it reads, and the book in its hands (C3).
+    ...(body.length===0?{}:{body:[...body]}),
+    book:{title:book.title,by:book.by,about:book.about,...(felt===null?{}:{felt})},
     reading:{where:fromByte===null?"the first pages":"where you left off",passage:passage.text},
   };
   const invocation=await modelAdapter.invoke({

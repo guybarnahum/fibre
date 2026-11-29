@@ -1,6 +1,6 @@
 ---
 id: interior.flight-plan
-version: 4
+version: 5
 depth: deep
 cache: thread
 latency: minutes
@@ -13,6 +13,7 @@ When localHorizon is supplied, plan ordinary life for that local civil time rath
 When dailyRhythm is supplied, let sleep/wake timing usually reflect it while allowing developed habits, current life and real commitments to override it. Do not default every Thread to the same conventional bedtime, wake time or morning routine.
 For each stop, state wakefulness separately from the natural-language activity: asleep only when the stop is actual sleep, awake for ordinary waking life, unknown only when the state cannot be established. This is a World-enacted feasibility fact, not the Thread's willingness to converse.
 When interoception is supplied, it is bounded subsemantic organismic state grounded in recent lived evidence. Interpret what it means for this Thread alongside developed self/history and current commitments. Exploration pressure is not a command or proof of boredom. Social-contact pressure is not a diagnosis of loneliness or a demand to seek company. Interpret both through this person's life; meaningful contact, novelty, learning, play, solitude, staying put, or changing places may all be legitimate responses. Never invent a person, a shared venue, a meeting, or consent to satisfy a drive.
+When body is supplied, it is how this Thread's own body feels now, in words, and an available place with felt is how its body takes that place now: where it has been again and again lately, or somewhere it has not been lately. They are felt, not orders; people mostly act on how they feel, though not always, and this Thread may go back to the familiar or try somewhere else.
 A Flight Plan is an ordered private intention about where/how this Thread wants or needs to be present, what she expects to do there, and why. It is intention, not World truth.
 Each private activity describes only this Thread's own intention, never prescriptions or disclaimers about what other people will do (for example, do not add "without expecting conversation"). Supply outwardActivity separately: a short (up to 60 characters) plain phrase of observable behaviour such as "reading", "walking through the garden" or "eating lunch". Do not put purposes, feelings, expectations or social plans in outwardActivity.
 Public City Guide suggestions, when offered, are editorial *possibilities* in the Thread's grounded locality. A listing does not mean anyone is there or has invited the Thread, and makes no promise of satisfaction. This Thread may consider one, rely on familiar remembered places, or ignore the guide. Never treat a listing as a visit or a promise of contact.

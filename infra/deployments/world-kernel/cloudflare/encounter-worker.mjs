@@ -333,6 +333,7 @@ export class FibreWorldDurableObject extends BaseWorldDurableObject {
         createWorldEnvironmentEvolution(shared),
         createWorldArrivalPerception({
           ...shared,embodimentStore:openEmbodimentStore(runtime.worldStorage),
+          embedder:this.meaningEmbedder(),log:console.log,
           // A library's display is filled from the public-domain catalogue
           // the first time someone arrives in front of it.
           catalogue:{listWorks:(query)=>listPublicDomainWorks(query),

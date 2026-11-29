@@ -13,6 +13,9 @@ import {formLivelihood} from "./thread-livelihood.mjs";
 import {REGARD_SCHEMA,admitRegard,normalizeRegard} from "./perceived-regard.mjs";
 import {ENGAGEMENT_READINGS,RECORDED_READINGS} from "./engagement.mjs";
 import {createExchangeMeaning} from "./exchange-meaning.mjs";
+import {createRepeatedGroundNaming} from "./repeated-ground.mjs";
+import {livedRegulationForLivedHistory} from "./lived-now-regulation.mjs";
+import {feltSocialBody} from "./interoceptive-cognition.mjs";
 import {
   AUTOBIOGRAPHICAL_MEMORY_FORMAT_V2,
   AUTOBIOGRAPHICAL_MEMORY_POLICY,
@@ -207,6 +210,7 @@ async function formDecision({
   interests,
   moments,
   sameGround=null,
+  body=[],
   modelAdapter,
 }){
   const storyById=new Map(encounterStories.map((story)=>[story.encounterId,story]));
@@ -237,6 +241,8 @@ async function formDecision({
     // A fact for this Thread's own reading: whether these experiences went
     // over ground it has covered lately.
     ...(sameGround===null?{}:{sameGround}),
+    // How its own Body feels as it looks back (Body-drives plan C3).
+    ...(body.length===0?{}:{body:[...body]}),
     consolidation:{
       consolidationId:consolidation.consolidationId,
       startedAt:consolidation.startedAt,
@@ -501,6 +507,8 @@ export function createExperienceConsolidationProcess({
     throw new TypeError("experience consolidation clocks must be functions");
 
   const meaning=createExchangeMeaning({embedder,experienceStore,log});
+  // What it keeps coming back to, named again when that has moved (C1).
+  const groundNaming=createRepeatedGroundNaming({experienceStore,modelAdapter,log});
 
   function claimGroups(limit,atMs){
     const claimed=[];
@@ -581,10 +589,18 @@ export function createExperienceConsolidationProcess({
           experienceStore,modelAdapter,asOf:consolidation.startedAt,
         });
       }
+      // Its Body now, in its own words: a reflection that feels it bounds
+      // what is held (the shared-lens dry run: without it, interests pile up).
+      let body=[];
+      try{
+        body=feltSocialBody(livedRegulationForLivedHistory({thread,livedNowStore,currentSituation:situation,
+          experienceStore,asOf:consolidation.startedAt}));
+      }catch{body=[];}
       const decision=await formDecision({
         consolidation,
         thread,
         situation,
+        body,
         experiences,
         encounterStories,
         semanticStates,
@@ -698,6 +714,8 @@ export function createExperienceConsolidationProcess({
         regardRefs:regard.admitted,
       },
     });
+
+    await groundNaming.refresh({threadId:consolidation.threadId,at:consolidation.startedAt});
 
     let afterthoughtDelivery=Object.freeze({attempted:false,ok:true,result:null});
     if(decision.afterthoughts.length>0&&onAfterthoughts!==null){

@@ -1,6 +1,6 @@
 ---
 id: interior.flight-plan.retrospective
-version: 1
+version: 2
 depth: deep
 cache: thread
 latency: minutes

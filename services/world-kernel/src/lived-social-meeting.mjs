@@ -29,6 +29,7 @@ import { admitMeetingProposal } from "./appointments.mjs";
 import { bookInHand } from "./scene-glance.mjs";
 import { recentExchanges } from "./engagement.mjs";
 import { createExchangeMeaning } from "./exchange-meaning.mjs";
+import { namedGround } from "./repeated-ground.mjs";
 
 const MEMORY_LIMIT = 6;
 // How many of the people present one social consideration can hold at once.
@@ -611,11 +612,11 @@ export function createSocialMeetingService({
     // The social Body in this talk: where the battery stood when it began,
     // how known the other is, and each turn spoken or heard since.
     const feltBodyFor=(self,other,heard)=>{
-      const {start,regard,self:standing,weariness,learning,mood}=socialBodyBeforeTalk({thread:self.thread,
+      const {start,regard,self:standing,weariness,learning,mood,ground}=socialBodyBeforeTalk({thread:self.thread,
         otherThreadId:other.thread.threadId,experienceStore,asOf:at});
       const person={threadId:other.thread.threadId,evidenceRef:other.situation.situationId};
       return (story)=>feltSocialBody(socialBodyInConversation({thread:self.thread,start,regard,asOf:at,
-        other:person,turns:story.beats.filter(beat=>beat.kind==="utterance").length,self:standing,weariness,learning,mood,
+        other:person,turns:story.beats.filter(beat=>beat.kind==="utterance").length,self:standing,weariness,learning,mood,ground,
         heardNow:heard,
         // Cut off by the other in this very talk.
         talkedOverNow:story.beats.filter(beat=>beat.actorThreadId===self.thread.threadId
@@ -652,6 +653,7 @@ export function createSocialMeetingService({
       return (story)=>{
         earlier??=recentExchanges({experienceStore,threadId:self.thread.threadId,at});
         return meaning.conversationGround({threadId:self.thread.threadId,at,earlier,
+          ground:namedGround({experienceStore,threadId:self.thread.threadId,at}),
           utterances:story.beats.filter(beat=>beat.kind==="utterance").map(beat=>beat.text)});
       };
     };

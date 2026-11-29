@@ -9,9 +9,10 @@ import { formPersonalLivedPlan } from "./lived-plan-cognition.mjs";
 import { appointmentsForPlanning } from "./appointments.mjs";
 import { WORLD_LIFE_CONTINUITY_POLICY } from "./world-life-continuity-policy.mjs";
 import {
-  livedInteroceptionForLivedHistory,
+  livedRegulationForLivedHistory,
   runLivedNowRegulationPulse,
 } from "./lived-now-regulation.mjs";
+import { feltOnPlaces, feltSocialBody, projectInteroception } from "./interoceptive-cognition.mjs";
 import {
   livedSituationId,
   plannedPositionAt,
@@ -419,12 +420,26 @@ function planningInteroception({
   if(!Number.isFinite(age)||age<0||age>FORWARD_PLAN_MS)return null;
   const thread = worldStore.getThread(threadId, { required:false });
   if (thread === null) return null;
-  return livedInteroceptionForLivedHistory({
+  return livedRegulationForLivedHistory({
     thread,
     livedNowStore,
     currentSituation:current,
     experienceStore,
   });
+}
+
+// The Body as the day is planned (Body-drives plan C3): its signals, its
+// own words, and how each place it could go is felt, from where World has
+// enacted it lately.
+function planningBody({frame,livedNowStore,threadId,placeRefs}){
+  if(frame===null)return {interoception:null,body:[],placesFelt:new Map()};
+  const visits=new Map();
+  for(const situation of livedNowStore.listRecentSituations?.(threadId,{limit:16})??[]){
+    const ref=situation.location?.kind==="place"?situation.location.placeRef:null;
+    if(ref!==null)visits.set(ref,(visits.get(ref)??0)+1);
+  }
+  return {interoception:projectInteroception(frame),body:feltSocialBody(frame),
+    placesFelt:feltOnPlaces(frame,{places:placeRefs,visits})};
 }
 
 async function formPlan({
@@ -487,13 +502,13 @@ async function formPlan({
   // Only reconstruct shared World context when that time-zone fallback is needed.
   const worldTimeZone=livedNowStore.currentLocationTimeZone?.(threadId)
     ??livedNowStore.getWorldContext(threadId,{required:false})?.timeZone??null;
-  const interoception = planningInteroception({
+  const {interoception,body,placesFelt} = planningBody({frame:planningInteroception({
     livedNowStore,
     worldStore,
     experienceStore,
     threadId,
     startAt,
-  });
+  }),livedNowStore,threadId,placeRefs});
   const sourceEventRef=latestEventRefAt(worldStore,threadId,startAt);
   // The last execution failure is World evidence, not Thread memory.
   // Reuse it only while the failed frontier still belongs to the current scene.
@@ -525,6 +540,8 @@ async function formPlan({
         :null,
       worldTimeZone,
       ...(interoception===null?{}:{interoception}),
+      ...(body.length===0?{}:{body}),
+      ...(placesFelt.size===0?{}:{placesFelt}),
       ...(materializedAt===null?{}:{materializedAt}),
       ...(planningRejection===null?{}:{planningRejection}),
       ...(lastRecoveryFailure===null?{}:{lastRecoveryFailure}),

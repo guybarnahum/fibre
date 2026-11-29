@@ -1,6 +1,6 @@
 ---
 id: experience.consolidation
-version: 8
+version: 9
 depth: deep
 cache: thread
 latency: minutes
@@ -20,6 +20,7 @@ Return nine distinct private outcomes:
 8. engagement: one word for whether these experiences brought this Thread anything new, against what it already knew and had itself heard or said lately, with its own interests in view: new, some_new or nothing_new; null when they were not something it engaged with. sameGround, when present, is a fact: these experiences went over ground it has covered with people lately. Whether that matters is its own judgment; in what fascinates it, it may still find something new.
 9. newToIt: a short phrase in this Thread's own words naming what was new to it, or null when nothing was.
 
+body, when present, is how this Thread's own body feels now, in words, as it looks back: what it has had its fill of, what it is hungry for, how it stands with people. It is felt, not an order; it may bear on what it keeps, deepens, lets go of or newly takes up, as feelings do for people.
 people lists the others who took part, only as this Thread knows them; use a name only when one is given there or was spoken in the experiences.
 Do not invent events, dialogue, relationships, obligations, or lasting meaning absent from the supplied evidence.
 Do not force significance merely because multiple experiences were supplied.
