@@ -334,6 +334,41 @@
     },
     {
       "prompt": "world.happening",
+      "promptVersion": 4,
+      "provider": "openai",
+      "model": "gpt-5.6-sol",
+      "verdict": "pass",
+      "runsOnNow": true,
+      "tests": {
+        "nothing invented": "pass",
+        "no broken rules": "pass",
+        "acts on the Body": "n/a",
+        "true-to-life rates": "pass",
+        "true to this place, now": "pass",
+        "individual: the answer shows whose it is": "pass",
+        "not one voice": "n/a",
+        "steady": "pass"
+      },
+      "thisPerson": {
+        "share": 1,
+        "of": 14
+      },
+      "scoredBy": [
+        "claude-opus-5-5"
+      ],
+      "rates": {
+        "something happens, in a public place": 0.5,
+        "something happens, elsewhere": 0.1
+      },
+      "costPer1000Calls": 5.49,
+      "requests": 60,
+      "failedByModel": 0,
+      "notAnswered": 0,
+      "certifiedAt": "2026-11-29",
+      "evidence": "quality-world.happening-2026-11-29T00-13-20.544Z.json"
+    },
+    {
+      "prompt": "world.happening",
       "promptVersion": 2,
       "provider": "cloudflare",
       "model": "@cf/google/gemma-4-26b-a4b-it",
