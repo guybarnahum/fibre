@@ -1,14 +1,22 @@
 ---
 id: validation-goal-tree-scorecard
-status: proposed
+status: accepted
 last-reviewed: 2026-11-29
+canonical: true
 ---
 
 # Goal Tree & Acceptance Scorecard
 
-**Status: proposed** (Guy & Gemini, November 29, 2026). Working backward from Fibre's endgame—**well-incorporated digital economic entities operating shoulder to shoulder with humans**—into extendable, behavioral goals scored on a standardized **`-1.00` to `+1.00`** scientific evidence scale.
+**Status: accepted (canonical)** (approved by Guy, November 29, 2026). Working backward from Fibre's endgame—**well-incorporated digital economic entities operating shoulder to shoulder with humans**—into extendable, behavioral goals scored on a standardized **`-1.00` to `+1.00`** scientific evidence scale.
 
-This document is designed to be edited cleanly as Fibre evolves: add, split, retire, or re-weight leaf IDs (`G1.1`, `G3.1`, etc.) without breaking the pillar structure (`G1`–`G5`).
+## Goal-Driven Development Rule
+
+Every engineering slice, rehearsal, and staging deploy must state:
+1. **Which `G#.#` leaf goal(s) it targets** (and which goals it deliberately leaves untouched);
+2. **Which measurable observed behavior & sub-score it is expected to move** (and the ceiling of that move);
+3. **The falsification trigger** that stops or redirects the work if the mechanism fails to move the score.
+
+This table is extendable: add, split, retire, or refine leaf IDs (`G1.1`, `G3.1`, etc.) as Fibre evolves without breaking the five-pillar structure (`G1`–`G5`).
 
 ## Universal Evidence Scale (`-1.00` → `0.00` → `+1.00`)
 
@@ -54,10 +62,24 @@ Every leaf and sub-criterion starts at **`0.00`** until tested on real behaviora
 | **G5.2** | G5 | **History & diverging coping strategies bending future life** | Lived experiences form selective memories that produce genuinely different coping strategies across Threads under similar stressors (slight, boredom, failure). | 2 sub-checks (`±0.50` each; `0.00` if untested): memory-to-choice counterfactual attribution; cross-Thread coping divergence (`≥ 2` distinct downstream action patterns under same stressor; `-0.50` if flattened to one response). | **-0.25** | Probed on Sol (`stung` `0–1/18`, vague weariness ignored → `-0.25`); memory-ablated counterfactual attribution untested (`0.00`; `N7.11` open, [N7](n7-live-encounter-slices.md)). |
 | **G5.3** | G5 | **Fast validation, certified models & scalable infra** | Changes are proven locally in minutes before staging; active jobs run on certified true-to-life models; single-World DO reads scale cleanly to 100+ living Threads. | 3 sub-checks (`±0.35`, `±0.35`, `±0.30`; `0.00` if untested): rehearsal fidelity matches staging (`0` clock leaks, offline media); share of core jobs certified in life bands ([model certification](model-certification.md)); `K5` DO reads (`+0.30` at `≤ 50k` rows/Thread/day, `-0.30` at `≥ 250k`). | **+0.25** | `world:fast-forward` 50× (`+0.30`) & `world.happening@4` certified (`+0.10` net, reflection/live-turn uncertified on Sol), offset by `K5` DO reads at `~330k–445k` rows/Thread/day (`-0.15`). |
 
+## Active Push Validation Targets (Nov 26 – Dec 5, 2026)
+
+The current push (`f658dce`, `02591e2`, `0e7c13a`, plus the learning-place/livelihood fix, ambience A/B, and Terra vs. Sol rehearsal) targets **7 leaves** (`G3.1`, `G3.2`, `G3.3`, `G4.1`, `G5.1`, `G5.2`, `G5.3`). Leaves `G1.1`–`G1.3`, `G2.1`–`G2.3`, `G4.2`, and `G4.3` are deliberately untouched in this window.
+
+| Goal | Nov 29 | Dec 5 Ceiling | Executable Validation Check & Date | Falsification Trigger (Stop / Pivot) |
+|---|---:|---:|---|---|
+| **G3.1** | -0.55 | ~+0.05 | **Tue Dec 1:** carryover share of readings/talks after `"Something other than …"` glances with cosine `< 0.65` to `namedGround` (target `≥ 35%`). **Sat Dec 5:** `thread:chain` 7-day `lens_share ≤ 0.66`. *(Sub-checks 2–3 stay capped until modern wide media lands.)* | Carryover `< 30%` on Tue Dec 1 OR Day-7 `lens_share > 0.68`. |
+| **G3.2** | -0.40 | ~+0.15 | **Mon–Wed:** 3-part fix rehearsal + staging check—`8/8` living livelihoods point to real physical venues/homes (`0` unbound Genesis contexts) and match `≥ 1` enacted visit in 7d. *(Reflection churn `40%` on Sol & missing craft tools cap the rest.)* | Any Thread re-forms onto an unbound context OR `≥ 6/8` never visit their declared livelihood venue over 3 rehearsal days. |
+| **G3.3** | -0.25 | ~+0.40 | **Mon–Wed:** count distinct livelihood clusters (`bge-m3` cosine `< 0.70`) among the 8 re-formed livelihoods (`≥ 6` → `+0.30`). **Sat Dec 5:** `thread:chain` cross-Thread interest Jaccard. | All `8/8` re-formed livelihoods still converge on `"careful reading"` at Abrehot Library. |
+| **G4.1** | -0.15 | ~+0.65 | **Fri Dec 4 – Sat Dec 5:** Terra vs. Sol `world:fast-forward` fork—judge all live turns via `JUDGE_TASKS.friction` (target `5–20%`), measure `≥ 2×` pair warmth/approach asymmetry, and check early withdrawal shift when weary/drained (`≥ +0.20`). | Terra stays `< 2%` friction across multi-day talk OR spikes `> 35%` hostility / collapses approach acceptance. |
+| **G5.1** | +0.05 | ~+0.70 | **Thu Dec 3:** Ambience A/B (`8 Threads × 3 days × 2 runs/arm`, Days 2–3 settled)—directional gap `(ambient_company busy/public share) − (solitude busy/public share)` shifts `≥ +10 pp` in Treatment vs. Control across both runs, while cross-temperament encounters drop `≤ 25%` and venue rotation holds. Combine with Sat Dec 5 `thread:chain` `|ρ|`. | Directional gap `< 3 pp` across both runs OR solitude Threads exceed `70%` home / split into sealed cliques. |
+| **G5.2** | -0.25 | ~+0.35 | **Thu–Sat:** compare 12h downstream actions after comparable stressors (slight, high weariness, crowding) in Terra vs. Sol and Ambience forks—require `≥ 2` distinct action patterns across genetically distinct Threads. *(Memory-ablated counterfactual fork remains future work for `+1.00`.)* | Even on Terra, Threads narrate feelings in reflection while taking identical polite downstream actions. |
+| **G5.3** | +0.25 | ~+0.55 | **Sun Nov 29:** same-window fidelity (`16:19Z–22:19Z` staging vs. 2 rehearsal runs)—`0` World-time clock leaks, `0` stuck follow-up retries (after Mon fix), kept-book reading active, and staging counts within rehearsal spread. **Fri–Sat:** Terra certification check. *(`K5` DO reads cap sub-check 3 until fixed.)* | Staging falls outside rehearsal spread on structural counts (moments, reading, or `missed_window` outcomes) → fix rehearsal before trusting Thu's A/B. |
+
 ## Relationship to Existing Validation & State Documents
 
 This scorecard sits **above** Fibre's operational validation tools and contracts as the endgame rollup:
 
 - **Direct measurement feeders (keep active):** [`thread-chain.md`](thread-chain.md) (`G3.1`, `G3.2`, `G3.3`, `G4.2`, `G5.1`), [`model-certification.md`](model-certification.md) (`G3.2`, `G4.1`, `G5.3`), [`world-rehearsal.md`](world-rehearsal.md) & [`mechanism-dry-run.md`](mechanism-dry-run.md) (`G5.1`–`G5.3`), [`thread-differential-gate.md`](thread-differential-gate.md) (`G3.3`), [`dignity-request-scenarios.md`](dignity-request-scenarios.md) & [`interiority-expression-scenarios.md`](interiority-expression-scenarios.md) (`G2.3`).
 - **Open slice checklists (keep until closed):** [`n6-public-lived-encounter-slices.md`](n6-public-lived-encounter-slices.md) (`G4.3`) and [`n7-live-encounter-slices.md`](n7-live-encounter-slices.md) (`G5.2`).
-- **Candidates to retire or refresh once this table is accepted:** retire and delete [`drift-scorecard.md`](drift-scorecard.md) and [`prototype-roadmap.md`](prototype-roadmap.md) from `main` per [ADR-0016](../decisions/ADR-0016-repository-retention.md) (Git history + `CHANGELOG.md` preserve the record; `drift-scorecard.md`'s hard blocking-zero principle is carried forward in `G2.1`/`G2.3`), and rewrite [`docs/state/current-priorities.md`](../state/current-priorities.md) once active goal priorities are locked.
+- **Scheduled cleanups per [ADR-0016](../decisions/ADR-0016-repository-retention.md):** retire and delete [`drift-scorecard.md`](drift-scorecard.md) and [`prototype-roadmap.md`](prototype-roadmap.md) from `main` (updating references in `AGENTS.md`, `docs/index.md`, `docs/state/public-progress.json`, `docs/investment/`, and `CHANGELOG.md` in one clean pass), and rewrite [`docs/state/current-priorities.md`](../state/current-priorities.md) around the post-Dec 5 goal priorities.
