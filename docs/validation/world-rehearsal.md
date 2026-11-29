@@ -26,7 +26,7 @@ Each tier catches what the one before cannot, at a higher cost:
   - **Who lives.** Resting Threads stay at rest. `--rest` rests more of them, in the copy only, for a smaller and cheaper rehearsal.
   - **Spending.** Every model call is priced at list price, and the run stops at `--max-cost` (default $5). The report gives cost per simulated Thread-day.
   - **Readout.** For each living Thread: moments and places (how many at home), encounters and with whom, World happenings, what it noticed, books read, and its journal entries and memories. For the run: model calls and cost by job, how conversations ended, and how the World's social chances came out. The World's records themselves stay in the run's `world.sqlite` for `thread:chain`-style reading.
-  - **What differs from staging.** Nothing is fetched from the public catalogue. A library's kept books are read from its own copies; a section staging never listed (a new week's display, a shelf never passed) stays empty, and no new book is kept. Presentation and portraits are not published.
+  - **What differs from staging.** Nothing is fetched from the public catalogue. A library's kept books are read from its own copies; a section staging never listed (a new week's display, a shelf never passed) is filled from the books the library already keeps, by topic, so a library never empties during a run; no new book is kept. Presentation and portraits are not published.
 
 ## The clock
 

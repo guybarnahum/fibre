@@ -14,6 +14,7 @@ import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises"
 import { createWriteStream } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { DatabaseSync } from "node:sqlite";
 import { traceWallClock } from "./wall-clock-trace.mjs";
 import { fastForward, virtualAlarmDriver, worldClock } from "./world-time.mjs";
 
@@ -36,6 +37,32 @@ export function options(argv) {
   if (!(o.days > 0 && o.days <= 14) || !(o.maxCost > 0) || !/^[a-z0-9-]{1,40}$/u.test(o.label)
     || o.routes.some(({ job, spec }) => !job || !spec)) throw new TypeError(USAGE);
   return o;
+}
+
+// The library's own books as a catalogue: a topic gives the kept works whose
+// subjects or shelves name it, a page a different turn through them.
+export function keptCatalogue(path, readPassage) {
+  const db = new DatabaseSync(path, { readOnly: true });
+  let works;
+  try {
+    const kept = new Set(db.prepare("SELECT work_ref FROM library_book_texts").all().map((row) => row.work_ref));
+    const seen = new Map();
+    for (const { work_json: json } of db.prepare("SELECT work_json FROM venue_holdings").all()) {
+      const work = JSON.parse(json), ref = `${work.source}:${work.sourceId}`;
+      if (kept.has(ref) && !seen.has(ref)) seen.set(ref, work);
+    }
+    works = [...seen.values()];
+  } finally { db.close(); }
+  return Object.freeze({
+    listWorks: async ({ page = 1, topic = null } = {}) => {
+      const matching = topic === null ? works
+        : works.filter((work) => JSON.stringify([work.subjects, work.bookshelves]).toLowerCase().includes(topic));
+      if (matching.length === 0) return [];
+      const start = ((page - 1) * 7) % matching.length;
+      return [...matching.slice(start), ...matching.slice(0, start)].slice(0, 32);
+    },
+    readPassage: (query) => query.kept === null ? null : readPassage(query),
+  });
 }
 
 // Dollars a model call cost at list price, by the model's family name.
@@ -134,11 +161,11 @@ async function main(argv) {
     worldStorage: storage, worldStore, reconciliationRuntime: runtime, reconciliationProcess,
     reasoningFor, meaningEmbedder: () => embedder,
     resolveDestinationGeography: username ? (destination) => resolveGeoNamesLocality({ ...destination, username }) : null,
-    // Offline: the books the snapshot's libraries keep are read from their own
-    // copies, never fetched; nothing new is listed or kept, so a section
-    // staging never listed (a new week's display) stays empty (review, Nov 28).
-    catalogue: { listWorks: async () => [],
-      readPassage: (query) => query.kept === null ? null : readGutenbergPassage(query) },
+    // Offline (review, Nov 28): the books the snapshot's libraries keep are
+    // read from their own copies, never fetched, and a section staging never
+    // listed (a new week's display, a shelf never passed) is filled from those
+    // kept books, so a library never empties in a run; nothing new is kept.
+    catalogue: keptCatalogue(path, readGutenbergPassage),
     onConversationEnded: (ending) => {
       log(JSON.stringify({ event: "live-social-encounter-ended", at: clock.iso(), ...ending }));
       const why = ending?.endedBy ?? "ended";

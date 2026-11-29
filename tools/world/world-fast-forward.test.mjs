@@ -74,3 +74,29 @@ test("a rehearsed World lives its planned day at the planned moments, in World t
     world.close(); lived.close();
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
+
+// A rehearsal never fetches a book, and its libraries never empty: a section
+// staging never listed is filled from the books the library already keeps.
+test("a rehearsal's libraries offer only kept books, by topic, and never fetch", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "fibre-kept-catalogue-"));
+  try {
+    const path = join(directory, "world.sqlite");
+    const storage = localWorldStateStorage(path);
+    installWorldSchemas(storage);
+    const lived = openLivedNowStore(storage), experience = openLivedExperienceStore(storage);
+    const venue = lived.admitPublicPlace({ venueIdentity: "fixture:kept-library", displayName: "Kept library", streetAddress: "1 Example Street",
+      locality: "Tucson", country: "United States", countryCode: "US", lat: 32.2, long: -110.9, timeZone: "America/Phoenix",
+      evidenceRef: "https://example.org/kept", affordances: ["Reading"] });
+    const work = (id, subject) => ({ source: "gutenberg", sourceId: String(id), title: `Book ${id}`, authors: [], subjects: [subject],
+      bookshelves: [], languages: ["en"], textUrl: `https://example.org/${id}.txt`, evidenceRef: `https://example.org/${id}` });
+    experience.recordVenueHoldings({ venueRef: venue.physicalVenue?.ref ?? venue.ref, section: "display:week-1",
+      works: [work(1, "History of Ethiopia"), work(2, "Astronomy"), work(3, "Poetry")], at: at("08:00") });
+    for (const id of [1, 2]) experience.keepBookText({ workRef: `gutenberg:${id}`, bytes: new TextEncoder().encode(`Book ${id} text`), fetchedFrom: "mirror", at: at("08:00") });
+    experience.close(); lived.close();
+    const { keptCatalogue } = await import("./world-fast-forward.mjs");
+    const catalogue = keptCatalogue(path, () => { throw new Error("fetched"); });
+    assert.deepEqual((await catalogue.listWorks({ page: 1 })).map((w) => w.sourceId).sort(), ["1", "2"], "a book the library does not keep was offered");
+    assert.deepEqual((await catalogue.listWorks({ page: 1, topic: "astronomy" })).map((w) => w.sourceId), ["2"], "a shelf's topic was ignored");
+    assert.equal(catalogue.readPassage({ kept: null }), null, "a book with no kept copy was fetched");
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
