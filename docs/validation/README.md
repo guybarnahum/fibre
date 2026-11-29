@@ -2,6 +2,7 @@
 
 How Fibre challenges and proves its claims — keeping representation separate from causal behavior.
 
+- **[`goal-tree-scorecard.md`](goal-tree-scorecard.md)** — Endgame Goal Tree & Acceptance Scorecard (`G0` → `G1`–`G5`, standardized `0.00–1.00` behavioral scoring, proposed).
 - **[`drift-scorecard.md`](drift-scorecard.md)** — Vision-Integrity Scorecard (Rubric v2, currently 15/26). Prevents infrastructure progress from masquerading as personhood.
 - **[`mechanism-dry-run.md`](mechanism-dry-run.md)** — Dry-running a Body mechanism before building it: chain, state machine, simulation with living Threads' genes, ablations and gene checks (`tools/dry-run/`).
 - **[`world-rehearsal.md`](world-rehearsal.md)** — Rehearsing the World before staging: a whole-World copy (`world:snapshot`) living on locally for days in World time, by the deployed wiring and models (`world:fast-forward`), for A/B arms (proposed).
