@@ -477,6 +477,14 @@ export function createWorldReconciliationRuntime({
     },
     runNow: runAndSettle,
     handleWake: runAndSettle,
+    // An operator's pause (a whole-World copy is read while it lasts): the
+    // alarm is cancelled and nothing else, so a wake resumes the World.
+    pause: async () => {
+      await setRetryStreak(0);
+      return infra.scheduler.cancel(scopeId);
+    },
+    // The end of this runtime (shutdown): its retry store closes, so it can
+    // never be woken again; a live World is paused, never stopped.
     stop: async () => {
       await setRetryStreak(0);
       const cancelled = await infra.scheduler.cancel(scopeId);

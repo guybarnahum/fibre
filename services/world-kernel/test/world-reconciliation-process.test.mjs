@@ -913,3 +913,21 @@ test("a World whose minds are unavailable backs off to half an hour, yet wakes o
       "a Thread's next boundary waited for the failure backoff");
   }finally{await runtime.stop();}
 });
+
+// Nov 28: an operator's copy stopped the World, and the wake after it failed
+// because stopping had closed the runtime's own retry store. A pause cancels
+// only the alarm, so the World wakes again; a stop is the runtime's end.
+test("a World paused for an operator wakes again, and only a shutdown stops it for good", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "fibre-world-pause-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const { runtime, infraDriver } = createRuntimeFixture({ process: { runOnce: async () => ({}) }, retryState: null,
+    infraDriver: createLocalInfraDriver({ stateScopes: { world: join(directory, "world.sqlite") },
+      schedulerScopes: { world: { onWake: async () => {} } } }) });
+  await runtime.requestWake();
+  assert.equal(await runtime.pause(), true, "a pause left the alarm set");
+  assert.equal(await infraDriver.scheduler.get("world"), null);
+  await runtime.requestWake();
+  assert.notEqual(await infraDriver.scheduler.get("world"), null, "a paused World could not be woken");
+  await runtime.stop();
+  await assert.rejects(() => runtime.requestWake(), undefined, "a stopped runtime woke as if nothing had ended");
+});

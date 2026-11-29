@@ -1187,7 +1187,9 @@ export class FibreWorldDurableObject extends DurableObject {
         return Response.json({ error: { code: "PRIVATE_TOKEN_REQUIRED" } }, { status: 403 });
       }
       if (url.pathname.endsWith("/stop")) {
-        const cancelled = await runtime.reconciliationRuntime.stop();
+        // Pause, not shut down: the World must still answer the wake that
+        // follows (Nov 28, a snapshot's stop left staging without an alarm).
+        const cancelled = await runtime.reconciliationRuntime.pause();
         return Response.json({ ok: true, action: "stop", cancelled, reconciliation: await reconciliationState(runtime) });
       }
       const wake = await runtime.reconciliationRuntime.requestWake();

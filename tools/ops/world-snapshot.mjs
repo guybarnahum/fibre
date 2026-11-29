@@ -1,5 +1,5 @@
 // A copy of the whole World, rebuilt locally as one SQLite file, for
-// rehearsing it (world:fast-forward). The World's alarm is stopped while it is
+// rehearsing it (world:fast-forward). The World's alarm is paused while it is
 // read, so the copy is of one moment, and woken again however the copy ends.
 // Thread-private: it goes only to .fibre/snapshots/, never anywhere else.
 //
@@ -115,8 +115,11 @@ async function main(argv) {
       process.stdout.write(`\r  copied ${rows} rows · ${name.padEnd(48)}`);
     }
   } finally {
-    await call("/internal/reconciliation/wake", { method: "POST" });
     process.stdout.write("\n");
+    // However the copy ends, the World is woken; if that fails, say so loudly.
+    await call("/internal/reconciliation/wake", { method: "POST" }).catch((error) => {
+      throw new Error(`${error.message}. THE WORLD IS PAUSED: wake it now (the hourly watchdog at :05 also retries)`);
+    });
   }
 
   const stamp = at.replaceAll(":", "-");
