@@ -63,6 +63,7 @@ async function main(argv) {
     { configureWorldOrganismPolicy }, { loadDeploymentManifest, resolveServiceDeployment },
     { meteredReasoningIntegration, routedReasoningIntegration, selectMeaningIntegration, reasoningIntegrationFor },
     { parseModelSpec }, { resolveGeoNamesLocality }, { parseJsonc }, { PRICES, costOf }, { readWorldRun },
+    { readGutenbergPassage },
   ] = await Promise.all([
     import("../shared/local-world-state.mjs"), import("../../services/world-kernel/src/persistence.mjs"),
     import("../../services/world-kernel/src/world-reconciliation-process.mjs"),
@@ -72,6 +73,7 @@ async function main(argv) {
     import("../../infra/deployments/integration-selection.mjs"), import("../../infra/deployments/model-certifications.mjs"),
     import("../../integrations/geography/geonames.mjs"), import("../deployment/cloudflare-operator.mjs"),
     import("../model/model-recorded-requests.mjs"), import("./world-run-readout.mjs"),
+    import("../../integrations/books/gutenberg-text.mjs"),
   ]);
 
   const snapshot = o.snapshot === null ? await newestSnapshot() : resolve(o.snapshot);
@@ -97,13 +99,19 @@ async function main(argv) {
 
   const events = createWriteStream(join(dir, "events.jsonl"));
   let calls = 0, cost = 0, failures = 0;
+  const jobs = {}, endings = {};
   const log = (line) => {
     const text = typeof line === "string" ? line : JSON.stringify(line);
     events.write(`${text}\n`);
     if (!text.startsWith('{"event":"model-call"')) return;
     const call = JSON.parse(text);
     calls += 1;
-    cost += callCost(PRICES, costOf, call) ?? 0;
+    const price = callCost(PRICES, costOf, call) ?? 0;
+    cost += price;
+    const job = String(call.prompt ?? call.kind).split("@")[0];
+    jobs[job] ??= { calls: 0, cost: 0 };
+    jobs[job].calls += 1;
+    jobs[job].cost += price;
   };
   const reasoningFor = (port, { lazy = false } = {}) => meteredReasoningIntegration(
     routedReasoningIntegration(integrations, port, { lazy, environment: process.env }),
@@ -126,9 +134,16 @@ async function main(argv) {
     worldStorage: storage, worldStore, reconciliationRuntime: runtime, reconciliationProcess,
     reasoningFor, meaningEmbedder: () => embedder,
     resolveDestinationGeography: username ? (destination) => resolveGeoNamesLocality({ ...destination, username }) : null,
-    // No new library displays from the public catalogue in a rehearsal: the
-    // books the snapshot's libraries already keep are the ones there are.
-    catalogue: null,
+    // Offline: the books the snapshot's libraries keep are read from their own
+    // copies, never fetched; nothing new is listed or kept, so a section
+    // staging never listed (a new week's display) stays empty (review, Nov 28).
+    catalogue: { listWorks: async () => [],
+      readPassage: (query) => query.kept === null ? null : readGutenbergPassage(query) },
+    onConversationEnded: (ending) => {
+      log(JSON.stringify({ event: "live-social-encounter-ended", at: clock.iso(), ...ending }));
+      const why = ending?.endedBy ?? "ended";
+      endings[why] = (endings[why] ?? 0) + 1;
+    },
     journalBook: () => journal, log, now: clock.iso, clock: clock.ms,
   }).all();
   if (o.rest.length > 0) {
@@ -162,16 +177,20 @@ async function main(argv) {
   const report = { snapshot: { at: meta.at, gitSha: meta.gitSha }, label: o.label, routes: o.routes, policy: o.policy,
     rested: o.rest, from: startedAt, to: clock.iso(), passes: result.passes, stopped: result.stopped,
     modelCalls: calls, cost, costPerThreadDay: run.living.length && days > 0 ? cost / (run.living.length * days) : null,
-    failures, threads: run.living, wallClockReads: trace.sites() };
+    jobs, endings, socialChances: run.socialChances, failures, threads: run.living, wallClockReads: trace.sites() };
   await writeFile(join(dir, "report.json"), JSON.stringify(report, null, 2));
 
   console.log(`\n${startedAt.slice(0, 16)}Z → ${clock.iso().slice(0, 16)}Z: ${result.passes} passes, ${calls} model calls, $${cost.toFixed(2)}`
     + `${report.costPerThreadDay === null ? "" : ` ($${report.costPerThreadDay.toFixed(2)} per Thread-day)`}`
     + `${failures ? `, ${failures} World failures (events.jsonl)` : ""}${result.stopped ? ` · stopped: ${result.stopped}` : ""}`);
+  console.log(`  by job: ${Object.entries(jobs).sort(([, a], [, b]) => b.cost - a.cost)
+    .map(([job, { calls: n, cost: c }]) => `${job} ${n} ($${c.toFixed(2)})`).join(" · ")}`);
+  console.log(`  conversations ended: ${Object.entries(endings).map(([why, n]) => `${why} ${n}`).join(", ") || "none"}`
+    + ` · social chances: ${Object.entries(run.socialChances).map(([outcome, n]) => `${outcome} ${n}`).join(", ") || "none"}`);
   for (const thread of run.living) {
     console.log(`  ${thread.name}: ${thread.moments} moments in ${thread.places} places (${thread.atHome} at home) · `
       + `${thread.encounters} encounters, ${thread.withOthers} with others (${thread.met.join(", ") || "no one"}) · `
-      + `${thread.happenings} World happenings · noticed ${thread.noticed} · ${thread.journal} journal entries, ${thread.memories} memories`);
+      + `${thread.happenings} World happenings · noticed ${thread.noticed} · read ${thread.readings} books · ${thread.journal} journal entries, ${thread.memories} memories`);
   }
   if (report.wallClockReads.length > 0) {
     console.log("World code read the wall clock (a timing is harmless; World time from it is a leak):");

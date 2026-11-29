@@ -23,9 +23,15 @@ export function readWorldRun({ path, from, to }) {
     const noticed = inRange(`SELECT COUNT(*) AS n FROM thread_encounter_attention WHERE thread_id=? AND outcome='noticed' AND occurred_at>? AND occurred_at<=?`);
     const journal = inRange(`SELECT COUNT(*) AS n FROM thread_encounter_journal_entries WHERE thread_id=? AND written_at>? AND written_at<=?`);
     const memories = inRange(`SELECT COUNT(DISTINCT memory_id) AS n FROM autobiographical_memory_records WHERE thread_id=? AND recorded_at>? AND recorded_at<=?`);
+    const readings = inRange(`SELECT COUNT(*) AS n FROM thread_readings WHERE thread_id=? AND last_read_at>? AND last_read_at<=?`);
+    // How the World's social chances came out: taken, missed because someone
+    // had left, expired (a staging pass takes real time; review, Nov 28).
+    const socialChances = Object.fromEntries(db.prepare(`SELECT COALESCE(outcome,'pending') AS outcome, COUNT(*) AS n
+      FROM world_social_opportunities WHERE due_at>? AND due_at<=? GROUP BY 1 ORDER BY 2 DESC`).all(from, to)
+      .map((row) => [row.outcome, row.n]));
     const names = new Map(db.prepare("SELECT thread_id, json_extract(state_json,'$.identity.name') AS name FROM threads").all()
       .map((row) => [row.thread_id, row.name ?? row.thread_id]));
-    return { living: living.map(({ thread_id: threadId, state_json: state }) => {
+    return { socialChances, living: living.map(({ thread_id: threadId, state_json: state }) => {
       const thread = JSON.parse(state);
       const urges = URGES.map((family) => `${family} ${(thread.genome?.urgeProjection ?? [])
         .find((item) => item.family === family)?.orientation ?? "—"}`).join(" · ");
@@ -46,6 +52,7 @@ export function readWorldRun({ path, from, to }) {
         met: [...new Set(others.flat())].map((id) => String(names.get(id)).split(" ")[0]),
         happenings: told.filter((story) => (story.beats ?? []).some((beat) => beat.kind === "occurrence" && beat.actorThreadId === null)).length,
         noticed: noticed.get(threadId, from, to).n, journal: journal.get(threadId, from, to).n, memories: memories.get(threadId, from, to).n,
+        readings: readings.get(threadId, from, to).n,
       };
     }) };
   } finally { lived.close?.(); db.close(); }

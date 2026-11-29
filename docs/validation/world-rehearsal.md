@@ -22,11 +22,11 @@ Each tier catches what the one before cannot, at a higher cost:
 - **`npm run world:snapshot -- --env staging`** copies the whole World, every table page by page, into `.fibre/snapshots/` as one SQLite file. The World's alarm is stopped while it is read, so the copy is of one moment, and it is woken again however the copy ends. The copy holds every Thread's private life, so it stays in `.fibre/`, like captures. Start between :08 and :50 past the hour; the hourly watchdog runs at :05. The checkout must be the deployed commit (the schema digests are compared).
 - **`npm run world:fast-forward -- --days N`** copies the newest snapshot again for each run and lets it live on:
   - **One wiring.** The World's processes are wired by `lived-world-processes.mjs`, the same module the deployed World uses, with the deployed organism policy and models.
-  - **World time.** Every process reads a virtual clock. The World's alarm only records when it next wants to wake, and the clock jumps there. A day of quiet hours costs nothing.
+  - **World time.** Every process reads a virtual clock. The World's alarm only records when it next wants to wake, and the clock jumps there, so a day of quiet hours costs nothing. During a pass the clock flows with real time, as on staging: a pass that waits on minds for a minute ends a minute later, and whoever left meanwhile has left (review, Nov 28).
   - **Who lives.** Resting Threads stay at rest. `--rest` rests more of them, in the copy only, for a smaller and cheaper rehearsal.
   - **Spending.** Every model call is priced at list price, and the run stops at `--max-cost` (default $5). The report gives cost per simulated Thread-day.
-  - **Readout.** For each living Thread: moments and places (how many at home), encounters and with whom, World happenings, what it noticed, and its journal entries and memories. The World's records themselves stay in the run's `world.sqlite` for `thread:chain`-style reading.
-  - **What differs from staging.** The library display is not filled from the public catalogue, so a library shows only the books it already keeps. Presentation and portraits are not published.
+  - **Readout.** For each living Thread: moments and places (how many at home), encounters and with whom, World happenings, what it noticed, books read, and its journal entries and memories. For the run: model calls and cost by job, how conversations ended, and how the World's social chances came out. The World's records themselves stay in the run's `world.sqlite` for `thread:chain`-style reading.
+  - **What differs from staging.** Nothing is fetched from the public catalogue. A library's kept books are read from its own copies; a section staging never listed (a new week's display, a shelf never passed) stays empty, and no new book is kept. Presentation and portraits are not published.
 
 ## The clock
 
