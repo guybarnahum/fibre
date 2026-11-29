@@ -1,0 +1,185 @@
+// Rehearse the World locally, days at a time (Nov 28). A copy of a World
+// snapshot (world:snapshot) lives on with the World's own processes, wired
+// exactly as deployed (lived-world-processes.mjs), and real models; only
+// time is virtual: the World's clock jumps to each moment it asked to wake.
+// Each run starts again from the snapshot, so two runs differing in one thing
+// (a model for one job, the organism policy, who rests) are two arms of an
+// A/B. Evidence is Thread-private and stays in .fibre/fast-forward/; it is a
+// rehearsal, never staging evidence.
+//
+//   npm run world:fast-forward -- [--days 1] [--snapshot <file>] [--label name]
+//     [--route social.live-turn=openai:gpt-5.6-terra] [--policy <json>]
+//     [--rest thr_a,thr_b] [--max-cost 5]
+import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { createWriteStream } from "node:fs";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { traceWallClock } from "./wall-clock-trace.mjs";
+import { fastForward, virtualAlarmDriver, worldClock } from "./world-time.mjs";
+
+const ROOT = resolve(new URL("../..", import.meta.url).pathname);
+const USAGE = "usage: world:fast-forward -- [--days 1] [--snapshot <file>] [--label name] [--route job=provider:model] [--policy <json>] [--rest thr_a,thr_b] [--max-cost 5]";
+
+export function options(argv) {
+  const o = { days: 1, snapshot: null, label: "run", routes: [], policy: null, rest: [], maxCost: 5 };
+  for (let i = 0; i < argv.length; i += 1) {
+    const [name, inline] = argv[i].split(/=(.*)/su, 2), value = inline ?? argv[++i];
+    if (name === "--days") o.days = Number(value);
+    else if (name === "--snapshot") o.snapshot = value;
+    else if (name === "--label") o.label = value;
+    else if (name === "--route") { const [job, spec] = String(value).split(/=(.*)/su, 2); o.routes.push({ job, spec }); }
+    else if (name === "--policy") o.policy = value;
+    else if (name === "--rest") o.rest = String(value).split(",").filter(Boolean);
+    else if (name === "--max-cost") o.maxCost = Number(value);
+    else throw new TypeError(USAGE);
+  }
+  if (!(o.days > 0 && o.days <= 14) || !(o.maxCost > 0) || !/^[a-z0-9-]{1,40}$/u.test(o.label)
+    || o.routes.some(({ job, spec }) => !job || !spec)) throw new TypeError(USAGE);
+  return o;
+}
+
+// Dollars a model call cost at list price, by the model's family name.
+export function callCost(PRICES, costOf, call) {
+  const model = Object.keys(PRICES).find((name) => String(call.modelId ?? "").startsWith(name));
+  return model === undefined ? null : costOf(model, {
+    inputTokens: call.inputTokens ?? 0, cachedInputTokens: call.cachedInputTokens ?? 0, outputTokens: call.outputTokens ?? 0,
+  }, call.serviceTier);
+}
+
+async function newestSnapshot() {
+  const dir = join(ROOT, ".fibre", "snapshots");
+  const files = (await readdir(dir).catch(() => [])).filter((name) => name.endsWith(".sqlite")).sort();
+  if (files.length === 0) throw new Error("no World snapshot in .fibre/snapshots/: run npm run world:snapshot -- --env staging first");
+  return join(dir, files.at(-1));
+}
+
+async function main(argv) {
+  const o = options(argv);
+  // Before any World module loads, so none keeps the real Date to itself.
+  const trace = traceWallClock({ roots: [`${ROOT}/services/`, `${ROOT}/core/`] });
+  const [
+    { localWorldStateStorage }, { openWorldStore }, { createWorldReconciliationProcess, createWorldReconciliationRuntime },
+    { createLivedWorldProcesses }, { createThreadJournalBook }, { openLivedExperienceStore }, { openThreadLifeRestStore },
+    { configureWorldOrganismPolicy }, { loadDeploymentManifest, resolveServiceDeployment },
+    { meteredReasoningIntegration, routedReasoningIntegration, selectMeaningIntegration, reasoningIntegrationFor },
+    { parseModelSpec }, { resolveGeoNamesLocality }, { parseJsonc }, { PRICES, costOf }, { readWorldRun },
+  ] = await Promise.all([
+    import("../shared/local-world-state.mjs"), import("../../services/world-kernel/src/persistence.mjs"),
+    import("../../services/world-kernel/src/world-reconciliation-process.mjs"),
+    import("../../services/world-kernel/src/lived-world-processes.mjs"), import("../../services/world-kernel/src/thread-journal-book.mjs"),
+    import("../../services/world-kernel/src/lived-experience-store.mjs"), import("../../services/world-kernel/src/thread-life-rest-store.mjs"),
+    import("../../services/world-kernel/src/lived-now-regulation.mjs"), import("../deployment/deployment-manifest.mjs"),
+    import("../../infra/deployments/integration-selection.mjs"), import("../../infra/deployments/model-certifications.mjs"),
+    import("../../integrations/geography/geonames.mjs"), import("../deployment/cloudflare-operator.mjs"),
+    import("../model/model-recorded-requests.mjs"), import("./world-run-readout.mjs"),
+  ]);
+
+  const snapshot = o.snapshot === null ? await newestSnapshot() : resolve(o.snapshot);
+  const meta = JSON.parse(await readFile(`${snapshot}.json`, "utf8"));
+  const stamp = new Date().toISOString().replaceAll(":", "-");
+  const dir = join(ROOT, ".fibre", "fast-forward", `${stamp}-${o.label}`);
+  await mkdir(dir, { recursive: true });
+  const path = join(dir, "world.sqlite");
+  await copyFile(snapshot, path);
+  const storage = { ...localWorldStateStorage(path, { driverId: "sqlite-world-fast-forward" }), schemaReady: true };
+
+  // As deployed: the organism policy, GeoNames for where a Thread travels, the models.
+  const wrangler = parseJsonc(await readFile(join(ROOT, "infra/deployments/world-kernel/cloudflare/wrangler.jsonc"), "utf8"));
+  const vars = wrangler.vars ?? {};
+  const policy = o.policy ?? vars.FIBRE_ORGANISM_POLICY;
+  configureWorldOrganismPolicy(policy);
+  const manifest = await loadDeploymentManifest(join(ROOT, "infra/deployments/environments/cloudflare.yaml"));
+  const integrations = { ...resolveServiceDeployment(manifest, "world-kernel").integrations };
+  for (const { job, spec } of o.routes) {
+    const parsed = parseModelSpec(spec);
+    integrations[job] = reasoningIntegrationFor(parsed.provider, parsed.model, { maxOutputTokens: 8000, ...parsed.settings });
+  }
+
+  const events = createWriteStream(join(dir, "events.jsonl"));
+  let calls = 0, cost = 0, failures = 0;
+  const log = (line) => {
+    const text = typeof line === "string" ? line : JSON.stringify(line);
+    events.write(`${text}\n`);
+    if (!text.startsWith('{"event":"model-call"')) return;
+    const call = JSON.parse(text);
+    calls += 1;
+    cost += callCost(PRICES, costOf, call) ?? 0;
+  };
+  const reasoningFor = (port, { lazy = false } = {}) => meteredReasoningIntegration(
+    routedReasoningIntegration(integrations, port, { lazy, environment: process.env }),
+    { port, log, captureDepths: ["gate", "deep"] });
+  const embedder = selectMeaningIntegration(integrations.meaning ?? null, { environment: process.env });
+  const username = vars.GEONAMES_USERNAME;
+
+  const clock = worldClock(meta.at), startedAt = clock.iso();
+  const endMs = clock.ms() + o.days * 86_400_000;
+  const alarm = virtualAlarmDriver();
+  const reconciliationProcess = createWorldReconciliationProcess({ onError: (entry) => {
+    failures += 1;
+    log(JSON.stringify({ event: "world-reconciliation-failed", at: clock.iso(), ...entry }));
+  } });
+  const runtime = createWorldReconciliationRuntime({ infraDriver: alarm, process: reconciliationProcess,
+    now: clock.ms, storage, intervalMs: 5_000 });
+  const worldStore = openWorldStore(storage);
+  const journal = createThreadJournalBook({ storage, experienceStore: openLivedExperienceStore(storage) });
+  createLivedWorldProcesses({
+    worldStorage: storage, worldStore, reconciliationRuntime: runtime, reconciliationProcess,
+    reasoningFor, meaningEmbedder: () => embedder,
+    resolveDestinationGeography: username ? (destination) => resolveGeoNamesLocality({ ...destination, username }) : null,
+    // No new library displays from the public catalogue in a rehearsal: the
+    // books the snapshot's libraries already keep are the ones there are.
+    catalogue: null,
+    journalBook: () => journal, log, now: clock.iso, clock: clock.ms,
+  }).all();
+  if (o.rest.length > 0) {
+    const rest = openThreadLifeRestStore(storage);
+    for (const threadId of o.rest) rest.rest({ threadId, reason: "rested for a smaller rehearsal", actor: "operator:fast-forward", at: clock.iso() });
+    rest.close?.();
+  }
+
+  const before = readWorldRun({ path, from: startedAt, to: startedAt });
+  console.log(`World ${meta.env} at ${startedAt} (snapshot ${String(meta.gitSha).slice(0, 7)}) · ${o.days} day${o.days === 1 ? "" : "s"} · ${before.living.length} living Threads`);
+  for (const thread of before.living) console.log(`  ${thread.name} · ${thread.urges}`);
+  for (const { job, spec } of o.routes) console.log(`  ${job} thinks with ${spec}`);
+  if (o.policy !== null) console.log("  organism policy overridden");
+
+  let lastHour = null;
+  const result = await fastForward({ runtime, alarm, clock, endMs,
+    shouldStop: () => cost >= o.maxCost ? `spending cap $${o.maxCost} reached` : null,
+    onPass: ({ passes, at }) => {
+      const hour = at.slice(0, 13);
+      if (hour === lastHour) return;
+      lastHour = hour;
+      const day = Math.floor((Date.parse(at) - Date.parse(startedAt)) / 86_400_000) + 1;
+      console.log(JSON.stringify({ event: "world-fast-forward-progress",
+        progress: `day ${day} ${at.slice(11, 16)}Z · ${passes} passes · ${calls} model calls · $${cost.toFixed(2)}` }));
+    } });
+  trace.restore();
+  await new Promise((done) => events.end(done));
+
+  const run = readWorldRun({ path, from: startedAt, to: clock.iso() });
+  const days = (clock.ms() - Date.parse(startedAt)) / 86_400_000;
+  const report = { snapshot: { at: meta.at, gitSha: meta.gitSha }, label: o.label, routes: o.routes, policy: o.policy,
+    rested: o.rest, from: startedAt, to: clock.iso(), passes: result.passes, stopped: result.stopped,
+    modelCalls: calls, cost, costPerThreadDay: run.living.length && days > 0 ? cost / (run.living.length * days) : null,
+    failures, threads: run.living, wallClockReads: trace.sites() };
+  await writeFile(join(dir, "report.json"), JSON.stringify(report, null, 2));
+
+  console.log(`\n${startedAt.slice(0, 16)}Z → ${clock.iso().slice(0, 16)}Z: ${result.passes} passes, ${calls} model calls, $${cost.toFixed(2)}`
+    + `${report.costPerThreadDay === null ? "" : ` ($${report.costPerThreadDay.toFixed(2)} per Thread-day)`}`
+    + `${failures ? `, ${failures} World failures (events.jsonl)` : ""}${result.stopped ? ` · stopped: ${result.stopped}` : ""}`);
+  for (const thread of run.living) {
+    console.log(`  ${thread.name}: ${thread.moments} moments in ${thread.places} places (${thread.atHome} at home) · `
+      + `${thread.encounters} encounters, ${thread.withOthers} with others (${thread.met.join(", ") || "no one"}) · `
+      + `${thread.happenings} World happenings · noticed ${thread.noticed} · ${thread.journal} journal entries, ${thread.memories} memories`);
+  }
+  if (report.wallClockReads.length > 0) {
+    console.log("World code read the wall clock (a timing is harmless; World time from it is a leak):");
+    for (const { site, reads } of report.wallClockReads.slice(0, 8)) console.log(`  ${reads}× ${site.replace(`${ROOT}/`, "")}`);
+  }
+  console.log(`evidence: ${dir.replace(`${ROOT}/`, "")}/ (report.json, events.jsonl, world.sqlite)`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main(process.argv.slice(2)).catch((error) => { process.stderr.write(`World fast-forward: ${error?.stack ?? error}\n`); process.exitCode = 1; });
+}

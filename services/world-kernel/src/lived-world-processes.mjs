@@ -1,0 +1,243 @@
+import { createExperienceConsolidationProcess } from "./lived-experience-consolidation.mjs";
+import { createExperienceConsolidationWakeScheduler } from "./lived-experience-consolidation-scheduler.mjs";
+import { createThreadContactProcess } from "./thread-contact-process.mjs";
+import { createThreadContactPerception } from "./thread-contact-perception.mjs";
+import { createSocialMeetingService } from "./lived-social-meeting.mjs";
+import { createLivedNowService } from "./lived-now-service.mjs";
+import { createLivedBoundaryProcess, nextLivedBoundary } from "./lived-now-boundary.mjs";
+import { createGenesisFirstLifeProcess } from "./genesis-first-life-process.mjs";
+import { createWorldEnvironmentEvolution } from "./world-environment-evolution.mjs";
+import { combineWorldEnvironmentProcesses, createWorldEnvironmentOpportunity, worldAmbientScene } from "./world-environment-opportunity.mjs";
+import { createWorldArrivalPerception } from "./world-arrival-perception.mjs";
+import {
+  createWorldSocialOpportunity, enqueueEnactedSocialReconsideration, enqueueArrivalWitnessSocialNeedBands,
+} from "./world-social-opportunity.mjs";
+import { createAppointmentProcess } from "./appointments.mjs";
+import { enactedActorOccurrence, coPresentAtActorArrival } from "./world-occurrence.mjs";
+import { holdsBooks } from "./scene-glance.mjs";
+import { openLivedNowStore } from "./lived-now-store.mjs";
+import { openLivedExperienceStore } from "./lived-experience-store.mjs";
+import { openSemanticStateStore } from "./semantic-state-store.mjs";
+import { openAutobiographicalMemoryStore } from "./autobiographical-memory-store.mjs";
+import { openSituatedLifeStore } from "./situated-life-store.mjs";
+import { openEmbodimentStore } from "./embodiment-store.mjs";
+import { openIdentityStore } from "./identity-store.mjs";
+import { openContactStore } from "./contact-store.mjs";
+import { openGenesisFirstLifeStore } from "./genesis-first-life-store.mjs";
+
+// The World's lived processes, as its reconciliation runs them: reflection,
+// reaching out, receiving, a life's next moment, the World's own happenings,
+// social chances and appointments. One wiring for the World as deployed and
+// for its local rehearsal (world:fast-forward), so a rehearsal lives by the
+// same machinery. `now`/`clock`, when given, are the World's time for every
+// process; otherwise each keeps its own default (the wall clock).
+export function createLivedWorldProcesses({
+  worldStorage, worldStore, reconciliationRuntime, reconciliationProcess,
+  reasoningFor, meaningEmbedder = () => null, resolveDestinationGeography = null, catalogue = null,
+  // onPublicOccurrence(occurrence, livedNowStore): a Thread has just arrived
+  // somewhere or left; an optional notice for viewers, never World history.
+  journalBook, onAfterthoughts = null, onConversationEnded = null, onPublicOccurrence = null,
+  onWakeScheduled = null, log = null, now = null, clock = null,
+}) {
+  const timed = now === null ? {} : { now };
+  const clocked = clock === null ? {} : { clock };
+  let wakeScheduler = null;
+  const wakes = () => wakeScheduler ??= createExperienceConsolidationWakeScheduler({
+    reconciliationRuntime, ...(onWakeScheduled ? { onScheduled: onWakeScheduled } : {}),
+  });
+  // A model port whose adapter is made on first use.
+  const lazily = (port) => { let adapter = null; return { invoke: (request) => (adapter ??= reasoningFor(port)).invoke(request) }; };
+  const livedNowFor = ({ modelAdapter = reasoningFor("livedNow"), stores = {} } = {}) => createLivedNowService({
+    resolveDestinationGeography,
+    experienceStore: stores.experienceStore ?? openLivedExperienceStore(worldStorage),
+    onSituationEnacted: (situation, previous) => enqueueWorldOpportunity(situation, previous),
+    onSituationResolved: (situation) => scheduleNextLivedBoundary(situation),
+    livedNowStore: stores.livedNowStore ?? openLivedNowStore(worldStorage),
+    worldStore,
+    identityStore: stores.identityStore ?? openIdentityStore(worldStorage),
+    semanticStateStore: stores.semanticStateStore ?? openSemanticStateStore(worldStorage),
+    memoryStore: stores.memoryStore ?? openAutobiographicalMemoryStore(worldStorage),
+    situatedLifeStore: stores.situatedLifeStore ?? openSituatedLifeStore(worldStorage),
+    modelAdapter,
+  });
+
+  async function scheduleNextLivedBoundary(situation) {
+    const lived = openLivedNowStore(worldStorage);
+    const dueAt = nextLivedBoundary(lived, situation);
+    const result = lived.scheduleNextLivedBoundary({ threadId: situation.threadId, situationId: situation.situationId, dueAt });
+    if (result.scheduled) await reconciliationRuntime.requestWakeAt(Date.parse(dueAt));
+  }
+
+  async function enqueueWorldOpportunity(situation, previous = null) {
+    // Actor action is already World history at the exact enacted time.
+    // Plan renewals and activity refreshes are not fabricated arrivals.
+    const occurrence = enactedActorOccurrence(previous, situation);
+    const atPlace = situation.location?.kind === "place" && situation.wakefulness !== "asleep";
+    if (occurrence === null && !atPlace) return;
+    const lived = openLivedNowStore(worldStorage);
+    if (occurrence !== null) onPublicOccurrence?.(occurrence, lived);
+    if (!atPlace) return;
+    const store = openLivedExperienceStore(worldStorage);
+    const place = lived.getWorldPlace(situation.threadId, situation.location.placeRef, { required: false });
+    const scene = worldAmbientScene({ situation, place, nextBoundaryAt: nextLivedBoundary(lived, situation) });
+    if (scene !== null) {
+      const later = store.enqueueSceneAmbientOpportunity({
+        sceneRef: scene.sceneRef, threadId: situation.threadId, situationId: situation.situationId, dueAt: scene.dueAt,
+      });
+      if (later.inserted) await reconciliationRuntime.requestWakeAt(Date.parse(scene.dueAt));
+    }
+    const venue = place?.physicalVenue?.ref ?? null;
+    const reconsiderationWakes = enqueueEnactedSocialReconsideration({
+      situation, previous, thread: worldStore.getThread(situation.threadId, { required: false }),
+      livedNowStore: lived, experienceStore: store, nextBoundaryAt: nextLivedBoundary(lived, situation),
+    });
+    for (const dueAt of reconsiderationWakes) await reconciliationRuntime.requestWakeAt(Date.parse(dueAt));
+    if (venue !== null && occurrence?.kind === "arrival") {
+      const witnesses = coPresentAtActorArrival(lived, occurrence, venue).slice(0, 2)
+        .map((item) => ({ threadId: item.threadId, situationId: item.situationId }));
+      // Empty venues do not manufacture company, but a library still has books.
+      if (witnesses.length === 0 && !holdsBooks(place)) return;
+      const perception = store.enqueueArrivalPerception({
+        situationId: situation.situationId, venueRef: venue, dueAt: situation.establishedAt, witnesses,
+      });
+      const social = witnesses.length === 0 ? { inserted: false } : store.enqueueSocialOpportunity({
+        threadId: situation.threadId, situationId: situation.situationId, dueAt: situation.establishedAt,
+      });
+      if (perception.inserted || social.inserted) await reconciliationRuntime.requestWakeAt(Date.parse(situation.establishedAt));
+      const witnessWakes = enqueueArrivalWitnessSocialNeedBands({
+        witnesses, at: situation.establishedAt, venueRef: venue,
+        livedNowStore: lived, experienceStore: store, worldReader: worldStore,
+      });
+      for (const dueAt of witnessWakes) await reconciliationRuntime.requestWakeAt(Date.parse(dueAt));
+    }
+  }
+
+  const meetingService = ({ livedNow, stores }) => createSocialMeetingService({
+    worldReader: worldStore, livedNow, livedNowStore: stores.livedNowStore,
+    identityStore: stores.identityStore ?? openIdentityStore(worldStorage),
+    situatedLifeStore: stores.situatedLifeStore, semanticStateStore: stores.semanticStateStore,
+    memoryStore: stores.memoryStore, experienceStore: stores.experienceStore,
+    embodimentStore: stores.embodimentStore ?? openEmbodimentStore(worldStorage),
+    modelAdapter: reasoningFor("encounter", { lazy: true }),
+    boundedVenueDiscovery: true, onExperienceQueued: wakes(),
+    ...(onConversationEnded ? { onConversationEnded } : {}),
+    embedder: meaningEmbedder(), log: log ?? undefined,
+  });
+
+  const built = {};
+  const processes = Object.freeze({
+    experienceConsolidation() {
+      return built.consolidation ??= register("setExperienceConsolidationProcess", createExperienceConsolidationProcess({
+        worldReader: worldStore,
+        livedNowStore: openLivedNowStore(worldStorage),
+        semanticStateStore: openSemanticStateStore(worldStorage),
+        memoryStore: openAutobiographicalMemoryStore(worldStorage),
+        experienceStore: openLivedExperienceStore(worldStorage),
+        situatedLifeStore: openSituatedLifeStore(worldStorage),
+        embodimentStore: openEmbodimentStore(worldStorage),
+        identityStore: openIdentityStore(worldStorage),
+        journalBook: journalBook(),
+        modelAdapter: reasoningFor("encounter"),
+        ...(onAfterthoughts ? { onAfterthoughts } : {}),
+        log: log ?? undefined, embedder: meaningEmbedder(), ...timed, ...clocked,
+      }));
+    },
+    contactOutreach() {
+      if (built.contactOutreach) return built.contactOutreach;
+      const stores = {
+        livedNowStore: openLivedNowStore(worldStorage), situatedLifeStore: openSituatedLifeStore(worldStorage),
+        semanticStateStore: openSemanticStateStore(worldStorage), memoryStore: openAutobiographicalMemoryStore(worldStorage),
+      };
+      const livedNow = livedNowFor({ stores });
+      const experienceStore = openLivedExperienceStore(worldStorage);
+      const embodimentStore = openEmbodimentStore(worldStorage);
+      return built.contactOutreach = register("setContactOutreachProcess", createThreadContactProcess({
+        worldReader: worldStore, livedNow,
+        situatedLifeStore: stores.situatedLifeStore, semanticStateStore: stores.semanticStateStore,
+        memoryStore: stores.memoryStore, experienceStore,
+        contactStore: openContactStore(worldStorage), livedNowStore: stores.livedNowStore,
+        modelAdapter: reasoningFor("encounter"),
+        // Going over to someone here is the ordinary approach (presence).
+        meetingService: meetingService({ livedNow, stores: { ...stores, experienceStore, embodimentStore } }),
+        embodimentStore, embedder: meaningEmbedder(), log: log ?? undefined, ...timed,
+      }));
+    },
+    contactReception() {
+      if (built.contactReception) return built.contactReception;
+      const stores = {
+        livedNowStore: openLivedNowStore(worldStorage), semanticStateStore: openSemanticStateStore(worldStorage),
+        memoryStore: openAutobiographicalMemoryStore(worldStorage),
+      };
+      const livedNow = livedNowFor({ stores });
+      return built.contactReception = register("setContactReceptionProcess", createThreadContactPerception({
+        contactStore: openContactStore(worldStorage), livedNow, livedNowStore: stores.livedNowStore,
+        worldReader: worldStore, semanticStateStore: stores.semanticStateStore, memoryStore: stores.memoryStore,
+        experienceStore: openLivedExperienceStore(worldStorage),
+        modelAdapter: lazily("encounter"), onExperienceQueued: wakes(), ...timed,
+      }));
+    },
+    livedBoundary() {
+      if (built.livedBoundary) return built.livedBoundary;
+      const stores = { livedNowStore: openLivedNowStore(worldStorage), situatedLifeStore: openSituatedLifeStore(worldStorage) };
+      const livedNow = livedNowFor({ stores, modelAdapter: lazily("livedNow") });
+      built.firstLife = register("setFirstLifeProcess", createGenesisFirstLifeProcess({
+        workStore: openGenesisFirstLifeStore(worldStorage), livedNow,
+        livedNowStore: stores.livedNowStore, situatedLifeStore: stores.situatedLifeStore, worldReader: worldStore, ...timed,
+      }));
+      return built.livedBoundary = register("setLivedBoundaryProcess", createLivedBoundaryProcess({
+        livedNowStore: stores.livedNowStore, livedNow, log: log ?? null, ...timed,
+      }));
+    },
+    environment() {
+      if (built.environment) return built.environment;
+      const shared = {
+        experienceStore: openLivedExperienceStore(worldStorage),
+        livedNowStore: openLivedNowStore(worldStorage),
+        worldReader: worldStore,
+        semanticStateStore: openSemanticStateStore(worldStorage),
+        memoryStore: openAutobiographicalMemoryStore(worldStorage),
+        situatedLifeStore: openSituatedLifeStore(worldStorage),
+        modelAdapter: reasoningFor("encounter"),
+        onExperienceQueued: wakes(), ...timed,
+      };
+      return built.environment = register("setEnvironmentEvolutionProcess", combineWorldEnvironmentProcesses(
+        createWorldEnvironmentOpportunity(shared),
+        createWorldEnvironmentEvolution(shared),
+        // A library's display is filled from the public-domain catalogue the
+        // first time someone arrives in front of it.
+        createWorldArrivalPerception({ ...shared, embodimentStore: openEmbodimentStore(worldStorage),
+          embedder: meaningEmbedder(), log: log ?? undefined, ...(catalogue ? { catalogue } : {}) }),
+      ));
+    },
+    socialOpportunity() {
+      if (built.socialOpportunity) return built.socialOpportunity;
+      const stores = {
+        livedNowStore: openLivedNowStore(worldStorage), experienceStore: openLivedExperienceStore(worldStorage),
+        identityStore: openIdentityStore(worldStorage), situatedLifeStore: openSituatedLifeStore(worldStorage),
+        semanticStateStore: openSemanticStateStore(worldStorage), memoryStore: openAutobiographicalMemoryStore(worldStorage),
+      };
+      // Quiet social opportunities need neither planning nor encounter inference.
+      const livedNow = livedNowFor({ stores, modelAdapter: lazily("livedNow") });
+      built.socialOpportunity = register("setSocialOpportunityProcess", createWorldSocialOpportunity({
+        experienceStore: stores.experienceStore, livedNowStore: stores.livedNowStore,
+        meetingService: meetingService({ livedNow, stores }), worldReader: worldStore, ...timed,
+      }));
+      // Whether each came to a meeting two Threads agreed to; no model call.
+      built.appointments = register("setAppointmentProcess", createAppointmentProcess({
+        experienceStore: stores.experienceStore, livedNowStore: stores.livedNowStore, worldReader: worldStore,
+        situatedLifeStore: stores.situatedLifeStore, embodimentStore: openEmbodimentStore(worldStorage),
+        onExperienceQueued: wakes(), ...clocked,
+      }));
+      return built.socialOpportunity;
+    },
+    // Every process the reconciliation runs, registered with it.
+    all() {
+      for (const name of ["experienceConsolidation", "contactOutreach", "contactReception", "livedBoundary", "environment", "socialOpportunity"])
+        processes[name]();
+      return processes;
+    },
+    wakes, livedNowFor, scheduleNextLivedBoundary, enqueueWorldOpportunity,
+  });
+  function register(setter, process) { reconciliationProcess[setter](process); return process; }
+  return processes;
+}

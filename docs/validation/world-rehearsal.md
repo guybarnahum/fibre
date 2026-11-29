@@ -1,0 +1,55 @@
+---
+id: validation-world-rehearsal
+status: proposed
+last-reviewed: 2026-11-27
+---
+
+# Rehearsing the World before staging
+
+**Status: proposed** (Claude, November 27, 2026; built at Guy's go-ahead, with Gemini's review). Staging gives one day of evidence per day. A rehearsal lives a copy of the World locally, days at a time, so a change can be tried before it costs a staging day.
+
+## Where it sits
+
+Each tier catches what the one before cannot, at a higher cost:
+
+1. **Dry run** ([`mechanism-dry-run.md`](mechanism-dry-run.md)): a Body mechanism's arithmetic with the living Threads' genes. No models; seconds.
+2. **Replay** (`model:replay`, `model:quality`, `world:happening-replay`): one cognitive job asked again over recorded requests. Minutes, under a dollar. It cannot show what a changed answer does downstream.
+3. **Rehearsal** (`world:fast-forward`): the whole chain (World, Body, attention, talk, plans, reflection) living on for days from a copy of staging, with real models. It shows what a change does to lives, before staging.
+4. **Staging**: the society as it is, in real time.
+
+## How
+
+- **`npm run world:snapshot -- --env staging`** copies the whole World, every table page by page, into `.fibre/snapshots/` as one SQLite file. The World's alarm is stopped while it is read, so the copy is of one moment, and it is woken again however the copy ends. The copy holds every Thread's private life, so it stays in `.fibre/`, like captures. Start between :08 and :50 past the hour; the hourly watchdog runs at :05. The checkout must be the deployed commit (the schema digests are compared).
+- **`npm run world:fast-forward -- --days N`** copies the newest snapshot again for each run and lets it live on:
+  - **One wiring.** The World's processes are wired by `lived-world-processes.mjs`, the same module the deployed World uses, with the deployed organism policy and models.
+  - **World time.** Every process reads a virtual clock. The World's alarm only records when it next wants to wake, and the clock jumps there. A day of quiet hours costs nothing.
+  - **Who lives.** Resting Threads stay at rest. `--rest` rests more of them, in the copy only, for a smaller and cheaper rehearsal.
+  - **Spending.** Every model call is priced at list price, and the run stops at `--max-cost` (default $5). The report gives cost per simulated Thread-day.
+  - **Readout.** For each living Thread: moments and places (how many at home), encounters and with whom, World happenings, what it noticed, and its journal entries and memories. The World's records themselves stay in the run's `world.sqlite` for `thread:chain`-style reading.
+  - **What differs from staging.** The library display is not filled from the public catalogue, so a library shows only the books it already keeps. Presentation and portraits are not published.
+
+## The clock
+
+A rehearsal is only as good as its time. Every World process takes its clock from the run. Wall-clock reads that remain are found, not assumed away: the rehearsal notes every `Date.now()` or argument-less `new Date()` made by World or core code, by call site, without changing its value. Model calls, SDKs and timings keep real time, as review asked (a virtual `Date` across network calls would break token expiry, retries and timings). The report lists the sites. One that only times an answer (`interior-cognition.mjs`) is harmless. One whose time reaches a record is a leak to fix before a rehearsal's result is trusted. `tools/world/world-fast-forward.test.mjs` pins the main path: a planned day is lived at its planned moments in World time.
+
+## A/B
+
+An arm is one run from the snapshot. Two arms differ in exactly one thing:
+
+- a model for one job: `--route social.live-turn=openai:gpt-5.6-terra`;
+- the organism policy: `--policy`;
+- who rests: `--rest`.
+
+The World's happenings are drawn from each occasion's own situation and time, so arms meet the same chances until their lives diverge. After that they are independent, and the models' own sampling differs run to run.
+
+Reading the result:
+
+- **One run per arm is a failure screen**, not proof of an effect: it catches a collapse, a runaway or a silence.
+- **Before acting on a moderate difference,** run two or three times per arm, for five simulated days, and look for movement in the same direction, on the Threads whose genes predict it (review, Nov 27).
+- **Check the cohort's genetic spread first.** The run prints the orientations of `sensory_load`, `social_contact` and `social_energy` for each living Thread. A cohort without spread cannot show a gene effect.
+
+## What it cannot prove
+
+- A rehearsal of eight living Threads is not staging's whole society, and a copy taken on one day is one starting point. It guides decisions; it is not evidence of what staging does.
+- Real models at real latency bound its speed. Idle time is skipped, but every moment of thought is paid for.
+- It is a rehearsal of the World as deployed. Anything the deployed World does outside the lived processes (visitors, presentation, operator routes) is not in it.

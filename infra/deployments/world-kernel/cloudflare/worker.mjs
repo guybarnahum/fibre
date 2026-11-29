@@ -12,6 +12,7 @@ import { openLivedExperienceInspectionStore, openLivedExperienceStore } from "#s
 import { keepLibraryBooks } from "#services/world-kernel/src/scene-glance.mjs";
 import { fetchGutenbergText } from "#integrations/books/gutenberg-text.mjs";
 import {readWorldEventOverview} from "#services/world-kernel/src/world-event-observatory.mjs";
+import {readWorldSnapshotPage} from "#services/world-kernel/src/world-snapshot.mjs";
 import {readPublicSociety} from "#services/world-kernel/src/public-society.mjs";
 import {openInformationDisclosureStore} from "#services/world-kernel/src/information-disclosure-store.mjs";
 import {knowledgeMeasures} from "#services/world-kernel/src/knowledge.mjs";
@@ -810,6 +811,25 @@ export class FibreWorldDurableObject extends DurableObject {
         return Response.json(await keepLibraryBooks({experienceStore:experience,limit,at:new Date().toISOString(),
           catalogue:{fetchText:(query)=>fetchGutenbergText(query)}}));
       }finally{experience.close?.();}
+    }
+    // For an operator rehearsing the World locally (world:fast-forward): the
+    // whole World, a table page at a time. Read-only and Thread-private.
+    if(url.pathname==="/internal/world/snapshot"){
+      if(request.method!=="GET")return Response.json({error:"METHOD_NOT_ALLOWED"},{status:405});
+      if(!privateOperatorAuthorized(request,this.env)){
+        return Response.json({error:"PRIVATE_TOKEN_REQUIRED"},{status:403});
+      }
+      const table=url.searchParams.get("table");
+      if(table===null)return Response.json({at:new Date().toISOString(),
+        schemaDigest:this.env.FIBRE_WORLD_SCHEMA_DIGEST??null,gitSha:this.env.FIBRE_DEPLOYMENT_GIT_SHA??null});
+      const number=(name,fallback)=>url.searchParams.has(name)?Number(url.searchParams.get(name)):fallback;
+      try{
+        return Response.json(readWorldSnapshotPage(this.worldStorage,{table,
+          after:number("after",null),offset:number("offset",null),limit:number("limit",500)}));
+      }catch(error){
+        if(error instanceof TypeError)return Response.json({error:"INVALID_WORLD_SNAPSHOT_REQUEST",message:error.message},{status:400});
+        throw error;
+      }
     }
     if(url.pathname==="/internal/world-events/overview"){
       if(request.method!=="GET")return Response.json({error:"METHOD_NOT_ALLOWED"},{status:405});
