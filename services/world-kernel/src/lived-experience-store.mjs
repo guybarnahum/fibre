@@ -1006,7 +1006,9 @@ export class LivedExperienceStore {
     }catch(error){throw translateStorageError(error);}
   }
 
-  completeEnvironmentalFollowup({sourceEncounterRef,resultEncounterRef=null,completedAt}) {
+  // superseded: it was to change the scene, but the place and minute already
+  // hold another happening; it completes with no result of its own.
+  completeEnvironmentalFollowup({sourceEncounterRef,resultEncounterRef=null,superseded=false,completedAt}) {
     assertId("World follow-up source",sourceEncounterRef);
     if(resultEncounterRef!==null)assertId("World follow-up result",resultEncounterRef);
     assertIsoTimestamp("World follow-up completedAt",completedAt);
@@ -1019,7 +1021,8 @@ export class LivedExperienceStore {
         throw new TypeError("World follow-up must be decided before completion");
       }
       const decision=JSON.parse(row.decision_json);
-      if((decision.outcome==="changed")!==(resultEncounterRef!==null)){
+      if(superseded?decision.outcome!=="changed"||resultEncounterRef!==null
+        :(decision.outcome==="changed")!==(resultEncounterRef!==null)){
         throw new TypeError("World follow-up result contradicts decision");
       }
       if(row.completed_at!==null){

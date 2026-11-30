@@ -271,7 +271,9 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
     // writes only when a new semantic record is admitted. The day's one spoken
     // social act also appends one relational-ledger offer. Each commanded
     // event's command also writes the index that keeps event rebuilds linear.
-    const budget=Number(process.env.FIBRE_WORLD_WRITE_BUDGET??293/7);
+    // A Thread's first arrival at a public venue teaches it that venue (row
+    // and key, once per venue ever; learning-place gap, Nov 29).
+    const budget=Number(process.env.FIBRE_WORLD_WRITE_BUDGET??307/7);
     assert.ok(report.rowsPerThreadDay<=budget,
       "World write budget exceeded "+report.total+"/7: "+JSON.stringify(report.byStore));
     // New alarm activities are measured after the original day budget, so
@@ -808,7 +810,7 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
     // Derived from the validated pre-change operation counts and the now
     // single-B-tree pending queues / retired indexes. Guy validates after-map.
     const activityCeilings={
-      plan:21,"lived-boundary":126,"social-act":15,
+      plan:21,"lived-boundary":140,"social-act":15,
       "noticed-experience":10,"consolidation-queue":8,
       "social-opportunity":30,"ambient-scene":9,consolidation:74,
       "contact-source":28,"contact-afterthought":17,
@@ -824,6 +826,8 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
       // opened (social act and outreach +1, remarks +3, continuation +7).
       // November 9: each memory's command also writes the event-reference
       // index that keeps event-table rebuilds linear (consolidation +2).
+      // November 30: a first arrival at a public venue teaches it (row and
+      // key, once per venue; lived-boundary +14 for seven arrivals).
     };
     const activities=Object.fromEntries(Object.entries(mapReport.activities)
       .concat(Object.keys(activityCeilings).filter(name=>!(name in mapReport.activities))
@@ -1042,7 +1046,8 @@ test("a real arrival boundary includes semantic regulation, wake rearm and settl
     // The compact semantic head is one PK B-tree write per new state, not
     // the former rowid + autoindex + secondary-index projection. This is
     // an upper bound; the printed measurement remains authoritative.
-    const bound=Number(process.env.FIBRE_WORLD_BOUNDARY_WRITE_BUDGET??15);
+    // First arrival at a venue also teaches it (two writes, once per venue).
+    const bound=Number(process.env.FIBRE_WORLD_BOUNDARY_WRITE_BUDGET??17);
     assert.ok(report.total/outcomes.length<=bound,
       "boundary write budget "+report.total+"/"+outcomes.length+": "
         +JSON.stringify(report.byStore));

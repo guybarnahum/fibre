@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { localWorldStateStorage } from "../../services/world-kernel/test/support/world-state-storage-fixture.mjs";
 import { installWorldSchemas } from "../../services/world-kernel/src/world-schema-installation.mjs";
@@ -71,6 +72,14 @@ test("a rehearsed World lives its planned day at the planned moments, in World t
     assert.ok(establishedAt.every((value) => value >= at("08:00") && value <= at("19:00")),
       "a moment was lived at wall-clock time, not World time");
     assert.ok(result.passes < 200, "the World needed a pass for every second, not for each moment");
+    // Going somewhere is how a Thread comes to know it, so it can go back
+    // (learning-place gap, Nov 29); a Thread that went before arriving taught
+    // it learns the venues it was enacted at, at once.
+    const known = () => lived.listKnownPublicPlaces(threadId).map((place) => place.ref).sort();
+    assert.deepEqual(known(), [library.ref, room.ref].sort(), "arriving at a venue did not make it known");
+    const raw = new DatabaseSync(path); raw.prepare("DELETE FROM thread_known_places").run(); raw.close();
+    assert.equal(lived.learnVisitedPublicPlaces(threadId), 2, "the venues it went to were not learned from its own moments");
+    assert.deepEqual(known(), [library.ref, room.ref].sort(), "a venue it went to stayed unknown");
     world.close(); lived.close();
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });

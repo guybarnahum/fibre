@@ -445,3 +445,34 @@ test("unobserved environmental follow-up does not invent an outage-time event",a
       "recovering a missed opportunity erased its source event");
   }finally{f.close();}
 });
+
+// A fresh happening can land on the very place and minute a follow-up falls
+// on (213 retries in the Nov 29 rehearsal): what happened there then stands,
+// and the follow-up is superseded once, never retried forever.
+test("a follow-up whose place and minute already hold another happening is superseded, not retried",async()=>{
+  const f=fixture();
+  try{
+    f.source("wpl_shared_corner","A street vendor sets up a cart.");
+    const story={storyVersion:"encounter-story-v0.1",beats:[{actorThreadId:null,kind:"occurrence",text:"A bus pulls up."}]};
+    const fresh=f.experiences.recordEncounterStory({occurredAt:DUE,
+      threadPresence:[{threadId:f.local.threadId,situationId:`sit_${f.local.threadId}`}],story,
+      visualization:createEncounterVisualization({occurredAt:DUE,story,scene:"At wpl_shared_corner.",
+        sourceReferences:["wpl_shared_corner"],depictedThreadRefs:[]})},{uniquePlaceOccurrenceRef:"wpl_shared_corner"});
+    f.setCurrent([f.situation(f.local,"wpl_shared_corner")]);
+    const modelAdapter={async invoke(request){
+      if(request.clientRequestId.startsWith("encounter-attention_"))return {output:{outcome:"not_noticed",
+        experienceText:null,passedReason:"busy"},provenance:{provider:"fixture",modelId:"attention"}};
+      return {output:{outcome:"changed",occurrenceText:"The vendor's cart tips over.",
+        potentialObserverThreadIds:[f.local.threadId]}};
+    }};
+    const process=createWorldEnvironmentEvolution({experienceStore:f.experiences,livedNowStore:f.livedNowStore,
+      worldReader:f.worldReader,semanticStateStore:f.semanticStateStore,memoryStore:f.memoryStore,
+      modelAdapter,now:()=>DUE});
+    const result=await process.runOnce();
+    assert.equal(result.failed,0,"a follow-up landing on another happening failed");
+    assert.equal(result.results[0].outcome,"superseded","the follow-up was not superseded");
+    assert.equal(result.nextDueAt,null,"a superseded follow-up stayed due");
+    assert.equal(f.experiences.getSharedEnvironmentalStory({occurredAt:DUE,placeRef:"wpl_shared_corner"}).encounterId,
+      fresh.encounterId,"what happened there then was changed");
+  }finally{f.close();}
+});

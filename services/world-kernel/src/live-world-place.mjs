@@ -20,6 +20,13 @@ export const LIVE_WORLD_PLACE_POLICY = Object.freeze({
 
 const tableExists=worldTableExists;
 
+// A Genesis context World admitted with no real venue bound to it: a
+// description of where a childhood was spent, not somewhere a Thread can go
+// today (the learning-place gap, Nov 29). A Thread in one may stay; none is
+// offered as a new destination or kept as where its days are spent.
+export const unboundContext=(place)=>place?.authority===LIVE_WORLD_PLACE_POLICY.version
+  &&(place.physicalVenue??null)===null;
+
 function parseRecord(name, value) {
   try { return JSON.parse(value); }
   catch (error) { throw new IntegrityError(`${name} is not valid JSON: ${error.message}`); }

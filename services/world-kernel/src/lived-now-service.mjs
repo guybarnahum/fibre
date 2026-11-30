@@ -23,6 +23,7 @@ import { placeEpisodeRevisionRef } from "./situated-life-evidence.mjs";
 import {authoredGenesisPlaceLocality,genesisContextLocations,isModernGenesisPlace,isModernGenesisWorldPlace} from "./current-thread-location.mjs";
 import { booksToContinueAt } from "./scene-glance.mjs";
 import { livelihoodForPlanning } from "./thread-livelihood.mjs";
+import { unboundContext } from "./live-world-place.mjs";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const FORWARD_PLAN_MS = 12 * 60 * 60 * 1000;
@@ -228,7 +229,10 @@ function knownPlaceRefsAt(livedNowStore, episodes, threadId, at) {
   const situated = episodes
     .filter((episode) => Date.parse(episode.startAt) <= instant)
     .map(placeEpisodeRevisionRef);
-  const shared = livedNowStore.ensureWorldPlaces(threadId).map((place) => place.ref);
+  // Genesis contexts with no real venue are not new destinations: a Thread
+  // in one may begin there (its starting place), never set out for one.
+  const shared = livedNowStore.ensureWorldPlaces(threadId)
+    .filter((place) => !unboundContext(place)).map((place) => place.ref);
   const discovered=livedNowStore.listKnownPlaces?.(threadId).map(place=>place.ref)??[];
   const told=livedNowStore.listKnownPublicPlaces?.(threadId).map(place=>place.ref)??[];
   return [...new Set([...situated,...shared,...discovered,...told])];

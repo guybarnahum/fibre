@@ -218,8 +218,15 @@ export function createWorldEnvironmentEvolution({
                 depictedThreadRefs:[],
               }),
             },{uniquePlaceOccurrenceRef:opportunity.placeRef});
+            // The place and minute already hold another happening (a fresh
+            // one landing where this follow-up falls): that is what happened
+            // there then, so this one is superseded, never retried forever.
             if(recorded.story.continuationOfEncounterRef!==source.encounterId){
-              throw new TypeError("World place/time already belongs to a different occurrence");
+              experienceStore.completeEnvironmentalFollowup({sourceEncounterRef:opportunity.sourceEncounterRef,
+                superseded:true,completedAt:at});
+              results.push(Object.freeze({sourceEncounterRef:opportunity.sourceEncounterRef,
+                outcome:"superseded",encounterId:recorded.encounterId}));
+              continue;
             }
             encounterId=recorded.encounterId;
             // Perceptibility is not attention. Each admitted possible observer

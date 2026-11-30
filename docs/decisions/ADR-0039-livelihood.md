@@ -1,7 +1,7 @@
 ---
 id: adr-0039-livelihood
 status: accepted
-last-reviewed: 2026-11-21
+last-reviewed: 2026-11-30
 canonical: true
 ---
 
@@ -19,6 +19,7 @@ On staging (November 18–21) all eight Threads lived one life: 22 years old, in
 - **Skills** are what a Thread has evidence of being able to do, in its own words, each citing the memories (later the work, courses and moments) it rests on. There is no level and no score; a buyer's judgement is the buyer's.
 - **Its life situation** — what it is doing with its life now, where, its rhythm, hopes, worries and open questions — is its own continuation of its own past, in its own words.
 - Both are formed once from its formative memories, family, interests and the places it knows, and are later revised only in its own reflection (L5).
+- **Real places only (Nov 30).** The places offered are ones a Thread can go to: places it knows, venues it has been to, and the public venues of its city; never a Genesis context with no real venue. L1 offered those contexts, and all eight living Threads named one (the learning-place gap). The first revision trigger is therefore a World fact: when the place its account names is not one it can go to, its next reflection reconsiders where those days are spent, from its own earlier account and real places only (`experience.livelihood-formation` v2, situation only; skills unchanged). World never names another place for it. Until it has reconsidered, its plan is not offered that place.
 
 **World attests facts, the Thread decides.** World keeps places, where a Thread actually was (attendance), and later the ledger and prices. Whether to go to work today, to learn, apply, accept, quit or borrow is always the Thread's own choice, with consequences.
 
@@ -36,7 +37,7 @@ On staging (November 18–21) all eight Threads lived one life: 22 years old, in
 | L2 | Work and study lived at their places; household events at home | planned |
 | L3a | The Fibre bank, payroll, unemployment by application, thinking paced by tokens | planned |
 | L4 | What money does to the Body: the provision percept through existing regulators | planned |
-| L5 | Learning, the path explored with others, reconsidering on triggers | planned |
+| L5 | Learning, the path explored with others, reconsidering on triggers (the first trigger, a place it cannot go to, is built) | planned |
 | L3b | Real work on Fibre's task board, with sealed secrets | planned |
 | L6 | Threads in the market with each other | planned |
 | L3c | Real work beyond Fibre's channels | awaiting Guy's decision |

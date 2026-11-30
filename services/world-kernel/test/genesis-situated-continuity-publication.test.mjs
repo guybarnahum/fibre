@@ -262,7 +262,38 @@ test("Genesis birth publishes participant/place continuity through canonical sit
     database.close();
   }));
 
-test("a Genesis public venue can become live shared World presence without rewriting historical place evidence", async () =>
+// The learning-place gap (Nov 29): a Genesis context with no real venue is a
+// description of a childhood place, not somewhere a Thread can set out for.
+test("a Genesis place with no real venue is never offered as somewhere to go", async () =>
+  withDatabase(async (databasePath) => {
+    const { world, birth } = publicationCandidate();
+    const storage = localWorldStateStorage(databasePath);
+    const genesis = new GenesisStore(storage);
+    genesis.recordWorldSpec(world);
+    genesis.publishBirth(birth);
+    genesis.close();
+    const stores = { worldStore: openWorldStore(storage), identityStore: openIdentityStore(storage),
+      semanticStateStore: openSemanticStateStore(storage), memoryStore: openAutobiographicalMemoryStore(storage),
+      situatedLifeStore: openSituatedLifeStore(storage), livedNowStore: openLivedNowStore(storage) };
+    const [library] = stores.livedNowStore.ensureWorldPlaces(birth.thread.threadId);
+    let offered = null;
+    const modelAdapter = { async invoke(request) {
+      if (request.input?.interoception) return { output: { states: [] }, provenance: { provider: "fixture", modelId: "fixture", providerRequestId: request.clientRequestId } };
+      const context = request.input.concern.externalContext;
+      offered = context.availablePlaces.map((place) => place.ref);
+      return { output: { result: { stops: [{ startAt: context.horizon.startAt, endAt: context.horizon.endAt,
+        physicalPlaceRef: context.startingPlaceRef, presenceMode: "physical", wakefulness: "awake", mediatedContext: "",
+        activity: "Stay in.", purpose: "Rest.", outwardActivity: "resting", travelFromPrevious: "" }] },
+        evidenceRefs: [], conflictingMotives: [], uncertainty: null },
+        provenance: { provider: "fixture", modelId: "fixture", providerRequestId: request.clientRequestId } };
+    } };
+    await createLivedNowService({ ...stores, modelAdapter })
+      .ensure({ threadId: birth.thread.threadId, at: birth.manifest.publication.publishedAt });
+    assert.ok(offered !== null && !offered.includes(library.ref), "a Genesis place with no real venue was offered as a destination");
+    for (const store of Object.values(stores)) store.close();
+  }));
+
+test("a Genesis public venue bound to a real venue can become live shared World presence without rewriting historical place evidence", async () =>
   withDatabase(async (databasePath) => {
     const { world, birth } = publicationCandidate();
     const storage = localWorldStateStorage(databasePath);
@@ -290,7 +321,12 @@ test("a Genesis public venue can become live shared World presence without rewri
       false,
       "private home history must not become shared physical space",
     );
-    const sharedLibrary = sharedPlaces[0];
+    // World binds the Genesis library to a real venue; only then is it
+    // somewhere to go (learning-place gap, Nov 29).
+    livedNowStore.bindPhysicalVenue({ threadId: birth.thread.threadId, contextPlaceRef: sharedPlaces[0].ref,
+      venueIdentity: "fixture:genesis-library", displayName: "Genesis public library", locality: "Example City",
+      country: "Example Country", evidenceRef: "https://example.org/genesis-library" });
+    const sharedLibrary = livedNowStore.ensureWorldPlaces(birth.thread.threadId)[0];
 
     const modelAdapter = {
       async invoke(request) {

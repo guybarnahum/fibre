@@ -9,7 +9,7 @@ import {
   formFormativeInterests,interestsInReflection,
 } from "./thread-interests.mjs";
 import {MOMENT_SCHEMA,admitMoments,momentsInReflection,normalizeMoments} from "./felt-expertise.mjs";
-import {formLivelihood} from "./thread-livelihood.mjs";
+import {formLivelihood,livelihoodPlaceOffer,strandedLivelihood} from "./thread-livelihood.mjs";
 import {REGARD_SCHEMA,admitRegard,normalizeRegard} from "./perceived-regard.mjs";
 import {ENGAGEMENT_READINGS,RECORDED_READINGS} from "./engagement.mjs";
 import {createExchangeMeaning} from "./exchange-meaning.mjs";
@@ -55,9 +55,15 @@ function requireMethod(name,value,method){
 
 // The places this Thread knows in its city: Genesis places the World admits,
 // places it has been to, and public venues it has been told of.
+// Where a Thread could say its days are spent: places it knows, venues it
+// has been to, and the public venues of its city; never a Genesis context
+// with no venue (learning-place gap, Nov 29).
 function livelihoodPlaces(livedNowStore,threadId){
-  return [...(livedNowStore.ensureWorldPlaces?.(threadId)??[]),...(livedNowStore.listKnownPlaces?.(threadId)??[]),
-    ...(livedNowStore.listKnownPublicPlaces?.(threadId)??[])].slice(0,16);
+  const seen=new Set();
+  return livelihoodPlaceOffer([...(livedNowStore.ensureWorldPlaces?.(threadId)??[]),
+    ...(livedNowStore.listKnownPlaces?.(threadId)??[]),...(livedNowStore.listKnownPublicPlaces?.(threadId)??[]),
+    ...(livedNowStore.listPublicPlacesNearCurrentLife?.(threadId,{limit:6})??[])])
+    .filter(place=>!seen.has(place.ref)&&seen.add(place.ref)).slice(0,16);
 }
 
 function boundedMemories(memories){
@@ -577,8 +583,12 @@ export function createExperienceConsolidationProcess({
           experienceStore,modelAdapter,asOf:consolidation.startedAt,
         });
       }
-      // Likewise, once, what it can do and what it is doing with its life now.
+      // Likewise, once, what it can do and what it is doing with its life now;
+      // and again when the place it named is not one it can go to, after
+      // learning the venues it has actually been to (learning-place gap).
       if(typeof experienceStore.getCurrentLivelihood==="function"){
+        const stranded=strandedLivelihood({experienceStore,livedNowStore,threadId:consolidation.threadId});
+        if(stranded!==null)livedNowStore.learnVisitedPublicPlaces?.(consolidation.threadId);
         const places=livelihoodPlaces(livedNowStore,consolidation.threadId);
         await formLivelihood({
           thread,memories:memoryStore.listCurrentMemories(consolidation.threadId),
@@ -587,6 +597,7 @@ export function createExperienceConsolidationProcess({
           places,city:places.map(place=>place.locality&&place.country?`${place.locality}, ${place.country}`:null)
             .find(Boolean)??null,
           experienceStore,modelAdapter,asOf:consolidation.startedAt,
+          reconsider:stranded===null?null:{livelihood:stranded,sourceRef:consolidation.consolidationId},
         });
       }
       // Its Body now, in its own words: a reflection that feels it bounds

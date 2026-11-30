@@ -89,7 +89,7 @@ async function main(argv) {
     { createLivedWorldProcesses }, { createThreadJournalBook }, { openLivedExperienceStore }, { openThreadLifeRestStore },
     { configureWorldOrganismPolicy }, { loadDeploymentManifest, resolveServiceDeployment },
     { meteredReasoningIntegration, routedReasoningIntegration, selectMeaningIntegration, reasoningIntegrationFor },
-    { parseModelSpec }, { resolveGeoNamesLocality }, { parseJsonc }, { PRICES, costOf }, { readWorldRun },
+    { parseModelSpec }, { resolveGeoNamesLocality }, { parseJsonc }, { PRICES, costOf }, { readWorldRun, printWorldRun },
     { readGutenbergPassage },
   ] = await Promise.all([
     import("../shared/local-world-state.mjs"), import("../../services/world-kernel/src/persistence.mjs"),
@@ -199,7 +199,9 @@ async function main(argv) {
   trace.restore();
   await new Promise((done) => events.end(done));
 
-  const run = readWorldRun({ path, from: startedAt, to: clock.iso() });
+  const captures = (await readFile(join(dir, "events.jsonl"), "utf8")).split("\n")
+    .filter((line) => line.startsWith('{"event":"model-capture"')).map((line) => JSON.parse(line));
+  const run = readWorldRun({ path, from: startedAt, to: clock.iso(), captures });
   const days = (clock.ms() - Date.parse(startedAt)) / 86_400_000;
   const report = { snapshot: { at: meta.at, gitSha: meta.gitSha }, label: o.label, routes: o.routes, policy: o.policy,
     rested: o.rest, from: startedAt, to: clock.iso(), passes: result.passes, stopped: result.stopped,
@@ -214,11 +216,7 @@ async function main(argv) {
     .map(([job, { calls: n, cost: c }]) => `${job} ${n} ($${c.toFixed(2)})`).join(" · ")}`);
   console.log(`  conversations ended: ${Object.entries(endings).map(([why, n]) => `${why} ${n}`).join(", ") || "none"}`
     + ` · social chances: ${Object.entries(run.socialChances).map(([outcome, n]) => `${outcome} ${n}`).join(", ") || "none"}`);
-  for (const thread of run.living) {
-    console.log(`  ${thread.name}: ${thread.moments} moments in ${thread.places} places (${thread.atHome} at home) · `
-      + `${thread.encounters} encounters, ${thread.withOthers} with others (${thread.met.join(", ") || "no one"}) · `
-      + `${thread.happenings} World happenings · noticed ${thread.noticed} · read ${thread.readings} books · ${thread.journal} journal entries, ${thread.memories} memories`);
-  }
+  printWorldRun(run, { rehearsal: true });
   if (report.wallClockReads.length > 0) {
     console.log("World code read the wall clock (a timing is harmless; World time from it is a leak):");
     for (const { site, reads } of report.wallClockReads.slice(0, 8)) console.log(`  ${reads}× ${site.replace(`${ROOT}/`, "")}`);

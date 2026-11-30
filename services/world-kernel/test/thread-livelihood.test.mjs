@@ -11,7 +11,8 @@ import { openSemanticStateStore } from "../src/semantic-state-store.mjs";
 import { selectDevelopedSelfEvidence } from "../src/interior-cognition.mjs";
 import { formPersonalLivedPlan } from "../src/lived-plan-cognition.mjs";
 import { worldPlaceRef } from "../src/live-world-geography.mjs";
-import { attendedHours, formLivelihood, livelihoodForPlanning } from "../src/thread-livelihood.mjs";
+import { attendedHours, formLivelihood, livelihoodForPlanning, livelihoodPlaceOffer, strandedLivelihood } from "../src/thread-livelihood.mjs";
+import { LIVE_WORLD_PLACE_POLICY } from "../src/live-world-place.mjs";
 
 const seed=JSON.parse(readFileSync(new URL("../../../fixtures/threads/mina.thread.json",import.meta.url),"utf8"));
 const SELF="thr_livelihood_hana",AT="2026-11-21T09:00:00.000Z";
@@ -117,3 +118,36 @@ test("attendance counts only the hours World enacted it at the place of its live
   ]});
   assert.equal(hours,6,"time on the way, or elsewhere, counted as being there");
 });
+
+// The learning-place gap (Nov 29): L1 offered Genesis contexts with no real
+// venue, and all eight living Threads named one. A Thread whose account names
+// somewhere it cannot go reconsiders where its days are spent, in its own
+// reflection, from real places only; World never names another for it.
+test("a Thread whose life is spent somewhere it cannot go reconsiders where, in its own words, once",
+  world(async({experience,thread})=>{
+    const context={ref:"wpl_genesis_learning",displayName:"Learning place",placeKind:"library_or_learning",
+      authority:LIVE_WORLD_PLACE_POLICY.version};
+    const venue={ref:"wpl_public_cafe",displayName:"Tomoca Coffee",placeKind:"cafe",physicalVenue:{ref:"venue_cafe"}};
+    const places={getWorldPlace:(_id,ref)=>[context,venue].find(place=>place.ref===ref)??null};
+    experience.recordLivelihood({threadId:SELF,evidenceRefs:["mem_kiosk"],formedBy:"formative_reflection",
+      sourceRef:"formative_reflection",asOf:AT,livelihood:{now:"I study most days.",place:context.ref,placeRef:context.ref,
+        rhythm:"Weekdays.",hopes:"x",worries:"y",openQuestions:[]}});
+    assert.equal(livelihoodForPlanning({experienceStore:experience,livedNowStore:places,threadId:SELF}).placeRef,undefined,
+      "a day plan was offered somewhere the Thread cannot go");
+    const stranded=strandedLivelihood({experienceStore:experience,livedNowStore:places,threadId:SELF});
+    assert.ok(stranded!==null,"a life spent somewhere it cannot go was not noticed");
+    const {calls,adapter}=answer({situation:{now:"I fix phones and read at the cafe on slow days.",place:venue.ref,
+      rhythm:"Six days a week.",hopes:"x",worries:"y",openQuestions:[],evidenceRefs:["mem_kiosk"]}});
+    const reconsider=()=>formLivelihood({thread,memories:MEMORIES,experienceStore:experience,modelAdapter:adapter,asOf:AT,
+      places:livelihoodPlaceOffer([context,venue]),reconsider:{livelihood:stranded,sourceRef:"exc_reconsidered"}});
+    await reconsider();
+    await reconsider();
+    assert.equal(calls.length,1,"a reconsidered account was reconsidered again");
+    assert.deepEqual(calls[0].input.places.map(place=>place.placeRef),[venue.ref],"a place it cannot go was offered");
+    assert.equal(calls[0].input.earlier.now,"I study most days.","it reconsidered without its own earlier account");
+    const life=experience.getCurrentLivelihood(SELF);
+    assert.equal(life.placeRef,venue.ref,"its reconsidered account does not name where it now says its days are spent");
+    assert.equal(strandedLivelihood({experienceStore:experience,livedNowStore:places,threadId:SELF}),null,
+      "a reconsidered account still names somewhere it cannot go");
+    assert.equal(experience.listCurrentSkills(SELF).length,0,"reconsidering where its days are spent rewrote its skills");
+  }));

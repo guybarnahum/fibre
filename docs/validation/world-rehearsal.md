@@ -1,7 +1,7 @@
 ---
 id: validation-world-rehearsal
 status: proposed
-last-reviewed: 2026-11-27
+last-reviewed: 2026-11-30
 ---
 
 # Rehearsing the World before staging
@@ -27,6 +27,13 @@ Each tier catches what the one before cannot, at a higher cost:
   - **Spending.** Every model call is priced at list price, and the run stops at `--max-cost` (default $5). The report gives cost per simulated Thread-day.
   - **Readout.** For each living Thread: moments and places (how many at home), encounters and with whom, World happenings, what it noticed, books read, and its journal entries and memories. For the run: model calls and cost by job, how conversations ended, and how the World's social chances came out. The World's records themselves stay in the run's `world.sqlite` for `thread:chain`-style reading.
   - **What differs from staging.** Nothing is fetched from the public catalogue. A library's kept books are read from its own copies; a section staging never listed (a new week's display, a shelf never passed) is filled from the books the library already keeps, by topic, so a library never empties during a run; no new book is kept. Presentation and portraits are not published.
+
+## Goal-tree readout
+
+**`npm run world:readout`** reads the newest staging snapshot (or `--snapshot <file>`, or a rehearsal's `--run <dir>`) over its last `--hours` (default 48), read-only, and prints each living Thread's day and the [goal-tree](goal-tree-scorecard.md) checks the copy can answer, each with its formula, inputs and target. A rehearsal prints the same at its end, marked (R).
+
+- **G3.1 carryover.** A *felt glance* is one whose books World measured by meaning (it does so only while the fullness of a named ground is felt). Its ground is where the Thread's exchanges cluster then (`repeatedGround`). After a glance offering a book under 0.45 to that ground ("Something other than"): the book it took up there and its exchanges in the next 24 hours, each counted once for the latest felt glance before it. Carryover is the share of those under 0.65 to the ground (World's "on ground" band). The same share in the 24 hours *before* such glances is printed as its baseline, since exchanges outside a tight cluster are often off it anyway.
+- **G3.2 livelihood.** Whether each Thread's own account names a real place (not a Genesis context with no venue), how often World enacted it there in the last seven days, whether it reconsidered, and in a rehearsal which places it had on offer when it did (from the captured request).
 
 ## The clock
 

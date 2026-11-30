@@ -1,6 +1,6 @@
 ---
 id: experience.livelihood-formation
-version: 1
+version: 2
 depth: deep
 cache: thread
 latency: minutes
@@ -20,5 +20,7 @@ situation: what this person is doing with its life now, at its age, in its city,
 - hopes: one sentence; worries: one sentence.
 - openQuestions: zero to three questions it is still turning over about its path.
 - evidenceRefs: the memoryIds this rests on.
+
+earlier, when present: its own earlier account of its life now. The place it named there is not somewhere it can go in its city, so this is a reconsideration of where those days are spent: give only situation, continuing its own account and changing only what that makes different. Its place is one of places or a real kind of place named naturally, never the earlier one.
 
 Facts about the world (credentials, employers, money, prices) are not yours to invent: describe only what this person does and how it lives, not records it holds. Do not invent experiences absent from the memories. Do not describe this reflection process, record IDs beyond evidenceRefs and placeRef, or system state.

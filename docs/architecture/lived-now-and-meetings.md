@@ -460,6 +460,8 @@ The first admission policy intentionally exposes only a public library/learning 
 
 Version 1 also makes one explicit society-admission choice: Threads whose Civil Registry records point to the same Genesis source World are admitted into the same new `liveWorldRef` namespace for these bounded public venues. That grouping is **new live World policy**, not evidence that their Genesis histories, homes, schools or past events were shared. A later `PlaceSpec / WorldSlice / ThreadWorldContext` model may replace the grouping rule while preserving the separate live-place authority.
 
+**A Genesis context with no real venue is not a destination** (learning-place gap, Nov 30). An admitted Genesis context (the "Learning place", "School", "Shops / commerce") is a description of where a childhood was spent until World binds a real, externally evidenced venue to it. Unbound, it is never offered to a plan as somewhere to go, nor kept as where a Thread's days are spent; a Thread already in one may begin its next plan there. On staging before this (Nov 23–29) all eight living Threads named one as their livelihood and spent their "library" hours alone at it, with no books and no one else (`unboundContext` in `live-world-place.mjs`).
+
 Flight Planning also receives the World-authoritative IANA time zone as local civil-time context. This lets the Thread plan a morning as morning without Fibre turning UTC into a behavioral rule.
 
 
@@ -470,7 +472,11 @@ optional coordinates, time zone and supporting evidence. The compact
 `world_places` register replaces the special first-pass locality and
 discovered-destination records. A `thread_known_places` relation says which
 World entities a Thread can consider in later plans; it does **not** say
-where the Thread is currently present. City entities are shared facts; an
+where the Thread is currently present. A public venue becomes known when the
+Thread is told of it or when World first enacts it there (going somewhere is
+how one comes to know it, so it can choose to go back; Nov 30). A Thread that
+went to venues before arrival taught them learns them from its own enacted
+moments when it reconsiders its livelihood. City entities are shared facts; an
 unverified specific place is Thread-scoped until independently identified.
 Two Threads knowing a city do not thereby share a café or physical encounter.
 

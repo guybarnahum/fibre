@@ -43,7 +43,7 @@ import {
   listDiscoverableWorldPublicPlaces,setWorldPublicPlaceDiscovery,setWorldPublicPlaceAppearance,
   getWorldPrivatePlace,getWorldPublicPlace,getWorldPlaceEntity,publicVenueOf,
   listKnownWorldPlaces,listLocalWorldPublicPlaces,resolveWorldPlace,coarseWorldPlace,
-  learnWorldPublicPlace,listKnownWorldPublicPlaces,
+  learnWorldPublicPlace,learnVisitedWorldPublicPlaces,listKnownWorldPublicPlaces,
 } from "./live-world-geography.mjs";
 
 export class LivedNowConflictError extends Error {}
@@ -686,6 +686,14 @@ export class LivedNowStore {
     if(this.#readOnly)throw new LivedNowConflictError("read-only World cannot teach a place");
     this.#requireThread(threadId);
     learnWorldPublicPlace(this.#database,threadId,placeRef);
+  }
+
+  // Every public venue it was enacted at, learned at once (before arriving
+  // taught it); returns how many were new to it.
+  learnVisitedPublicPlaces(threadId){
+    if(this.#readOnly)throw new LivedNowConflictError("read-only World cannot teach a place");
+    this.#requireThread(threadId);
+    return learnVisitedWorldPublicPlaces(this.#database,threadId);
   }
 
   listKnownPublicPlaces(threadId,{limit=12}={}){
@@ -1433,6 +1441,13 @@ export class LivedNowStore {
           recordJson,
           digest(situation),
         );
+        // Arriving at a public venue is how a Thread comes to know it, so it
+        // can choose to go back (learning-place gap, Nov 29).
+        const arrivedAt=situation.phase==="at_place"&&situation.location?.kind==="place"
+          ?situation.location.placeRef:null;
+        if(arrivedAt!==null&&getWorldPublicPlace(this.#database,arrivedAt)!==null){
+          learnWorldPublicPlace(this.#database,situation.threadId,arrivedAt);
+        }
         return situation;
       });
     } catch (error) {

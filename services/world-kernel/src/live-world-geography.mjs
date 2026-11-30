@@ -256,6 +256,18 @@ export function learnWorldPublicPlace(db,threadId,placeRef){
   db.prepare("INSERT OR IGNORE INTO thread_known_places(thread_id,place_ref) VALUES(?,?)").run(threadId,placeRef);
 }
 
+// The public venues World enacted this Thread at, once known to it: going
+// somewhere is how one comes to know it (learning-place gap, Nov 29). One
+// statement over its own enacted moments, for a Thread that went before
+// arriving taught it.
+export function learnVisitedWorldPublicPlaces(db,threadId){
+  assertId("visiting Thread",threadId);
+  return db.prepare(`INSERT OR IGNORE INTO thread_known_places(thread_id,place_ref)
+    SELECT DISTINCT r.thread_id,p.place_ref FROM current_situation_records r
+    JOIN world_public_places p ON p.place_ref=json_extract(r.record_json,'$.location.placeRef')
+    WHERE r.thread_id=? AND json_extract(r.record_json,'$.phase')='at_place'`).run(threadId).changes;
+}
+
 export function listKnownWorldPublicPlaces(db,threadId,{limit=12}={}){
   assertId("known venues Thread",threadId);
   return Object.freeze(db.prepare(`SELECT p.record_json,p.record_digest,p.discovery_json,p.appearance_json

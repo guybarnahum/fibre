@@ -2,6 +2,7 @@ import {promptRequest} from "./cognition-prompts.mjs";
 import {assertPlainObject,canonicalJson,sha256} from "./persistence-common.mjs";
 import {memoryInMind} from "./memory-in-mind.mjs";
 import {proposedPlace,worldPlaceRef} from "./live-world-geography.mjs";
+import {unboundContext} from "./live-world-place.mjs";
 
 // A Thread's livelihood (ADR-0039, slice L1): what it can do, and what it is
 // doing with its life now, in its own words and resting on its own memories.
@@ -43,13 +44,31 @@ function livelihoodPlace({threadId,place,offered}){
   }
 }
 
+// The places a Thread can name as where its days are spent: real ones only.
+// A Genesis context with no venue is a description, not somewhere to go.
+export const livelihoodPlaceOffer=(places)=>places.filter(place=>!unboundContext(place));
+
+// Its own account names somewhere it cannot go (all eight living Threads on
+// Nov 29, from L1's offer of Genesis contexts): it reconsiders, in its own
+// reflection, where those days are spent. World only says the place it
+// named is not one it can go to; it never names another.
+export function strandedLivelihood({experienceStore,livedNowStore,threadId}){
+  const current=experienceStore?.getCurrentLivelihood?.(threadId)??null;
+  if(current?.placeRef==null)return null;
+  return unboundContext(livedNowStore?.getWorldPlace?.(threadId,current.placeRef,{required:false})??null)?current:null;
+}
+
 // Once, for a Thread that has never given an account of its livelihood: one
 // reflection over its formative memories, family, interests and the places
-// it knows. Skills and situation each cite memories it actually has.
+// it knows. Skills and situation each cite memories it actually has. Again,
+// for its situation only, when its account names somewhere it cannot go
+// (reconsider: that account, and the reflection it is reconsidered in).
 export async function formLivelihood({thread,memories,interests=[],relations=[],places=[],city=null,
-  experienceStore,modelAdapter,asOf}){
+  experienceStore,modelAdapter,asOf,reconsider=null}){
   const threadId=thread.threadId;
-  if(experienceStore.getCurrentLivelihood(threadId)!==null)return null;
+  const current=experienceStore.getCurrentLivelihood(threadId);
+  if(current!==null&&(reconsider===null||current.revision!==reconsider.livelihood.revision))return null;
+  if(current===null&&reconsider!==null)return null;
   const formative=[...memories]
     .sort((a,b)=>(b.salience??0)-(a.salience??0)||String(a.memoryId).localeCompare(String(b.memoryId)))
     .slice(0,FORMATIVE_MEMORY_LIMIT);
@@ -66,12 +85,16 @@ export async function formLivelihood({thread,memories,interests=[],relations=[],
       subjectPeriod:memory.subjectPeriod??null,...memoryInMind(memory)})),
     places:places.map(place=>({placeRef:place.ref,name:place.displayName??null,kind:place.placeKind??null})),
     now:{at:asOf,city,...(Number.isFinite(born)?{age:Math.floor((Date.parse(asOf)-born)/(365.25*DAY_MS))}:{})},
+    ...(reconsider===null?{}:{earlier:{now:current.now,rhythm:current.rhythm,hopes:current.hopes,
+      worries:current.worries,openQuestions:[...(current.openQuestions??[])]}}),
   };
   const invocation=await modelAdapter.invoke({
     ...promptRequest("experience.livelihood-formation",{threadId}),
     input,
-    responseSchema:{type:"object",additionalProperties:false,required:["skills","situation"],
-      properties:{skills:{type:"array",minItems:1,maxItems:SKILL_LIMIT,items:SKILL_SCHEMA},situation:SITUATION_SCHEMA}},
+    responseSchema:reconsider===null
+      ?{type:"object",additionalProperties:false,required:["skills","situation"],
+        properties:{skills:{type:"array",minItems:1,maxItems:SKILL_LIMIT,items:SKILL_SCHEMA},situation:SITUATION_SCHEMA}}
+      :{type:"object",additionalProperties:false,required:["situation"],properties:{situation:SITUATION_SCHEMA}},
     clientRequestId:`livelihood-formation_${sha256(canonicalJson(input)).slice(0,32)}`,
   });
   assertPlainObject("livelihood formation output",invocation.output);
@@ -79,7 +102,7 @@ export async function formLivelihood({thread,memories,interests=[],relations=[],
   // Only what rests on memories this Thread actually has.
   const own=(refs)=>[...new Set((Array.isArray(refs)?refs:[]).filter(ref=>supplied.has(ref)))];
   const skills=[];
-  for(const item of (invocation.output.skills??[]).slice(0,SKILL_LIMIT)){
+  for(const item of reconsider===null?(invocation.output.skills??[]).slice(0,SKILL_LIMIT):[]){
     const skill=text(item?.skill,120),how=text(item?.how,400),evidenceRefs=own(item?.evidenceRefs);
     if(skill===null||how===null||evidenceRefs.length===0)continue;
     skills.push(experienceStore.recordSkill({threadId,skillId:skillId({threadId,sourceRef:FORMATIVE_SOURCE,skill}),
@@ -93,8 +116,9 @@ export async function formLivelihood({thread,memories,interests=[],relations=[],
     rhythm:text(situation.rhythm,300),hopes:text(situation.hopes,300),worries:text(situation.worries,300),
     openQuestions:(Array.isArray(situation.openQuestions)?situation.openQuestions:[])
       .map(question=>text(question,200)).filter(Boolean).slice(0,3)});
-  experienceStore.recordLivelihood({threadId,livelihood,evidenceRefs,formedBy:FORMATIVE_SOURCE,
-    sourceRef:FORMATIVE_SOURCE,asOf});
+  experienceStore.recordLivelihood({threadId,livelihood,evidenceRefs,
+    ...(reconsider===null?{formedBy:FORMATIVE_SOURCE,sourceRef:FORMATIVE_SOURCE}
+      :{formedBy:"consolidation",sourceRef:reconsider.sourceRef}),asOf});
   return Object.freeze({skills,livelihood});
 }
 
@@ -120,6 +144,8 @@ export function livelihoodForPlanning({experienceStore,livedNowStore,threadId}){
   if(livelihood===null)return null;
   const known=livelihood.placeRef===null?null
     :livedNowStore.getWorldPlace?.(threadId,livelihood.placeRef,{required:false})??null;
+  // Until it reconsiders, a place it cannot go to is not offered.
+  if(unboundContext(known))return Object.freeze({now:livelihood.now,rhythm:livelihood.rhythm});
   return Object.freeze({now:livelihood.now,rhythm:livelihood.rhythm,
     ...(known!==null?{placeRef:known.ref,placeName:known.displayName??null}
       :livelihood.place!==null&&livelihood.placeRef!==null?{newPlace:livelihood.place}:{})});
