@@ -113,7 +113,7 @@
       "evidence": [
         "docs/state/current-state.md",
         "docs/foundations/invariants.md",
-        "docs/validation/drift-scorecard.md"
+        "docs/validation/goal-tree-scorecard.md"
       ]
     },
     {
@@ -215,7 +215,7 @@
       "evidence": [
         "docs/validation/thread-chain.md",
         "docs/validation/mechanism-dry-run.md",
-        "docs/validation/drift-scorecard.md"
+        "docs/validation/goal-tree-scorecard.md"
       ]
     },
     {

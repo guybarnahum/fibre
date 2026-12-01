@@ -9,7 +9,7 @@ canonical: true
 
 Fibre is a persistent World for artificial persons called **Threads**. Each Thread's identity, history, embodied origin, private interior, relationships, resources and changing life persist beyond any model execution. Models supply temporary, fallible cognition; World and the owning domain authorities admit durable facts and consequences.
 
-This document says **what Fibre can do now, and at what evidence level**. [Current priorities](current-priorities.md) owns the next work; [public progress](public-progress.md) owns public claims; the [prototype roadmap](../validation/prototype-roadmap.md) keeps the long ambition. Dated development narrative lives in Git history, not here.
+This document says **what Fibre can do now, and at what evidence level**. [Current priorities](current-priorities.md) owns the next work; [public progress](public-progress.md) owns public claims; the [Goal Tree & Acceptance Scorecard](../validation/goal-tree-scorecard.md) tracks endgame progress. Dated development narrative lives in Git history, not here.
 
 **Evidence levels.** *Source* — committed and locally validated. *Deployed* — running in staging. *Observed* — seen happening in staging, with the observation named. *Standing* — passed a sealed scientific gate. A higher level is never inferred from a lower one, and each capability is also classified by causal maturity (`Named-only`, `Stored-only`, `Context-only`, behaviourally or future-state causal).
 

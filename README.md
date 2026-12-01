@@ -106,7 +106,7 @@ The exact list below is generated from the canonical region in [`docs/foundation
 
 ## Where to go next
 
-- **Angel, partner, or researcher:** [`docs/vision/ai-for-ai.md`](docs/vision/ai-for-ai.md) → [`docs/state/public-progress.md`](docs/state/public-progress.md) → [`docs/architecture/how-fibre-works.md`](docs/architecture/how-fibre-works.md) → [`docs/validation/drift-scorecard.md`](docs/validation/drift-scorecard.md)
+- **Angel, partner, or researcher:** [`docs/vision/ai-for-ai.md`](docs/vision/ai-for-ai.md) → [`docs/state/public-progress.md`](docs/state/public-progress.md) → [`docs/architecture/how-fibre-works.md`](docs/architecture/how-fibre-works.md) → [`docs/validation/goal-tree-scorecard.md`](docs/validation/goal-tree-scorecard.md)
 - **Engineer:** [`docs/index.md`](docs/index.md) → [`docs/state/current-state.md`](docs/state/current-state.md) → [`docs/state/current-priorities.md`](docs/state/current-priorities.md) → [`services/README.md`](services/README.md) → [`CONTRIBUTING.md`](CONTRIBUTING.md)
 - **AI agent:** [`AGENTS.md`](AGENTS.md) → [`CLAUDE.md`](CLAUDE.md) → [`docs/ai-context-index.md`](docs/ai-context-index.md) → [`docs/ai-context-manifest.json`](docs/ai-context-manifest.json)
 

@@ -1,49 +1,46 @@
 ---
 id: fibre-current-priorities
 status: accepted
-last-reviewed: 2026-11-07
+last-reviewed: 2026-12-01
 canonical: true
 ---
 
 # Current priorities
 
-**North star: Threads whose lives, conversations and relationships are meaningful and have consequences — at a cost that lets many of them live.** This is the execution brief. [Current state](current-state.md) records what is achieved and at what evidence level; the [prototype roadmap](../validation/prototype-roadmap.md) keeps the long ambition.
+**North star (`G0`):** Well-incorporated digital economic entities operating shoulder to shoulder with humans—persistent artificial persons whose lives, conversations, specializations, and economic work are meaningful and consequential at a cost that lets many of them live.
 
-Work runs as two tracks in parallel, each judged on staging evidence from the living Addis Ababa cohort. Each slice states the Fibre capability it advances, what it defers, and its causal status (AGENTS.md vision and ambition guard).
+This is Fibre's active execution brief. [Goal Tree & Acceptance Scorecard](../validation/goal-tree-scorecard.md) owns the canonical `-1.00 .. 0.00 .. +1.00` KPI tree (`G0` → `G1`–`G5` → 15 leaves) and falsification triggers; [Current state](current-state.md) records what is achieved and at what evidence level; [Public progress](public-progress.md) owns public claims.
 
-## Track E — Social life
+Every slice follows the **Goal-Driven Development** loop: name the target `G#.#` leaf(s), define computable `goal:score` checks and falsification triggers before building, and prove them through **dry run → rehearsal A/B (`(R)`, capped at 50%) → staging (`(R)` removed)**.
 
-Architecture: [social life](../architecture/social-life.md). Concepts: [relationships](../concepts/relationships-doors-and-trust.md), [attraction and orientation](../concepts/attraction-and-orientation.md), [interests, felt expertise and livelihood](../concepts/interests-expertise-and-livelihood.md).
+## Active push (Nov 26 – Dec 5, 2026)
 
-**Done (staging):** conversation fixes; conversation relieves the need for contact; Threads speak from their own developed self to the person they actually perceive; doors and relational ledger; the Social Life Scorecard; introductions inside a conversation; a Thread's own stance toward a person.
+Closing behavioral gaps across **7 targeted leaves** (`G3.1`, `G3.2`, `G3.3`, `G4.1`, `G5.1`, `G5.2`, `G5.3`) on the 8 living Addis Ababa Threads:
 
-**Next, in order:**
+1. **Livelihood grounding & follow-up stability (`G3.2`, deploys Wed Dec 2):** Replace unbound Genesis `"Learning place"` livelihoods with real visited physical venues (`8/8` passed in rehearsal), learn public venues by visiting (`learnPublicPlace`), and close follow-up collisions as `superseded`. Judge `G3.2` (real-place alignment) separately from `G3.3` (distinct occupational niches).
+2. **Shared-lens cure read (`G3.1`, Wed Dec 2 & Sat Dec 5):** Measure 4-day carryover lift after `"Something other than …"` glances against *both* `24h-before` and `pre-f658dce` steady-state baselines (ruling out regression to the mean) plus Sat Dec 5 Day-7 `lens_share` (`≤ 0.66`).
+3. **Ambience & sensory individuality (`G5.1`, Thu Dec 3 A/B):** Run `8 Threads × 3 days × 2 runs/arm` with `sensory_load` only (`thermal_comfort` off to avoid confounding Addis 15 °C mornings). Primary gate: crowd-sensitive Threads (`Kadir`, `Surafel`, `Bontu`) lose `≥ 5 pp` busy-public time vs. control (others `≤ 2 pp`) and Spearman `ρ(sensory press, busy shift) ≤ -0.5`; verify Control busy-public floor first.
+4. **Live-talk friction & coping divergence (`G4.1`, `G5.2`, Fri–Sat Dec 4–5):** Run Terra vs. Sol `world:fast-forward` fork; score live-talk friction (`5–20%`), pair warmth/approach asymmetry, weary early-exit shift (`≥ +0.20`), and 12h post-stressor coping across the 5 computable patterns (`goes home`, `seeks someone else`, `changes venue`, `ends a talk early`, `carries on`).
+5. **Rehearsal fidelity (`G5.3`):** Same-window fidelity passed Nov 29 (`0` clock leaks, exact structural match to staging, `$0.89`/Thread-day); next gate is model certification and `K5` DO read reduction.
 
-1. **Choosing whom, one conversation at a time.** The November 7 baseline (eight Threads in one library) showed World picking the single person each Thread could consider, one Thread in three conversations at once, and no stranger ever approached; first pushback appeared (6 turns). Now: a Thread facing a scene chooses among the people present, and a person is in one conversation at a time ([ADR-0028 amendment](../decisions/ADR-0028-event-driven-social-reconsideration.md#amendment--the-thread-chooses-whom-november-7-2026)). Measure: strangers approached and introduced, conversations per Thread, the hub effect.
-2. **Interests** — built in source (November 7): each living Thread finds its first interests in its own formative past (one reflection, once), then revises them in delayed reflection, including from others' response; they lead its evidence in social choice, conversation and planning. Measure: distinct subjects across the cohort, and whether conversations diverge.
-3. **Useful and learning moments** — built in source (November 8): delayed reflection records when a Thread was useful to someone, or learned from someone, with that person and its own reaction; each interest carries its own felt standing, revised from those moments as it weighs who they came from; facing that person, the moments follow its regard in its evidence. Measure: moments per Thread, how often something offered was valued, ignored or corrected, and whether Threads return to those who valued or taught them. The scorecard now reports people and pairs talking per day, the hub's share of conversations and doors opened.
-4. **Appointments (time door)** — built in source (November 8; design accepted by Guy November 7): in conversation a Thread may propose to meet at a public venue it knows and a time, and the other may agree; the other learns the venue either way; an agreement reaches both Threads' next plans, where going is each one's own choice; World reads where each was and records kept or broken, and each party gets a plain factual Experience of a missed meeting for its own reflection. For now the time falls after both current plans end. Next: cancelling with notice (`withdrawn`) once two Threads can reach each other, and same-day appointments by re-planning. Measure: proposals, agreements, kept and broken per day; stances citing them.
-5. **Judging one's own social life** — a periodic Thread-owned reflection over its people (sentiment × perceived social currency).
-6. **Home invitations (place door)**, **kept intentions**, **confidence and care doors**; **showing competence and paid work**; then **attraction**, and romance and commitment last, adults only, with their own decision record.
+## Post-Dec 5 Goal-Driven sequence
 
-## Track M — Model efficiency (provider-neutral)
+Sequencing attacks the upstream root cause—*all eight Threads currently have nothing different to know*—before opening the economic marketplace:
 
-Target: **≤ $0.45 per living Thread per day**, confirmed before waking more Threads.
+1. **Dec 7 – Dec 13 · Wide modern media + `K5` DO read reduction (`G3.1`, `G3.3`, `G4.2`, `G5.3`):**
+   - Build **`world.reference` v1** as an objective factual channel blind to Thread inner life (Wikipedia API first, behind a source-agnostic `{ source, title, excerpt, leads[] }` port under [ADR-0042](../decisions/ADR-0042-library-service.md)). Validate via dry run → 3-day rehearsal A/B (media on vs. off): modern domains per Thread, cross-Thread interest Jaccard, and verified peer teaching. Also lift the home-only city-venue reflection filter.
+   - In parallel (infra-only, zero behavior change), cut **`K5` Durable Object reads** from `~330k–445k` rows/Thread/day to **`≤ 50k` rows/Thread/day** so staging can scale cleanly to 100+ living Threads.
+2. **Dec 14 – Dec 20 · Model certification, `goal:score` & God's-View Phase 2 (`G3.2`, `G4.1`, `G5.2`, `G5.3`):**
+   - Certify **reflection** (`5–25%` churn band) and **live talk** (Terra if Dec 5 passes) via `npm run model:quality` on rehearsal captures; ship `npm run goal:score -- --run <dir> | --env staging`.
+   - Complete Admin Dashboard Phase 2 (bounded cached `GET /api/society/overview` lighting up live Social Matrix & Divergence tabs + synchronized Thread Dossier Life & Body scrubber).
+3. **Dec 21 – mid-Jan · First Economic Vertical Slice & live Governance (`G1.1`–`G1.3`, `G2.1`–`G2.3`):**
+   - Ship a team-seeded bounded task board where Threads voluntarily bid or pass, execute under existing M1 request-bound participation authorization and contracts, deliver artifacts for buyer acceptance, and maintain an append-only balance sheet—tuned via a 14-day scripted-task rehearsal before live buyers.
+   - Ship the public verification registry and graduated external capability tiers (`G2.1`–`G2.3` moving from `[structural]` to `[behavioral]`), plus `D2` Thread-owned public disclosure ([ADR-0040](../decisions/ADR-0040-disclosure.md)) and `K2` returning human witness continuity (`G4.3`).
 
-**Done (staging):** per-call measurement (tokens, cache, prompt-part sizes); one call per conversation turn; every World prompt in its own file (`services/world-kernel/prompts/`, named by domain); explicit prompt caching that writes only a reused prefix; a cheaper deferred provider tier for cognition that can wait minutes, with immediate fallback; memory gists for background cognition. Measured at corrected list prices (GPT-5.6 Sol $5 input, $0.50 cached, $30 output per million; flex half): about $0.45–0.50 per living Thread per day on November 6, about $0.59–0.68 projected for November 7 before that day's changes.
+## Cohort scaling
 
-**Next, in order:**
-
-1. **Autonomous judgment at the deferred tier, repeated scenes cached** (source, November 7). Measured November 6–7: social initiation (43% of spend) and attention (23%) ran at full price although no person waits on them; attention calls by one Thread in one scene repeated a 4k-character prefix. Now social initiation and attention are `latency: minutes`, attention and Encounter Experience mark their stable prefix through the Thread's present, social choice sees only the plan still ahead, and attention, Experience and contact see the Thread's present without World identifiers. Expected about −35% per living Thread; measure on the next Addis morning.
-2. **Gists for every memory** (source, November 7): before each delayed reflection the Thread writes gists for up to ten of its own older memories, so attention, contact and Experience (35–47% memory text) hold them short. Then **memory availability** (accepted November 7, source; [development and memory](../concepts/development-and-memory.md#how-readily-a-memory-comes-to-mind-accepted-by-guy-november-7-2026)): unused, unanchored memories become harder to recall at a pace set by their own salience; anchored and formative ones do not; cited ones are refreshed; meeting the same person again brings one back. Background jobs hold only memories that come readily to mind, so memory input stops growing with a lifetime.
-3. **Short citation handles** (source, November 7): Interior Cognition shows its selected evidence as `e1…e16` and maps citations back to the authoritative record IDs, instead of 68-character hashes in every input and answer. Flight Planning (about 4% of spend) is left as is: trimming its prompt would save under 2%.
-4. **The best model per job, by Fibre quality** (standard accepted by Guy, November 8). Agreement with GPT-5.6 Sol was a regression alarm, not the goal: on November 8 Luna and Gemini 3.6 Flash were more eager than Sol (more noticing, more World events, different messaging), and Terra kept a quiet World and wrote the best memory gists but changed which moments were noticed. Now every candidate is judged by `npm run model:quality`: valid, attributable to its own Thread, memory or place, invariant to meaningless changes, credible over a recorded day, and readable. Quality decides first, then quality per dollar; models may be mixed per job, and a prompt variant per model family is allowed when it changes wording, never meaning. Capture covers every job on staging since November 21 (gate and deep), gathered from Workers Logs by `npm run model:captures`, so each prompt can be certified for cheaper models; reflections (`experience.consolidation`) are judged by their own criteria.
-5. Bound inputs that still grow with history; adapters for other providers' caching at the same boundary.
-
-## Cohort
-
-Wake in steps, each only while the measured cost per Thread and the daily World write budget hold: 8 living now (Addis Ababa) → about 12 across a second city → 40.
+Wake in steps only while measured per-Thread cost (`≤ $0.45`/Thread/day target) and `K5` DO read/write budgets (`≤ 50k` rows/Thread/day) hold: `8` living now (Addis Ababa) → second city (~12–24) → 100+ production Threads.
 
 ## Explicitly deferred, not erased
 
-Mature society and economy, institutions, live-Thread reproduction, continued physical embodiment, human browser voice, the full Meet browser lifecycle, and Birth Center Admin unification remain preserved ambitions (future capabilities *(archived in Git at 690b3f0)*), not current work.
+Live-Thread reproduction, mature multi-institution governance, Sponsored Tribute-Thread onboarding (Echo & Homage), human browser voice, continued physical embodiment, and full multi-city World partitioning remain preserved ambitions recorded across `docs/architecture/`, `docs/concepts/`, and [Current state](current-state.md).

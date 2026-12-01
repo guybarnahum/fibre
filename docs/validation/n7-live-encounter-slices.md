@@ -367,7 +367,7 @@ Today a delivered Thread-addressed contact message is immutable delivery authori
 | Personal Experience and delayed retention | **Behaviorally/future-state causal (existing authority)** | Existing Thread Experience and selective consolidation, not message receipt | Noticed enters delayed appraisal; no claim yet of retained memory or later behavior |
 | Later choices / social development | **Named-only for this gate** | Future recipient-owned cognition must select genuine consequences | N7.11 Gates 2/3 require attributable changes from retained personal history |
 
-The drift-scorecard checkpoint must be recorded **on acceptance**, not scored from unexecuted tests or source code alone.
+The Goal Tree Scorecard checkpoint must be recorded **on acceptance**, not scored from unexecuted tests or source code alone.
 
 ### Gate 2 — selective long-term consequence (open)
 
@@ -381,7 +381,7 @@ Under comparable later World conditions, a retained earlier consequence must pro
 
 **Closure proof:** a real shared Encounter Story yields participant-specific Experiences; selective consolidation retains an attributable consequence for one path but legitimately not for the other; a later *Fibre-owned* decision differs because of that history. Prompt inclusion alone is Context-only, not acceptance.
 
-Keep the proof to one or two organism-level tests, plus a narrow retry/absence proof only if indispensable. Give Guy focused CLI validation before the single full `npm run slice:validate` at closure. Record the milestone causal-status register and drift scorecard only when actual acceptance evidence exists.
+Keep the proof to one or two organism-level tests, plus a narrow retry/absence proof only if indispensable. Give Guy focused CLI validation before the single full `npm run slice:validate` at closure. Record the milestone causal-status register and Goal Tree Scorecard update only when actual acceptance evidence exists.
 
 ## Standing implementation discipline
 

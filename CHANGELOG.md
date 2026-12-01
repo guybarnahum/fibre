@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased (2026-09-21 — 2026-11-21)
+## Unreleased (2026-09-21 — 2026-12-01)
+
+### Goal-Driven Development, God's-View Cockpit & ADR-0016 cleanup (November 29 – December 1)
+- Canonized the Endgame Goal Tree & Acceptance Scorecard (`docs/validation/goal-tree-scorecard.md`: `G0` → `G1`–`G5` → 15 leaves on a `-1.00 .. 0.00 .. +1.00` evidence scale with `[structural]` vs. `[behavioral]` tags and `(R)` 50% rehearsal caps) and rewrote `docs/state/current-priorities.md` around the post-Dec 5 Goal-Driven sequence.
+- Refactored `apps/admin-dashboard` into the God's-View & KPI Cockpit (`c080763`): `/` Mission Cockpit, `/goals` Scorecard, `/society` Cohort Swimlane / Social Matrix / Divergence Radar, `/lab/rehearsals` A/B & `ρ` scatter workbench, and unlocked Body/Knowing/Ambience/`atMoments` streams.
+- **ADR-0016 retirement ledger (last full version at Git commit `c036dae`):**
+  - `docs/validation/drift-scorecard.md`, `docs/validation/prototype-roadmap.md` → superseded by `docs/validation/goal-tree-scorecard.md` and `docs/state/current-priorities.md`.
 
 ### Positioning, repository & validation (November 21–22)
 - Locked Fibre's outward thesis (**AI for AI — persistent digital individuals living symbiotically with humans and integrating into the economy**, covering Worker-Threads and Sponsored Tribute-Threads) in `docs/vision/ai-for-ai.md`, `README.md`, and refreshed `docs/state/public-progress.json` + `.md`.

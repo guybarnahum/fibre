@@ -129,7 +129,7 @@ The first implementation may use a deterministic, versioned Dignity Guardian pol
 
 A capability a change deliberately excludes is exactly one of the following. Naming the status is required; the status determines what evidence is owed.
 
-- **Deferred** — accepted for Fibre and not implemented yet. Must stay visible in at least one durable place: `docs/architecture/`, [`prototype-roadmap.md`](../validation/prototype-roadmap.md), or the milestone contract that defers it. Requires no ADR.
+- **Deferred** — accepted for Fibre and not implemented yet. Must stay visible in at least one durable place: `docs/architecture/`, [`goal-tree-scorecard.md`](../validation/goal-tree-scorecard.md), [`current-priorities.md`](../state/current-priorities.md), or the milestone contract that defers it. Requires no ADR.
 - **Experimental** — under falsifiable investigation and not yet accepted. Requires a hypothesis or an entry under `experiments/`.
 - **Rejected** — outside Fibre itself, not merely outside the current milestone. Requires an ADR, or a non-goal that is scoped to Fibre rather than to a prototype stage. Note that [`non-goals.md`](non-goals.md) is scoped to the initial prototype and includes sequencing deferrals; a non-goal listed there is not automatically a rejection.
 - **Permanent constraint** — a limitation reversible only by redefining an accepted concept, invalidating recorded history, or breaking a schema or event contract other components depend on. Requires a concept decision and an ADR.
