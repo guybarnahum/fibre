@@ -36,7 +36,7 @@ const situation = (at, placeRef) => ({ threadId:SELF, situationId:`sit_${at.slic
 const day = [situation("2026-11-12T04:00:00.000Z", "wpl_home"), situation("2026-11-12T06:00:00.000Z", "wpl_library"),
   situation("2026-11-12T08:00:00.000Z", "wpl_library"), situation("2026-11-12T10:00:00.000Z", "wpl_library")];
 const NOON = "2026-11-12T12:00:00.000Z";
-const hoursUnmet = (thread, { company = "stranger", messages = [] } = {}) => socialContactEvidenceForLivedHistory({
+const hoursUnmet = (thread, { company = "stranger", messages = [], crowd = null } = {}) => socialContactEvidenceForLivedHistory({
   threadId:SELF, currentSituation:day.at(-1), asOf:NOON, thread,
   livedNowStore:{
     getPreviousSituation:(threadId, before) => [...day].reverse().find((item) => item.establishedAt < before) ?? null,
@@ -48,6 +48,10 @@ const hoursUnmet = (thread, { company = "stranger", messages = [] } = {}) => soc
     listSocialInteractions:() => [], listAcceptedHumanMeetings:() => [], listReciprocalConversations:() => [],
     listSocialExposures:() => messages.map((at, i) => ({ kind:"message", ref:`msg_${i}`, at })).reverse(),
     listOpenDoors:(threadId, other) => other === "thr_friend" ? ["conversation"] : [],
+    // How busy World described the library each morning (World events v3).
+    listAmbience:(threadId, { since, until }) => crowd === null ? [] : day.filter((item) => item.location.placeRef === "wpl_library"
+      && item.establishedAt >= since && item.establishedAt <= until)
+      .map((item) => ({ at:item.establishedAt, placeRef:"wpl_library", situationId:item.situationId, crowding:crowd })),
   },
 }).observedUnmetHours;
 
@@ -183,4 +187,17 @@ test("a Thread can go over to someone it has seen here instead of writing, carry
     world.close(); experienceStore.close(); contactStore.close(); situatedLifeStore.close();
     rmSync(directory, { recursive:true, force:true });
   }
+});
+
+// Ambience (dry run Nov 29): a busy room of strangers partly eases a Body
+// inherited to want people around (0.55), and only while ambience is felt.
+test("a busy room of strangers partly eases a Body that wants people around, once ambience is felt", () => {
+  const near = (hours, expected, message) => assert.ok(Math.abs(hours - expected) < 1e-6, `${message} (${hours})`);
+  near(hoursUnmet(body("social_contact_01"), { company:null, crowd:"busy" }), 8, "a crowd eased the need while ambience is not felt");
+  configureWorldOrganismPolicy({ ...DEFAULT_ORGANISM_POLICY, enabledFamilies:[...DEFAULT_ORGANISM_POLICY.enabledFamilies, "sensory_load"] });
+  try {
+    near(hoursUnmet(body("social_contact_01"), { company:null, crowd:"busy" }), 2 + 6 * 0.45, "a busy room did not partly ease a Body that wants people around");
+    near(hoursUnmet(body("social_contact_01"), { company:null, crowd:"few" }), 8, "a near-empty room eased the need");
+    near(hoursUnmet(body("social_contact_04"), { company:null, crowd:"busy" }), 8, "strangers' bustle eased a Body that wants someone familiar");
+  } finally { configureWorldOrganismPolicy(DEFAULT_ORGANISM_POLICY); }
 });

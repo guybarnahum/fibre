@@ -1,12 +1,13 @@
 import {DEFAULT_ORGANISM_POLICY,normalizeOrganismPolicy} from "../../../core/src/organism-policy.mjs";
-import { evaluateIntrinsicRegulation } from "../../../core/src/intrinsic-regulation.mjs";
+import { evaluateIntrinsicRegulation, sensoryExposure } from "../../../core/src/intrinsic-regulation.mjs";
 import { selectRegulationAttention } from "../../../core/src/regulation-attention.mjs";
-import { fade } from "../../../core/src/body-level.mjs";
+import { bodyLevel, fade, HOUR_MS, inheritedHalfLife } from "../../../core/src/body-level.mjs";
 import {
   assessFlightPlanPresence,
   observationFromCurrentSituation,
 } from "./flight-plan-regulation.mjs";
 import {
+  feltPlaceAmbience,
   interpretIntrinsicRegulation,
   projectInteroception,
 } from "./interoceptive-cognition.mjs";
@@ -22,6 +23,89 @@ let organismPolicy=DEFAULT_ORGANISM_POLICY;
 export function configureWorldOrganismPolicy(value){
   organismPolicy=normalizeOrganismPolicy(value);
 }
+// ---- Ambience: the place on the senses and the skin (dry run Nov 29) ----
+// The World's ambience words (World events v3) as the core's percepts: 0–1
+// channels and °C. Felt only when the organism policy enables the sensory or
+// thermal family; otherwise no ambience is read at all.
+const AMBIENCE_PERCEPT=Object.freeze({
+  sound:Object.freeze({silent:0.05,quiet:0.2,murmur:0.4,lively:0.65,loud:0.85}),
+  crowding:Object.freeze({alone:0,few:0.2,some:0.45,busy:0.7,crowded:0.9}),
+  light:Object.freeze({dark:0.03,dim:0.15,soft:0.45,bright:0.8,glaring:0.97}),
+  warmth:Object.freeze({cold:8,cool:15,mild:21,warm:28,hot:34}),
+});
+export const ambienceEnvironment=(record)=>Object.freeze({
+  ...(AMBIENCE_PERCEPT.sound[record.sound]===undefined?{}:{soundLoad:AMBIENCE_PERCEPT.sound[record.sound]}),
+  ...(AMBIENCE_PERCEPT.crowding[record.crowding]===undefined?{}:{crowding:AMBIENCE_PERCEPT.crowding[record.crowding]}),
+  ...(AMBIENCE_PERCEPT.light[record.light]===undefined?{}:{lightLevel:AMBIENCE_PERCEPT.light[record.light]}),
+  ...(AMBIENCE_PERCEPT.warmth[record.warmth]===undefined?{}:{temperatureC:AMBIENCE_PERCEPT.warmth[record.warmth]}),
+});
+const ambienceFelt=()=>organismPolicy.enabledFamilies.includes("sensory_load")
+  ||organismPolicy.enabledFamilies.includes("thermal_comfort");
+// What places leave on the senses fades in hours, by inherited persistence;
+// a stay counts hour by hour, up to four hours past what the World saw.
+const SENSORY_LOAD_HALF_LIFE_MS=2*HOUR_MS,STAY_MS=4*HOUR_MS;
+// Among a crowd of strangers, a Body inherited to be eased by people around
+// is eased only partly (dry run: 0.55; full ease split nothing it did not).
+const AMBIENT_EASE=0.55,AMBIENT_CROWD=AMBIENCE_PERCEPT.crowding.some;
+
+// What the places it has been in the last twelve hours left on its senses: a
+// Body level of hourly exposures, each judged by the direction it inherited.
+function sensoryLoadOf({thread,records,asOf}){
+  const locus=locusOf(thread,"sensory_load");
+  const ordered=[...records].sort((a,b)=>a.at.localeCompare(b.at));
+  const events=ordered.flatMap((record,index)=>{
+    const exposure=sensoryExposure(ambienceEnvironment(record),locus?.orientation??null)??0;
+    const until=Math.min(Date.parse(index+1<ordered.length?ordered[index+1].at:asOf),Date.parse(record.at)+STAY_MS);
+    const slices=[];
+    for(let at=Date.parse(record.at);at<until;at+=HOUR_MS)slices.push({at,size:exposure*Math.min(1,(until-at)/HOUR_MS)});
+    return slices;
+  });
+  return bodyLevel({at:asOf,events,halfLife:inheritedHalfLife(SENSORY_LOAD_HALF_LIFE_MS,locus?.persistence??0),
+    bound:{min:0,max:1}}).level;
+}
+
+// The place it is in now, as World described it on this stay, and what
+// earlier places left. Null when ambience is not felt or never described.
+function ambiencePercept({thread,experienceStore,currentSituation,asOf}){
+  if(!ambienceFelt()||typeof experienceStore?.listAmbience!=="function")return null;
+  const records=experienceStore.listAmbience(thread.threadId,{
+    since:new Date(Date.parse(asOf)-12*HOUR_MS).toISOString(),until:asOf,limit:24});
+  if(records.length===0)return null;
+  const here=records.find(record=>record.situationId===currentSituation.situationId)??null;
+  const sensoryLoad=Math.round(sensoryLoadOf({thread,records,asOf})*1000)/1000;
+  return Object.freeze({environment:here===null?null:ambienceEnvironment(here),sensoryLoad,
+    evidenceRefs:Object.freeze(here===null?[]:[here.situationId])});
+}
+
+// How each place it could go has felt at each part of the day, when it was
+// last there then (the dry run: a library calm in the morning is busy after
+// lunch), through the same core, and what earlier places left on it now.
+const partOfDay=(at,timeZone)=>{
+  const hour=Number(new Intl.DateTimeFormat("en-GB",{hour:"2-digit",hourCycle:"h23",timeZone:timeZone??"UTC"}).format(new Date(at)));
+  return hour<12?"morning":hour<18?"afternoon":"evening";
+};
+export function ambienceOnPlaces({thread,experienceStore,placeRefs,asOf,timeZone=null}){
+  if(thread===null||!ambienceFelt()||typeof experienceStore?.listAmbienceAt!=="function")return new Map();
+  const recent=experienceStore.listAmbience(thread.threadId,{
+    since:new Date(Date.parse(asOf)-12*HOUR_MS).toISOString(),until:asOf,limit:24});
+  const sensoryLoad=recent.length===0?0:sensoryLoadOf({thread,records:recent,asOf});
+  const felt=new Map();
+  for(const placeRef of placeRefs){
+    const parts=new Map();
+    for(const record of experienceStore.listAmbienceAt(thread.threadId,placeRef,{until:asOf,limit:12})){
+      const part=partOfDay(record.at,timeZone);
+      if(!parts.has(part))parts.set(part,record);
+    }
+    const line=feltPlaceAmbience([...parts].map(([part,record])=>({part,frame:evaluateIntrinsicRegulation({
+      perceptFrame:{asOf,evidenceRefs:[record.situationId],environment:ambienceEnvironment(record),
+        ...(sensoryLoad>0?{internal:{sensoryLoad:Math.round(sensoryLoad*1000)/1000}}:{})},
+      runtimeBaselines:thread.genome?.runtimeBaselines??{},urgeProjection:thread.genome?.urgeProjection??null,organismPolicy,
+    })})));
+    if(line!==null)felt.set(placeRef,line);
+  }
+  return felt;
+}
+
 const MIN_SUSTAINED_SAMENESS_MS = 20 * 60 * 1000;
 const MAX_CONTINUITY_WITNESSES = 64;
 
@@ -217,6 +301,9 @@ export function socialContactEvidenceForLivedHistory({
     .sort((a,b)=>Date.parse(b.occurredAt)-Date.parse(a.occurredAt))[0]??null;
   const since=contact===null?observedStart:Date.parse(contact.occurredAt);
   const ease=easeOf(thread);
+  // A crowd of strangers partly eases a Body inherited to want people around.
+  const crowdEases=thread!==null&&ambienceFelt()&&typeof experienceStore.listAmbience==="function"
+    &&locusOf(thread,"social_contact")?.orientation==="ambient_company";
   // Since then the need builds hour by hour, more slowly among people for a
   // Body that is eased by them; each message sent or received takes away its
   // share of what had built up.
@@ -232,9 +319,16 @@ export function socialContactEvidenceForLivedHistory({
       ?others.some(other=>(experienceStore.listOpenDoors?.(threadId,other.threadId,{before:at})?.length??0)>0)
       :others.length>0;
   };
+  const amongStrangers=(segment)=>crowdEases&&segment.situation.location?.kind==="place"
+    &&segment.situation.wakefulness!=="asleep"
+    &&livedNowStore.getWorldPlace?.(threadId,segment.situation.location.placeRef,{required:false})?.physicalVenue!=null
+    &&experienceStore.listAmbience(threadId,{since:new Date(segment.start).toISOString(),
+      until:new Date(segment.until).toISOString(),limit:4})
+      .some(record=>record.situationId===segment.situation.situationId
+        &&(AMBIENCE_PERCEPT.crowding[record.crowding]??0)>=AMBIENT_CROWD);
   const lived=segments.filter(segment=>segment.until>since).reverse()
     .map(segment=>({start:Math.max(since,segment.start),until:segment.until,
-      rate:company(segment)?1-ease.company:1}));
+      rate:company(segment)?1-ease.company:amongStrangers(segment)?1-AMBIENT_EASE:1}));
   const messages=experienceStore.listSocialExposures(threadId,{...window,limit:16})
     .filter(item=>item.kind==="message"&&Date.parse(item.at)>since)
     .sort((a,b)=>a.at.localeCompare(b.at));
@@ -477,8 +571,9 @@ export function livedRegulationForLivedHistory({
     thread,people:perceivedPeople,experienceStore,memoryStore,at:asOf,self,
   });
   const {novelty=continuity.grounded?0:undefined,competence,unfinished,lately}=learningOf({thread,experienceStore,at:asOf});
+  const ambience=experienceStore===null?null:ambiencePercept({thread,experienceStore,currentSituation,asOf});
   if(!continuity.grounded&&contact===null&&socialEnergy===null&&people===null&&self?.gap==null
-    &&weariness===0&&novelty===undefined&&competence===0&&unfinished.length===0&&mood===null)return null;
+    &&weariness===0&&novelty===undefined&&competence===0&&unfinished.length===0&&mood===null&&ambience===null)return null;
   const frame=evaluateIntrinsicRegulation({
     perceptFrame:{
       asOf,
@@ -487,7 +582,10 @@ export function livedRegulationForLivedHistory({
         ...(contact?.evidenceRefs??[]),
         ...(socialEnergy?.evidenceRefs??[]),
         ...(people?.evidenceRefs??[]),
+        ...(ambience?.evidenceRefs??[]),
       ])],
+      ...(ambience?.environment==null?{}:{environment:ambience.environment}),
+      ...(ambience===null||ambience.sensoryLoad===0?{}:{internal:{sensoryLoad:ambience.sensoryLoad}}),
       exploration:{
         ...(novelty===undefined?{}:{novelty}),
         ...(people?.exploration??{}),
@@ -588,10 +686,14 @@ function frameForSituation({ thread, situation, livedNowStore, experienceStore }
   });
   if (assessment === null) return null;
 
+  const ambience=experienceStore===null?null
+    :ambiencePercept({thread,experienceStore,currentSituation:situation,asOf:situation.establishedAt});
   return evaluateIntrinsicRegulation({
     perceptFrame:{
       asOf:situation.establishedAt,
       evidenceRefs:[...situation.evidenceRefs],
+      ...(ambience?.environment==null?{}:{environment:ambience.environment}),
+      ...(ambience===null||ambience.sensoryLoad===0?{}:{internal:{sensoryLoad:ambience.sensoryLoad}}),
       ...(experienceStore===null?{}:{
         contact:socialContactEvidenceForLivedHistory({
           threadId:thread.threadId,currentSituation:situation,livedNowStore,experienceStore,thread,

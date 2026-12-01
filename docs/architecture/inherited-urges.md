@@ -106,6 +106,15 @@ but **are not claimed as additional operational differences**. Frozen parameters
 are author-reviewed, not inferred by a model at runtime. No sex, ancestry,
 culture, birthplace, appearance or family stereotypes choose variants.
 
+### Ambience: a place on the senses and the skin (Nov 30)
+
+World describes each place a Thread is in, when it happens (World events v3: sound, crowding, light, warmth). When the organism policy enables `sensory_load` or `thermal_comfort`, those words reach the Body as percepts (`environment`), and nothing is read otherwise; staging's policy does not enable them, so the rehearsal A/B decides ([dry run](../validation/mechanism-dry-run.md)).
+
+- **By inherited direction, in the core only.** `sensoryExposure` judges a direction's own channels at the sensitive limits (sound 0.45, crowding 0.6, light 0.85; `reduced_motion` also feels sound and crowding together as bustle) and the rest at the species limits; with no inheritance, every channel at the species limits as before. Warmth is felt on the side a direction turns from (`warmth` the cold, `cooling` the heat, `shelter` both). `feltUrges` applies both, beside gain, threshold and persistence.
+- **What earlier places leave** is a Body level World measures: each stay's hourly exposure, judged by the same function, fading with a two-hour half-life stretched by inherited persistence (`internal.sensoryLoad`). In a place that presses nothing, a load felt by this Body is **settling**: the sensory drive attained, relief by how much is draining. Settling is never a standing pull home (the dry run's home trap).
+- **Ahead of going**, the plan feels each place it could go as it last pressed this Body at each part of the day ("too loud for you in the afternoon"; "calm in the morning, which you could use"), through the same core.
+- **A crowd of strangers** eases the social need of a Body inherited to want people around partly (it builds at 45% of its rate alone), only while ambience is felt; it drains no battery (cut in review).
+
 ## Organism policy and numeric boundary
 
 `FIBRE_ORGANISM_POLICY` is JSON in the Git-tracked World Wrangler vars,

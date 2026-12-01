@@ -9,6 +9,7 @@ import { formPersonalLivedPlan } from "./lived-plan-cognition.mjs";
 import { appointmentsForPlanning } from "./appointments.mjs";
 import { WORLD_LIFE_CONTINUITY_POLICY } from "./world-life-continuity-policy.mjs";
 import {
+  ambienceOnPlaces,
   livedRegulationForLivedHistory,
   runLivedNowRegulationPulse,
 } from "./lived-now-regulation.mjs";
@@ -506,13 +507,20 @@ async function formPlan({
   // Only reconstruct shared World context when that time-zone fallback is needed.
   const worldTimeZone=livedNowStore.currentLocationTimeZone?.(threadId)
     ??livedNowStore.getWorldContext(threadId,{required:false})?.timeZone??null;
-  const {interoception,body,placesFelt} = planningBody({frame:planningInteroception({
+  const {interoception,body,placesFelt:feltLately} = planningBody({frame:planningInteroception({
     livedNowStore,
     worldStore,
     experienceStore,
     threadId,
     startAt,
   }),livedNowStore,threadId,placeRefs});
+  // How each place has felt to the senses at each part of the day (ambience,
+  // when the organism policy feels it), beside how often it has been there.
+  const feltAmbience=materializedAt===null&&experienceStore?ambienceOnPlaces({
+    thread:worldStore.getThread(threadId,{required:false}),experienceStore,placeRefs,asOf:startAt,timeZone:worldTimeZone,
+  }):new Map();
+  const placesFelt=new Map([...feltLately,...[...feltAmbience].map(([ref,line])=>
+    [ref,feltLately.has(ref)?`${feltLately.get(ref)} ${line}`:line])]);
   const sourceEventRef=latestEventRefAt(worldStore,threadId,startAt);
   // The last execution failure is World evidence, not Thread memory.
   // Reuse it only while the failed frontier still belongs to the current scene.

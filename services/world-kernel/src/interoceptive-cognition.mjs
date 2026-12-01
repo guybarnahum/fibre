@@ -463,6 +463,50 @@ export function feltInReading(regulationFrame){
     :`You have had your fill of ${regulationFrame.repeatedGround} for now; whatever else these pages hold is welcome.`;
 }
 
+// The place on the senses and the skin (ambience, Nov 30), by the direction
+// this Body inherited: what presses it, settling while what earlier places
+// left drains, and cold or heat on the side it turns from.
+const SENSORY=Object.freeze({
+  quiet:Object.freeze([[0.3,"The noise here is starting to wear on you."],[1.01,"The noise here is wearing you down."]]),
+  dimness:Object.freeze([[0.3,"The light here is a little too much for you."],[1.01,"The light here is too much for you."]]),
+  space:Object.freeze([[0.3,"It is getting too crowded here for you."],[1.01,"It is too crowded here for you."]]),
+  reduced_motion:Object.freeze([[0.3,"There is a little too much moving around you here."],[1.01,"Too much is moving around you here."]]),
+});
+const SENSORY_ANY=Object.freeze([[0.3,"This place is starting to be too much for your senses."],[1.01,"This place is too much for your senses."]]);
+const SETTLING=Object.freeze([[0.3,"The calm here is settling you."],[1.01,"The calm here is a relief after where you have been."]]);
+const THERMAL=Object.freeze({cold:"You are cold here.",hot:"It is too warm for you here."});
+const SHELTER="You want somewhere sheltered.";
+export function feltAmbience(regulationFrame){
+  const lines=[];
+  const senses=(regulationFrame?.drives??[]).find(item=>item.family==="sensory_load"&&item.felt!==false)??null;
+  if(senses?.pressure>0)lines.push(band(SENSORY[senses.inheritedDirection]??SENSORY_ANY,senses.pressure));
+  else if(senses?.attained)lines.push(band(SETTLING,senses.progressError));
+  const skin=(regulationFrame?.drives??[]).find(item=>item.family==="thermal_comfort"&&item.felt!==false&&item.pressure>0)??null;
+  if(skin!==null){
+    lines.push(THERMAL[skin.thermalSide]??THERMAL.cold);
+    if(skin.inheritedDirection==="shelter")lines.push(SHELTER);
+  }
+  return lines;
+}
+
+// And ahead of going (planning): how a place it could go pressed it at each
+// part of the day, when it was last there then, felt now. A calm place is
+// named only while what earlier places left is felt draining.
+const TOO=Object.freeze({quiet:"loud",dimness:"bright",space:"crowded",reduced_motion:"busy"});
+export function feltPlaceAmbience(parts){
+  const said=[];
+  for(const {part,frame} of parts){
+    const senses=(frame?.drives??[]).find(item=>item.family==="sensory_load"&&item.felt!==false)??null;
+    if(senses?.pressure>0)said.push(`too ${TOO[senses.inheritedDirection]??"much"} for you in the ${part}`);
+    else if(senses?.attained)said.push(`calm in the ${part}, which you could use`);
+    const skin=(frame?.drives??[]).find(item=>item.family==="thermal_comfort"&&item.felt!==false&&item.pressure>0)??null;
+    if(skin!==null)said.push(`${skin.thermalSide==="hot"?"too warm":"cold"} for you in the ${part}`);
+  }
+  if(said.length===0)return null;
+  const text=`When you were last there: ${said.join("; ")}.`;
+  return text;
+}
+
 export function feltSocialBody(regulationFrame){
   if(regulationFrame===null)return [];
   const felt=(family)=>regulationFrame.drives.find(item=>item.family===family&&item.felt!==false&&item.pressure>0)??null;
@@ -514,5 +558,6 @@ export function feltSocialBody(regulationFrame){
     lines.push(band(HUNGER,hunger.pressure));
     if(SEEKS[hunger.inheritedDirection])lines.push(SEEKS[hunger.inheritedDirection]);
   }
+  lines.push(...feltAmbience(regulationFrame));
   return lines;
 }

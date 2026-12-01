@@ -856,6 +856,20 @@ export class LivedExperienceStore {
       .all(threadId,since,until,limit).map(({ambience_json,...row})=>Object.freeze({...row,...JSON.parse(ambience_json)})));
   }
 
+  // The ambience World described of one place while this Thread was there,
+  // newest first, over the last week.
+  listAmbienceAt(threadId,placeRef,{until,limit=12}={}){
+    assertId("ambience threadId",threadId);
+    assertNonEmpty("ambience place",placeRef);
+    assertIsoTimestamp("ambience until",until);
+    if(!Number.isSafeInteger(limit)||limit<1||limit>24)throw new TypeError("ambience must be bounded");
+    if(!worldTableExists(this.#database,"world_ambience_records"))return Object.freeze([]);
+    return Object.freeze(this.#database.prepare(`SELECT at,place_ref AS placeRef,situation_id AS situationId,ambience_json
+      FROM world_ambience_records WHERE thread_id=? AND place_ref=? AND at>=? AND at<=? ORDER BY at DESC LIMIT ?`)
+      .all(threadId,placeRef,new Date(Date.parse(until)-7*86_400_000).toISOString(),until,limit)
+      .map(({ambience_json,...row})=>Object.freeze({...row,...JSON.parse(ambience_json)})));
+  }
+
   completeEnvironmentalOpportunity({situationId,sceneRef=null,resultEncounterRef=null,completedAt,kind="arrival"}){
     assertId("World opportunity situationId",situationId);
     const table=environmentOpportunityTable(kind);

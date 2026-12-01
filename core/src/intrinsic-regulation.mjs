@@ -33,6 +33,10 @@ export const THREAD_SPECIES_PROFILE = Object.freeze({
     lightMin: 0.08,
     lightMax: 0.95,
     opennessMin: 0.08,
+    // What a Body inherited to turn from presses it sooner (ambience dry run,
+    // Nov 29): a "quiet" Body is pressed by a lively room, not only a din;
+    // only glare presses a "dimness" Body; "busy" presses "space".
+    sensitive: Object.freeze({ soundLoad: 0.45, crowding: 0.6, lightMax: 0.85 }),
   }),
   explorationNoveltyFloor: 0.35,
   // The itch of unfinished learning (ADR-0041): it builds over these hours
@@ -108,6 +112,37 @@ function excess(value, comfort) {
   return (value - comfort) / Math.max(0.000001, 1 - comfort);
 }
 
+// Which of a place's channels each inherited sensory direction is sensitive
+// to; "bustle" is sound and crowding together, motion felt as both.
+const SENSORY_OWN = Object.freeze({
+  quiet: Object.freeze(["sound"]), dimness: Object.freeze(["light"]),
+  space: Object.freeze(["crowding"]), reduced_motion: Object.freeze(["crowding", "bustle"]),
+});
+
+// What a place presses on the senses: the worst of its channels, each past
+// its comfort limit. With an inherited direction, that direction's own
+// channels are judged at the sensitive limits; with none, every channel at
+// the species limits, as the Body has always felt it.
+export function sensoryExposure(environment, direction = null) {
+  const comfort = THREAD_SPECIES_PROFILE.sensoryComfort;
+  const own = new Set(SENSORY_OWN[direction] ?? []);
+  const limit = (channel, species, sensitive) => own.has(channel) ? sensitive : species;
+  const { soundLoad, crowding, lightLevel, openness } = environment;
+  const signals = [];
+  if (soundLoad !== undefined) signals.push(excess(soundLoad, limit("sound", comfort.soundLoad, comfort.sensitive.soundLoad)));
+  if (crowding !== undefined) signals.push(excess(crowding, limit("crowding", comfort.crowding, comfort.sensitive.crowding)));
+  if (own.has("bustle") && soundLoad !== undefined && crowding !== undefined)
+    signals.push(excess((soundLoad + crowding) / 2, comfort.sensitive.crowding));
+  if (lightLevel !== undefined) {
+    const lightMax = limit("light", comfort.lightMax, comfort.sensitive.lightMax);
+    signals.push(clamp01(lightLevel < comfort.lightMin ? (comfort.lightMin - lightLevel) / comfort.lightMin
+      : lightLevel > lightMax ? (lightLevel - lightMax) / (1 - lightMax) : 0));
+  }
+  if (openness !== undefined)
+    signals.push(clamp01(openness < comfort.opennessMin ? (comfort.opennessMin - openness) / comfort.opennessMin : 0));
+  return signals.length === 0 ? null : clamp01(Math.max(...signals));
+}
+
 function outsideBand(value, low, high, shoulder) {
   if (value < low) return clamp01((low - value) / shoulder);
   if (value > high) return clamp01((value - high) / shoulder);
@@ -145,6 +180,9 @@ function normalizeInternal(value = {}) {
   return {
     energy: optionalUnit("perceptFrame.internal.energy", value.energy),
     fatigue: optionalUnit("perceptFrame.internal.fatigue", value.fatigue),
+    // What the places it has been lately have left on its senses, a Body
+    // level World measured (0 none, toward 1); it drains in calm.
+    sensoryLoad: optionalUnit("perceptFrame.internal.sensoryLoad", value.sensoryLoad),
   };
 }
 
@@ -209,7 +247,21 @@ function normalizeUrgeTriggers(value=[]){
   });
 }
 
-function feltUrges({drives,policy,urgeProjection,previousUrges=[],asOf}){
+// A place felt by the direction this Body inherited (ambience, Nov 30): its
+// own sensory channels at the sensitive limits, and only the side of warmth
+// it turns from. A calm place while what earlier places left drains is
+// settling, felt as relief by how much is draining.
+function inheritedPlacePressure(item,direction,percept,sensitivity){
+  if(percept===null||direction===null)return item.pressure;
+  if(item.family==="sensory_load")return (sensoryExposure(percept.environment,direction)??0)*sensitivity.sensory;
+  if(item.family==="thermal_comfort"){
+    const t=percept.environment.temperatureC,[low,high]=THREAD_SPECIES_PROFILE.thermalComfortC;
+    if((direction==="warmth"&&t>high)||(direction==="cooling"&&t<low))return 0;
+  }
+  return item.pressure;
+}
+
+function feltUrges({drives,policy,urgeProjection,previousUrges=[],asOf,percept=null,sensitivity=DEFAULT_SENSITIVITY}){
   const projection=new Map((urgeProjection??[]).map(item=>[item.family,item]));
   const elapsed=(at,since)=>Math.max(0,(Date.parse(at)-Date.parse(since))/1000);
   return drives.map(item=>{
@@ -235,15 +287,21 @@ function feltUrges({drives,policy,urgeProjection,previousUrges=[],asOf}){
       &&Number.isFinite(w.pressure)
       &&Array.isArray(w.evidenceRefs)&&w.evidenceRefs.length>0)??null;
     const residual=previous===null?0:previous.pressure*2**(-elapsed(asOf,previous.asOf)/halfLife);
-    const pressure=round(Math.max(item.pressure*gain,residual));
+    const base=inheritedPlacePressure(item,matched?gene.orientation:null,percept,sensitivity);
+    const pressure=round(Math.max(base*gain,residual));
     const direction=family.kind==="triggered"?(matched?gene.orientation:"all"):
       inherited?gene.orientation:SPECIES_STANDARD_ORIENTATION[item.family];
+    // Settling: nothing here presses, and what earlier places left is felt
+    // draining (ambience dry run: relief while a load drains).
+    const load=item.family==="sensory_load"?Math.min(1,(percept?.internal.sensoryLoad??0)*gain):0;
+    const settling=pressure===0&&load>=threshold;
     // One species threshold: position zero and genome-off match legacy
     // exactly. Attainment remains a positive signal even at zero pressure.
-    const felt=pressure>=threshold||item.attained;
+    const felt=pressure>=threshold||item.attained||settling;
     return {...item,pressure,urgency:Math.max(item.urgency,pressure),
       inheritedDirection:direction,
       targetAvailability:family.kind==="directional"?"unknown":"available",
+      ...(settling?{attained:true,progressError:roundSigned(load)}:{}),
       felt,
     };
   });
@@ -513,14 +571,14 @@ function basalDrives(percept, profile) {
       species.thermalComfortC[1],
       species.thermalShoulderC,
     ) * profile.sensitivity.thermal;
-    drives.push(drive({
+    drives.push({...drive({
       family:"thermal_comfort",
       targetRef:"self:thermal-comfort",
       orientation:"maintain",
       pressure:thermalPressure,
       urgency:thermalPressure,
       evidenceRefs,
-    }));
+    }),thermalSide:environment.temperatureC<species.thermalComfortC[0]?"cold":"hot"});
   }
 
   if (internal.energy !== undefined) {
@@ -551,28 +609,9 @@ function basalDrives(percept, profile) {
     }));
   }
 
-  const comfort = species.sensoryComfort;
-  const sensorySignals = [];
-  if (environment.soundLoad !== undefined) sensorySignals.push(excess(environment.soundLoad, comfort.soundLoad));
-  if (environment.crowding !== undefined) sensorySignals.push(excess(environment.crowding, comfort.crowding));
-  if (environment.lightLevel !== undefined) {
-    sensorySignals.push(clamp01(
-      environment.lightLevel < comfort.lightMin
-        ? (comfort.lightMin - environment.lightLevel) / comfort.lightMin
-        : environment.lightLevel > comfort.lightMax
-          ? (environment.lightLevel - comfort.lightMax) / (1 - comfort.lightMax)
-          : 0,
-    ));
-  }
-  if (environment.openness !== undefined) {
-    sensorySignals.push(clamp01(
-      environment.openness < comfort.opennessMin
-        ? (comfort.opennessMin - environment.openness) / comfort.opennessMin
-        : 0,
-    ));
-  }
-  if (sensorySignals.length > 0) {
-    const sensoryPressure = Math.max(...sensorySignals) * profile.sensitivity.sensory;
+  const exposure = sensoryExposure(environment);
+  if (exposure !== null) {
+    const sensoryPressure = exposure * profile.sensitivity.sensory;
     drives.push(drive({
       family:"sensory_load",
       targetRef:"environment:sensory-load",
@@ -965,7 +1004,7 @@ export function evaluateIntrinsicRegulation({
     :feltUrges({drives:[moodDrive],policy,urgeProjection,asOf:percept.asOf})[0];
   const enabled=spread===null?untinted:moodTinted(untinted,Math.sign(spread.progressError)*Math.min(1,spread.pressure));
   const drives=policy===null?enabled:feltUrges({
-    drives:enabled,policy,urgeProjection,previousUrges,asOf:percept.asOf,
+    drives:enabled,policy,urgeProjection,previousUrges,asOf:percept.asOf,percept,sensitivity:profile.sensitivity,
   }).map(item=>{
     const family=URGE_FAMILY_BY_NAME.get(item.family);
     if(family?.kind!=="directional")return item;

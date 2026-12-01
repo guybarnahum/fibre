@@ -233,3 +233,30 @@ test("inherited positions span the species range without orientation or duplicat
       `${family.family}: threshold collision`);
   }
 });
+
+// Ambience (dry run Nov 29): a place presses a Body by the direction it
+// inherited, through the one core path. A lively room presses a Body that
+// turns toward quiet and leaves one that turns from light at ease; a calm
+// place while earlier places drain is felt as settling; cold presses a Body
+// that seeks warmth and not one that seeks cooling.
+test("a place presses each Body by the direction it inherited, and calm settles a loaded one",()=>{
+  const ambient=policy({enabledFamilies:[...DEFAULT_ORGANISM_POLICY.enabledFamilies,"sensory_load","thermal_comfort"]});
+  const gene=(family,orientation)=>({family,kind:"directional",orientation,positions:{gain:0,feltThreshold:0,persistence:0}});
+  const body=(sensory,thermal,environment,internal={})=>evaluateIntrinsicRegulation({organismPolicy:ambient,
+    perceptFrame:{asOf:"2026-11-30T12:00:00Z",evidenceRefs:["sit_here"],environment,internal},
+    urgeProjection:[gene("sensory_load",sensory),gene("thermal_comfort",thermal)]}).drives;
+  const of=(drives,family)=>drives.find(d=>d.family===family);
+  const lively={soundLoad:0.65,crowding:0.45,lightLevel:0.8,temperatureC:21};
+  assert.ok(of(body("quiet","warmth",lively),"sensory_load").pressure>0,"a lively room did not press a Body that seeks quiet");
+  assert.equal(of(body("dimness","warmth",lively),"sensory_load").pressure,0,"a lively room pressed a Body that turns from light");
+  const calm={soundLoad:0.2,crowding:0,lightLevel:0.45,temperatureC:21};
+  const settling=of(body("quiet","warmth",calm,{sensoryLoad:0.5}),"sensory_load");
+  assert.ok(settling.attained&&settling.felt,"calm after a loud day was not felt as settling");
+  assert.ok(!of(body("quiet","warmth",calm),"sensory_load").attained,"calm with nothing draining was felt as relief");
+  const cold={...calm,temperatureC:8};
+  assert.ok(of(body("quiet","warmth",cold),"thermal_comfort").pressure>0,"cold did not press a Body that seeks warmth");
+  assert.equal(of(body("quiet","cooling",cold),"thermal_comfort").pressure,0,"cold pressed a Body that seeks cooling");
+  assert.equal(evaluateIntrinsicRegulation({organismPolicy:policy(),perceptFrame:{asOf:"2026-11-30T12:00:00Z",evidenceRefs:["sit_here"],
+    environment:lively},urgeProjection:[gene("sensory_load","quiet")]}).drives.some(d=>d.family==="sensory_load"),false,
+    "a place was felt while the organism policy does not feel ambience");
+});

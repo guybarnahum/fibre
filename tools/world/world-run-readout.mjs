@@ -10,6 +10,8 @@ import { openLivedExperienceInspectionStore } from "../../services/world-kernel/
 import { repeatedGround } from "../../services/world-kernel/src/repeated-ground.mjs";
 import { closeness, decodeMeaning } from "../../services/world-kernel/src/meaning-vectors.mjs";
 import { unboundContext } from "../../services/world-kernel/src/live-world-place.mjs";
+import { evaluateIntrinsicRegulation } from "../../core/src/intrinsic-regulation.mjs";
+import { DEFAULT_ORGANISM_POLICY } from "../../core/src/organism-policy.mjs";
 
 // The urges whose differences a rehearsal of place and company should show.
 const URGES = ["sensory_load", "social_contact", "social_energy"];
@@ -89,6 +91,48 @@ export function livelihoodOf({ db, lived, threadId, to, offers = new Map() }) {
     reconsidered: row.formed_by === "consolidation", revision: row.revision, visits7d: visits, offered: offers.get(threadId) ?? null };
 }
 
+// G5.1 (scorecard; Thursday's ambience A/B): where each Thread's waking hours
+// went, by the crowd World described there. Hours at a public venue, at one
+// World called busy or crowded, among some people or more, and at its most
+// visited venue; waking hours at home. Each situation lasts until the next.
+const BUSY = new Set(["busy", "crowded"]), SOME = new Set(["some", "busy", "crowded"]);
+export function placeHoursOf({ db, lived, threadId, from, to }) {
+  const situations = db.prepare(`SELECT situation_id, established_at, record_json FROM current_situation_records
+    WHERE thread_id=? AND established_at<=? ORDER BY established_at`).all(threadId, to)
+    .filter((row, index, all) => index + 1 >= all.length || all[index + 1].established_at > from);
+  const crowd = db.prepare(`SELECT json_extract(ambience_json,'$.crowding') AS crowding FROM world_ambience_records
+    WHERE thread_id=? AND situation_id=? ORDER BY at DESC LIMIT 1`);
+  const hours = { awake: 0, home: 0, public: 0, busy: 0, amongSome: 0, described: 0 }, byVenue = new Map();
+  situations.forEach((row, index) => {
+    const situation = JSON.parse(row.record_json);
+    const start = Math.max(Date.parse(from), Date.parse(row.established_at));
+    const end = Math.min(Date.parse(to), index + 1 < situations.length ? Date.parse(situations[index + 1].established_at) : Date.parse(to));
+    if (end <= start || situation.phase !== "at_place" || situation.wakefulness === "asleep") return;
+    const h = (end - start) / 3_600_000, ref = situation.location.placeRef;
+    hours.awake += h;
+    if ((lived.getWorldPlace(threadId, ref, { required: false })?.physicalVenue ?? null) === null) { hours.home += h; return; }
+    hours.public += h;
+    byVenue.set(ref, (byVenue.get(ref) ?? 0) + h);
+    const described = crowd.get(threadId, row.situation_id)?.crowding ?? null;
+    if (described === null) return;
+    hours.described += h;
+    if (BUSY.has(described)) hours.busy += h;
+    if (SOME.has(described)) hours.amongSome += h;
+  });
+  return { ...hours, topVenue: Math.max(0, ...byVenue.values()), venues: byVenue.size };
+}
+
+// How hard a busy, lively, bright room presses this Body, through the core:
+// the inherited sensory gain as the Body expresses it (no gene is read here).
+const AMBIENT_POLICY = { ...DEFAULT_ORGANISM_POLICY, enabledFamilies: [...DEFAULT_ORGANISM_POLICY.enabledFamilies, "sensory_load"] };
+export function busyRoomPress(thread) {
+  return evaluateIntrinsicRegulation({ organismPolicy: AMBIENT_POLICY, urgeProjection: thread.genome?.urgeProjection ?? null,
+    perceptFrame: { asOf: "2026-11-30T12:00:00.000Z", evidenceRefs: ["reference:busy-room"],
+      environment: { soundLoad: 0.65, crowding: 0.7, lightLevel: 0.8 } } })
+    .drives.find((item) => item.family === "sensory_load")?.pressure ?? 0;
+}
+const CROWD_SENSITIVE = new Set(["space", "reduced_motion"]);
+
 // The places each Thread had on offer when it formed or reconsidered its
 // livelihood, from a rehearsal's captured requests.
 export function livelihoodOffers(captures) {
@@ -147,6 +191,11 @@ export function readWorldRun({ path, from, to, captures = [] }) {
         happenings: told.filter((story) => (story.beats ?? []).some((beat) => beat.kind === "occurrence" && beat.actorThreadId === null)).length,
         noticed: noticed.get(threadId, from, to).n, journal: journal.get(threadId, from, to).n, memories: memories.get(threadId, from, to).n,
         readings: readings.get(threadId, from, to).n,
+        sensory: (thread.genome?.urgeProjection ?? []).find((item) => item.family === "sensory_load")?.orientation ?? null,
+        contactWant: (thread.genome?.urgeProjection ?? []).find((item) => item.family === "social_contact")?.orientation ?? null,
+        busyRoomPress: Math.round(busyRoomPress(thread) * 1000) / 1000,
+        hours: placeHoursOf({ db, lived, threadId, from, to }),
+        partners: [...new Set(others.flat())],
         carryover: carryoverOf({ db, experience, threadId, from, to }),
         livelihood: livelihoodOf({ db, lived, threadId, to, offers }),
       };
@@ -173,6 +222,50 @@ export function worldRunChecks(run, { rehearsal = false } = {}) {
       + ` ${visited}/${lives.length} went there in the last 7 days (target ≥ 1 visit each; ≥ 6 never visiting falsifies);`
       + ` ${lives.filter((life) => life.reconsidered).length} reconsidered`,
   ];
+}
+
+const pct = (part, of) => of > 0 ? part / of : null;
+const pp = (x) => x === null ? "—" : `${x >= 0 ? "+" : ""}${(100 * x).toFixed(1)} pp`;
+const crowdSensitive = (thread) => CROWD_SENSITIVE.has(thread.sensory);
+// Encounters between a crowd-sensitive Thread and one that is not.
+const crossTemperament = (run) => run.living.filter(crowdSensitive).reduce((n, thread) =>
+  n + thread.partners.filter((id) => run.living.some((other) => other.threadId === id && !crowdSensitive(other))).length, 0);
+function spearman(xs, ys) {
+  const rank = (v) => { const order = v.map((x, i) => [x, i]).sort((a, b) => a[0] - b[0]); const r = []; order.forEach(([, i], j) => { r[i] = j; }); return r; };
+  const a = rank(xs), b = rank(ys), mean = (v) => v.reduce((x, y) => x + y, 0) / v.length, ma = mean(a), mb = mean(b);
+  const num = a.reduce((t, x, i) => t + (x - ma) * (b[i] - mb), 0);
+  const den = Math.sqrt(a.reduce((t, x) => t + (x - ma) ** 2, 0) * b.reduce((t, y) => t + (y - mb) ** 2, 0));
+  return den === 0 ? 0 : num / den;
+}
+
+// G5.1 between two arms (treatment against control), Thread by Thread:
+// the shift in the share of waking hours at busy public venues.
+export function ambienceComparison(treatment, control, { rehearsal = true } = {}) {
+  const r = rehearsal ? " (R)" : "";
+  const paired = treatment.living.map((thread) => ({ thread, control: control.living.find((c) => c.threadId === thread.threadId) }))
+    .filter(({ control: c }) => c !== undefined);
+  const busy = (t) => pct(t.hours.busy, t.hours.awake);
+  const rows = paired.map(({ thread, control: c }) => ({ name: thread.name, sensitive: crowdSensitive(thread),
+    ambient: thread.contactWant === "ambient_company", press: thread.busyRoomPress,
+    shift: busy(thread) === null || busy(c) === null ? null : busy(thread) - busy(c),
+    home: pct(thread.hours.home, thread.hours.awake), amongSome: thread.hours.amongSome - c.hours.amongSome,
+    top: pct(thread.hours.topVenue, thread.hours.public) }));
+  const mean = (xs) => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+  const sensitive = mean(rows.filter((row) => row.sensitive && row.shift !== null).map((row) => row.shift));
+  const others = mean(rows.filter((row) => !row.sensitive && row.shift !== null).map((row) => row.shift));
+  const ranked = rows.filter((row) => row.shift !== null);
+  const rho = ranked.length >= 3 ? spearman(ranked.map((row) => row.press), ranked.map((row) => row.shift)) : null;
+  const cross = [crossTemperament(treatment), crossTemperament(control)];
+  return { rows, lines: [
+    ...rows.map((row) => `  ${row.name}${row.sensitive ? " (crowd-sensitive)" : ""}${row.ambient ? " (eased by people around)" : ""}:`
+      + ` busy-venue share ${pp(row.shift)} · busy-room press ${row.press} · home ${row.home === null ? "—" : `${Math.round(100 * row.home)}%`}`
+      + ` · hours among people ${row.amongSome >= 0 ? "+" : ""}${row.amongSome.toFixed(1)} · top venue ${row.top === null ? "—" : `${Math.round(100 * row.top)}%`}`),
+    `G5.1 primary${r}: mean shift in busy-venue share, crowd-sensitive (space, reduced_motion) ${pp(sensitive)} (target ≤ −5 pp),`
+      + ` others ${pp(others)} (target within ±2 pp); ρ(busy-room press, shift) = ${rho === null ? "—" : rho.toFixed(2)} over ${ranked.length} (target ≤ −0.5; falsified > −0.2)`,
+    `G5.1 guardrails${r}: encounters across temperaments ${cross[0]} vs ${cross[1]} (drop ≤ 25%);`
+      + ` home share ≤ 70% for every Thread (${rows.filter((row) => row.home !== null && row.home > 0.7).map((row) => row.name).join(", ") || "all within"});`
+      + ` hours near people without talk, for those eased by people around, are the "hours among people" column`,
+  ] };
 }
 
 export function printWorldRun(run, { rehearsal = false, print = console.log } = {}) {
