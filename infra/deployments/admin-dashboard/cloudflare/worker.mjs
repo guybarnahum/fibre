@@ -9,8 +9,15 @@ const STATUSES = new Set(["started", "succeeded", "failed", "retrying"]);
 const THREAD_IDENTITY_ROUTE = /^\/api\/threads\/([^/]+)\/identity$/u;
 const THREAD_PAGE_ROUTE = /^\/thread\/[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/u;
 
+const ADMIN_PAGES = new Set([
+  "/", "/goals", "/society", "/threads", "/activity", "/appearance",
+  "/world-events", "/life", "/model-quality",
+  "/lab/rehearsals", "/lab/model-quality",
+  "/ops/births", "/ops/appearance", "/ops/activity",
+]);
+
 function isAdminPage(path) {
-  return path === "/" || path === "/activity" || path === "/appearance" || path === "/world-events" || path === "/life" || path === "/model-quality" || THREAD_PAGE_ROUTE.test(path);
+  return ADMIN_PAGES.has(path) || THREAD_PAGE_ROUTE.test(path);
 }
 
 const ACCESS_CACHE = new Map();

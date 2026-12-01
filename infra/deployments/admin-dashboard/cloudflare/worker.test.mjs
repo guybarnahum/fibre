@@ -350,7 +350,7 @@ test("Admin serves real pages and gives missing documents HTTP 404 instead of Ac
     }
     return new Response(text,{headers:{"Content-Type":path.endsWith(".html")||path==="/"?"text/html":"text/css"}});
   }}};
-  for(const path of ["/", "/activity", "/appearance", "/thread/thr_123"]){
+  for(const path of ["/", "/goals", "/society", "/lab/rehearsals", "/threads", "/activity", "/appearance", "/thread/thr_123"]){
     const response=await worker.fetch(new Request("https://admin.insidefibre.com"+path,
       {headers:{Accept:"text/html"}}),env);
     assert.equal(response.status,200,"Known Admin page "+path+" became unavailable");

@@ -15,22 +15,28 @@
   <link rel="stylesheet" href="/world-events.css">
   <link rel="stylesheet" href="/life-causes.css">
   <link rel="stylesheet" href="/model-quality.css">
+  <link rel="stylesheet" href="/cockpit.css">
 </head>
 <body>
   <div class="shell">
     <aside class="sidebar">
       <a class="brand" href="/" aria-label="Fibre Admin home"><span class="brand-mark">F</span><span><strong>Fibre</strong><small>Admin</small></span></a>
       <nav class="nav" aria-label="Admin navigation">
-        <span class="nav-group">Explore</span>
+        <span class="nav-group">Cockpit</span>
         <a href="/" class="nav-item"><span class="nav-icon">⌂</span>Overview</a>
-        <a href="/activity?mode=threads" class="nav-item"><span class="nav-icon">◉</span>Threads</a>
-        <a href="/world-events" class="nav-item"><span class="nav-icon">◎</span>World Events</a>
+        <a href="/goals" class="nav-item"><span class="nav-icon">◎</span>Goal Scorecard</a>
+        <a href="/society" class="nav-item"><span class="nav-icon">◈</span>Society View</a>
+        <a href="/world-events" class="nav-item"><span class="nav-icon">◌</span>Geography</a>
+        <span class="nav-group">Threads</span>
+        <a href="/activity?mode=threads" class="nav-item"><span class="nav-icon">◉</span>Population</a>
         <a href="/life" class="nav-item"><span class="nav-icon">⌁</span>Life &amp; Causes</a>
+        <span class="nav-group">Lab</span>
+        <a href="/lab/rehearsals" class="nav-item"><span class="nav-icon">◫</span>Rehearsal Lab</a>
+        <a href="/model-quality" class="nav-item"><span class="nav-icon">◇</span>Model Quality</a>
         <span class="nav-group">Operate</span>
         <a href="/activity?mode=birth-center" class="nav-item"><span class="nav-icon">◌</span>Birth Center</a>
         <a id="appearance-nav-link" href="/appearance" class="nav-item"><span class="nav-icon">◌</span>Appearance</a>
-        <a href="/activity" class="nav-item active"><span class="nav-icon">≋</span>Activity</a>
-        <a href="/model-quality" class="nav-item"><span class="nav-icon">◇</span>Model Quality</a>
+        <a href="/activity" class="nav-item"><span class="nav-icon">≋</span>Raw Activity</a>
         <a id="status-link" href="https://status.insidefibre.com" class="nav-item"><span class="nav-icon">◉</span>System status<span class="external">↗</span></a>
       </nav>
       <div class="sidebar-note"><strong>Source of truth</strong><span>World and domain records own life and consequences. Activity is operational evidence only.</span></div>
@@ -353,6 +359,17 @@
         </div>
     </main>
   </div>
+
+  <aside id="evidence-drawer" class="evidence-drawer" aria-label="Evidence inspector" hidden>
+    <div class="evidence-drawer-head">
+      <div><p id="evidence-drawer-eyebrow" class="eyebrow">Evidence</p><h2 id="evidence-drawer-title">Details</h2></div>
+      <div class="evidence-drawer-actions">
+        <button id="evidence-drawer-copy" class="secondary icon-only-action" type="button" disabled aria-label="Copy evidence JSON" title="Copy evidence JSON"></button>
+        <button id="evidence-drawer-close" class="icon-button" type="button" aria-label="Close evidence drawer">×</button>
+      </div>
+    </div>
+    <div id="evidence-drawer-body" class="evidence-drawer-body"></div>
+  </aside>
 
   <dialog id="record-dialog">
     <div class="dialog-head"><div><p id="dialog-eyebrow" class="eyebrow">Activity record</p><h2 id="dialog-title">Details</h2></div><button id="dialog-close" class="icon-button" aria-label="Close">×</button></div>

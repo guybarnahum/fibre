@@ -48,15 +48,48 @@ export function renderLifeCausesPage(){
 
   const workspace=el("section","panel life-causes-workspace");
   const subject=el("form","life-causes-subject");
-  const subjectLabel=el("label",null,"Thread");
+  const pickerLabel=el("label",null,"Choose Thread");
+  const picker=el("select","life-thread-picker");
+  picker.setAttribute("aria-label","Select living Thread");
+  picker.append(el("option",null,"Loading Threads…"));
+  pickerLabel.append(picker);
+  const subjectLabel=el("label",null,"Thread ID");
   const input=el("input");
   input.name="thread";input.autocomplete="off";input.placeholder="thr_…";
   input.setAttribute("aria-label","Thread ID");
   subjectLabel.append(input);
   const inspect=el("button","primary","Inspect life");inspect.type="submit";
-  const choose=el("a","button-link secondary","Choose from Threads ↗");
+  const choose=el("a","button-link secondary","Population ↗");
   choose.href="/activity?mode=threads";
-  subject.append(subjectLabel,inspect,choose);
+  subject.append(pickerLabel,subjectLabel,inspect,choose);
+
+  void (async()=>{
+    try{
+      const res=await fetch("/api/threads/population",{headers:{Accept:"application/json"},cache:"no-store"});
+      if(!res.ok)throw new Error(`HTTP ${res.status}`);
+      const payload=await res.json();
+      const threads=Array.isArray(payload?.threads)?payload.threads:[];
+      picker.replaceChildren(el("option",null,threads.length?"Select a living Thread…":"No living Threads"));
+      picker.firstElementChild.value="";
+      for(const item of threads){
+        const id=item?.threadId;
+        if(!validThread(id))continue;
+        const name=item.displayName??item.name??item.identity?.displayName??id;
+        const opt=el("option",null,`${name} (${id.slice(0,10)}…)`);
+        opt.value=id;
+        if(id===input.value)opt.selected=true;
+        picker.append(opt);
+      }
+    }catch{
+      picker.replaceChildren(el("option",null,"Enter Thread ID manually"));
+      picker.firstElementChild.value="";
+    }
+  })();
+  picker.addEventListener("change",()=>{
+    if(!validThread(picker.value))return;
+    input.value=picker.value;
+    subject.requestSubmit();
+  });
 
   const summary=el("div","life-causes-summary");
   const scopes=el("nav","life-causes-scopes");
