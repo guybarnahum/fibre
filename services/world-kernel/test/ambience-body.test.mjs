@@ -14,13 +14,16 @@ const thread = (orientation) => ({ threadId:SELF, genome:{ runtimeBaselines:{}, 
   kind:"directional", orientation, positions:URGE_FAMILY_BY_NAME.get("sensory_load").variants.find((v) => v.orientation === orientation).positions }] } });
 // Addis Ababa is UTC+3: 06:00Z is the morning there, 12:00Z the afternoon.
 const library = [
-  { at:"2026-11-29T12:00:00.000Z", placeRef:"wpl_library", situationId:"sit_afternoon", sound:"lively", crowding:"busy", light:"bright", warmth:"mild" },
-  { at:"2026-11-29T06:00:00.000Z", placeRef:"wpl_library", situationId:"sit_morning", sound:"quiet", crowding:"some", light:"bright", warmth:"mild" },
+  { at:"2026-11-29T12:00:00.000Z", placeRef:"venue_library", situationId:"sit_afternoon", sound:"lively", crowding:"busy", light:"bright", warmth:"mild" },
+  { at:"2026-11-29T06:00:00.000Z", placeRef:"venue_library", situationId:"sit_morning", sound:"quiet", crowding:"some", light:"bright", warmth:"mild" },
 ];
 const felt = (orientation, { loud = false } = {}) => ambienceOnPlaces({ thread:thread(orientation), placeRefs:["wpl_library"],
-  asOf:"2026-11-30T05:00:00.000Z", timeZone:"Africa/Addis_Ababa", experienceStore:{
+  asOf:"2026-11-30T05:00:00.000Z", timeZone:"Africa/Addis_Ababa",
+  // World keeps a venue's ambience under its physical venue, not the plan's place.
+  livedNowStore:{ getWorldPlace:(threadId, ref) => ref === "wpl_library" ? { ref, physicalVenue:{ ref:"venue_library" } } : null },
+  experienceStore:{
     listAmbience:() => loud ? [{ at:"2026-11-30T02:00:00.000Z", placeRef:"wpl_market", situationId:"sit_market", sound:"loud", crowding:"crowded", light:"bright", warmth:"mild" }] : [],
-    listAmbienceAt:(threadId, placeRef) => placeRef === "wpl_library" ? library : [],
+    listAmbienceAt:(threadId, placeRef) => placeRef === "venue_library" ? library : [],
   } }).get("wpl_library") ?? null;
 
 test("a place is felt ahead of going as it last pressed this Body at each part of the day", () => {

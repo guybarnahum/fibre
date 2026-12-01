@@ -517,7 +517,7 @@ async function formPlan({
   // How each place has felt to the senses at each part of the day (ambience,
   // when the organism policy feels it), beside how often it has been there.
   const feltAmbience=materializedAt===null&&experienceStore?ambienceOnPlaces({
-    thread:worldStore.getThread(threadId,{required:false}),experienceStore,placeRefs,asOf:startAt,timeZone:worldTimeZone,
+    thread:worldStore.getThread(threadId,{required:false}),experienceStore,livedNowStore,placeRefs,asOf:startAt,timeZone:worldTimeZone,
   }):new Map();
   const placesFelt=new Map([...feltLately,...[...feltAmbience].map(([ref,line])=>
     [ref,feltLately.has(ref)?`${feltLately.get(ref)} ${line}`:line])]);

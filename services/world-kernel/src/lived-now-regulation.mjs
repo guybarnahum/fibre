@@ -84,7 +84,9 @@ const partOfDay=(at,timeZone)=>{
   const hour=Number(new Intl.DateTimeFormat("en-GB",{hour:"2-digit",hourCycle:"h23",timeZone:timeZone??"UTC"}).format(new Date(at)));
   return hour<12?"morning":hour<18?"afternoon":"evening";
 };
-export function ambienceOnPlaces({thread,experienceStore,placeRefs,asOf,timeZone=null}){
+// World keeps a venue's ambience under its physical venue, shared by all
+// who were there, and a private place's under its own reference.
+export function ambienceOnPlaces({thread,experienceStore,livedNowStore=null,placeRefs,asOf,timeZone=null}){
   if(thread===null||!ambienceFelt()||typeof experienceStore?.listAmbienceAt!=="function")return new Map();
   const recent=experienceStore.listAmbience(thread.threadId,{
     since:new Date(Date.parse(asOf)-12*HOUR_MS).toISOString(),until:asOf,limit:24});
@@ -92,7 +94,8 @@ export function ambienceOnPlaces({thread,experienceStore,placeRefs,asOf,timeZone
   const felt=new Map();
   for(const placeRef of placeRefs){
     const parts=new Map();
-    for(const record of experienceStore.listAmbienceAt(thread.threadId,placeRef,{until:asOf,limit:12})){
+    const described=livedNowStore?.getWorldPlace?.(thread.threadId,placeRef,{required:false})?.physicalVenue?.ref??placeRef;
+    for(const record of experienceStore.listAmbienceAt(thread.threadId,described,{until:asOf,limit:12})){
       const part=partOfDay(record.at,timeZone);
       if(!parts.has(part))parts.set(part,record);
     }
