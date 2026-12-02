@@ -140,6 +140,7 @@
     "thread:chain": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/ops/thread-chain.mjs",
     "world:happening-replay": "node tools/deployment/run-with-progress.mjs world:happening-replay node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/model/world-happening-replay.mjs",
     "world:snapshot": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/ops/world-snapshot.mjs",
+    "world:social-friction": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/world/world-social-friction.mjs",
     "world:readout": "node --disable-warning=ExperimentalWarning tools/world/world-readout.mjs",
     "world:cockpit-export": "node --disable-warning=ExperimentalWarning tools/world/cockpit-export.mjs",
     "world:fast-forward": "node tools/deployment/run-with-progress.mjs world:fast-forward node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/world/world-fast-forward.mjs",
