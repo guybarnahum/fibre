@@ -237,18 +237,23 @@ function renderSwimlane(model, { sortBy }) {
     const x = Math.round(xOf(enc.atMs) * 10) / 10;
     const yMin = Math.min(...ys);
     const yMax = Math.max(...ys);
-    const group = svgEl("g", { class: `swimlane-arc is-${enc.tone}` });
+    const group = svgEl("g", { class: `swimlane-arc is-${enc.tone ?? "unscored"}` });
     const line = svgEl("line", { x1: x, x2: x, y1: yMin, y2: yMax, class: "swimlane-arc-line" });
     const tip = svgEl("title");
     const who = enc.participants.map((id) => nameById.get(id) ?? id).join(" <-> ");
-    tip.textContent = `${shortTime(enc.atMs)} · ${who} @ ${enc.placeName}${enc.turns ? ` (${enc.turns} turns)` : ""}`;
+    tip.textContent = `${shortTime(enc.atMs)} · ${who} @ ${enc.placeName}${enc.turns ? ` (${enc.turns} turns)` : ""}${enc.tone ? ` · ${enc.tone}` : " · tone unscored"}`;
     group.append(tip, line);
     for (const y of ys) {
       group.append(svgEl("circle", { cx: x, cy: y, r: 4, class: "swimlane-arc-node" }));
     }
     group.addEventListener("click", () => {
+      const frictionText = enc.tone === null
+        ? "Unscored (no live-turn friction judge run)"
+        : enc.scoredTurns
+          ? `${enc.tone} (${enc.frictionTurns ?? 0}/${enc.scoredTurns} scored turns)`
+          : enc.tone;
       openEvidenceDrawer({
-        eyebrow: `Encounter Arc · ${enc.tone}`,
+        eyebrow: `Encounter Arc · ${enc.tone ?? "unscored"}`,
         title: `${who}`,
         subtitle: `${shortTime(enc.atMs)} · ${enc.placeName}`,
         sections: [
@@ -258,7 +263,7 @@ function renderSwimlane(model, { sortBy }) {
               ["Venue", enc.placeName],
               ["Participants", who],
               ["Turns", enc.turns ?? "—"],
-              ["Tone / friction", enc.tone],
+              ["Friction / tone", frictionText],
             ],
           },
           { heading: "Summary", text: enc.summary },

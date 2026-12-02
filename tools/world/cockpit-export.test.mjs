@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { buildGoalScorePayload, buildRehearsalAbReport } from "./cockpit-export.mjs";
+import { applySocialFriction, buildGoalScorePayload, buildRehearsalAbReport } from "./cockpit-export.mjs";
 import { normalizeGoalScorecard } from "../../apps/admin-dashboard/goal-scorecard-model.mjs";
 import { normalizeRehearsalReport } from "../../apps/admin-dashboard/rehearsal-lab-model.mjs";
+import { normalizeSocietyBundle } from "../../apps/admin-dashboard/society-model.mjs";
 
 test("Cockpit exporter payloads round-trip cleanly into /goals and /lab/rehearsals models", () => {
   const controlRun = {
@@ -42,4 +43,22 @@ test("Cockpit exporter payloads round-trip cleanly into /goals and /lab/rehearsa
   // Raw G3.2 = -0.25 + 0.10 + 0.30 = +0.15; rehearsal (R) 50% cap -> +0.08
   assert.equal(g32.rehearsal, true);
   assert.equal(g32.score, 0.08);
+});
+
+test("Unscored encounters remain tone:null and social-friction.json populates encounter tone and pair frictionPct", () => {
+  const unscored = normalizeSocietyBundle({
+    lanes: [{ threadId: "thr_a", name: "Kadir" }, { threadId: "thr_b", name: "Bontu" }],
+    encounters: [{ id: "enc_1", at: "2026-12-03T12:00:00.000Z", participants: ["thr_a", "thr_b"], placeName: "Abrehot" }],
+    socialMatrix: { cells: { thr_a: { thr_b: { warmth: 0.4, frictionPct: null } } } },
+  });
+  assert.equal(unscored.encounters[0].tone, null, "Unscored encounter must never fabricate a tone label");
+
+  const scored = applySocialFriction(unscored, {
+    encounters: { enc_1: { turns: 8, friction: 2 } },
+    pairs: { thr_a: { thr_b: { turns: 10, friction: 2 } } },
+  });
+  assert.equal(scored.encounters[0].tone, "friction");
+  assert.equal(scored.encounters[0].frictionTurns, 2);
+  assert.equal(scored.encounters[0].scoredTurns, 8);
+  assert.equal(scored.socialMatrix.cells.thr_a.thr_b.frictionPct, 20);
 });

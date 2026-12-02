@@ -37,8 +37,10 @@ function crowdingBucket(crowding, isHome, phase) {
 }
 
 // Build a complete society-overview JSON bundle directly from a read-only
-// local world.sqlite copy (snapshot or rehearsal).
-export function buildSocietyBundleFromSqlite({ path, from, to, label = "Local World", rehearsal = false, runId = null, captures = [] }) {
+// local world.sqlite copy (snapshot or rehearsal). Unmeasured fields stay null;
+// if social-friction.json is supplied from the G4.1 reader, encounter tone and
+// per-pair frictionPct are populated from its measured counts.
+export function buildSocietyBundleFromSqlite({ path, from, to, label = "Local World", rehearsal = false, runId = null, captures = [], socialFriction = null }) {
   const run = readWorldRun({ path, from, to, captures });
   const db = new DatabaseSync(path, { readOnly: true });
   const storage = { ...localWorldStateStorage(path, { driverId: "sqlite-cockpit-export" }), schemaReady: true };
@@ -86,6 +88,10 @@ export function buildSocietyBundleFromSqlite({ path, from, to, label = "Local Wo
         const firstText = beats.find((b) => typeof b.text === "string" && b.text.trim())?.text ?? "Admitted encounter";
         const placeRef = story.placeRef ?? story.location?.placeRef ?? null;
         const venue = placeRef ? lived.getWorldPlace(participants[0], placeRef, { required: false }) : null;
+        const scored = socialFriction?.encounters?.[row.encounter_id] ?? null;
+        const tone = scored && Number(scored.turns) > 0
+          ? (Number(scored.friction) > 0 ? "friction" : "no_friction")
+          : null;
         encounters.push({
           id: row.encounter_id,
           at: row.occurred_at,
@@ -94,7 +100,9 @@ export function buildSocietyBundleFromSqlite({ path, from, to, label = "Local Wo
           placeRef,
           placeName: venue?.displayName ?? placeRef ?? "Shared venue",
           summary: firstText.slice(0, 200),
-          tone: "neutral",
+          tone,
+          frictionTurns: scored && Number.isFinite(Number(scored.friction)) ? Number(scored.friction) : null,
+          scoredTurns: scored && Number.isFinite(Number(scored.turns)) ? Number(scored.turns) : null,
           turns: beats.filter((b) => b.kind === "utterance" || b.kind === "action").length,
         });
       }
@@ -187,6 +195,10 @@ export function buildSocietyBundleFromSqlite({ path, from, to, label = "Local Wo
           standingLocus: loci.standing ?? null,
           attachmentLocus: loci.attachment ?? null,
         });
+        const pairFriction = socialFriction?.pairs?.[observer.threadId]?.[target.threadId] ?? null;
+        const frictionPct = pairFriction && Number(pairFriction.turns) > 0
+          ? round2((100 * Number(pairFriction.friction ?? 0)) / Number(pairFriction.turns))
+          : null;
         cells[observer.threadId][target.threadId] = {
           warmth: round2(seen.warmth ?? 0),
           trust: round2(seen.trust ?? 0),
@@ -194,6 +206,7 @@ export function buildSocietyBundleFromSqlite({ path, from, to, label = "Local Wo
           held: round2(seen.status ?? 0),
           treated: round2(seen.treated ?? 0),
           approaches: pairApproaches.get(`${observer.threadId}->${target.threadId}`) ?? 0,
+          frictionPct,
         };
       }
     }
@@ -321,8 +334,42 @@ async function loadRehearsalDir(dirPath, hours) {
   const report = JSON.parse(await readFile(join(dir, "report.json"), "utf8"));
   const captures = (await readFile(join(dir, "events.jsonl"), "utf8")).split("\n")
     .filter((line) => line.startsWith('{"event":"model-capture"')).map((line) => JSON.parse(line));
+  let socialFriction = null;
+  try {
+    socialFriction = JSON.parse(await readFile(join(dir, "social-friction.json"), "utf8"));
+  } catch {}
   const from = new Date(Math.max(Date.parse(report.from), Date.parse(report.to) - hours * HOUR_MS)).toISOString();
-  return { dir, report, from, to: report.to, captures, sqlitePath: join(dir, "world.sqlite") };
+  return { dir, report, from, to: report.to, captures, socialFriction, sqlitePath: join(dir, "world.sqlite") };
+}
+
+// Helper for pure unit tests and offline callers applying social-friction.json
+// to an already-built society bundle without fabricating unmeasured tones.
+export function applySocialFriction(societyBundle, socialFriction) {
+  if (!socialFriction || typeof socialFriction !== "object") return societyBundle;
+  const encounters = (societyBundle.encounters ?? []).map((enc) => {
+    const scored = socialFriction.encounters?.[enc.id] ?? null;
+    const tone = scored && Number(scored.turns) > 0
+      ? (Number(scored.friction) > 0 ? "friction" : "no_friction")
+      : enc.tone ?? null;
+    return {
+      ...enc,
+      tone,
+      frictionTurns: scored && Number.isFinite(Number(scored.friction)) ? Number(scored.friction) : enc.frictionTurns ?? null,
+      scoredTurns: scored && Number.isFinite(Number(scored.turns)) ? Number(scored.turns) : enc.scoredTurns ?? null,
+    };
+  });
+  const cells = {};
+  for (const [observerId, targets] of Object.entries(societyBundle.socialMatrix?.cells ?? {})) {
+    cells[observerId] = {};
+    for (const [targetId, metrics] of Object.entries(targets ?? {})) {
+      const pair = socialFriction.pairs?.[observerId]?.[targetId] ?? null;
+      const frictionPct = pair && Number(pair.turns) > 0
+        ? round2((100 * Number(pair.friction ?? 0)) / Number(pair.turns))
+        : metrics.frictionPct ?? null;
+      cells[observerId][targetId] = { ...metrics, frictionPct };
+    }
+  }
+  return { ...societyBundle, encounters, socialMatrix: { ...(societyBundle.socialMatrix ?? {}), cells } };
 }
 
 async function main(argv) {
@@ -340,6 +387,7 @@ async function main(argv) {
       rehearsal: true,
       runId: treat.report.label ?? null,
       captures: treat.captures,
+      socialFriction: treat.socialFriction,
     });
     const societyFile = join(outDir, "society-bundle.json");
     await writeFile(societyFile, JSON.stringify(societyBundle, null, 2));

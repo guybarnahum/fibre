@@ -132,7 +132,7 @@ export function societyFromWorldOverview({ worldEvents = null, population = null
         placeRef: event.placeRef ?? null,
         placeName,
         summary: event.summary ?? event.title ?? "Admitted encounter",
-        tone: event.friction ? "friction" : "neutral",
+        tone: typeof event.tone === "string" ? event.tone : (event.friction === true ? "friction" : null),
         turns: event.turns ?? null,
         raw: event,
       }));
@@ -259,7 +259,9 @@ export function normalizeSocietyBundle(raw) {
       placeRef: enc.placeRef ?? null,
       placeName: String(enc.placeName ?? enc.place ?? "Place"),
       summary: String(enc.summary ?? "Encounter"),
-      tone: enc.tone ?? (enc.friction ? "friction" : "neutral"),
+      tone: typeof enc.tone === "string" ? enc.tone : (enc.friction === true ? "friction" : null),
+      frictionTurns: typeof enc.frictionTurns === "number" ? enc.frictionTurns : null,
+      scoredTurns: typeof enc.scoredTurns === "number" ? enc.scoredTurns : null,
       turns: enc.turns ?? null,
       raw: enc,
     });
