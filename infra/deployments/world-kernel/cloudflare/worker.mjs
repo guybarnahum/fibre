@@ -140,13 +140,21 @@ function stateCostDelta(before, after) {
     };
     if (delta.rowsRead !== 0 || delta.rowsWritten !== 0 || delta.queries !== 0) labels[label] = delta;
   }
+  // The statements that read most in this operation, by text (K5): a few,
+  // so a log line stays small; their sum over a day says where reads go.
+  const statements = Object.entries(after.statements ?? {}).map(([statement, right]) => {
+    const left = before.statements?.[statement] ?? { rowsRead:0, queries:0 };
+    return { statement, rowsRead:right.rowsRead - left.rowsRead, queries:right.queries - left.queries };
+  }).filter((item) => item.queries > 0).sort((a, b) => b.rowsRead - a.rowsRead).slice(0, STATEMENTS_LOGGED);
   return Object.freeze({
     rowsRead:after.rowsRead - before.rowsRead,
     rowsWritten:after.rowsWritten - before.rowsWritten,
     queries:after.queries - before.queries,
     labels:Object.freeze(labels),
+    statements:Object.freeze(statements),
   });
 }
+const STATEMENTS_LOGGED = 8;
 
 async function reconciliationState(runtime) {
   const scheduledTimeMs = await runtime.infraDriver.scheduler.get(WORLD_SCOPE_ID);

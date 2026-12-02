@@ -102,10 +102,16 @@ test("Durable Object SQL cost remains attributable to the Fibre operation that c
   database.prepare("SELECT ? AS value").get("current-thread");
   database.exec("PRAGMA user_version = 7");
 
-  assert.deepEqual(state.costSnapshot("world"), {
+  const cost = state.costSnapshot("world");
+  assert.deepEqual({ ...cost, statements:undefined }, {
     rowsRead:1,
     rowsWritten:1,
     queries:3,
     labels:{ WorldStore:{ rowsRead:1, rowsWritten:1, queries:3 } },
+    statements:undefined,
   });
+  // And to the statement that read, by its text, never its bound values.
+  assert.deepEqual(cost.statements["WorldStore SELECT ? AS value"], { rowsRead:1, queries:1 },
+    "rows read were not attributed to the statement that read them");
+  assert.ok(!JSON.stringify(cost.statements).includes("current-thread"), "a bound value reached the cost record");
 });

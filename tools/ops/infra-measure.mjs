@@ -97,6 +97,10 @@ export function summarizeCosts(events) {
   const modelCalls = new Map();
   const lastPrefixByScope = new Map();
   const conversationEndings = {};
+  // Where the World's reads go, statement by statement (K5), summed over
+  // every operation's few heaviest; a share of all rows read.
+  const statements = new Map();
+  let worldRowsRead = 0;
   for (const event of events) {
     if (event.event === MODEL_CALL) {
       const key = `${event.port}|${event.kind}`;
@@ -161,6 +165,16 @@ export function summarizeCosts(events) {
     current.queries += cost.queries;
     grouped.set(key, current);
 
+    if (event.event === "world-state-cost") {
+      worldRowsRead += cost.rowsRead;
+      for (const item of event.statements ?? []) {
+        const row = statements.get(item.statement) ?? { statement:item.statement, rowsRead:0, queries:0, operations:new Set() };
+        row.rowsRead += Number(item.rowsRead ?? 0);
+        row.queries += Number(item.queries ?? 0);
+        row.operations.add(operationName(event));
+        statements.set(item.statement, row);
+      }
+    }
     if (event.event === "world-state-cost" && event.path === "/internal/lived-encounter") {
       encounters.push(cost.rowsRead);
     }
@@ -175,6 +189,9 @@ export function summarizeCosts(events) {
     reconciliationFailures:Object.freeze(reconciliationFailures),
     modelCalls:Object.freeze([...modelCalls.values()].sort((a, b) => b.inputTokens - a.inputTokens)),
     conversationEndings:Object.freeze(conversationEndings),
+    worldRowsRead,
+    statements:Object.freeze([...statements.values()].sort((a, b) => b.rowsRead - a.rowsRead)
+      .map((row) => Object.freeze({ ...row, operations:[...row.operations].sort() }))),
   });
 }
 
@@ -345,6 +362,15 @@ function render(summary) {
       const inner = Object.entries(row.innerChars ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 6)
         .map(([part, chars]) => `${part} ${Math.round(chars / row.calls)}`).join(" · ");
       if (inner !== "") lines.push(`${"".padEnd(10)} ${"".padEnd(36)} inside: ${inner}`);
+    }
+  }
+  if (summary.statements?.length) {
+    const named = summary.statements.reduce((sum, row) => sum + row.rowsRead, 0);
+    lines.push("", `World rows read by statement (${summary.worldRowsRead} read; the heaviest statements of each operation account for ${named})`);
+    for (const row of summary.statements.slice(0, 30)) {
+      const share = summary.worldRowsRead === 0 ? 0 : (100 * row.rowsRead) / summary.worldRowsRead;
+      lines.push(`${String(row.rowsRead).padStart(9)} ${share.toFixed(1).padStart(5)}% ${String(row.queries).padStart(6)}× ${Math.round(row.rowsRead / row.queries).toString().padStart(6)}/q  ${row.statement}`);
+      lines.push(`${"".padEnd(36)}in ${row.operations.slice(0, 4).join(", ")}`);
     }
   }
   const endings = Object.entries(summary.conversationEndings ?? {});

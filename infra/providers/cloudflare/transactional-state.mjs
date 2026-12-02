@@ -81,7 +81,7 @@ function queryLabel(value, scopeId) {
 function costFor(storage) {
   let cost = COST_BY_STORAGE.get(storage);
   if (cost === undefined) {
-    cost = { rowsRead:0, rowsWritten:0, queries:0, labels:new Map() };
+    cost = { rowsRead:0, rowsWritten:0, queries:0, labels:new Map(), statements:new Map() };
     COST_BY_STORAGE.set(storage, cost);
   }
   return cost;
@@ -92,7 +92,11 @@ function metric(value) {
   return Number.isSafeInteger(number) && number >= 0 ? number : 0;
 }
 
-function observeCursor(cost, label, cursor) {
+// A statement by its text, the same whatever it is bound to (never its
+// values): what the World's read budget is spent on (K5 measurement).
+const statementOf = (sql) => typeof sql === "string" ? sql.replace(/\s+/gu, " ").trim().slice(0, 160) : "(internal)";
+
+function observeCursor(cost, label, cursor, sql = null) {
   if (!cursor || typeof cursor !== "object" || OBSERVED_CURSORS.has(cursor)) return;
   OBSERVED_CURSORS.add(cursor);
   const rowsRead = metric(cursor.rowsRead);
@@ -105,6 +109,11 @@ function observeCursor(cost, label, cursor) {
   byLabel.rowsWritten += rowsWritten;
   byLabel.queries += 1;
   cost.labels.set(label, byLabel);
+  const key = `${label} ${statementOf(sql)}`;
+  const byStatement = cost.statements.get(key) ?? { rowsRead:0, queries:0 };
+  byStatement.rowsRead += rowsRead;
+  byStatement.queries += 1;
+  cost.statements.set(key, byStatement);
 }
 
 function costSnapshot(cost) {
@@ -118,15 +127,16 @@ function costSnapshot(cost) {
         Object.freeze({ ...value }),
       ]),
     )),
+    statements:Object.freeze(Object.fromEntries([...cost.statements.entries()].map(([key, value]) => [key, Object.freeze({ ...value })]))),
   });
 }
 
-function normalizeRows(cursor, cost, label) {
+function normalizeRows(cursor, cost, label, sql = null) {
   if (!cursor || typeof cursor.toArray !== "function") {
     throw new TypeError("Cloudflare SQLite cursor must provide toArray()");
   }
   const rows = cursor.toArray().map((row) => Object.fromEntries(Object.entries(row)));
-  observeCursor(cost, label, cursor);
+  observeCursor(cost, label, cursor, sql);
   return rows;
 }
 
@@ -140,8 +150,8 @@ function syntheticCursor(rows, { rowsWritten = 0 } = {}) {
   return Object.freeze(cursor);
 }
 
-function runResult(cursor, cost, label) {
-  observeCursor(cost, label, cursor);
+function runResult(cursor, cost, label, sql = null) {
+  observeCursor(cost, label, cursor, sql);
   return {
     changes: Number.isSafeInteger(cursor?.rowsWritten) ? cursor.rowsWritten : 0,
   };
@@ -158,7 +168,7 @@ function classifyUserVersionPragma(sql) {
 }
 
 function rawRows(storage, cost, label, sql, ...params) {
-  return normalizeRows(storage.sql.exec(sql, ...params), cost, label);
+  return normalizeRows(storage.sql.exec(sql, ...params), cost, label, sql);
 }
 
 function readCloudflareUserVersion(storage, cost, label) {
@@ -234,7 +244,7 @@ function createSession(scopeId, storage, { readOnly, label, cost, sessionMode, g
     readOnly,
     exec(sql) {
       checkPortableSchemaSql(sql);
-      observeCursor(cost, label, execute(sql, [], { mutation: !readOnly }));
+      observeCursor(cost, label, execute(sql, [], { mutation: !readOnly }), sql);
     },
     prepare(sql) {
       assertOpen();
@@ -242,14 +252,14 @@ function createSession(scopeId, storage, { readOnly, label, cost, sessionMode, g
       checkRuntimeSchemaSql(sql,{mode:sessionMode,guard:guardMode,label});
       return Object.freeze({
         run(...params) {
-          return runResult(execute(sql, params, { mutation: true }), cost, label);
+          return runResult(execute(sql, params, { mutation: true }), cost, label, sql);
         },
         get(...params) {
-          const rows = normalizeRows(execute(sql, params), cost, label);
+          const rows = normalizeRows(execute(sql, params), cost, label, sql);
           return rows[0];
         },
         all(...params) {
-          return normalizeRows(execute(sql, params), cost, label);
+          return normalizeRows(execute(sql, params), cost, label, sql);
         },
       });
     },

@@ -98,3 +98,17 @@ test("model calls are measured per cognitive job without counting as database wo
   assert.equal(result.modelCalls[0].innerChars["input.thread.memories"],3000,
     "what fills a large part could not be found");
 });
+
+// K5: where the World's reads go, statement by statement, summed over the
+// operations that logged them.
+test("infrastructure measurement sums World reads by statement across operations", () => {
+  const cost = (path, statements) => ({ event:"world-state-cost", phase:"observe", source:"world-kernel", kind:"alarm", path,
+    rowsRead:statements.reduce((sum, item) => sum + item.rowsRead, 0) + 10, rowsWritten:0, queries:3, statements });
+  const summary = summarizeCosts([
+    cost("world-reconciliation", [{ statement:"LivedExperienceStore SELECT a", rowsRead:900, queries:2 }, { statement:"WorldStore SELECT b", rowsRead:50, queries:1 }]),
+    cost("/internal/lived-encounter", [{ statement:"LivedExperienceStore SELECT a", rowsRead:300, queries:1 }]),
+  ]);
+  assert.equal(summary.worldRowsRead, 1270);
+  assert.deepEqual(summary.statements.map((row) => [row.statement, row.rowsRead, row.operations.length]),
+    [["LivedExperienceStore SELECT a", 1200, 2], ["WorldStore SELECT b", 50, 1]], "reads were not summed by statement");
+});
