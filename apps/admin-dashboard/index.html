@@ -46,6 +46,7 @@
       <header class="topbar">
         <div class="crumbs"><span>Fibre</span><span>/</span><strong>Activity</strong></div>
         <div class="topbar-actions">
+          <button id="command-palette-button" class="secondary cmd-trigger" type="button" title="Jump to any Thread, Goal, or View (⌘K)">Jump <kbd>⌘K</kbd></button>
           <button id="infra-health-button" class="infra-health-button" type="button" data-level="unavailable"><span class="infra-health-dot" aria-hidden="true"></span><span class="infra-health-label">Infra…</span></button>
           <span id="build-pill" class="admin-pill" title="Running Admin build">build…</span><span id="environment-pill" class="environment-pill">—</span><span class="admin-pill">Admin</span>
         </div>
@@ -521,9 +522,18 @@
     </div>
   </section>
 
+  <dialog id="command-palette-dialog" class="cmd-dialog">
+    <div class="cmd-head">
+      <input id="command-palette-input" class="cmd-input" type="search" autocomplete="off" placeholder="Jump to Thread, Goal (G3.1), or View…">
+      <button id="command-palette-close" class="icon-button" type="button" aria-label="Close jump palette">×</button>
+    </div>
+    <div id="command-palette-results" class="cmd-results"></div>
+  </dialog>
+
   <script src="/admin-session.js"></script>
   <script type="module" src="/build-info.js"></script>
   <script type="module" src="/infra-monitor.js"></script>
+  <script type="module" src="/command-palette.js"></script>
   <script type="module" src="/activity-thread-context.js"></script>
   <script type="module" src="/image-lightbox.js"></script>
   <script type="module" src="/thread-popup-links.js"></script>

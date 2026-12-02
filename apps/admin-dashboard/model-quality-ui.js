@@ -40,8 +40,41 @@ export function renderModelQualityPage() {
   heading.append(headingText, actions);
 
   const surface = el("section", "model-quality-surface");
-  surface.append(el("p", "model-quality-empty",
+
+  const certPanel = el("section", "panel cert-matrix-panel");
+  const certHead = el("div", "panel-head");
+  const certTitle = el("div");
+  certTitle.append(
+    el("h2", null, "Cognitive Job Certification Posture (G5.3)"),
+    el("p", null, "Canonical source: docs/validation/model-certifications.json. Every job must pass life bands before production routing."),
+  );
+  certHead.append(certTitle);
+  const certWrap = el("div", "table-wrap goal-table-wrap");
+  const certTable = el("table", "goal-table");
+  const certThead = el("thead");
+  const certHr = el("tr");
+  for (const col of ["Cognitive Job", "Current Model", "G5.3 Status", "Next Certification Gate"]) certHr.append(el("th", null, col));
+  certThead.append(certHr);
+  const certTbody = el("tbody");
+  for (const [job, model, status, next] of [
+    ["world.happening@4", "gpt-5.6-sol", "Certified", "Live on staging (50% public / 10% home); verified Nov 28."],
+    ["experience.consolidation (reflection)", "gpt-5.6-sol", "Uncertified", "Failed churn band at 40% (target 5–25%); Dec 14–20 certification."],
+    ["social.live-turn", "gpt-5.6-sol (Terra fork Thu)", "In progress", "Sol 0% proactive friction; Terra vs. Sol A/B fork runs Thu Dec 3."],
+    ["flight-plan & livelihood", "gpt-5.6-sol", "Uncertified", "Livelihood v2 deploys Wed Dec 2; capture & certify Dec 14–20."],
+    ["encounter.attention (Gemma 4 test)", "Reverted to gpt-5.6-sol", "Failed (kept)", "Workers AI Gemma 4 failed at 35% vs 90% bar; preserved as evidence."],
+  ]) {
+    const tr = el("tr");
+    tr.append(el("td", "mono", job), el("td", null, model), el("td", null, status), el("td", "goal-gap-cell", next));
+    certTbody.append(tr);
+  }
+  certTable.append(certThead, certTbody);
+  certWrap.append(certTable);
+  certPanel.append(certHead, certWrap);
+
+  const reviewHost = el("div", "model-quality-review-host");
+  reviewHost.append(el("p", "model-quality-empty",
     "Open a review-<job>-<time>.json file from .fibre/model-quality/ (written by npm run model:quality)."));
+  surface.append(certPanel, reviewHost);
   heading.after(surface);
 
   input.addEventListener("change", async () => {
@@ -49,9 +82,9 @@ export function renderModelQualityPage() {
     if (!file) return;
     try {
       const review = readReview(JSON.parse(await file.text()));
-      showReview(surface, download, review);
+      showReview(reviewHost, download, review);
     } catch (error) {
-      surface.replaceChildren(el("p", "model-quality-error", `Could not open ${file.name}: ${error.message}`));
+      reviewHost.replaceChildren(el("p", "model-quality-error", `Could not open ${file.name}: ${error.message}`));
     }
     input.value = "";
   });

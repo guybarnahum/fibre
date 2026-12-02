@@ -170,12 +170,22 @@ export function effectiveLeafScore(rawScore, { rehearsal = false, alreadyCapped 
 export function normalizeGoalScorecard(raw = BASELINE_GOAL_SCORECARD) {
   const input = raw && typeof raw === "object" ? raw : BASELINE_GOAL_SCORECARD;
   const baselineById = new Map(BASELINE_GOAL_SCORECARD.leaves.map((leaf) => [leaf.id, leaf]));
-  const rawLeaves = Array.isArray(input.leaves) ? input.leaves : BASELINE_GOAL_SCORECARD.leaves;
+  const incomingLeaves = Array.isArray(input.leaves) ? input.leaves : [];
+  const incomingById = new Map(incomingLeaves.map((leaf) => [leaf.id, leaf]));
+  const mergedRaw = BASELINE_GOAL_SCORECARD.leaves.map((base) => {
+    const patch = incomingById.get(base.id);
+    return patch ? { ...base, ...patch } : base;
+  });
+  for (const extra of incomingLeaves) {
+    if (!baselineById.has(extra.id)) mergedRaw.push(extra);
+  }
+  const rawLeaves = incomingLeaves.length ? mergedRaw : BASELINE_GOAL_SCORECARD.leaves;
   const globalRehearsal = Boolean(input.rehearsal);
 
   const leaves = rawLeaves.map((entry) => {
     const base = baselineById.get(entry.id) ?? {};
-    const rehearsal = Boolean(entry.rehearsal ?? globalRehearsal);
+    const patch = incomingById.get(entry.id);
+    const rehearsal = Boolean(patch ? (patch.rehearsal ?? globalRehearsal) : entry.rehearsal);
     const score = effectiveLeafScore(entry.score ?? base.score ?? 0, {
       rehearsal,
       alreadyCapped: Boolean(entry.capped ?? entry.alreadyCapped),

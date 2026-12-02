@@ -6,6 +6,7 @@ import { setWaitingContent } from "./fa-icons.js";
 import { threadAppearanceSection } from "./thread-appearance-ui.js";
 import { renderThreadHealth } from "./thread-repair-ui.js";
 import { createThreadEditButton } from "./thread-edit-menu.js";
+import { createLifeBodyScrubberPanel } from "./thread-scrubber-ui.js";
 import {
   fetchThreadObservatory,
   portraitAsset,
@@ -73,12 +74,14 @@ function compactThreadTabs(view,{threadId,name,livedNow}){
   const hero=view.querySelector(":scope > .thread-person-hero");
   const tabs=node("nav","thread-detail-tabs");
   tabs.setAttribute("aria-label","Thread detail sections");
-  const panels=new Map(["overview","identity","maintenance"].map(key=>{
+  const panels=new Map(["overview","scrubber","identity","maintenance"].map(key=>{
     const panel=node("section","thread-detail-panel");
     panel.dataset.threadTab=key;
     panel.id="thread-tab-"+key;
     return [key,panel];
   }));
+  const scrubber=createLifeBodyScrubberPanel(threadId);
+  panels.get("scrubber").append(scrubber.element);
   for(const section of [...view.children]){
     if(section===hero)continue;
     const title=section.querySelector(":scope > .thread-person-section-head h3")?.textContent;
@@ -116,10 +119,11 @@ function compactThreadTabs(view,{threadId,name,livedNow}){
       button.setAttribute("aria-selected",String(active));
       button.tabIndex=active?0:-1;
     }
+    if(key==="scrubber")void scrubber.loadOnce();
   };
   for(const [key,label] of [
-    ["overview","Overview"],["identity","Identity & Body"],
-    ["maintenance","Maintenance"],
+    ["overview","Overview"],["scrubber","Life & Body Scrubber"],
+    ["identity","Identity & Body"],["maintenance","Maintenance"],
   ]){
     const button=node("button","thread-detail-tab",label);
     button.type="button";
@@ -157,10 +161,59 @@ export async function renderThreadPage(threadId) {
   home.href = "/activity?mode=threads";
   crumbs.append(home, node("span", null, "/"), node("strong", null, "Thread Observatory"));
   const actions = node("div", "topbar-actions");
+  const switcherWrap = node("div", "thread-switcher");
+  const prevBtn = node("button", "secondary thread-switcher-btn", "[");
+  prevBtn.type = "button";
+  prevBtn.title = "Previous Thread (shortcut: [)";
+  prevBtn.disabled = true;
+  const switcher = node("select", "thread-switcher-select");
+  switcher.setAttribute("aria-label", "Switch Thread");
+  switcher.append(node("option", null, "Switch Thread…"));
+  const nextBtn = node("button", "secondary thread-switcher-btn", "]");
+  nextBtn.type = "button";
+  nextBtn.title = "Next Thread (shortcut: ])";
+  nextBtn.disabled = true;
+  switcherWrap.append(prevBtn, switcher, nextBtn);
   const environmentPill = node("span", "environment-pill", "—");
-  actions.append(environmentPill, node("span", "admin-pill", "Admin"));
+  actions.append(switcherWrap, environmentPill, node("span", "admin-pill", "Admin"));
   topbar.append(crumbs, actions);
   main.append(topbar);
+
+  void (async () => {
+    try {
+      const res = await fetch("/api/threads/population", { headers: { Accept: "application/json" }, cache: "no-store" });
+      if (!res.ok) return;
+      const payload = await res.json();
+      const list = (Array.isArray(payload?.threads) ? payload.threads : [])
+        .filter((t) => typeof t?.threadId === "string")
+        .sort((a, b) => String(a.displayName ?? a.name ?? a.threadId).localeCompare(String(b.displayName ?? b.name ?? b.threadId)));
+      if (list.length === 0) return;
+      switcher.replaceChildren();
+      for (const item of list) {
+        const opt = node("option", null, item.displayName ?? item.name ?? item.threadId);
+        opt.value = item.threadId;
+        if (item.threadId === threadId) opt.selected = true;
+        switcher.append(opt);
+      }
+      const idx = list.findIndex((t) => t.threadId === threadId);
+      const go = (targetId) => location.assign(`/thread/${encodeURIComponent(targetId)}`);
+      switcher.addEventListener("change", () => { if (switcher.value && switcher.value !== threadId) go(switcher.value); });
+      if (idx >= 0 && list.length > 1) {
+        const prevId = list[(idx - 1 + list.length) % list.length].threadId;
+        const nextId = list[(idx + 1) % list.length].threadId;
+        prevBtn.disabled = false;
+        nextBtn.disabled = false;
+        prevBtn.addEventListener("click", () => go(prevId));
+        nextBtn.addEventListener("click", () => go(nextId));
+        window.addEventListener("keydown", (event) => {
+          if (event.metaKey || event.ctrlKey || event.altKey) return;
+          if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+          if (event.key === "[") go(prevId);
+          if (event.key === "]") go(nextId);
+        }, { once: true });
+      }
+    } catch {}
+  })();
 
   const pageHead = node("section", "page-head thread-page-head");
   const person = node("div", "thread-page-person");

@@ -45,7 +45,9 @@ test("Goal scorecard preserves -1..+1 roll-ups, structural-only flags, and (R) 5
     rehearsal: true,
     leaves: [{ id: "G5.1", score: 0.90, evidenceKind: "behavioral" }],
   });
-  assert.equal(rehearsal.leaves[0].score, 0.45);
+  assert.equal(rehearsal.leaves.length, 15, "Partial leaf updates must overlay onto all 15 canonical leaves");
+  assert.equal(rehearsal.leaves.find((l) => l.id === "G5.1").score, 0.45);
+  assert.equal(rehearsal.leaves.find((l) => l.id === "G2.1").rehearsal, false, "Untouched leaves must not inherit rehearsal flag");
   const diff = compareScorecards(baseline, rehearsal);
   assert.equal(diff.get("G5.1").delta, 0.40);
 

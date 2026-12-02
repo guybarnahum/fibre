@@ -182,6 +182,14 @@ function render(payload) {
   checks.className = "infra-checks";
   checks.append(...(sample.checks ?? []).map(checkLine));
   body.replaceChildren(head, checks);
+  const doReads = (sample.checks ?? []).find((c) => String(c?.kind ?? "").includes("row") && String(c?.kind ?? "").includes("read"));
+  const k5 = document.createElement("div");
+  k5.className = "infra-monitor-note";
+  const perThreadNote = Number.isFinite(doReads?.value)
+    ? ` Current daily reads: ${shortNumber(doReads.value)} (~${shortNumber(Math.round(doReads.value / 8))}/Thread at 8 living Threads).`
+    : "";
+  k5.textContent = `G5.3 K5 scaling target: <= 50k DO rows read / Thread / day (<= 400k/day for 8 living Threads) and <= $0.45 / Thread / day.${perThreadNote}`;
+  body.append(k5);
   if (payload.error) {
     const warning = document.createElement("div");
     warning.className = "infra-monitor-note";
