@@ -11,12 +11,12 @@ export const PILLAR_META = Object.freeze([
 
 export const BASELINE_GOAL_SCORECARD = Object.freeze({
   contract: "fibre-goal-scorecard-v0.1",
-  asOf: "2026-11-29",
+  asOf: "2026-12-03",
   source: "baseline",
   environment: "staging",
-  gitSha: "02591e2",
+  gitSha: "bc4e313",
   rehearsal: false,
-  note: "Canonical Nov 29, 2026 baseline from docs/validation/goal-tree-scorecard.md. Load any npm run goal:score JSON to view live updates or (R) rehearsal runs.",
+  note: "Canonical Dec 3, 2026 staging baseline (bc4e313) from docs/validation/goal-tree-scorecard.md. Load any npm run goal:score JSON to view live updates or (R) rehearsal runs.",
   leaves: Object.freeze([
     Object.freeze({
       id: "G1.1", parent: "G1", name: "Verifiable human-valued work",
@@ -68,12 +68,12 @@ export const BASELINE_GOAL_SCORECARD = Object.freeze({
     }),
     Object.freeze({
       id: "G3.1", parent: "G3", name: "Wide-media associative discovery into the modern world",
-      score: -0.55, evidenceKind: "behavioral", rehearsal: false, activePush: true,
+      score: -0.60, evidenceKind: "behavioral", rehearsal: false, activePush: true, falsified: true,
       observed: "Curiosity branches organically across wide media (objective World reference, web/Wikipedia, transcripts, press, books) into modern domains.",
       formula: "Mean of 3 [behavioral] [-1, +1] sub-checks: (1) monoculture escape (<= 0.30 -> +1.0, >= 0.75 -> -1.0); (2) modern breadth (>= 4 domains/Thread); (3) multi-medium branching (>= 2 media in 14d).",
-      validationCheck: "Tue Dec 1: carryover lift vs both 24h-before and pre-f658dce steady state (target >= +8 pp, >= 5/8 Threads). Sat Dec 5: Day-7 lens_share <= 0.66.",
-      falsificationTrigger: "Carryover <= 0 pp against either baseline on Tue Dec 1 OR Day-7 lens_share > 0.68.",
-      gap: "Staging monoculture at 0.72 (-0.87) & ~1 literary domain (-0.80); lens cure deployed Nov 28; wide modern media (world.reference v1) starts Dec 7.",
+      validationCheck: "Dec 3 carryover FALSIFIED (67% after 41 glances vs 67% pre-lens steady state = 0 pp lift). Sat Dec 5: Day-7 lens_share <= 0.66.",
+      falsificationTrigger: "Carryover falsifier FIRED (0 pp lift vs steady state). Day-7 lens_share > 0.68 confirms full lens-cure failure.",
+      gap: "Carryover falsified Dec 3 (bc4e313: 67% vs 67% steady state, 0 pp lift; 57% 24h-before was dwelling regression). Sat Dec 5 Day-7 lens_share pending; world.reference v1 starts Dec 7.",
       deepLink: "/society?tab=divergence",
     }),
     Object.freeze({
@@ -81,9 +81,9 @@ export const BASELINE_GOAL_SCORECARD = Object.freeze({
       score: -0.40, evidenceKind: "behavioral", rehearsal: false, activePush: true,
       observed: "Threads settle into lasting pursuits, practice on real domain material/tools, deepen skill over weeks, and align livelihood with lived practice.",
       formula: "3 [behavioral] sub-checks (+/-0.35, +/-0.35, +/-0.30): reflection churn 5-25%; >= 3 deepening cycles/14d; livelihood points to real place visited in 7d.",
-      validationCheck: "Mon-Wed: learning-place fix rehearsal + staging — 8/8 livelihoods at real venues (0 unbound contexts) and >= 1 visit in 7d.",
-      falsificationTrigger: "Any Thread re-forms onto an unbound context OR >= 6/8 never visit declared livelihood venue over 3 rehearsal days.",
-      gap: "Sol reflection churn 40% (-0.25); unbound Learning place (-0.25, rehearsal passed 8/8 -> deploys Wed); early Knowing deepening (+0.10).",
+      validationCheck: "Mon rehearsal PASSED (8/8 real places, 8/8 visited); deployed bc4e313 Dec 3. Fri Dec 4 staging snapshot confirms live.",
+      falsificationTrigger: "Any Thread re-forms onto an unbound context OR >= 6/8 never visit declared venue.",
+      gap: "Sol reflection churn 40% (-0.25); learning-place fix live at bc4e313 (Fri staging check pending); early Knowing deepening (+0.10).",
       deepLink: "/society?tab=divergence",
     }),
     Object.freeze({
@@ -144,12 +144,12 @@ export const BASELINE_GOAL_SCORECARD = Object.freeze({
     }),
     Object.freeze({
       id: "G5.3", parent: "G5", name: "Fast validation, certified models & scalable infra",
-      score: 0.25, evidenceKind: "structural", rehearsal: false, activePush: true,
+      score: 0.30, evidenceKind: "structural", rehearsal: false, activePush: true,
       observed: "Changes are proven locally in minutes before staging; active jobs run on certified true-to-life models; DO reads scale cleanly to 100+ Threads.",
       formula: "3 [structural] sub-checks (+/-0.35, +/-0.35, +/-0.30): rehearsal fidelity (0 clock leaks); core jobs certified in life bands; K5 DO reads (<= 50k rows/Thread/day -> +0.30, >= 250k -> -0.30).",
-      validationCheck: "Sun Nov 29 fidelity check PASSED (0 clock leaks, identical structural counts). Fri-Sat: Terra certification. Dec 7-13: K5 DO read reduction.",
-      falsificationTrigger: "Staging falls outside rehearsal spread on structural counts -> fix rehearsal before trusting A/B.",
-      gap: "Rehearsal fidelity proven (+0.30/+0.35) & world.happening@4 certified (+0.10 net), offset by K5 DO reads ~330k-445k rows/Thread/day (-0.15).",
+      validationCheck: "Nov 29 fidelity PASSED (+0.35, 0 clock leaks, exact match). Thu Dec 3 15:00Z: infra:measure 1-hour SQL ranking -> K5 cut list.",
+      falsificationTrigger: "K5 cuts fail to move DO reads toward <= 50k/Thread/day or alter Thread behavior.",
+      gap: "Rehearsal fidelity proven (+0.35) & world.happening@4 certified (+0.10 net), offset by K5 DO reads peaking ~6M/day (-0.15; measurement runs Thu Dec 3).",
       deepLink: "/lab/rehearsals",
     }),
   ]),
