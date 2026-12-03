@@ -98,12 +98,12 @@ export const BASELINE_GOAL_SCORECARD = Object.freeze({
     }),
     Object.freeze({
       id: "G4.1", parent: "G4", name: "Asymmetric trust, standing & healthy friction",
-      score: -0.15, evidenceKind: "behavioral", rehearsal: false, activePush: true,
+      score: -0.20, evidenceKind: "behavioral", rehearsal: false, activePush: true, falsified: true,
       observed: "Threads form favorites and cool pairs, hold ground politely when contradicted, push back when slighted, and disengage when tired/weary.",
-      formula: "3 [behavioral] sub-checks (+/-0.35, +/-0.35, +/-0.30): live-talk friction 5-20%; >= 2x pair warmth/approach asymmetry across >= 75% cohort; early-exit shift >= +0.20 when weary.",
-      validationCheck: "Fri-Sat Dec 4-5: Terra vs. Sol fast-forward fork — JUDGE_TASKS.friction (5-20%), pair asymmetry, weary early-exit shift.",
-      falsificationTrigger: "Terra stays < 2% friction across multi-day talk OR spikes > 35% hostility / collapses approach acceptance.",
-      gap: "Proactive friction 0/391 Sol turns (-0.25); early Habiba warmth asymmetry (+0.10); weary early-exit untested (0.00).",
+      formula: "3 [behavioral] sub-checks (+/-0.35, +/-0.35, +/-0.30): live-talk friction 5-20%; >= 2x pair warmth/approach asymmetry across >= 75% cohort; early-exit shift >= +0.20 when social battery (tired of talk) is drained.",
+      validationCheck: "Thu Dec 3 Pair 1 (--hours 34) FALSIFIED: Terra 1/174 (0.6%), Sol 2/87 (2.3%); favourites 57% (4/7) in both arms; Pair 2 skipped. Sol remains live-turn model.",
+      falsificationTrigger: "Terra falsifier FIRED (0.6% < 2%). Friction requires diverging knowledge/pursuits (world.reference, varied venues, L2), not a model swap.",
+      gap: "Terra 0.6% & Sol 2.3% friction (-0.30; shared monoculture, not model-bound); favourites 4/7 (57%) in both arms (+0.10 (R)); tired-ending shifting to social battery tired-of-talk (0.00).",
       deepLink: "/society?tab=social",
     }),
     Object.freeze({
