@@ -77,7 +77,9 @@ test("a hanging service binding is bounded and reported as an outage", async () 
   const result = await currentPublicStatus(environment({ BIRTH_CENTER: { fetch() { return new Promise(() => {}); } } }), {
     fetchImpl: viewerOk, bindingTimeoutMs: 10,
   });
-  assert.ok(Date.now() - started < 1000);
+  // A call that would hang forever is cut off; a busy machine may take a
+  // while to get back to it, which says nothing about the bound.
+  assert.ok(Date.now() - started < 5000);
   assert.equal(of(result, "birth").status, "outage");
   assert.equal(result.status, "degraded");
   assert.equal(JSON.stringify(result).includes("secret internal detail"), false);

@@ -90,7 +90,7 @@ async function main(argv) {
     { configureWorldOrganismPolicy }, { loadDeploymentManifest, resolveServiceDeployment },
     { meteredReasoningIntegration, routedReasoningIntegration, selectMeaningIntegration, reasoningIntegrationFor },
     { parseModelSpec }, { resolveGeoNamesLocality }, { parseJsonc }, { PRICES, costOf }, { readWorldRun, printWorldRun },
-    { readGutenbergPassage },
+    { readGutenbergPassage }, { installWorldSchemas }, { readWorldSchemaDigest },
   ] = await Promise.all([
     import("../shared/local-world-state.mjs"), import("../../services/world-kernel/src/persistence.mjs"),
     import("../../services/world-kernel/src/world-reconciliation-process.mjs"),
@@ -101,6 +101,7 @@ async function main(argv) {
     import("../../integrations/geography/geonames.mjs"), import("../deployment/cloudflare-operator.mjs"),
     import("../model/model-recorded-requests.mjs"), import("./world-run-readout.mjs"),
     import("../../integrations/books/gutenberg-text.mjs"),
+    import("../../services/world-kernel/src/world-schema-installation.mjs"), import("../deployment/world-schema-digest.mjs"),
   ]);
 
   const snapshot = o.snapshot === null ? await newestSnapshot() : resolve(o.snapshot);
@@ -110,6 +111,11 @@ async function main(argv) {
   await mkdir(dir, { recursive: true });
   const path = join(dir, "world.sqlite");
   await copyFile(snapshot, path);
+  // The copy is installed as this checkout would install staging's World at
+  // its next deploy, so a snapshot taken before a schema change still
+  // rehearses the code that will run (install is idempotent, as at deploy).
+  installWorldSchemas(localWorldStateStorage(path, { driverId: "sqlite-world-fast-forward-install" }),
+    { schemaDigest: await readWorldSchemaDigest({ repoRoot: ROOT }) });
   const storage = { ...localWorldStateStorage(path, { driverId: "sqlite-world-fast-forward" }), schemaReady: true };
 
   // As deployed: the organism policy, GeoNames for where a Thread travels, the models.

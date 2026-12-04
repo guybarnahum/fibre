@@ -272,8 +272,9 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
     // social act also appends one relational-ledger offer. Each commanded
     // event's command also writes the index that keeps event rebuilds linear.
     // A Thread's first arrival at a public venue teaches it that venue (row
-    // and key, once per venue ever; learning-place gap, Nov 29).
-    const budget=Number(process.env.FIBRE_WORLD_WRITE_BUDGET??307/7);
+    // and key, once per venue ever; learning-place gap, Nov 29). A recorded
+    // Story counts what each Thread in it did, one row each (K5, Dec 4).
+    const budget=Number(process.env.FIBRE_WORLD_WRITE_BUDGET??308/7);
     assert.ok(report.rowsPerThreadDay<=budget,
       "World write budget exceeded "+report.total+"/7: "+JSON.stringify(report.byStore));
     // New alarm activities are measured after the original day budget, so
@@ -810,16 +811,16 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
     // Derived from the validated pre-change operation counts and the now
     // single-B-tree pending queues / retired indexes. Guy validates after-map.
     const activityCeilings={
-      plan:21,"lived-boundary":140,"social-act":15,
+      plan:21,"lived-boundary":140,"social-act":16,
       "noticed-experience":10,"consolidation-queue":8,
       "social-opportunity":30,"ambient-scene":9,consolidation:74,
-      "contact-source":28,"contact-afterthought":17,
-      "contact-outreach":22,"contact-reception":3,"contact-noticing":21,
+      "contact-source":29,"contact-afterthought":17,
+      "contact-outreach":23,"contact-reception":3,"contact-noticing":21,
       "social-observed-setup":5,"social-observed":10,
       "environment-source":12,"environment-noticed":24,
       "idle-reconciliation":0,"social-mid-stop-presence":0,
       "contact-reception-mid-stop":0,
-      "social-four-remarks":181,"social-continued-conversation":133,
+      "social-four-remarks":185,"social-continued-conversation":137,
       // Matched per-activity write ceilings from the November 3 local map.
       // The continued path must also prove audible post-seeding speech.
       // November 5: + one relational-ledger row per act and one row per door
@@ -828,6 +829,10 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
       // index that keeps event-table rebuilds linear (consolidation +2).
       // November 30: a first arrival at a public venue teaches it (row and
       // key, once per venue; lived-boundary +14 for seven arrivals).
+      // December 4 (K5): each recorded Story keeps what each speaker in it
+      // did (one row each), and each message the pair index (one write):
+      // social act, contact source and outreach +1; four remarks and a
+      // continued conversation +4.
     };
     const activities=Object.fromEntries(Object.entries(mapReport.activities)
       .concat(Object.keys(activityCeilings).filter(name=>!(name in mapReport.activities))

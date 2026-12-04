@@ -81,6 +81,10 @@ export function createContactTables(database){
       ON thread_contact_messages(recipient_party_id,sent_at,message_id);
     CREATE INDEX IF NOT EXISTS idx_thread_contact_messages_sender
       ON thread_contact_messages(sender_thread_id,sent_at,message_id);
+    -- The messages between two people, each way, without walking all of
+    -- the sender's (K5, Dec 4).
+    CREATE INDEX IF NOT EXISTS idx_thread_contact_messages_pair
+      ON thread_contact_messages(sender_thread_id,recipient_party_id,sent_at);
 
     -- Mutable contact frontier, derived from immutable decisions and attempts.
     CREATE TABLE IF NOT EXISTS thread_contact_pending_work (

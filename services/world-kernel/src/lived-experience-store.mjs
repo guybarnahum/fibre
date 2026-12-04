@@ -1245,6 +1245,11 @@ export class LivedExperienceStore {
         for (const participant of threadPresence) {
           insertPresence.run(encounterId,participant.threadId,participant.situationId);
         }
+        const insertParticipation=this.#database.prepare(`
+          INSERT INTO encounter_story_participation(encounter_ref,thread_id,utterances,interrupted,disclosed_name)
+          VALUES (?,?,?,?,?)`);
+        for(const [threadId,acted] of storyParticipation(story))
+          insertParticipation.run(encounterId,threadId,acted.utterances,acted.interrupted,acted.disclosedName);
         recordStoryRelationalActs(this.#database,record);
         if(followupAfterMs!==null){
           const dueAt=new Date(Date.parse(normalized.occurredAt)+followupAfterMs).toISOString();
@@ -1628,19 +1633,16 @@ export class LivedExperienceStore {
     if(!Number.isSafeInteger(limit)||limit<1||limit>96)throw new TypeError("shared contact must be bounded");
     const stories=this.#database.prepare(`
       SELECT t.occurred_at AS at,
-        (SELECT COUNT(*) FROM json_each(e.story_json,'$.beats') beat WHERE json_extract(beat.value,'$.kind')='utterance'
-          AND json_extract(beat.value,'$.actorThreadId')=t.thread_id) AS mine,
-        (SELECT COUNT(*) FROM json_each(e.story_json,'$.beats') beat WHERE json_extract(beat.value,'$.kind')='utterance'
-          AND json_extract(beat.value,'$.actorThreadId')=other.thread_id) AS theirs,
-        (SELECT COUNT(*) FROM json_each(e.story_json,'$.beats') beat WHERE json_extract(beat.value,'$.completion')='interrupted'
-          AND json_extract(beat.value,'$.actorThreadId')=t.thread_id) AS mineCut,
-        (SELECT COUNT(*) FROM json_each(e.story_json,'$.beats') beat WHERE json_extract(beat.value,'$.completion')='interrupted'
-          AND json_extract(beat.value,'$.actorThreadId')=other.thread_id) AS theirsCut,
+        COALESCE(own.utterances,0) AS mine,COALESCE(theirs_.utterances,0) AS theirs,
+        COALESCE(own.interrupted,0) AS mineCut,COALESCE(theirs_.interrupted,0) AS theirsCut,
         (SELECT COUNT(*) FROM encounter_story_thread_presence present WHERE present.encounter_ref=t.encounter_ref) AS present
       FROM thread_encounter_story_timeline t
       JOIN encounter_story_thread_presence other
         ON other.encounter_ref=t.encounter_ref AND other.thread_id=?
-      JOIN encounter_story_records e ON e.encounter_id=t.encounter_ref
+      LEFT JOIN encounter_story_participation own
+        ON own.encounter_ref=t.encounter_ref AND own.thread_id=t.thread_id
+      LEFT JOIN encounter_story_participation theirs_
+        ON theirs_.encounter_ref=t.encounter_ref AND theirs_.thread_id=other.thread_id
       LEFT JOIN thread_encounter_attention a
         ON a.encounter_ref=t.encounter_ref AND a.thread_id=t.thread_id
       WHERE t.thread_id=? AND t.occurred_at<?
@@ -2580,15 +2582,11 @@ export class LivedExperienceStore {
         ON other.encounter_ref=t.encounter_ref AND other.thread_id=?
       JOIN thread_encounter_experiences x
         ON x.encounter_ref=t.encounter_ref AND x.thread_id=t.thread_id
-      JOIN encounter_story_records story
-        ON story.encounter_id=t.encounter_ref
+      JOIN encounter_story_participation acted
+        ON acted.encounter_ref=t.encounter_ref AND acted.thread_id=other.thread_id
       WHERE t.thread_id=? AND t.occurred_at<=?
-        AND EXISTS (
-          SELECT 1 FROM json_each(story.story_json,'$.beats') beat
-          WHERE json_extract(beat.value,'$.actorThreadId')=?
-        )
       ORDER BY t.occurred_at DESC,t.encounter_ref DESC LIMIT ?
-    `).all(otherThreadId,threadId,before,otherThreadId,limit)
+    `).all(otherThreadId,threadId,before,limit)
       .map(row=>row.experience_id);
   }
 
@@ -2597,7 +2595,7 @@ export class LivedExperienceStore {
     assertId("heard introduction speaker",otherThreadId);
     assertIsoTimestamp("heard introduction before",before);
     return this.#database.prepare(`
-      SELECT json_extract(beat.value,'$.disclosedName') AS name
+      SELECT told.disclosed_name AS name
       FROM thread_encounter_story_timeline t
       JOIN encounter_story_thread_presence speaker
         ON speaker.encounter_ref=t.encounter_ref AND speaker.thread_id=?
@@ -2605,17 +2603,13 @@ export class LivedExperienceStore {
         ON attention.thread_id=t.thread_id
           AND attention.encounter_ref=t.encounter_ref
           AND attention.outcome='noticed'
-      JOIN encounter_story_records story
-        ON story.encounter_id=t.encounter_ref
-      JOIN json_each(story.story_json,'$.beats') beat
+      JOIN encounter_story_participation told
+        ON told.encounter_ref=t.encounter_ref AND told.thread_id=speaker.thread_id
+          AND told.disclosed_name IS NOT NULL
       WHERE t.thread_id=? AND t.occurred_at<?
-        AND json_extract(beat.value,'$.actorThreadId')=?
-        AND json_extract(beat.value,'$.kind')='utterance'
-        AND json_extract(beat.value,'$.disclosesSpeakerName')=1
-        AND json_type(beat.value,'$.disclosedName')='text'
       ORDER BY t.occurred_at DESC,t.encounter_ref DESC
       LIMIT 1
-    `).get(otherThreadId,observerThreadId,before,otherThreadId)?.name??null;
+    `).get(otherThreadId,observerThreadId,before)?.name??null;
   }
 
   listEncounterStories(threadId,{limit=null}={}) {
@@ -3339,6 +3333,22 @@ export class LivedExperienceStore {
       entryText:row.entry_text,
     }));
   }
+}
+
+// What each Thread did in a Story, as the recorded beats say: how many times
+// it spoke, how often it was cut off, and the first name it told.
+export function storyParticipation(story){
+  const acted=new Map();
+  for(const beat of story?.beats??[]){
+    if(typeof beat?.actorThreadId!=="string")continue;
+    const row=acted.get(beat.actorThreadId)??{utterances:0,interrupted:0,disclosedName:null};
+    if(beat.kind==="utterance")row.utterances+=1;
+    if(beat.completion==="interrupted")row.interrupted+=1;
+    if(row.disclosedName===null&&beat.kind==="utterance"&&beat.disclosesSpeakerName===true
+      &&typeof beat.disclosedName==="string")row.disclosedName=beat.disclosedName;
+    acted.set(beat.actorThreadId,row);
+  }
+  return acted;
 }
 
 export function openLivedExperienceStore(storage) {

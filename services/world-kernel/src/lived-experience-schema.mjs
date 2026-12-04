@@ -49,6 +49,10 @@ export function createLivedExperienceTables(database) {
     SELECT 1 FROM sqlite_master WHERE type='table'
       AND name='thread_encounter_story_timeline'
   `).get()===undefined;
+  const needsStoryParticipation=database.prepare(`
+    SELECT 1 FROM sqlite_master WHERE type='table'
+      AND name='encounter_story_participation'
+  `).get()===undefined;
   const needsPendingWork=database.prepare(`
     SELECT 1 FROM sqlite_master WHERE type='table'
       AND name='thread_experience_pending_work'
@@ -213,6 +217,21 @@ export function createLivedExperienceTables(database) {
       FOREIGN KEY (encounter_ref) REFERENCES encounter_story_records(encounter_id),
       FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
     ) STRICT;
+
+    -- What each Thread did in a recorded Story, counted once when the Story
+    -- is recorded (K5, Dec 4): how many times it spoke, how often it was cut
+    -- off, and the name it told. Per-person reads (how well a person is
+    -- known, memories of them, whether they gave their name) then never
+    -- unpack every shared Story again. Derived; the Story stays authoritative.
+    CREATE TABLE IF NOT EXISTS encounter_story_participation (
+      encounter_ref TEXT NOT NULL,
+      thread_id TEXT NOT NULL,
+      utterances INTEGER NOT NULL CHECK (utterances>=0),
+      interrupted INTEGER NOT NULL CHECK (interrupted>=0),
+      disclosed_name TEXT,
+      PRIMARY KEY (encounter_ref, thread_id),
+      FOREIGN KEY (encounter_ref) REFERENCES encounter_story_records(encounter_id)
+    ) STRICT, WITHOUT ROWID;
 
     -- An indexed time dimension for participant-owned story browsing.
     CREATE TABLE IF NOT EXISTS thread_encounter_story_timeline (
@@ -859,6 +878,26 @@ export function createLivedExperienceTables(database) {
       SELECT p.thread_id,p.encounter_ref,e.occurred_at
       FROM encounter_story_thread_presence p
       JOIN encounter_story_records e ON e.encounter_id=p.encounter_ref
+    `);
+  }
+
+  // One-time count of what each Thread did in every Story recorded before
+  // the counts were kept at recording (K5); never rescanned after.
+  if(needsStoryParticipation){
+    database.exec(`
+      INSERT INTO encounter_story_participation(encounter_ref,thread_id,utterances,interrupted,disclosed_name)
+      SELECT e.encounter_id,json_extract(b.value,'$.actorThreadId') AS actor,
+        SUM(json_extract(b.value,'$.kind')='utterance'),
+        SUM(COALESCE(json_extract(b.value,'$.completion')='interrupted',0)),
+        (SELECT json_extract(d.value,'$.disclosedName') FROM json_each(e.story_json,'$.beats') d
+          WHERE json_extract(d.value,'$.actorThreadId')=json_extract(b.value,'$.actorThreadId')
+            AND json_extract(d.value,'$.kind')='utterance'
+            AND json_extract(d.value,'$.disclosesSpeakerName')=1
+            AND json_type(d.value,'$.disclosedName')='text'
+          ORDER BY d.key LIMIT 1)
+      FROM encounter_story_records e, json_each(e.story_json,'$.beats') b
+      WHERE json_extract(b.value,'$.actorThreadId') IS NOT NULL
+      GROUP BY e.encounter_id,actor
     `);
   }
 
