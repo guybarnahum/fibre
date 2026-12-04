@@ -9,6 +9,8 @@ import {
   sparkPoints,
 } from "./thread-body-model.mjs";
 import { recordedLifeMoments } from "./life-causes-model.mjs";
+import { knownThreadLabel } from "./thread-label-cache.js";
+import { shortHandle } from "./ref-display.mjs";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const SPARK_W = 240;
@@ -136,7 +138,12 @@ function renderScrubber(container, { threadId, observatory, body }) {
   const detailCol = el("div", "scrubber-detail");
   detailCol.append(el("p", "cockpit-muted", "Select any moment on the left to align all Body curves and inspect the pre-decision Body state."));
 
-  const names = new Map((body.people ?? []).map((p) => [p.threadId, p.name ?? p.threadId]));
+  const names = new Map((body.people ?? []).map((p) => [p.threadId, p.name ?? knownThreadLabel(p.threadId)?.name ?? shortHandle(p.threadId)]));
+  const nameOf = (id) => {
+    if (!id) return "World";
+    if (id === "Visitor" || id === "World") return id;
+    return names.get(id) ?? knownThreadLabel(id)?.name ?? shortHandle(id);
+  };
   const buttons = [];
 
   function selectMoment(moment, btn) {
@@ -181,7 +188,7 @@ function renderScrubber(container, { threadId, observatory, body }) {
       if (topPeople.length) {
         const ul = el("ul", "drawer-list");
         for (const [pid, vals] of topPeople) {
-          ul.append(el("li", null, `${names.get(pid) ?? pid}: warmth ${fixed(vals.warmth)}, trust ${fixed(vals.trust)}, hurt ${fixed(vals.hurt)}`));
+          ul.append(el("li", null, `${nameOf(pid)}: warmth ${fixed(vals.warmth)}, trust ${fixed(vals.trust)}, hurt ${fixed(vals.hurt)}`));
         }
         snapSection.append(ul);
       }
@@ -210,7 +217,7 @@ function renderScrubber(container, { threadId, observatory, body }) {
       dlgBox.append(el("strong", null, `Recorded dialogue (${moment.dialogue.length} beats)`));
       const ul = el("ul", "drawer-list");
       for (const beat of moment.dialogue.slice(0, 8)) {
-        ul.append(el("li", null, `${names.get(beat.speaker) ?? beat.speaker}: ${beat.text}`));
+        ul.append(el("li", null, `${nameOf(beat.speaker)}: ${beat.text}`));
       }
       dlgBox.append(ul);
       detailCol.append(dlgBox);

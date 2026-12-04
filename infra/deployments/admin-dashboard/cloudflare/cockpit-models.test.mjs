@@ -141,3 +141,54 @@ test("Body panel model exposes already-computed learning, ambience, atMoments, a
   assert.deepEqual(decisions[0].feltFlags, ["lift felt"]);
   assert.match(decisions[0].topPeople[0], /Bontu/u);
 });
+
+import {
+  buildRefCatalog,
+  describeRef,
+  shortHandle,
+} from "../../../../apps/admin-dashboard/ref-display.mjs";
+
+test("Human-friendly reference resolver turns opaque hashes into names, short handles, and links", () => {
+  assert.equal(shortHandle("wpl_a41bd2fa31ae0a524221cb17c1c4989c9b9bba372e9ea9604c6e2950e757590d"), "wpl_a41bd2…");
+  assert.equal(shortHandle("per:plce_567d8b821e5fae752958e06b4df844c6f7ed596fdde89b8fb7ed529b7a8a77ad:1"), "plce_567d8b…");
+
+  const catalog = buildRefCatalog({
+    threadId: "thr_kadir",
+    threadName: "Kadir Hundessa",
+    populationThreads: [{ threadId: "thr_hassan", displayName: "Hassan Mamo" }],
+    livedNow: {
+      worldPlaces: [{ ref: "wpl_a41bd2fa31ae0a524221cb17c1c4989c9b9bba372e9ea9604c6e2950e757590d", physicalVenue: { displayName: "Abrehot Library" } }],
+      placeEpisodes: [{ episodeId: "plce_567d8b821e5fae752958e06b4df844c6f7ed596fdde89b8fb7ed529b7a8a77ad", revision: 1, place: { displayName: "Home" } }],
+      recentSituations: [{ situationId: "sit_2d5f862445dd16543ce02f2154c72d1b", activity: "Reading", establishedAt: "2026-12-04T08:00:00.000Z" }],
+    },
+    memories: [{ memoryId: "mem_97141df38d590a216b3920c461889d2c", rememberedContent: "Talked with Hassan about patience" }],
+    semanticStates: [{ stateId: "sst_ec583fdf67fb841e80301791b9632d8f", domain: "interest", state: "Careful evidence-checking" }],
+    lifeRelations: [{ relationId: "lrel_259655e3785ee334f5e31a33c90f4d1d", relationKind: "friend", relatedParty: { partyId: "thr_hassan" } }],
+  });
+
+  const thr = describeRef("thr_hassan", catalog);
+  assert.equal(thr.label, "Hassan Mamo");
+  assert.equal(thr.href, "/thread/thr_hassan");
+
+  const venue = describeRef("wpl_a41bd2fa31ae0a524221cb17c1c4989c9b9bba372e9ea9604c6e2950e757590d", catalog);
+  assert.equal(venue.label, "Abrehot Library");
+  assert.equal(venue.href, "/world-events");
+
+  const home = describeRef("per:plce_567d8b821e5fae752958e06b4df844c6f7ed596fdde89b8fb7ed529b7a8a77ad:1", catalog);
+  assert.equal(home.label, "Home");
+
+  const mem = describeRef("mem_97141df38d590a216b3920c461889d2c", catalog);
+  assert.equal(mem.resolved, true);
+  assert.equal(mem.momentKind, "memory");
+  assert.match(mem.label, /Hassan/u);
+
+  const sst = describeRef("sst_ec583fdf67fb841e80301791b9632d8f", catalog);
+  assert.match(sst.label, /interest: Careful/u);
+
+  const lrel = describeRef("lrel_259655e3785ee334f5e31a33c90f4d1d", catalog);
+  assert.equal(lrel.label, "Hassan Mamo (friend)");
+  assert.equal(lrel.href, "/thread/thr_hassan");
+
+  const unknown = describeRef("ias_7836929141647afdbd13ce396f0d09df5498e4f0450599f430f6e71f7c3b9288", catalog);
+  assert.equal(unknown.label, "Assessment ias_783692…");
+});

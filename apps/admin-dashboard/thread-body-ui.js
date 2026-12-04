@@ -13,6 +13,8 @@ import {
   presentStates,
   sparkPoints,
 } from "./thread-body-model.mjs";
+import { knownThreadLabel } from "./thread-label-cache.js";
+import { shortHandle } from "./ref-display.mjs";
 
 const SVG="http://www.w3.org/2000/svg";
 const WIDTH=220,HEIGHT=40;
@@ -102,7 +104,10 @@ function renderBody(body){
       const chips=el("div","thread-body-ambience");
       for(const row of ambience.slice(-10).reverse()){
         const chip=el("div","thread-body-ambience-item");
-        chip.append(el("span","thread-body-time",`${hour(row.at)} UTC`),el("strong",null,row.place),el("span",null,row.summary));
+        const placeLabel=/^(wpl_|per:plce_)/u.test(row.place)?shortHandle(row.place):row.place;
+        const placeEl=el("strong",null,placeLabel);
+        placeEl.title=row.place;
+        chip.append(el("span","thread-body-time",`${hour(row.at)} UTC`),placeEl,el("span",null,row.summary));
         chips.append(chip);
       }
       view.append(chips);
@@ -140,7 +145,13 @@ function renderBody(body){
     table.append(head);
     for(const person of body.people){
       const row=el("tr");
-      row.append(el("td",null,person.name??person.threadId));
+      const nameCell=el("td");
+      const label=person.name??knownThreadLabel(person.threadId)?.name??shortHandle(person.threadId);
+      const link=el("a","thread-link",label);
+      link.href=`/thread/${encodeURIComponent(person.threadId)}`;
+      link.title=`Open ${label} (${person.threadId})`;
+      nameCell.append(link);
+      row.append(nameCell);
       for(const state of PERSON_STATES){
         const values=series.map(point=>point.people?.[person.threadId]?.[state.key]??null);
         const cell=el("td");

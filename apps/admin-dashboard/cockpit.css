@@ -283,3 +283,30 @@
   .scrubber-split { grid-template-columns: 1fr; }
   .cert-matrix-panel { margin: 0 16px 14px; }
 }
+
+/* Human-friendly reference chips (replaces opaque 68-char hash walls) */
+.ref-group { display: grid; gap: 5px; margin: 6px 0; }
+.ref-group-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.ref-group-empty { font-size: 11px; color: var(--muted); }
+.ref-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ref-inline-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin: 4px 0; font-size: 11px; }
+.ref-inline-label { font-size: 11px; color: var(--muted); font-weight: 600; }
+.ref-chip {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 100%;
+  padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border-strong);
+  background: var(--surface); color: var(--text); text-decoration: none;
+  font-size: 11px; line-height: 1.3; font-weight: 550; cursor: default;
+}
+a.ref-chip, button.ref-chip { cursor: pointer; }
+a.ref-chip:hover, button.ref-chip:hover { border-color: var(--accent); background: var(--accent-soft); }
+.ref-chip-kind {
+  font-size: 9px; font-weight: 750; text-transform: uppercase; letter-spacing: .03em;
+  color: var(--muted); flex: 0 0 auto;
+}
+.ref-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
+.ref-chip-short { font-size: 10px; color: var(--muted); }
+.ref-kind-thr .ref-chip-kind { color: var(--accent); }
+.ref-kind-wpl .ref-chip-kind, .ref-kind-plce .ref-chip-kind { color: var(--success); }
+.ref-kind-mem .ref-chip-kind, .ref-kind-enc .ref-chip-kind { color: var(--blue); }
+.ref-kind-lrel .ref-chip-kind { color: var(--warning); }
+.ref-chip-more { border-style: dashed; color: var(--muted); font-weight: 650; }

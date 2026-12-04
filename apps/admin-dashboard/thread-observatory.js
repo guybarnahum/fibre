@@ -10,6 +10,8 @@ import { openThreadActionDialog } from "./thread-action-dialog.js";
 import {renderVisualAgeAnchors} from "./visual-age-anchors.js";
 import { currentThreadPlace, threadLocationText } from "./thread-person-ui.js";
 import { bodySection } from "./thread-body-ui.js";
+import { knownThreadLabel } from "./thread-label-cache.js";
+import { shortHandle } from "./ref-display.mjs";
 
 function el(tag, className = null, text = null) {
   const node = document.createElement(tag);
@@ -1095,13 +1097,17 @@ function worldEventsSection({livedNow=null,encounterStories=[],encounterError=nu
         activity:event.activity,
         location:event.location,
       },livedNow)));
-      row.append(el("small","mono",event.situationId));
+      const sitRef=el("small","mono",shortHandle(event.situationId));
+      sitRef.title=event.situationId??"";
+      row.append(sitRef);
     }else{
       row.append(el("p",null,event.text??"An occurrence was admitted without prose."));
-      row.append(el("small",null,
+      const att=el("small",null,
         "Attention: "+(event.attention==="noticed"?"noticed"
           :event.attention==="not_noticed"?"not noticed"
-            :"not established")+" · "+event.encounterId));
+            :"not established")+" · "+shortHandle(event.encounterId));
+      att.title=event.encounterId??"";
+      row.append(att);
       if(event.attention==="not_noticed"&&event.passedReason)
         row.append(el("p","thread-empty-note","Passed by: "+event.passedReason));
     }
@@ -1115,7 +1121,10 @@ function worldEventsSection({livedNow=null,encounterStories=[],encounterError=nu
 function episodeSpeaker(beat,threadId,name){
   if(beat.actorThreadId===null)return "Visitor";
   if(beat.actorThreadId===threadId)return name??"This Thread";
-  return beat.actorThreadId??"World";
+  if(typeof beat.actorThreadId==="string"){
+    return knownThreadLabel(beat.actorThreadId)?.name??shortHandle(beat.actorThreadId);
+  }
+  return "World";
 }
 
 function encounterEpisodeSection({

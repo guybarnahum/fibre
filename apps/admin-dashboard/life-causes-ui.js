@@ -1,5 +1,8 @@
 import {fetchThreadObservatory,renderThreadLifeHistory,renderThreadPersonHero} from "./thread-observatory.js";
 import {recentLifeMoments,recordedLifeMoments,formativeLifeMoments} from "./life-causes-model.mjs";
+import {knownThreadLabel} from "./thread-label-cache.js";
+import {buildRefCatalog,resolveThreadName,shortHandle} from "./ref-display.mjs";
+import {renderRefChip,renderRefGroup} from "./ref-chips.js";
 
 const $=selector=>document.querySelector(selector);
 const el=(tag,className=null,value=null)=>{
@@ -63,23 +66,26 @@ export function renderLifeCausesPage(){
   choose.href="/activity?mode=threads";
   subject.append(pickerLabel,subjectLabel,inspect,choose);
 
+  let populationThreads=[];
   void (async()=>{
     try{
       const res=await fetch("/api/threads/population",{headers:{Accept:"application/json"},cache:"no-store"});
       if(!res.ok)throw new Error(`HTTP ${res.status}`);
       const payload=await res.json();
       const threads=Array.isArray(payload?.threads)?payload.threads:[];
+      populationThreads=threads;
       picker.replaceChildren(el("option",null,threads.length?"Select a living Thread…":"No living Threads"));
       picker.firstElementChild.value="";
       for(const item of threads){
         const id=item?.threadId;
         if(!validThread(id))continue;
-        const name=item.displayName??item.name??item.identity?.displayName??id;
-        const opt=el("option",null,`${name} (${id.slice(0,10)}…)`);
+        const name=item.displayName??item.name??item.identity?.displayName??shortHandle(id);
+        const opt=el("option",null,name);
         opt.value=id;
         if(id===input.value)opt.selected=true;
         picker.append(opt);
       }
+      if(loadedRecent)draw();
     }catch{
       picker.replaceChildren(el("option",null,"Enter Thread ID manually"));
       picker.firstElementChild.value="";
@@ -116,30 +122,64 @@ export function renderLifeCausesPage(){
     ?loadedOrigins?.moments??[]
     :mode==="history"?loadedHistory?.moments??[]
       :loadedRecent?.moments??[];
-  const bodyLines=interoception=>interoception===null
+  const currentCatalog=()=>{
+    const payload=loadedHistory?.payload??loadedRecent?.payload??{};
+    const name=payload?.identity?.displayName??payload?.identity?.world?.thread?.identity?.name??null;
+    return buildRefCatalog({
+      threadId,
+      threadName:name,
+      livedNow:payload?.livedNow??loadedRecent?.payload?.livedNow??null,
+      memories:payload?.memories??loadedOrigins?.payload?.memories??[],
+      encounterStories:payload?.encounterStories??[],
+      semanticStates:payload?.semanticStates??[],
+      lifeRelations:payload?.lifeRelations??[],
+      populationThreads,
+      knownThreadName:(id)=>knownThreadLabel(id)?.name??null,
+    });
+  };
+  const jumpToMoment=(momentKind,momentId)=>{
+    const findIn=(list)=>list.find(item=>item.id===momentId&&(momentKind===null||item.kind===momentKind));
+    const local=findIn(activeMoments());
+    if(local){setMoment(local);return;}
+    if(loadedHistory){
+      const hit=findIn(loadedHistory.moments);
+      if(hit){mode="history";setMoment(hit);return;}
+    }
+    if(threadId)void loadHistory(`${momentKind}:${momentId}`);
+  };
+  const chipOpts=()=>({currentThreadId:threadId,onSelectMoment:jumpToMoment});
+  const labeledChip=(label,ref,catalog)=>{
+    const row=el("div","ref-inline-row");
+    row.append(el("span","ref-inline-label",label),renderRefChip(ref,catalog,chipOpts()));
+    return row;
+  };
+  const bodyLines=(interoception,catalog)=>interoception===null
     ?["No planning-time Body signal was supplied."]
     :interoception===undefined
       ?["No decision-time Body witness was retained."]
       :[
         ...(interoception.drives??[]).map(drive=>
-          drive.family+" pressure "+drive.pressure+
+          drive.family+" pressure "+Number(drive.pressure).toFixed(3)+
           (drive.orientation?" · "+drive.orientation:"")),
-        "Regulatory evidence: "+(interoception.evidenceRefs??[]).join(", "),
+        renderRefGroup("Regulatory evidence",interoception.evidenceRefs??[],catalog,chipOpts()),
         "Pressure is an input, not a diagnosis or proven behavioral cause.",
       ];
-  const socialLines=(choice,role)=>choice===null
+  const socialLines=(choice,role,catalog)=>choice===null
     ?[role+" was not evaluated at this decision boundary."]
     :[
       role+" chose: "+(choice.act??choice.decision)
         +(choice.expression?" · "+choice.expression:""),
       choice.reportedReason?"Thread-reported reason: "+choice.reportedReason:null,
       choice.selectedEvidenceRefs?.length
-        ?"Selected personal evidence: "+choice.selectedEvidenceRefs.join(", "):null,
+        ?renderRefGroup("Selected personal evidence",choice.selectedEvidenceRefs,catalog,chipOpts()):null,
     ];
-  const evidenceRow=(heading,lines)=>{
+  const evidenceRow=(heading,entries)=>{
     const section=el("section","life-causes-part");
     section.append(el("h3",null,heading));
-    for(const line of lines.filter(Boolean))section.append(el("p",null,line));
+    for(const entry of entries.filter(Boolean)){
+      if(typeof entry==="string")section.append(el("p",null,entry));
+      else section.append(entry);
+    }
     inspector.append(section);
   };
   const updateUrl=()=>{
@@ -204,10 +244,11 @@ export function renderLifeCausesPage(){
     inspector.replaceChildren(el("h2",null,"Selected moment"));
     if(!selected){
       text(inspector,missingRequested
-        ?"The requested record ("+missingRequested+") was not returned in this bounded history. This does not establish lifetime absence."
+        ?"The requested record ("+shortHandle(missingRequested)+") was not returned in this bounded history. This does not establish lifetime absence."
         :"Select an event, experience or Memory from the timeline.");
       return;
     }
+    const catalog=currentCatalog();
     const heading=el("div","life-causes-moment-heading");
     heading.append(el("strong",null,titleFor(selected)),
       el("span",null,labelFor(selected)+" · "+at(selected.at)));
@@ -220,9 +261,9 @@ export function renderLifeCausesPage(){
         "A World-admitted Genesis event, not an event generated by the present operator's inspection.",
       ]);
       evidenceRow("Historical grounding",[
-        selected.placeRef?"Place reference: "+selected.placeRef:null,
+        selected.placeRef?labeledChip("Place",selected.placeRef,catalog):null,
         selected.participantRefs.length
-          ?"Participant references: "+selected.participantRefs.join(", "):null,
+          ?renderRefGroup("Participants",selected.participantRefs,catalog,chipOpts()):null,
         "A historical event is not automatically remembered, meaningful or causally important.",
       ]);
     }else if(selected.kind==="origin"){
@@ -248,7 +289,7 @@ export function renderLifeCausesPage(){
         "This Memory concerns an episode before the World publication boundary. Its subject time is distinct from when the Memory was consolidated.",
         selected.recordedAt?"Memory recorded: "+at(selected.recordedAt):null,
         selected.eventRefs?.length
-          ?"Explicit source references: "+selected.eventRefs.join(", ")
+          ?renderRefGroup("Explicit source references",selected.eventRefs,catalog,chipOpts())
           :"No event references returned in this inspection.",
       ]);
       evidenceRow("Consequences",[
@@ -256,8 +297,8 @@ export function renderLifeCausesPage(){
       ]);
     }else if(selected.kind==="social_interaction"){
       evidenceRow("Before · actual social request",[
-        "Initiator: "+selected.initiatorThreadId,
-        "Recipient: "+selected.recipientThreadId,
+        labeledChip("Initiator",selected.initiatorThreadId,catalog),
+        labeledChip("Recipient",selected.recipientThreadId,catalog),
         "Request heard: "+selected.requestText,
       ]);
       evidenceRow("Independently chosen response",[
@@ -276,22 +317,22 @@ export function renderLifeCausesPage(){
       const decision=selected.decision;
       evidenceRow("Before · grounded social opportunity",[
         "A social consideration was completed against an enacted situation.",
-        "Situation: "+selected.situationId,
+        selected.situationId?labeledChip("Situation",selected.situationId,catalog):null,
         decision?.counterpartyThreadId
-          ?"Observed candidate: "+decision.counterpartyThreadId:null,
+          ?labeledChip("Observed candidate",decision.counterpartyThreadId,catalog):null,
         decision?.salience?"Salience: "+decision.salience.outcome
           +" · "+(decision.salience.anchors??[]).join(", "):
           "No salience evidence was retained for this attempt.",
-        ...(decision?.initiation?bodyLines(decision.initiation.decisionContext?.interoception):[]),
+        ...(decision?.initiation?bodyLines(decision.initiation.decisionContext?.interoception,catalog):[]),
       ]);
       evidenceRow("Decision · individually authored",[
-        ...socialLines(decision?.initiation??null,"Initiator"),
-        ...socialLines(decision?.response??null,"Recipient"),
+        ...socialLines(decision?.initiation??null,"Initiator",catalog),
+        ...socialLines(decision?.response??null,"Recipient",catalog),
       ]);
       evidenceRow("World · outcome",[
         "Recorded outcome: "+selected.outcome,
         decision?.encounterRef
-          ?"Admitted Encounter Story: "+decision.encounterRef
+          ?labeledChip("Admitted Encounter Story",decision.encounterRef,catalog)
           :"No admitted conversation is established by this opportunity.",
         "Not initiating, declining and background attention are meaningful non-actions.",
       ]);
@@ -310,16 +351,16 @@ export function renderLifeCausesPage(){
       ]);
       if(selected.dialogue.length){
         evidenceRow("Outward interaction",selected.dialogue.map(
-          beat=>beat.speaker+": "+beat.text,
+          beat=>resolveThreadName(beat.speaker,catalog)+": "+beat.text,
         ));
       }
       if(selected.socialDecision){
         evidenceRow("Why they talked · decision evidence",[
           "The initiator's social choice is linked to this admitted Story.",
           "Salience anchors: "+(selected.socialDecision.salience?.anchors??[]).join(", "),
-          ...bodyLines(selected.socialDecision.initiation?.decisionContext?.interoception),
-          ...socialLines(selected.socialDecision.initiation??null,"Initiator"),
-          ...socialLines(selected.socialDecision.response??null,"Recipient"),
+          ...bodyLines(selected.socialDecision.initiation?.decisionContext?.interoception,catalog),
+          ...socialLines(selected.socialDecision.initiation??null,"Initiator",catalog),
+          ...socialLines(selected.socialDecision.response??null,"Recipient",catalog),
           "Reported reasons describe each person's perspective, not a proven unconscious cause.",
         ]);
       }
@@ -331,7 +372,7 @@ export function renderLifeCausesPage(){
       ]);
       evidenceRow("After",[
         selected.memoryLinks.length
-          ?"Explicit retained-Memory links: "+selected.memoryLinks.join(", ")
+          ?renderRefGroup("Explicit retained-Memory links",selected.memoryLinks,catalog,chipOpts())
           :"No linked Memory was identified in this bounded inspection.",
         "A linked Memory is not yet proof of influence on a later choice.",
       ]);
@@ -341,12 +382,11 @@ export function renderLifeCausesPage(){
           :"No matching Flight Plan was identified for this situation.",
         ...(selected.planned?.decisionContext?[
           "Actual decision-time context was retained with the Flight Plan.",
-          ...bodyLines(selected.planned.decisionContext.interoception),
-          "Offered World places: "+selected.planned.decisionContext.offeredPlaceRefs.join(", "),
-          "City Guide suggestions offered: "+(
-            selected.planned.decisionContext.cityGuidePlaceRefs.join(", ")||"none"),
+          ...bodyLines(selected.planned.decisionContext.interoception,catalog),
+          renderRefGroup("Offered World places",selected.planned.decisionContext.offeredPlaceRefs,catalog,chipOpts()),
+          renderRefGroup("City Guide suggestions offered",selected.planned.decisionContext.cityGuidePlaceRefs,catalog,chipOpts()),
           selected.planned.selectedEvidenceRefs?.length
-            ?"Selected personal evidence: "+selected.planned.selectedEvidenceRefs.join(", "):null,
+            ?renderRefGroup("Selected personal evidence",selected.planned.selectedEvidenceRefs,catalog,chipOpts()):null,
           "A City Guide listing is exposure, not evidence that it caused the visit.",
         ]:["Decision-time Body and City Guide inputs were not retained for this historical plan."]),
       ]);
@@ -359,6 +399,7 @@ export function renderLifeCausesPage(){
         (selected.phase==="at_place"?"Presence enacted"
           :selected.phase==="in_transit"?"Travel enacted"
           :"World situation admitted")+" · "+at(selected.at),
+        selected.placeRef?labeledChip("Location",selected.placeRef,catalog):null,
         selected.placeKind==="verified_public"||selected.placeKind==="world_place"
           ?"World place referenced; historical venue identity may require deeper authority."
           :selected.placeKind==="private_or_unverified"
@@ -372,11 +413,9 @@ export function renderLifeCausesPage(){
     }
     const refs=el("details","life-causes-evidence");
     refs.append(el("summary",null,"Source references"),
-      el("p",null,labelFor(selected)+": "+selected.id));
-    if(selected.planned?.planId)refs.append(el("p",null,
-      "Flight Plan: "+selected.planned.planId));
-    if(selected.experienceId)refs.append(el("p",null,
-      "Experience: "+selected.experienceId));
+      labeledChip(labelFor(selected),selected.id,catalog));
+    if(selected.planned?.planId)refs.append(labeledChip("Flight Plan",selected.planned.planId,catalog));
+    if(selected.experienceId)refs.append(labeledChip("Experience",selected.experienceId,catalog));
     inspector.append(refs);
     const back=el("a","button-link secondary","Open Thread details ↗");
     back.href="/thread/"+encodeURIComponent(threadId);

@@ -7,6 +7,7 @@ import { threadAppearanceSection } from "./thread-appearance-ui.js";
 import { renderThreadHealth } from "./thread-repair-ui.js";
 import { createThreadEditButton } from "./thread-edit-menu.js";
 import { createLifeBodyScrubberPanel } from "./thread-scrubber-ui.js";
+import { shortHandle } from "./ref-display.mjs";
 import {
   fetchThreadObservatory,
   portraitAsset,
@@ -220,7 +221,9 @@ export async function renderThreadPage(threadId) {
   const portrait = node("div", "thread-page-avatar");
   portrait.append(node("span", "thread-page-avatar-mark", "◎"));
   const copy = node("div");
-  copy.append(node("p", "eyebrow", "Thread Observatory"), node("h1", null, "Thread"), node("p", "lede mono", threadId));
+  const idLede = node("p", "lede mono", shortHandle(threadId));
+  idLede.title = threadId;
+  copy.append(node("p", "eyebrow", "Thread Observatory"), node("h1", null, "Thread"), idLede);
   person.append(portrait, copy);
 
   const pageActions = node("div", "page-actions");
