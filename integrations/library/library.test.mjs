@@ -113,6 +113,7 @@ test("Library store enforces D1 STRICT schema, immutable editions, open licences
 
     const cat = libraryCatalogue(path);
     try {
+      assert.deepEqual([...cat.kinds].sort(), ["article", "news"], "libraryCatalogue.kinds must list held kinds");
       const dec2 = await cat.listWorks({ language: "en", before: "2026-12-02T00:00:00Z" });
       assert.deepEqual(dec2.map((w) => w.ref).sort(), ["wikipedia:101", "wikipedia:102"], "later-dated work must be excluded while undated work stays visible");
 
@@ -266,7 +267,7 @@ test("Global Voices adapter strips images/HTML and rejects partner posts lacking
       date_gmt: "2026-12-01T14:30:00",
       title: { rendered: "Community radio &amp; local storytelling in Addis Ababa" },
       content: {
-        rendered: '<figure><img src="https://globalvoices.org/photo.jpg" alt="Studio"/><figcaption>Photo</figcaption></figure><div class="wp-caption"><p class="wp-caption-text">Caption text</p></div><p>Independent community radio producers across Addis Ababa are launching neighborhood science and craft shows that invite listeners to compare practical solutions in water conservation and local transit.</p>',
+        rendered: '<figure><img src="https://globalvoices.org/photo.jpg" alt="Studio"/><figcaption>Photo</figcaption></figure><div class="wp-caption"><p class="wp-caption-text">Caption text</p></div><p>Screenshot from Regional Broadcast Livestream 2026 opening. Fair use.</p><p>Studio desk in Addis Ababa. Photo by Global Voices (CC BY 3.0).</p><p>Independent community radio producers across Addis Ababa are launching neighborhood science and craft shows that invite listeners to compare practical solutions in water conservation and local transit rather than posting photos on social media.</p>',
       },
       _embedded: {
         author: [{ name: "Selamawit Bekele" }],
@@ -325,8 +326,11 @@ test("Global Voices adapter strips images/HTML and rejects partner posts lacking
     assert.deepEqual(work.authors, [{ name: "Selamawit Bekele" }]);
     assert.deepEqual(work.subjects, ["Ethiopia", "Media"]);
     const passage = store.readEditionPassage({ workRef: "global-voices:501" });
-    assert.ok(!passage.text.includes("<img") && !passage.text.includes("Photo") && !passage.text.includes("Caption text"), "edition text must strip figures, captions, and images");
-    assert.match(passage.text, /Independent community radio producers/);
+    assert.ok(
+      !passage.text.includes("<img") && !passage.text.includes("Photo by Global Voices") && !passage.text.includes("Fair use") && !passage.text.includes("Caption text"),
+      "edition text must strip figures, captions, image credits, and images",
+    );
+    assert.match(passage.text, /Independent community radio producers.*posting photos on social media/);
 
     const rejectedLogs = store.db.prepare("SELECT note FROM fetch_log WHERE note LIKE 'rejected:%'").all();
     assert.equal(rejectedLogs.length, 2, "every rejected post must be audited in fetch_log");

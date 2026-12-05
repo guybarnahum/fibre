@@ -38,7 +38,15 @@ export function decodeHtmlEntities(text) {
     .replace(/&(?:amp|lt|gt|quot|#39|apos|nbsp|mdash|ndash|lsquo|rsquo|ldquo|rdquo|hellip);/gu, (m) => HTML_ENTITIES[m] ?? m);
 }
 
-// Strip all HTML markup, scripts, styles, figures, captions, and images -> plain UTF-8 text only.
+const CAPTION_CREDIT_PARAGRAPH_RX = /(?:^|\.\s+|[—–-]\s+)(?:(?:Photo|Image|Screenshot|Illustration|Graphic|Banner|Collage|Poster|Video|Map)\s+(?:by|from|via|of|taken|provided|sent|created|made|courtesy|credit)\b|Credit:\s*|(?:Used\s+with\s+permission|Used\s+under\s+a\s+[^.\n]+License|All\s+images\s+fair\s+use|Fair\s+use|Source:\s*Wikipedia)\.?$|\b(?:Wikimedia\s+Commons|Canva\s+Pro)\b[\s\S]{0,60}$)/iu;
+
+export function isImageCaptionOrCredit(paragraph) {
+  const text = String(paragraph ?? "").trim();
+  return text.length > 0 && text.length <= 480 && CAPTION_CREDIT_PARAGRAPH_RX.test(text);
+}
+
+// Strip all HTML markup, scripts, styles, figures, captions, images, and
+// standalone image-credit lines -> plain UTF-8 article text only.
 export function stripHtmlToPlainText(html) {
   const withoutMedia = String(html ?? "")
     .replace(/<(script|style|noscript|figure|figcaption|iframe|svg|video|audio|picture)[\s\S]*?<\/\1>/giu, "\n")
@@ -47,12 +55,17 @@ export function stripHtmlToPlainText(html) {
     .replace(/<\/(?:p|div|h[1-6]|li|blockquote|section|article|tr)>/giu, "\n\n")
     .replace(/<br\s*\/?>/giu, "\n")
     .replace(/<[^>]+>/gu, "");
-  return decodeHtmlEntities(withoutMedia)
+  const decoded = decodeHtmlEntities(withoutMedia)
     .replace(/\r\n/gu, "\n")
     .replace(/[ \t]+\n/gu, "\n")
     .replace(/\n{3,}/gu, "\n\n")
     .replace(/[ \t]{2,}/gu, " ")
     .trim();
+  return decoded
+    .split(/\n\n+/u)
+    .map((p) => p.trim())
+    .filter((p) => p.length > 0 && !isImageCaptionOrCredit(p))
+    .join("\n\n");
 }
 
 // Verify each Global Voices post individually before admission.

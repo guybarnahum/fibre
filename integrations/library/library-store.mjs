@@ -462,7 +462,9 @@ export function openLibraryStore(path, { readOnly = false } = {}) {
 // kind, and reads from kept when given, else the offline store.
 export function libraryCatalogue(path) {
   const store = openLibraryStore(path, { readOnly: true });
+  const kinds = Object.freeze(Object.keys(store.stats().worksByKind));
   return Object.freeze({
+    kinds,
     listWorks: async ({ language = "en", page = 1, topic = null, kind = null, before = null } = {}) =>
       store.listWorks({ language, page, topic, kind, before }),
     fetchText: async ({ source = null, sourceId = null, textUrl = null, workRef = null, editionId = null } = {}) => {
