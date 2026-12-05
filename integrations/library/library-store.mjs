@@ -1,0 +1,422 @@
+// Offline Library store (ADR-0042 L-3): exact D1 STRICT layout on disk
+// (.fibre/library/library.sqlite) plus read-only libraryCatalogue(path) for
+// world:fast-forward rehearsals. Thread-blind: knows works, content-addressed
+// editions, and bounded UTF-8 passages, never Threads or venue holdings.
+import { createHash } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+
+export const LIBRARY_FORMS = Object.freeze(["text"]);
+export const LIBRARY_KINDS = Object.freeze(["book", "article", "news", "abstract", "transcript"]);
+export const MAX_PASSAGE_CHARS = 1_500;
+const PAGE_SIZE = 32;
+
+const ADMITTED_LICENSE_RX = /^(?:public\s+domain|cc0(?:\s*1\.0)?|cc[\s-]*by(?:[\s-]*sa)?(?:\s*\d\.\d)?(?:\s+(?:unported|international|generic))?)$/iu;
+
+export const LIBRARY_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS works (
+  ref TEXT PRIMARY KEY,
+  source TEXT NOT NULL,
+  source_id TEXT NOT NULL,
+  form TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  title TEXT NOT NULL,
+  byline TEXT,
+  language TEXT NOT NULL,
+  published_at TEXT,
+  fetched_at TEXT NOT NULL,
+  license TEXT NOT NULL,
+  attribution TEXT NOT NULL,
+  url TEXT NOT NULL,
+  topics_json TEXT NOT NULL,
+  leads_json TEXT NOT NULL,
+  edition_id TEXT
+) STRICT;
+
+CREATE INDEX IF NOT EXISTS idx_works_kind_published_at
+  ON works (kind, published_at);
+
+CREATE TABLE IF NOT EXISTS editions (
+  edition_id TEXT PRIMARY KEY,
+  work_ref TEXT NOT NULL REFERENCES works(ref),
+  digest TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  body_start INTEGER NOT NULL,
+  body_end INTEGER NOT NULL,
+  bytes BLOB NOT NULL
+) STRICT;
+
+CREATE TRIGGER IF NOT EXISTS editions_no_update
+BEFORE UPDATE ON editions
+BEGIN
+  SELECT RAISE(ABORT, 'editions are immutable');
+END;
+
+CREATE TABLE IF NOT EXISTS fetch_log (
+  at TEXT NOT NULL,
+  source TEXT NOT NULL,
+  url TEXT NOT NULL,
+  status INTEGER NOT NULL,
+  bytes INTEGER NOT NULL,
+  note TEXT
+) STRICT;
+`;
+
+export function isAdmittedOpenLicense(license) {
+  return typeof license === "string" && ADMITTED_LICENSE_RX.test(license.trim());
+}
+
+export function sha256Hex(bytes) {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+function assertNonEmptyString(label, value) {
+  if (typeof value !== "string" || !value.trim()) throw new TypeError(`${label} must be a non-empty string`);
+  return value.trim();
+}
+
+function normalizeLeads(leads) {
+  if (!Array.isArray(leads)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of leads) {
+    const title = typeof item === "string" ? item.trim() : String(item?.title ?? "").trim();
+    if (!title) continue;
+    const key = title.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const ref = typeof item === "object" && item !== null && typeof item.ref === "string" && item.ref.trim()
+      ? item.ref.trim()
+      : null;
+    out.push({ title, ref });
+  }
+  return out;
+}
+
+function normalizeTopics(topics) {
+  if (!Array.isArray(topics)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const raw of topics) {
+    const text = String(raw ?? "").trim();
+    if (!text) continue;
+    const key = text.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(text);
+  }
+  return out;
+}
+
+// Read one bounded UTF-8 passage from plain edition bytes inside [bodyStart, bodyEnd),
+// ending at a paragraph, then sentence, then word boundary near maxChars (<= 1,500).
+export function sliceEditionPassage({ bytes, bodyStart = 0, bodyEnd = null, fromByte = null, maxChars = MAX_PASSAGE_CHARS, editionId = null }) {
+  const buf = bytes instanceof Uint8Array ? bytes : Buffer.from(bytes ?? "");
+  const startFloor = Math.max(0, Math.min(buf.length, Number(bodyStart) || 0));
+  const endCeil = bodyEnd === null || bodyEnd === undefined
+    ? buf.length
+    : Math.max(startFloor, Math.min(buf.length, Number(bodyEnd)));
+  if (fromByte !== null && (!Number.isSafeInteger(fromByte) || fromByte < 0)) {
+    throw new TypeError("reading position must be a non-negative integer byte offset");
+  }
+  const boundedMax = Math.max(1, Math.min(MAX_PASSAGE_CHARS, Number(maxChars) || MAX_PASSAGE_CHARS));
+  const from = fromByte === null ? startFloor : Math.max(startFloor, fromByte);
+  if (from >= endCeil) {
+    return Object.freeze({ text: "", startByte: from, nextByte: null, digest: sha256Hex(""), ...(editionId ? { editionId } : {}) });
+  }
+
+  const encoder = new TextEncoder();
+  const windowBytes = buf.subarray(from, Math.min(endCeil, from + boundedMax * 4));
+  const raw = new TextDecoder("utf-8").decode(windowBytes);
+  const lead = raw.search(/\S/u);
+  if (lead < 0) {
+    return Object.freeze({ text: "", startByte: from, nextByte: null, digest: sha256Hex(""), ...(editionId ? { editionId } : {}) });
+  }
+  const leadBytes = encoder.encode(raw.slice(0, lead)).length;
+  const startByte = from + leadBytes;
+  const rest = raw.slice(lead);
+  let length = rest.length;
+  if (rest.length > boundedMax) {
+    const slice = rest.slice(0, boundedMax);
+    const sentence = Math.max(...[". ", "! ", "? ", ".\n", "!\n", "?\n"].map((stop) => slice.lastIndexOf(stop) + 1));
+    length = [slice.lastIndexOf("\n\n"), sentence, slice.lastIndexOf(" ")].find((idx) => idx > boundedMax / 2) ?? boundedMax;
+  }
+  const chosen = rest.slice(0, length);
+  const consumedBytes = encoder.encode(chosen).length;
+  const text = chosen.replace(/\uFFFD/gu, "").trim();
+  const nextPos = startByte + consumedBytes;
+  const hasMoreText = nextPos < endCeil && new TextDecoder("utf-8").decode(buf.subarray(nextPos, Math.min(endCeil, nextPos + 256))).trim().length > 0;
+  return Object.freeze({
+    text,
+    startByte,
+    nextByte: hasMoreText ? nextPos : null,
+    digest: sha256Hex(Buffer.from(text, "utf8")),
+    ...(editionId ? { editionId } : {}),
+  });
+}
+
+function hydrateWorkRow(row) {
+  const topics = JSON.parse(row.topics_json);
+  const leads = JSON.parse(row.leads_json);
+  return Object.freeze({
+    ref: row.ref,
+    source: row.source,
+    sourceId: row.source_id,
+    form: row.form,
+    kind: row.kind,
+    title: row.title,
+    byline: row.byline ?? null,
+    authors: row.byline ? Object.freeze([{ name: row.byline }]) : Object.freeze([]),
+    language: row.language,
+    publishedAt: row.published_at ?? null,
+    fetchedAt: row.fetched_at,
+    license: row.license,
+    attribution: row.attribution,
+    url: row.url,
+    textUrl: row.url,
+    topics: Object.freeze(topics),
+    subjects: Object.freeze(topics),
+    bookshelves: Object.freeze([row.kind]),
+    leads: Object.freeze(leads.map((lead) => Object.freeze({ title: lead.title, ref: lead.ref ?? null }))),
+    editionId: row.edition_id ?? null,
+  });
+}
+
+export function openLibraryStore(path, { readOnly = false } = {}) {
+  if (!readOnly && path !== ":memory:") {
+    mkdirSync(dirname(path), { recursive: true });
+  }
+  const db = new DatabaseSync(path, { readOnly });
+  db.exec("PRAGMA foreign_keys = ON;");
+  if (!readOnly) db.exec(LIBRARY_SCHEMA_SQL);
+
+  const upsertWorkStmt = readOnly ? null : db.prepare(`
+    INSERT INTO works (
+      ref, source, source_id, form, kind, title, byline, language,
+      published_at, fetched_at, license, attribution, url,
+      topics_json, leads_json, edition_id
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(ref) DO UPDATE SET
+      title = excluded.title,
+      byline = excluded.byline,
+      language = excluded.language,
+      published_at = excluded.published_at,
+      fetched_at = excluded.fetched_at,
+      license = excluded.license,
+      attribution = excluded.attribution,
+      url = excluded.url,
+      topics_json = excluded.topics_json,
+      leads_json = excluded.leads_json,
+      edition_id = COALESCE(excluded.edition_id, works.edition_id)
+  `);
+  const insertEditionStmt = readOnly ? null : db.prepare(`
+    INSERT OR IGNORE INTO editions (
+      edition_id, work_ref, digest, size, body_start, body_end, bytes
+    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+  `);
+  const updateWorkEditionStmt = readOnly ? null : db.prepare(`UPDATE works SET edition_id = ? WHERE ref = ?`);
+  const insertFetchLogStmt = readOnly ? null : db.prepare(`
+    INSERT INTO fetch_log (at, source, url, status, bytes, note) VALUES (?, ?, ?, ?, ?, ?)
+  `);
+
+  function recordWorkAndEdition(work, plainText) {
+    if (readOnly) throw new Error("Library store is open read-only");
+    const ref = assertNonEmptyString("work.ref", work.ref);
+    const source = assertNonEmptyString("work.source", work.source);
+    const sourceId = assertNonEmptyString("work.sourceId", String(work.sourceId ?? ""));
+    const form = assertNonEmptyString("work.form", work.form ?? "text");
+    const kind = assertNonEmptyString("work.kind", work.kind);
+    if (!LIBRARY_FORMS.includes(form)) throw new TypeError(`unsupported work form: ${form}`);
+    if (!LIBRARY_KINDS.includes(kind)) throw new TypeError(`unsupported work kind: ${kind}`);
+    const title = assertNonEmptyString("work.title", work.title);
+    const language = assertNonEmptyString("work.language", work.language ?? "en");
+    const fetchedAt = assertNonEmptyString("work.fetchedAt", work.fetchedAt);
+    const license = assertNonEmptyString("work.license", work.license);
+    if (!isAdmittedOpenLicense(license)) {
+      throw new Error(`work rejected by open-licence admission rule: ${license}`);
+    }
+    const attribution = assertNonEmptyString("work.attribution", work.attribution);
+    const url = assertNonEmptyString("work.url", work.url);
+    const bytes = typeof plainText === "string"
+      ? Buffer.from(plainText, "utf8")
+      : Buffer.from(plainText ?? "");
+    if (bytes.length === 0) throw new Error(`edition bytes for ${ref} must be non-empty`);
+
+    const digest = sha256Hex(bytes);
+    const editionId = `ed_${digest}`;
+    const bodyStart = Math.max(0, Math.min(bytes.length, Number(work.bodyStart ?? 0)));
+    const bodyEnd = work.bodyEnd === undefined || work.bodyEnd === null
+      ? bytes.length
+      : Math.max(bodyStart, Math.min(bytes.length, Number(work.bodyEnd)));
+    const topics = normalizeTopics(work.topics);
+    const leads = normalizeLeads(work.leads);
+
+    upsertWorkStmt.run(
+      ref, source, sourceId, form, kind, title, work.byline ?? null, language,
+      work.publishedAt ?? null, fetchedAt, license, attribution, url,
+      JSON.stringify(topics), JSON.stringify(leads), null,
+    );
+    insertEditionStmt.run(editionId, ref, digest, bytes.length, bodyStart, bodyEnd, bytes);
+    updateWorkEditionStmt.run(editionId, ref);
+    return Object.freeze({ ref, editionId, digest, size: bytes.length });
+  }
+
+  // Resolve leads_json = [{ title, ref | null }] inside the currently held store:
+  // held titles resolve to their work_ref; unheld targets stay null.
+  function resolveStoredLeads() {
+    if (readOnly) throw new Error("Library store is open read-only");
+    const rows = db.prepare("SELECT ref, source, title, leads_json FROM works").all();
+    const bySourceTitle = new Map();
+    const byTitle = new Map();
+    for (const row of rows) {
+      bySourceTitle.set(`${row.source}:${row.title.toLowerCase()}`, row.ref);
+      if (!byTitle.has(row.title.toLowerCase())) byTitle.set(row.title.toLowerCase(), row.ref);
+    }
+    const updateLeads = db.prepare("UPDATE works SET leads_json = ? WHERE ref = ?");
+    let resolved = 0;
+    let unheld = 0;
+    for (const row of rows) {
+      const leads = JSON.parse(row.leads_json);
+      const next = leads.map((lead) => {
+        const key = String(lead.title ?? "").trim().toLowerCase();
+        const ref = lead.ref && rows.some((r) => r.ref === lead.ref)
+          ? lead.ref
+          : (bySourceTitle.get(`${row.source}:${key}`) ?? byTitle.get(key) ?? null);
+        if (ref !== null) resolved += 1;
+        else unheld += 1;
+        return { title: lead.title, ref };
+      });
+      updateLeads.run(JSON.stringify(next), row.ref);
+    }
+    return Object.freeze({ resolved, unheld });
+  }
+
+  function recordFetchLog({ at, source, url, status, bytes = 0, note = null }) {
+    if (readOnly) throw new Error("Library store is open read-only");
+    insertFetchLogStmt.run(
+      assertNonEmptyString("fetch_log.at", at),
+      assertNonEmptyString("fetch_log.source", source),
+      assertNonEmptyString("fetch_log.url", url),
+      Number(status) || 0,
+      Number(bytes) || 0,
+      note ?? null,
+    );
+  }
+
+  function listWorks({ page = 1, topic = null, language = null, kind = null, before = null, pageSize = PAGE_SIZE } = {}) {
+    const clauses = ["edition_id IS NOT NULL"];
+    const params = [];
+    if (typeof language === "string" && language.trim()) {
+      clauses.push("language = ?");
+      params.push(language.trim());
+    }
+    if (typeof kind === "string" && kind.trim()) {
+      clauses.push("kind = ?");
+      params.push(kind.trim());
+    }
+    if (typeof before === "string" && before.trim()) {
+      clauses.push("(published_at IS NULL OR published_at <= ?)");
+      params.push(before.trim());
+    }
+    const sql = `SELECT * FROM works WHERE ${clauses.join(" AND ")} ORDER BY published_at DESC, ref ASC`;
+    let rows = db.prepare(sql).all(...params);
+    if (typeof topic === "string" && topic.trim()) {
+      const needle = topic.trim().toLowerCase();
+      rows = rows.filter((row) => `${row.title} ${row.topics_json}`.toLowerCase().includes(needle));
+    }
+    if (rows.length === 0) return [];
+    const safePage = Math.max(1, Number(page) || 1);
+    const start = ((safePage - 1) * 7) % rows.length;
+    const rotated = [...rows.slice(start), ...rows.slice(0, start)].slice(0, pageSize);
+    return rotated.map(hydrateWorkRow);
+  }
+
+  function getWork(ref) {
+    const row = db.prepare("SELECT * FROM works WHERE ref = ?").get(ref);
+    return row ? hydrateWorkRow(row) : null;
+  }
+
+  function getEdition(editionId) {
+    const row = db.prepare("SELECT * FROM editions WHERE edition_id = ?").get(editionId);
+    return row ? Object.freeze({
+      editionId: row.edition_id,
+      workRef: row.work_ref,
+      digest: row.digest,
+      size: row.size,
+      bodyStart: row.body_start,
+      bodyEnd: row.body_end,
+      bytes: row.bytes,
+    }) : null;
+  }
+
+  function readEditionPassage({ editionId = null, workRef = null, sourceId = null, fromByte = null, maxChars = MAX_PASSAGE_CHARS } = {}) {
+    let row = null;
+    if (editionId) {
+      row = db.prepare("SELECT * FROM editions WHERE edition_id = ?").get(editionId);
+    } else if (workRef) {
+      row = db.prepare("SELECT e.* FROM editions e JOIN works w ON w.edition_id = e.edition_id WHERE w.ref = ?").get(workRef);
+    } else if (sourceId) {
+      row = db.prepare("SELECT e.* FROM editions e JOIN works w ON w.edition_id = e.edition_id WHERE w.source_id = ?").get(String(sourceId));
+    }
+    if (!row) return null;
+    return sliceEditionPassage({
+      bytes: row.bytes,
+      bodyStart: row.body_start,
+      bodyEnd: row.body_end,
+      fromByte,
+      maxChars,
+      editionId: row.edition_id,
+    });
+  }
+
+  function stats() {
+    const byKind = db.prepare("SELECT kind, COUNT(*) AS count FROM works GROUP BY kind ORDER BY kind").all();
+    const editions = db.prepare("SELECT COUNT(*) AS count, COALESCE(SUM(size), 0) AS bytes FROM editions").get();
+    const fetches = db.prepare("SELECT COUNT(*) AS count FROM fetch_log").get();
+    return Object.freeze({
+      worksByKind: Object.fromEntries(byKind.map((r) => [r.kind, r.count])),
+      totalWorks: byKind.reduce((sum, r) => sum + r.count, 0),
+      totalEditions: editions.count,
+      totalEditionBytes: editions.bytes,
+      fetchLogEntries: fetches.count,
+    });
+  }
+
+  return Object.freeze({
+    db,
+    recordWorkAndEdition,
+    resolveStoredLeads,
+    recordFetchLog,
+    listWorks,
+    getWork,
+    getEdition,
+    readEditionPassage,
+    stats,
+    close: () => db.close(),
+  });
+}
+
+// Read-only offline catalogue backed by .fibre/library/library.sqlite (ADR-0042 L-3).
+// Mirrors world-fast-forward's keptCatalogue: never fetches over the network,
+// enforces before (publishedAt <= World now) and kind, and reads bounded UTF-8 passages.
+export function libraryCatalogue(path) {
+  const store = openLibraryStore(path, { readOnly: true });
+  return Object.freeze({
+    listWorks: async ({ page = 1, topic = null, language = "en", kind = null, before = null } = {}) =>
+      store.listWorks({ page, topic, language, kind, before }),
+    readPassage: async ({ editionId = null, workRef = null, sourceId = null, fromByte = null, maxChars = MAX_PASSAGE_CHARS, kept = null } = {}) => {
+      const fromLibrary = store.readEditionPassage({ editionId, workRef, sourceId, fromByte, maxChars });
+      if (fromLibrary !== null) return fromLibrary;
+      if (kept && typeof kept.read === "function") {
+        const from = fromByte ?? 0;
+        const bytes = kept.read(from, maxChars * 4);
+        return sliceEditionPassage({ bytes, bodyStart: 0, bodyEnd: bytes.length, fromByte: 0, maxChars });
+      }
+      return null;
+    },
+    getWork: (ref) => store.getWork(ref),
+    stats: () => store.stats(),
+    close: () => store.close(),
+  });
+}
