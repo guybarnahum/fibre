@@ -68,12 +68,12 @@ export const BASELINE_GOAL_SCORECARD = Object.freeze({
     }),
     Object.freeze({
       id: "G3.1", parent: "G3", name: "Wide-media associative discovery into the modern world",
-      score: -0.60, evidenceKind: "behavioral", rehearsal: false, activePush: true, falsified: true,
+      score: -0.67, evidenceKind: "behavioral", rehearsal: false, activePush: true, falsified: true,
       observed: "Curiosity branches organically across wide media (objective World reference, web/Wikipedia, transcripts, press, books) into modern domains.",
       formula: "Mean of 3 [behavioral] [-1, +1] sub-checks: (1) monoculture escape (<= 0.30 -> +1.0, >= 0.75 -> -1.0); (2) modern breadth (>= 4 domains/Thread); (3) multi-medium branching (>= 2 media in 14d).",
-      validationCheck: "Dec 3 carryover FALSIFIED (67% after 41 glances vs 67% pre-lens steady state = 0 pp lift). Sat Dec 5: Day-7 lens_share <= 0.66.",
-      falsificationTrigger: "Carryover falsifier FIRED (0 pp lift vs steady state). Day-7 lens_share > 0.68 confirms full lens-cure failure.",
-      gap: "Carryover falsified Dec 3 (bc4e313: 67% vs 67% steady state, 0 pp lift; 57% 24h-before was dwelling regression). Sat Dec 5 Day-7 lens_share pending; world.reference v1 starts Dec 7.",
+      validationCheck: "FALSIFIED LIVE ON STAGING Dec 5 (no (R)): Day-7 thread:chain mean lens 0.94 (up from Day-4 0.72, every Thread up: 0.86-1.00), on top of 0 pp carryover; 0 discoveries & 0 new subjects across all 8; talk read new 1/69.",
+      falsificationTrigger: "BOTH falsifiers FIRED (0 pp carryover + 0.94 > 0.68). Pivot to world.reference v1 + varied venues Dec 7. Watch item (G3.1/G5): check whether pinned weariness (0.97-1.00) falls once new content arrives.",
+      gap: "Full lens-cure failure confirmed live on staging (sub-check 1 = -1.00, sub-check 2 = -1.00, sub-check 3 = 0.00 untested). Weariness pinned 0.97-1.00 (novelty pull 13/13); if it stays ~1.0 under new media, run a Tier 0 Body dry run.",
       deepLink: "/society?tab=divergence",
     }),
     Object.freeze({
@@ -91,9 +91,9 @@ export const BASELINE_GOAL_SCORECARD = Object.freeze({
       score: -0.25, evidenceKind: "behavioral", rehearsal: false, activePush: true,
       observed: "Different Threads occupy distinct modern niches, hold distinct livelihoods, and diverge on the same external request.",
       formula: "2 [behavioral] + 1 [structural] (+/-0.40, +/-0.30, +/-0.30): interest Jaccard <= 0.25; >= 75% unique livelihoods (bge-m3 cosine < 0.70); standing differential gate.",
-      validationCheck: "Mon-Wed diagnostic: count distinct livelihood clusters (bge-m3 cosine < 0.70). Sat Dec 5: cross-Thread interest Jaccard.",
+      validationCheck: "Dec 5 staging diagnostic: 7/8 Abrehot + 1 Unity Park; talk closeness to others 0.82-0.90 (stays red).",
       falsificationTrigger: "All 8/8 re-formed livelihoods converge on careful reading at Abrehot Library (signals upstream lens/media bottleneck).",
-      gap: "Kernel differential gate passes (+0.30), but live staging converged 8/8 livelihoods on careful reading (-0.30) with high overlap (-0.25).",
+      gap: "Kernel differential gate passes (+0.30), but live staging converged 8/8 livelihoods on careful reading (-0.30) with Dec 5 talk closeness 0.82-0.90 (-0.25).",
       deepLink: "/society?tab=divergence",
     }),
     Object.freeze({
@@ -111,7 +111,7 @@ export const BASELINE_GOAL_SCORECARD = Object.freeze({
       score: -0.30, evidenceKind: "behavioral", rehearsal: false, activePush: false,
       observed: "Thread A recognizes what Thread B knows/specializes in and teaches, asks for help, refers a human, or delegates a sub-task via contract/reputation.",
       formula: "2 [behavioral] sub-checks (+/-0.50 each): verified peer teaching (>= 1/Thread-week -> +0.50, 0 -> -0.50); skill-grounded referrals or sub-delegations.",
-      gap: "Measured 0 peer teaching on staging Nov 24 (-0.30); peer delegation contracts unbuilt (0.00). Targeted Dec 7-13 via world.reference v1.",
+      gap: "Measured 0 peer teaching on staging Nov 24 & Dec 5 (7/8 told none of what they'd learned, -0.30); peer delegation contracts unbuilt (0.00). Targeted Dec 7-13 via world.reference v1.",
       deepLink: "/society?tab=social",
     }),
     Object.freeze({
@@ -129,7 +129,7 @@ export const BASELINE_GOAL_SCORECARD = Object.freeze({
       formula: "2 [behavioral] sub-checks (+/-0.50 each): gene-to-behavior |rho| (>= 0.65 -> +0.50); Body-on vs. Body-off directional shift confirmed on staging (capped 50% while (R)).",
       validationCheck: "HELD (power check saved $85): Control busy-public floor was 0.0% across 3 quiet Addis venues. Resumes once varied Addis venues with distinct busy hours are admitted to staging.",
       falsificationTrigger: "Crowd-sensitive shift < 2 pp in both runs OR rho > -0.2, OR solitude Threads > 70% home / split into sealed cliques.",
-      gap: "Mood/dry runs pass (+0.05 early live warmth signal); real-model Ambience A/B held until varied Addis venues with distinct busy hours enter staging.",
+      gap: "Mood/dry runs pass (+0.05 early live warmth signal); Ambience A/B held until varied Addis venues enter staging. Watch item (G3.1/G5): weariness pinned 0.97-1.00 (weary->other rare: Nathan 1/3, Surafel 1/5); verify it falls under new media (else Tier 0 Body dry run).",
       deepLink: "/lab/rehearsals",
     }),
     Object.freeze({
