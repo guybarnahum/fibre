@@ -93,6 +93,13 @@ test("unused memories fade, anchored ones stay, and meeting someone again brings
     assert.ok(inMind("deliberate").includes(withNoor.memoryId)&&!inMind("background").includes(withNoor.memoryId),
       "meeting Noor again did not bring her memory one step back");
     assert.ok(!inMind("deliberate").includes(withSela.memoryId),"a cue revived a memory of someone else");
+    // The few newest in mind for a moment are the same, in the same order,
+    // whether walked newest first to the limit or read all and filtered (K5).
+    for(const mode of ["background","deliberate"])for(const limit of [1,2,4]){
+      const newest=memory.listCurrentMemories(SELF,{inMind:mode,newestFirst:true}).slice(0,limit).map(item=>item.memoryId);
+      assert.deepEqual(memory.listCurrentMemories(SELF,{inMind:mode,newestFirst:true,limit}).map(item=>item.memoryId),newest,
+        `the newest ${limit} memories in ${mode} mind differ from reading them all`);
+    }
 
     recallMemories({memoryStore:memory,threadId:SELF,memoryIds:[withNoor.memoryId],at:later});
     assert.ok(inMind("background").includes(withNoor.memoryId),"a recalled memory did not come back to mind");

@@ -273,8 +273,9 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
     // event's command also writes the index that keeps event rebuilds linear.
     // A Thread's first arrival at a public venue teaches it that venue (row
     // and key, once per venue ever; learning-place gap, Nov 29). A recorded
-    // Story counts what each Thread in it did, one row each (K5, Dec 4).
-    const budget=Number(process.env.FIBRE_WORLD_WRITE_BUDGET??308/7);
+    // Story counts what each Thread in it did, one row each, and each memory
+    // revision is indexed by when it holds (K5, Dec 4).
+    const budget=Number(process.env.FIBRE_WORLD_WRITE_BUDGET??310/7);
     assert.ok(report.rowsPerThreadDay<=budget,
       "World write budget exceeded "+report.total+"/7: "+JSON.stringify(report.byStore));
     // New alarm activities are measured after the original day budget, so
@@ -813,7 +814,7 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
     const activityCeilings={
       plan:21,"lived-boundary":140,"social-act":16,
       "noticed-experience":10,"consolidation-queue":8,
-      "social-opportunity":30,"ambient-scene":9,consolidation:74,
+      "social-opportunity":30,"ambient-scene":9,consolidation:76,
       "contact-source":29,"contact-afterthought":17,
       "contact-outreach":23,"contact-reception":3,"contact-noticing":21,
       "social-observed-setup":5,"social-observed":10,
@@ -832,7 +833,8 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
       // December 4 (K5): each recorded Story keeps what each speaker in it
       // did (one row each), and each message the pair index (one write):
       // social act, contact source and outreach +1; four remarks and a
-      // continued conversation +4.
+      // continued conversation +4. Each memory revision is also indexed by
+      // when it holds (consolidation +2).
     };
     const activities=Object.fromEntries(Object.entries(mapReport.activities)
       .concat(Object.keys(activityCeilings).filter(name=>!(name in mapReport.activities))

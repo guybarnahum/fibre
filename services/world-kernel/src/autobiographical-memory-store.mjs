@@ -187,6 +187,26 @@ export class AutobiographicalMemoryStore {
   // inMind: "background" holds only memories that come readily to mind;
   // "deliberate" also those that are hard to recall. Omitted: every memory.
   listCurrentMemories(threadId, { limit = null, newestFirst = false, inMind = null } = {}) {
+    // The few newest in mind (K5, Dec 4): walked newest first and stopped at
+    // the limit, never every memory read and sorted; the same memories in the
+    // same order as reading them all.
+    if(newestFirst===true&&limit!==null&&worldSchemaReady(this.#database)){
+      this.#requireThread(threadId);
+      if(!Number.isSafeInteger(limit)||limit<1||limit>1000)throw new TypeError("current memory limit must be between 1 and 1000");
+      if(inMind!==null&&!["background","deliberate"].includes(inMind))throw new TypeError("inMind is invalid");
+      const held=inMind===null?null:inMind==="background"?["accessible"]:["accessible","difficult"];
+      return this.#database.prepare(`
+        SELECT records.record_json
+        FROM autobiographical_memory_records records
+        JOIN autobiographical_memory_current_heads current
+          ON current.memory_id=records.memory_id AND current.revision=records.revision
+        ${held===null?"":`LEFT JOIN thread_memory_availability availability
+          ON availability.thread_id=records.thread_id AND availability.memory_id=records.memory_id`}
+        WHERE records.thread_id=? AND records.status<>'retracted'
+          ${held===null?"":`AND COALESCE(availability.level,'accessible') IN (${held.map(()=>"?").join(",")})`}
+        ORDER BY records.as_of DESC,records.memory_id DESC LIMIT ?
+      `).all(threadId,...(held??[]),limit).map(row=>rehydrateAutobiographicalMemory(JSON.parse(row.record_json)));
+    }
     if(inMind!==null){
       if(!["background","deliberate"].includes(inMind))throw new TypeError("inMind is invalid");
       const held=new Set(inMind==="background"?["accessible"]:["accessible","difficult"]);

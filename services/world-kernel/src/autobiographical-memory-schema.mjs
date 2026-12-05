@@ -25,6 +25,10 @@ export function createAutobiographicalMemoryTables(database) {
 
     CREATE INDEX IF NOT EXISTS idx_autobiographical_memory_thread
       ON autobiographical_memory_records(thread_id,memory_id,revision);
+    -- A Thread's newest memories, read without sorting all of them (K5,
+    -- Dec 4: the few in mind for a moment were found by reading every one).
+    CREATE INDEX IF NOT EXISTS idx_autobiographical_memory_records_recent
+      ON autobiographical_memory_records(thread_id,as_of,memory_id);
 
     CREATE TABLE IF NOT EXISTS autobiographical_memory_lineage_heads (
       memory_id TEXT NOT NULL,
