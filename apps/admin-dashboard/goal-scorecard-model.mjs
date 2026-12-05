@@ -11,12 +11,12 @@ export const PILLAR_META = Object.freeze([
 
 export const BASELINE_GOAL_SCORECARD = Object.freeze({
   contract: "fibre-goal-scorecard-v0.1",
-  asOf: "2026-12-03",
+  asOf: "2026-12-05",
   source: "baseline",
   environment: "staging",
-  gitSha: "bc4e313",
+  gitSha: "4bb65cc",
   rehearsal: false,
-  note: "Canonical Dec 3, 2026 staging baseline (bc4e313) from docs/validation/goal-tree-scorecard.md. Load any npm run goal:score JSON to view live updates or (R) rehearsal runs.",
+  note: "Canonical Dec 5, 2026 staging baseline (4bb65cc) from docs/validation/goal-tree-scorecard.md. G3.2 real-place alignment confirmed live on staging (+0.15, (R) removed).",
   leaves: Object.freeze([
     Object.freeze({
       id: "G1.1", parent: "G1", name: "Verifiable human-valued work",
@@ -78,12 +78,12 @@ export const BASELINE_GOAL_SCORECARD = Object.freeze({
     }),
     Object.freeze({
       id: "G3.2", parent: "G3", name: "Sustained craft, competence & domain judgment",
-      score: -0.40, evidenceKind: "behavioral", rehearsal: false, activePush: true,
+      score: 0.15, evidenceKind: "behavioral", rehearsal: false, activePush: true,
       observed: "Threads settle into lasting pursuits, practice on real domain material/tools, deepen skill over weeks, and align livelihood with lived practice.",
       formula: "3 [behavioral] sub-checks (+/-0.35, +/-0.35, +/-0.30): reflection churn 5-25%; >= 3 deepening cycles/14d; livelihood points to real place visited in 7d.",
-      validationCheck: "Mon rehearsal PASSED (8/8 real places, 8/8 visited); deployed bc4e313 Dec 3. Fri Dec 4 staging snapshot confirms live.",
+      validationCheck: "CONFIRMED LIVE ON STAGING Dec 5 (4bb65cc, (R) removed): 8/8 real venues (7 Abrehot, 1 Unity Park), 8/8 visited in 48h, 8/8 reconsidered (r2).",
       falsificationTrigger: "Any Thread re-forms onto an unbound context OR >= 6/8 never visit declared venue.",
-      gap: "Sol reflection churn 40% (-0.25); learning-place fix live at bc4e313 (Fri staging check pending); early Knowing deepening (+0.10).",
+      gap: "Real-place alignment proven live (+0.30) + early Knowing deepening (+0.10); Sol reflection churn 40% (-0.25) & missing craft tools cap the rest.",
       deepLink: "/society?tab=divergence",
     }),
     Object.freeze({
