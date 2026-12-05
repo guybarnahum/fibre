@@ -144,6 +144,7 @@
     "world:social-friction": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/world/world-social-friction.mjs",
     "world:readout": "node --disable-warning=ExperimentalWarning tools/world/world-readout.mjs",
     "world:cockpit-export": "node --disable-warning=ExperimentalWarning tools/world/cockpit-export.mjs",
+    "world:chain-audit": "node --disable-warning=ExperimentalWarning tools/world/world-chain-audit.mjs",
     "world:fast-forward": "node tools/deployment/run-with-progress.mjs world:fast-forward node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/world/world-fast-forward.mjs",
     "world-observatory": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/ops/world-observatory.mjs",
     "world-social:candidates": "node tools/deployment/run-with-progress.mjs world-social:candidates node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/validation/world-social-candidates.mjs",
