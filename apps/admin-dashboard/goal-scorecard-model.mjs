@@ -98,12 +98,12 @@ export const BASELINE_GOAL_SCORECARD = Object.freeze({
     }),
     Object.freeze({
       id: "G4.1", parent: "G4", name: "Asymmetric trust, standing & healthy friction",
-      score: -0.20, evidenceKind: "behavioral", rehearsal: false, activePush: true, falsified: true,
+      score: -0.45, evidenceKind: "behavioral", rehearsal: false, activePush: true, falsified: true,
       observed: "Threads form favorites and cool pairs, hold ground politely when contradicted, push back when slighted, and disengage when tired/weary.",
       formula: "3 [behavioral] sub-checks (+/-0.35, +/-0.35, +/-0.30): live-talk friction 5-20%; >= 2x pair warmth/approach asymmetry across >= 75% cohort; early-exit shift >= +0.20 when social battery (tired of talk) is drained.",
-      validationCheck: "Thu Dec 3 Pair 1 (--hours 34) FALSIFIED: Terra 1/174 (0.6%), Sol 2/87 (2.3%); favourites 57% (4/7) in both arms; Pair 2 skipped. Sol remains live-turn model.",
-      falsificationTrigger: "Terra falsifier FIRED (0.6% < 2%). Friction requires diverging knowledge/pursuits (world.reference, varied venues, L2), not a model swap.",
-      gap: "Terra 0.6% & Sol 2.3% friction (-0.30; shared monoculture, not model-bound); favourites 4/7 (57%) in both arms (+0.10 (R)); tired-ending shifting to social battery tired-of-talk (0.00).",
+      validationCheck: "Thu Dec 3 Pair 1 (--hours 34) FALSIFIED (R): Terra 1/174 (0.6%), Sol 2/87 (2.3%); favourites 57% (4/7); tired-ending flat/negative counting only tiredness of talk (~90% of turns; Sol 60%->51%->52%, Terra 60%->39%->41%, worn-out rarely reached). Sol stays.",
+      falsificationTrigger: "Terra & tired-ending falsifiers FIRED. Friction needs content disagreement (status alone adds < 1 pt); tired-ending requires a Tier 0 Body dry run before any change.",
+      gap: "Terra 0.6% & Sol 2.3% friction (-0.30); favourites 4/7 (57%) (+0.10 (R)); tired-ending not yet working (R) (-0.25: Sol 60%->51%->52%, Terra 60%->39%->41%, worn-out rarely reached; Tier 0 Body dry run needed).",
       deepLink: "/society?tab=social",
     }),
     Object.freeze({
