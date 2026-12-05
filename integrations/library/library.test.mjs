@@ -8,6 +8,9 @@ import { openLivedExperienceStore } from "../../services/world-kernel/src/lived-
 import { libraryCatalogue, MAX_PASSAGE_CHARS, openLibraryStore } from "./library-store.mjs";
 import { fillWikipediaFromSeeds } from "./wikipedia.mjs";
 import { fillGlobalVoices, stripHtmlToPlainText, verifyGlobalVoicesPostLicense } from "./global-voices.mjs";
+import { fillStackExchange } from "./stack-exchange.mjs";
+import { fillWikisourcePlays } from "./wikisource-plays.mjs";
+import { fillArxivAbstracts } from "./arxiv.mjs";
 
 function tempDir() {
   return mkdtempSync(join(tmpdir(), "fibre-library-test-"));
@@ -334,6 +337,145 @@ test("Global Voices adapter strips images/HTML and rejects partner posts lacking
 
     const rejectedLogs = store.db.prepare("SELECT note FROM fetch_log WHERE note LIKE 'rejected:%'").all();
     assert.equal(rejectedLogs.length, 2, "every rejected post must be audited in fetch_log");
+  } finally {
+    store.close();
+  }
+});
+
+test("Stack Exchange adapter builds multi-perspective CC BY-SA discussions and rejects unattested licences", async () => {
+  const questions = {
+    items: [
+      {
+        question_id: 701,
+        title: "Why does Deckard hesitate at the end of Blade Runner?",
+        body: "<p>Throughout the film Deckard hunts replicants, yet in the final scene on the rooftop his posture changes completely. What drives that shift?</p>",
+        link: "https://scifi.stackexchange.com/questions/701/deckard-blade-runner",
+        creation_date: 1700000000,
+        answer_count: 2,
+        content_license: "CC BY-SA 4.0",
+        tags: ["blade-runner", "interpretation"],
+        owner: { display_name: "Amina" },
+      },
+      {
+        question_id: 702,
+        title: "Question without open licence",
+        body: "<p>This synthetic entry lacks a Creative Commons licence and must fail admission cleanly.</p>",
+        link: "https://scifi.stackexchange.com/questions/702/no-license",
+        creation_date: 1700000000,
+        answer_count: 2,
+        content_license: "Proprietary",
+        tags: ["test"],
+        owner: { display_name: "Unknown" },
+      },
+    ],
+  };
+  const answers = {
+    items: [
+      {
+        question_id: 701,
+        score: 42,
+        creation_date: 1700010000,
+        content_license: "CC BY-SA 4.0",
+        owner: { display_name: "Tomas" },
+        body: "<p>Roy Batty spares him precisely when vengeance would be easiest, forcing Deckard to confront his own fragile assumptions about personhood.</p>",
+      },
+      {
+        question_id: 701,
+        score: 28,
+        creation_date: 1700020000,
+        content_license: "CC BY-SA 4.0",
+        owner: { display_name: "Leila" },
+        body: "<p>A contrasting view: Deckard is exhausted and shaken by doubt about his own memories, so his hesitation is self-preservation as much as empathy.</p>",
+      },
+    ],
+  };
+
+  const fakeFetch = async (url) => {
+    const body = url.includes("/answers") ? answers : questions;
+    return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+
+  const store = openLibraryStore(":memory:");
+  try {
+    const res = await fillStackExchange({
+      store,
+      sites: [{ site: "scifi", label: "Science Fiction & Fantasy", theme: "science fiction", count: 3 }],
+      maxDiscussions: 5,
+      gapMs: 0,
+      fetchImpl: fakeFetch,
+      now: () => "2026-12-05T15:00:00Z",
+    });
+    assert.equal(res.admitted.length, 1);
+    assert.equal(res.rejected.length, 1);
+    const work = store.getWork("stackexchange:scifi-701");
+    assert.equal(work.kind, "discussion");
+    assert.equal(work.license, "CC BY-SA 4.0");
+    assert.equal(work.publishedAt, new Date(1700020000 * 1000).toISOString(), "publishedAt must reflect latest included answer to prevent clock leaks");
+    assert.ok(work.subjects.includes("science fiction") && work.subjects.includes("blade runner"));
+    const passage = store.readEditionPassage({ workRef: "stackexchange:scifi-701" });
+    assert.match(passage.text, /Perspective 1 \(by Tomas\)/);
+    assert.match(passage.text, /Perspective 2 \(by Leila\)/);
+  } finally {
+    store.close();
+  }
+});
+
+test("Wikisource plays and arXiv adapters admit Public Domain drama and CC0 scientific abstracts", async () => {
+  const playText = `SCENE: The kitchen in the now abandoned farmhouse of John Wright.\n\n${"MRS. HALE: I'd hate to have men coming into my kitchen, snooping around and criticising. ".repeat(12)}`;
+  const wikiFetch = async () => new Response(JSON.stringify({
+    query: {
+      pages: [{
+        pageid: 901,
+        title: "Trifles",
+        fullurl: "https://en.wikisource.org/wiki/Trifles",
+        extract: playText,
+      }],
+    },
+  }), { status: 200, headers: { "Content-Type": "application/json" } });
+
+  const arxivXml = `<?xml version="1.0" encoding="UTF-8"?>
+  <feed xmlns="http://www.w3.org/2005/Atom">
+    <entry>
+      <id>http://arxiv.org/abs/2612.01234v1</id>
+      <published>2026-12-03T18:00:00Z</published>
+      <title>Adaptive Microgrid Coordination Under Variable Solar Supply</title>
+      <summary>We study decentralized energy sharing across neighborhood microgrids where local households balance storage reserves against sudden weather shifts without central command.</summary>
+      <author><name>Dawit Mengistu</name></author>
+      <author><name>Sara Alemayehu</name></author>
+      <category term="cs.AI" />
+      <category term="econ.GN" />
+    </entry>
+  </feed>`;
+  const arxivFetch = async () => new Response(arxivXml, { status: 200, headers: { "Content-Type": "application/atom+xml" } });
+
+  const store = openLibraryStore(":memory:");
+  try {
+    const plays = await fillWikisourcePlays({
+      store,
+      plays: [{ page: "Trifles", title: "Trifles", byline: "Susan Glaspell", publishedAt: "1916-01-01T00:00:00Z", topics: ["drama", "ethics"] }],
+      maxPlays: 5,
+      gapMs: 0,
+      fetchImpl: wikiFetch,
+      now: () => "2026-12-05T15:00:00Z",
+    });
+    assert.equal(plays.admitted.length, 1);
+    const play = store.getWork("wikisource:901");
+    assert.equal(play.kind, "play");
+    assert.equal(play.license, "Public Domain");
+    assert.equal(play.publishedAt, "1916-01-01T00:00:00Z");
+
+    const abstracts = await fillArxivAbstracts({
+      store,
+      maxAbstracts: 5,
+      fetchImpl: arxivFetch,
+      now: () => "2026-12-05T15:00:00Z",
+    });
+    assert.equal(abstracts.admitted.length, 1);
+    const abs = store.getWork("arxiv:2612.01234");
+    assert.equal(abs.kind, "abstract");
+    assert.equal(abs.license, "CC0 1.0");
+    assert.deepEqual(abs.authors, [{ name: "Dawit Mengistu, Sara Alemayehu" }]);
+    assert.ok(abs.subjects.includes("artificial intelligence") && abs.subjects.includes("economics"));
   } finally {
     store.close();
   }
