@@ -48,7 +48,7 @@ The World records the `editionId` of every holding and reading. It also records 
 
 | Call | Returns |
 |---|---|
-| `GET /works?language&kind&topic&before&page` | One stable page of admitted works, each with its source attestation (`ref`, `source`, `form`, `kind`, `title`, `byline`, `publishedAt`, `fetchedAt`, `license`, `attribution`, `topics[]`, `leads[]`, `url`) and, when held, its `editionId` |
+| `GET /works?language&kind&topic&before&page` | One stable page of admitted works, each with its source attestation (`ref`, `source`, `form`, `kind`, `title`, `byline`, `language`, `publishedAt`, `fetchedAt`, `license`, `attribution`, `topics[]`, `leads[]`, `url`) and, when held, its `editionId` |
 | `POST /editions/keep {workRef}` | The `editionId`, fetching the text once if it is not yet held (idempotent) |
 | `GET /editions/{editionId}` | The edition's work, source, licence, attribution, size, digest, and where the body begins and ends (after a source's header and before its licence) |
 | `GET /editions/{editionId}/passage?from&maxChars` | `{text, startByte, nextByte, digest}`, bounded at `≤ 1,500` chars, ending at a paragraph, then a sentence, then a word. `nextByte` is null at the end |
@@ -57,8 +57,12 @@ Admission rule: a work is admitted only when its source attests it is in the pub
 
 ### 3. Storage and deployment
 
-- **Edition bytes:** an R2 bucket (`fibre-library`), keyed by digest.
-- **Catalogue, editions and the fetch log:** a D1 database (`fibre-library-catalog`).
+- **Edition bytes:** plain UTF-8 text (`BLOB` in the local/D1 store during minimal `L-1`/`L-3`, with R2 bucket `fibre-library` keyed by digest for large corpora).
+- **Catalogue, editions and the fetch log:** a D1 database (`fibre-library-catalog`), mirrored identically on disk at `.fibre/library/library.sqlite` for offline rehearsal and pre-filling:
+  - `works(ref TEXT PRIMARY KEY, source TEXT NOT NULL, source_id TEXT NOT NULL, form TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, byline TEXT, language TEXT NOT NULL, published_at TEXT, fetched_at TEXT NOT NULL, license TEXT NOT NULL, attribution TEXT NOT NULL, url TEXT NOT NULL, topics_json TEXT NOT NULL, leads_json TEXT NOT NULL, edition_id TEXT) STRICT`, with index `(kind, published_at)`.
+  - `editions(edition_id TEXT PRIMARY KEY, work_ref TEXT NOT NULL REFERENCES works(ref), digest TEXT NOT NULL, size INTEGER NOT NULL, body_start INTEGER NOT NULL, body_end INTEGER NOT NULL, bytes BLOB NOT NULL) STRICT`, with a **`no-update` trigger** enforcing edition immutability.
+  - `fetch_log(at TEXT NOT NULL, source TEXT NOT NULL, url TEXT NOT NULL, status INTEGER NOT NULL, bytes INTEGER NOT NULL, note TEXT) STRICT`.
+  - `leads_json` stores `[{ "title": "...", "ref": "<work_ref> | null" }]`, where `null` means the target is not held in the store.
 - **One Library per environment,** like every other service: `fibre-library-staging`. Content addressing makes sharing one corpus between environments safe later; that is not done now.
 - **Pages to read:**
   - the World reaches the Library through a `LIBRARY` service binding;
@@ -93,19 +97,19 @@ The same work and edition model carries two orthogonal dimensions:
 
 Classic books alone cannot supply modern-world breadth, timely viewpoints, or varied craft domains. Modern open-licence text works live **inside this same Library store**, never in a parallel media cache:
 
-- **Single owner boundary:** The Library owns works, content-addressed editions (`editionId = "ed_" + sha256(bytes)`), and bounded passages (`≤ 1,500` chars with byte range and digest), completely blind to Threads. The World owns **holdings by place** (what appears at a café, library, park, or market is a World holding, never an adapter rule) and all reading, knowledge ([ADR-0041](ADR-0041-knowing.md)), and disclosure ([ADR-0040](ADR-0040-disclosure.md)) records.
-- **One store for staging and rehearsal:** The rehearsal cache is simply the Library's own catalogue and editions read offline, exactly as `keptCatalogue` reads kept books today. The same store format serves staging; rehearsals read from disk and never fetch.
-- **Canonical work entry fields:** `{ ref, source, form, kind, title, byline, publishedAt, fetchedAt, license, attribution, topics[], editionId, leads[], url }`. Passages are always read by `editionId` and byte position (`GET /editions/{editionId}/passage?from&maxChars`), never stored as an ad-hoc summary on the work record.
+- **Single owner boundary:** The Library owns works, content-addressed editions (`editionId = "ed_" + sha256(bytes)`), and bounded passages (`≤ 1,500` chars with byte range and digest), completely blind to Threads. The World owns **holdings by place** (what appears at a café, library, park, or market is a World holding, never an adapter rule), the **time gate** (display filling passes `before: now` and `kind` to the catalogue; the Library only filters), and all reading, knowledge ([ADR-0041](ADR-0041-knowing.md)), and disclosure ([ADR-0040](ADR-0040-disclosure.md)) records. A shelved modern work is kept through the existing World copy, so snapshots carry it.
+- **One store for staging and rehearsal:** The rehearsal cache is `.fibre/library/library.sqlite`, written in the exact D1 layout of §3 and read offline via `libraryCatalogue(path)` (mirroring `keptCatalogue`). Minimal `L-1` loads D1 from the same file to serve staging; rehearsals read from disk and never fetch.
+- **Canonical work entry fields:** `{ ref, source, form, kind, title, byline, language, publishedAt, fetchedAt, license, attribution, topics[], editionId, leads[], url }`. Passages are always read by `editionId` and byte position (`GET /editions/{editionId}/passage?from&maxChars`, plain UTF-8 bytes, `≤ 1,500` chars), never stored as an ad-hoc summary on the work record.
 - **Admitted open-licence sources (official APIs and feeds only, honouring each source's terms and attribution):**
   - **Wikipedia** (`CC BY-SA 4.0`, official Wikimedia API) — `kind: "article"`.
-  - **Wikinews** (`CC BY 2.5`) and **Global Voices** (`CC BY 3.0`, official feeds/APIs) — `kind: "news"`.
+  - **Global Voices** (`CC BY 3.0`, official feed/API; **verify each post's licence** because some partner content is republished under other terms; text only, no images) — `kind: "news"`. *(Wikinews is excluded because the Wikimedia Foundation is shutting it down.)*
   - **arXiv metadata and abstracts** (`CC0 1.0`, official arXiv API) — `kind: "abstract"`.
   - Open-licence **transcripts** (`kind: "transcript"`) only when an official source explicitly attests public domain, CC0, CC BY, or CC BY-SA.
   - Copyrighted general news RSS feeds and non-open transcripts are **rejected** under the admission rule.
 - **Thread-blind filling from fixed seeds:** The Library fills from **fixed, Thread-blind seeds** (fixed seed articles plus bounded link closure to depth `1–2`, and a fixed open-licence feed list) before forking or on scheduled ingest. No adapter may ever query an external source by a Thread's interests, memories, or requests.
 - **`topics[]` for indexing only:** Prefer the source's own attested categories over model-generated tags. In keeping with [ADR-0012](ADR-0012-semantic-meaning-over-derived-categories.md), `topics[]` indexes works for shelf/catalogue lookup and never replaces the meaning-bearing text of the edition.
-- **Zero clock leaks (`publishedAt ≤ World now`):** A dated work is visible to the World only when `publishedAt ≤ World now` (supplied via `before` on `/works` and enforced identically offline in rehearsals and replays).
-- **Local `leads[]` resolution:** Outbound `leads[]` resolve inside the held Library store. An unheld lead is simply an ordinary World fact ("not held here"), identical on staging and in rehearsal.
+- **Zero clock leaks (`publishedAt ≤ World now`):** Display filling passes `before: now` (World time) to the catalogue; the Library filters strictly to `published_at IS NULL OR published_at <= before`, enforced identically online and offline.
+- **Local `leads[]` resolution:** `leads_json` records `[{ title, ref | null }]` resolved inside the held Library store, where `null` means not held. An unheld lead is simply an ordinary World fact, identical on staging and in rehearsal.
 
 #### Non-text forms (deferred)
 
@@ -128,11 +132,13 @@ Existing holdings are matched to editions by `workRef` (source and source ID).
 
 ## Slices
 
+*Sequencing note (Dec 5, 2026): `L-1` and `L-2` have not yet been built; today the World keeps book texts in `library_book_texts` and fast-forward's `keptCatalogue` reads them from the snapshot. `L-3` therefore builds **offline first** into `.fibre/library/library.sqlite` (exact D1 layout) and feeds `world:fast-forward` via `libraryCatalogue(path)`. Until minimal `L-1` lands on staging (Library worker + D1 loaded from the same file), all modern-work gains are strictly **rehearsal-only `(R)`**.*
+
 | Slice | What |
 |---|---|
-| L-1 | The service: Gutenberg adapter, R2 and D1, `keep` and `passage`; the World reads through the binding, falling back to its own copies; copies moved |
-| L-2 | The World records `editionId` and the passage read with each reading; filling a shelf asks the Library to keep its books |
-| L-3 | Modern open-licence text works (first slice): Wikipedia (`article`, fixed seeds + depth `1–2` link closure) plus one open `news` source (Wikinews or Global Voices, fixed feed list), writing into the Library store with offline read-only rehearsal parity (`publishedAt ≤ World now`, local `leads[]` resolution) |
+| L-3 *(builds first, offline `(R)`)* | Offline Library SQLite store (`.fibre/library/library.sqlite` in exact D1 layout), `libraryCatalogue(path)`, Wikipedia (`article`, fixed seeds + depth `1–2` link closure) + Global Voices (`news`, per-post `CC BY` check, text only, no images), plus the small World Kernel display-filling hook passing `before: now` and `kind` (shelved modern works kept via existing World copy) |
+| L-1 *(minimal, required before any staging claim)* | Library worker + D1 loaded from the same `.fibre/library/library.sqlite` file (plus Gutenberg adapter & R2 when needed), `keep` and `passage`; World reads through the `LIBRARY` binding, falling back to its own copies; copies moved |
+| L-2 | The World records `editionId` and the passage read with each reading; filling a shelf asks the Library to keep its works |
 | L-4 | Modern open-licence text works (second slice): arXiv metadata & abstracts (`CC0`, `kind: "abstract"`), plus additional open book/text sources (Standard Ebooks, Wikisource, attested open transcripts) as needed |
 | L-5 | Non-text forms: images, perceived through kept descriptions (own decision) |
 
