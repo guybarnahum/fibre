@@ -32,10 +32,11 @@ async function main(argv) {
     const rehearsal = async (path) => {
       const dir = resolve(path);
       const report = JSON.parse(await readFile(join(dir, "report.json"), "utf8"));
-      const captures = (await readFile(join(dir, "events.jsonl"), "utf8")).split("\n")
-        .filter((line) => line.startsWith('{"event":"model-capture"')).map((line) => JSON.parse(line));
+      const eventLines = (await readFile(join(dir, "events.jsonl"), "utf8")).split("\n");
+      const captures = eventLines.filter((line) => line.startsWith('{"event":"model-capture"')).map((line) => JSON.parse(line));
+      const modelCalls = eventLines.filter((line) => line.startsWith('{"event":"model-call"')).map((line) => JSON.parse(line));
       const from = new Date(Math.max(Date.parse(report.from), Date.parse(report.to) - o.hours * 3_600_000)).toISOString();
-      return { report, from, run: readWorldRun({ path: join(dir, "world.sqlite"), from, to: report.to, captures }) };
+      return { report, from, run: readWorldRun({ path: join(dir, "world.sqlite"), from, to: report.to, captures, modelCalls }) };
     };
     const treatment = await rehearsal(o.run);
     console.log(`Rehearsal ${treatment.report.label} · ${treatment.from.slice(0, 16)}Z → ${treatment.report.to.slice(0, 16)}Z`);

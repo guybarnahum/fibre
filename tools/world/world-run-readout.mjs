@@ -145,7 +145,7 @@ export function livelihoodOffers(captures) {
   return offers;
 }
 
-export function readWorldRun({ path, from, to, captures = [] }) {
+export function readWorldRun({ path, from, to, captures = [], modelCalls = [] }) {
   const db = new DatabaseSync(path, { readOnly: true });
   const storage = { ...localWorldStateStorage(path, { driverId: "sqlite-world-readout" }), schemaReady: true };
   const lived = openLivedNowInspectionStore(storage), experience = openLivedExperienceInspectionStore(storage);
@@ -169,7 +169,8 @@ export function readWorldRun({ path, from, to, captures = [] }) {
       .map((row) => [row.outcome, row.n]));
     const names = new Map(db.prepare("SELECT thread_id, json_extract(state_json,'$.identity.name') AS name FROM threads").all()
       .map((row) => [row.thread_id, row.name ?? row.thread_id]));
-    return { from, to, socialChances, living: living.map(({ thread_id: threadId, state_json: state }) => {
+    const chainAudit = captures.length > 0 ? auditCapturedRun(captures, { modelCalls }) : null;
+    return { from, to, socialChances, chainAudit, living: living.map(({ thread_id: threadId, state_json: state }) => {
       const thread = JSON.parse(state);
       const urges = URGES.map((family) => `${family} ${(thread.genome?.urgeProjection ?? [])
         .find((item) => item.family === family)?.orientation ?? "—"}`).join(" · ");
@@ -268,6 +269,260 @@ export function ambienceComparison(treatment, control, { rehearsal = true } = {}
   ] };
 }
 
+const OPAQUE_ID_RX = /[a-z]{2,12}_[0-9a-f]{20,64}/gu;
+const LIVE_TURN_RX = /^\s*(\S+)\s+(\S+)\s+(SAY|INTRODUCE|PROPOSE|AGREE|ACT|PAUSE|SILENT)\b/u;
+const WARM_LINE_RX = /good spirits|high spirits|going well|at ease|value you|warm|lit you up|satisfaction|lifted|good to see|joy|lighter today/iu;
+const PRESSURE_LINE_RX = /tire|worn out|had enough|hungry|wary|hurt|stung|grated|soured|short on patience|under your skin|little here|not give you|alone would restore|without having to talk/iu;
+const DISENGAGE_LINE_RX = /tire|worn out|had enough|wary|hurt|stung|short on patience|under your skin|alone would restore|without having to talk/iu;
+const POSITIVE_NOVELTY_LINE_RX = /lit you up|has lifted you|deeply satisfying/iu;
+const TIRED_TALK_RX = /begun to tire you|tiring you|worn out by talk/iu;
+
+const round1 = (n) => Math.round(n * 10) / 10;
+const round2 = (n) => Math.round(n * 100) / 100;
+const pct100 = (part, total) => (total > 0 ? round1((100 * part) / total) : 0);
+
+function normalizeDriveKey(drive) {
+  const ref = String(drive.targetRef ?? "");
+  if (ref.startsWith("person:")) return `${drive.family}:person:*`;
+  if (ref.startsWith("place:") || ref.startsWith("wpl_") || ref.startsWith("per:")) return `${drive.family}:place:*`;
+  if (ref.startsWith("work:")) return `${drive.family}:work:*`;
+  return `${drive.family}:${ref}`;
+}
+
+function parseLiveTurn(output) {
+  const raw = typeof output === "string" ? output : (typeof output?.text === "string" ? output.text : "");
+  const m = LIVE_TURN_RX.exec(raw);
+  return m ? { novelty: m[1], regard: m[2], action: m[3] } : { novelty: "other", regard: "other", action: "OTHER" };
+}
+
+// Runtime-chain weak-link audit over captured rehearsal events (Body levels,
+// felt lines, prompt payload signal-to-noise, decision collapse, and Felt ->
+// Action disengage lift). Reads Body levels and felt lines only, never genes.
+export function auditCapturedRun(captures = [], { modelCalls = [] } = {}) {
+  const tokenByJob = new Map(), payloadByJob = new Map(), drives = new Map();
+  const liveTurns = [], socialInitiation = new Map();
+  const glanceFocus = { person: 0, book: 0, nullFocus: 0, other: 0 };
+  const liveBodyCounts = new Map();
+  let liveBodyLineSum = 0, liveBodyMin = Infinity, liveBodyMax = 0, liveWarmHits = 0, livePressureHits = 0, warmOnNothingNew = 0;
+
+  for (const call of modelCalls) {
+    const job = String(call.prompt ?? call.kind ?? "unknown").split("@")[0];
+    const rec = tokenByJob.get(job) ?? { calls: 0, inputTokens: 0, cachedTokens: 0 };
+    rec.calls += 1;
+    rec.inputTokens += Number(call.inputTokens ?? 0);
+    rec.cachedTokens += Number(call.cachedInputTokens ?? 0);
+    tokenByJob.set(job, rec);
+  }
+
+  for (const event of captures) {
+    const job = String(event.prompt ?? event.kind ?? "unknown").split("@")[0];
+    const cap = typeof event.capture === "string" ? JSON.parse(event.capture) : (event.capture ?? {});
+    const input = cap.input ?? {};
+    const text = JSON.stringify(input);
+    const opaqueMatches = text.match(OPAQUE_ID_RX) ?? [];
+    const opaqueChars = opaqueMatches.reduce((a, b) => a + b.length, 0);
+    const bodyCand = input.liveInteraction?.body ?? input.body ?? input.concern?.externalContext?.body
+      ?? input.concern?.externalContext?.interoception ?? input.interoception ?? null;
+    const bodyChars = bodyCand ? JSON.stringify(bodyCand).length : 0;
+    let topKey = null, topLen = 0;
+    if (input && typeof input === "object" && !Array.isArray(input)) {
+      for (const [k, v] of Object.entries(input)) {
+        const len = JSON.stringify(v ?? "").length;
+        if (len > topLen) { topLen = len; topKey = k; }
+      }
+    }
+    const pRec = payloadByJob.get(job) ?? { captures: 0, inputChars: 0, opaqueChars: 0, bodyChars: 0, topKeys: new Map(), topShareSum: 0 };
+    pRec.captures += 1;
+    pRec.inputChars += text.length;
+    pRec.opaqueChars += opaqueChars;
+    pRec.bodyChars += bodyChars;
+    if (topKey) pRec.topKeys.set(topKey, (pRec.topKeys.get(topKey) ?? 0) + 1);
+    pRec.topShareSum += pct100(topLen, text.length);
+    payloadByJob.set(job, pRec);
+
+    const frameDrives = input.interoception?.drives ?? input.concern?.externalContext?.interoception?.drives ?? [];
+    if (Array.isArray(frameDrives)) {
+      for (const drive of frameDrives) {
+        const key = normalizeDriveKey(drive);
+        const st = drives.get(key) ?? { count: 0, sum: 0, max: 0, ge60: 0, ge95: 0, attained: 0 };
+        const p = Number(drive.pressure ?? 0);
+        st.count += 1; st.sum += p;
+        if (p > st.max) st.max = p;
+        if (p >= 0.6) st.ge60 += 1;
+        if (p >= 0.95) st.ge95 += 1;
+        if (drive.attained) st.attained += 1;
+        drives.set(key, st);
+      }
+    }
+
+    if (job === "encounter.glance") {
+      const list = Array.isArray(input.glance) ? input.glance : (input.glance?.items ?? []);
+      const focus = cap.output?.focus;
+      if (focus === null || focus === undefined) glanceFocus.nullFocus += 1;
+      else if (list[focus]?.kind === "person") glanceFocus.person += 1;
+      else if (list[focus]?.kind === "book") glanceFocus.book += 1;
+      else glanceFocus.other += 1;
+    }
+
+    if (job === "social.live-turn") {
+      const parsed = parseLiveTurn(cap.output);
+      const bodyLines = Array.isArray(input.liveInteraction?.body)
+        ? input.liveInteraction.body.filter((s) => typeof s === "string") : [];
+      liveBodyLineSum += bodyLines.length;
+      if (bodyLines.length < liveBodyMin) liveBodyMin = bodyLines.length;
+      if (bodyLines.length > liveBodyMax) liveBodyMax = bodyLines.length;
+      let hasPositiveNovelty = false;
+      for (const line of bodyLines) {
+        liveBodyCounts.set(line, (liveBodyCounts.get(line) ?? 0) + 1);
+        if (WARM_LINE_RX.test(line)) liveWarmHits += 1;
+        if (PRESSURE_LINE_RX.test(line)) livePressureHits += 1;
+        if (POSITIVE_NOVELTY_LINE_RX.test(line)) hasPositiveNovelty = true;
+      }
+      if (parsed.novelty === "nothing_new" && hasPositiveNovelty) warmOnNothingNew += 1;
+      liveTurns.push({
+        ...parsed, bodyLines,
+        silent: parsed.action === "SILENT",
+        quiet: parsed.action === "SILENT" || parsed.action === "PAUSE",
+        tiredOfTalk: bodyLines.some((l) => TIRED_TALK_RX.test(l)),
+      });
+    }
+
+    if (job.startsWith("interior.social-initiation")) {
+      const dist = socialInitiation.get(job) ?? {};
+      const act = String(cap.output?.result?.act ?? "unknown");
+      dist[act] = (dist[act] ?? 0) + 1;
+      socialInitiation.set(job, dist);
+    }
+  }
+
+  const liveNovelty = {}, liveActions = {}, liveRegard = {};
+  for (const t of liveTurns) {
+    liveNovelty[t.novelty] = (liveNovelty[t.novelty] ?? 0) + 1;
+    liveActions[t.action] = (liveActions[t.action] ?? 0) + 1;
+    liveRegard[t.regard] = (liveRegard[t.regard] ?? 0) + 1;
+  }
+
+  const driveSummary = [...drives.entries()].map(([drive, st]) => ({
+    drive, count: st.count, mean: round2(st.sum / st.count), max: round2(st.max),
+    pctGe60: pct100(st.ge60, st.count), pctGe95: pct100(st.ge95, st.count), pctAttained: pct100(st.attained, st.count),
+  })).sort((a, b) => b.count - a.count);
+
+  const promptJobs = [...new Set([...tokenByJob.keys(), ...payloadByJob.keys()])].map((job) => {
+    const tok = tokenByJob.get(job) ?? { calls: 0, inputTokens: 0, cachedTokens: 0 };
+    const pay = payloadByJob.get(job) ?? { captures: 0, inputChars: 0, opaqueChars: 0, bodyChars: 0, topKeys: new Map(), topShareSum: 0 };
+    const topKey = [...pay.topKeys.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+    return {
+      job, calls: tok.calls || pay.captures,
+      avgInputTokens: tok.calls > 0 ? Math.round(tok.inputTokens / tok.calls) : Math.round((pay.inputChars / Math.max(1, pay.captures)) / 4),
+      cachedPct: pct100(tok.cachedTokens, tok.inputTokens),
+      opaqueIdPct: pct100(pay.opaqueChars, pay.inputChars),
+      bodySharePct: pct100(pay.bodyChars, pay.inputChars),
+      largestBlock: topKey,
+      largestBlockPct: pay.captures > 0 ? round1(pay.topShareSum / pay.captures) : 0,
+    };
+  }).sort((a, b) => (b.calls * b.avgInputTokens) - (a.calls * a.avgInputTokens));
+
+  const coupling = [];
+  if (liveTurns.length >= 20) {
+    const tired = liveTurns.filter((t) => t.tiredOfTalk), fresh = liveTurns.filter((t) => !t.tiredOfTalk);
+    if (tired.length >= 15 && fresh.length >= 5) {
+      const w = pct100(tired.filter((t) => t.silent).length, tired.length);
+      const wo = pct100(fresh.filter((t) => t.silent).length, fresh.length);
+      coupling.push({ line: "[any tiredness of talk -> SILENT]", presentN: tired.length, absentN: fresh.length, quietWithPct: w, quietWithoutPct: wo, liftPp: round1(w - wo) });
+    }
+    for (const [line, count] of [...liveBodyCounts.entries()].sort((a, b) => b[1] - a[1])) {
+      if (count < 15 || !DISENGAGE_LINE_RX.test(line)) continue;
+      let wq = 0, woq = 0, wn = 0, won = 0;
+      for (const t of liveTurns) {
+        if (t.bodyLines.includes(line)) { wn += 1; if (t.quiet) wq += 1; }
+        else { won += 1; if (t.quiet) woq += 1; }
+      }
+      if (won < 5) continue;
+      const w = pct100(wq, wn), wo = pct100(woq, won);
+      coupling.push({ line, presentN: wn, absentN: won, quietWithPct: w, quietWithoutPct: wo, liftPp: round1(w - wo) });
+    }
+  }
+
+  const findings = [];
+  const nothingNewPct = pct100(liveNovelty.nothing_new ?? 0, liveTurns.length);
+  if (nothingNewPct >= 75 && liveTurns.length >= 20) {
+    findings.push({ severity: "RED", classification: "Starved", link: "Stimulus", message: `${nothingNewPct}% of live turns (${liveNovelty.nothing_new}/${liveTurns.length}) brought nothing_new.` });
+  }
+  for (const d of driveSummary) {
+    if (d.count >= 20 && d.max < 0.6 && d.pctAttained < 90) {
+      findings.push({ severity: "RED", classification: "Inert", link: "Body range", message: `${d.drive} never reached >=0.60 across ${d.count} frames (mean=${d.mean}, max=${d.max}).` });
+    } else if (d.count >= 20 && d.pctGe95 >= 40) {
+      findings.push({ severity: "RED", classification: "Pinned", link: "Body range", message: `${d.drive} pinned >=0.95 for ${d.pctGe95}% of ${d.count} frames (mean=${d.mean}).` });
+    } else if (d.count >= 20 && d.pctAttained >= 95 && d.mean < 0.05) {
+      findings.push({ severity: "YELLOW", classification: "Inert", link: "Body range", message: `${d.drive} permanently attained (${d.pctAttained}% of ${d.count} frames, mean=${d.mean}).` });
+    }
+  }
+  const avgBodyLines = liveTurns.length > 0 ? round1(liveBodyLineSum / liveTurns.length) : 0;
+  if (avgBodyLines > 5 && liveTurns.length >= 20) {
+    const ratio = livePressureHits > 0 ? round2(liveWarmHits / livePressureHits) : Infinity;
+    findings.push({ severity: "RED", classification: "Flooded", link: "Interoception", message: `social.live-turn avg ${avgBodyLines} Body lines/turn (max=${liveBodyMax}); warm (${liveWarmHits}) vs pressure (${livePressureHits}) = ${ratio}x.` });
+  }
+  if (warmOnNothingNew > 0 && liveTurns.length >= 20) {
+    const shareWarm = pct100(warmOnNothingNew, liveNovelty.nothing_new ?? 1);
+    if (shareWarm >= 25) {
+      findings.push({ severity: "RED", classification: "Contradiction", link: "Interoception", message: `Positive lift/mastery lines fired on ${warmOnNothingNew}/${liveNovelty.nothing_new} (${shareWarm}%) of nothing_new turns.` });
+    }
+  }
+  for (const j of promptJobs) {
+    if (j.opaqueIdPct >= 10 && j.calls >= 10) {
+      findings.push({ severity: "RED", classification: "Bloated", link: "Prompt S/N", message: `${j.job} spends ${j.opaqueIdPct}% of input chars on opaque hex IDs (${j.calls} calls).` });
+    }
+    if (j.job === "social.live-turn" && j.largestBlockPct >= 55 && j.calls >= 10) {
+      findings.push({ severity: "YELLOW", classification: "Bloated", link: "Prompt S/N", message: `social.live-turn spends ${j.largestBlockPct}% of input on ${j.largestBlock} while body is ${j.bodySharePct}%.` });
+    }
+  }
+  if (liveTurns.length >= 20 && pct100(liveRegard.held_ground ?? 0, liveTurns.length) < 2) {
+    findings.push({ severity: "RED", classification: "Collapsed", link: "Decisions", message: `social.live-turn held_ground ${liveRegard.held_ground ?? 0}/${liveTurns.length} (${pct100(liveRegard.held_ground ?? 0, liveTurns.length)}%); PROPOSE=${liveActions.PROPOSE ?? 0}.` });
+  }
+  const glanceTotal = glanceFocus.person + glanceFocus.book + glanceFocus.nullFocus + glanceFocus.other;
+  if (glanceTotal >= 20 && glanceFocus.nullFocus === 0) {
+    findings.push({ severity: "YELLOW", classification: "Collapsed", link: "Decisions", message: `encounter.glance passed by everything (focus=null) 0/${glanceTotal} times (0%).` });
+  }
+  for (const [job, dist] of socialInitiation.entries()) {
+    const total = Object.values(dist).reduce((a, b) => a + b, 0);
+    if (total < 15) continue;
+    const [topAct, topN] = Object.entries(dist).sort((a, b) => b[1] - a[1])[0];
+    if (pct100(topN, total) >= 85) {
+      findings.push({ severity: "YELLOW", classification: "Collapsed", link: "Decisions", message: `${job} collapsed onto ${topAct} (${topN}/${total} = ${pct100(topN, total)}%).` });
+    }
+  }
+  for (const c of coupling) {
+    if (c.liftPp <= 0) {
+      findings.push({ severity: "RED", classification: "Context-only", link: "Felt->Action", message: `"${c.line}" quiet/silent lift ${c.liftPp} pp (${c.quietWithPct}% felt n=${c.presentN} vs ${c.quietWithoutPct}% absent n=${c.absentN}).` });
+    }
+  }
+
+  return {
+    liveTurns: liveTurns.length, glances: glanceTotal, avgBodyLines,
+    redCount: findings.filter((f) => f.severity === "RED").length,
+    yellowCount: findings.filter((f) => f.severity === "YELLOW").length,
+    findings, promptJobs, coupling, drives: driveSummary,
+  };
+}
+
+export function formatChainAuditLines(audit) {
+  if (!audit) return [];
+  const lines = [
+    `Chain audit: ${audit.redCount} RED, ${audit.yellowCount} YELLOW (${audit.liveTurns} live turns, avg ${audit.avgBodyLines} Body lines/turn, ${audit.glances} glances)`,
+  ];
+  for (const f of audit.findings) {
+    lines.push(`  [${f.severity.padEnd(6)}] [${f.classification.padEnd(13)}] ${f.link.padEnd(13)} ${f.message}`);
+  }
+  const topHex = audit.promptJobs.filter((j) => j.opaqueIdPct >= 10).slice(0, 5);
+  if (topHex.length > 0) {
+    lines.push(`  top hex-ID jobs: ${topHex.map((j) => `${j.job} ${j.opaqueIdPct}%`).join(" · ")}`);
+  }
+  if (audit.coupling.length > 0) {
+    lines.push(`  felt->quiet lift: ${audit.coupling.slice(0, 4).map((c) => `${c.liftPp >= 0 ? "+" : ""}${c.liftPp} pp (${c.line.slice(0, 42)})`).join(" · ")}`);
+  }
+  return lines;
+}
+
 export function printWorldRun(run, { rehearsal = false, print = console.log } = {}) {
   for (const thread of run.living) {
     const life = thread.livelihood;
@@ -279,4 +534,7 @@ export function printWorldRun(run, { rehearsal = false, print = console.log } = 
       + `${life?.offered ? ` · offered: ${life.offered.join("; ") || "nothing"}` : ""}`);
   }
   for (const check of worldRunChecks(run, { rehearsal })) print(check);
+  if (run.chainAudit) {
+    for (const line of formatChainAuditLines(run.chainAudit)) print(line);
+  }
 }

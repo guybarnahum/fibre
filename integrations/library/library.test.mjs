@@ -3,17 +3,20 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { installedWorldStateStorage } from "../../services/world-kernel/test/support/world-state-storage-fixture.mjs";
+import { openLivedExperienceStore } from "../../services/world-kernel/src/lived-experience-store.mjs";
 import { libraryCatalogue, MAX_PASSAGE_CHARS, openLibraryStore } from "./library-store.mjs";
 import { fillWikipediaFromSeeds } from "./wikipedia.mjs";
 import { fillGlobalVoices, stripHtmlToPlainText, verifyGlobalVoicesPostLicense } from "./global-voices.mjs";
 
-function tempDbPath() {
-  const dir = mkdtempSync(join(tmpdir(), "fibre-library-test-"));
-  return { dir, path: join(dir, "library.sqlite") };
+function tempDir() {
+  return mkdtempSync(join(tmpdir(), "fibre-library-test-"));
 }
 
-test("Library store enforces D1 STRICT schema, immutable editions, open licences, and byte-bounded passages", async () => {
-  const { dir, path } = tempDbPath();
+test("Library store enforces D1 STRICT schema, immutable editions, open licences, before time gate, and zero network in libraryCatalogue", async () => {
+  const dir = tempDir();
+  const path = join(dir, "library.sqlite");
+  const originalFetch = globalThis.fetch;
   try {
     const store = openLibraryStore(path);
     const body = `${"Solar microgrids distribute power reliably across districts. ".repeat(35)}\n\nSecond section about local storage batteries and maintenance schedules.`;
@@ -31,7 +34,7 @@ test("Library store enforces D1 STRICT schema, immutable editions, open licences
       license: "CC BY-SA 4.0",
       attribution: 'Wikipedia contributors, "Microgrid" (CC BY-SA 4.0)',
       url: "https://en.wikipedia.org/wiki/Microgrid",
-      topics: ["Electrical engineering", "Distributed generation"],
+      topics: ["Electrical engineering", "Distributed generation", "Control theory", "Grids", "Renewables", "Storage", "Seventh category truncated"],
       leads: [{ title: "Geothermal power", ref: null }, { title: "Unheld topic", ref: null }],
     }, body);
 
@@ -63,7 +66,25 @@ test("Library store enforces D1 STRICT schema, immutable editions, open licences
       "copyrighted work must fail open-licence admission",
     );
 
-    // Future-dated news item tests the World before: now time gate.
+    // Undated work is never excluded by before; future-dated news is excluded until publishedAt <= before.
+    store.recordWorkAndEdition({
+      ref: "wikipedia:102",
+      source: "wikipedia",
+      sourceId: "102",
+      form: "text",
+      kind: "article",
+      title: "Geothermal power",
+      byline: "Wikipedia contributors",
+      language: "en",
+      publishedAt: null,
+      fetchedAt: "2026-12-05T12:00:00Z",
+      license: "CC BY-SA 4.0",
+      attribution: 'Wikipedia contributors, "Geothermal power" (CC BY-SA 4.0)',
+      url: "https://en.wikipedia.org/wiki/Geothermal_power",
+      topics: ["Geothermal energy"],
+      leads: [],
+    }, "Geothermal power draws heat from the Earth's interior.");
+
     store.recordWorkAndEdition({
       ref: "global-voices:202",
       source: "global-voices",
@@ -82,31 +103,95 @@ test("Library store enforces D1 STRICT schema, immutable editions, open licences
       leads: [],
     }, "Commuters in Addis Ababa welcomed the opening of a new feeder bus transfer hub connecting eastern neighborhoods to the light rail line.");
 
+    store.resolveStoredLeads();
     store.close();
 
-    // Offline read-only libraryCatalogue enforces before (zero clock leaks) and kind.
+    // Inject a fetch that throws: libraryCatalogue must perform zero network calls.
+    globalThis.fetch = async () => {
+      throw new Error("libraryCatalogue must never call the network");
+    };
+
     const cat = libraryCatalogue(path);
     try {
-      const dec2 = await cat.listWorks({ before: "2026-12-02T00:00:00Z" });
-      assert.deepEqual(dec2.map((w) => w.ref), ["wikipedia:101"], "works published after World now must stay hidden");
+      const dec2 = await cat.listWorks({ language: "en", before: "2026-12-02T00:00:00Z" });
+      assert.deepEqual(dec2.map((w) => w.ref).sort(), ["wikipedia:101", "wikipedia:102"], "later-dated work must be excluded while undated work stays visible");
 
-      const dec5News = await cat.listWorks({ before: "2026-12-05T00:00:00Z", kind: "news" });
-      assert.deepEqual(dec5News.map((w) => w.ref), ["global-voices:202"], "news becomes visible once publishedAt <= before");
-      assert.equal(dec5News[0].language, "en");
+      const micro = dec2.find((w) => w.ref === "wikipedia:101");
+      assert.equal(micro.textUrl, null, "modern works expose textUrl: null");
+      assert.equal(micro.evidenceRef, "https://en.wikipedia.org/wiki/Microgrid");
+      assert.deepEqual(micro.authors, [{ name: "Wikipedia contributors" }]);
+      assert.deepEqual(micro.languages, ["en"]);
+      assert.equal(micro.subjects.length, 6, "subjects must be bounded to <= 6 source categories");
+      assert.deepEqual(micro.leads, [
+        { title: "Geothermal power", ref: "wikipedia:102" },
+        { title: "Unheld topic", ref: null },
+      ], "held lead resolves to work ref; unheld lead stays null");
 
-      // Paginate passages by byte offset, bounded at <= 1,500 chars, ending cleanly at nextByte = null.
-      const p1 = await cat.readPassage({ editionId: stored.editionId, fromByte: null, maxChars: MAX_PASSAGE_CHARS });
-      assert.ok(p1.text.length > 0 && p1.text.length <= MAX_PASSAGE_CHARS, "first passage must stay within 1,500 chars");
-      assert.ok(Number.isSafeInteger(p1.nextByte) && p1.nextByte > p1.startByte, "long work must advance byte cursor");
-      assert.equal(p1.digest.length, 64, "passage must carry SHA-256 digest");
+      const dec5News = await cat.listWorks({ language: "en", before: "2026-12-05T00:00:00Z", kind: "news" });
+      assert.deepEqual(dec5News.map((w) => w.ref), ["global-voices:202"]);
+      assert.deepEqual(dec5News[0].authors, [{ name: "Hana Tesfaye" }]);
 
-      const p2 = await cat.readPassage({ editionId: stored.editionId, fromByte: p1.nextByte, maxChars: MAX_PASSAGE_CHARS });
-      assert.match(p2.text, /Second section about local storage batteries/);
-      assert.equal(p2.nextByte, null, "final passage must terminate with nextByte = null");
+      // Round-trip unchanged through World's recordVenueHoldings -> keepBookText(fetchText) -> readPassage(kept).
+      const worldDbPath = join(dir, "world.sqlite");
+      const experienceStore = openLivedExperienceStore(installedWorldStateStorage(worldDbPath));
+      try {
+        const holdings = experienceStore.recordVenueHoldings({
+          venueRef: "venue_abrehot_library",
+          section: "reference:modern",
+          works: dec2,
+          at: "2026-12-02T00:00:00Z",
+        });
+        const heldMicro = holdings.find((h) => `${h.work.source}:${h.work.sourceId}` === "wikipedia:101");
+        assert.ok(heldMicro, "modern work must record cleanly via recordVenueHoldings");
+
+        const fetched = await cat.fetchText({ sourceId: heldMicro.work.sourceId, textUrl: heldMicro.work.textUrl });
+        assert.equal(fetched.fetchedFrom, `library:${stored.editionId}`);
+        assert.ok(fetched.bytes instanceof Uint8Array && fetched.bytes.length > 0);
+
+        const kept = experienceStore.keepBookText({
+          workRef: `${heldMicro.work.source}:${heldMicro.work.sourceId}`,
+          bytes: fetched.bytes,
+          fetchedFrom: fetched.fetchedFrom,
+          at: "2026-12-02T00:01:00Z",
+        });
+
+        const p1 = await cat.readPassage({
+          sourceId: heldMicro.work.sourceId,
+          textUrl: heldMicro.work.textUrl,
+          fromByte: null,
+          maxChars: MAX_PASSAGE_CHARS,
+          kept,
+        });
+        assert.ok(p1.text.length > 0 && p1.text.length <= MAX_PASSAGE_CHARS, "first passage from kept copy must stay <= 1,500 chars");
+        assert.ok(Number.isSafeInteger(p1.nextByte) && p1.nextByte > p1.startByte);
+
+        const p2 = await cat.readPassage({
+          sourceId: heldMicro.work.sourceId,
+          textUrl: heldMicro.work.textUrl,
+          fromByte: p1.nextByte,
+          maxChars: MAX_PASSAGE_CHARS,
+          kept,
+        });
+        assert.match(p2.text, /Second section about local storage batteries/);
+        assert.equal(p2.nextByte, null, "final passage must end with nextByte: null");
+
+        // Also reads cleanly straight from the offline store when kept is null.
+        const direct = await cat.readPassage({
+          sourceId: heldMicro.work.sourceId,
+          textUrl: heldMicro.work.textUrl,
+          fromByte: p1.nextByte,
+          maxChars: MAX_PASSAGE_CHARS,
+          kept: null,
+        });
+        assert.equal(direct.text, p2.text, "store passage and kept passage must match identically");
+      } finally {
+        experienceStore.close?.();
+      }
     } finally {
       cat.close();
     }
   } finally {
+    globalThis.fetch = originalFetch;
     rmSync(dir, { recursive: true, force: true });
   }
 });
@@ -181,7 +266,7 @@ test("Global Voices adapter strips images/HTML and rejects partner posts lacking
       date_gmt: "2026-12-01T14:30:00",
       title: { rendered: "Community radio &amp; local storytelling in Addis Ababa" },
       content: {
-        rendered: '<figure><img src="https://globalvoices.org/photo.jpg" alt="Studio"/><figcaption>Photo</figcaption></figure><p>Independent community radio producers across Addis Ababa are launching neighborhood science and craft shows that invite listeners to compare practical solutions in water conservation and local transit.</p>',
+        rendered: '<figure><img src="https://globalvoices.org/photo.jpg" alt="Studio"/><figcaption>Photo</figcaption></figure><div class="wp-caption"><p class="wp-caption-text">Caption text</p></div><p>Independent community radio producers across Addis Ababa are launching neighborhood science and craft shows that invite listeners to compare practical solutions in water conservation and local transit.</p>',
       },
       _embedded: {
         author: [{ name: "Selamawit Bekele" }],
@@ -237,9 +322,10 @@ test("Global Voices adapter strips images/HTML and rejects partner posts lacking
     const work = store.getWork("global-voices:501");
     assert.equal(work.kind, "news");
     assert.equal(work.license, "CC BY 3.0");
-    assert.deepEqual(work.topics, ["Ethiopia", "Media"]);
+    assert.deepEqual(work.authors, [{ name: "Selamawit Bekele" }]);
+    assert.deepEqual(work.subjects, ["Ethiopia", "Media"]);
     const passage = store.readEditionPassage({ workRef: "global-voices:501" });
-    assert.ok(!passage.text.includes("<img") && !passage.text.includes("Photo"), "edition text must strip figures and images");
+    assert.ok(!passage.text.includes("<img") && !passage.text.includes("Photo") && !passage.text.includes("Caption text"), "edition text must strip figures, captions, and images");
     assert.match(passage.text, /Independent community radio producers/);
 
     const rejectedLogs = store.db.prepare("SELECT note FROM fetch_log WHERE note LIKE 'rejected:%'").all();
