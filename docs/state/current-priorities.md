@@ -1,7 +1,7 @@
 ---
 id: fibre-current-priorities
 status: accepted
-last-reviewed: 2026-12-01
+last-reviewed: 2026-12-05
 canonical: true
 ---
 
@@ -11,35 +11,43 @@ canonical: true
 
 This is Fibre's active execution brief. [Goal Tree & Acceptance Scorecard](../validation/goal-tree-scorecard.md) owns the canonical `-1.00 .. 0.00 .. +1.00` KPI tree (`G0` → `G1`–`G5` → 15 leaves) and falsification triggers; [Current state](current-state.md) records what is achieved and at what evidence level; [Public progress](public-progress.md) owns public claims.
 
-Every slice follows the **Goal-Driven Development** loop: name the target `G#.#` leaf(s), define computable `goal:score` checks and falsification triggers before building, and prove them through **dry run → rehearsal A/B (`(R)`, capped at 50%) → staging (`(R)` removed)**.
+Every slice follows the **Goal-Driven Development** loop: name the target `G#.#` leaf(s), define computable `goal:score` checks and falsification triggers before building, and prove them through the four-tier ladder:
 
-## Active push (Nov 26 – Dec 5, 2026)
+- **Tier 0 · Mechanism dry run (free):** Pure Body/math check before spending model calls.
+- **Tier 1 · Small fast-forward inner loop (`world:fast-forward` with `--rest` / `--only`, 2–3 Threads, 1–2 simulated days):** Fast iteration for **single-Thread Body mechanisms only**; social measures require the people involved and the people they meet.
+- **Tier 2 · Full rehearsal A/B (`world:fast-forward`, all 8 Threads, 2–3 simulated days, parallel arms):** Marked **`(R)`** and capped at `50%` of positive value.
+- **Staging:** Final confirmation that removes `(R)` within 14 days of deploy.
+
+## Active push closing (Nov 26 – Dec 5, 2026)
 
 Closing behavioral gaps across **7 targeted leaves** (`G3.1`, `G3.2`, `G3.3`, `G4.1`, `G5.1`, `G5.2`, `G5.3`) on the 8 living Addis Ababa Threads:
 
-1. **Livelihood grounding & follow-up stability (`G3.2`, deploys Wed Dec 2):** Replace unbound Genesis `"Learning place"` livelihoods with real visited physical venues (`8/8` passed in rehearsal), learn public venues by visiting (`learnPublicPlace`), and close follow-up collisions as `superseded`. Judge `G3.2` (real-place alignment) separately from `G3.3` (distinct occupational niches).
-2. **Shared-lens cure read (`G3.1`, Wed Dec 2 & Sat Dec 5):** Measure 4-day carryover lift after `"Something other than …"` glances against *both* `24h-before` and `pre-f658dce` steady-state baselines (ruling out regression to the mean) plus Sat Dec 5 Day-7 `lens_share` (`≤ 0.66`).
-3. **Ambience & sensory individuality (`G5.1`, Thu Dec 3 A/B):** Run `8 Threads × 3 days × 2 runs/arm` with `sensory_load` only (`thermal_comfort` off to avoid confounding Addis 15 °C mornings). Primary gate: crowd-sensitive Threads (`Kadir`, `Surafel`, `Bontu`) lose `≥ 5 pp` busy-public time vs. control (others `≤ 2 pp`) and Spearman `ρ(sensory press, busy shift) ≤ -0.5`; verify Control busy-public floor first.
-4. **Live-talk friction & coping divergence (`G4.1`, `G5.2`, Fri–Sat Dec 4–5):** Run Terra vs. Sol `world:fast-forward` fork; score live-talk friction (`5–20%`), pair warmth/approach asymmetry, weary early-exit shift (`≥ +0.20`), and 12h post-stressor coping across the 5 computable patterns (`goes home`, `seeks someone else`, `changes venue`, `ends a talk early`, `carries on`).
-5. **Rehearsal fidelity (`G5.3`):** Same-window fidelity passed Nov 29 (`0` clock leaks, exact structural match to staging, `$0.89`/Thread-day); next gate is model certification and `K5` DO read reduction.
+1. **Livelihood grounding & follow-up stability (`G3.2` — CONFIRMED LIVE Dec 5, `4bb65cc`):** All `8/8` Threads reconsidered (`r2`) onto real visited venues (`7` Abrehot Library, `1` Nathan at Unity Park); `(R)` cap removed (`G3.2 = +0.15`, first positive `[behavioral]` leaf on staging). `G3.3` diversity stays red (`-0.25`) until pursuits and venues diverge.
+2. **Shared-lens cure read (`G3.1` — carryover FALSIFIED Dec 3; Day-7 read Sat Dec 5):** Carryover after 41 `"other"` glances was `67%` (`197/293`) vs. `67%` (`133/200`) pre-lens steady state (`0 pp` lift; Dec 5 still flat at `63%` vs. `60%`). Saturday's Day-7 `lens_share` closes the rest of `G3.1`.
+3. **Ambience & sensory individuality (`G5.1` — HELD until varied Addis venues):** Power check showed `0.0%` busy-public floor across Addis's 3 quiet venues (saved `$85`). Resumes once varied Addis venues with distinct busy hours are admitted to staging.
+4. **Live-talk friction & coping divergence (`G4.1` — Terra FALSIFIED Dec 3; `G5.2` turns retained):** Terra `1/174` (`0.6%`) vs. Sol `2/87` (`2.3%`); Pair 2 skipped (`$50` saved), Sol remains live-turn model. Favourites `57%` (`4/7`) in both arms; tired-ending narrowed to social battery (`"tired of talk"`). Captured turns are retained for the Dec 14–20 `G5.2` coping readout.
+5. **Rehearsal fidelity & `K5` start (`G5.3`):** Rehearsal fidelity passed Nov 29 (`0` clock leaks, exact structural match). `K5` Cut 1 (`encounter_story_participation` + pair message index) deployed at `4bb65cc` (Dec 5 00:20 UTC); Saturday evening's `infra:state-usage` measures the first full UTC day under Cut 1.
 
 ## Post-Dec 5 Goal-Driven sequence
 
-Sequencing attacks the upstream root cause—*all eight Threads currently have nothing different to know*—before opening the economic marketplace:
+Sequencing attacks the upstream root cause—*all eight Threads currently share one quiet library and the same books, so they have little distinct content to diverge or disagree over*—before opening the economic marketplace:
 
-1. **Dec 7 – Dec 13 · Wide modern media + `K5` DO read reduction (`G3.1`, `G3.3`, `G4.2`, `G5.3`):**
-   - Build **`world.reference` v1** as an objective factual channel blind to Thread inner life (Wikipedia API first, behind a source-agnostic `{ source, title, excerpt, leads[] }` port under [ADR-0042](../decisions/ADR-0042-library-service.md)). Validate via dry run → 3-day rehearsal A/B (media on vs. off): modern domains per Thread, cross-Thread interest Jaccard, and verified peer teaching. Also lift the home-only city-venue reflection filter.
-   - In parallel (infra-only, zero behavior change), cut **`K5` Durable Object reads** from `~330k–445k` rows/Thread/day to **`≤ 50k` rows/Thread/day** so staging can scale cleanly to 100+ living Threads.
-2. **Dec 14 – Dec 20 · Model certification, `goal:score` & God's-View Phase 2 (`G3.2`, `G4.1`, `G5.2`, `G5.3`):**
-   - Certify **reflection** (`5–25%` churn band) and **live talk** (Terra if Dec 5 passes) via `npm run model:quality` on rehearsal captures; ship `npm run goal:score -- --run <dir> | --env staging`.
-   - Complete Admin Dashboard Phase 2 (bounded cached `GET /api/society/overview` lighting up live Social Matrix & Divergence tabs + synchronized Thread Dossier Life & Body scrubber).
+1. **Dec 7 – Dec 13 · Wide modern media, varied Addis venues & `K5` DO read reduction (`G3.1`, `G3.3`, `G4.2`, `G5.1`, `G5.3`):**
+   - **Varied Addis venues with distinct busy hours (`G5.1`, `G3.3`):** Admit livelier venues (café, market, bus station / civic hub) **through the World's place admission into staging** (never snapshot-only edits, preserving rehearsal–staging fidelity), then snapshot and run the held `G5.1` Ambience A/B (`sensory_load` only, Days 2–3).
+   - **`world.reference` v1 (`G3.1`, `G3.3`, `G4.2`):** Objective factual channel blind to Thread inner life (Wikipedia API first, behind a source-agnostic `{ source, title, excerpt, leads[] }` port under [ADR-0042](../decisions/ADR-0042-library-service.md)). **Fill the local reference cache once before forking** (keeping `source` and fetch timestamp on each entry); rehearsals read the cache and never fetch during runs. Validate via Tier 0 dry run → Tier 1 solo check → Tier 2 3-day 8-Thread A/B (media on vs. off): modern domains per Thread, cross-Thread interest Jaccard, and verified peer teaching. Also lift the home-only city-venue reflection filter.
+   - **`K5` Durable Object read reduction (`G5.3`, infra-only, zero behavior change):** Local `node:sqlite` cannot measure Cloudflare DO `rowsRead` (local fast-forward proves identical outputs and index plans only). Because `K5` cuts are behavior-free, **ship Cut 2 (`current-memory` reads only) and Cut 3 together**, read each cut's share from the next busy-hour `infra:measure` (per-statement), and confirm once with a full-day `infra:state-usage`. Afterward, weigh a pass-scoped per-Thread Body view to reach **`≤ 50k` rows/Thread/day** (`≤ 400k`/day for 8 Threads).
+   - **Prompt caching trial (`G5.3` cost):** `interior.social-initiation` prefix matched only `20%` through `developedSelfEvidence` and its `cacheThrough` was dropped from Cut 2. Run a **single staging trial** of an `experience.consolidation` `cacheThrough` mark through `semanticStates` (prefix repeats `63%` there, `0%` cached today; on staging `41%` of consecutive consolidations fall within `≤ 30 min`, so savings must be measured on staging—fast-forward compresses time ~33× while provider caches expire in real minutes and therefore overstates cached-job savings).
+2. **Dec 14 – Dec 20 · Content-driven `G4.1` / `G5.2` re-test, reflection certification, `goal:score` & God's-View Phase 2 (`G3.2`, `G4.1`, `G5.2`, `G5.3`):**
+   - **Re-test `G4.1` friction & `G5.2` coping after divergence:** Terra live-talk certification is dropped (falsified Dec 3; Sol stays). Because the rivalry dry run showed status alone adds `< 1` point of friction—friction requires **content disagreement**—re-score `G4.1` live-talk friction (plus social-battery `"tired of talk"` endings) and wire the `G5.2` 5-pattern coping readout once `world.reference v1` and varied venues are active.
+   - Certify **reflection** (`5–25%` churn band) via `npm run model:quality` on rehearsal captures; ship `npm run goal:score -- --run <dir> | --env staging`.
+   - Complete Admin Dashboard Phase 2 (bounded cached `GET /internal/society/overview` for cheap stored facts lighting up live Social Matrix & Divergence tabs; heavy derived metrics remain offline in `world:cockpit-export`).
 3. **Dec 21 – mid-Jan · First Economic Vertical Slice & live Governance (`G1.1`–`G1.3`, `G2.1`–`G2.3`):**
    - Ship a team-seeded bounded task board where Threads voluntarily bid or pass, execute under existing M1 request-bound participation authorization and contracts, deliver artifacts for buyer acceptance, and maintain an append-only balance sheet—tuned via a 14-day scripted-task rehearsal before live buyers.
    - Ship the public verification registry and graduated external capability tiers (`G2.1`–`G2.3` moving from `[structural]` to `[behavioral]`), plus `D2` Thread-owned public disclosure ([ADR-0040](../decisions/ADR-0040-disclosure.md)) and `K2` returning human witness continuity (`G4.3`).
 
 ## Cohort scaling
 
-Wake in steps only while measured per-Thread cost (`≤ $0.45`/Thread/day target) and `K5` DO read/write budgets (`≤ 50k` rows/Thread/day) hold: `8` living now (Addis Ababa) → second city (~12–24) → 100+ production Threads.
+Wake in steps only while measured **staging** per-Thread cost (`≤ $0.45`/Thread/day target; fast-forward cost is optimistic for cached jobs) and `K5` DO read/write budgets (`≤ 50k` rows/Thread/day) hold: `8` living now (Addis Ababa) → second city (~12–24) → 100+ production Threads.
 
 ## Explicitly deferred, not erased
 
