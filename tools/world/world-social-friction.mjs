@@ -17,9 +17,12 @@ import { costOf, pool } from "../model/model-recorded-requests.mjs";
 
 const USAGE = "usage: world:social-friction -- --run <dir> [--hours 48] [--judge claude-opus-5-5] [--concurrency 4]";
 const SPOKE = /^(SAY|INTRODUCE|PROPOSE|AGREE):/u;
-// The Body's own words for being tired of talk or of the ground it keeps
-// going over (interoceptive-cognition.mjs): the felt state a turn was taken in.
-const TIRED = /tire you|tiring you|worn out by talk|had enough of/u;
+// The Body's own words for being tired of talk, its social battery, from a
+// little to worn out (interoceptive-cognition.mjs): the felt state a turn was
+// taken in. Having had enough of the same ground is a different pull, toward
+// something new, and is not counted here.
+const TIRED = [/begun to tire you/u, /tiring you/u, /worn out by talk/u];
+const TIREDNESS = ["not tired", "a little", "tiring", "worn out"];
 
 function options(argv) {
   const o = { run: null, hours: 48, judge: "claude-opus-5-5", concurrency: 4 };
@@ -45,7 +48,7 @@ export function liveTurn(event) {
     threadId: input.thread?.threadId ?? null, otherId: opportunity.sourceActorId ?? null,
     since: input.currentSituation?.since ?? null, reading, regard,
     spoke: SPOKE.test(act), said: act.replace(SPOKE, "").trim(),
-    tired: (input.liveInteraction?.body ?? []).some((line) => TIRED.test(line)),
+    tired: TIRED.findLastIndex((words) => (input.liveInteraction?.body ?? []).some((line) => words.test(line))) + 1,
     before: opportunity.heardText ?? input.liveInteraction?.heardSoFar?.[opportunity.sourceActorId]?.text
       ?? (opportunity.actionText ? `(${opportunity.actionText})` : null),
   };
@@ -129,9 +132,10 @@ async function main(argv) {
   await writeFile(join(dir, "social-friction.json"), JSON.stringify({ from, to: report.to, judge: o.judge, encounters, pairs }, null, 2));
 
   const frictions = spoken.filter((turn) => turn.friction).length;
-  const silentWhen = (tired) => { const all = turns.filter((turn) => turn.tired === tired);
+  const silentWhen = (felt) => { const all = turns.filter((turn) => felt(turn.tired));
     return { silent: all.filter((turn) => !turn.spoke).length, of: all.length }; };
-  const tired = silentWhen(true), calm = silentWhen(false);
+  const tired = silentWhen((level) => level > 0), calm = silentWhen((level) => level === 0);
+  const graded = TIREDNESS.map((name, level) => ({ name, ...silentWhen((felt) => felt === level) }));
   const rate = ({ silent, of }) => of === 0 ? null : silent / of;
   const shift = rate(tired) === null || rate(calm) === null ? null : rate(tired) - rate(calm);
   const favourites = favouritesOf(approachesOf(db, from, report.to));
@@ -143,8 +147,9 @@ async function main(argv) {
   console.log(`G4.1 friction (R): spoken turns judged friction / spoken turns = ${frictions}/${spoken.length} = ${pct(spoken.length ? frictions / spoken.length : null)}; target 5–20% (−0.35 at 0% or ≥ 40%)`);
   console.log(`G4.1 favourites (R): Threads seeking their most-sought person ≥ 2× the rest (of those who sought people ≥ 3 times) = ${pct(favourites.share)}`
     + ` (${favourites.rows.map((row) => `${names.get(row.threadId)} ${row.ratio === Infinity ? "only one" : row.ratio.toFixed(1)}×`).join(", ") || "none"}); target ≥ 75%`);
-  console.log(`G4.1 leaving when tired (R): turns left silent when the Body felt tired of talk or its ground ${tired.silent}/${tired.of}`
+  console.log(`G4.1 leaving when tired (R): turns left silent when the Body felt tired of talk ${tired.silent}/${tired.of}`
     + ` vs otherwise ${calm.silent}/${calm.of}; shift ${shift === null ? "—" : `${shift >= 0 ? "+" : ""}${shift.toFixed(2)}`}; target ≥ +0.20`);
+  console.log(`  silent by how tired of talk: ${graded.map((g) => `${g.name} ${g.silent}/${g.of}`).join(" · ")}`);
   console.log(`evidence: ${join(o.run, "social-friction.json")}`);
   db.close();
 }
