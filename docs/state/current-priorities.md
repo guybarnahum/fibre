@@ -1,7 +1,7 @@
 ---
 id: fibre-current-priorities
 status: accepted
-last-reviewed: 2026-12-05
+last-reviewed: 2026-12-06
 canonical: true
 ---
 
@@ -26,13 +26,13 @@ Closing behavioral gaps across **7 targeted leaves** (`G3.1`, `G3.2`, `G3.3`, `G
 2. **Shared-lens cure read (`G3.1` — FULL FAILURE CONFIRMED LIVE ON STAGING Dec 5, `[behavioral]`, no `(R)`):** Day-7 `thread:chain` (24 h to `16:28Z`) mean lens share surged to **`0.94`** (up from Day-4 `0.72`, every Thread up: Kaleb `1.00`, Nathan `0.99`, Kadir `0.98`, Bontu `0.98`, Mikias `0.92`, Surafel `0.89`, Hassan `0.87`, Habiba `0.86`), firing the `> 0.68` falsifier on top of `0 pp` carryover (`67%` vs. `67%`). Supporting root-cause evidence: `0` discoveries and `0` new subjects across all `8`, talk read new `1/69`, talk closeness `0.82–0.90`, `7/8` told none of what they'd learned, weariness of the same ground pinned at `0.97–1.00` (novelty pull `13/13`), `weary → other book` rare (Nathan `1/3`, Surafel `1/5`). Confirms `world.reference v1` + varied venues, not another attention nudge.
 3. **Ambience & sensory individuality (`G5.1` — HELD until varied Addis venues):** Power check showed `0.0%` busy-public floor across Addis's 3 quiet venues (saved `$85`). Resumes once varied Addis venues with distinct busy hours are admitted to staging.
 4. **Live-talk friction & coping divergence (`G4.1` — Terra & tired-ending FALSIFIED `(R)`; `G5.2` turns retained):** Terra `1/174` (`0.6%`) vs. Sol `2/87` (`2.3%`); Pair 2 skipped (`$50` saved), Sol remains live-turn model. Favourites `57%` (`4/7`) in both arms. With `world:social-friction` counting only tiredness of talk (`"begun to tire you"` / `"tiring you"` / `"worn out by talk"`), `~90%` of turns are taken at least a little tired of talk and silence is flat or negative (Sol `60% → 51% → 52%`, Terra `60% → 39% → 41%`; `"worn out"` almost never reached) — leaving-when-tired is **not yet working `(R)`** and requires a Tier 0 Body dry run before any change. Captured turns are retained for the Dec 14–20 `G5.2` coping readout.
-5. **Rehearsal fidelity & `K5` start (`G5.3`):** Rehearsal fidelity passed Nov 29 (`0` clock leaks, exact structural match). `K5` Cut 1 (`encounter_story_participation` + pair message index) deployed at `4bb65cc` (Dec 5 00:20 UTC); Saturday evening's `infra:state-usage` measures the first full UTC day under Cut 1.
+5. **Rehearsal fidelity & `K5` Cut 1 measured (`G5.3`):** Rehearsal fidelity passed Nov 29 (`0` clock leaks, exact structural match). Dec 5 full UTC day under `K5` Cut 1 (`4bb65cc`): **`4.90M` rows read** (vs. `7.17M` Dec 3: **`−32%` raw / `−38%` excl. `~0.43M` deploy+snapshot hour**; `18.8k` written `+32%`, **reads/write `~261` vs. `~506` = `−48%`**). At **`98%` of Cloudflare's `5M` daily account limit**, resting staging matters now. `K5` Cut 2 deployed `01:18 UTC Dec 6` (`ee674c8`, `115k` one-time index build).
 
 ## Post-Dec 5 Goal-Driven sequence
 
 Sequencing attacks two coupled upstream root causes—*starved world stimuli (one quiet library and 19th-century books)* and *weak Body-to-action coupling*—through a fast parallel 2-track sprint before opening the economic marketplace:
 
-- **Staging pause cadence:** Deploy `K5` Cut 2 (`d95988f`) Saturday evening Dec 5 (after reading `infra:state-usage --date 2026-12-05` for Cut 1), read `infra:state-usage --date 2026-12-06` Sunday after `00:00 UTC` closes for a clean full day under Cut 2, then **rest all 8 staging Threads (`world-life:rest`)** while iterating in `world:fast-forward`. Wake staging later only for `K5` Cut 3, the single `experience.consolidation` cache trial, and confirming Lab winners without `(R)`.
+- **Staging pause cadence (driven by the `98%` of `5M` account-limit margin):** `K5` Cut 2 (`ee674c8`) deployed `01:18 UTC Dec 6`. Read `infra:state-usage --date 2026-12-06` Sunday evening (clean full UTC day under Cut 2), then **rest all 8 staging Threads (`world-life:rest`)** while iterating in `world:fast-forward`. Wake staging later only for `K5` Cut 3, the single `experience.consolidation` cache trial, and confirming Lab winners without `(R)`.
 
 1. **Dec 7 – Dec 13 · Parallel 2-Track Sprint — 4-Thread Fast-Forward Body-to-Action Lab (`FF-B2A`) + `ADR-0042` Modern Open-Licence Text Works (`G3.1`, `G3.3`, `G4.1`, `G4.2`, `G5.1`, `G5.3`):**
    - **Track A · 4-Thread Fast-Forward Body-to-Action Lab (`world:fast-forward --rest`, Cohort: `Kadir`, `Bontu`, `Nathan`, `Hassan`; alternative `Habiba` for `Hassan` when focusing on social-battery onset):**

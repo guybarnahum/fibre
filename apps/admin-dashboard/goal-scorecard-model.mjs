@@ -11,12 +11,12 @@ export const PILLAR_META = Object.freeze([
 
 export const BASELINE_GOAL_SCORECARD = Object.freeze({
   contract: "fibre-goal-scorecard-v0.1",
-  asOf: "2026-12-05",
+  asOf: "2026-12-06",
   source: "baseline",
   environment: "staging",
-  gitSha: "4bb65cc",
+  gitSha: "ee674c8",
   rehearsal: false,
-  note: "Canonical Dec 5, 2026 staging baseline (4bb65cc) from docs/validation/goal-tree-scorecard.md. G3.2 real-place alignment confirmed live on staging (+0.15, (R) removed).",
+  note: "Canonical Dec 6, 2026 staging baseline (ee674c8) from docs/validation/goal-tree-scorecard.md. G3.2 confirmed live (+0.15); G3.1 lens-cure falsified (-0.67); K5 Cut 1 full day 4.90M rows read (98% of 5M cap); Cut 2 live 01:18Z Dec 6.",
   leaves: Object.freeze([
     Object.freeze({
       id: "G1.1", parent: "G1", name: "Verifiable human-valued work",
@@ -147,9 +147,9 @@ export const BASELINE_GOAL_SCORECARD = Object.freeze({
       score: 0.30, evidenceKind: "structural", rehearsal: false, activePush: true,
       observed: "Changes are proven locally in minutes before staging; active jobs run on certified true-to-life models; DO reads scale cleanly to 100+ Threads.",
       formula: "3 [structural] sub-checks (+/-0.35, +/-0.35, +/-0.30): rehearsal fidelity (0 clock leaks); core jobs certified in life bands; K5 DO reads (<= 50k rows/Thread/day -> +0.30, >= 250k -> -0.30). Note: fast-forward cost is optimistic for cached jobs.",
-      validationCheck: "Nov 29 fidelity PASSED (+0.35, 0 clock leaks). K5 Cut 1 live Dec 5 (4bb65cc); Sat infra:state-usage measures drop; Cuts 2+3 ship together; single staging trial planned for consolidation cacheThrough.",
+      validationCheck: "Nov 29 fidelity PASSED (+0.35, 0 clock leaks). K5 Cut 1 Dec 5 full day: 4.90M rows read (-32% raw / -38% excl ~0.43M deploy+snapshot; 18.8k writes +32%; reads/write ~261 vs ~506 = -48%) = 98% of 5M account limit (reason to rest staging now). Cut 2 live 01:18Z Dec 6 (ee674c8, 115k index); Sun infra:state-usage --date 2026-12-06 then world-life:rest.",
       falsificationTrigger: "K5 cuts fail to move DO reads toward <= 50k/Thread/day or alter Thread behavior.",
-      gap: "Rehearsal fidelity proven (+0.35) & world.happening@4 certified (+0.10 net), offset by K5 DO reads (-0.15; Cut 1 live 4bb65cc, Cuts 2+3 shipping together). Note: fast-forward cost overstates cached-job savings (~33x time compression vs real-minute cache TTL).",
+      gap: "Rehearsal fidelity proven (+0.35) & world.happening@4 certified (+0.10 net), offset by K5 DO reads (-0.15): Cut 1 Dec 5 4.90M (-32% raw / -38% steady, reads/write -48%) = 98% of 5M cap; Cut 2 live ee674c8. Note: fast-forward cost overstates cached-job savings (~33x compression vs real-minute TTL).",
       deepLink: "/lab/rehearsals",
     }),
   ]),
