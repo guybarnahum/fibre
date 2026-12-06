@@ -24,6 +24,7 @@ Each tier catches what the one before cannot, at a higher cost:
   - **One wiring.** The World's processes are wired by `lived-world-processes.mjs`, the same module the deployed World uses, with the deployed organism policy and models.
   - **World time.** Every process reads a virtual clock. The World's alarm only records when it next wants to wake, and the clock jumps there, so a day of quiet hours costs nothing. During a pass the clock flows with real time, as on staging: a pass that waits on minds for a minute ends a minute later, and whoever left meanwhile has left (review, Nov 28).
   - **Who lives.** Resting Threads stay at rest. `--rest` rests more of them, in the copy only, for a smaller and cheaper rehearsal.
+  - **Modern works.** `--library .fibre/library/library.sqlite` gives the run the Library's modern works (ADR-0042 §6), read from that store and never fetched. A reading place then also has a newspaper table (the week's news, set anew each week) and a reference corner (filled once), each only where the store holds that kind; a work appears only once the World's now has reached its date, and a glance or a reading says what it is (an article, a news piece). Staging has no such corners until the Library service exists (L-1), so a run with `--library` is rehearsal-only (R).
   - **Spending.** Every model call is priced at list price, and the run stops at `--max-cost` (default $5). The report gives cost per simulated Thread-day.
   - **Readout.** For each living Thread: moments and places (how many at home), encounters and with whom, World happenings, what it noticed, books read, and its journal entries and memories. For the run: model calls and cost by job, how conversations ended, and how the World's social chances came out. The World's records themselves stay in the run's `world.sqlite` for `thread:chain`-style reading.
   - **What differs from staging.** Nothing is fetched from the public catalogue. A library's kept books are read from its own copies; a section staging never listed (a new week's display, a shelf never passed) is filled from the books the library already keeps, by topic, so a library never empties during a run; no new book is kept. Presentation and portraits are not published.
@@ -48,6 +49,7 @@ An arm is one run from the snapshot. Two arms differ in exactly one thing:
 - a model for one job: `--route social.live-turn=openai:gpt-5.6-terra`;
 - the organism policy: `--policy`;
 - who rests: `--rest`.
+- what the World holds to read: `--library` (modern works on vs off).
 
 The World's happenings are drawn from each occasion's own situation and time, so arms meet the same chances until their lives diverge. After that they are independent, and the models' own sampling differs run to run.
 

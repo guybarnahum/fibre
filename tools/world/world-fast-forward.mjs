@@ -9,7 +9,7 @@
 //
 //   npm run world:fast-forward -- [--days 1] [--snapshot <file>] [--label name]
 //     [--route social.live-turn=openai:gpt-5.6-terra] [--policy <json>]
-//     [--rest thr_a,thr_b] [--max-cost 5]
+//     [--rest thr_a,thr_b] [--library .fibre/library/library.sqlite] [--max-cost 5]
 import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { createWriteStream } from "node:fs";
 import { join, resolve } from "node:path";
@@ -19,10 +19,10 @@ import { traceWallClock } from "./wall-clock-trace.mjs";
 import { fastForward, virtualAlarmDriver, worldClock } from "./world-time.mjs";
 
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
-const USAGE = "usage: world:fast-forward -- [--days 1] [--snapshot <file>] [--label name] [--route job=provider:model] [--policy <json>] [--rest thr_a,thr_b] [--max-cost 5]";
+const USAGE = "usage: world:fast-forward -- [--days 1] [--snapshot <file>] [--label name] [--route job=provider:model] [--policy <json>] [--rest thr_a,thr_b] [--library <file>] [--max-cost 5]";
 
 export function options(argv) {
-  const o = { days: 1, snapshot: null, label: "run", routes: [], policy: null, rest: [], maxCost: 5 };
+  const o = { days: 1, snapshot: null, label: "run", routes: [], policy: null, rest: [], library: null, maxCost: 5 };
   for (let i = 0; i < argv.length; i += 1) {
     const [name, inline] = argv[i].split(/=(.*)/su, 2), value = inline ?? argv[++i];
     if (name === "--days") o.days = Number(value);
@@ -31,6 +31,7 @@ export function options(argv) {
     else if (name === "--route") { const [job, spec] = String(value).split(/=(.*)/su, 2); o.routes.push({ job, spec }); }
     else if (name === "--policy") o.policy = value;
     else if (name === "--rest") o.rest = String(value).split(",").filter(Boolean);
+    else if (name === "--library") o.library = value;
     else if (name === "--max-cost") o.maxCost = Number(value);
     else throw new TypeError(USAGE);
   }
@@ -62,6 +63,20 @@ export function keptCatalogue(path, readPassage) {
       return [...matching.slice(start), ...matching.slice(0, start)].slice(0, 32);
     },
     readPassage: (query) => query.kept === null ? null : readPassage(query),
+  });
+}
+
+// The kept books and, when a run is given one, the Library's modern works
+// (ADR-0042 §6): a modern work is asked for by its kind and has no Gutenberg
+// text; everything else is a book. Neither fetches: a rehearsal never does.
+export function rehearsalCatalogue(books, library = null) {
+  if (library === null) return books;
+  const kinds = ["book", ...Object.keys(library.stats().worksByKind).filter((kind) => kind !== "book")];
+  const modern = (kind) => typeof kind === "string" && kind !== "book";
+  return Object.freeze({
+    kinds: Object.freeze(kinds),
+    listWorks: (query = {}) => (modern(query.kind) ? library.listWorks(query) : books.listWorks(query)),
+    readPassage: (query) => (query.textUrl === null || query.textUrl === undefined ? library.readPassage(query) : books.readPassage(query)),
   });
 }
 
@@ -117,6 +132,9 @@ async function main(argv) {
   installWorldSchemas(localWorldStateStorage(path, { driverId: "sqlite-world-fast-forward-install" }),
     { schemaDigest: await readWorldSchemaDigest({ repoRoot: ROOT }) });
   const storage = { ...localWorldStateStorage(path, { driverId: "sqlite-world-fast-forward" }), schemaReady: true };
+  // The Library's modern works, read from its own store, never fetched.
+  const library = o.library === null ? null
+    : (await import("../../integrations/library/library-store.mjs")).libraryCatalogue(resolve(o.library));
 
   // As deployed: the organism policy, GeoNames for where a Thread travels, the models.
   const wrangler = parseJsonc(await readFile(join(ROOT, "infra/deployments/world-kernel/cloudflare/wrangler.jsonc"), "utf8"));
@@ -171,7 +189,7 @@ async function main(argv) {
     // read from their own copies, never fetched, and a section staging never
     // listed (a new week's display, a shelf never passed) is filled from those
     // kept books, so a library never empties in a run; nothing new is kept.
-    catalogue: keptCatalogue(path, readGutenbergPassage),
+    catalogue: rehearsalCatalogue(keptCatalogue(path, readGutenbergPassage), library),
     onConversationEnded: (ending) => {
       log(JSON.stringify({ event: "live-social-encounter-ended", at: clock.iso(), ...ending }));
       const why = ending?.endedBy ?? "ended";
@@ -210,6 +228,7 @@ async function main(argv) {
   const run = readWorldRun({ path, from: startedAt, to: clock.iso(), captures });
   const days = (clock.ms() - Date.parse(startedAt)) / 86_400_000;
   const report = { snapshot: { at: meta.at, gitSha: meta.gitSha }, label: o.label, routes: o.routes, policy: o.policy,
+    library: library === null ? null : { path: o.library, ...library.stats() },
     rested: o.rest, from: startedAt, to: clock.iso(), passes: result.passes, stopped: result.stopped,
     modelCalls: calls, cost, costPerThreadDay: run.living.length && days > 0 ? cost / (run.living.length * days) : null,
     jobs, endings, socialChances: run.socialChances, failures, threads: run.living, wallClockReads: trace.sites() };

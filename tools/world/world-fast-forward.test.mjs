@@ -109,3 +109,24 @@ test("a rehearsal's libraries offer only kept books, by topic, and never fetch",
     assert.equal(catalogue.readPassage({ kept: null }), null, "a book with no kept copy was fetched");
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
+
+// A run given the Library offers its modern works by kind beside the kept
+// books; books stay books, and a run without it is unchanged.
+test("a rehearsal's catalogue asks the Library only for modern kinds and the kept books for the rest", async () => {
+  const { rehearsalCatalogue } = await import("./world-fast-forward.mjs");
+  const asked = [];
+  const books = { listWorks: async (query) => { asked.push(["books", query.kind ?? null]); return []; },
+    readPassage: (query) => (asked.push(["books-read", query.sourceId]), null) };
+  const library = { stats: () => ({ worksByKind: { article: 60, news: 20 } }),
+    listWorks: async (query) => { asked.push(["library", query.kind]); return []; },
+    readPassage: async (query) => (asked.push(["library-read", query.sourceId]), null) };
+  assert.equal(rehearsalCatalogue(books, null), books, "a run without the Library changed its catalogue");
+  const catalogue = rehearsalCatalogue(books, library);
+  assert.deepEqual(catalogue.kinds, ["book", "article", "news"], "the run did not know which kinds the Library holds");
+  await catalogue.listWorks({ page: 1, topic: "science" });
+  await catalogue.listWorks({ page: 1, kind: "news" });
+  await catalogue.readPassage({ sourceId: "1342", textUrl: "https://example.org/1342.txt" });
+  await catalogue.readPassage({ sourceId: "Teff", textUrl: null });
+  assert.deepEqual(asked, [["books", null], ["library", "news"], ["books-read", "1342"], ["library-read", "Teff"]],
+    "a modern work was asked of the books, or a book of the Library");
+});

@@ -25,6 +25,14 @@ export const LIBRARY_SHELVES=Object.freeze([
   {topic:"art",name:"art"},{topic:"detective",name:"mysteries"},
 ].map(Object.freeze));
 const SHELF_PAGES=4;
+// Modern works a reading place also keeps (ADR-0042 §6), each in its own
+// corner, only where the catalogue holds that kind: the week's news on a
+// table, set anew each week, and a reference corner, filled once.
+const MODERN_SECTIONS=Object.freeze([
+  {kind:"news",where:"on the newspaper table",section:(week)=>`table:week-${week}`,pages:8},
+  {kind:"article",where:"in the reference corner",section:()=>"reference",pages:4},
+].map(Object.freeze));
+const WHAT=Object.freeze({article:"an article",news:"a news piece",abstract:"a paper's abstract",transcript:"a talk, written down"});
 const RETURNS_DAYS=7;
 const BOOKS_IN_REACH=4;
 const MAX_ITEMS=6;
@@ -42,7 +50,8 @@ async function sectionHoldings({venueRef,section,query,catalogue,experienceStore
   const held=experienceStore.listVenueHoldings(venueRef,section);
   if(held.length>0||catalogue===null)return held;
   let works;
-  try{works=await catalogue.listWorks({...query,language:"en"});}
+  // Nothing appears before it was published: the World's now bounds the catalogue.
+  try{works=await catalogue.listWorks({...query,language:"en",before:at});}
   catch(error){
     warn(JSON.stringify({event:"venue-holdings-unavailable",venueRef,section,
       message:String(error?.message??error).slice(0,160)}));
@@ -72,15 +81,27 @@ export async function booksWithinReach({venueRef,threadId,catalogue,experienceSt
     query:{page:1+pick([venueRef,shelf.topic],SHELF_PAGES),topic:shelf.topic},catalogue,experienceStore,at,warn});
   const returns=experienceStore.listVenueReturns?.(venueRef,{exceptThreadId:threadId,
     since:new Date(Date.parse(at)-RETURNS_DAYS*DAY_MS).toISOString()})??[];
-  return Object.freeze({display,shelf:Object.freeze({name:shelf.name,holdings:shelved}),returns});
+  const week=weekOf(at);
+  const modern=[];
+  for(const corner of MODERN_SECTIONS){
+    if(!(catalogue?.kinds??[]).includes(corner.kind))continue;
+    const holdings=await sectionHoldings({venueRef,section:corner.section(week),
+      query:{page:1+pick([venueRef,corner.kind,week],corner.pages),kind:corner.kind},catalogue,experienceStore,at,warn});
+    modern.push(Object.freeze({where:corner.where,holdings}));
+  }
+  return Object.freeze({display,shelf:Object.freeze({name:shelf.name,holdings:shelved}),returns,modern:Object.freeze(modern)});
 }
 
 const order=(seed,key)=>sha256(canonicalJson([seed,key]));
 const author=(work)=>work.authors.map(item=>item.name).join(" and ")||"an unknown author";
 
+// A readable work within reach. A modern one says what it is and when it
+// appeared; a book is simply a book.
 function bookItem(holding,where="on the display table"){
+  const what=WHAT[holding.work.kind];
   return {kind:"book",ref:holding.holdingRef,where,
-    title:holding.work.title,by:author(holding.work),about:holding.work.subjects.slice(0,3)};
+    title:holding.work.title,by:author(holding.work),about:holding.work.subjects.slice(0,3),
+    ...(what?{what}:{}),...(what&&holding.work.publishedAt?{published:String(holding.work.publishedAt).slice(0,10)}:{})};
 }
 
 // Books this Thread has been reading and means to go on with, newest first,
@@ -122,7 +143,7 @@ export function bookInHand({experienceStore,threadId,venueRef,at}){
 // the scene and the moment) and the people present, interleaved where the eye
 // falls. A book this Thread has been reading here is among them, where it
 // left it: its own history, not a preference.
-export function glanceItems({people=[],holdings=[],shelf=null,returns=[],venueRef,at,ownBooks=[]}){
+export function glanceItems({people=[],holdings=[],shelf=null,returns=[],modern=[],venueRef,at,ownBooks=[]}){
   const seed=[venueRef,at];
   const own=ownBooks.filter(holding=>holding.venueRef===venueRef).slice(0,1);
   const taken=new Set(own.map(item=>item.work?.sourceId??item.holdingRef));
@@ -133,9 +154,13 @@ export function glanceItems({people=[],holdings=[],shelf=null,returns=[],venueRe
     taken.add(choice.work?.sourceId??choice.holdingRef);
     return [bookItem(choice,where)];
   };
+  // More places within reach than the eye takes in: which it takes in is by
+  // the scene and the moment.
   const found=[...one(holdings,"on the display table"),
     ...(shelf===null?[]:one(shelf.holdings,`on the ${shelf.name} shelf you are walking past`)),
-    ...one(returns,"on the returns cart")];
+    ...one(returns,"on the returns cart"),
+    ...modern.flatMap(corner=>one(corner.holdings,corner.where))]
+    .sort((a,b)=>order(seed,a.ref).localeCompare(order(seed,b.ref))).slice(0,BOOKS_IN_REACH-own.length);
   // Without a shelf or returns, the display offers what it can within reach.
   const more=shelf===null&&returns.length===0?[...holdings].filter(holding=>!taken.has(holding.work?.sourceId??holding.holdingRef))
     .sort((a,b)=>order(seed,a.holdingRef).localeCompare(order(seed,b.holdingRef)))
@@ -311,7 +336,8 @@ export async function readHolding({thread,situation,holdingRef,describeSelf,cata
     currentSituation:situationInMind(situation),
     // How its own Body feels as it reads, and the book in its hands (C3).
     ...(body.length===0?{}:{body:[...body]}),
-    book:{title:book.title,by:book.by,about:book.about,...(felt===null?{}:{felt})},
+    book:{title:book.title,by:book.by,about:book.about,...(book.what?{what:book.what}:{}),
+      ...(book.published?{published:book.published}:{}),...(felt===null?{}:{felt})},
     reading:{where:fromByte===null?"the first pages":"where you left off",passage:passage.text},
   };
   const invocation=await modelAdapter.invoke({

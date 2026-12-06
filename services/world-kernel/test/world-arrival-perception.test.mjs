@@ -689,3 +689,53 @@ test("a library offers books by chance: a weekly display, the shelf a walk passe
   assert.deepEqual(items.map(item=>item.where).sort(),["on the display table",`on the ${monday.shelf.name} shelf you are walking past`,
     "on the returns cart"].sort(),"a glance did not hold one book from each place within reach");
 });
+
+// ADR-0042 §6: where the catalogue keeps modern works, a reading place has a
+// newspaper table (the week's news) and a reference corner; nothing is asked
+// for before it appeared, a glance and a reading say what each work is, and a
+// catalogue of books alone leaves the library as it was.
+test("modern works stand in their own corners, never before they appeared, and are met and read as what they are",async()=>{
+  const sections=new Map();
+  const store={
+    listVenueHoldings:(venueRef,section)=>sections.get(`${venueRef}/${section}`)??[],
+    recordVenueHoldings:({venueRef,section,works})=>{
+      const held=works.map((work,position)=>({holdingRef:`hld_${section}_${position}`,venueRef,section,position,work}));
+      sections.set(`${venueRef}/${section}`,held);return held;
+    },
+  };
+  const modern=(kind,i)=>({source:kind==="news"?"globalvoices":"wikipedia",sourceId:`${kind}-${i}`,title:`${kind} ${i}`,
+    authors:[{name:"A writer"}],languages:["en"],subjects:[`Topic ${i}`],textUrl:null,
+    evidenceRef:`https://example.org/${kind}/${i}`,kind,publishedAt:"2026-11-20T08:00:00Z"});
+  const asked=[];
+  const catalogue={kinds:["book","news","article"],async listWorks(query){asked.push(query);
+    return query.kind===undefined?WORKS:[0,1,2].map(i=>modern(query.kind,i));}};
+  const at="2026-11-23T10:00:00.000Z";
+  const reach=await booksWithinReach({venueRef:"venue_library",threadId:"thr_kadir",catalogue,experienceStore:store,at});
+  assert.deepEqual(reach.modern.map(corner=>corner.where),["on the newspaper table","in the reference corner"],
+    "a reading place whose catalogue keeps news and articles had no corner for them");
+  assert.ok(asked.every(query=>query.before===at),"the catalogue was asked for works without the World's now");
+  assert.deepEqual(asked.filter(query=>query.kind).map(query=>query.kind),["news","article"],"a corner asked for the wrong kind");
+  const items=glanceItems({venueRef:"venue_library",at,holdings:reach.display,shelf:reach.shelf,returns:[],modern:reach.modern});
+  const read=items.filter(item=>item.kind==="book");
+  assert.ok(read.length<=4,"a glance took in more within reach than the eye does");
+  const news=Array.from({length:24},(_,h)=>glanceItems({venueRef:"venue_library",at:`2026-11-23T${String(h).padStart(2,"0")}:00:00.000Z`,
+    holdings:reach.display,shelf:reach.shelf,returns:[],modern:reach.modern})).flat().find(item=>item.where==="on the newspaper table");
+  assert.deepEqual([news?.what,news?.published],["a news piece","2026-11-20"],"a news piece was met as a book, or undated");
+  assert.ok(items.filter(item=>item.where!=="on the newspaper table"&&item.where!=="in the reference corner").every(item=>item.what===undefined),
+    "a book was labelled as something else");
+  const books=await booksWithinReach({venueRef:"venue_books_only",threadId:"thr_kadir",
+    catalogue:{async listWorks(){return WORKS;}},experienceStore:store,at});
+  assert.deepEqual(books.modern,[],"a catalogue of books alone gave a library modern corners");
+
+  const ctx=setup();
+  try{
+    const [holding]=await displayHoldings({venueRef:"venue_verified_cafe",
+      catalogue:{async listWorks(){return [modern("news",7)];}},experienceStore:ctx.store,at:AT});
+    let seen=null;
+    await readHolding({thread:ctx.threads.get(ctx.ids[0]),situation:ctx.situations[0],holdingRef:holding.holdingRef,
+      describeSelf:"A person",catalogue:{async readPassage(){return {text:"Buses now run every five minutes.",nextByte:null};}},
+      experienceStore:ctx.store,modelAdapter:{async invoke({input}){seen=input.book;
+        return {output:{experienceText:"Useful to know.",keepReading:false}};}}});
+    assert.deepEqual([seen?.what,seen?.published],["a news piece","2026-11-20"],"a news piece reached the reader as a book");
+  }finally{ctx.close();}
+});

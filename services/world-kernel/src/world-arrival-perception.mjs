@@ -103,7 +103,8 @@ export function createWorldArrivalPerception({
           const reach=eligible&&fresh&&holdsBooks(place)
             ?await booksWithinReach({venueRef:obligation.venueRef,threadId:arrival.threadId,catalogue,experienceStore,at})
             :null;
-          const holdings=reach===null?[]:[...reach.display,...reach.shelf.holdings,...reach.returns];
+          const holdings=reach===null?[]:[...reach.display,...reach.shelf.holdings,...reach.returns,
+            ...reach.modern.flatMap(corner=>corner.holdings)];
           const describe=situation=>{
             const identity=worldReader.getThread(situation.threadId,{
               required:false,
@@ -201,7 +202,7 @@ export function createWorldArrivalPerception({
               asOf:obligation.dueAt,people:witnesses.map(situation=>({threadId:situation.threadId,
                 evidenceRef:situation.situationId}))}));
             const items=glanceItems({venueRef:obligation.venueRef,at:obligation.dueAt,
-              holdings:reach?.display??[],shelf:reach?.shelf??null,returns:reach?.returns??[],
+              holdings:reach?.display??[],shelf:reach?.shelf??null,returns:reach?.returns??[],modern:reach?.modern??[],
               ownBooks:booksInProgress({experienceStore,threadId:arrival.threadId}).map(item=>item.holding),
               people:witnesses.map(situation=>{
                 const known=knownAs(situation.threadId);
