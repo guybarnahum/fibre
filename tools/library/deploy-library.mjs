@@ -79,7 +79,7 @@ async function main(argv) {
   const privateToken = String(env.FIBRE_PRIVATE_TOKEN ?? "").trim();
   if (!privateToken) throw new Error("FIBRE_PRIVATE_TOKEN is required (pass --file .env)");
 
-  const source = await resolveCleanGitDeploymentSource({ repoRoot });
+  const source = await resolveCleanGitDeploymentSource(repoRoot);
   const template = parseJsonc(await readFile(resolve(repoRoot, TEMPLATE_PATH), "utf8"), TEMPLATE_PATH);
   const workerName = environmentResourceName(template.name, environment);
   const d1Name = environmentResourceName("fibre-library-catalog", environment);
@@ -111,8 +111,8 @@ async function main(argv) {
   await mkdir(dirname(configPath), { recursive: true });
   relocateWranglerMain(resolvedConfig, {
     repoRoot,
-    templatePath: TEMPLATE_PATH,
-    resolvedConfigPath: configPath,
+    sourceConfigPath: TEMPLATE_PATH,
+    generatedConfigPath: configPath,
   });
   await writeFile(configPath, `${JSON.stringify(resolvedConfig, null, 2)}\n`, "utf8");
 
