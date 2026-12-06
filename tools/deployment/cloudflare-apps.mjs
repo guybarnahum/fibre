@@ -222,6 +222,18 @@ export async function writeResolvedCloudflareAppConfigs({ repoRoot, environment,
   const written = {};
   for (const appId of appIds) {
     const resolvedConfig = resolveCloudflareAppConfig(appId, configs[appId], { environment, resourceState, accessConfig, operatorConfig });
+    if (appId === "admin-dashboard") {
+      try {
+        const libEvidence = JSON.parse(await readFile(resolve(repoRoot, ".fibre", "cloudflare", environment, "library-deployment.json"), "utf8"));
+        if (typeof libEvidence?.workerName === "string" && libEvidence.workerName.trim()) {
+          const services = Array.isArray(resolvedConfig.services) ? [...resolvedConfig.services] : [];
+          if (!services.some((s) => s?.binding === "LIBRARY")) {
+            services.push({ binding: "LIBRARY", service: libEvidence.workerName.trim() });
+            resolvedConfig.services = services;
+          }
+        }
+      } catch {}
+    }
     if(!/^[0-9a-f]{40}$/u.test(sourceGitSha??""))throw new Error("app deployment needs exact Git revision");
     resolvedConfig.vars.FIBRE_DEPLOYMENT_GIT_SHA=sourceGitSha;
     validateResolvedCloudflareAppConfig(appId, resolvedConfig, { environment });

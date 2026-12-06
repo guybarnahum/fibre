@@ -6,13 +6,16 @@ import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import {
+  isAdmittedOpenLicense,
+  LIBRARY_FORMS,
+  LIBRARY_KINDS,
+  MAX_PASSAGE_CHARS,
+  sliceEditionPassage as slicePassageBytes,
+} from "./passage-slice.mjs";
 
-export const LIBRARY_FORMS = Object.freeze(["text"]);
-export const LIBRARY_KINDS = Object.freeze(["book", "article", "news", "discussion", "play", "essay", "screening", "abstract", "transcript"]);
-export const MAX_PASSAGE_CHARS = 1_500;
+export { isAdmittedOpenLicense, LIBRARY_FORMS, LIBRARY_KINDS, MAX_PASSAGE_CHARS };
 const PAGE_SIZE = 32;
-
-const ADMITTED_LICENSE_RX = /^(?:public\s+domain|cc0(?:\s*1\.0)?|cc[\s-]*by(?:[\s-]*sa)?(?:\s*\d\.\d)?(?:\s+(?:unported|international|generic))?)$/iu;
 
 export const LIBRARY_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS works (
@@ -62,10 +65,6 @@ CREATE TABLE IF NOT EXISTS fetch_log (
   note TEXT
 ) STRICT;
 `;
-
-export function isAdmittedOpenLicense(license) {
-  return typeof license === "string" && ADMITTED_LICENSE_RX.test(license.trim());
-}
 
 export function sha256Hex(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
@@ -123,65 +122,13 @@ export function sliceEditionPassage({
   totalLength = null,
   editionId = null,
 }) {
-  const buf = bytes instanceof Uint8Array ? bytes : Buffer.from(bytes ?? "");
-  if (fromByte !== null && (!Number.isSafeInteger(fromByte) || fromByte < 0)) {
+  if (fromByte !== null && fromByte !== undefined && (!Number.isSafeInteger(fromByte) || fromByte < 0)) {
     throw new TypeError("reading position must be a non-negative integer byte offset");
   }
-  const boundedMax = Math.max(1, Math.min(MAX_PASSAGE_CHARS, Number(maxChars) || MAX_PASSAGE_CHARS));
-  const startFloor = Math.max(0, Math.min(buf.length, Number(bodyStart) || 0));
-  const endCeil = bodyEnd === null || bodyEnd === undefined
-    ? buf.length
-    : Math.max(startFloor, Math.min(buf.length, Number(bodyEnd)));
-  const relFrom = fromByte === null ? startFloor : Math.max(startFloor, fromByte - baseOffset);
-  if (relFrom >= endCeil) {
-    return Object.freeze({
-      text: "",
-      startByte: baseOffset + relFrom,
-      nextByte: null,
-      digest: sha256Hex(""),
-      ...(editionId ? { editionId } : {}),
-    });
-  }
-
-  const encoder = new TextEncoder();
-  const windowBytes = buf.subarray(relFrom, Math.min(endCeil, relFrom + boundedMax * 4));
-  const raw = new TextDecoder("utf-8").decode(windowBytes);
-  const lead = raw.search(/\S/u);
-  if (lead < 0) {
-    return Object.freeze({
-      text: "",
-      startByte: baseOffset + relFrom,
-      nextByte: null,
-      digest: sha256Hex(""),
-      ...(editionId ? { editionId } : {}),
-    });
-  }
-  const leadBytes = encoder.encode(raw.slice(0, lead)).length;
-  const relStart = relFrom + leadBytes;
-  const rest = raw.slice(lead);
-  let length = rest.length;
-  if (rest.length > boundedMax) {
-    const slice = rest.slice(0, boundedMax);
-    const sentence = Math.max(...[". ", "! ", "? ", ".\n", "!\n", "?\n"].map((stop) => slice.lastIndexOf(stop) + 1));
-    length = [slice.lastIndexOf("\n\n"), sentence, slice.lastIndexOf(" ")].find((idx) => idx > boundedMax / 2) ?? boundedMax;
-  }
-  const chosen = rest.slice(0, length);
-  const consumedBytes = encoder.encode(chosen).length;
-  const text = chosen.replace(/\uFFFD/gu, "").trim();
-  const relNext = relStart + consumedBytes;
-  const absNext = baseOffset + relNext;
-  const effectiveEnd = totalLength !== null ? Math.max(baseOffset + endCeil, totalLength) : baseOffset + endCeil;
-  let hasMoreText = false;
-  if (relNext < endCeil) {
-    hasMoreText = new TextDecoder("utf-8").decode(buf.subarray(relNext, Math.min(endCeil, relNext + 256))).trim().length > 0;
-  } else if (absNext < effectiveEnd) {
-    hasMoreText = true;
-  }
+  const sliced = slicePassageBytes({ bytes, bodyStart, bodyEnd, fromByte, maxChars, baseOffset, totalLength });
   return Object.freeze({
-    text,
-    startByte: baseOffset + relStart,
-    nextByte: hasMoreText ? absNext : null,
-    digest: sha256Hex(Buffer.from(text, "utf8")),
+    ...sliced,
+    digest: sha256Hex(Buffer.from(sliced.text, "utf8")),
     ...(editionId ? { editionId } : {}),
   });
 }

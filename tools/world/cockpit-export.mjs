@@ -248,7 +248,7 @@ function compactChainAudit(audit) {
     avgBodyLines: Number(audit.avgBodyLines ?? 0),
     findings: (audit.findings ?? []).slice(0, 24),
     coupling: (audit.coupling ?? []).slice(0, 12),
-    topHexJobs: (audit.promptJobs ?? []).filter((j) => Number(j.opaqueIdPct ?? 0) >= 10).slice(0, 8),
+    topHexJobs: (audit.promptJobs ?? []).filter((j) => !j.askedInFull && Number(j.opaqueIdPct ?? 0) >= 10).slice(0, 8),
   };
 }
 

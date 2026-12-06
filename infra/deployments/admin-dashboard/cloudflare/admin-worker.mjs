@@ -88,6 +88,8 @@ const THREAD_BIRTH_INSPECTION_ROUTE = /^\/api\/threads\/births\/develop\/([A-Za-
 const THREAD_BIRTHPLACES_ROUTE = "/api/threads/births/places";
 const THREAD_BIRTH_PLACE_SEARCH_ROUTE = "/api/threads/births/place-search";
 const INFRA_MONITOR_ROUTE = "/api/infra-monitor";
+const LIBRARY_CATALOG_ROUTE = "/api/library/catalog";
+const LIBRARY_EDITION_TEXT_ROUTE = /^\/api\/library\/editions\/([A-Za-z0-9_-]{8,128})\/text$/u;
 const ADMIN_LIVE_ROUTE = "/api/live";
 const INFRA_HEALTH_ROUTE = "/internal/infra-health";
 
@@ -593,8 +595,10 @@ export default {
     const birthplaces = url.pathname === THREAD_BIRTHPLACES_ROUTE;
     const birthPlaceSearch = url.pathname === THREAD_BIRTH_PLACE_SEARCH_ROUTE;
     const infraMonitor = url.pathname === INFRA_MONITOR_ROUTE;
+    const libraryCatalog = url.pathname === LIBRARY_CATALOG_ROUTE;
+    const libraryEditionTextMatch = LIBRARY_EDITION_TEXT_ROUTE.exec(url.pathname);
     const adminLive = url.pathname === ADMIN_LIVE_ROUTE;
-    const adminGet = request.method === "GET" && (ageAnchorsMatch || ageAnchorCanonicalMatch || ageAnchorCandidateMatch || ageAnchorPortraitMatch || worldEvents || identityMatch || canonicalPhotoMatch || observatoryMatch || journalMatch || repairMatch || fidPhotoCorrectionMatch || assetMatch || threadPopulation || threadPopulationEntryMatch || appearanceCoverageRequest || appearanceExperimentsRequest || appearanceExperimentMatch || appearanceExperimentReportMatch || appearanceExperimentCompareMatch || appearanceExperimentImageMatch || appearanceExperimentReviewMatch || appearanceExperimentApprovalMatch || threadBirth || birthItem || stillbornBirthsRequest || birthInspectionMatch || birthplaces || birthPlaceSearch || infraMonitor || adminLive);
+    const adminGet = request.method === "GET" && (ageAnchorsMatch || ageAnchorCanonicalMatch || ageAnchorCandidateMatch || ageAnchorPortraitMatch || worldEvents || identityMatch || canonicalPhotoMatch || observatoryMatch || journalMatch || repairMatch || fidPhotoCorrectionMatch || assetMatch || threadPopulation || threadPopulationEntryMatch || appearanceCoverageRequest || appearanceExperimentsRequest || appearanceExperimentMatch || appearanceExperimentReportMatch || appearanceExperimentCompareMatch || appearanceExperimentImageMatch || appearanceExperimentReviewMatch || appearanceExperimentApprovalMatch || threadBirth || birthItem || stillbornBirthsRequest || birthInspectionMatch || birthplaces || birthPlaceSearch || infraMonitor || libraryCatalog || libraryEditionTextMatch || adminLive);
     const finVerify = url.pathname === FIN_VERIFY_ROUTE;
     const adminPost = request.method === "POST" && (ageAnchorCleanupMatch || ageAnchorCandidateMatch || repairMatch || fidReissueMatch || fidPhotoCorrectionMatch || meetingMatch || finVerify || threadBirth || birthItem || infraMonitor || threadLabels || appearanceExperimentsRequest || appearanceExperimentVisualMatch || appearanceExperimentReviewMatch || appearanceExperimentReviewDecisionMatch || appearanceExperimentReviewReopenMatch || appearanceExperimentAlignmentMatch || appearanceExperimentRerunMatch || appearanceExperimentShadowMatch || appearanceExperimentCandidateMatch || appearanceExperimentApprovalMatch || appearanceExperimentAdmissionMatch);
     const adminDelete = request.method === "DELETE" && (appearanceExperimentMatch || appearanceExperimentAlignmentMatch);
@@ -612,6 +616,39 @@ export default {
           const environment = id("FIBRE_ENVIRONMENT", env.FIBRE_ENVIRONMENT);
           const force = request.method === "POST" || url.searchParams.get("force") === "1";
           return json(200, await readAdminInfraMonitor({ env, environment, force }));
+        }
+        if (libraryCatalog) {
+          if (typeof env.LIBRARY?.fetch !== "function") {
+            return json(404, { error: "library_not_bound" });
+          }
+          const upstream = await env.LIBRARY.fetch("https://library.internal/catalog", {
+            headers: { Accept: "application/json" },
+          });
+          return new Response(upstream.body, {
+            status: upstream.status,
+            headers: {
+              "Content-Type": upstream.headers.get("Content-Type") ?? "application/json; charset=utf-8",
+              "Cache-Control": "no-store",
+              "X-Content-Type-Options": "nosniff",
+            },
+          });
+        }
+        if (libraryEditionTextMatch) {
+          if (typeof env.LIBRARY?.fetch !== "function") {
+            return json(404, { error: "library_not_bound" });
+          }
+          const editionId = libraryEditionTextMatch[1];
+          const upstream = await env.LIBRARY.fetch(`https://library.internal/editions/${encodeURIComponent(editionId)}/text`, {
+            headers: { Accept: "text/plain" },
+          });
+          return new Response(upstream.body, {
+            status: upstream.status,
+            headers: {
+              "Content-Type": upstream.headers.get("Content-Type") ?? "text/plain; charset=utf-8",
+              "Cache-Control": upstream.ok ? "private, max-age=3600" : "no-store",
+              "X-Content-Type-Options": "nosniff",
+            },
+          });
         }
         if (threadLabels) {
           let body;

@@ -39,6 +39,18 @@ test("world:readout chain audit measures opaque IDs on standInsFor(input).input 
     });
     captures.push({
       event: "model-capture",
+      prompt: "contact.decision@4",
+      capture: {
+        input: {
+          // Standard prefix_hex IDs are translated by standInsFor; bare unprefixed hex leaks through and must flag.
+          translatedRef: `story_${bareHex(i)}`,
+          leakedBareHex: [bareHex(i + 1), bareHex(i + 2), bareHex(i + 3)],
+        },
+        output: { act: "wait" },
+      },
+    });
+    captures.push({
+      event: "model-capture",
       prompt: "body.interoception@2",
       capture: {
         input: {
@@ -48,9 +60,8 @@ test("world:readout chain audit measures opaque IDs on standInsFor(input).input 
               { family: "standing", targetRef: "self:standing", pressure: 0.0, attained: true },
             ],
           },
-          // Standard prefix_hex IDs are translated by standInsFor; a bare unprefixed hex leaks through and must flag.
-          translatedRef: `story_${bareHex(i)}`,
-          leakedBareHex: [bareHex(i + 1), bareHex(i + 2), bareHex(i + 3)],
+          // ASKED_IN_FULL by design (ba0f7b4): full hex refs on body.interoception must not emit a RED Bloated alert.
+          fullRefs: [`story_${bareHex(i)}`, `mem_${bareHex(i + 1)}`, `evt_${bareHex(i + 2)}`],
         },
         output: { states: [] },
       },
@@ -72,6 +83,11 @@ test("world:readout chain audit measures opaque IDs on standInsFor(input).input 
   assert.ok(classes.has("Interoception:Flooded"), "must flag >5 Body lines flooding");
   assert.ok(classes.has("Interoception:Contradiction"), "must flag positive novelty firing on nothing_new");
   assert.ok(classes.has("Prompt S/N:Bloated"), "must flag un-substituted bare hex and self-evidence bloat");
+  assert.ok(
+    !audit.findings.some((f) => f.link === "Prompt S/N" && f.message.includes("body.interoception")),
+    "ASKED_IN_FULL jobs must not emit false-positive RED opaque-ID alerts",
+  );
+  assert.ok(audit.promptJobs.find((j) => j.job === "body.interoception")?.askedInFull === true);
   assert.ok(classes.has("Decisions:Collapsed"), "must flag 0% held_ground and 0% null glance");
   assert.ok(classes.has("Felt->Action:Context-only"), "must flag tiredness failing to raise silence");
   assert.match(formatChainAuditLines(audit).join("\n"), /^Chain audit:/u);

@@ -12,7 +12,7 @@ import { closeness, decodeMeaning } from "../../services/world-kernel/src/meanin
 import { unboundContext } from "../../services/world-kernel/src/live-world-place.mjs";
 import { evaluateIntrinsicRegulation } from "../../core/src/intrinsic-regulation.mjs";
 import { DEFAULT_ORGANISM_POLICY } from "../../core/src/organism-policy.mjs";
-import { standInsFor } from "../../integrations/ai/reasoning/stand-ins.mjs";
+import { ASKED_IN_FULL, standInsFor } from "../../integrations/ai/reasoning/stand-ins.mjs";
 
 // The urges whose differences a rehearsal of place and company should show.
 const URGES = ["sensory_load", "social_contact", "social_energy"];
@@ -320,7 +320,8 @@ export function auditCapturedRun(captures = [], { modelCalls = [], applyStandIns
     const job = String(event.prompt ?? event.kind ?? "unknown").split("@")[0];
     const cap = typeof event.capture === "string" ? JSON.parse(event.capture) : (event.capture ?? {});
     const input = cap.input ?? {};
-    const seenInput = applyStandIns ? standInsFor(input).input : input;
+    const inFullByDesign = ASKED_IN_FULL.includes(job);
+    const seenInput = applyStandIns && !inFullByDesign ? standInsFor(input).input : input;
     const text = JSON.stringify(seenInput);
     const opaqueMatches = text.match(OPAQUE_ID_RX) ?? [];
     const opaqueChars = opaqueMatches.reduce((a, b) => a + b.length, 0);
@@ -416,6 +417,7 @@ export function auditCapturedRun(captures = [], { modelCalls = [], applyStandIns
     const topKey = [...pay.topKeys.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
     return {
       job, calls: tok.calls || pay.captures,
+      askedInFull: ASKED_IN_FULL.includes(job),
       avgInputTokens: tok.calls > 0 ? Math.round(tok.inputTokens / tok.calls) : Math.round((pay.inputChars / Math.max(1, pay.captures)) / 4),
       cachedPct: pct100(tok.cachedTokens, tok.inputTokens),
       opaqueIdPct: pct100(pay.opaqueChars, pay.inputChars),
@@ -472,7 +474,7 @@ export function auditCapturedRun(captures = [], { modelCalls = [], applyStandIns
     }
   }
   for (const j of promptJobs) {
-    if (j.opaqueIdPct >= 10 && j.calls >= 10) {
+    if (!j.askedInFull && j.opaqueIdPct >= 10 && j.calls >= 10) {
       findings.push({ severity: "RED", classification: "Bloated", link: "Prompt S/N", message: `${j.job} spends ${j.opaqueIdPct}% of input chars on opaque hex IDs (${j.calls} calls).` });
     }
     if (j.job === "social.live-turn" && j.largestBlockPct >= 55 && j.calls >= 10) {
@@ -516,7 +518,7 @@ export function formatChainAuditLines(audit) {
   for (const f of audit.findings) {
     lines.push(`  [${f.severity.padEnd(6)}] [${f.classification.padEnd(13)}] ${f.link.padEnd(13)} ${f.message}`);
   }
-  const topHex = audit.promptJobs.filter((j) => j.opaqueIdPct >= 10).slice(0, 5);
+  const topHex = audit.promptJobs.filter((j) => !j.askedInFull && j.opaqueIdPct >= 10).slice(0, 5);
   if (topHex.length > 0) {
     lines.push(`  top hex-ID jobs: ${topHex.map((j) => `${j.job} ${j.opaqueIdPct}%`).join(" · ")}`);
   }

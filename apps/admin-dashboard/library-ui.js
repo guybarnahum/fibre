@@ -151,6 +151,28 @@ export function renderLibraryPage() {
         heading: work.kind === "screening" ? "Grounded Screening Text" : "Edition Text Preview",
         node: reader,
       });
+    } else if (catalog.storageKind === "cloudflare-d1-r2" && work.editionId) {
+      const reader = el("div", "library-reader-text");
+      reader.append(el("p", "cockpit-muted", "Loading immutable edition from R2…"));
+      sections.push({
+        heading: work.kind === "screening" ? "Grounded Screening Text (R2)" : "Edition Text (R2)",
+        node: reader,
+      });
+      fetch(`/api/library/editions/${encodeURIComponent(work.editionId)}/text`, { headers: { Accept: "text/plain" } })
+        .then((res) => (res.ok ? res.text() : Promise.reject(new Error(`HTTP ${res.status}`))))
+        .then((text) => {
+          reader.replaceChildren();
+          const clipped = text.length > 12_000 ? `${text.slice(0, 12_000).trimEnd()}…` : text;
+          for (const para of clipped.split(/\n\n+/u).filter(Boolean)) {
+            reader.append(el("p", null, para));
+          }
+          if (text.length > 12_000) {
+            reader.append(el("p", "cockpit-muted", `Showing first 12,000 chars of ${formatBytes(work.size)} edition from R2.`));
+          }
+        })
+        .catch((err) => {
+          reader.replaceChildren(el("p", "cockpit-error", `Could not load edition text from R2: ${err.message}`));
+        });
     }
 
     const links = [];

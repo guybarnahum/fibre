@@ -1,0 +1,31 @@
+{
+  "$schema": "../../../../node_modules/wrangler/config-schema.json",
+  "name": "fibre-library",
+  "main": "./worker.mjs",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "FIBRE_ENVIRONMENT": "production"
+  },
+  "secrets": {
+    "required": [
+      "FIBRE_PRIVATE_TOKEN"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "LIBRARY_CATALOG",
+      "database_name": "fibre-library-catalog"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "LIBRARY_OBJECTS",
+      "bucket_name": "fibre-library-objects"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

@@ -10,11 +10,21 @@ export const D1_MIGRATIONS_BY_BINDING = Object.freeze({
     "infra/providers/cloudflare/d1/0003_activity_thread_heads.sql",
     "infra/providers/cloudflare/d1/0004_activity_recent_index.sql",
   ]),
+  LIBRARY_CATALOG:Object.freeze([
+    "infra/providers/cloudflare/d1/0001_library_catalog.sql",
+  ]),
 });
 
 const D1_REQUIRED_OBJECTS_BY_BINDING = Object.freeze({
   PRESENTATION_CATALOG:Object.freeze([
     Object.freeze({ type:"table", name:"fibre_catalog" }),
+  ]),
+  LIBRARY_CATALOG:Object.freeze([
+    Object.freeze({ type:"table", name:"works" }),
+    Object.freeze({ type:"table", name:"editions" }),
+    Object.freeze({ type:"table", name:"fetch_log" }),
+    Object.freeze({ type:"index", name:"idx_library_works_kind_published_at" }),
+    Object.freeze({ type:"trigger", name:"editions_no_update" }),
   ]),
   ACTIVITY_LOG:Object.freeze([
     Object.freeze({ type:"table", name:"fibre_activity_log" }),
