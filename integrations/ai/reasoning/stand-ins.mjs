@@ -1,31 +1,37 @@
 // Opaque World references in a model's input (`thr_…`, `mem_…`, `evt_…`,
 // with 16 or more hex characters) carry no meaning the model can read, yet on
 // Dec 3 they were 13–41% of what several jobs sent (contact.decision 34%,
-// mostly provenance refs). A model sees each as a short stand-in, numbered in
-// order of first appearance (`thr_1`, `mem_2`, …), so an unchanged prefix of
-// the input keeps the same stand-ins and still matches a provider's prompt
-// cache. What the model answers is translated back before anyone reads it,
-// so World checks every reference against what it offered, exactly as before.
-// Text, never meaning: nothing is dropped, reordered or summarized.
+// mostly provenance refs). A model sees each as a short stand-in: the
+// reference's own first hex characters (`thr_0d3f`, `mem_9a8b`), longer only
+// where another reference in the same input would read the same. They carry
+// no order (numbered stand-ins, Dec 6, seemed to nudge whom a Thread chose),
+// and a reference reads the same in every request, so a provider's prompt
+// cache still matches. What the model answers is translated back before
+// anyone reads it, so World checks every reference against what it offered,
+// exactly as before. Text, never meaning: nothing is dropped, reordered or
+// summarized.
 const OPAQUE = /\b([a-z][a-z0-9]{1,11})_([0-9a-f]{16,})\b/gu;
-const STAND_IN = /\b([a-z][a-z0-9]{1,11})_(\d{1,5})\b/gu;
+const STAND_IN = /\b([a-z][a-z0-9]{1,11})_([0-9a-f]{4,15})\b/gu;
+const SHORTEST = 4;
 
 // The input as the model sees it, and how to read its answer back.
 export function standInsFor(input) {
   const original = JSON.stringify(input ?? null);
   const toStandIn = new Map(), toRef = new Map();
-  let next = 0;
-  const nameFor = (ref, prefix) => {
+  const nameFor = (ref, prefix, hex) => {
     if (!toStandIn.has(ref)) {
-      let standIn;
-      // A stand-in never borrows a name the input already uses.
-      do { next += 1; standIn = `${prefix}_${next}`; } while (new RegExp(`\\b${standIn}\\b`, "u").test(original));
+      // Its own first hex characters; longer while another reference here,
+      // or a name the input already uses, would read the same.
+      let length = SHORTEST, standIn;
+      do { standIn = `${prefix}_${hex.slice(0, length)}`; length += 2; }
+      while (length <= 16 && (toRef.has(standIn) || new RegExp(`\\b${standIn}\\b`, "u").test(original)));
+      if (toRef.has(standIn)) standIn = ref;
       toStandIn.set(ref, standIn);
       toRef.set(standIn, ref);
     }
     return toStandIn.get(ref);
   };
-  const shown = (value) => typeof value === "string" ? value.replace(OPAQUE, (ref, prefix) => nameFor(ref, prefix))
+  const shown = (value) => typeof value === "string" ? value.replace(OPAQUE, (ref, prefix, hex) => nameFor(ref, prefix, hex))
     : Array.isArray(value) ? value.map(shown)
       : value !== null && typeof value === "object"
         ? Object.fromEntries(Object.entries(value).map(([key, item]) => [shown(key), shown(item)])) : value;
