@@ -79,6 +79,7 @@ export function openEvidenceDrawer({ eyebrow = "Evidence", title = "Details", su
       for (const item of section.items) ul.append(el("li", null, item));
       block.append(ul);
     }
+    if (section.node) block.append(section.node);
     body.append(block);
   }
 
@@ -87,6 +88,10 @@ export function openEvidenceDrawer({ eyebrow = "Evidence", title = "Details", su
     for (const item of links) {
       const a = el("a", "button-link secondary", item.label);
       a.href = item.href;
+      if (item.external) {
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+      }
       nav.append(a);
     }
     body.append(nav);

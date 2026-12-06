@@ -11,7 +11,7 @@ const THREAD_PAGE_ROUTE = /^\/thread\/[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/u;
 
 const ADMIN_PAGES = new Set([
   "/", "/goals", "/society", "/threads", "/activity", "/appearance",
-  "/world-events", "/life", "/model-quality",
+  "/world-events", "/life", "/model-quality", "/library", "/libraries",
   "/lab/rehearsals", "/lab/model-quality",
   "/ops/births", "/ops/appearance", "/ops/activity",
 ]);

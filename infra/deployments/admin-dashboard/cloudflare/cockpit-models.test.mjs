@@ -217,3 +217,83 @@ test("Human-friendly reference resolver turns opaque hashes into names, short ha
   const unknown = describeRef("ias_7836929141647afdbd13ce396f0d09df5498e4f0450599f430f6e71f7c3b9288", catalog);
   assert.equal(unknown.label, "Assessment ias_783692…");
 });
+
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { openLibraryStore } from "../../../../integrations/library/library-store.mjs";
+import { buildLibraryCatalogBundle } from "../../../../tools/library/export-library-bundle.mjs";
+import {
+  filterLibraryWorks,
+  normalizeLibraryCatalog,
+  summarizeLibraryHealth,
+} from "../../../../apps/admin-dashboard/library-model.mjs";
+
+test("Library exporter and /library UI model round-trip multi-kind catalogs, grounded screenings, and licence audits", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fibre-library-ui-test-"));
+  const dbPath = join(dir, "library.sqlite");
+  try {
+    const store = openLibraryStore(dbPath);
+    const wiki = store.recordWorkAndEdition({
+      ref: "wikipedia:56746570",
+      source: "wikipedia",
+      sourceId: "56746570",
+      form: "text",
+      kind: "article",
+      title: "Parasite (2019 film)",
+      byline: "Wikipedia contributors",
+      language: "en",
+      publishedAt: "2026-12-01T00:00:00Z",
+      fetchedAt: "2026-12-06T12:00:00Z",
+      license: "CC BY-SA 4.0",
+      attribution: 'Wikipedia contributors, "Parasite (2019 film)" (CC BY-SA 4.0)',
+      url: "https://en.wikipedia.org/wiki/Parasite_(2019_film)",
+      topics: ["2019 films", "South Korean films"],
+      leads: [],
+    }, "Parasite is a 2019 South Korean thriller film directed by Bong Joon-ho.");
+    store.recordWorkAndEdition({
+      ref: "library-screening:wikipedia-56746570",
+      source: "library-screening",
+      sourceId: "wikipedia-56746570",
+      form: "text",
+      kind: "screening",
+      title: "Parasite (Film Screening)",
+      byline: "Grounded from Wikipedia (gemini-3.6-flash)",
+      language: "en",
+      publishedAt: "2026-12-01T00:00:00Z",
+      fetchedAt: "2026-12-06T13:00:00Z",
+      license: "CC BY-SA 4.0",
+      attribution: `Grounded film screening rendered by gemini-3.6-flash from ${wiki.editionId}`,
+      url: "https://en.wikipedia.org/wiki/Parasite_(2019_film)",
+      topics: ["cinema", "screening"],
+      leads: [{ title: "Parasite (2019 film)", ref: "wikipedia:56746570" }],
+    }, "Parasite (Film Screening)\n\nRain floods the semi-basement flat in Seoul.");
+    store.recordFetchLog({
+      at: "2026-12-06T13:01:00Z",
+      source: "global-voices",
+      url: "https://globalvoices.org/restricted",
+      status: 200,
+      bytes: 0,
+      note: "rejected: partner restriction without open licence",
+    });
+    store.close();
+
+    const exported = buildLibraryCatalogBundle({ dbPath, name: "Staging Mirror" });
+    const catalog = normalizeLibraryCatalog(exported);
+    assert.equal(catalog.name, "Staging Mirror");
+    assert.equal(catalog.works.length, 2);
+
+    const health = summarizeLibraryHealth(catalog);
+    assert.equal(health.totalWorks, 2);
+    assert.equal(health.screenings, 1);
+    assert.equal(health.openLicencePct, 100);
+    assert.equal(health.rejectedFetches, 1);
+
+    const screenings = filterLibraryWorks(catalog, { kind: "screening", query: "Seoul" });
+    assert.equal(screenings.length, 1);
+    assert.equal(screenings[0].leads[0].ref, "wikipedia:56746570");
+    assert.match(screenings[0].previewText, /Rain floods/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -9,6 +9,7 @@ const NAV_COMMANDS = Object.freeze([
   { group: "Threads", title: "Population Directory", subtitle: "All admitted Threads, locations & continuity", href: "/activity?mode=threads" },
   { group: "Threads", title: "Life & Causes", subtitle: "Individual recorded history, choices & origins", href: "/life" },
   { group: "Lab", title: "Rehearsal Lab (A/B & rho)", subtitle: "Offline world:fast-forward dumbbell & G5.1 scatter", href: "/lab/rehearsals" },
+  { group: "Lab", title: "Libraries · World Media Catalogue", subtitle: "Browse open-licence articles, screenings, plays, essays & licence audit", href: "/library" },
   { group: "Lab", title: "Model Quality & Certifications", subtitle: "Blind review & G5.3 cognitive job status", href: "/model-quality" },
   { group: "Operate", title: "Birth Center", subtitle: "Initiate births, pending pipeline & stillborn", href: "/activity?mode=birth-center" },
   { group: "Operate", title: "Appearance Calibration Lab", subtitle: "Population Lab ancestry coverage & visual compare", href: "/appearance" },

@@ -16,6 +16,9 @@ if (threadMatch) {
 } else if (cleanPath === "/lab/rehearsals") {
   document.title = "Fibre Admin · Rehearsal Lab";
   import("/rehearsal-lab-ui.js").then(({ renderRehearsalLabPage }) => renderRehearsalLabPage());
+} else if (cleanPath === "/library" || cleanPath === "/libraries") {
+  document.title = "Fibre Admin · Libraries";
+  import("/library-ui.js").then(({ renderLibraryPage }) => renderLibraryPage());
 } else if (cleanPath === "/threads") {
   location.replace("/activity?mode=threads");
 } else if (cleanPath === "/ops/births") {

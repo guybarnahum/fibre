@@ -142,6 +142,7 @@
     "dry-run:mood": "node tools/deployment/run-with-progress.mjs dry-run:mood node --disable-warning=ExperimentalWarning tools/dry-run/mood.mjs",
     "library:keep": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/ops/library-keep.mjs",
     "library:fill": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/library/fill-library.mjs",
+    "library:export": "node --disable-warning=ExperimentalWarning tools/library/export-library-bundle.mjs",
     "thread:chain": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/ops/thread-chain.mjs",
     "world:happening-replay": "node tools/deployment/run-with-progress.mjs world:happening-replay node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/model/world-happening-replay.mjs",
     "world:snapshot": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/ops/world-snapshot.mjs",
