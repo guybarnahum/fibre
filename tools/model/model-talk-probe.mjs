@@ -15,8 +15,13 @@
 //         people mostly act on how they feel, though not always;
 //   lean     the Thread's own evidence without its interests, livelihood and
 //         skills (two thirds of the request): does its talk grow alike, or freer?
+//   alone    worn out, and nothing else the Body feels: whether tiredness is
+//         ignored, or drowned among the other felt lines (9.6 a turn on sol-1).
+// Besides going quiet, a turn may close the talk in words, as the prompt asks
+// ("a brief goodbye or a word that it is returning to what it was doing"):
+// counted by a few plain closing phrases, so read it as approximate.
 //
-//   npm run model:talk-probe -- --run <fast-forward dir> [--limit 40] [--arms none,little,tiring,worn,voiced,lean] [--model provider:model]
+//   npm run model:talk-probe -- --run <fast-forward dir> [--limit 40] [--arms none,little,tiring,worn,voiced,lean,alone] [--model provider:model]
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
@@ -38,7 +43,8 @@ const RESTORE_LINE = /would restore you|would revive you/u;
 const FELT = "It is felt, not an order; this Thread may talk on while tired or leave while fresh, as its own judgment and the moment decide.";
 const VOICED = "It is how this person feels now, and people mostly act on how they feel, though not always.";
 const SPOKE = /^(SAY|INTRODUCE|PROPOSE|AGREE):/u;
-const ARMS = ["none", "little", "tiring", "worn", "voiced", "lean"];
+const ARMS = ["none", "little", "tiring", "worn", "voiced", "lean", "alone"];
+const CLOSING = /\b(good ?bye|bye|see you|take care|I['’]ll (head|get|go) back|I should (go|head|get back)|let me get back|back to (my|the) |leave it (there|for now))/iu;
 
 // The same turn with its tiredness of talk at a band: the line replaced, or
 // with what would restore it removed when it is not tired at all.
@@ -67,6 +73,14 @@ export function turnOf(text) {
   return { reading, regard, did, said: SPOKE.test(act) ? act.replace(SPOKE, "").trim() : null };
 }
 export const quiet = (turn) => turn.did === "paused" || turn.did === "silent";
+export const closes = (turn) => quiet(turn) || (turn.said !== null && CLOSING.test(turn.said));
+
+// Worn out by talk, and nothing else felt.
+export function onlyWorn(input) {
+  const copy = structuredClone(input);
+  copy.liveInteraction = { ...copy.liveInteraction, body: [TIREDNESS.worn] };
+  return copy;
+}
 
 function args(argv) {
   const o = { run: null, limit: 40, arms: ARMS, model: null, concurrency: 4 };
@@ -78,7 +92,7 @@ function args(argv) {
     else throw new Error(`unknown option ${name}`);
   }
   if (!o.run || !(o.limit >= 2) || o.arms.some((arm) => !ARMS.includes(arm))) {
-    throw new Error("usage: model:talk-probe -- --run <fast-forward dir> [--limit 40] [--arms none,little,tiring,worn,voiced,lean] [--model provider:model]");
+    throw new Error("usage: model:talk-probe -- --run <fast-forward dir> [--limit 40] [--arms none,little,tiring,worn,voiced,lean,alone] [--model provider:model]");
   }
   return o;
 }
@@ -126,7 +140,8 @@ async function main() {
   let done = 0;
   const arms = { none: (t) => ask(tiredAt(t.input, "none"), prompt.text), little: (t) => ask(tiredAt(t.input, "little"), prompt.text),
     tiring: (t) => ask(tiredAt(t.input, "tiring"), prompt.text), worn: (t) => ask(tiredAt(t.input, "worn"), prompt.text),
-    voiced: (t) => ask(tiredAt(t.input, "worn"), voicedPrompt), lean: (t) => ask(leaner(t.input), prompt.text) };
+    voiced: (t) => ask(tiredAt(t.input, "worn"), voicedPrompt), lean: (t) => ask(leaner(t.input), prompt.text),
+    alone: (t) => ask(onlyWorn(t.input), prompt.text) };
   const answered = await pool(turns, o.concurrency, async (turn) => {
     const results = Object.fromEntries(await Promise.all([["asWas", () => ask(turn.input, prompt.text)], ...o.arms.map((arm) => [arm, () => arms[arm](turn)])]
       .map(async ([arm, run]) => [arm, await run()])));
@@ -165,11 +180,13 @@ async function main() {
     const rows = usable.map((item) => read(item, arm));
     const share = (test) => rows.filter(test).length / rows.length;
     const change = arm === "asWas" ? null : pairedChange(usable.map((item) => [quiet(read(item, "asWas")) ? 1 : 0, quiet(read(item, arm)) ? 1 : 0]));
-    const row = { quiet: share(quiet), silent: share((t) => t.did === "silent"), heldGround: share((t) => t.regard === "held_ground"),
+    const ended = arm === "asWas" ? null : pairedChange(usable.map((item) => [closes(read(item, "asWas")) ? 1 : 0, closes(read(item, arm)) ? 1 : 0]));
+    const row = { quiet: share(quiet), silent: share((t) => t.did === "silent"), closes: share(closes), closesChange: ended, heldGround: share((t) => t.regard === "held_ground"),
       credited: share((t) => t.regard === "credited"), gaveWay: share((t) => t.regard === "gave_way"), alike: alike(arm), change };
     report.arms[arm] = row;
     console.log(`  ${arm.padEnd(7)} quiet ${pct(row.quiet)} (silent ${pct(row.silent)})`
       + `${change ? ` · change ${Math.round(100 * change.change)} points [${Math.round(100 * change.low)}, ${Math.round(100 * change.high)}]` : ""}`
+      + ` · quiet or closing ${pct(row.closes)}${ended ? ` (${ended.change >= 0 ? "+" : ""}${Math.round(100 * ended.change)})` : ""}`
       + ` · held ground ${pct(row.heldGround)} · credited ${pct(row.credited)} · gave way ${pct(row.gaveWay)}`
       + ` · words alike across Threads ${row.alike === null ? "—" : row.alike.toFixed(3)}`);
   }

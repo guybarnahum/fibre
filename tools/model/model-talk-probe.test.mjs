@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { leaner, quiet, tiredAt, turnOf } from "./model-talk-probe.mjs";
+import { closes, leaner, onlyWorn, quiet, tiredAt, turnOf } from "./model-talk-probe.mjs";
 
 const input = { thread: { threadId: "thr_a" },
   developedSelfEvidence: [{ kind: "interest", text: "Weighing claims" }, { kind: "semantic_state", text: "warm toward Bontu" },
@@ -16,6 +16,7 @@ test("a recorded turn is asked again with only its tiredness of talk, or its own
     "a Body not tired at all still felt tired, or still wanted restoring");
   assert.deepEqual(leaner(input).developedSelfEvidence.map((item) => item.kind), ["semantic_state"],
     "the leaner evidence kept interests, livelihood or skills, or lost its states");
+  assert.deepEqual(onlyWorn(input).liveInteraction.body, ["You are worn out by talk."], "worn out alone carried other felt lines");
   assert.equal(input.liveInteraction.body[0], "Talking has begun to tire you a little.", "the recorded turn itself was changed");
 });
 
@@ -23,4 +24,5 @@ test("what a turn did is read from its own first words and act", () => {
   assert.deepEqual(turnOf("nothing_new held_ground SAY: No, it is east."), { reading: "nothing_new", regard: "held_ground", did: "spoke", said: "No, it is east." });
   assert.equal(quiet(turnOf("some_new ordinary PAUSE: a nod")), true, "a pause was not read as going quiet");
   assert.equal(quiet(turnOf("new credited ACT: hands over the map")), false, "an act was read as going quiet");
+  assert.equal(closes(turnOf("nothing_new ordinary SAY: Good talk. I'll head back to my notes.")), true, "a spoken goodbye was not read as closing the talk");
 });
