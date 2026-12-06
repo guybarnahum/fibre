@@ -91,7 +91,7 @@ Admission rule: a work is admitted only when its source attests it is in the pub
 The same work and edition model carries two orthogonal dimensions:
 
 - **`form`** — how a work is perceived: `text` now; `image`, `audio`, and `film` later.
-- **`kind`** — what kind of text work it is (`form: "text"`): `book`, `article`, `news`, `discussion`, `play`, `abstract`, or `transcript`.
+- **`kind`** — what kind of text work it is (`form: "text"`): `book`, `article`, `news`, `discussion`, `play`, `essay`, `abstract`, or `transcript`.
 
 #### Modern open-licence text works (`form: "text"`, amended Dec 5, 2026)
 
@@ -105,6 +105,7 @@ Classic books and neutral reference articles alone cannot supply modern-world br
   - **Global Voices** (`CC BY 3.0`, official feed/API; **verify each post's licence** because some partner content is republished under other terms; text only, no images or image-credit captions) — `kind: "news"`. *(Wikinews is excluded because the Wikimedia Foundation is shutting it down.)*
   - **Stack Exchange** (`CC BY-SA 4.0`, official Stack Exchange v2.3 API; question plus top competing attributed answers, text only) across art/meaning (`scifi`, `movies`, `literature`, `philosophy`, `worldbuilding`, `music`) and practical craft/skills (`writing`, `photography`, `cooking`, `ux`, `softwareengineering`) — `kind: "discussion"`.
   - **Wikisource plays & dramatic works** (`Public Domain`, official Wikisource MediaWiki API; dialogue and stage directions) — `kind: "play"`.
+  - **The Public Domain Review essays** (`CC BY-SA 4.0`, official RSS feed + per-page `CC BY-SA` verification; text only, no images or image-credit captions) — `kind: "essay"`.
   - **arXiv metadata and abstracts** (`CC0 1.0`, official arXiv API) — `kind: "abstract"`.
   - Open-licence **transcripts** (`kind: "transcript"`) only when an official source explicitly attests public domain, CC0, CC BY, or CC BY-SA.
   - Copyrighted general news RSS feeds, Reddit/social-platform scrapes, copyrighted movie scripts, and non-open transcripts are **rejected** under the admission rule.

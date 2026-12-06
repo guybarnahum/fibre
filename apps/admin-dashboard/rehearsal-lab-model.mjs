@@ -41,6 +41,39 @@ export const REHEARSAL_METRICS = Object.freeze([
   Object.freeze({ key: "topVenuePct", label: "Top-venue share (%)", unit: "pp" }),
 ]);
 
+export function normalizeChainAudit(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const findings = (Array.isArray(raw.findings) ? raw.findings : []).map((f) => Object.freeze({
+    severity: String(f.severity ?? "YELLOW").toUpperCase() === "RED" ? "RED" : "YELLOW",
+    classification: String(f.classification ?? "Finding"),
+    link: String(f.link ?? "Chain"),
+    message: String(f.message ?? ""),
+  }));
+  const coupling = (Array.isArray(raw.coupling) ? raw.coupling : []).map((c) => Object.freeze({
+    line: String(c.line ?? ""),
+    presentN: Number(c.presentN ?? 0),
+    absentN: Number(c.absentN ?? 0),
+    quietWithPct: round2(Number(c.quietWithPct ?? 0)),
+    quietWithoutPct: round2(Number(c.quietWithoutPct ?? 0)),
+    liftPp: round2(Number(c.liftPp ?? 0)),
+  }));
+  const topHexJobs = (Array.isArray(raw.topHexJobs) ? raw.topHexJobs : []).map((j) => Object.freeze({
+    job: String(j.job ?? "unknown"),
+    calls: Number(j.calls ?? 0),
+    opaqueIdPct: round2(Number(j.opaqueIdPct ?? 0)),
+  }));
+  return Object.freeze({
+    redCount: Number(raw.redCount ?? findings.filter((f) => f.severity === "RED").length),
+    yellowCount: Number(raw.yellowCount ?? findings.filter((f) => f.severity === "YELLOW").length),
+    liveTurns: Number(raw.liveTurns ?? 0),
+    glances: Number(raw.glances ?? 0),
+    avgBodyLines: round2(Number(raw.avgBodyLines ?? 0)),
+    findings: Object.freeze(findings),
+    coupling: Object.freeze(coupling),
+    topHexJobs: Object.freeze(topHexJobs),
+  });
+}
+
 export function normalizeRehearsalReport(raw) {
   if (!raw || typeof raw !== "object") throw new TypeError("Rehearsal report must be a JSON object");
   const rawThreads = Array.isArray(raw.threads) ? raw.threads : [];
@@ -113,6 +146,15 @@ export function normalizeRehearsalReport(raw) {
     verdict = falsified ? "falsified" : passed ? "pass" : "inconclusive";
   }
 
+  const chainAudit = normalizeChainAudit(raw.chainAudit ?? null);
+  const controlChainAudit = normalizeChainAudit(raw.controlChainAudit ?? null);
+  const chainAuditDelta = chainAudit && controlChainAudit
+    ? Object.freeze({
+      redDelta: chainAudit.redCount - controlChainAudit.redCount,
+      yellowDelta: chainAudit.yellowCount - controlChainAudit.yellowCount,
+    })
+    : null;
+
   return Object.freeze({
     id: String(raw.id ?? raw.runId ?? "rehearsal-ab"),
     title: String(raw.title ?? "World Rehearsal A/B"),
@@ -128,6 +170,9 @@ export function normalizeRehearsalReport(raw) {
     otherMeanShift,
     guardrails,
     verdict,
+    chainAudit,
+    controlChainAudit,
+    chainAuditDelta,
     societyBundle: raw.societyBundle ?? raw.society ?? null,
     goalScore: raw.goalScore ?? null,
   });

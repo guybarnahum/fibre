@@ -310,3 +310,30 @@ a.ref-chip:hover, button.ref-chip:hover { border-color: var(--accent); backgroun
 .ref-kind-mem .ref-chip-kind, .ref-kind-enc .ref-chip-kind { color: var(--blue); }
 .ref-kind-lrel .ref-chip-kind { color: var(--warning); }
 .ref-chip-more { border-style: dashed; color: var(--muted); font-weight: 650; }
+
+/* Runtime Chain Weak-Link Audit (/lab/rehearsals) */
+.evidence-pill.is-chain-red { background: var(--danger-soft); color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent); }
+.chain-audit-findings { display: grid; gap: 6px; }
+.chain-finding-row {
+  width: 100%; text-align: left; display: flex; align-items: flex-start; gap: 10px;
+  padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface-subtle); color: var(--text); cursor: pointer;
+}
+.chain-finding-row.is-red { border-color: color-mix(in srgb, var(--danger) 35%, var(--border)); }
+.chain-finding-row.is-yellow { border-color: color-mix(in srgb, var(--warning) 35%, var(--border)); }
+.chain-finding-row:hover { border-color: var(--accent); }
+.chain-sev-badge {
+  flex: 0 0 auto; padding: 2px 6px; border-radius: 5px; font-size: 9.5px;
+  font-weight: 750; letter-spacing: .04em; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.chain-sev-badge.is-red { background: var(--danger-soft); color: var(--danger); }
+.chain-sev-badge.is-yellow { background: var(--warning-soft); color: var(--warning); }
+.chain-finding-copy { display: grid; gap: 2px; min-width: 0; }
+.chain-finding-copy strong { font-size: 12px; }
+.chain-finding-copy span { font-size: 11px; color: var(--muted); line-height: 1.4; }
+.chain-subhead { margin: 4px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.chain-coupling-wrap { overflow-x: auto; }
+.chain-coupling-table { width: 100%; border-collapse: collapse; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.chain-coupling-table th, .chain-coupling-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.chain-coupling-table th { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.chain-coupling-line { max-width: 460px; }

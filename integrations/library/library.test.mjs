@@ -11,6 +11,7 @@ import { fillGlobalVoices, stripHtmlToPlainText, verifyGlobalVoicesPostLicense }
 import { fillStackExchange } from "./stack-exchange.mjs";
 import { fillWikisourcePlays } from "./wikisource-plays.mjs";
 import { fillArxivAbstracts } from "./arxiv.mjs";
+import { fillPublicDomainReviewEssays } from "./public-domain-review.mjs";
 
 function tempDir() {
   return mkdtempSync(join(tmpdir(), "fibre-library-test-"));
@@ -476,6 +477,84 @@ test("Wikisource plays and arXiv adapters admit Public Domain drama and CC0 scie
     assert.equal(abs.license, "CC0 1.0");
     assert.deepEqual(abs.authors, [{ name: "Dawit Mengistu, Sara Alemayehu" }]);
     assert.ok(abs.subjects.includes("artificial intelligence") && abs.subjects.includes("economics"));
+  } finally {
+    store.close();
+  }
+});
+
+test("Public Domain Review adapter admits attested CC BY-SA essays stripped of captions and rejects unattested pages", async () => {
+  const rss = `<?xml version="1.0" encoding="UTF-8"?>
+  <rss version="2.0"><channel>
+    <item>
+      <title><![CDATA[The Architecture of Echoes &amp; Glass]]></title>
+      <link>https://publicdomainreview.org/essay/architecture-of-echoes</link>
+      <pubDate>Thu, 20 Nov 2026 10:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title><![CDATA[Collection entry not an essay]]></title>
+      <link>https://publicdomainreview.org/collection/skip-me</link>
+      <pubDate>Thu, 20 Nov 2026 10:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title><![CDATA[Unlicensed Essay Candidate]]></title>
+      <link>https://publicdomainreview.org/essay/unlicensed-essay</link>
+      <pubDate>Fri, 21 Nov 2026 10:00:00 GMT</pubDate>
+    </item>
+  </channel></rss>`;
+
+  const goodEssayHtml = `<html><head><title>The Architecture of Echoes</title></head><body>
+    <header><p>Site navigation text that must be stripped cleanly from the essay edition.</p></header>
+    <main>
+      <div>By <a href="/contributor/elena-vargas">Elena Vargas</a></div>
+      <figure><img src="/img.jpg"/><figcaption>Fig. 1. Acoustic chamber — Source.</figcaption></figure>
+      <p>Photograph of the domed reading room in 1894 — Source (Sailko, CC BY-SA 3.0).</p>
+      <p>Acoustic engineers of the late nineteenth century treated rooms not as silent boxes but as instruments whose plaster curves could either clarify a human voice or bury it beneath competing reflections across the hall.</p>
+      <p>When civic architects traded heavy timber ceilings for iron and glass domes, musicians and lecturers suddenly had to argue over what a public gathering should sound like, debating whether resonance heightened awe or simply rewarded whoever shouted loudest.</p>
+      <p>The Public Domain Review receives a small percentage commission from Bookshop.org purchases.</p>
+      <p>The text of this essay is published under a CC BY-SA license, see here for details.</p>
+      <p>Enjoyed this piece? We need your help to keep publishing.</p>
+      <p>Our latest content, your inbox, every fortnight</p>
+      <a href="/tag/architecture">Architecture</a>
+      <a href="/tag/sound">Sound</a>
+    </main>
+    <footer><a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></footer>
+  </body></html>`;
+
+  const unattestedHtml = `<html><body><main>
+    <p>${"This candidate essay page has plenty of text about historical cinema and painted lanterns but omits any Creative Commons licence link anywhere in the HTML. ".repeat(5)}</p>
+  </main></body></html>`;
+
+  const fakeFetch = async (url) => {
+    if (url.endsWith("/rss.xml")) return new Response(rss, { status: 200, headers: { "Content-Type": "application/xml" } });
+    if (url.endsWith("/architecture-of-echoes")) return new Response(goodEssayHtml, { status: 200, headers: { "Content-Type": "text/html" } });
+    return new Response(unattestedHtml, { status: 200, headers: { "Content-Type": "text/html" } });
+  };
+
+  const store = openLibraryStore(":memory:");
+  try {
+    const res = await fillPublicDomainReviewEssays({
+      store,
+      maxEssays: 5,
+      gapMs: 0,
+      fetchImpl: fakeFetch,
+      now: () => "2026-12-06T12:00:00Z",
+    });
+    assert.equal(res.admitted.length, 1, "only CC BY-SA attested essay may be admitted");
+    assert.equal(res.rejected.length, 1, "unattested essay page must be rejected fail-closed");
+
+    const work = store.getWork("public-domain-review:architecture-of-echoes");
+    assert.equal(work.kind, "essay");
+    assert.equal(work.license, "CC BY-SA 4.0");
+    assert.deepEqual(work.authors, [{ name: "Elena Vargas" }]);
+    assert.equal(work.publishedAt, "2026-11-20T10:00:00.000Z");
+    assert.ok(work.subjects.includes("Architecture") && work.subjects.includes("Sound"));
+
+    const passage = store.readEditionPassage({ workRef: "public-domain-review:architecture-of-echoes" });
+    assert.match(passage.text, /Acoustic engineers of the late nineteenth century/);
+    assert.match(passage.text, /musicians and lecturers suddenly had to argue/);
+    assert.ok(!passage.text.includes("Site navigation text"), "header chrome must be stripped");
+    assert.ok(!passage.text.includes("— Source"), "image source captions must be stripped");
+    assert.ok(!passage.text.includes("Bookshop.org") && !passage.text.includes("Enjoyed this piece"), "PDR bookshop and donation boilerplate must be stripped");
   } finally {
     store.close();
   }

@@ -118,6 +118,31 @@ test("Rehearsal Lab model computes Spearman rho and enforces the G5.1 gate", () 
   });
   assert.equal(falsified.verdict, "falsified");
   assert.equal(falsified.guardrails.homeOk, false);
+  assert.equal(falsified.chainAudit, null);
+  assert.equal(falsified.chainAuditDelta, null);
+
+  const audited = normalizeRehearsalReport({
+    id: "ff-b2a-chain",
+    threads: [
+      { name: "Bontu", sensoryDirection: "reduced_motion", sensoryPress: 0.99, control: { busyPublicPct: 40, homePct: 30 }, treatment: { busyPublicPct: 32, homePct: 35 } },
+      { name: "Kadir", sensoryDirection: "space", sensoryPress: 0.92, control: { busyPublicPct: 38, homePct: 45 }, treatment: { busyPublicPct: 31, homePct: 52 } },
+      { name: "Hassan", sensoryDirection: "neutral", sensoryPress: 0.22, control: { busyPublicPct: 50, homePct: 20 }, treatment: { busyPublicPct: 51, homePct: 19 } },
+    ],
+    chainAudit: {
+      redCount: 2,
+      yellowCount: 1,
+      liveTurns: 120,
+      glances: 50,
+      avgBodyLines: 4.1,
+      findings: [{ severity: "RED", classification: "Collapsed", link: "Decisions", message: "held_ground 1/120." }],
+      coupling: [{ line: "[any tiredness of talk -> SILENT]", presentN: 30, absentN: 90, quietWithPct: 60, quietWithoutPct: 40, liftPp: 20 }],
+    },
+    controlChainAudit: { redCount: 5, yellowCount: 2, liveTurns: 110, glances: 45, avgBodyLines: 9.2, findings: [] },
+  });
+  assert.equal(audited.chainAudit.redCount, 2);
+  assert.equal(audited.chainAudit.findings[0].classification, "Collapsed");
+  assert.equal(audited.chainAudit.coupling[0].liftPp, 20);
+  assert.deepEqual(audited.chainAuditDelta, { redDelta: -3, yellowDelta: -1 });
 });
 
 test("Body panel model exposes already-computed learning, ambience, atMoments, and warmth/promise/staleness", () => {

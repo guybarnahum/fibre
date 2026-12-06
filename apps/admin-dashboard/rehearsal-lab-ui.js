@@ -162,6 +162,107 @@ function renderScatterPlot(report) {
   return box;
 }
 
+function renderChainAuditPanel(report) {
+  const ca = report.chainAudit;
+  const panel = el("section", "panel");
+  const head = el("div", "panel-head");
+  const title = el("div");
+  title.append(
+    el("h2", null, "Runtime Chain Weak-Link Audit"),
+    el("p", null, ca
+      ? `${ca.liveTurns} live turns · avg ${ca.avgBodyLines.toFixed(1)} Body lines/turn · ${ca.glances} glances (measured on what the model saw via stand-ins).`
+      : "No captured model calls were attached to this rehearsal bundle. Re-export with world:cockpit-export on a run containing events.jsonl captures."),
+  );
+  const badges = el("div", "evidence-pills");
+  if (ca) {
+    badges.append(
+      el("span", `evidence-pill ${ca.redCount > 0 ? "is-chain-red" : "is-behavioral"}`, `${ca.redCount} RED`),
+      el("span", `evidence-pill ${ca.yellowCount > 0 ? "is-rehearsal" : "is-structural"}`, `${ca.yellowCount} YELLOW`),
+    );
+    if (report.chainAuditDelta) {
+      const d = report.chainAuditDelta.redDelta;
+      const sign = d > 0 ? "+" : "";
+      const tone = d < 0 ? "is-behavioral" : d > 0 ? "is-chain-red" : "is-structural";
+      badges.append(el("span", `evidence-pill ${tone}`, `vs control: ${sign}${d} RED`));
+    }
+  }
+  head.append(title, badges);
+  panel.append(head);
+
+  if (!ca) return panel;
+
+  const body = el("div", "cockpit-panel-body");
+
+  if (ca.findings.length === 0) {
+    body.append(el("p", "cockpit-muted", "No weak-link alerts fired across stimulus novelty, Body range, interoception, prompt signal-to-noise, decision collapse, or Felt -> Action lift."));
+  } else {
+    const list = el("div", "chain-audit-findings");
+    for (const f of ca.findings) {
+      const row = el("button", `chain-finding-row ${f.severity === "RED" ? "is-red" : "is-yellow"}`);
+      row.type = "button";
+      const tag = el("span", `chain-sev-badge ${f.severity === "RED" ? "is-red" : "is-yellow"}`, f.severity);
+      const meta = el("div", "chain-finding-copy");
+      meta.append(
+        el("strong", null, `${f.link} · ${f.classification}`),
+        el("span", null, f.message),
+      );
+      row.append(tag, meta);
+      row.addEventListener("click", () => {
+        openEvidenceDrawer({
+          eyebrow: `Runtime Chain Audit (${f.severity})`,
+          title: `${f.link} · ${f.classification}`,
+          sections: [
+            {
+              heading: "Weak-Link Finding",
+              rows: [
+                ["Severity", f.severity],
+                ["Classification", f.classification],
+                ["Chain link", f.link],
+                ["Observation", f.message],
+              ],
+            },
+          ],
+          json: f,
+        });
+      });
+      list.append(row);
+    }
+    body.append(list);
+  }
+
+  if (ca.topHexJobs.length > 0) {
+    body.append(el("p", "cockpit-error", `Opaque hex IDs >= 10% on what the model saw: ${ca.topHexJobs.map((j) => `${j.job} (${j.opaqueIdPct}%, n=${j.calls})`).join(" · ")}`));
+  }
+
+  if (ca.coupling.length > 0) {
+    const wrap = el("div", "chain-coupling-wrap");
+    wrap.append(el("h3", "chain-subhead", "Felt -> Quiet / Silent Coupling"));
+    const table = el("table", "chain-coupling-table");
+    const thead = el("thead");
+    const hr = el("tr");
+    for (const h of ["Felt Body Line", "Quiet when felt", "Quiet when absent", "Lift"]) hr.append(el("th", null, h));
+    thead.append(hr);
+    const tbody = el("tbody");
+    for (const c of ca.coupling) {
+      const tr = el("tr");
+      const liftClass = c.liftPp <= 0 ? "is-neg" : c.liftPp >= 10 ? "is-pos" : "is-zero";
+      tr.append(
+        el("td", "chain-coupling-line", c.line),
+        el("td", null, `${c.quietWithPct}% (n=${c.presentN})`),
+        el("td", null, `${c.quietWithoutPct}% (n=${c.absentN})`),
+        el("td", `score-value ${liftClass}`, `${c.liftPp > 0 ? "+" : ""}${c.liftPp} pp`),
+      );
+      tbody.append(tr);
+    }
+    table.append(thead, tbody);
+    wrap.append(table);
+    body.append(wrap);
+  }
+
+  panel.append(body);
+  return panel;
+}
+
 export function renderRehearsalLabPage() {
   const heading = $(".page-head");
   const crumb = $(".crumbs");
@@ -231,13 +332,21 @@ export function renderRehearsalLabPage() {
 
     // Top summary stats
     const stats = el("div", "pulse-kpis");
-    for (const [label, value] of [
+    const kpiRows = [
       ["Crowd-Sensitive Shift", report.sensitiveMeanShift !== null ? `${report.sensitiveMeanShift > 0 ? "+" : ""}${report.sensitiveMeanShift} pp (bar <= -5)` : "—"],
       ["Other Threads Shift", report.otherMeanShift !== null ? `${report.otherMeanShift > 0 ? "+" : ""}${report.otherMeanShift} pp (bar |x| <= 2)` : "—"],
       ["Spearman rho", report.rho !== null ? `${report.rho.toFixed(2)} (bar <= -0.50)` : "—"],
       ["Max Home Share", `${report.guardrails.maxHomePct}% (${report.guardrails.homeOk ? "OK <= 70%" : "BREACH"})`],
       ["Clock Leaks / Loops", `${report.guardrails.clockLeaks} / ${report.guardrails.collisionLoops}`],
-    ]) {
+    ];
+    if (report.chainAudit) {
+      const ca = report.chainAudit;
+      const deltaStr = report.chainAuditDelta
+        ? ` (${report.chainAuditDelta.redDelta > 0 ? "+" : ""}${report.chainAuditDelta.redDelta} vs ctrl)`
+        : "";
+      kpiRows.push(["Runtime Chain Audit", `${ca.redCount} RED · ${ca.yellowCount} YEL${deltaStr}`]);
+    }
+    for (const [label, value] of kpiRows) {
       const card = el("div", "pulse-kpi");
       card.append(el("span", null, label), el("strong", null, value));
       stats.append(card);
@@ -275,6 +384,7 @@ export function renderRehearsalLabPage() {
 
     split.append(dumbPanel, scatPanel);
     surface.append(split);
+    surface.append(renderChainAuditPanel(report));
   }
 
   openInput.addEventListener("change", async () => {

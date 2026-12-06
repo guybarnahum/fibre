@@ -10,16 +10,16 @@ const REQUEST_GAP_MS = 250;
 // Curated fixed Thread-blind public-domain plays on English Wikisource (pre-1929).
 // Each carries its real historical year so publishedAt <= World now without clock leaks.
 export const FIXED_WIKISOURCE_PLAYS = Object.freeze([
-  Object.freeze({ page: "Trifles", title: "Trifles", byline: "Susan Glaspell", publishedAt: "1916-01-01T00:00:00Z", topics: ["drama", "mystery", "ethics", "one-act play"] }),
-  Object.freeze({ page: "The Bear (Chekhov)", title: "The Bear", byline: "Anton Chekhov", publishedAt: "1888-01-01T00:00:00Z", topics: ["drama", "comedy", "character", "one-act play"] }),
-  Object.freeze({ page: "Riders to the Sea", title: "Riders to the Sea", byline: "John Millington Synge", publishedAt: "1904-01-01T00:00:00Z", topics: ["drama", "tragedy", "sea", "one-act play"] }),
-  Object.freeze({ page: "The Monkey's Paw (play)", title: "The Monkey's Paw", byline: "W. W. Jacobs & Louis N. Parker", publishedAt: "1903-01-01T00:00:00Z", topics: ["drama", "speculative fiction", "fate"] }),
   Object.freeze({ page: "A Doll's House/Act I", title: "A Doll's House (Act I)", byline: "Henrik Ibsen", publishedAt: "1879-01-01T00:00:00Z", topics: ["drama", "family", "autonomy", "society"] }),
-  Object.freeze({ page: "An Enemy of the People/Act I", title: "An Enemy of the People (Act I)", byline: "Henrik Ibsen", publishedAt: "1882-01-01T00:00:00Z", topics: ["drama", "public health", "civic truth", "conflict"] }),
+  Object.freeze({ page: "A Doll's House/Act II", title: "A Doll's House (Act II)", byline: "Henrik Ibsen", publishedAt: "1879-01-01T00:00:00Z", topics: ["drama", "family", "autonomy", "conflict"] }),
+  Object.freeze({ page: "An Enemy of the People (Ibsen)/Act I", title: "An Enemy of the People (Act I)", byline: "Henrik Ibsen", publishedAt: "1882-01-01T00:00:00Z", topics: ["drama", "public health", "civic truth", "conflict"] }),
+  Object.freeze({ page: "An Enemy of the People (Ibsen)/Act IV", title: "An Enemy of the People (Act IV)", byline: "Henrik Ibsen", publishedAt: "1882-01-01T00:00:00Z", topics: ["drama", "crowd", "civic truth", "speech"] }),
   Object.freeze({ page: "The Importance of Being Earnest/Act I", title: "The Importance of Being Earnest (Act I)", byline: "Oscar Wilde", publishedAt: "1895-01-01T00:00:00Z", topics: ["drama", "comedy", "wit", "social satire"] }),
+  Object.freeze({ page: "The Importance of Being Earnest/Act II", title: "The Importance of Being Earnest (Act II)", byline: "Oscar Wilde", publishedAt: "1895-01-01T00:00:00Z", topics: ["drama", "comedy", "wit", "identity"] }),
   Object.freeze({ page: "Pygmalion/Act I", title: "Pygmalion (Act I)", byline: "George Bernard Shaw", publishedAt: "1913-01-01T00:00:00Z", topics: ["drama", "language", "class", "comedy"] }),
-  Object.freeze({ page: "Antigone (Jebb)", title: "Antigone", byline: "Sophocles (trans. R. C. Jebb)", publishedAt: "1900-01-01T00:00:00Z", topics: ["drama", "tragedy", "civic duty", "conscience"] }),
-  Object.freeze({ page: "Suppressed Desires", title: "Suppressed Desires", byline: "Susan Glaspell & George Cram Cook", publishedAt: "1915-01-01T00:00:00Z", topics: ["drama", "comedy", "psychology", "one-act play"] }),
+  Object.freeze({ page: "Pygmalion/Act II", title: "Pygmalion (Act II)", byline: "George Bernard Shaw", publishedAt: "1913-01-01T00:00:00Z", topics: ["drama", "language", "craft", "class"] }),
+  Object.freeze({ page: "The Proposal (Anton Chekhov)", title: "The Proposal", byline: "Anton Chekhov", publishedAt: "1888-01-01T00:00:00Z", topics: ["drama", "comedy", "argument", "one-act play"] }),
+  Object.freeze({ page: "The Cherry Orchard/Act I", title: "The Cherry Orchard (Act I)", byline: "Anton Chekhov", publishedAt: "1904-01-01T00:00:00Z", topics: ["drama", "memory", "change", "society"] }),
 ]);
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

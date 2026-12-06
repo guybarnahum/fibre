@@ -40,8 +40,8 @@ function crowdingBucket(crowding, isHome, phase) {
 // local world.sqlite copy (snapshot or rehearsal). Unmeasured fields stay null;
 // if social-friction.json is supplied from the G4.1 reader, encounter tone and
 // per-pair frictionPct are populated from its measured counts.
-export function buildSocietyBundleFromSqlite({ path, from, to, label = "Local World", rehearsal = false, runId = null, captures = [], socialFriction = null }) {
-  const run = readWorldRun({ path, from, to, captures });
+export function buildSocietyBundleFromSqlite({ path, from, to, label = "Local World", rehearsal = false, runId = null, captures = [], modelCalls = [], socialFriction = null }) {
+  const run = readWorldRun({ path, from, to, captures, modelCalls });
   const db = new DatabaseSync(path, { readOnly: true });
   const storage = { ...localWorldStateStorage(path, { driverId: "sqlite-cockpit-export" }), schemaReady: true };
   const lived = openLivedNowInspectionStore(storage);
@@ -238,6 +238,20 @@ export function buildSocietyBundleFromSqlite({ path, from, to, label = "Local Wo
   }
 }
 
+function compactChainAudit(audit) {
+  if (!audit) return null;
+  return {
+    redCount: Number(audit.redCount ?? 0),
+    yellowCount: Number(audit.yellowCount ?? 0),
+    liveTurns: Number(audit.liveTurns ?? 0),
+    glances: Number(audit.glances ?? 0),
+    avgBodyLines: Number(audit.avgBodyLines ?? 0),
+    findings: (audit.findings ?? []).slice(0, 24),
+    coupling: (audit.coupling ?? []).slice(0, 12),
+    topHexJobs: (audit.promptJobs ?? []).filter((j) => Number(j.opaqueIdPct ?? 0) >= 10).slice(0, 8),
+  };
+}
+
 export function buildRehearsalAbReport({ treatmentRun, controlRun, treatmentMeta = {}, societyBundle = null }) {
   const cmp = ambienceComparison(treatmentRun, controlRun, { rehearsal: true });
   const controlById = new Map(controlRun.living.map((t) => [t.threadId, t]));
@@ -278,6 +292,8 @@ export function buildRehearsalAbReport({ treatmentRun, controlRun, treatmentMeta
       clockLeaks: Number(treatmentMeta.clockLeaks ?? 0),
       collisionLoops: Number(treatmentMeta.collisionLoops ?? 0),
     },
+    chainAudit: compactChainAudit(treatmentRun.chainAudit ?? null),
+    controlChainAudit: compactChainAudit(controlRun?.chainAudit ?? null),
     readoutLines: cmp.lines,
     societyBundle,
   };
@@ -332,14 +348,15 @@ function parseArgs(argv) {
 async function loadRehearsalDir(dirPath, hours) {
   const dir = resolve(dirPath);
   const report = JSON.parse(await readFile(join(dir, "report.json"), "utf8"));
-  const captures = (await readFile(join(dir, "events.jsonl"), "utf8")).split("\n")
-    .filter((line) => line.startsWith('{"event":"model-capture"')).map((line) => JSON.parse(line));
+  const lines = (await readFile(join(dir, "events.jsonl"), "utf8")).split("\n");
+  const captures = lines.filter((line) => line.startsWith('{"event":"model-capture"')).map((line) => JSON.parse(line));
+  const modelCalls = lines.filter((line) => line.startsWith('{"event":"model-call"')).map((line) => JSON.parse(line));
   let socialFriction = null;
   try {
     socialFriction = JSON.parse(await readFile(join(dir, "social-friction.json"), "utf8"));
   } catch {}
   const from = new Date(Math.max(Date.parse(report.from), Date.parse(report.to) - hours * HOUR_MS)).toISOString();
-  return { dir, report, from, to: report.to, captures, socialFriction, sqlitePath: join(dir, "world.sqlite") };
+  return { dir, report, from, to: report.to, captures, modelCalls, socialFriction, sqlitePath: join(dir, "world.sqlite") };
 }
 
 // Helper for pure unit tests and offline callers applying social-friction.json
@@ -387,6 +404,7 @@ async function main(argv) {
       rehearsal: true,
       runId: treat.report.label ?? null,
       captures: treat.captures,
+      modelCalls: treat.modelCalls,
       socialFriction: treat.socialFriction,
     });
     const societyFile = join(outDir, "society-bundle.json");
@@ -404,7 +422,7 @@ async function main(argv) {
 
     if (o.against !== null) {
       const ctrl = await loadRehearsalDir(o.against, o.hours);
-      const ctrlRun = readWorldRun({ path: ctrl.sqlitePath, from: ctrl.from, to: ctrl.to, captures: ctrl.captures });
+      const ctrlRun = readWorldRun({ path: ctrl.sqlitePath, from: ctrl.from, to: ctrl.to, captures: ctrl.captures, modelCalls: ctrl.modelCalls });
       const ab = buildRehearsalAbReport({
         treatmentRun: treatRun,
         controlRun: ctrlRun,

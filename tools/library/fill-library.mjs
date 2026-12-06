@@ -19,11 +19,12 @@ import { fillWikipediaFromSeeds } from "../../integrations/library/wikipedia.mjs
 import { fillGlobalVoices } from "../../integrations/library/global-voices.mjs";
 import { fillStackExchange } from "../../integrations/library/stack-exchange.mjs";
 import { fillWikisourcePlays } from "../../integrations/library/wikisource-plays.mjs";
+import { fillPublicDomainReviewEssays } from "../../integrations/library/public-domain-review.mjs";
 import { fillArxivAbstracts } from "../../integrations/library/arxiv.mjs";
 
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
 const DEFAULT_DB = join(ROOT, ".fibre", "library", "library.sqlite");
-const USAGE = "usage: library:fill -- [--db <path>] [--depth 1] [--max-articles 60] [--max-news 30] [--max-discussions 30] [--max-plays 10] [--max-abstracts 18] [--no-wikipedia] [--no-news] [--no-discussions] [--no-plays] [--no-abstracts]";
+const USAGE = "usage: library:fill -- [--db <path>] [--depth 1] [--max-articles 60] [--max-news 30] [--max-discussions 30] [--max-plays 10] [--max-essays 12] [--max-abstracts 18] [--no-wikipedia] [--no-news] [--no-discussions] [--no-plays] [--no-essays] [--no-abstracts]";
 
 // Fixed, Thread-blind modern-world seed articles spanning art, cinema, music,
 // craft, food, cities, science, economics, and sport (ADR-0042).
@@ -72,11 +73,13 @@ function parseArgs(argv) {
     maxNews: 30,
     maxDiscussions: 30,
     maxPlays: 10,
+    maxEssays: 12,
     maxAbstracts: 18,
     wikipedia: true,
     news: true,
     discussions: true,
     plays: true,
+    essays: true,
     abstracts: true,
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -93,17 +96,20 @@ function parseArgs(argv) {
     else if (arg.startsWith("--max-discussions=")) opts.maxDiscussions = Number(arg.slice(18));
     else if (arg === "--max-plays") opts.maxPlays = Number(argv[++i]);
     else if (arg.startsWith("--max-plays=")) opts.maxPlays = Number(arg.slice(12));
+    else if (arg === "--max-essays") opts.maxEssays = Number(argv[++i]);
+    else if (arg.startsWith("--max-essays=")) opts.maxEssays = Number(arg.slice(13));
     else if (arg === "--max-abstracts") opts.maxAbstracts = Number(argv[++i]);
     else if (arg.startsWith("--max-abstracts=")) opts.maxAbstracts = Number(arg.slice(16));
     else if (arg === "--no-wikipedia") opts.wikipedia = false;
     else if (arg === "--no-news") opts.news = false;
     else if (arg === "--no-discussions") opts.discussions = false;
     else if (arg === "--no-plays") opts.plays = false;
+    else if (arg === "--no-essays") opts.essays = false;
     else if (arg === "--no-abstracts") opts.abstracts = false;
     else throw new TypeError(USAGE);
   }
   if (!Number.isInteger(opts.depth) || opts.depth < 0 || opts.depth > 2) throw new TypeError("--depth must be 0, 1, or 2");
-  if (!(opts.maxArticles > 0) || !(opts.maxNews > 0) || !(opts.maxDiscussions > 0) || !(opts.maxPlays > 0) || !(opts.maxAbstracts > 0)) {
+  if (!(opts.maxArticles > 0) || !(opts.maxNews > 0) || !(opts.maxDiscussions > 0) || !(opts.maxPlays > 0) || !(opts.maxEssays > 0) || !(opts.maxAbstracts > 0)) {
     throw new TypeError(USAGE);
   }
   return opts;
@@ -141,6 +147,10 @@ async function main(argv) {
     if (opts.plays) {
       const pl = await fillWikisourcePlays({ store, maxPlays: opts.maxPlays });
       console.log(`Wikisource (Public Domain, play): admitted=${pl.admitted.length}, skipped=${pl.skipped.length}`);
+    }
+    if (opts.essays) {
+      const es = await fillPublicDomainReviewEssays({ store, maxEssays: opts.maxEssays });
+      console.log(`Public Domain Review (CC BY-SA, essay): admitted=${es.admitted.length}, rejected=${es.rejected.length}`);
     }
     if (opts.abstracts) {
       const ax = await fillArxivAbstracts({ store, maxAbstracts: opts.maxAbstracts });

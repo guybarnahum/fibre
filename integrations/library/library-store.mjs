@@ -8,7 +8,7 @@ import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 export const LIBRARY_FORMS = Object.freeze(["text"]);
-export const LIBRARY_KINDS = Object.freeze(["book", "article", "news", "discussion", "play", "abstract", "transcript"]);
+export const LIBRARY_KINDS = Object.freeze(["book", "article", "news", "discussion", "play", "essay", "abstract", "transcript"]);
 export const MAX_PASSAGE_CHARS = 1_500;
 const PAGE_SIZE = 32;
 

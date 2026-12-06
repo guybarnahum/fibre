@@ -26,15 +26,47 @@ test("Cockpit exporter payloads round-trip cleanly into /goals and /lab/rehearsa
     ],
   };
 
+  const controlRunWithAudit = {
+    ...controlRun,
+    chainAudit: {
+      redCount: 3,
+      yellowCount: 1,
+      liveTurns: 80,
+      glances: 40,
+      avgBodyLines: 8.5,
+      findings: [{ severity: "RED", classification: "Bloated", link: "Prompt S/N", message: "contact.decision spends 22% on hex IDs." }],
+      coupling: [{ line: "tired of talking", presentN: 20, absentN: 60, quietWithPct: 40, quietWithoutPct: 42, liftPp: -2 }],
+      promptJobs: [{ job: "contact.decision", calls: 30, opaqueIdPct: 22.1 }],
+    },
+  };
+  const treatmentRunWithAudit = {
+    ...treatmentRun,
+    chainAudit: {
+      redCount: 1,
+      yellowCount: 1,
+      liveTurns: 84,
+      glances: 44,
+      avgBodyLines: 4.2,
+      findings: [{ severity: "RED", classification: "Collapsed", link: "Decisions", message: "held_ground 0/84." }],
+      coupling: [{ line: "tired of talking", presentN: 24, absentN: 60, quietWithPct: 62, quietWithoutPct: 40, liftPp: 22 }],
+      promptJobs: [{ job: "contact.decision", calls: 30, opaqueIdPct: 0 }],
+    },
+  };
+
   const abRaw = buildRehearsalAbReport({
-    treatmentRun,
-    controlRun,
+    treatmentRun: treatmentRunWithAudit,
+    controlRun: controlRunWithAudit,
     treatmentMeta: { label: "ambience-treat", gitSha: "c036dae", costUsd: 85 },
   });
   const ab = normalizeRehearsalReport(abRaw);
   assert.equal(ab.verdict, "pass");
   assert.equal(ab.threads.length, 3);
   assert.ok(ab.sensitiveMeanShift <= -5);
+  assert.equal(ab.chainAudit.redCount, 1);
+  assert.equal(ab.controlChainAudit.redCount, 3);
+  assert.equal(ab.chainAuditDelta.redDelta, -2, "treatment vs control RED delta must propagate to /lab/rehearsals");
+  assert.equal(ab.chainAudit.topHexJobs.length, 0, "clean stand-in run must report 0 jobs >= 10% opaque hex");
+  assert.equal(ab.controlChainAudit.topHexJobs.length, 1);
 
   const goalRaw = buildGoalScorePayload({ run: treatmentRun, rehearsal: true, label: "ambience-treat" });
   const scorecard = normalizeGoalScorecard(goalRaw);
