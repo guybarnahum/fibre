@@ -10,18 +10,26 @@
 //   none, little, tiring, worn  the Body's tiredness of talk set to that band
 //         (the World's own words), all else as it was: how far a turn goes
 //         quiet as tiredness rises, the weight the battery dry run had to guess;
-//   voiced   worn out, with the prompt's "It is felt, not an order; this Thread
+//   voiced   (live-turn v13 only; v14 dropped the clause after this probe)
+//         worn out, with the prompt's "It is felt, not an order; this Thread
 //         may talk on while tired or leave while fresh" saying instead that
 //         people mostly act on how they feel, though not always;
 //   lean     the Thread's own evidence without its interests, livelihood and
 //         skills (two thirds of the request): does its talk grow alike, or freer?
 //   alone    worn out, and nothing else the Body feels: whether tiredness is
 //         ignored, or drowned among the other felt lines (9.6 a turn on sol-1).
+//   exit, exitWorn  the prompt offering one more act, LEAVE (a brief word as
+//         it goes, and the talk is over for it), with the Body as it was or
+//         worn out: whether leaving is missing as an act, not only as a feeling.
 // Besides going quiet, a turn may close the talk in words, as the prompt asks
 // ("a brief goodbye or a word that it is returning to what it was doing"):
 // counted by a few plain closing phrases, so read it as approximate.
 //
-//   npm run model:talk-probe -- --run <fast-forward dir> [--limit 40] [--arms none,little,tiring,worn,voiced,lean,alone] [--model provider:model]
+//   npm run model:talk-probe -- --run <fast-forward dir> [--limit 40] [--arms none,little,tiring,worn,voiced,lean,alone,exit,exitWorn] [--model provider:model] [--older]
+//
+// --older asks turns recorded under an earlier version of the prompt with the
+// current one (the input is the World's; only the prompt's words changed).
+// The model reads the World's references as stand-ins, as the World asks it.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
@@ -30,6 +38,7 @@ import { reasoningIntegrationFor, selectReasoningIntegration } from "../../infra
 import { parseModelSpec } from "../../infra/deployments/model-certifications.mjs";
 import { promptFor } from "../../services/world-kernel/src/cognition-prompts.mjs";
 import { pool } from "./model-recorded-requests.mjs";
+import { withStandIns } from "../../integrations/ai/reasoning/stand-ins.mjs";
 import { pairedChange } from "./model-felt-probe.mjs";
 import { meaningOf } from "../ops/thread-chain.mjs";
 import { createCloudflareEmbeddingAdapter } from "../../integrations/ai/embedding/cloudflare.mjs";
@@ -43,7 +52,10 @@ const RESTORE_LINE = /would restore you|would revive you/u;
 const FELT = "It is felt, not an order; this Thread may talk on while tired or leave while fresh, as its own judgment and the moment decide.";
 const VOICED = "It is how this person feels now, and people mostly act on how they feel, though not always.";
 const SPOKE = /^(SAY|INTRODUCE|PROPOSE|AGREE):/u;
-const ARMS = ["none", "little", "tiring", "worn", "voiced", "lean", "alone"];
+const ARMS = ["none", "little", "tiring", "worn", "voiced", "lean", "alone", "exit", "exitWorn"];
+const SILENT_LINE = "SILENT when this Thread does not want to contribute now; write nothing after it.";
+const LEAVE_LINE = "LEAVE: followed by only the brief words, if any, this Thread says as it goes. Use it when this Thread wants to end the conversation now and go back to what it was doing; the talk is then over for it.";
+export const withLeave = (text) => text.replace(SILENT_LINE, `${SILENT_LINE}\n${LEAVE_LINE}`);
 const CLOSING = /\b(good ?bye|bye|see you|take care|I['’]ll (head|get|go) back|I should (go|head|get back)|let me get back|back to (my|the) |leave it (there|for now))/iu;
 
 // The same turn with its tiredness of talk at a band: the line replaced, or
@@ -69,11 +81,12 @@ export function leaner(input) {
 export function turnOf(text) {
   const [reading = "", regard = "", ...rest] = String(text ?? "").trim().split(/\s+/u);
   const act = rest.join(" ");
-  const did = SPOKE.test(act) ? "spoke" : act.startsWith("ACT:") ? "acted" : act.startsWith("PAUSE") ? "paused" : act.startsWith("SILENT") ? "silent" : "other";
+  const did = SPOKE.test(act) ? "spoke" : act.startsWith("ACT:") ? "acted" : act.startsWith("PAUSE") ? "paused"
+    : act.startsWith("SILENT") ? "silent" : act.startsWith("LEAVE") ? "left" : "other";
   return { reading, regard, did, said: SPOKE.test(act) ? act.replace(SPOKE, "").trim() : null };
 }
 export const quiet = (turn) => turn.did === "paused" || turn.did === "silent";
-export const closes = (turn) => quiet(turn) || (turn.said !== null && CLOSING.test(turn.said));
+export const closes = (turn) => quiet(turn) || turn.did === "left" || (turn.said !== null && CLOSING.test(turn.said));
 
 // Worn out by talk, and nothing else felt.
 export function onlyWorn(input) {
@@ -83,16 +96,17 @@ export function onlyWorn(input) {
 }
 
 function args(argv) {
-  const o = { run: null, limit: 40, arms: ARMS, model: null, concurrency: 4 };
+  const o = { run: null, limit: 40, arms: ARMS, model: null, concurrency: 4, older: false };
   for (let i = 0; i < argv.length; i += 1) {
     const [name, inline] = argv[i].split("=", 2), value = inline ?? argv[++i];
     if (name === "--run") o.run = value; else if (name === "--limit") o.limit = Number(value);
     else if (name === "--arms") o.arms = value.split(","); else if (name === "--model") o.model = value;
     else if (name === "--concurrency") o.concurrency = Number(value);
+    else if (name === "--older") { o.older = true; if (inline === undefined) i -= 1; }
     else throw new Error(`unknown option ${name}`);
   }
   if (!o.run || !(o.limit >= 2) || o.arms.some((arm) => !ARMS.includes(arm))) {
-    throw new Error("usage: model:talk-probe -- --run <fast-forward dir> [--limit 40] [--arms none,little,tiring,worn,voiced,lean,alone] [--model provider:model]");
+    throw new Error("usage: model:talk-probe -- --run <fast-forward dir> [--limit 40] [--arms none,little,tiring,worn,voiced,lean,alone,exit,exitWorn] [--model provider:model] [--older]");
   }
   return o;
 }
@@ -107,8 +121,8 @@ async function main() {
   const prompt = promptFor(PROMPT);
   const recorded = (await readFile(join(resolve(o.run), "events.jsonl"), "utf8")).split("\n")
     .filter((line) => line.startsWith('{"event":"model-capture"') && line.includes(`"prompt":"${PROMPT}@`))
-    .map((line) => JSON.parse(line)).filter((event) => event.prompt === `${PROMPT}@${prompt.version}`)
-    .map((event) => ({ input: JSON.parse(event.capture).input, output: JSON.parse(event.capture).output }));
+    .map((line) => JSON.parse(line)).filter((event) => o.older || event.prompt === `${PROMPT}@${prompt.version}`)
+    .map((event) => ({ prompt: event.prompt, input: JSON.parse(event.capture).input, output: JSON.parse(event.capture).output }));
   // An even spread through the run, the same turns every time.
   const step = Math.max(1, Math.floor(recorded.length / o.limit));
   const turns = recorded.filter((_, i) => i % step === 0).slice(0, o.limit);
@@ -117,13 +131,16 @@ async function main() {
   const manifest = await loadDeploymentManifest(join(root, "infra/deployments/environments/cloudflare.yaml"));
   const base = resolveServiceDeployment(manifest, "world-kernel").integrations.encounter;
   const spec = parseModelSpec(o.model ?? `${base.provider}:${base.config.model}`);
-  const adapter = selectReasoningIntegration(reasoningIntegrationFor(spec.provider, spec.model,
-    { ...(spec.provider === base.provider ? base.config : { maxOutputTokens: 8000 }), ...spec.settings }), { environment: process.env });
+  // As the World asks: its references as short stand-ins.
+  const adapter = withStandIns(selectReasoningIntegration(reasoningIntegrationFor(spec.provider, spec.model,
+    { ...(spec.provider === base.provider ? base.config : { maxOutputTokens: 8000 }), ...spec.settings }), { environment: process.env }));
   const voicedPrompt = prompt.text.replace(FELT, VOICED);
   if (o.arms.includes("voiced") && voicedPrompt === prompt.text) throw new Error("the prompt no longer says what the voiced arm replaces");
+  const leavePrompt = withLeave(prompt.text);
+  if (o.arms.some((arm) => arm.startsWith("exit")) && leavePrompt === prompt.text) throw new Error("the prompt no longer has the SILENT line the exit arms extend");
   let tokens = 0;
   const ask = async (input, systemPrompt) => {
-    const file = join(cacheDir, `${digest({ model: spec.label, version: prompt.version, systemPrompt, input })}.json`);
+    const file = join(cacheDir, `${digest({ model: spec.label, version: prompt.version, systemPrompt, input, standIns: true })}.json`);
     try { return JSON.parse(await readFile(file, "utf8")); } catch {}
     let text = "";
     try {
@@ -136,12 +153,14 @@ async function main() {
     await writeFile(file, JSON.stringify(value));
     return value;
   };
-  console.log(`${PROMPT}@${prompt.version}: ${turns.length} of ${recorded.length} recorded turns · model ${spec.label} · arms ${o.arms.join(", ")}`);
+  const under = [...new Set(turns.map((turn) => turn.prompt))].join(", ");
+  console.log(`${PROMPT}@${prompt.version}: ${turns.length} of ${recorded.length} recorded turns (recorded under ${under}) · model ${spec.label} · arms ${o.arms.join(", ")}`);
   let done = 0;
   const arms = { none: (t) => ask(tiredAt(t.input, "none"), prompt.text), little: (t) => ask(tiredAt(t.input, "little"), prompt.text),
     tiring: (t) => ask(tiredAt(t.input, "tiring"), prompt.text), worn: (t) => ask(tiredAt(t.input, "worn"), prompt.text),
     voiced: (t) => ask(tiredAt(t.input, "worn"), voicedPrompt), lean: (t) => ask(leaner(t.input), prompt.text),
-    alone: (t) => ask(onlyWorn(t.input), prompt.text) };
+    alone: (t) => ask(onlyWorn(t.input), prompt.text), exit: (t) => ask(t.input, leavePrompt),
+    exitWorn: (t) => ask(tiredAt(t.input, "worn"), leavePrompt) };
   const answered = await pool(turns, o.concurrency, async (turn) => {
     const results = Object.fromEntries(await Promise.all([["asWas", () => ask(turn.input, prompt.text)], ...o.arms.map((arm) => [arm, () => arms[arm](turn)])]
       .map(async ([arm, run]) => [arm, await run()])));
@@ -181,12 +200,12 @@ async function main() {
     const share = (test) => rows.filter(test).length / rows.length;
     const change = arm === "asWas" ? null : pairedChange(usable.map((item) => [quiet(read(item, "asWas")) ? 1 : 0, quiet(read(item, arm)) ? 1 : 0]));
     const ended = arm === "asWas" ? null : pairedChange(usable.map((item) => [closes(read(item, "asWas")) ? 1 : 0, closes(read(item, arm)) ? 1 : 0]));
-    const row = { quiet: share(quiet), silent: share((t) => t.did === "silent"), closes: share(closes), closesChange: ended, heldGround: share((t) => t.regard === "held_ground"),
+    const row = { quiet: share(quiet), silent: share((t) => t.did === "silent"), left: share((t) => t.did === "left"), closes: share(closes), closesChange: ended, heldGround: share((t) => t.regard === "held_ground"),
       credited: share((t) => t.regard === "credited"), gaveWay: share((t) => t.regard === "gave_way"), alike: alike(arm), change };
     report.arms[arm] = row;
     console.log(`  ${arm.padEnd(7)} quiet ${pct(row.quiet)} (silent ${pct(row.silent)})`
       + `${change ? ` · change ${Math.round(100 * change.change)} points [${Math.round(100 * change.low)}, ${Math.round(100 * change.high)}]` : ""}`
-      + ` · quiet or closing ${pct(row.closes)}${ended ? ` (${ended.change >= 0 ? "+" : ""}${Math.round(100 * ended.change)})` : ""}`
+      + ` · quiet or closing ${pct(row.closes)}${ended ? ` (${ended.change >= 0 ? "+" : ""}${Math.round(100 * ended.change)})` : ""}${row.left ? ` · left ${pct(row.left)}` : ""}`
       + ` · held ground ${pct(row.heldGround)} · credited ${pct(row.credited)} · gave way ${pct(row.gaveWay)}`
       + ` · words alike across Threads ${row.alike === null ? "—" : row.alike.toFixed(3)}`);
   }

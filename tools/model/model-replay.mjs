@@ -5,6 +5,11 @@
 // saved by `infra:measure` while capture is on for that job's depth.
 //
 //   npm run model:replay -- --prompt encounter.attention --candidates openai:gpt-5.6-luna,google:gemini-3.6-flash
+//   npm run model:replay -- --prompt contact.decision --candidates stand-ins
+//
+// The candidate `stand-ins` is the current model reading the World's
+// references as short stand-ins (integrations/ai/reasoning/stand-ins.mjs),
+// against the same model reading them in full: the same choices, for less.
 //
 // Evidence (Thread-private; never committed) goes to .fibre/model-replay/.
 import { mkdir, writeFile } from "node:fs/promises";
@@ -15,6 +20,7 @@ import { reasoningIntegrationFor, selectReasoningIntegration } from "../../infra
 import { promptFor } from "../../services/world-kernel/src/cognition-prompts.mjs";
 import { decisionOf, judgeReplay, sharedEventKey } from "./model-replay-judge.mjs";
 import { captures, costOf, mean, pool } from "./model-recorded-requests.mjs";
+import { withStandIns } from "../../integrations/ai/reasoning/stand-ins.mjs";
 
 const BLIND_READ_PAIRS = 20;
 
@@ -26,6 +32,7 @@ function args(argv) {
     if (name === "--prompt") options.prompt = value;
     else if (name === "--candidates") {
       options.candidates = value.split(",").map((item) => {
+        if (item === "stand-ins") return { provider: "stand-ins", model: "stand-ins" };
         const [provider, model] = item.includes(":") ? item.split(":", 2) : ["openai", item];
         return { provider, model };
       });
@@ -48,6 +55,7 @@ async function main() {
   const baselineModel = baselineValue.config.model;
   const adapters = new Map([[baselineModel, selectReasoningIntegration(baselineValue, { environment: process.env })]]);
   for (const { provider, model } of options.candidates) {
+    if (provider === "stand-ins") { adapters.set(model, withStandIns(adapters.get(baselineModel))); continue; }
     adapters.set(model, selectReasoningIntegration(reasoningIntegrationFor(provider, model,
       provider === baselineValue.provider ? baselineValue.config : {}), { environment: process.env }));
   }
@@ -62,7 +70,7 @@ async function main() {
     clientRequestId: `replay_${run}_${createHash("sha256").update(JSON.stringify(event.input)).digest("hex").slice(0, 24)}`,
     latency: "minutes",
   }).then(
-    (result) => ({ output: result.output, cost: costOf(model, result.provenance?.usage, result.provenance?.serviceTier) }),
+    (result) => ({ output: result.output, cost: costOf(model === "stand-ins" ? baselineModel : model, result.provenance?.usage, result.provenance?.serviceTier) }),
     (error) => ({ error: String(error?.message ?? error).slice(0, 200) }),
   );
 

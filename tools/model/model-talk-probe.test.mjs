@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { closes, leaner, onlyWorn, quiet, tiredAt, turnOf } from "./model-talk-probe.mjs";
+import { closes, leaner, onlyWorn, quiet, tiredAt, turnOf, withLeave } from "./model-talk-probe.mjs";
+import { promptFor } from "../../services/world-kernel/src/cognition-prompts.mjs";
 
 const input = { thread: { threadId: "thr_a" },
   developedSelfEvidence: [{ kind: "interest", text: "Weighing claims" }, { kind: "semantic_state", text: "warm toward Bontu" },
@@ -25,4 +26,11 @@ test("what a turn did is read from its own first words and act", () => {
   assert.equal(quiet(turnOf("some_new ordinary PAUSE: a nod")), true, "a pause was not read as going quiet");
   assert.equal(quiet(turnOf("new credited ACT: hands over the map")), false, "an act was read as going quiet");
   assert.equal(closes(turnOf("nothing_new ordinary SAY: Good talk. I'll head back to my notes.")), true, "a spoken goodbye was not read as closing the talk");
+});
+
+// The exit arms offer leaving as an act in the live-turn prompt as it is.
+test("the live-turn prompt can be offered a LEAVE act, and leaving is read as closing the talk", () => {
+  const text = promptFor("social.live-turn").text;
+  assert.ok(withLeave(text) !== text && withLeave(text).includes("LEAVE:"), "the live-turn prompt no longer has the line the LEAVE act follows");
+  assert.equal(closes(turnOf("nothing_new ordinary LEAVE: I need a rest. Goodbye.")), true, "leaving was not read as closing the talk");
 });

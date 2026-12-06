@@ -1,3 +1,4 @@
+import { withStandIns } from "#integrations/ai/reasoning/stand-ins.mjs";
 import { createBflFluxImageProvider } from "#integrations/ai/image/bfl.mjs";
 import { createOpenAIImageProvider } from "#integrations/ai/image/openai.mjs";
 import { createCloudflareEmbeddingAdapter } from "#integrations/ai/embedding/cloudflare.mjs";
@@ -399,7 +400,9 @@ export function routedReasoningIntegration(integrations, port, { lazy = false, .
     return adapters.get(key);
   };
   const portAdapter = adapterFor(null);
-  return Object.freeze({
+  // The World's own references reach the model as short stand-ins and come
+  // back translated (integrations/ai/reasoning/stand-ins.mjs).
+  return withStandIns({
     provider: portAdapter.provider,
     modelId: portAdapter.modelId,
     configuration: portAdapter.configuration,
