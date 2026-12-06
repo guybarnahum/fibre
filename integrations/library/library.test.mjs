@@ -12,6 +12,8 @@ import { fillStackExchange } from "./stack-exchange.mjs";
 import { fillWikisourcePlays } from "./wikisource-plays.mjs";
 import { fillArxivAbstracts } from "./arxiv.mjs";
 import { fillPublicDomainReviewEssays } from "./public-domain-review.mjs";
+import { FIXED_ART_WORKS } from "./art-seeds.mjs";
+import { fillGroundedScreenings } from "./art-screening.mjs";
 
 function tempDir() {
   return mkdtempSync(join(tmpdir(), "fibre-library-test-"));
@@ -555,6 +557,99 @@ test("Public Domain Review adapter admits attested CC BY-SA essays stripped of c
     assert.ok(!passage.text.includes("Site navigation text"), "header chrome must be stripped");
     assert.ok(!passage.text.includes("— Source"), "image source captions must be stripped");
     assert.ok(!passage.text.includes("Bookshop.org") && !passage.text.includes("Enjoyed this piece"), "PDR bookshop and donation boilerplate must be stripped");
+  } finally {
+    store.close();
+  }
+});
+
+test("Grounded art screening derives CC BY-SA screening editions strictly from held Wikipedia works with provenance and idempotency", async () => {
+  assert.ok(FIXED_ART_WORKS.length >= 50 && FIXED_ART_WORKS.length <= 100, "art canon should span 50-100 works");
+  const store = openLibraryStore(":memory:");
+  try {
+    const wikiText = [
+      "Parasite is a 2019 South Korean film directed by Bong Joon-ho.",
+      "",
+      "Plot",
+      "The Kim family lives in a cramped semi-basement apartment in Seoul, folding pizza boxes and stealing Wi-Fi from a neighbor above street level. When Ki-woo's friend Min-hyuk asks him to take over tutoring Da-hye, the daughter of the wealthy Park family, Ki-woo enters a sunlit modernist house designed by a famous architect. Step by step, Ki-woo, his sister Ki-jung, his father Ki-taek, and his mother Chung-sook replace the Parks' existing staff without revealing they are related. One rain-soaked night while the Parks are away camping, the dismissed housekeeper Moon-gwang rings the doorbell and reveals a hidden concrete bunker beneath the basement.",
+      "",
+      "See also",
+      "List of South Korean films",
+    ].join("\n");
+
+    const wikiStored = store.recordWorkAndEdition({
+      ref: "wikipedia:60602424",
+      source: "wikipedia",
+      sourceId: "60602424",
+      form: "text",
+      kind: "article",
+      title: "Parasite (2019 film)",
+      byline: "Wikipedia contributors",
+      language: "en",
+      publishedAt: "2026-12-01T10:00:00Z",
+      fetchedAt: "2026-12-06T12:00:00Z",
+      license: "CC BY-SA 4.0",
+      attribution: 'Wikipedia contributors, "Parasite (2019 film)" (CC BY-SA 4.0)',
+      url: "https://en.wikipedia.org/wiki/Parasite_(2019_film)",
+      topics: ["2019 films", "South Korean films"],
+      leads: [],
+    }, wikiText);
+
+    const calls = [];
+    const fakeAdapter = {
+      modelId: "gemini-test",
+      async invoke(req) {
+        calls.push(req);
+        assert.ok(!req.input.sourceText.includes("List of South Korean films"), "See also tail must be stripped before grounding");
+        return {
+          provenance: { modelId: "gemini-test", usage: { inputTokens: 300, outputTokens: 250 } },
+          output: {
+            settingAndAtmosphere: "Rain hammers the narrow alleys around a damp semi-basement flat in Seoul, where street-level windows look out onto passersby's shoes, before cutting to a quiet glass-and-concrete house perched behind a walled garden.",
+            charactersInTension: [
+              "Ki-woo wants a foothold out of the basement and walks into the Park house carrying forged credentials.",
+              "Moon-gwang returns in the pouring rain, desperate to reach the cellar door before the family comes home.",
+            ],
+            scenes: [
+              "Ki-woo sits across from Mrs. Park in the bright living room, testing how much confidence it takes to pass as an elite tutor while his sister waits outside.",
+              "One by one, the Kims quietly displace the Parks' chauffeur and housekeeper, pretending to be strangers whenever their employers enter the room.",
+              "During a torrential downpour while the Parks are away, Moon-gwang pushes open a heavy shelf in the basement to reveal a narrow staircase descending into a hidden bunker.",
+            ],
+            closingMoment: "Water floods the hillside steps back down toward the Kims' neighborhood as the two households collide inside the sunlit lawn above.",
+          },
+        };
+      },
+    };
+
+    const first = await fillGroundedScreenings({
+      store,
+      artWorks: [{ title: "Parasite (2019 film)", medium: "film" }],
+      modelAdapter: fakeAdapter,
+      now: () => "2026-12-06T13:00:00Z",
+    });
+    assert.equal(first.admitted.length, 1);
+    assert.equal(first.failed.length, 0);
+    assert.equal(calls.length, 1);
+
+    const screening = store.getWork("library-screening:wikipedia-60602424");
+    assert.equal(screening.kind, "screening");
+    assert.equal(screening.title, "Parasite (Film Screening)");
+    assert.equal(screening.license, "CC BY-SA 4.0");
+    assert.ok(screening.attribution.includes(wikiStored.editionId), "attribution must cite exact source editionId");
+    assert.ok(screening.attribution.includes("gemini-test"), "attribution must cite modelId");
+    assert.deepEqual(screening.leads, [{ title: "Parasite (2019 film)", ref: "wikipedia:60602424" }]);
+
+    const passage = store.readEditionPassage({ workRef: "library-screening:wikipedia-60602424" });
+    assert.match(passage.text, /Parasite \(Film Screening\)/);
+    assert.match(passage.text, /People in tension:/);
+
+    // Second run must skip existing screening without calling the model again.
+    const second = await fillGroundedScreenings({
+      store,
+      artWorks: [{ title: "Parasite (2019 film)", medium: "film" }],
+      modelAdapter: fakeAdapter,
+      now: () => "2026-12-06T13:05:00Z",
+    });
+    assert.equal(second.admitted.length, 0);
+    assert.equal(calls.length, 1, "already-held screenings must be skipped idempotently");
   } finally {
     store.close();
   }

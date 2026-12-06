@@ -91,7 +91,7 @@ Admission rule: a work is admitted only when its source attests it is in the pub
 The same work and edition model carries two orthogonal dimensions:
 
 - **`form`** — how a work is perceived: `text` now; `image`, `audio`, and `film` later.
-- **`kind`** — what kind of text work it is (`form: "text"`): `book`, `article`, `news`, `discussion`, `play`, `essay`, `abstract`, or `transcript`.
+- **`kind`** — what kind of text work it is (`form: "text"`): `book`, `article`, `news`, `discussion`, `play`, `essay`, `screening`, `abstract`, or `transcript`.
 
 #### Modern open-licence text works (`form: "text"`, amended Dec 5, 2026)
 
@@ -106,6 +106,7 @@ Classic books and neutral reference articles alone cannot supply modern-world br
   - **Stack Exchange** (`CC BY-SA 4.0`, official Stack Exchange v2.3 API; question plus top competing attributed answers, text only) across art/meaning (`scifi`, `movies`, `literature`, `philosophy`, `worldbuilding`, `music`) and practical craft/skills (`writing`, `photography`, `cooking`, `ux`, `softwareengineering`) — `kind: "discussion"`.
   - **Wikisource plays & dramatic works** (`Public Domain`, official Wikisource MediaWiki API; dialogue and stage directions) — `kind: "play"`.
   - **The Public Domain Review essays** (`CC BY-SA 4.0`, official RSS feed + per-page `CC BY-SA` verification; text only, no images or image-credit captions) — `kind: "essay"`.
+  - **Grounded experiential screenings & story renderings** (`CC BY-SA 4.0`, `kind: "screening"`) — derived once per edition by a reasoning model **strictly from an admitted `CC BY-SA 4.0` Wikipedia film or book edition already held in the Library** (never from bare LLM memory and never tailored to any Thread), rendering concrete scenes, sensory atmosphere, and character friction **without pre-digested takeaways or thematic verdicts**, stored as immutable editions with full provenance of source edition and model ID.
   - **arXiv metadata and abstracts** (`CC0 1.0`, official arXiv API) — `kind: "abstract"`.
   - Open-licence **transcripts** (`kind: "transcript"`) only when an official source explicitly attests public domain, CC0, CC BY, or CC BY-SA.
   - Copyrighted general news RSS feeds, Reddit/social-platform scrapes, copyrighted movie scripts, and non-open transcripts are **rejected** under the admission rule.

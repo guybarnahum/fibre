@@ -21,10 +21,14 @@ import { fillStackExchange } from "../../integrations/library/stack-exchange.mjs
 import { fillWikisourcePlays } from "../../integrations/library/wikisource-plays.mjs";
 import { fillPublicDomainReviewEssays } from "../../integrations/library/public-domain-review.mjs";
 import { fillArxivAbstracts } from "../../integrations/library/arxiv.mjs";
+import { FIXED_ART_WORKS } from "../../integrations/library/art-seeds.mjs";
+import { fillGroundedScreenings } from "../../integrations/library/art-screening.mjs";
+import { reasoningIntegrationFor, selectReasoningIntegration } from "../../infra/deployments/integration-selection.mjs";
 
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
 const DEFAULT_DB = join(ROOT, ".fibre", "library", "library.sqlite");
-const USAGE = "usage: library:fill -- [--db <path>] [--depth 1] [--max-articles 60] [--max-news 30] [--max-discussions 30] [--max-plays 10] [--max-essays 12] [--max-abstracts 18] [--no-wikipedia] [--no-news] [--no-discussions] [--no-plays] [--no-essays] [--no-abstracts]";
+const DEFAULT_SCREENING_MODEL = "google:gemini-3.6-flash";
+const USAGE = "usage: library:fill -- [--db <path>] [--depth 1] [--max-articles 60] [--max-art-works 72] [--max-news 30] [--max-discussions 30] [--max-plays 10] [--max-essays 12] [--max-abstracts 18] [--screenings] [--max-screenings 72] [--screening-model google:gemini-3.6-flash] [--screening-concurrency 4] [--force-screenings] [--no-wikipedia] [--no-art-works] [--no-news] [--no-discussions] [--no-plays] [--no-essays] [--no-abstracts]";
 
 // Fixed, Thread-blind modern-world seed articles spanning art, cinema, music,
 // craft, food, cities, science, economics, and sport (ADR-0042).
@@ -70,17 +74,24 @@ function parseArgs(argv) {
     db: DEFAULT_DB,
     depth: 1,
     maxArticles: 60,
+    maxArtWorks: FIXED_ART_WORKS.length,
     maxNews: 30,
     maxDiscussions: 30,
     maxPlays: 10,
     maxEssays: 12,
     maxAbstracts: 18,
+    maxScreenings: FIXED_ART_WORKS.length,
+    screeningModel: DEFAULT_SCREENING_MODEL,
+    screeningConcurrency: 4,
+    forceScreenings: false,
     wikipedia: true,
+    artWorks: true,
     news: true,
     discussions: true,
     plays: true,
     essays: true,
     abstracts: true,
+    screenings: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -90,6 +101,8 @@ function parseArgs(argv) {
     else if (arg.startsWith("--depth=")) opts.depth = Number(arg.slice(8));
     else if (arg === "--max-articles") opts.maxArticles = Number(argv[++i]);
     else if (arg.startsWith("--max-articles=")) opts.maxArticles = Number(arg.slice(15));
+    else if (arg === "--max-art-works") opts.maxArtWorks = Number(argv[++i]);
+    else if (arg.startsWith("--max-art-works=")) opts.maxArtWorks = Number(arg.slice(16));
     else if (arg === "--max-news") opts.maxNews = Number(argv[++i]);
     else if (arg.startsWith("--max-news=")) opts.maxNews = Number(arg.slice(11));
     else if (arg === "--max-discussions") opts.maxDiscussions = Number(argv[++i]);
@@ -100,7 +113,16 @@ function parseArgs(argv) {
     else if (arg.startsWith("--max-essays=")) opts.maxEssays = Number(arg.slice(13));
     else if (arg === "--max-abstracts") opts.maxAbstracts = Number(argv[++i]);
     else if (arg.startsWith("--max-abstracts=")) opts.maxAbstracts = Number(arg.slice(16));
+    else if (arg === "--screenings") opts.screenings = true;
+    else if (arg === "--max-screenings") { opts.screenings = true; opts.maxScreenings = Number(argv[++i]); }
+    else if (arg.startsWith("--max-screenings=")) { opts.screenings = true; opts.maxScreenings = Number(arg.slice(17)); }
+    else if (arg === "--screening-model") opts.screeningModel = argv[++i];
+    else if (arg.startsWith("--screening-model=")) opts.screeningModel = arg.slice(18);
+    else if (arg === "--screening-concurrency") opts.screeningConcurrency = Number(argv[++i]);
+    else if (arg.startsWith("--screening-concurrency=")) opts.screeningConcurrency = Number(arg.slice(24));
+    else if (arg === "--force-screenings") opts.forceScreenings = true;
     else if (arg === "--no-wikipedia") opts.wikipedia = false;
+    else if (arg === "--no-art-works") opts.artWorks = false;
     else if (arg === "--no-news") opts.news = false;
     else if (arg === "--no-discussions") opts.discussions = false;
     else if (arg === "--no-plays") opts.plays = false;
@@ -109,10 +131,22 @@ function parseArgs(argv) {
     else throw new TypeError(USAGE);
   }
   if (!Number.isInteger(opts.depth) || opts.depth < 0 || opts.depth > 2) throw new TypeError("--depth must be 0, 1, or 2");
-  if (!(opts.maxArticles > 0) || !(opts.maxNews > 0) || !(opts.maxDiscussions > 0) || !(opts.maxPlays > 0) || !(opts.maxEssays > 0) || !(opts.maxAbstracts > 0)) {
+  if (!(opts.maxArticles > 0) || !(opts.maxArtWorks > 0) || !(opts.maxNews > 0) || !(opts.maxDiscussions > 0) || !(opts.maxPlays > 0) || !(opts.maxEssays > 0) || !(opts.maxAbstracts > 0) || !(opts.maxScreenings > 0)) {
     throw new TypeError(USAGE);
   }
   return opts;
+}
+
+function createScreeningAdapter(spec) {
+  const idx = String(spec ?? "").indexOf(":");
+  if (idx <= 0 || idx === spec.length - 1) {
+    throw new TypeError(`--screening-model must be <provider>:<model>, got ${spec}`);
+  }
+  const provider = spec.slice(0, idx);
+  const model = spec.slice(idx + 1);
+  return selectReasoningIntegration(reasoningIntegrationFor(provider, model, { maxOutputTokens: 6000 }), {
+    environment: process.env,
+  });
 }
 
 async function main(argv) {
@@ -129,6 +163,17 @@ async function main(argv) {
         maxArticles: opts.maxArticles,
       });
       console.log(`Wikipedia (CC BY-SA 4.0, article): admitted=${wiki.admitted.length}, skipped=${wiki.skipped.length}, leads resolved=${wiki.leadResolution.resolved}, unheld=${wiki.leadResolution.unheld}`);
+    }
+    if (opts.artWorks) {
+      const art = await fillWikipediaFromSeeds({
+        store,
+        seeds: FIXED_ART_WORKS.slice(0, opts.maxArtWorks).map((w) => w.title),
+        depth: 0,
+        maxLinksPerSeed: 0,
+        maxArticles: opts.maxArtWorks,
+      });
+      console.log(`Wikipedia Art Canon (CC BY-SA 4.0, films & books): admitted=${art.admitted.length}, skipped=${art.skipped.length}`);
+      for (const s of art.skipped.slice(0, 10)) console.log(`  skipped: ${s.title} (${s.reason})`);
     }
     if (opts.news) {
       const gv = await fillGlobalVoices({
@@ -155,6 +200,24 @@ async function main(argv) {
     if (opts.abstracts) {
       const ax = await fillArxivAbstracts({ store, maxAbstracts: opts.maxAbstracts });
       console.log(`arXiv (CC0 1.0, abstract): admitted=${ax.admitted.length}`);
+    }
+    if (opts.screenings) {
+      const modelAdapter = createScreeningAdapter(opts.screeningModel);
+      const sc = await fillGroundedScreenings({
+        store,
+        artWorks: FIXED_ART_WORKS,
+        modelAdapter,
+        maxScreenings: opts.maxScreenings,
+        concurrency: opts.screeningConcurrency,
+        force: opts.forceScreenings,
+        onProgress: ({ done, total, title, ok }) => {
+          if (done === total || done % 10 === 0 || !ok) {
+            console.log(`  screening ${done}/${total}: ${ok ? "OK" : "FAIL"} ${title}`);
+          }
+        },
+      });
+      console.log(`Grounded Screenings (CC BY-SA 4.0, screening via ${opts.screeningModel}): admitted=${sc.admitted.length}, failed=${sc.failed.length}, alreadyHeld=${sc.skippedExisting}`);
+      for (const f of sc.failed.slice(0, 5)) console.log(`  failed: ${f.title} (${f.reason})`);
     }
     const s = store.stats();
     console.log(`Store totals: ${s.totalWorks} works (${JSON.stringify(s.worksByKind)}), ${s.totalEditions} editions (${(s.totalEditionBytes / 1024).toFixed(1)} KiB), ${s.fetchLogEntries} fetch_log rows`);
