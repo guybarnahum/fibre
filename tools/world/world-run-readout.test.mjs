@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { auditCapturedRun, formatChainAuditLines } from "./world-run-readout.mjs";
 
-const hexId = (prefix, n) => `${prefix}_${String(n).padStart(40, "a")}`;
+const bareHex = (n) => `${String(n).padStart(40, "a")}`;
 
-test("world:readout chain audit flags dead Body ceilings, warm flooding, hex bloat, collapse, and zero-lift coupling", () => {
+test("world:readout chain audit measures opaque IDs on standInsFor(input).input and flags dead ceilings, warm flooding, collapse, and zero-lift coupling", () => {
   const captures = [];
   const modelCalls = [];
   for (let i = 0; i < 24; i += 1) {
@@ -48,7 +48,9 @@ test("world:readout chain audit flags dead Body ceilings, warm flooding, hex blo
               { family: "standing", targetRef: "self:standing", pressure: 0.0, attained: true },
             ],
           },
-          refs: [hexId("story", i), hexId("venue", i), hexId("state", i)],
+          // Standard prefix_hex IDs are translated by standInsFor; a bare unprefixed hex leaks through and must flag.
+          translatedRef: `story_${bareHex(i)}`,
+          leakedBareHex: [bareHex(i + 1), bareHex(i + 2), bareHex(i + 3)],
         },
         output: { states: [] },
       },
@@ -69,13 +71,13 @@ test("world:readout chain audit flags dead Body ceilings, warm flooding, hex blo
   assert.ok(classes.has("Body range:Inert"), "must flag dead social_energy ceiling");
   assert.ok(classes.has("Interoception:Flooded"), "must flag >5 Body lines flooding");
   assert.ok(classes.has("Interoception:Contradiction"), "must flag positive novelty firing on nothing_new");
-  assert.ok(classes.has("Prompt S/N:Bloated"), "must flag hex ID and self-evidence bloat");
+  assert.ok(classes.has("Prompt S/N:Bloated"), "must flag un-substituted bare hex and self-evidence bloat");
   assert.ok(classes.has("Decisions:Collapsed"), "must flag 0% held_ground and 0% null glance");
   assert.ok(classes.has("Felt->Action:Context-only"), "must flag tiredness failing to raise silence");
   assert.match(formatChainAuditLines(audit).join("\n"), /^Chain audit:/u);
 });
 
-test("world:readout chain audit emits zero RED weak links when drives reach high band, prompts are lean, and tiredness lifts silence", () => {
+test("world:readout chain audit emits zero RED weak links when stand-ins clear prefixed hex IDs, drives reach high band, and tiredness lifts silence", () => {
   const captures = [];
   for (let i = 0; i < 24; i += 1) {
     const tired = i < 16;
@@ -84,9 +86,10 @@ test("world:readout chain audit emits zero RED weak links when drives reach high
     const novelty = i % 2 === 0 ? "new" : "some_new";
     captures.push({
       event: "model-capture",
-      prompt: "social.live-turn@13",
+      prompt: "social.live-turn@14",
       capture: {
         input: {
+          threadId: `thr_${bareHex(i)}`,
           self: "Concise identity note.",
           scene: "Busy cafe conversation.",
           liveInteraction: {
@@ -103,6 +106,7 @@ test("world:readout chain audit emits zero RED weak links when drives reach high
       prompt: "body.interoception@2",
       capture: {
         input: {
+          refs: [`story_${bareHex(i)}`, `mem_${bareHex(i + 1)}`, `venue_${bareHex(i + 2)}`],
           interoception: {
             drives: [
               { family: "social_energy", targetRef: "self:social-energy", pressure: tired ? 0.78 : 0.12, attained: false },

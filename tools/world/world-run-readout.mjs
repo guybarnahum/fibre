@@ -12,6 +12,7 @@ import { closeness, decodeMeaning } from "../../services/world-kernel/src/meanin
 import { unboundContext } from "../../services/world-kernel/src/live-world-place.mjs";
 import { evaluateIntrinsicRegulation } from "../../core/src/intrinsic-regulation.mjs";
 import { DEFAULT_ORGANISM_POLICY } from "../../core/src/organism-policy.mjs";
+import { standInsFor } from "../../integrations/ai/reasoning/stand-ins.mjs";
 
 // The urges whose differences a rehearsal of place and company should show.
 const URGES = ["sensory_load", "social_contact", "social_energy"];
@@ -269,8 +270,8 @@ export function ambienceComparison(treatment, control, { rehearsal = true } = {}
   ] };
 }
 
-const OPAQUE_ID_RX = /[a-z]{2,12}_[0-9a-f]{20,64}/gu;
-const LIVE_TURN_RX = /^\s*(\S+)\s+(\S+)\s+(SAY|INTRODUCE|PROPOSE|AGREE|ACT|PAUSE|SILENT)\b/u;
+const OPAQUE_ID_RX = /\b(?:[a-z][a-z0-9]{1,11}_)?[0-9a-f]{20,64}\b/gu;
+const LIVE_TURN_RX = /^\s*(\S+)\s+(\S+)\s+(SAY|INTRODUCE|PROPOSE|AGREE|ACT|PAUSE|SILENT|LEAVE)\b/u;
 const WARM_LINE_RX = /good spirits|high spirits|going well|at ease|value you|warm|lit you up|satisfaction|lifted|good to see|joy|lighter today/iu;
 const PRESSURE_LINE_RX = /tire|worn out|had enough|hungry|wary|hurt|stung|grated|soured|short on patience|under your skin|little here|not give you|alone would restore|without having to talk/iu;
 const DISENGAGE_LINE_RX = /tire|worn out|had enough|wary|hurt|stung|short on patience|under your skin|alone would restore|without having to talk/iu;
@@ -296,9 +297,10 @@ function parseLiveTurn(output) {
 }
 
 // Runtime-chain weak-link audit over captured rehearsal events (Body levels,
-// felt lines, prompt payload signal-to-noise, decision collapse, and Felt ->
-// Action disengage lift). Reads Body levels and felt lines only, never genes.
-export function auditCapturedRun(captures = [], { modelCalls = [] } = {}) {
+// felt lines, prompt payload signal-to-noise on what the model actually saw
+// via standInsFor(input).input, decision collapse, and Felt -> Action lift).
+// Reads Body levels and felt lines only, never genes.
+export function auditCapturedRun(captures = [], { modelCalls = [], applyStandIns = true } = {}) {
   const tokenByJob = new Map(), payloadByJob = new Map(), drives = new Map();
   const liveTurns = [], socialInitiation = new Map();
   const glanceFocus = { person: 0, book: 0, nullFocus: 0, other: 0 };
@@ -318,15 +320,16 @@ export function auditCapturedRun(captures = [], { modelCalls = [] } = {}) {
     const job = String(event.prompt ?? event.kind ?? "unknown").split("@")[0];
     const cap = typeof event.capture === "string" ? JSON.parse(event.capture) : (event.capture ?? {});
     const input = cap.input ?? {};
-    const text = JSON.stringify(input);
+    const seenInput = applyStandIns ? standInsFor(input).input : input;
+    const text = JSON.stringify(seenInput);
     const opaqueMatches = text.match(OPAQUE_ID_RX) ?? [];
     const opaqueChars = opaqueMatches.reduce((a, b) => a + b.length, 0);
-    const bodyCand = input.liveInteraction?.body ?? input.body ?? input.concern?.externalContext?.body
-      ?? input.concern?.externalContext?.interoception ?? input.interoception ?? null;
+    const bodyCand = seenInput?.liveInteraction?.body ?? seenInput?.body ?? seenInput?.concern?.externalContext?.body
+      ?? seenInput?.concern?.externalContext?.interoception ?? seenInput?.interoception ?? null;
     const bodyChars = bodyCand ? JSON.stringify(bodyCand).length : 0;
     let topKey = null, topLen = 0;
-    if (input && typeof input === "object" && !Array.isArray(input)) {
-      for (const [k, v] of Object.entries(input)) {
+    if (seenInput && typeof seenInput === "object" && !Array.isArray(seenInput)) {
+      for (const [k, v] of Object.entries(seenInput)) {
         const len = JSON.stringify(v ?? "").length;
         if (len > topLen) { topLen = len; topKey = k; }
       }
@@ -381,8 +384,8 @@ export function auditCapturedRun(captures = [], { modelCalls = [] } = {}) {
       if (parsed.novelty === "nothing_new" && hasPositiveNovelty) warmOnNothingNew += 1;
       liveTurns.push({
         ...parsed, bodyLines,
-        silent: parsed.action === "SILENT",
-        quiet: parsed.action === "SILENT" || parsed.action === "PAUSE",
+        silent: parsed.action === "SILENT" || parsed.action === "LEAVE",
+        quiet: parsed.action === "SILENT" || parsed.action === "PAUSE" || parsed.action === "LEAVE",
         tiredOfTalk: bodyLines.some((l) => TIRED_TALK_RX.test(l)),
       });
     }
