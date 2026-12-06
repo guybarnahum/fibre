@@ -36,4 +36,8 @@ test("every World model call through its routed port sends stand-ins and answers
     responseSchema: { type: "object", properties: { recipientPartyId: { type: "string" } }, required: ["recipientPartyId"], additionalProperties: false } });
   assert.doesNotMatch(sent[0], /[0-9a-f]{16,}/u, "the provider was sent an opaque reference");
   assert.equal(output.recipientPartyId, OTHER, "the World read the model's stand-in instead of its own reference");
+  await adapter.invoke({ promptRef: "body.interoception@1", systemPrompt: "Feel.", input: { parties: [OTHER] }, clientRequestId: "interoception_test",
+    responseSchema: { type: "object", properties: { recipientPartyId: { type: "string" } }, required: ["recipientPartyId"], additionalProperties: false } })
+    .catch(() => null);
+  assert.match(sent[1], new RegExp(OTHER.slice(4)), "a job whose choices stand-ins changed was not asked in full");
 });

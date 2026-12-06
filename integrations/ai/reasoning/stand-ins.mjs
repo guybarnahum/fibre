@@ -43,6 +43,12 @@ export function standInsFor(input) {
   return Object.freeze({ input: seen, standIns: toStandIn.size, restore: (output) => (toRef.size === 0 ? output : back(output)) });
 }
 
+// Jobs still asked with the World's references in full, because replay
+// showed stand-ins change what they decide: body.interoception wrote 17% more
+// states with them (370 against 315 over 200 recorded requests, Dec 6).
+export const ASKED_IN_FULL = Object.freeze(["body.interoception"]);
+const inFull = (request) => ASKED_IN_FULL.includes(String(request?.promptRef ?? "").split("@")[0]);
+
 // A reasoning adapter whose model sees stand-ins and whose answers come back
 // with the World's own references. A live expression streams as spoken; only
 // its input is shown with stand-ins.
@@ -50,12 +56,13 @@ export function withStandIns(adapter) {
   return Object.freeze({
     ...adapter,
     async invoke(request) {
+      if (inFull(request)) return adapter.invoke(request);
       const seen = standInsFor(request?.input);
       const result = await adapter.invoke({ ...request, input: seen.input });
       return { ...result, output: seen.restore(result.output) };
     },
     ...(typeof adapter.streamExpression === "function" ? {
-      streamExpression: (request) => adapter.streamExpression({ ...request, input: standInsFor(request?.input).input }),
+      streamExpression: (request) => adapter.streamExpression(inFull(request) ? request : { ...request, input: standInsFor(request?.input).input }),
     } : {}),
   });
 }
