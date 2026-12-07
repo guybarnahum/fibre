@@ -145,7 +145,10 @@ export function live({ days, seed, arm }) {
       // A sitting: how the book takes it, then as far as attention carries it.
       const ground = groundOf(book, at);
       const likes = tasteOf(thread.name, book.ref) - 0.6 * ground + (random() - 0.5) * 0.3;
-      const value = likes > 0.6 ? 1 : likes > 0.3 ? 0.6 : 0.1;
+      // As the reading probe found Sol answering (Dec 7, 71 readings): never put_off,
+      // going_on for the coolest fifth, drawn_in for the rest.
+      const value = arm.probeWords ? (likes > 0.25 ? 1 : arm.goingOn) : likes > 0.6 ? 1 : likes > 0.3 ? 0.6 : 0.1;
+      thread.words = (thread.words ?? 0) + (value < 1 ? 1 : 0); thread.sittingsAll = (thread.sittingsAll ?? 0) + 1;
       book.sittings.push({ at, value });
       book.ground.push(at);
       const liking = likingOf(book, at + 1);
@@ -187,6 +190,9 @@ export const ARMS = {
   "ablate: no letting go": { itchFollowsLiking: true, coolAfterSitting: true, drops: false, ownAlways: false, halfPage: false },
   "ablate: book in progress in every glance": { itchFollowsLiking: true, coolAfterSitting: true, drops: true, ownAlways: true, halfPage: false },
   "ablate: no rest after a sitting": { itchFollowsLiking: true, coolAfterSitting: false, drops: true, ownAlways: false, halfPage: false },
+  // The reading probe (Dec 7): Sol never says put_off (0 of 71) and says going_on in 22%.
+  "as designed, with the probe's words (going_on read as 0.6)": { itchFollowsLiking: true, coolAfterSitting: true, drops: true, ownAlways: false, halfPage: false, probeWords: true, goingOn: 0.6 },
+  "as designed, with the probe's words (going_on read as lukewarm, 0.35)": { itchFollowsLiking: true, coolAfterSitting: true, drops: true, ownAlways: false, halfPage: false, probeWords: true, goingOn: 0.35 },
 };
 
 function main(argv) {
@@ -203,7 +209,8 @@ function main(argv) {
     const per = (pick) => mean(runs.flatMap((run) => run.threads.map(pick)));
     console.log(`\n■ ${name}: finished ${per((t) => t.finished.length).toFixed(1)} · put back after a first sitting ${per((t) => t.putBack).toFixed(1)} · dropped later ${per((t) => t.dropped).toFixed(1)} · modern ${per((t) => t.modernRead).toFixed(1)}`
       + ` · pages/sitting ${per((t) => mean(t.sittingPages)).toFixed(1)} · longest ${per((t) => t.longest).toFixed(0)} d · books shared in progress at the end ${mean(runs.map((r) => r.shared)).toFixed(1)}`
-      + ` · finished and liked enough to tell ${per((t) => t.tells).toFixed(1)} · finished in the second half ${per((t) => t.late).toFixed(1)}`);
+      + ` · finished and liked enough to tell ${per((t) => t.tells).toFixed(1)} · finished in the second half ${per((t) => t.late).toFixed(1)}`
+      + ` · sittings not drawn in ${Math.round(100 * per((t) => (t.words ?? 0) / Math.max(1, t.sittingsAll ?? 0)))}%`);
     if (name !== "as designed") continue;
     for (const thread of NAMES) {
       const rows = runs.map((run) => run.threads.find((t) => t.name === thread));
