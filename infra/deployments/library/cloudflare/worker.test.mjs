@@ -31,15 +31,24 @@ function createFakeR2() {
   const objects = new Map();
   return {
     objects,
-    async head(key) { return objects.has(key) ? { key, size: objects.get(key).byteLength } : null; },
-    async put(key, value) {
+    async head(key) {
+      const entry = objects.get(key);
+      return entry ? { key, size: entry.bytes.byteLength, customMetadata: entry.customMetadata } : null;
+    },
+    async put(key, value, options = {}) {
+      if (options?.onlyIf?.etagDoesNotMatch === "*" && objects.has(key)) return null;
       const bytes = value instanceof Uint8Array ? new Uint8Array(value) : new TextEncoder().encode(String(value));
-      objects.set(key, bytes);
+      const entry = { bytes, customMetadata: options?.customMetadata ?? {} };
+      objects.set(key, entry);
+      return { key, size: bytes.byteLength, customMetadata: entry.customMetadata };
     },
     async get(key) {
-      const bytes = objects.get(key);
-      if (!bytes) return null;
-      return { async arrayBuffer() { return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength); } };
+      const entry = objects.get(key);
+      if (!entry) return null;
+      return {
+        customMetadata: entry.customMetadata,
+        async arrayBuffer() { return entry.bytes.buffer.slice(entry.bytes.byteOffset, entry.bytes.byteOffset + entry.bytes.byteLength); },
+      };
     },
   };
 }

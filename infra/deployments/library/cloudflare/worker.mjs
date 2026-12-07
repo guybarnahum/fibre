@@ -1,7 +1,8 @@
 // Fibre Library Service Cloudflare Worker (ADR-0042 Slice L-1):
 // Thread-blind media & knowledge service backed by D1 (LIBRARY_CATALOG manifest)
-// and R2 (LIBRARY_OBJECTS immutable content-addressed edition bytes).
+// and R2 via InfraDriver's createCloudflareObjectPort (immutable edition bytes).
 // Zero Thread IDs, zero personalization, zero World DO reads.
+import { createCloudflareObjectPort } from "#infra/providers/cloudflare";
 import {
   isAdmittedOpenLicense,
   LIBRARY_FORMS,
@@ -230,9 +231,10 @@ async function handleEditionMeta(env, editionId) {
 async function handleEditionText(env, editionId) {
   const row = await loadEditionMeta(env, editionId);
   if (!row) return json(404, { error: "edition_not_found" });
-  const obj = await env.LIBRARY_OBJECTS.get(row.r2_key);
-  if (!obj) return json(404, { error: "edition_object_missing" });
-  const bytes = new Uint8Array(await obj.arrayBuffer());
+  const objects = createCloudflareObjectPort(env.LIBRARY_OBJECTS);
+  const stored = await objects.get(row.edition_id);
+  if (!stored) return json(404, { error: "edition_object_missing" });
+  const bytes = stored.bytes;
   const start = Math.max(0, Number(row.body_start ?? 0));
   const end = Math.min(bytes.byteLength, Number(row.body_end ?? bytes.byteLength));
   return new Response(bytes.subarray(start, end), {
@@ -249,9 +251,10 @@ async function handleEditionText(env, editionId) {
 async function handleEditionPassage(url, env, editionId) {
   const row = await loadEditionMeta(env, editionId);
   if (!row) return json(404, { error: "edition_not_found" });
-  const obj = await env.LIBRARY_OBJECTS.get(row.r2_key);
-  if (!obj) return json(404, { error: "edition_object_missing" });
-  const bytes = new Uint8Array(await obj.arrayBuffer());
+  const objects = createCloudflareObjectPort(env.LIBRARY_OBJECTS);
+  const stored = await objects.get(row.edition_id);
+  if (!stored) return json(404, { error: "edition_object_missing" });
+  const bytes = stored.bytes;
   const fromParam = url.searchParams.get("from");
   const fromByte = fromParam !== null && fromParam !== "" ? Number(fromParam) : null;
   const maxChars = Math.min(MAX_PASSAGE_CHARS, Math.max(1, Number(url.searchParams.get("maxChars") ?? MAX_PASSAGE_CHARS) || MAX_PASSAGE_CHARS));
@@ -308,17 +311,16 @@ async function handleSyncEdition(request, env) {
   const bytes = UTF8_ENCODER.encode(text);
   const digest = await sha256Hex(bytes);
   const editionId = `ed_${digest}`;
-  const r2Key = `editions/${editionId}.txt`;
+  const r2Key = `objects/${editionId}`;
   const bodyStart = Math.max(0, Number(body.bodyStart ?? 0));
   const bodyEnd = Math.min(bytes.byteLength, Number(body.bodyEnd ?? bytes.byteLength));
 
-  const existing = await env.LIBRARY_OBJECTS.head(r2Key);
-  if (!existing) {
-    await env.LIBRARY_OBJECTS.put(r2Key, bytes, {
-      httpMetadata: { contentType: "text/plain; charset=utf-8" },
-      customMetadata: { editionId, workRef: work.ref, license: work.license },
-    });
-  }
+  const objects = createCloudflareObjectPort(env.LIBRARY_OBJECTS);
+  const storedObject = await objects.putImmutable(editionId, bytes, `sha256:${digest}`, {
+    editionId,
+    workRef: work.ref,
+    license: work.license,
+  });
 
   await env.LIBRARY_CATALOG.prepare(`
     INSERT INTO works (
@@ -367,7 +369,7 @@ async function handleSyncEdition(request, env) {
     editionId,
     r2Key,
     size: bytes.byteLength,
-    uploadedBlob: !existing,
+    uploadedBlob: !storedObject.duplicate,
   });
 }
 
