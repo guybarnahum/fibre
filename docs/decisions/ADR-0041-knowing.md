@@ -81,11 +81,20 @@ Nothing is labelled. Width and depth are measured for observation only, never sh
 
 ### Amended mechanisms (all through the existing Body regulation path; no new urge family)
 
-1. **Liking as a lived, tracked level:** Each sitting records the Thread's own reaction word (`drawn_in` / `going_on` / `put_off`), calibrated on the model's measured scale (`going_on` read as lukewarm `0.35`, `drawn_in` absorbed, `put_off` aversive). World maintains liking per `(threadId, workRef)` as a tracked level using the shared level component (`core/src/body-level.mjs`), with first impressions weighted.
-2. **`mastery_itch` on a work weighted by liking:** Unfinished-book `mastery_itch` pressure is weighted by **`2 × liking²`**, then shaped solely in the regulation core by the Thread's inherited `feltThreshold` and `gain`. A liked book is missed and sought; a lukewarm book fades over days; a disliked book does not itch.
-3. **Letting go as a World fact (reopenable):** Once an unfinished work's pull is no longer felt and the work remains unopened for **two weeks**, World records it as **dropped** (`let_go`) — a World fact rather than an authored cognitive refusal. Dropping is never permanent; a later encounter, conversation, or livelihood need may reopen the work.
-4. **Finishing as `closure` (`tasks`) attained:** Reaching the end of a work attains the existing **`closure` (`tasks`)** urge family (`closure` joins the organism policy's enabled families; no new family is created).
-5. **Afterglow into the pull to tell:** Finishing a work feeds an afterglow into the existing `social_contact` pull to tell (`self:share`), naming what was finished and its subjects. Strong dislike (`put_off`) may likewise feed the pull to tell, supplying authentic content friction (`G4.1`). A deeply liked finished work's pull may wake again over months (**rereading**, deferred until multi-month runs).
+1. **Liking as a lived, tracked level (slice b):** Each sitting records the Thread's own reaction word in a nullable `taken` column on `thread_reading_sittings` (`drawn_in = 1`, `going_on = 0.35`, `put_off = 0.1`). Liking starts at `0.5`; the first two sittings move it `0.5` of the way toward the word, and later sittings move it `0.15` (first impressions weighted, via `core/src/body-level.mjs`). A first-sitting `put_off` sets the book aside (reopenable). Before each sitting, liking sets the sitting stretch to `10 + 30 × clamp((liking − 0.2) / 0.7)` pages (`10–40` pages).
+2. **`mastery_itch` on a work weighted by liking (slice b):** Unfinished-book `mastery_itch` pressure is weighted by **`2 × liking²`** via percept field `mastery.unfinished[].liking` (default `0.5`), then shaped solely in the regulation core by the Thread's inherited `feltThreshold` and `gain`. A liked book is missed and sought; a lukewarm book fades over days; a disliked book does not itch.
+3. **Letting go and glance surfacing (slice c):** Once an unfinished work's pull is no longer felt and the work remains unopened for **two weeks**, World records it as **dropped** (`let_go`) — a World fact rather than an authored cognitive refusal, and always reopenable by a later encounter, conversation, or livelihood need. Together in slice (c), an in-progress book is surfaced in `encounter.glance` only when its pull is felt, so unfelt books do not crowd out new works.
+4. **Finishing as `closure` (`tasks`) attained (slice d):** Reaching the end of a work attains the existing **`closure` (`tasks`)** urge family (`closure` joins the organism policy's enabled families; no new family is created).
+5. **Afterglow into the pull to tell (slice d):** Finishing a work feeds an afterglow into the existing `social_contact` pull to tell (`self:share`), naming what was finished and its subjects. Strong dislike (`put_off`) may likewise feed the pull to tell, supplying authentic content friction (`G4.1`). A deeply liked finished work's pull may wake again over months (**rereading**, deferred until multi-month runs).
+
+### Book-life slice sequence
+
+| Slice | Scope |
+|---|---|
+| (a) | Realistic sitting span (`sittingSpan`) and verbatim anchors (`passagesRead`, `≤ 1,500` chars each; short works read whole) per [ADR-0042](ADR-0042-library-service.md) |
+| (b) | Book liking (`taken` on `thread_reading_sittings`, tracked level `0.5` → `0.5`/`0.15`, `drawn_in`/`going_on`/`put_off`, `mastery.unfinished[].liking` → `2 × liking²`, `10–40` page sitting length, first-sitting `put_off` sets aside) |
+| (c) | Letting go as a reopenable World fact after two weeks unfelt & unopened, paired with showing an in-progress book in `encounter.glance` only when its pull is felt |
+| (d) | Finishing as `closure` (`tasks`) attained + afterglow (and strong dislike) into `self:share` |
 
 ### Open items (explicitly left open for post-build verification)
 
