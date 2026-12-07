@@ -18,6 +18,8 @@ import {
 
 // A kept book is stored in pieces small enough for one stored value.
 const BOOK_CHUNK_BYTES=1_000_000;
+// A passage that reached a reader is at most a page or so (ADR-0042).
+const PASSAGE_TEXT_LIMIT=1_500;
 
 function digest(value) {
   return `sha256:${sha256(canonicalJson(value))}`;
@@ -3111,13 +3113,19 @@ export class LivedExperienceStore {
     if(row===undefined)return null;
     const chunkAt=this.#database.prepare("SELECT bytes FROM library_book_text_chunks WHERE work_ref=? AND chunk=?");
     const length=row.total_bytes;
+    // A sitting reads several places in one stretch; the part in hand is kept.
+    let held=null;
+    const piece=(chunk)=>{
+      if(held?.chunk!==chunk)held={chunk,bytes:new Uint8Array(chunkAt.get(workRef,chunk).bytes)};
+      return held.bytes;
+    };
     return Object.freeze({length,read:(from,want)=>{
       const start=Math.max(0,Math.min(from,length)),end=Math.min(length,start+Math.max(0,want));
       const out=new Uint8Array(end-start);
       for(let chunk=Math.floor(start/BOOK_CHUNK_BYTES);chunk*BOOK_CHUNK_BYTES<end;chunk+=1){
-        const piece=new Uint8Array(chunkAt.get(workRef,chunk).bytes);
-        const base=chunk*BOOK_CHUNK_BYTES,lo=Math.max(start,base),hi=Math.min(end,base+piece.length);
-        out.set(piece.subarray(lo-base,hi-base),lo-start);
+        const part=piece(chunk);
+        const base=chunk*BOOK_CHUNK_BYTES,lo=Math.max(start,base),hi=Math.min(end,base+part.length);
+        out.set(part.subarray(lo-base,hi-base),lo-start);
       }
       return out;
     }});
@@ -3151,6 +3159,40 @@ export class LivedExperienceStore {
       next_byte=excluded.next_byte,status=excluded.status,last_read_at=excluded.last_read_at`)
       .run(threadId,workRef,holdingRef,title.trim(),nextByte,status,at);
     return this.getThreadReading(threadId,workRef);
+  }
+
+  // One sitting with a book, as it was read: the stretch covered and the
+  // passages that reached the reader. A retried reading keeps the first.
+  recordReadingSitting({threadId,workRef,holdingRef,at,sittingSpan,passagesRead}){
+    assertId("sitting threadId",threadId);
+    assertNonEmpty("sitting work",workRef);
+    assertId("sitting holding",holdingRef);
+    assertIsoTimestamp("sitting at",at);
+    const {startByte,nextByte,approxPages}=sittingSpan??{};
+    if(!Number.isSafeInteger(startByte)||startByte<0)throw new TypeError("a sitting starts at a byte");
+    if(nextByte!==null&&(!Number.isSafeInteger(nextByte)||nextByte<=startByte))throw new TypeError("a sitting moves on through the book");
+    if(!Number.isSafeInteger(approxPages)||approxPages<1)throw new TypeError("a sitting covers pages");
+    if(!Array.isArray(passagesRead)||passagesRead.length<1||passagesRead.length>4)throw new TypeError("a sitting dwells on a few passages");
+    const passages=passagesRead.map(({position,startByte:from,endByte,digest,text})=>{
+      if(typeof text!=="string"||!text||text.length>PASSAGE_TEXT_LIMIT)throw new TypeError("a passage is a page or so of text");
+      if(!/^[0-9a-f]{64}$/u.test(digest))throw new TypeError("a passage is known by its digest");
+      return {position,startByte:from,endByte,digest,text};
+    });
+    const sittingId=`sit_${sha256(canonicalJson({threadId,workRef,at,startByte})).slice(0,32)}`;
+    this.#database.prepare(`INSERT INTO thread_reading_sittings(sitting_id,thread_id,work_ref,holding_ref,read_at,
+      start_byte,next_byte,approx_pages,passages_json) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(sitting_id) DO NOTHING`)
+      .run(sittingId,threadId,workRef,holdingRef,at,startByte,nextByte,approxPages,JSON.stringify(passages));
+    return sittingId;
+  }
+
+  listReadingSittings(threadId,workRef,{limit=12}={}){
+    assertId("sittings threadId",threadId);
+    assertNonEmpty("sittings work",workRef);
+    if(!Number.isSafeInteger(limit)||limit<1||limit>48)throw new TypeError("sittings must be bounded");
+    return Object.freeze(this.#database.prepare(`SELECT * FROM thread_reading_sittings WHERE thread_id=? AND work_ref=?
+      ORDER BY read_at DESC LIMIT ?`).all(threadId,workRef,limit).map(row=>Object.freeze({sittingId:row.sitting_id,
+      readAt:row.read_at,sittingSpan:Object.freeze({startByte:row.start_byte,nextByte:row.next_byte,approxPages:row.approx_pages}),
+      passagesRead:Object.freeze(JSON.parse(row.passages_json))})));
   }
 
   listThreadReadings(threadId,{limit=12}={}){

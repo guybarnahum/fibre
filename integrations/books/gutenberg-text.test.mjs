@@ -67,3 +67,12 @@ test("a library's own copy is read without the catalogue, and gives the same pag
   assert.equal(whole.bytes.length, bytes.length, "a whole book fetched to keep was cut short");
   assert.equal(whole.fetchedFrom, "gutenberg.pglaf.org", "where a kept book came from was not recorded");
 });
+
+test("a reader who turns past the book's last page finds no more of the book, never the collection's licence", async () => {
+  const licensed = new TextEncoder().encode(book.replace("License text.", "The Project Gutenberg License applies to this work. ".repeat(60)));
+  const past = new TextEncoder().encode(book.slice(0, book.indexOf("***", 100))).length + 80;
+  const passage = await readGutenbergPassage({ textUrl: "https://example.org/walden.txt", fromByte: past, maxChars: 600,
+    kept: { read: (from, length) => licensed.slice(from, from + length) } });
+  assert.equal(passage.text, "", "the licence after the book was read as its pages");
+  assert.equal(passage.nextByte, null, "the book went on past its end");
+});

@@ -12,6 +12,8 @@ import {projectSituatedPercept} from "../src/situated-percept.mjs";
 import {evaluateSalience} from "../src/salience-gate.mjs";
 import {embodimentSpecificationDigest} from "../src/embodiment-domain.mjs";
 import {latelyLearned} from "../src/knowledge.mjs";
+import {sha256} from "../src/persistence-common.mjs";
+import {readGutenbergPassage} from "../../../integrations/books/gutenberg-text.mjs";
 import {booksToContinueAt,booksWithinReach,displayHoldings,glanceItems,keepBookText,keepLibraryBooks,keepOneMoreBook,LIBRARY_SHELVES,readHolding} from "../src/scene-glance.mjs";
 
 const seed=JSON.parse(readFileSync(
@@ -502,32 +504,46 @@ test("a glance looks over everything before taking one thing up: the rest is see
   }finally{ctx.close();}
 });
 
-test("a Thread reads the actual pages from where it stopped, and its place in the book is kept",async()=>{
+test("a Thread reads a book in sittings: each covers a stretch from where it stopped, only the passages it dwelt on reach it, and the book ends",async()=>{
   const ctx=setup();
   try{
     const [holding]=await displayHoldings({venueRef:"venue_verified_cafe",
       catalogue:{async listWorks(){return WORKS;}},experienceStore:ctx.store,at:AT});
-    const pages={null:{text:"When I wrote the following pages, I lived alone, in the woods.",nextByte:900},
-      900:{text:"I went to the woods because I wished to live deliberately.",nextByte:1800}};
-    const asked=[],seen=[];
-    const read=(at)=>readHolding({thread:ctx.threads.get(ctx.ids[0]),
-      situation:{...ctx.situations[0],establishedAt:at},holdingRef:holding.holdingRef,describeSelf:"A person",
-      catalogue:{async readPassage({fromByte}){asked.push(fromByte);return pages[fromByte];}},
-      experienceStore:ctx.store,
+    const body=Array.from({length:900},(_,i)=>`Passage ${i}. When I wrote the following pages, I lived alone, in the woods, a mile from any neighbour, in a house I had built myself.`).join("\n\n");
+    const bytes=new TextEncoder().encode(`The Project Gutenberg eBook of Walden\n\n*** START OF THE PROJECT GUTENBERG EBOOK WALDEN ***\n\n${body}`
+      +"\n\n*** END OF THE PROJECT GUTENBERG EBOOK WALDEN ***\n\n"+"Redistribution is subject to the Project Gutenberg License. ".repeat(400));
+    const catalogue={readPassage:(args)=>readGutenbergPassage({...args,fetchImpl:async(url,{headers})=>{
+      const [,from,to]=/bytes=(\d+)-(\d+)/u.exec(headers.Range);
+      return new Response(bytes.slice(Number(from),Number(to)+1),{status:206});}})};
+    const seen=[],readings=[];
+    for(let day=18;day<26&&readings.at(-1)?.status!=="finished";day+=1)readings.push(await readHolding({thread:ctx.threads.get(ctx.ids[0]),
+      situation:{...ctx.situations[0],establishedAt:`2026-10-${day}T14:00:00.000Z`},holdingRef:holding.holdingRef,describeSelf:"A person",
+      catalogue,experienceStore:ctx.store,
       modelAdapter:{async invoke({input}){seen.push(input.reading);
-        return {output:{experienceText:"The plainness of it holds me.",keepReading:true}};}}});
-    const first=await read(AT);
-    const second=await read("2026-10-19T10:00:00.000Z");
-    assert.deepEqual(asked,[null,900],"a second reading did not continue where the first stopped");
-    assert.equal(seen[0].passage,pages.null.text,"the book's actual pages did not reach the reader");
+        return {output:{experienceText:"The plainness of it holds me.",keepReading:true}};}}}));
+    assert.deepEqual(readings.map(reading=>reading.status),["reading","reading","finished"],
+      "a book was not read through in a few sittings of many pages each");
     assert.equal(seen[1].where,"where you left off","a returning reader was told it was starting over");
-    assert.deepEqual([first.nextByte,second.nextByte,second.status],[900,1800,"reading"],
-      "the reader's place in the book was not kept");
-    assert.equal(ctx.store.subjectsHeld(ctx.ids[0]).get("subject 0")?.encounters,2,
+    const sittings=ctx.store.listReadingSittings(ctx.ids[0],`gutenberg:${holding.work.sourceId}`).toReversed();
+    assert.ok(sittings.slice(1).every((sitting,i)=>sitting.sittingSpan.startByte>=sittings[i].sittingSpan.nextByte
+      &&!new TextDecoder().decode(bytes.slice(sittings[i].sittingSpan.nextByte,sitting.sittingSpan.startByte)).trim()),
+      "a sitting did not take up where the last one stopped");
+    assert.ok(sittings[0].sittingSpan.approxPages>=20,"a sitting covered a few lines, not a stretch of the book");
+    sittings.forEach((sitting,i)=>{
+      assert.deepEqual(seen[i].passages,sitting.passagesRead.map(({position,text})=>({position,text})),
+        "what reached the reader is not what was recorded as read");
+      assert.ok(sitting.passagesRead.every(passage=>body.includes(passage.text)&&passage.text.length<=1_500
+        &&passage.digest===sha256(passage.text)),"a passage was not the book's own words, as read");
+    });
+    assert.ok(sittings.reduce((sum,sitting)=>sum+sitting.passagesRead.reduce((n,passage)=>n+passage.text.length,0),0)<body.length/4,
+      "the pages turned between passages reached the reader as if read");
+    assert.ok(sittings.at(-1).passagesRead.at(-1).text.endsWith("Passage 899. When I wrote the following pages, I lived alone, in the woods, a mile from any neighbour, in a house I had built myself."),
+      "the reader did not reach the book's last words");
+    assert.ok(ctx.store.subjectsHeld(ctx.ids[0]).get("subject 0")?.encounters>=2,
       "what the Thread came to know from the book is not World fact");
-    assert.deepEqual(ctx.store.listLearning(ctx.ids[0],{since:AT,until:"2026-10-20T00:00:00.000Z"}).map(item=>item.learning),
+    assert.deepEqual(ctx.store.listLearning(ctx.ids[0],{since:AT,until:"2026-10-30T00:00:00.000Z"}).map(item=>item.learning).slice(0,2),
       ["discovery","depth"],"a first meeting with a subject was not a discovery, or going on with the book not a step deeper");
-    const lately=latelyLearned({experienceStore:ctx.store,threadId:ctx.ids[0],at:"2026-10-19T11:00:00.000Z",
+    const lately=latelyLearned({experienceStore:ctx.store,threadId:ctx.ids[0],at:"2026-10-20T20:00:00.000Z",
       readings:ctx.store.listThreadReadings(ctx.ids[0],{limit:8})});
     assert.ok(lately?.title===holding.work.title&&lately.subjects.length>0,"what it last learned from could not be named");
   }finally{ctx.close();}
@@ -551,7 +567,7 @@ test("the library keeps its own copy of a book, and its pages are read from it w
     up=false;
     const reading=await readHolding({thread:ctx.threads.get(ctx.ids[0]),situation:ctx.situations[0],
       holdingRef:holding.holdingRef,describeSelf:"A person",catalogue,experienceStore:ctx.store,
-      modelAdapter:{async invoke({input}){assert.equal(input.reading.passage,
+      modelAdapter:{async invoke({input}){assert.equal(input.reading.passages[0].text,
         new TextDecoder().decode(text.subarray(1_999_990,2_000_030)),"the kept copy gave other pages than the book's");
         return {output:{experienceText:"It holds me.",keepReading:true}};}}});
     assert.ok(reading!==null,"a kept book could not be read while the catalogue was down");

@@ -6,6 +6,8 @@
 const START_MARKER = /\*\*\*\s*START OF (?:THE|THIS) PROJECT GUTENBERG E(?:BOOK|TEXT)[^\n]*\n/iu;
 const END_MARKER = /\*\*\*\s*END OF (?:THE|THIS) PROJECT GUTENBERG E(?:BOOK|TEXT)/iu;
 const FIRST_LOOK_BYTES = 48_000;
+// The collection's own words after a book's body, never in the body itself.
+const LICENCE = /Project Gutenberg/u;
 const MAX_BOOK_BYTES = 16_000_000;
 const ATTEMPTS = 2;
 const RETRY_AFTER_MS = 1_500;
@@ -128,6 +130,10 @@ export async function readGutenbergPassage({ sourceId = null, textUrl, fromByte 
   let rest = raw.slice(offset);
   const end = END_MARKER.exec(rest);
   if (end !== null) rest = rest.slice(0, end.index);
+  // A reader who lands past the end of the book (a sitting's last pages
+  // reached by turning many at once) finds only the collection's licence:
+  // there is no text there.
+  else if (fromByte !== null && LICENCE.test(rest)) return Object.freeze({ text: "", startByte: startByte(offset), nextByte: null });
   let length = rest.length;
   if (rest.length > maxChars) {
     const window = rest.slice(0, maxChars);

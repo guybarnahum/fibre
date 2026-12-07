@@ -568,6 +568,25 @@ export function createLivedExperienceTables(database) {
       PRIMARY KEY (thread_id,work_ref),
       FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
     ) STRICT;
+    -- Each sitting with a book: the stretch of pages it covered and the
+    -- moments that reached the reader, as read (ADR-0042). Only these
+    -- passages reached cognition; the pages between were turned, not read.
+    CREATE TABLE IF NOT EXISTS thread_reading_sittings (
+      sitting_id TEXT PRIMARY KEY,
+      thread_id TEXT NOT NULL,
+      work_ref TEXT NOT NULL,
+      holding_ref TEXT NOT NULL,
+      read_at TEXT NOT NULL,
+      start_byte INTEGER NOT NULL CHECK (start_byte>=0),
+      next_byte INTEGER CHECK (next_byte IS NULL OR next_byte>start_byte),
+      approx_pages INTEGER NOT NULL CHECK (approx_pages>=1),
+      passages_json TEXT NOT NULL CHECK (json_valid(passages_json)),
+      FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS idx_thread_reading_sittings_work ON thread_reading_sittings(thread_id,work_ref,read_at);
+    CREATE TRIGGER IF NOT EXISTS thread_reading_sittings_no_update
+      BEFORE UPDATE ON thread_reading_sittings
+      BEGIN SELECT RAISE(ABORT,'thread_reading_sittings is append-only'); END;
     CREATE TABLE IF NOT EXISTS thread_appointment_outcomes (
       appointment_id TEXT PRIMARY KEY,
       outcome TEXT NOT NULL CHECK (outcome IN ('kept','broken')),

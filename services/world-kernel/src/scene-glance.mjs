@@ -11,6 +11,7 @@ import { queueThreadExperienceConsolidation } from "./lived-experience-consolida
 import { createEncounterVisualization } from "./lived-encounter-visualization.mjs";
 import { assertPlainObject, canonicalJson, sha256 } from "./persistence-common.mjs";
 import { learningFromReading } from "./knowledge.mjs";
+import { readSitting } from "./reading-sitting.mjs";
 
 const DAY_MS=86_400_000;
 // A library's shelves by subject (W1): each filled once from the public-domain
@@ -313,15 +314,15 @@ export async function readHolding({thread,situation,holdingRef,describeSelf,cata
   const prior=experienceStore.getThreadReading(thread.threadId,workRef);
   const fromByte=prior?.status==="finished"?null:prior?.nextByte??null;
   const kept=experienceStore.keptBookText?.(workRef)??null;
-  let passage;
-  try{passage=await catalogue.readPassage({sourceId:holding.work.sourceId,textUrl:holding.work.textUrl,
-    fromByte,maxChars:PASSAGE_CHARACTERS,kept});}
+  // A sitting: as far as attention carries it, and the moments it dwells on.
+  let sitting;
+  try{sitting=await readSitting({catalogue,holding,kept,fromByte,maxChars:PASSAGE_CHARACTERS});}
   catch(error){
     console.warn(JSON.stringify({event:"book-pages-unavailable",holdingRef,
       message:String(error?.message??error).slice(0,160)}));
     return null;
   }
-  if(!passage?.text){
+  if(sitting===null){
     console.warn(JSON.stringify({event:"book-pages-unavailable",holdingRef,message:"no text at this place in the book"}));
     return null;
   }
@@ -338,7 +339,8 @@ export async function readHolding({thread,situation,holdingRef,describeSelf,cata
     ...(body.length===0?{}:{body:[...body]}),
     book:{title:book.title,by:book.by,about:book.about,...(book.what?{what:book.what}:{}),
       ...(book.published?{published:book.published}:{}),...(felt===null?{}:{felt})},
-    reading:{where:fromByte===null?"the first pages":"where you left off",passage:passage.text},
+    reading:{where:fromByte===null?"the first pages":"where you left off",pages:sitting.sittingSpan.approxPages,
+      passages:sitting.passagesRead.map(({position,text})=>({position,text}))},
   };
   const invocation=await modelAdapter.invoke({
     ...promptRequest("encounter.reading",{threadId:thread.threadId}),
@@ -370,6 +372,9 @@ export async function readHolding({thread,situation,holdingRef,describeSelf,cata
     work:holding.work,continuing:prior!==null});
   if(learned!==null)experienceStore.recordKnowledge?.({threadId:thread.threadId,learning:learned.learning,
     subjects:learned.subjects,sourceKind:"book",sourceRef:workRef,at});
+  // What the sitting covered and what reached it, kept with its history (ADR-0042, Dec 7).
+  experienceStore.recordReadingSitting({threadId:thread.threadId,workRef,holdingRef,at,...sitting});
+  const nextByte=sitting.sittingSpan.nextByte;
   return experienceStore.recordThreadReading({threadId:thread.threadId,workRef,holdingRef,title:book.title,
-    nextByte:passage.nextByte,status:passage.nextByte===null?"finished":output.keepReading===true?"reading":"set_aside",at});
+    nextByte,status:nextByte===null?"finished":output.keepReading===true?"reading":"set_aside",at});
 }
