@@ -1,7 +1,7 @@
 ---
 id: adr-0041-knowing
 status: accepted
-last-reviewed: 2026-11-23
+last-reviewed: 2026-12-07
 canonical: true
 ---
 
@@ -71,6 +71,27 @@ Nothing is labelled. Width and depth are measured for observation only, never sh
 | W3b | A subject passing in talk as World fact (heard from whom, by meaning); writing to someone with no insight to share | next |
 | W4 | Width and depth in livelihood | with L2 |
 | W5 | Width and depth to visitors | with K2 |
+
+## Proposed Amendment (Dec 7, 2026): A book in a Thread's life
+
+**Status: proposed (pending Guy's acceptance).** Motivated by `FF-B2A` Pair 1 (`Dec 6`), the reading probe (`42b3115`), and the 60-day book-life dry run (`4ea364d`, `db5e896`):
+
+- **Why:** Reading at `≤ 1,500` characters per sitting meant books never ended (`0.4–9%` after four weeks; four of eight Threads sharing Russell and Josephus). The unfinished-book itch (`mastery_itch`) and the glance's *"you have been reading this"* beat modern works `11/11` times. In the reading probe (`71` recorded readings, `284` answers, Sol), Threads set aside a book **`0/284`** times even when told *"about 1,534 pages; 1% in"*, and answered `put_off` **`0/142`** (`going_on` `22%`, Josephus every time; `drawn_in` `78%`). Thus the model's word is a **two-step signal** (`absorbed` vs. `lukewarm`), no cognitive set-aside decision ends a book, books end through realistic sitting spans ([ADR-0042](ADR-0042-library-service.md)), and letting go belongs to the Body.
+- **Dry-run evidence (`db5e896`, 60 days, 8 living Threads, living genes):** `0.1 → 7.3` books finished per Thread, `0.7` dropped, `8.2` modern works read, shared books in progress `2.7 → 0.6`. Genes shape outcomes: `exploration` gain ↔ modern works `ρ = 0.95`; `mastery_itch` felt threshold ↔ drop share `ρ = −0.88` (persistence `ρ = 0.05` — threshold, not persistence, makes finishers).
+
+### Amended mechanisms (all through the existing Body regulation path; no new urge family)
+
+1. **Liking as a lived, tracked level:** Each sitting records the Thread's own reaction word (`drawn_in` / `going_on` / `put_off`), calibrated on the model's measured scale (`going_on` read as lukewarm `0.35`, `drawn_in` absorbed, `put_off` aversive). World maintains liking per `(threadId, workRef)` as a tracked level using the shared level component (`core/src/body-level.mjs`), with first impressions weighted.
+2. **`mastery_itch` on a work weighted by liking:** Unfinished-book `mastery_itch` pressure is weighted by **`2 × liking²`**, then shaped solely in the regulation core by the Thread's inherited `feltThreshold` and `gain`. A liked book is missed and sought; a lukewarm book fades over days; a disliked book does not itch.
+3. **Letting go as a World fact (reopenable):** Once an unfinished work's pull is no longer felt and the work remains unopened for **two weeks**, World records it as **dropped** (`let_go`) — a World fact rather than an authored cognitive refusal. Dropping is never permanent; a later encounter, conversation, or livelihood need may reopen the work.
+4. **Finishing as `closure` (`tasks`) attained:** Reaching the end of a work attains the existing **`closure` (`tasks`)** urge family (`closure` joins the organism policy's enabled families; no new family is created).
+5. **Afterglow into the pull to tell:** Finishing a work feeds an afterglow into the existing `social_contact` pull to tell (`self:share`), naming what was finished and its subjects. Strong dislike (`put_off`) may likewise feed the pull to tell, supplying authentic content friction (`G4.1`). A deeply liked finished work's pull may wake again over months (**rereading**, deferred until multi-month runs).
+
+### Open items (explicitly left open for post-build verification)
+
+- **Reading attention's home:** Sitting length is governed at the **species level first** (not overloaded under `energy`, where 4 of 10 alleles carry `orientation: "nourishment"` / eating). A dedicated focus/attention urge family with its own ADR will be opened only if inherited genetic variation in sitting length proves needed.
+- **World-measured book ground:** Measuring passage-to-passage meaning closeness (as World already measures exchange meaning) as a World-fact tiring/staleness signal rather than relying solely on the model's self-reported reaction word.
+- **Individuality of liking:** Verify post-build on multi-medium `FF-B2A` runs that different Threads diverge in what draws them in vs. leaves them lukewarm (in the narrow Gutenberg probe, only *Robinson Crusoe* differed by reader).
 
 ## Emergent, not authored: the true-to-life range
 Telling is also disclosure ([ADR-0040](ADR-0040-disclosure.md)), so the pull to tell (standing appetite, warmth toward people who value it) meets what foresight imagines could be lost. Each Thread's genome, history and consequences settle the balance. None of the following is coded. Each is expected to emerge in some Threads, and each is tolerated, because each is useful in some lives:

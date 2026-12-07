@@ -1,13 +1,13 @@
 ---
 id: adr-0042-library-service
 status: proposed
-last-reviewed: 2026-12-05
+last-reviewed: 2026-12-07
 canonical: true
 ---
 
 # ADR-0042: The Library, a service for the works of the world
 
-**Proposed November 24, 2026** (amended December 5, 2026 to cover modern open-licence text works — reference articles, open news, scientific abstracts, and open transcripts — inside the same Library store), on Guy's direction that "books (and other media)" become a separate service, not part of the World Kernel. Not yet accepted. It builds on [ADR-0035](ADR-0035-glance-and-books-at-places.md) (books at places) and [ADR-0041](ADR-0041-knowing.md) (knowing).
+**Proposed November 24, 2026** (amended December 5, 2026 to cover modern open-licence text works inside the same Library store; amended December 7, 2026 for realistic reading sittings with `sittingSpan` and `passagesRead`), on Guy's direction that "books (and other media)" become a separate service, not part of the World Kernel. Not yet accepted. It builds on [ADR-0035](ADR-0035-glance-and-books-at-places.md) (books at places) and [ADR-0041](ADR-0041-knowing.md) (knowing).
 
 ## Why
 
@@ -40,7 +40,18 @@ canonical: true
 - who was told what (disclosure);
 - ownership and lending, when they come (economy).
 
-The World records the `editionId` of every holding and reading. It also records **the passage the Thread actually read**: at most 1,500 characters, its byte range and digest, stored with the reading as part of the Thread's history. A Thread's past never depends on the Library being up.
+The World records the `editionId` of every holding and reading. For each reading sitting, it records both **`sittingSpan`** (the byte/page stretch covered in that sitting) and **`passagesRead`** (the exact verbatim slices that reached cognition, each at most 1,500 characters with its byte range and SHA-256 digest), stored with the reading as part of the Thread's history. A Thread's past never depends on the Library being up.
+
+#### Reading sittings: `sittingSpan` and `passagesRead` (amended Dec 7, 2026)
+
+Reading at most 1,500 characters per sitting left normal books unfinished for months (`0.4–9%` after four weeks in `FF-B2A` Pair 1), blocking completion and modern-media uptake. A sitting instead covers a realistic reading stretch while keeping the passage-read invariant strictly honest:
+
+- **`sittingSpan`:** `{ startByte, nextByte, approxPages }` — how far the Thread's sitting moved through the edition (typically ~10–40 pages, sized by World from species-level sitting attention and the Thread's liking/absorption per [ADR-0041](ADR-0041-knowing.md), never chosen by the Library). `nextByte` is `null` when the sitting reaches the end of the edition.
+- **`passagesRead`:** an ordered array of verbatim slices `{ position, startByte, endByte, digest, text }` (`≤ 1,500` chars each, SHA-256 content-digested) that actually reached cognition during the sitting:
+  - **Short works are read whole:** whenever the remaining body of a work (such as a news piece, article, discussion, essay, or abstract) fits within the sitting's passage budget, cognition receives the full text verbatim with zero skipped bytes.
+  - **Longer stretches send sampled anchors:** when `sittingSpan` is wider than the passage budget, cognition receives up to three verbatim slices from that span — **start, middle, and end** (`≤ 1,500` chars each).
+- **Passage-read honesty invariant:** `passagesRead` is the **only** text that reached cognition. Experience, direct quotes, and knowledge ([ADR-0041](ADR-0041-knowing.md)) come **strictly** from `passagesRead`. Cognition is told the approximate page range and forbidden from summarizing or claiming anything from unseen pages in between; World never claims unseen bytes were read verbatim.
+- **Open items:** reading attention's long-term Body home (species-level first; dedicated focus family + ADR only if genetic shaping is needed); World-measured passage-to-passage meaning closeness as a tiring signal; verifying post-build individuality of liking across Threads.
 
 **The Library never chooses for a Thread.** It has no recommendations, no personalisation, and no Thread IDs in any request. Which shelf a walk passes, what is on the display and what the Thread's eye falls on stay World's choices, by place and moment (ADR-0041). The Library answers "what works exist and what do they say", never "what should this Thread see".
 
