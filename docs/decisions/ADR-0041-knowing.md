@@ -1,7 +1,7 @@
 ---
 id: adr-0041-knowing
 status: accepted
-last-reviewed: 2026-12-07
+last-reviewed: 2026-12-08
 canonical: true
 ---
 
@@ -72,35 +72,37 @@ Nothing is labelled. Width and depth are measured for observation only, never sh
 | W4 | Width and depth in livelihood | with L2 |
 | W5 | Width and depth to visitors | with K2 |
 
-## Proposed Amendment (Dec 7, 2026): A book in a Thread's life
+## Proposed Amendment (Dec 8, 2026): Book life on the people machinery
 
-**Status: proposed (pending Guy's acceptance).** Motivated by `FF-B2A` Pair 1 (`Dec 6`), the reading probe (`42b3115`), and the 60-day book-life dry run (`4ea364d`, `db5e896`):
+**Status: proposed (pending Guy's acceptance).** On Guy's direction (Dec 8), book life **reuses the existing people machinery** (`familiarityOf`, `warmthOf`, `bondOf`, `longingOf`) instead of building a parallel liking mechanism. Replaces the earlier Dec 7 draft (`918010d`, whose `book-liking` / `book-felt-glance` patches were not applied).
 
-- **Why:** Reading at `≤ 1,500` characters per sitting meant books never ended (`0.4–9%` after four weeks; four of eight Threads sharing Russell and Josephus). The unfinished-book itch (`mastery_itch`) and the glance's *"you have been reading this"* beat modern works `11/11` times. In the reading probe (`71` recorded readings, `284` answers, Sol), Threads set aside a book **`0/284`** times even when told *"about 1,534 pages; 1% in"*, and answered `put_off` **`0/142`** (`going_on` `22%`, Josephus every time; `drawn_in` `78%`). Thus the model's word is a **two-step signal** (`absorbed` vs. `lukewarm`), no cognitive set-aside decision ends a book, books end through realistic sitting spans ([ADR-0042](ADR-0042-library-service.md)), and letting go belongs to the Body.
-- **Dry-run evidence (`db5e896`, 60 days, 8 living Threads, living genes):** `0.1 → 7.3` books finished per Thread, `0.7` dropped, `8.2` modern works read, shared books in progress `2.7 → 0.6`. Genes shape outcomes: `exploration` gain ↔ modern works `ρ = 0.95`; `mastery_itch` felt threshold ↔ drop share `ρ = −0.88` (persistence `ρ = 0.05` — threshold, not persistence, makes finishers).
+- **Probe evidence (`1b3c97d`, Dec 8 reading probe on Sol):** Asking recorded readings the same private novelty word live talk records per turn (`new` / `some_new` / `nothing_new`) cleanly separates absorbing from dry books and varies by reader: *Alice* `9 new / 2 some_new / 0 nothing_new`; *Josephus* `0 new` from both readers (`Kaleb: nothing_new 6/10`); *Problems of Philosophy* diverged across readers (`Nathan: 6 new in 14`, `Hassan: 1 in 11`). `some_new` is the common middle (`55%`) even for dry books, so dry books drift lukewarm like a dull acquaintance and only `nothing_new` cools.
+- **Dry-run evidence (Dec 8, `claude/book-life-reuse-dec8.md`):** Running book life on the people machinery showed that because current `longingOf` (`ADR-0036` B3) never eases after long absence, nothing is ever let go and finished books trigger early rereads from day 3. Therefore letting go and rereading wait on the two follow-on slices (missing grows then eases, and `closure`).
 
-### Amended mechanisms (all through the existing Body regulation path; no new urge family)
+### Amended mechanisms (extending the people machinery; no parallel liking store, no new urge family)
 
-1. **Liking as a lived, tracked level (slice b):** Each sitting records the Thread's own reaction word in a nullable `taken` column on `thread_reading_sittings` (`drawn_in = 1`, `going_on = 0.35`, `put_off = 0.1`). Liking starts at `0.5`; the first two sittings move it `0.5` of the way toward the word, and later sittings move it `0.15` (first impressions weighted, via `core/src/body-level.mjs`). A first-sitting `put_off` sets the book aside (reopenable). Before each sitting, liking sets the sitting stretch to `10 + 30 × clamp((liking − 0.2) / 0.7)` pages (`10–40` pages).
-2. **`mastery_itch` on a work weighted by liking (slice b):** Unfinished-book `mastery_itch` pressure is weighted by **`2 × liking²`** via percept field `mastery.unfinished[].liking` (default `0.5`), then shaped solely in the regulation core by the Thread's inherited `feltThreshold` and `gain`. A liked book is missed and sought; a lukewarm book fades over days; a disliked book does not itch.
-3. **Letting go and glance surfacing (slice c):** Once an unfinished work's pull is no longer felt and the work remains unopened for **two weeks**, World records it as **dropped** (`let_go`) — a World fact rather than an authored cognitive refusal, and always reopenable by a later encounter, conversation, or livelihood need. Together in slice (c), an in-progress book is surfaced in `encounter.glance` only when its pull is felt, so unfelt books do not crowd out new works.
-4. **Finishing as `closure` (`tasks`) attained (slice d):** Reaching the end of a work attains the existing **`closure` (`tasks`)** urge family (`closure` joins the organism policy's enabled families; no new family is created).
-5. **Afterglow into the pull to tell (slice d):** Finishing a work feeds an afterglow into the existing `social_contact` pull to tell (`self:share`), naming what was finished and its subjects. Strong dislike (`put_off`) may likewise feed the pull to tell, supplying authentic content friction (`G4.1`). A deeply liked finished work's pull may wake again over months (**rereading**, deferred until multi-month runs).
+1. **A sitting is a contact (`familiarityOf`):** Each reading sitting counts as a contact with the work through `familiarityOf`, building familiarity (`knowing`) the same way repeated meetings build familiarity with a person.
+2. **Liking is warmth (`warmthOf`):** Each sitting records the same private novelty word live talk already records (`new` / `some_new` / `nothing_new`). Warmth toward a work settles through `warmthOf` — absorbing sittings warm it, lukewarm (`some_new`) drifts toward neutral, and `nothing_new` cools it. Warmth sizes the sitting stretch (`sittingSpan`, [ADR-0042](ADR-0042-library-service.md)).
+3. **Missing a book is `attachment_proximity` (`bondOf` & `longingOf`):** A work's bond is **`knowing × (1 + ½ warmth)`**, with no trust and no doors. Longing for an unfinished book flows through `longingOf` on `attachment_proximity` — the same urge and genome shaping used for missing people.
+4. **`mastery_itch` stays unweighted:** Unfinished-book `mastery_itch` is left unweighted (no custom liking multiplier); attachment warmth and longing carry whether the Thread misses the book.
+5. **Letting go and rereading (sequenced after missing-easing & `closure`):**
+   - **Letting go:** recorded as a reopenable World fact once no pull is felt and the work stays unopened for **two weeks** — waits for `closure`'s open loops and missing-easing so unfelt books actually reach zero pull.
+   - **Rereading:** emerges from longing for a finished warm book once `closure` settles the book at its end (preventing premature day-3 rereads).
 
-### Book-life slice sequence
+### Build sequence (Dec 8)
 
-| Slice | Scope |
-|---|---|
-| (a) | Realistic sitting span (`sittingSpan`) and verbatim anchors (`passagesRead`, `≤ 1,500` chars each; short works read whole) per [ADR-0042](ADR-0042-library-service.md) |
-| (b) | Book liking (`taken` on `thread_reading_sittings`, tracked level `0.5` → `0.5`/`0.15`, `drawn_in`/`going_on`/`put_off`, `mastery.unfinished[].liking` → `2 × liking²`, `10–40` page sitting length, first-sitting `put_off` sets aside) |
-| (c) | Letting go as a reopenable World fact after two weeks unfelt & unopened, paired with showing an in-progress book in `encounter.glance` only when its pull is felt |
-| (d) | Finishing as `closure` (`tasks`) attained + afterglow (and strong dislike) into `self:share` |
+| Order | Slice | Scope | ADR status |
+|---|---|---|---|
+| 1 | (a) | Realistic sitting span (`sittingSpan`) and verbatim anchors (`passagesRead`, `≤ 1,500` chars each; short works read whole) per [ADR-0042](ADR-0042-library-service.md) | Built (`01bf671`) |
+| 2 | (b′) | Books on the people machinery (`familiarityOf`, `warmthOf` from `new`/`some_new`/`nothing_new`, `bondOf = knowing × (1 + ½ warmth)` without trust/doors, `longingOf` via `attachment_proximity`, `mastery_itch` unweighted) | Proposed here |
+| 3 | Missing eases | `ADR-0036` B3 amendment (people and books alike): missing grows over first days apart, then eases over weeks–months toward a bond-sized floor; mention/memory recalls it with joy (and sorrow for deep bonds) | Held pending people dry run |
+| 4 | `closure` | Follower's own open loops per story (`≤ 3` open, `≤ 2` new/sitting), soft/hard/false closures, letting go, rereading, afterglow into `self:share`; hope/worry via existing warmth/bond/mood, curiosity via `exploration` | Held pending sequential-sittings probe & dry run |
 
-### Open items (explicitly left open for post-build verification)
+### Open items (for post-build verification)
 
-- **Reading attention's home:** Sitting length is governed at the **species level first** (not overloaded under `energy`, where 4 of 10 alleles carry `orientation: "nourishment"` / eating). A dedicated focus/attention urge family with its own ADR will be opened only if inherited genetic variation in sitting length proves needed.
-- **World-measured book ground:** Measuring passage-to-passage meaning closeness (as World already measures exchange meaning) as a World-fact tiring/staleness signal rather than relying solely on the model's self-reported reaction word.
-- **Individuality of liking:** Verify post-build on multi-medium `FF-B2A` runs that different Threads diverge in what draws them in vs. leaves them lukewarm (in the narrow Gutenberg probe, only *Robinson Crusoe* differed by reader).
+- **Reading attention's home:** Sitting length stays species-level first (not overloaded under `energy`, where 4/10 alleles are `nourishment`/eating).
+- **World-measured book ground:** Passage-to-passage meaning closeness as an objective tiring signal alongside the Thread's private `new / some_new / nothing_new` word.
+- **Post-build staging check on `warmthOf`:** Recheck `new / some_new / nothing_new` variance and reader-by-reader divergence across modern multi-medium works after slice (b′).
 
 ## Emergent, not authored: the true-to-life range
 Telling is also disclosure ([ADR-0040](ADR-0040-disclosure.md)), so the pull to tell (standing appetite, warmth toward people who value it) meets what foresight imagines could be lost. Each Thread's genome, history and consequences settle the balance. None of the following is coded. Each is expected to emerge in some Threads, and each is tolerated, because each is useful in some lives:

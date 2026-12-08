@@ -1,7 +1,7 @@
 ---
 id: adr-0042-library-service
 status: proposed
-last-reviewed: 2026-12-07
+last-reviewed: 2026-12-08
 canonical: true
 ---
 
@@ -46,7 +46,7 @@ The World records the `editionId` of every holding and reading. For each reading
 
 Reading at most 1,500 characters per sitting left normal books unfinished for months (`0.4–9%` after four weeks in `FF-B2A` Pair 1), blocking completion and modern-media uptake. A sitting instead covers a realistic reading stretch while keeping the passage-read invariant strictly honest:
 
-- **`sittingSpan`:** `{ startByte, nextByte, approxPages }` — how far the Thread's sitting moved through the edition (`10 + 30 × clamp((liking − 0.2) / 0.7)` pages, `10–40` pages, set from the Thread's liking before the sitting per [ADR-0041](ADR-0041-knowing.md), never chosen by the Library). `nextByte` is `null` when the sitting reaches the end of the edition.
+- **`sittingSpan`:** `{ startByte, nextByte, approxPages }` — how far the Thread's sitting moved through the edition (typically ~10–40 pages, sized by World from species-level sitting attention and the Thread's warmth toward the work per [ADR-0041](ADR-0041-knowing.md) slice `b′`, never chosen by the Library). `nextByte` is `null` when the sitting reaches the end of the edition.
 - **`passagesRead`:** an ordered array of verbatim slices `{ position, startByte, endByte, digest, text }` (`≤ 1,500` chars each, SHA-256 content-digested) that actually reached cognition during the sitting:
   - **Short works are read whole:** whenever the remaining body of a work (such as a news piece, article, discussion, essay, or abstract) fits within the sitting's passage budget, cognition receives the full text verbatim with zero skipped bytes.
   - **Longer stretches send sampled anchors:** when `sittingSpan` is wider than the passage budget, cognition receives up to three verbatim slices from that span — **start, middle, and end** (`≤ 1,500` chars each).
