@@ -81,22 +81,20 @@ Nothing is labelled. Width and depth are measured for observation only, never sh
 
 ### Amended mechanisms (extending the people machinery; no parallel liking store, no new urge family)
 
-1. **A sitting is a contact (`familiarityOf`):** Each reading sitting counts as a contact with the work through `familiarityOf`, building familiarity (`knowing`) the same way repeated meetings build familiarity with a person.
-2. **Liking is warmth (`warmthOf`):** Each sitting records the same private novelty word live talk already records (`new` / `some_new` / `nothing_new`). Warmth toward a work settles through `warmthOf` — absorbing sittings warm it, lukewarm (`some_new`) drifts toward neutral, and `nothing_new` cools it. Warmth sizes the sitting stretch (`sittingSpan`, [ADR-0042](ADR-0042-library-service.md)).
-3. **Missing a book is `attachment_proximity` (`bondOf` & `longingOf`):** A work's bond is **`knowing × (1 + ½ warmth)`**, with no trust and no doors. Longing for an unfinished book flows through `longingOf` on `attachment_proximity` — the same urge and genome shaping used for missing people.
-4. **`mastery_itch` stays unweighted:** Unfinished-book `mastery_itch` is left unweighted (no custom liking multiplier); attachment warmth and longing carry whether the Thread misses the book.
-5. **Letting go and rereading (sequenced after missing-easing & `closure`):**
-   - **Letting go:** recorded as a reopenable World fact once no pull is felt and the work stays unopened for **two weeks** — waits for `closure`'s open loops and missing-easing so unfelt books actually reach zero pull.
-   - **Rereading:** emerges from longing for a finished warm book once `closure` settles the book at its end (preventing premature day-3 rereads).
+1. **A sitting is a contact (`regardOfWork` in `social-body.mjs`):** The reading prompt asks the same private engagement word live talk records (`engagement`: `new` / `some_new` / `nothing_new`), stored in `thread_engagement_readings` with `source_kind: "sitting"` (the table is rebuilt to allow `"sitting"`, keeping existing rows; the withdrawn `taken` / `let_go_at` columns of earlier drafts are not used). `regardOfWork` treats each sitting as a contact — a conversation whose turns are its passages — giving `knowing` and `trust` through `familiarityOf`.
+2. **Liking is warmth (`warmthOf`), sizing the sitting:** `warmthOf` settles from the sitting engagement words — absorbing (`new`) sittings warm it, lukewarm (`some_new`) drifts toward neutral, and `nothing_new` cools it. Before each sitting, warmth sets the sitting stretch to **`10 + 30 × clamp((warmth + 0.3) / 1.3)` pages** (`10–40` pages; [ADR-0042](ADR-0042-library-service.md)).
+3. **Missing a book is `attachment_proximity` (`bondOf` & `longingOf`):** `regardOfWork` computes the bond via `bondOf` with `READING_DOORS = ["conversation"]` and longing while apart via `longingOf`. The regulation core accepts `bonds[].workRef` and emits `attachment_proximity` drives on `work:<ref>`, shaped by the same attachment genome used for people. `mastery_itch` is unchanged (unweighted).
+4. **Letting go, felt glance, and rereading (waiting on missing-easing & `closure`):**
+   - Letting go, surfacing an in-progress book in `encounter.glance` only when its pull is felt, and rereading finished books all wait for `closure` and missing-easing (`ADR-0036` B3 amendment held pending the people dry run; `closure` ADR held pending the sequential-sittings probe & dry run).
 
 ### Build sequence (Dec 8)
 
 | Order | Slice | Scope | ADR status |
 |---|---|---|---|
 | 1 | (a) | Realistic sitting span (`sittingSpan`) and verbatim anchors (`passagesRead`, `≤ 1,500` chars each; short works read whole) per [ADR-0042](ADR-0042-library-service.md) | Built (`01bf671`) |
-| 2 | (b′) | Books on the people machinery (`familiarityOf`, `warmthOf` from `new`/`some_new`/`nothing_new`, `bondOf = knowing × (1 + ½ warmth)` without trust/doors, `longingOf` via `attachment_proximity`, `mastery_itch` unweighted) | Proposed here |
+| 2 | (b′) | Books on the people machinery (`thread_engagement_readings` `source_kind: "sitting"`, `regardOfWork` with `READING_DOORS = ["conversation"]`, `warmthOf`, `bondOf`, `longingOf`, core `bonds[].workRef` → `attachment_proximity` on `work:<ref>`, sitting `10 + 30 × clamp((warmth + 0.3) / 1.3)` pages, `mastery_itch` unchanged) | Proposed here |
 | 3 | Missing eases | `ADR-0036` B3 amendment (people and books alike): missing grows over first days apart, then eases over weeks–months toward a bond-sized floor; mention/memory recalls it with joy (and sorrow for deep bonds) | Held pending people dry run |
-| 4 | `closure` | Follower's own open loops per story (`≤ 3` open, `≤ 2` new/sitting), soft/hard/false closures, letting go, rereading, afterglow into `self:share`; hope/worry via existing warmth/bond/mood, curiosity via `exploration` | Held pending sequential-sittings probe & dry run |
+| 4 | `closure` | Follower's own open loops per story (`≤ 3` open, `≤ 2` new/sitting), soft/hard/false closures, letting go, felt glance, rereading, afterglow into `self:share`; hope/worry via existing warmth/bond/mood, curiosity via `exploration` | Held pending sequential-sittings probe & dry run |
 
 ### Open items (for post-build verification)
 
