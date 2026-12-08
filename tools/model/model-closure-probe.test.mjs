@@ -1,0 +1,20 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { askingQuestions, carryStory, OPEN_PER_STORY, storyInMind } from "./model-closure-probe.mjs";
+
+// A reader carries its questions about a story from sitting to sitting: an
+// answer settles one, a few stay open at once (the oldest forgotten), and an
+// accepted answer can come apart, so the question is held again.
+test("a reader's questions about a story are carried between sittings: answered, crowded out, or reopened when an answer comes apart", () => {
+  const schema = { type: "object", additionalProperties: false, required: ["experienceText"], properties: { experienceText: { type: "string" } } };
+  assert.ok(askingQuestions("Read.", schema).schema.required.includes("questions"), "the reader was not asked about its questions");
+  const ask = (question) => ({ question, about: ["the cat"] });
+  let story = carryStory({ open: [], settled: [] }, { questions: { answered: [], opened: [ask("Will the cat get out?"), ask("Who set the trap?")], cameApart: [] } }, 0);
+  story = carryStory(story, { questions: { answered: [{ index: 1, answer: "The miller.", how: "worked_out" }], opened: [ask("Why?")], cameApart: [] } }, 1);
+  assert.deepEqual(story.open.map((q) => q.question), ["Will the cat get out?", "Why?"], "an answered question stayed open");
+  assert.equal(story.events.find((e) => e.kind === "answered")?.heldFor, 1, "how long a question was held was not kept");
+  story = carryStory(story, { questions: { answered: [], opened: [ask("Is the miller lying?")], cameApart: [0] } }, 2);
+  assert.ok(story.open.some((q) => q.question === "Who set the trap?") && story.settled.length === 0, "an answer that came apart did not reopen its question");
+  assert.ok(story.open.length <= OPEN_PER_STORY && story.events.some((e) => e.kind === "forgotten"), "more questions were held than a mind keeps");
+  assert.deepEqual(storyInMind({ open: [], settled: [] }), {}, "a reader with nothing in doubt was shown questions");
+});

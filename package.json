@@ -111,6 +111,7 @@
     "model:initiation-probe": "node tools/deployment/run-with-progress.mjs model:initiation-probe node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/model/model-initiation-probe.mjs",
     "model:talk-probe": "node tools/deployment/run-with-progress.mjs model:talk-probe node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/model/model-talk-probe.mjs",
     "model:reading-probe": "node tools/deployment/run-with-progress.mjs model:reading-probe node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/model/model-reading-probe.mjs",
+    "model:closure-probe": "node tools/deployment/run-with-progress.mjs model:closure-probe node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/model/model-closure-probe.mjs",
     "model:replay": "node tools/deployment/run-with-progress.mjs model:replay node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/model/model-replay.mjs",
     "inspect:db": "node --disable-warning=ExperimentalWarning tools/inspect/inspect-world-database.mjs",
     "inspect:obligations": "node --disable-warning=ExperimentalWarning tools/inspect/inspect-structured-obligations.mjs",
