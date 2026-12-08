@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { askingTaken, progressOf, withProgress } from "./model-reading-probe.mjs";
+import { askingEngagement, askingTaken, asSitting, progressOf, withProgress } from "./model-reading-probe.mjs";
 
 // The probe asks one more thing of a recorded reading, or tells it one more
 // fact; the reading itself and the rest of its answer are left as they were.
@@ -15,4 +15,8 @@ test("a recorded reading is asked how the book takes it, or told how far in it i
   const input = { book: { title: "Antiquities" }, reading: { passage: "…" } };
   assert.deepEqual(withProgress(input, "x").book, { title: "Antiquities", progress: "x" }, "progress was not added to the book");
   assert.equal(input.book.progress, undefined, "the recorded reading itself was changed");
+  assert.deepEqual(askingEngagement("Read.", schema).schema.properties.engagement.enum, ["new", "some_new", "nothing_new"],
+    "the reader was not asked, as in live talk, what in the pages was new to it");
+  assert.deepEqual(asSitting(input).reading, { pages: 1, passages: [{ position: "start", text: "…" }] },
+    "a recorded passage was not read as the start of a sitting");
 });
