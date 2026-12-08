@@ -17,4 +17,9 @@ test("a reader's questions about a story are carried between sittings: answered,
   assert.ok(story.open.some((q) => q.question === "Who set the trap?") && story.settled.length === 0, "an answer that came apart did not reopen its question");
   assert.ok(story.open.length <= OPEN_PER_STORY && story.events.some((e) => e.kind === "forgotten"), "more questions were held than a mind keeps");
   assert.deepEqual(storyInMind({ open: [], settled: [] }), {}, "a reader with nothing in doubt was shown questions");
+  const cooled = carryStory(story, { questions: { answered: [], opened: [], goneCold: [0], cameApart: [] } }, 3);
+  assert.ok(cooled.open.length === story.open.length - 1 && cooled.events.some((e) => e.kind === "gone_cold"), "a question it stopped caring about was still carried");
+  const burning = askingQuestions("Read.", schema, "shoes").schema;
+  assert.ok(burning.properties.questions.properties.opened.maxItems === 1 && burning.required.includes("people"),
+    "the true-to-life arm let many questions open, or did not follow the people in the pages");
 });

@@ -10,9 +10,19 @@
 //   how those it met in the pages struck it (admire, ordinary, dislike).
 // World keeps at most three open questions per story; the oldest is dropped
 // when a fourth opens, as an untended question is forgotten.
+// Arms (Dec 8):
+//   first     as above;
+//   burning   true to life (Guy, Dec 8: "keep only 1-2, at most 3 burning
+//             questions with staying power, if any deserve it"): a question
+//             opens only when the reader burns to know, at most one a
+//             sitting, tagged fate (what will happen to someone) or
+//             understanding; one it no longer cares about goes cold;
+//   shoes     burning, and the reader follows the people in the pages: what
+//             each wants and fears, and what just happened to them in the
+//             words World uses for a Thread's own life (their-shoes design).
 // Measurement only; evidence stays in .fibre/closure-probe/.
 //
-//   npm run model:closure-probe -- --run <fast-forward dir> [--run <dir> …] [--model provider:model]
+//   npm run model:closure-probe -- --run <fast-forward dir> [--run <dir> …] [--model provider:model] [--arms first,burning,shoes]
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
@@ -28,6 +38,9 @@ const PROMPT = "encounter.reading";
 export const OPEN_PER_STORY = 3;
 export const NEW_PER_SITTING = 2;
 export const STRUCK = Object.freeze(["admire", "ordinary", "dislike"]);
+// What happened to someone, in the words World uses for a Thread's own life.
+export const HAPPENED = Object.freeze(["credited", "asked_advice", "corrected", "talked_over", "overlooked", "humiliated_publicly",
+  "left_out", "parted_from_loved", "reunited_with_loved", "lost_someone", "achieved", "failed", "in_danger", "safe_again", "nothing_much"]);
 const QUESTIONS_LINE = [
   "story.openQuestions, when present, are questions this Thread has been holding about what it is reading, in its own words: what it is waiting to understand or see happen, each with whom or what it bears on.",
   "Set questions.answered: those of story.openQuestions these pages answer for this Thread, by index, each with the answer in a few words, and how: worked_out (it put the clues together itself) or told (the pages say it outright). Only what these pages settle; most sittings settle little or nothing.",
@@ -36,8 +49,20 @@ const QUESTIONS_LINE = [
   "Set struck: how those it met in these pages struck this Thread by what they did or said: admire, ordinary or dislike; only those who did something here.",
 ].join("\n");
 
+const BURNING_LINE = [
+  "story.openQuestions, when present, are the questions this Thread has been carrying about what it is reading, in its own words, each with whom or what it bears on.",
+  "Set questions.answered: those of story.openQuestions these pages answer for this Thread, by index, each with the answer in a few words, and how: worked_out (it put the clues together itself) or told (the pages say it outright). Only what these pages settle; most sittings settle little or nothing.",
+  "Set questions.opened: a new question only when these pages leave this Thread burning to know something, a question it will carry with it until it is answered; usually there is none, and never more than one. Give whom or what it bears on, and its kind: fate (what will happen to someone) or understanding (how or why something is so).",
+  "Set questions.goneCold: indexes of story.openQuestions this Thread no longer much cares about.",
+  "Set questions.cameApart: indexes of story.settledAnswers these pages show were wrong after all.",
+].join("\n");
+const SHOES_LINE = [
+  "Set people: those in these pages who did something or to whom something happened, at most three. For each: who; what they want and what they fear, as this Thread reads them; what just happened to them, as this Thread reads it, in one word: credited, asked_advice, corrected, talked_over, overlooked, humiliated_publicly, left_out, parted_from_loved, reunited_with_loved, lost_someone, achieved, failed, in_danger, safe_again or nothing_much; and how they struck this Thread: admire, ordinary or dislike.",
+].join("\n");
+
 // The prompt and schema asking for questions and how those met struck it.
-export function askingQuestions(systemPrompt, schema) {
+export function askingQuestions(systemPrompt, schema, arm = "first") {
+  if (arm !== "first") return askingBurning(systemPrompt, schema, arm === "shoes");
   const copy = structuredClone(schema);
   const words = { type: "string", minLength: 1, maxLength: 160 };
   copy.properties = { ...copy.properties,
@@ -51,6 +76,26 @@ export function askingQuestions(systemPrompt, schema) {
       properties: { who: { type: "string", minLength: 1, maxLength: 60 }, struck: { type: "string", enum: [...STRUCK] } } } } };
   copy.required = [...(copy.required ?? []), "questions", "struck"];
   return { systemPrompt: `${systemPrompt}\n${QUESTIONS_LINE}`, schema: copy };
+}
+function askingBurning(systemPrompt, schema, shoes) {
+  const copy = structuredClone(schema);
+  const words = { type: "string", minLength: 1, maxLength: 160 }, index = { type: "integer", minimum: 0 };
+  copy.properties = { ...copy.properties,
+    questions: { type: "object", additionalProperties: false, required: ["answered", "opened", "goneCold", "cameApart"], properties: {
+      answered: { type: "array", maxItems: OPEN_PER_STORY, items: { type: "object", additionalProperties: false, required: ["index", "answer", "how"],
+        properties: { index, answer: words, how: { type: "string", enum: ["worked_out", "told"] } } } },
+      opened: { type: "array", maxItems: 1, items: { type: "object", additionalProperties: false, required: ["question", "about", "kind"],
+        properties: { question: words, about: { type: "array", maxItems: 3, items: { type: "string", minLength: 1, maxLength: 60 } },
+          kind: { type: "string", enum: ["fate", "understanding"] } } } },
+      goneCold: { type: "array", maxItems: OPEN_PER_STORY, items: index },
+      cameApart: { type: "array", maxItems: 3, items: index } } },
+    ...(shoes ? { people: { type: "array", maxItems: 3, items: { type: "object", additionalProperties: false,
+      required: ["who", "wants", "fears", "happened", "struck"], properties: { who: { type: "string", minLength: 1, maxLength: 60 },
+        wants: words, fears: words, happened: { type: "string", enum: [...HAPPENED] }, struck: { type: "string", enum: [...STRUCK] } } } } }
+      : { struck: { type: "array", maxItems: 4, items: { type: "object", additionalProperties: false, required: ["who", "struck"],
+        properties: { who: { type: "string", minLength: 1, maxLength: 60 }, struck: { type: "string", enum: [...STRUCK] } } } } }) };
+  copy.required = [...(copy.required ?? []), "questions", shoes ? "people" : "struck"];
+  return { systemPrompt: `${systemPrompt}\n${BURNING_LINE}${shoes ? `\n${SHOES_LINE}` : ""}`, schema: copy };
 }
 
 // What a reader holds of a story, carried from one sitting to the next: its
@@ -75,11 +120,13 @@ export function carryStory(story, answer, sitting) {
     reopened.push(index);
     events.push({ kind: "came_apart", question: undone.question });
   }
-  let next = open.filter((_, index) => !answered.has(index));
+  const cold = new Set((answer?.questions?.goneCold ?? []).filter((index) => open[index] !== undefined && !answered.has(index)));
+  for (const index of cold) events.push({ kind: "gone_cold", heldFor: sitting - open[index].since, question: open[index].question });
+  let next = open.filter((_, index) => !answered.has(index) && !cold.has(index));
   next.push(...reopened.map((index) => ({ question: settled[index].question, about: settled[index].about, since: sitting })));
   for (const item of (answer?.questions?.opened ?? []).slice(0, NEW_PER_SITTING)) {
-    next.push({ question: item.question, about: [...item.about], since: sitting });
-    events.push({ kind: "opened", question: item.question });
+    next.push({ question: item.question, about: [...item.about], since: sitting, ...(item.kind ? { kind: item.kind } : {}) });
+    events.push({ kind: "opened", question: item.question, ...(item.kind ? { questionKind: item.kind } : {}) });
   }
   while (next.length > OPEN_PER_STORY) events.push({ kind: "forgotten", question: next.shift().question });
   return { open: next, settled: settled.filter((_, index) => !reopened.includes(index)), events };
@@ -92,11 +139,13 @@ export const storyInMind = (story) => ({
 });
 
 function args(argv) {
-  const o = { runs: [], model: null, concurrency: 4 };
+  const o = { runs: [], model: null, concurrency: 4, arms: ["burning", "shoes"] };
   for (let i = 0; i < argv.length; i += 2) {
     const [name, value] = [argv[i], argv[i + 1]];
     if (name === "--run") o.runs.push(value); else if (name === "--model") o.model = value;
-    else if (name === "--concurrency") o.concurrency = Number(value); else throw new Error(`unknown option ${name}`);
+    else if (name === "--concurrency") o.concurrency = Number(value);
+    else if (name === "--arms") o.arms = value.split(",").filter((arm) => ["first", "burning", "shoes"].includes(arm));
+    else throw new Error(`unknown option ${name}`);
   }
   if (o.runs.length === 0) throw new Error("usage: model:closure-probe -- --run <fast-forward dir> [--run <dir> …] [--model provider:model]");
   return o;
@@ -140,57 +189,66 @@ async function main() {
     } catch (error) { return { error: String(error?.message ?? error).slice(0, 200) }; }
   };
   console.log(`${PROMPT}@${prompt.version} with questions: ${stories.length} stories, ${stories.reduce((n, s) => n + s.length, 0)} sittings · model ${spec.label}`);
-  const followed = await pool(stories, o.concurrency, async (sittings) => {
-    let story = { open: [], settled: [] };
-    const log = [];
-    for (const [index, sitting] of sittings.entries()) {
-      const asked = askingQuestions(prompt.text, sitting.responseSchema);
-      const input = { ...sitting.input, story: storyInMind(story) };
-      const answer = await ask(asked.systemPrompt, input, asked.schema);
-      if (answer.error) { log.push({ index, error: answer.error }); break; }
-      story = carryStory(story, answer.output, index);
-      log.push({ index, events: story.events, struck: answer.output.struck ?? [], open: story.open.length });
-    }
-    return { threadId: sittings[0].input.thread?.threadId, title: sittings[0].input.book.title, sittings: sittings.length, log,
-      stillOpen: story.open.map((q) => ({ question: q.question, heldFor: sittings.length - 1 - q.since })) };
-  });
-
-  const all = followed.flatMap((s) => s.log.filter((l) => !l.error));
-  const events = all.flatMap((l) => l.events);
-  const count = (kind) => events.filter((e) => e.kind === kind).length;
-  const answered = events.filter((e) => e.kind === "answered");
   const pct = (v) => `${Math.round(100 * v)}%`;
-  console.log(`\n${all.length} sittings followed (${followed.filter((s) => s.log.some((l) => l.error)).length} stories cut short by an error)`);
-  console.log(`  questions opened ${count("opened")} · answered ${answered.length} (worked out ${answered.filter((e) => e.how === "worked_out").length}, told ${answered.filter((e) => e.how === "told").length}) · came apart ${count("came_apart")} · forgotten (crowded out) ${count("forgotten")}`);
-  console.log(`  sittings that answered something ${pct(all.filter((l) => l.events.some((e) => e.kind === "answered")).length / Math.max(1, all.length))} · that opened something ${pct(all.filter((l) => l.events.some((e) => e.kind === "opened")).length / Math.max(1, all.length))}`);
-  const held = answered.map((e) => e.heldFor);
-  console.log(`  sittings a question was held before its answer: mean ${(held.reduce((a, b) => a + b, 0) / Math.max(1, held.length)).toFixed(1)} · answered the same sitting it opened: ${held.filter((h) => h === 0).length}`);
-  const pinned = followed.flatMap((s) => s.stillOpen.filter((q) => q.heldFor >= 5));
-  console.log(`  still open at the end: ${followed.reduce((n, s) => n + s.stillOpen.length, 0)} · held 5+ sittings unanswered (pinned): ${pinned.length}`);
-  console.log("\nby story (reader · book · sittings → opened/answered/apart · questions held at the end):");
-  for (const s of followed) {
-    const ev = s.log.flatMap((l) => l.events ?? []);
-    const n = (k) => ev.filter((e) => e.kind === k).length;
-    console.log(`  ${String(s.threadId).slice(4, 10)} · ${s.title.slice(0, 30).padEnd(30)} · ${s.sittings} → ${n("opened")}/${n("answered")}/${n("came_apart")} · ${s.stillOpen.map((q) => JSON.stringify(q.question.slice(0, 60))).join(" | ") || "none"}`);
-  }
-  // The same book, different readers: their questions and how its people struck them.
-  const byBook = new Map();
-  for (const s of followed) byBook.set(s.title, [...(byBook.get(s.title) ?? []), s]);
-  for (const [title, readers] of byBook) {
-    if (new Set(readers.map((r) => r.threadId)).size < 2) continue;
-    console.log(`\n${title.slice(0, 40)} — different readers:`);
-    for (const r of readers) {
-      const opened = r.log.flatMap((l) => (l.events ?? []).filter((e) => e.kind === "opened").map((e) => e.question)).slice(0, 4);
-      const struck = new Map(); for (const l of r.log) for (const s of l.struck ?? []) struck.set(s.who, s.struck);
-      console.log(`  ${String(r.threadId).slice(4, 10)} asked: ${opened.map((q) => JSON.stringify(q.slice(0, 70))).join(" · ") || "nothing"}`);
-      console.log(`         struck by: ${[...struck].slice(0, 6).map(([who, how]) => `${who} ${how}`).join(" · ") || "no one"}`);
+  const report = {};
+  for (const arm of o.arms) {
+    const followed = await pool(stories, o.concurrency, async (sittings) => {
+      let story = { open: [], settled: [] };
+      const log = [];
+      for (const [index, sitting] of sittings.entries()) {
+        const asked = askingQuestions(prompt.text, sitting.responseSchema, arm);
+        const input = { ...sitting.input, story: storyInMind(story) };
+        const answer = await ask(asked.systemPrompt, input, asked.schema);
+        if (answer.error) { log.push({ index, error: answer.error }); break; }
+        story = carryStory(story, answer.output, index);
+        log.push({ index, events: story.events, open: story.open.length,
+          struck: answer.output.struck ?? (answer.output.people ?? []).map(({ who, struck }) => ({ who, struck })),
+          people: answer.output.people ?? [] });
+      }
+      return { threadId: sittings[0].input.thread?.threadId, title: sittings[0].input.book.title, sittings: sittings.length, log,
+        stillOpen: story.open.map((q) => ({ question: q.question, kind: q.kind ?? null, heldFor: sittings.length - 1 - q.since })) };
+    });
+    report[arm] = followed;
+    const all = followed.flatMap((s) => s.log.filter((l) => !l.error));
+    const events = all.flatMap((l) => l.events);
+    const count = (kind) => events.filter((e) => e.kind === kind).length;
+    const answered = events.filter((e) => e.kind === "answered");
+    const opened = events.filter((e) => e.kind === "opened");
+    console.log(`\n■ ${arm}: ${all.length} sittings followed (${followed.filter((s) => s.log.some((l) => l.error)).length} stories cut short by an error)`);
+    console.log(`  opened ${opened.length} (${(opened.length / Math.max(1, all.length)).toFixed(2)} a sitting${opened.some((e) => e.questionKind) ? `; fate ${opened.filter((e) => e.questionKind === "fate").length}, understanding ${opened.filter((e) => e.questionKind === "understanding").length}` : ""})`
+      + ` · answered ${answered.length} (worked out ${answered.filter((e) => e.how === "worked_out").length}, told ${answered.filter((e) => e.how === "told").length})`
+      + ` · gone cold ${count("gone_cold")} · came apart ${count("came_apart")} · crowded out ${count("forgotten")}`);
+    console.log(`  questions held at once: mean ${(all.reduce((n, l) => n + l.open, 0) / Math.max(1, all.length)).toFixed(2)}`
+      + ` · sittings that answered something ${pct(all.filter((l) => l.events.some((e) => e.kind === "answered")).length / Math.max(1, all.length))}`
+      + ` · that opened something ${pct(all.filter((l) => l.events.some((e) => e.kind === "opened")).length / Math.max(1, all.length))}`);
+    const held = answered.map((e) => e.heldFor);
+    console.log(`  sittings held before an answer: mean ${(held.reduce((a, b) => a + b, 0) / Math.max(1, held.length)).toFixed(1)}`
+      + ` · still open at the end ${followed.reduce((n, s) => n + s.stillOpen.length, 0)} · held 5+ sittings unanswered (pinned) ${followed.flatMap((s) => s.stillOpen.filter((q) => q.heldFor >= 5)).length}`);
+    if (arm === "shoes") {
+      const people = all.flatMap((l) => l.people);
+      const tally = {}; for (const p of people) tally[p.happened] = (tally[p.happened] ?? 0) + 1;
+      console.log(`  people followed ${people.length} (${(people.length / Math.max(1, all.length)).toFixed(1)} a sitting) · what happened to them: ${Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(" · ")}`);
+      const shown = people.filter((p) => p.happened !== "nothing_much").slice(0, 5);
+      for (const p of shown) console.log(`    ${p.who.slice(0, 24)} — wants ${JSON.stringify(p.wants.slice(0, 50))} · fears ${JSON.stringify(p.fears.slice(0, 50))} · ${p.happened} · ${p.struck}`);
+    }
+    console.log("  by story (reader · book · sittings → opened/answered/cold · held at the end):");
+    for (const s of followed) {
+      const ev = s.log.flatMap((l) => l.events ?? []);
+      const n = (k) => ev.filter((e) => e.kind === k).length;
+      console.log(`    ${String(s.threadId).slice(4, 10)} · ${s.title.slice(0, 28).padEnd(28)} · ${s.sittings} → ${n("opened")}/${n("answered")}/${n("gone_cold")} · ${s.stillOpen.map((q) => `${q.kind ? `[${q.kind}] ` : ""}${JSON.stringify(q.question.slice(0, 60))}`).join(" | ") || "none"}`);
+    }
+    const byBook = new Map();
+    for (const s of followed) byBook.set(s.title, [...(byBook.get(s.title) ?? []), s]);
+    for (const [title, readers] of byBook) {
+      if (new Set(readers.map((r) => r.threadId)).size < 2) continue;
+      const sides = new Map();
+      for (const r of readers) { const m = sides.get(r.threadId) ?? new Map(); for (const l of r.log) for (const x of l.struck ?? []) m.set(x.who, x.struck); sides.set(r.threadId, m); }
+      console.log(`  ${title.slice(0, 32)}, how its people struck each reader: ${[...sides].map(([id, m]) => `${id.slice(4, 10)}: ${[...m].slice(0, 4).map(([who, how]) => `${who.slice(0, 18)} ${how}`).join(", ") || "no one"}`).join(" | ")}`);
     }
   }
-  const examples = answered.slice(0, 6).map((e) => `  ${e.how}: ${JSON.stringify(e.question.slice(0, 70))} → ${JSON.stringify(e.answer.slice(0, 70))}`);
-  if (examples.length) console.log(`\nanswers, for example:\n${examples.join("\n")}`);
   const stamp = new Date().toISOString().replaceAll(":", "-");
-  await writeFile(join(out, `closure-probe-${stamp}.json`), JSON.stringify({ runs: o.runs, model: spec.label, followed }, null, 2));
-  console.log(`\nreading it: questions should be few and the reader's own (two readers of a book ask differently); answers should come now and then, not every sitting; both worked out and told should occur; few should pin; attitudes toward the story's people should form and differ by reader.`);
+  await writeFile(join(out, `closure-probe-${stamp}.json`), JSON.stringify({ runs: o.runs, model: spec.label, arms: report }, null, 2));
+  console.log(`\nreading it: questions should be few (one or two held, at most three) and the reader's own; answers now and then, not every sitting; few should pin; fate questions should rise when the reader follows the people (shoes); attitudes and readings of what happened should differ by reader.`);
   console.log(`evidence: .fibre/closure-probe/closure-probe-${stamp}.json`);
 }
 
