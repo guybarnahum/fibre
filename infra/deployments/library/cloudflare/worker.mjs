@@ -91,15 +91,20 @@ async function handleHealth(env) {
 async function handleWorksList(url, env) {
   const language = url.searchParams.get("language") || "en";
   const kind = url.searchParams.get("kind") || null;
+  const excludeKind = url.searchParams.get("excludeKind") || null;
   const topic = url.searchParams.get("topic") || null;
   const before = url.searchParams.get("before") || null;
   const page = Math.max(1, Number.parseInt(url.searchParams.get("page") ?? "1", 10) || 1);
 
-  const clauses = ["language = ?"];
+  const clauses = ["edition_id IS NOT NULL", "language = ?"];
   const params = [language];
   if (kind) {
     clauses.push("kind = ?");
     params.push(kind);
+  }
+  if (excludeKind) {
+    clauses.push("kind != ?");
+    params.push(excludeKind);
   }
   if (before) {
     clauses.push("(published_at IS NULL OR published_at <= ?)");
@@ -110,17 +115,43 @@ async function handleWorksList(url, env) {
     const needle = `%${topic.trim().toLowerCase()}%`;
     params.push(needle, needle);
   }
-  const offset = (page - 1) * PAGE_SIZE;
   const { results } = await env.LIBRARY_CATALOG.prepare(
-    `SELECT * FROM works WHERE ${clauses.join(" AND ")} ORDER BY COALESCE(published_at, '') DESC, ref ASC LIMIT ? OFFSET ?`,
-  ).bind(...params, PAGE_SIZE, offset).all();
+    `SELECT * FROM works WHERE ${clauses.join(" AND ")} ORDER BY COALESCE(published_at, '') DESC, ref ASC`,
+  ).bind(...params).all();
+
+  const rows = results ?? [];
+  let slice = [];
+  if (rows.length > 0) {
+    // Rotating pagination matches offline library-store.mjs so multi-week venue
+    // queries (e.g. pages 1..8 across 30 news items) never return empty pages.
+    const start = ((page - 1) * 7) % rows.length;
+    slice = [...rows.slice(start), ...rows.slice(0, start)].slice(0, PAGE_SIZE);
+  }
 
   return json(200, {
     contract: "fibre-library-v1",
     page,
     pageSize: PAGE_SIZE,
-    works: (results ?? []).map(formatWorkRow),
+    total: rows.length,
+    works: slice.map(formatWorkRow),
   }, "private, max-age=60");
+}
+
+async function handleWorkByRef(url, env) {
+  const ref = (url.searchParams.get("ref") ?? "").trim();
+  if (!ref) return json(400, { error: "ref_required" });
+  const row = await env.LIBRARY_CATALOG.prepare(`
+    SELECT w.*, e.size, e.digest
+    FROM works w
+    LEFT JOIN editions e ON e.edition_id = w.edition_id
+    WHERE w.ref = ?
+    LIMIT 1
+  `).bind(ref).first();
+  if (!row) return json(404, { error: "work_not_found" });
+  return json(200, {
+    contract: "fibre-library-v1",
+    work: formatWorkRow(row),
+  }, "public, max-age=300");
 }
 
 async function handleCatalog(env) {
@@ -200,10 +231,8 @@ async function loadEditionMeta(env, editionId) {
   `).bind(editionId).first();
 }
 
-async function handleEditionMeta(env, editionId) {
-  const row = await loadEditionMeta(env, editionId);
-  if (!row) return json(404, { error: "edition_not_found" });
-  return json(200, {
+function formatEditionMetaPayload(row) {
+  return {
     contract: "fibre-library-v1",
     editionId: row.edition_id,
     workRef: row.work_ref,
@@ -225,7 +254,47 @@ async function handleEditionMeta(env, editionId) {
       attribution: row.attribution,
       url: row.url,
     },
-  }, "public, max-age=3600");
+  };
+}
+
+async function handleEditionMeta(env, editionId) {
+  const row = await loadEditionMeta(env, editionId);
+  if (!row) return json(404, { error: "edition_not_found" });
+  return json(200, formatEditionMetaPayload(row), "public, max-age=3600");
+}
+
+async function handleEditionResolve(url, env) {
+  const editionId = (url.searchParams.get("editionId") ?? "").trim();
+  const workRef = (url.searchParams.get("workRef") ?? "").trim();
+  const source = (url.searchParams.get("source") ?? "").trim();
+  const sourceId = (url.searchParams.get("sourceId") ?? "").trim();
+  const workUrl = (url.searchParams.get("url") ?? "").trim();
+
+  const baseSelect = `
+    SELECT e.edition_id, e.work_ref, e.digest, e.size, e.body_start, e.body_end, e.r2_key,
+           w.source, w.source_id, w.kind, w.title, w.byline, w.language, w.published_at,
+           w.license, w.attribution, w.url
+    FROM editions e
+    JOIN works w ON w.edition_id = e.edition_id
+  `;
+
+  let row = null;
+  if (editionId) {
+    row = await loadEditionMeta(env, editionId);
+  } else if (workRef) {
+    row = await env.LIBRARY_CATALOG.prepare(`${baseSelect} WHERE w.ref = ? LIMIT 1`).bind(workRef).first();
+  } else if (source && sourceId) {
+    row = await env.LIBRARY_CATALOG.prepare(`${baseSelect} WHERE w.ref = ? LIMIT 1`).bind(`${source}:${sourceId}`).first();
+  } else if (sourceId) {
+    row = await env.LIBRARY_CATALOG.prepare(`${baseSelect} WHERE w.source_id = ? LIMIT 1`).bind(sourceId).first();
+  } else if (workUrl) {
+    row = await env.LIBRARY_CATALOG.prepare(`${baseSelect} WHERE w.url = ? LIMIT 1`).bind(workUrl).first();
+  } else {
+    return json(400, { error: "edition_query_required" });
+  }
+
+  if (!row) return json(404, { error: "edition_not_found" });
+  return json(200, formatEditionMetaPayload(row), "public, max-age=3600");
 }
 
 async function handleEditionText(env, editionId) {
@@ -396,7 +465,9 @@ export default {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") return handleHealth(env);
     if (request.method === "GET" && url.pathname === "/works") return handleWorksList(url, env);
+    if (request.method === "GET" && url.pathname === "/works/by-ref") return handleWorkByRef(url, env);
     if (request.method === "GET" && url.pathname === "/catalog") return handleCatalog(env);
+    if (request.method === "GET" && url.pathname === "/editions/resolve") return handleEditionResolve(url, env);
 
     const textMatch = EDITION_TEXT_ROUTE.exec(url.pathname);
     if (request.method === "GET" && textMatch) return handleEditionText(env, textMatch[1]);

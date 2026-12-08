@@ -6,6 +6,10 @@ export const LIBRARY_FORMS = Object.freeze(["text"]);
 export const LIBRARY_KINDS = Object.freeze([
   "book", "article", "news", "discussion", "play", "essay", "screening", "abstract", "transcript",
 ]);
+// ADR-0042 §6 honesty boundary: screenings are kept in the Library and inspectable
+// in Admin, but excluded from World reading shelves until a dedicated L-5 venue
+// and perceptual slice decides how a Thread takes in film.
+export const SHELF_ADMITTED_KINDS = Object.freeze(LIBRARY_KINDS.filter((kind) => kind !== "screening"));
 export const MAX_PASSAGE_CHARS = 1_500;
 
 const ADMITTED_LICENSE_RX = /^(?:public\s+domain|cc0(?:\s*1\.0)?|cc[\s-]*by(?:[\s-]*sa)?(?:\s*\d\.\d)?(?:\s+(?:unported|international|generic))?)$/iu;

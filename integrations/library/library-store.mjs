@@ -11,10 +11,11 @@ import {
   LIBRARY_FORMS,
   LIBRARY_KINDS,
   MAX_PASSAGE_CHARS,
+  SHELF_ADMITTED_KINDS,
   sliceEditionPassage as slicePassageBytes,
 } from "./passage-slice.mjs";
 
-export { isAdmittedOpenLicense, LIBRARY_FORMS, LIBRARY_KINDS, MAX_PASSAGE_CHARS };
+export { isAdmittedOpenLicense, LIBRARY_FORMS, LIBRARY_KINDS, MAX_PASSAGE_CHARS, SHELF_ADMITTED_KINDS };
 const PAGE_SIZE = 32;
 
 export const LIBRARY_SCHEMA_SQL = `
@@ -407,13 +408,17 @@ export function openLibraryStore(path, { readOnly = false } = {}) {
 // Matches the World's existing catalogue contract (listWorks, fetchText, readPassage):
 // never fetches over the network, enforces before (published_at <= World now) and
 // kind, and reads from kept when given, else the offline store.
-export function libraryCatalogue(path) {
+export function libraryCatalogue(path, { includeScreenings = false } = {}) {
   const store = openLibraryStore(path, { readOnly: true });
-  const kinds = Object.freeze(Object.keys(store.stats().worksByKind));
+  const heldKinds = Object.keys(store.stats().worksByKind);
+  const kinds = Object.freeze(includeScreenings ? heldKinds : heldKinds.filter((k) => k !== "screening"));
   return Object.freeze({
     kinds,
-    listWorks: async ({ language = "en", page = 1, topic = null, kind = null, before = null } = {}) =>
-      store.listWorks({ language, page, topic, kind, before }),
+    listWorks: async ({ language = "en", page = 1, topic = null, kind = null, before = null } = {}) => {
+      if (!includeScreenings && kind === "screening") return [];
+      const works = store.listWorks({ language, page, topic, kind, before });
+      return includeScreenings ? works : works.filter((w) => w.kind !== "screening");
+    },
     fetchText: async ({ source = null, sourceId = null, textUrl = null, workRef = null, editionId = null } = {}) => {
       const result = store.fetchEditionText({ source, sourceId, textUrl, workRef, editionId });
       if (result === null) throw new Error(`library edition not held for ${workRef ?? sourceId ?? editionId ?? textUrl}`);
