@@ -19,7 +19,12 @@
 //             understanding; one it no longer cares about goes cold;
 //   shoes     burning, and the reader follows the people in the pages: what
 //             each wants and fears, and what just happened to them in the
-//             words World uses for a Thread's own life (their-shoes design).
+//             words World uses for a Thread's own life (their-shoes design);
+//   felt      shoes, and at its next sitting the reader is told, among the
+//             Body's words it already receives, what it feels for those it
+//             followed: a stand-in for their-shoes (what happened to them,
+//             felt through the reader's attitude toward them), to see whether
+//             feeling for someone turns a reader toward their fate.
 // Measurement only; evidence stays in .fibre/closure-probe/.
 //
 //   npm run model:closure-probe -- --run <fast-forward dir> [--run <dir> …] [--model provider:model] [--arms first,burning,shoes]
@@ -62,7 +67,7 @@ const SHOES_LINE = [
 
 // The prompt and schema asking for questions and how those met struck it.
 export function askingQuestions(systemPrompt, schema, arm = "first") {
-  if (arm !== "first") return askingBurning(systemPrompt, schema, arm === "shoes");
+  if (arm !== "first") return askingBurning(systemPrompt, schema, arm === "shoes" || arm === "felt");
   const copy = structuredClone(schema);
   const words = { type: "string", minLength: 1, maxLength: 160 };
   copy.properties = { ...copy.properties,
@@ -96,6 +101,24 @@ function askingBurning(systemPrompt, schema, shoes) {
         properties: { who: { type: "string", minLength: 1, maxLength: 60 }, struck: { type: "string", enum: [...STRUCK] } } } } }) };
   copy.required = [...(copy.required ?? []), "questions", shoes ? "people" : "struck"];
   return { systemPrompt: `${systemPrompt}\n${BURNING_LINE}${shoes ? `\n${SHOES_LINE}` : ""}`, schema: copy };
+}
+
+// Stand-in for their shoes (claude/their-shoes-design.md), for the probe only:
+// what happened to someone the reader followed, felt through how they struck
+// it. The build evaluates it through the reader's own regulation core.
+const HARMED = new Set(["corrected", "talked_over", "overlooked", "humiliated_publicly", "left_out", "parted_from_loved", "lost_someone", "failed", "in_danger"]);
+const HELPED = new Set(["credited", "asked_advice", "reunited_with_loved", "achieved", "safe_again"]);
+const FOR_ONE_LIKED = { in_danger: (who) => `You are afraid for ${who}.`, lost_someone: (who) => `Your heart goes out to ${who}.`,
+  parted_from_loved: (who) => `Your heart goes out to ${who}.`, failed: (who) => `You are sorry for ${who}.` };
+export function feltFor(people = []) {
+  const lines = [];
+  for (const { who, happened, struck } of people) {
+    if (struck === "admire" && HARMED.has(happened)) lines.push((FOR_ONE_LIKED[happened] ?? ((name) => `You feel ${name}'s sting as if it were yours.`))(who));
+    else if (struck === "admire" && HELPED.has(happened)) lines.push(`You are glad for ${who}.`);
+    else if (struck === "dislike" && HARMED.has(happened)) lines.push(`You are not sorry to see ${who} brought low.`);
+    else if (struck === "dislike" && HELPED.has(happened)) lines.push(`It galls you that ${who} prospers.`);
+  }
+  return lines.slice(0, 2);
 }
 
 // What a reader holds of a story, carried from one sitting to the next: its
@@ -144,7 +167,7 @@ function args(argv) {
     const [name, value] = [argv[i], argv[i + 1]];
     if (name === "--run") o.runs.push(value); else if (name === "--model") o.model = value;
     else if (name === "--concurrency") o.concurrency = Number(value);
-    else if (name === "--arms") o.arms = value.split(",").filter((arm) => ["first", "burning", "shoes"].includes(arm));
+    else if (name === "--arms") o.arms = value.split(",").filter((arm) => ["first", "burning", "shoes", "felt"].includes(arm));
     else throw new Error(`unknown option ${name}`);
   }
   if (o.runs.length === 0) throw new Error("usage: model:closure-probe -- --run <fast-forward dir> [--run <dir> …] [--model provider:model]");
@@ -193,17 +216,19 @@ async function main() {
   const report = {};
   for (const arm of o.arms) {
     const followed = await pool(stories, o.concurrency, async (sittings) => {
-      let story = { open: [], settled: [] };
+      let story = { open: [], settled: [] }, feeling = [];
       const log = [];
       for (const [index, sitting] of sittings.entries()) {
         const asked = askingQuestions(prompt.text, sitting.responseSchema, arm);
-        const input = { ...sitting.input, story: storyInMind(story) };
+        const input = { ...sitting.input, story: storyInMind(story),
+          ...(arm === "felt" && feeling.length ? { body: [...(sitting.input.body ?? []), ...feeling] } : {}) };
         const answer = await ask(asked.systemPrompt, input, asked.schema);
         if (answer.error) { log.push({ index, error: answer.error }); break; }
         story = carryStory(story, answer.output, index);
+        feeling = feltFor(answer.output.people);
         log.push({ index, events: story.events, open: story.open.length,
           struck: answer.output.struck ?? (answer.output.people ?? []).map(({ who, struck }) => ({ who, struck })),
-          people: answer.output.people ?? [] });
+          people: answer.output.people ?? [], felt: arm === "felt" ? input.body ?? [] : [] });
       }
       return { threadId: sittings[0].input.thread?.threadId, title: sittings[0].input.book.title, sittings: sittings.length, log,
         stillOpen: story.open.map((q) => ({ question: q.question, kind: q.kind ?? null, heldFor: sittings.length - 1 - q.since })) };
@@ -224,7 +249,14 @@ async function main() {
     const held = answered.map((e) => e.heldFor);
     console.log(`  sittings held before an answer: mean ${(held.reduce((a, b) => a + b, 0) / Math.max(1, held.length)).toFixed(1)}`
       + ` · still open at the end ${followed.reduce((n, s) => n + s.stillOpen.length, 0)} · held 5+ sittings unanswered (pinned) ${followed.flatMap((s) => s.stillOpen.filter((q) => q.heldFor >= 5)).length}`);
-    if (arm === "shoes") {
+    if (arm === "felt") {
+      const told = all.filter((l) => l.felt.length).length;
+      const after = all.filter((l) => l.felt.length);
+      const fateAfter = after.flatMap((l) => l.events).filter((e) => e.kind === "opened" && e.questionKind === "fate").length;
+      console.log(`  sittings told what it feels for someone ${told} · fate questions opened in those sittings ${fateAfter} of ${after.flatMap((l) => l.events).filter((e) => e.kind === "opened").length}`);
+      for (const l of after.slice(0, 5)) console.log(`    felt: ${l.felt.slice(-2).join(" ")} → opened ${l.events.filter((e) => e.kind === "opened").map((e) => `[${e.questionKind}] ${JSON.stringify(e.question.slice(0, 60))}`).join(" ") || "nothing"}`);
+    }
+    if (arm === "shoes" || arm === "felt") {
       const people = all.flatMap((l) => l.people);
       const tally = {}; for (const p of people) tally[p.happened] = (tally[p.happened] ?? 0) + 1;
       console.log(`  people followed ${people.length} (${(people.length / Math.max(1, all.length)).toFixed(1)} a sitting) · what happened to them: ${Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(" · ")}`);

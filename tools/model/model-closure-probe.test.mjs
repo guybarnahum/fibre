@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { askingQuestions, carryStory, OPEN_PER_STORY, storyInMind } from "./model-closure-probe.mjs";
+import { askingQuestions, carryStory, feltFor, OPEN_PER_STORY, storyInMind } from "./model-closure-probe.mjs";
 
 // A reader carries its questions about a story from sitting to sitting: an
 // answer settles one, a few stay open at once (the oldest forgotten), and an
@@ -22,4 +22,6 @@ test("a reader's questions about a story are carried between sittings: answered,
   const burning = askingQuestions("Read.", schema, "shoes").schema;
   assert.ok(burning.properties.questions.properties.opened.maxItems === 1 && burning.required.includes("people"),
     "the true-to-life arm let many questions open, or did not follow the people in the pages");
+  assert.deepEqual(feltFor([{ who: "the cat", happened: "in_danger", struck: "admire" }, { who: "the rat", happened: "in_danger", struck: "dislike" }]),
+    ["You are afraid for the cat.", "You are not sorry to see the rat brought low."], "a reader's attitude did not set how another's danger was felt");
 });
