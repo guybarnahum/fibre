@@ -140,6 +140,7 @@
     "dry-run:thematic-spreading": "node --disable-warning=ExperimentalWarning tools/dry-run/thematic-spreading.mjs",
     "dry-run:thematic-lens": "node --disable-warning=ExperimentalWarning tools/dry-run/thematic-lens.mjs",
     "dry-run:book-life": "node --disable-warning=ExperimentalWarning tools/dry-run/book-life.mjs",
+    "dry-run:missing": "node --disable-warning=ExperimentalWarning tools/dry-run/missing.mjs",
     "dry-run:rivalry": "node --disable-warning=ExperimentalWarning tools/dry-run/rivalry.mjs",
     "dry-run:social-battery": "node --disable-warning=ExperimentalWarning tools/dry-run/social-battery.mjs",
     "dry-run:ambience": "node --disable-warning=ExperimentalWarning tools/dry-run/ambience.mjs",
