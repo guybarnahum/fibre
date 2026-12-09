@@ -50,7 +50,11 @@ export const SPECIES = {
 export function missingAt({ bond, days, persistence = 0, arm }) {
   const rises = bond * (1 - 2 ** (-days / SPECIES.risesOverDays)) ** 2;
   if (!arm.eases) return rises;
-  const floor = arm.floor === "none" ? 0 : arm.floor === "square" ? bond ** 2 : bond;
+  // The floor's weight is the species' (0: every bond eases to nothing); with a
+  // genetic floor, a persistent attachment keeps more of its ache (bond^(2−P)).
+  const weight = arm.floorWeight ?? 1;
+  const floor = weight * (arm.floor === "none" ? 0 : arm.floor === "square" ? bond ** 2
+    : arm.floor === "genetic" ? bond ** (2 - persistence) : bond);
   const halfLife = SPECIES.easeHalfLifeDays * (arm.persistence === false ? 1 : 2 ** (2 * persistence));
   return rises * (floor + (1 - floor) * 2 ** (-Math.max(0, days - SPECIES.easesAfterDays) / halfLife));
 }
@@ -100,6 +104,8 @@ export const ARMS = {
   // 0.3, a tenth; a light one nothing), at inherited persistence; a reminder brings back what is left,
   // and the memory's own small joy.
   "proposed: eases toward bond² of itself, at inherited persistence; a reminder brings back what is left, and the memory's joy": { eases: true, floor: "square", diminished: true, memoryJoy: true },
+  "genetic: eases toward bond^(2−P) of itself (a persistent attachment keeps more of its ache)": { eases: true, floor: "genetic", diminished: true, memoryJoy: true },
+  "species weight 0.5 on bond²": { eases: true, floor: "square", floorWeight: 0.5, diminished: true, memoryJoy: true },
   "alternative: eases toward the bond itself (gentler: middling bonds keep an ache)": { eases: true, floor: "bond", diminished: true, memoryJoy: true },
   "ablate: no floor (every bond eases to nothing)": { eases: true, floor: "none", diminished: true, memoryJoy: true },
   "ablate: persistence does not shape easing": { eases: true, floor: "square", diminished: true, memoryJoy: true, persistence: false },
