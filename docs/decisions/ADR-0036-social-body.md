@@ -213,7 +213,7 @@ Deferred:
 |---|---|---|
 | Attraction, romance, couples | deferred | `attachment_proximity` and the accepted attraction concept on the same trust and familiarity |
 | Groups, belonging, standing within a group | deferred | groups and institutions; the same states toward many; status toward each person and of oneself is proposed in [ADR-0037](ADR-0037-status-and-conflict.md) |
-| Real hazards for `safety_threat` | deferred | World hazards as evidence |
+| Real hazards for `safety_threat` | deferred | World hazards as evidence ([ADR-0043](ADR-0043-their-shoes.md) proposes enabling `safety_threat` for vicarious danger first on the same family) |
 | Whole-day fatigue beyond the social battery | deferred | the existing `rest` and `energy` families |
 | Recombination of the new families from legacy parents | deferred | the existing family-keyed rule once both parents carry v4 |
 | Faster recovery in the Body's inherited setting | deferred | the battery's recovery reads the setting from the Thread's own situations (private place, public venue, journey, reading) |
