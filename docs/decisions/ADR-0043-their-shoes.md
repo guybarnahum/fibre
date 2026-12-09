@@ -51,16 +51,17 @@ Every vicarious feeling travels through the single Body regulation path (`core/s
 
 ### 3. Shared situation vocabulary and enabling `safety_threat`
 
-All channels emit the same compact, channel-neutral situation vocabulary mapped strictly onto **existing inherited urge families** (underlying narrative or conversational prose remains authoritative per [ADR-0012](ADR-0012-semantic-meaning-over-derived-categories.md)):
+All channels emit the same compact, channel-neutral situation vocabulary (the exact 13 situations calibrated in `tools/dry-run/their-shoes.mjs`, `3004c44`, plus `admire` / `ordinary` / `dislike` impression readings) mapped strictly onto **existing inherited urge families** (underlying narrative or conversational prose remains authoritative per [ADR-0012](ADR-0012-semantic-meaning-over-derived-categories.md)):
 
-| Situation kind | Existing urge family | Vicarious feel (liked / disliked) |
+| Existing urge family | Canonical situations (signed size for the other) | Vicarious feel (liked / disliked) |
 |---|---|---|
-| **Danger / threat** (peril, trap, approaching harm) | **`safety_threat`** *(enabled in organism policy for vicarious danger first)* | Worry, dread, urge for their shelter or rescue / grim satisfaction or indifference |
-| **Slight / injustice** (humiliation, betrayal, unfairness) | **`standing_flare`** | Indignation, sting on their behalf / comeuppance, satisfaction |
-| **Loss / separation / reunion** (parting, grief, return) | **`attachment_proximity`** | Vicarious ache or gladness at reunion / reversed sign when disliked |
-| **Success / failure** (breakthrough, defeat, struggle) | **`mastery_itch`** | Vicarious lift or dismay / reversed sign when disliked |
-| **Fate resolution / punchline** (relief, grief, closure) | Resolves open fate → **`mood`** moment ([ADR-0038](ADR-0038-body-levels.md) B5) | Relief or grief (for stories/news); amusement or wince (for jokes) |
+| **`safety_threat`** *(enabled in organism policy for vicarious danger first)* | `in_danger` (`−0.7`), `safe_again` (`+0.7`) | Worry, dread, urge for their shelter or rescue; opens fate until settled / grim satisfaction or indifference |
+| **`standing_flare`** | `credited` (`+0.5`), `asked_advice` (`+0.4`), `corrected` (`−0.4`), `overlooked` (`−0.4`), `left_out` (`−0.6`), `humiliated_publicly` (`−0.8`) | Indignation, sting, or pride on their behalf / comeuppance or satisfaction when disliked |
+| **`attachment_proximity`** | `lost_someone` (`−0.8`), `parted_from_loved` (`−0.5`), `reunited_with_loved` (`+0.6`) | Vicarious ache or gladness at reunion / reversed sign when disliked |
+| **`mastery_itch`** | `achieved` (`+0.5`), `failed` (`−0.5`) | Vicarious lift or dismay / reversed sign when disliked |
+| **`mood`** ([ADR-0038](ADR-0038-body-levels.md) B5) | Open fate settles (`safe_again` vs. `failed`/`lost_someone`), or joke punchline closes | Relief or grief (stories/news); amusement or wince (jokes) |
 
+- **Impression readings:** `admire` (`+1`), `ordinary` (`+0.1`), `dislike` (`−1`) settle the listener/reader's signed attitude toward that person at `0.4 × 2^(−P)` (where `P` is the Thread's `attachment_proximity` persistence).
 - **Enabling `safety_threat` for vicarious danger first:** `safety_threat` already exists in urge library v3+ with 10 reviewed loci (`distance_from_threat`, `shelter`, `help_from_known_person`) and is already expressed in every living Thread's genome ([ADR-0030](ADR-0030-inherited-urges.md) / [ADR-0036](ADR-0036-social-body.md)). Enabling it in the organism policy for vicarious danger first feeds it real, grounded percepts immediately while keeping the extension path for real physical World hazards ([ADR-0036](ADR-0036-social-body.md)) open and untouched.
 
 ### 4. Open fates ease by the B3 amendment (following bond, not attitude)
