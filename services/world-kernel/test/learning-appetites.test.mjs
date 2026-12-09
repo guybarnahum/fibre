@@ -4,6 +4,7 @@ import { DEFAULT_ORGANISM_POLICY } from "#core/src/organism-policy.mjs";
 import { evaluateIntrinsicRegulation } from "#core/src/intrinsic-regulation.mjs";
 import { competenceLevel, noveltyLevel, unfinishedLearning } from "../src/knowledge.mjs";
 import { feltSocialBody } from "../src/interoceptive-cognition.mjs";
+import { livedRegulationForLivedHistory } from "../src/lived-now-regulation.mjs";
 
 // Learning moves the Body through the urges it already has (ADR-0041): the
 // inherited `exploration` urge's novelty, and `mastery_itch`. World measures
@@ -62,4 +63,32 @@ test("mastery: a book begun and not gone back to itches as the genome makes it; 
   assert.match(feltSocialBody(satisfied).join(" "), /satisf/u, "the satisfaction of going deeper was not felt");
   assert.equal(competenceLevel({ experienceStore:store([{ learning:"discovery", at:hoursAgo(1) }]), threadId:"thr_kadir", at:AT }), 0,
     "a discovery counted as going deeper");
+});
+
+// A book it reads, regarded as anyone is (book life, Guy, Dec 8: reuse, not duplication).
+const sittings = (count, word) => Array.from({ length:count }, (_, i) => ({ at:hoursAgo(24 * (5 + count - i)), passages:3, word }));
+const bookStore = (lived) => ({
+  listSocialInteractions:() => [], listAcceptedHumanMeetings:() => [], listReciprocalConversations:() => [], listSocialExposures:() => [],
+  listLearning:() => [],
+  listThreadReadings:() => [{ workRef:"gutenberg:78", title:"Tarzan of the Apes", holdingRef:"hld_tarzan", status:"reading", lastReadAt:lived.at(-1).at }],
+  readingContacts:() => lived.map(({ at, passages }) => ({ at, passages })),
+  listEngagementReadings:(threadId, { since, until }) => lived.filter((item) => item.at >= since && item.at < until).reverse()
+    .map((item) => ({ reading:item.word, sourceKind:"sitting", sourceRef:`sit_${item.at}`, at:item.at })),
+});
+const attachment = (feltThreshold) => ({ family:"attachment_proximity", orientation:"familiar_person", positions:{ gain:0, feltThreshold, persistence:0 } });
+const readerFrame = (lived, genes = [attachment(0)]) => livedRegulationForLivedHistory({
+  thread:{ threadId:"thr_kadir", genome:{ runtimeBaselines:{}, urgeProjection:genes } }, livedNowStore:{ getPreviousSituation:() => null },
+  currentSituation:{ threadId:"thr_kadir", situationId:"sit_now", establishedAt:AT }, experienceStore:bookStore(lived), asOf:AT });
+const missing = (frame) => frame?.drives.find((item) => item.family === "attachment_proximity" && item.targetRef === "work:gutenberg:78") ?? null;
+
+test("a book it has come to know and warm to is missed while apart, as a person is: one barely met is not, one that gave it nothing new less, and whether it is felt is its attachment's", () => {
+  const known = missing(readerFrame(sittings(12, "new")));
+  assert.ok(known?.pressure > 0 && known.felt !== false, "a book it knows and has warmed to was not missed while apart");
+  assert.ok((missing(readerFrame(sittings(1, "new")))?.pressure ?? 0) < known.pressure / 4, "a book barely met was missed like one long known");
+  assert.ok(missing(readerFrame(sittings(12, "nothing_new"))).pressure < known.pressure,
+    "a book that kept giving nothing new was missed as much as one that kept giving something new");
+  assert.match(feltSocialBody(readerFrame(sittings(12, "new"))).join(" "), /miss "Tarzan of the Apes"|"Tarzan of the Apes" comes back to you/u,
+    "missing the book did not reach the Body's words");
+  assert.ok(missing(readerFrame(sittings(12, "some_new"), [attachment(0.9)])).felt !== false
+    && missing(readerFrame(sittings(12, "some_new"), [attachment(-0.9)])).felt === false, "whether a book is missed was not its attachment's");
 });

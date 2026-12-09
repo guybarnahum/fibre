@@ -347,6 +347,12 @@ const UNFINISHED=Object.freeze({
   repeated_practice:(title)=>`You want to keep at what you began in "${title}".`,
 });
 const UNFINISHED_ANY=(title)=>`You keep coming back in your mind to "${title}"; you want to get back to it.`;
+// Missing a book it has come to know and warm to, as it misses a person.
+const MISSING_BOOK=Object.freeze([
+  [0.15,(title)=>`"${title}" comes back to you now and then.`],
+  [0.4,(title)=>`You miss "${title}".`],
+  [1.01,(title)=>`You miss "${title}" a great deal.`],
+]);
 const PLACE=Object.freeze({
   frustrated:"People do not give you the regard you feel is yours.",
   calm:"You feel at ease with your place among these people.",
@@ -547,10 +553,17 @@ export function feltSocialBody(regulationFrame){
     const glow=band(GLOW,competence.progressError);
     if(glow)lines.push(glow);
   }
-  // The two books most on its mind.
-  for(const itch of regulationFrame.drives.filter(item=>item.family==="mastery_itch"&&item.felt!==false
-    &&item.pressure>0&&regulationFrame.unfinishedTitles?.[item.targetRef]).sort((a,b)=>b.pressure-a.pressure).slice(0,2)){
-    lines.push((UNFINISHED[itch.inheritedDirection]??UNFINISHED_ANY)(regulationFrame.unfinishedTitles[itch.targetRef]));
+  // The two books most on its mind: the pull of one left unfinished, and
+  // missing one it has come to know and warm to (book life, Dec 8).
+  const onMind=regulationFrame.drives.filter(item=>["mastery_itch","attachment_proximity"].includes(item.family)
+    &&item.targetRef?.startsWith("work:")&&item.felt!==false&&item.pressure>0&&!item.attained&&regulationFrame.unfinishedTitles?.[item.targetRef]);
+  for(const ref of [...new Set(onMind.sort((a,b)=>b.pressure-a.pressure).map(item=>item.targetRef))].slice(0,2)){
+    const title=regulationFrame.unfinishedTitles[ref];
+    const itch=onMind.find(item=>item.targetRef===ref&&item.family==="mastery_itch");
+    const missed=onMind.find(item=>item.targetRef===ref&&item.family==="attachment_proximity");
+    if(itch)lines.push((UNFINISHED[itch.inheritedDirection]??UNFINISHED_ANY)(title));
+    const miss=missed?band(MISSING_BOOK,missed.pressure):null;
+    if(miss)lines.push(miss(title));
   }
   const hunger=regulationFrame.drives.find(item=>item.family==="social_contact"&&item.targetRef==="self:connection"
     &&item.felt!==false&&item.pressure>0)??null;

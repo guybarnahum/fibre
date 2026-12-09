@@ -94,11 +94,13 @@ function habituationEvents({experienceStore,threadId,at}){
 
 // A talk is felt as a whole, as people remember one (peak and end): its
 // turns' readings grouped by the talk they belong to (turns of one live talk
-// share its start), in turn order.
+// share its start), in turn order. A sitting with a book is one such
+// exchange, read once (book life, Dec 8).
+const TALKED=Object.freeze(["turn","sitting"]);
 export const turnOf=(reading)=>Number(String(reading.sourceRef??"").split(":").at(-1))||0;
 export function talksOf(readings){
   const talks=new Map();
-  for(const item of readings)if(item.sourceKind==="turn")talks.set(item.at,[...(talks.get(item.at)??[]),item]);
+  for(const item of readings)if(TALKED.includes(item.sourceKind))talks.set(item.at,[...(talks.get(item.at)??[]),item]);
   return [...talks].map(([at,items])=>({at,readings:items.slice().sort((a,b)=>turnOf(a)-turnOf(b))}));
 }
 
@@ -117,7 +119,7 @@ export function wearinessLevel({experienceStore,threadId,at,persistence=0}){
   const halfLife=inheritedHalfLife(WEARINESS_HALF_LIFE_HOURS*HOUR_MS,persistence);
   const level=bodyLevel({at,
     events:[...habituationEvents({experienceStore,threadId,at}),
-      ...readings.filter(item=>item.sourceKind!=="turn"&&WEIGHT[item.reading]!==undefined)
+      ...readings.filter(item=>!TALKED.includes(item.sourceKind)&&WEIGHT[item.reading]!==undefined)
         .map(item=>({at:item.at,size:WEIGHT[item.reading]})),
       ...talksOf(readings.filter(item=>WEIGHT[item.reading]!==undefined)).map(({at:when,readings:turns})=>({at:when,
         size:(Math.min(...turns.map(item=>WEIGHT[item.reading]))+WEIGHT[turns.at(-1).reading])/2})),

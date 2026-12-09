@@ -374,16 +374,19 @@ function normalizeTrust(value) {
 
 // People this Thread is bonded to, as World measured it from knowing, trust
 // and the doors open between them: how much each matters (bond), how much
-// they are missed (longing), and whether they are here now.
+// they are missed (longing), and whether they are here now. A book it reads
+// is bonded the same way (book life, Dec 8), named by its work instead.
 function normalizeBonds(value) {
   if (value === undefined) return [];
-  if (!Array.isArray(value) || value.length > 4) throw new TypeError("perceptFrame.bonds must list at most four people");
+  if (!Array.isArray(value) || value.length > 7) throw new TypeError("perceptFrame.bonds must list at most four people and three works");
   return value.map((person, index) => {
     const name = `perceptFrame.bonds[${index}]`;
     plainObject(name, person);
     if (typeof person.present !== "boolean") throw new TypeError(`${name}.present must be boolean`);
+    if ((person.personRef === undefined) === (person.workRef === undefined)) throw new TypeError(`${name} names one person or one work`);
     return {
-      personRef: nonEmpty(`${name}.personRef`, person.personRef),
+      ...(person.workRef === undefined ? { personRef: nonEmpty(`${name}.personRef`, person.personRef) }
+        : { workRef: nonEmpty(`${name}.workRef`, person.workRef) }),
       bond: unit(`${name}.bond`, person.bond),
       longing: unit(`${name}.longing`, person.longing),
       joy: person.joy === undefined ? 0 : unit(`${name}.joy`, person.joy),
@@ -747,12 +750,13 @@ function basalDrives(percept, profile) {
 
   // Missing a person this Thread is bonded to: longing while apart, and the
   // joy of relief when they are here again (attained), in proportion to the
-  // bond and to how much they were missed. A stranger is never missed.
+  // bond and to how much they were missed. A stranger is never missed. So,
+  // too, a book it has come to know and warm to.
   for (const person of percept.bonds) {
     const felt = (person.present ? person.joy : person.longing) * profile.sensitivity.social;
     drives.push({...drive({
       family:"attachment_proximity",
-      targetRef:`person:${person.personRef}`,
+      targetRef:person.workRef === undefined ? `person:${person.personRef}` : `work:${person.workRef}`,
       orientation:"approach",
       pressure:felt,
       urgency:felt,

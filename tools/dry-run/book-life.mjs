@@ -28,14 +28,14 @@ import { bodyLevel, DAY_MS, HOUR_MS, inheritedHalfLife } from "#core/src/body-le
 
 // [orientation, G, T, P], from the Dec 5 snapshot (Body panel genetics).
 export const GENES = {
-  Kadir: { exploration: ["people", -0.92, 0.77, -0.71], mastery: ["unfinished_work", -0.09, -0.74, 0.98] },
-  Hassan: { exploration: ["people", 0.97, 0.43, -0.93], mastery: ["unfinished_work", -0.09, -0.74, 0.98] },
-  Nathan: { exploration: ["places", 0.87, 0.12, 0.38], mastery: ["repeated_practice", -0.62, 0.97, 0.46] },
-  Mikias: { exploration: ["people", -0.92, 0.77, -0.71], mastery: ["repeated_practice", -0.62, 0.97, 0.46] },
-  Surafel: { exploration: ["places", -0.23, -0.23, 0.98], mastery: ["technique", -0.72, -0.82, 0.2] },
-  Kaleb: { exploration: ["places", 0.06, 0.66, 0.43], mastery: ["interrupted_learning", -0.98, 0.85, -0.56] },
-  Habiba: { exploration: ["ideas", -0.23, -0.23, 0.98], mastery: ["unfinished_work", 0.25, 0.16, 0.26] },
-  Bontu: { exploration: ["people", 0.97, 0.43, -0.93], mastery: ["repeated_practice", 0.3, -0.5, -0.23] },
+  Kadir: { exploration: ["people", -0.92, 0.77, -0.71], mastery: ["unfinished_work", -0.09, -0.74, 0.98], attachment: ["shared_presence", -0.55, -0.18, 0.31] },
+  Hassan: { exploration: ["people", 0.97, 0.43, -0.93], mastery: ["unfinished_work", -0.09, -0.74, 0.98], attachment: ["familiar_person", -0.14, -0.69, -0.55] },
+  Nathan: { exploration: ["places", 0.87, 0.12, 0.38], mastery: ["repeated_practice", -0.62, 0.97, 0.46], attachment: ["reciprocal_contact", -0.94, 0.33, -0.21] },
+  Mikias: { exploration: ["people", -0.92, 0.77, -0.71], mastery: ["repeated_practice", -0.62, 0.97, 0.46], attachment: ["caregiver", 0.42, -0.97, 0.95] },
+  Surafel: { exploration: ["places", -0.23, -0.23, 0.98], mastery: ["technique", -0.72, -0.82, 0.2], attachment: ["shared_presence", -0.55, -0.18, 0.31] },
+  Kaleb: { exploration: ["places", 0.06, 0.66, 0.43], mastery: ["interrupted_learning", -0.98, 0.85, -0.56], attachment: ["familiar_person", -0.14, -0.69, -0.55] },
+  Habiba: { exploration: ["ideas", -0.23, -0.23, 0.98], mastery: ["unfinished_work", 0.25, 0.16, 0.26], attachment: ["reciprocal_contact", -0.94, 0.33, -0.21] },
+  Bontu: { exploration: ["people", 0.97, 0.43, -0.93], mastery: ["repeated_practice", 0.3, -0.5, -0.23], attachment: ["shared_presence", 0.7, 0.98, -0.19] },
 };
 const NAMES = Object.keys(GENES);
 // Each Thread's book in progress on staging (Dec 6): pages (2,000 bytes each) and pages read.
@@ -62,6 +62,7 @@ export const SPECIES = {
   // glance was taken up nearly every time, and an offered modern work never
   // (0 of 11): its pull is large against a stranger's face.
   ownPull: 6, curiosity: 0.15,
+  newAbove: 0.62, someNewAbove: 0.02,         // reused: the probe's spread of the talk word over readings
 };
 
 function seeded(seed) {
@@ -97,7 +98,7 @@ export function live({ days, seed, arm }) {
   const itchOf = (thread, book, at) => {
     const hours = (at - book.lastAt) / HOUR_MS;
     const P = thread.genes.mastery[3];
-    const hold = arm.itchFollowsLiking ? inheritedHalfLife(SPECIES.itchHoldHours * HOUR_MS, P) / HOUR_MS : SPECIES.itchHoldHours;
+    const hold = (arm.holdByPersistence ?? arm.itchFollowsLiking) ? inheritedHalfLife(SPECIES.itchHoldHours * HOUR_MS, P) / HOUR_MS : SPECIES.itchHoldHours;
     const builds = 1 - 2 ** (-hours / SPECIES.itchBuildHours);
     const lettingGo = 2 ** (-Math.max(0, hours - hold) / hold);
     const rest = arm.coolAfterSitting ? 1 - 2 ** (-hours / SPECIES.coolAfterSittingHours) : 1;
@@ -108,6 +109,43 @@ export function live({ days, seed, arm }) {
     return 0.5 * builds * lettingGo * rest * weight;
   };
 
+  // Reused (Guy, Dec 8): a book is another the Thread comes to know, warm
+  // to and miss, through the people machinery (social-body.mjs). Each sitting
+  // is a contact (knowing: depth 1.3, a conversation of three passages);
+  // warmth tracks the private word live talk records (new 1, some_new 0.5,
+  // nothing_new −0.3) at 0.4 a sitting, slower the more persistent the
+  // attachment locus; the bond is knowing × (1 + ½ warmth); missing it
+  // (longing) rises over the days apart to the bond, felt through the
+  // attachment locus. The unfinished itch stays as the core has it.
+  const knowingOf = (book) => 1 - 2 ** (-1.3 * book.sittings.length / 4);
+  const warmthOf = (thread, book) => {
+    const rate = 0.4 * 2 ** (-thread.genes.attachment[3]);
+    return book.sittings.reduce((w, s) => w + rate * (s.value - w), 0);
+  };
+  // As a person's bond (bondOf): knowing × trust × the doors open × (1 + ½ warmth). A book never
+  // harms its reader, so trust is the safety its sittings built, as for a person (with no wound,
+  // 1 − 2^(−built/4): here equal to knowing); the one door open between a reader and a book is the
+  // conversation (0.2). Or, the earlier proposal, a book's own bond: knowing × (1 + ½ warmth).
+  const bondOf = (thread, book) => Math.max(0, Math.min(1, arm.bookBond
+    ? knowingOf(book) * (1 + 0.5 * warmthOf(thread, book))
+    : knowingOf(book) * knowingOf(book) * 0.2 * (1 + 0.5 * warmthOf(thread, book))));
+  // Missing rises over the first days apart toward the bond (longingOf). Probed here only: after
+  // a while apart it eases, over a month or so, slower the more persistent the attachment locus.
+  const longingOf = (thread, book, at) => {
+    const apart = (at - book.lastAt) / DAY_MS;
+    // Guy, Dec 8: missing grows, then eases; a strong attachment never goes to zero (floor: the bond itself).
+    const bond = bondOf(thread, book), floor = arm.easesToBond ? bond : 0;
+    const eases = arm.longingEases ? floor + (1 - floor) * 2 ** (-Math.max(0, apart - 14) / (arm.longingEases * 2 ** (2 * thread.genes.attachment[3]))) : 1;
+    return bond * (1 - 2 ** (-apart / 3)) ** 2 * eases;
+  };
+  // What this Body feels of a begun book: each pull felt only past its own threshold.
+  const feltPull = (thread, book, at) => {
+    const { gain: mGain, threshold: mThreshold } = felt(thread.genes.mastery);
+    const { gain: aGain, threshold: aThreshold } = felt(thread.genes.attachment);
+    const itch = (book.status === "reading" ? itchOf(thread, book, at) : 0) * mGain, longing = longingOf(thread, book, at) * aGain;
+    return (!arm.noItch && itch >= mThreshold ? itch : 0) + (!arm.noLonging && longing >= aThreshold ? longing : 0);
+  };
+
   for (let at = t0; at < t0 + days * DAY_MS; at += 6 * HOUR_MS) {
     for (const thread of threads) {
       // About two visits to a reading place a day, by its own day's shape.
@@ -116,13 +154,22 @@ export function live({ days, seed, arm }) {
       const { gain: eGain } = felt(thread.genes.exploration);
       // Letting go: a begun book not missed and not opened for a while.
       for (const book of thread.books.values()) {
-        if (book.status === "reading" && arm.drops && itchOf(thread, book, at) * mGain < mThreshold
+        const unmissed = arm.reuse ? feltPull(thread, book, at) === 0 : itchOf(thread, book, at) * mGain < mThreshold;
+        if (book.status === "reading" && arm.drops && unmissed
           && at - book.lastAt > SPECIES.droppedAfterDays * DAY_MS) { book.status = "dropped"; thread.dropped += 1; }
       }
       // The glance: books it is reading whose pull it feels (or every one, as today),
       // a loved finished book waking again, and what the place offers by chance.
       const items = [];
       for (const book of thread.books.values()) {
+        if (arm.reuse) {
+          const pull = feltPull(thread, book, at);
+          if (book.status === "reading" && (arm.ownAlways || pull > 0))
+            items.push({ book, weight: arm.ownAlways ? SPECIES.ownPull : SPECIES.ownPull * Math.min(1, pull / 0.5) });
+          else if (book.status === "finished" && !book.modern && pull > 0 && at - book.lastAt > (arm.rereadAfterDays ?? 0) * DAY_MS)
+            items.push({ book, weight: SPECIES.ownPull * Math.min(1, pull / 0.5) * (arm.rereadWeight ?? 1), reread: true });
+          continue;
+        }
         if (book.status === "reading") {
           const pull = itchOf(thread, book, at) * mGain;
           if (arm.ownAlways || pull >= mThreshold) items.push({ book, weight: arm.ownAlways ? SPECIES.ownPull : SPECIES.ownPull * Math.min(1, pull / 0.5) });
@@ -140,34 +187,44 @@ export function live({ days, seed, arm }) {
       for (const item of items) { pick -= item.weight; if (pick < 0) { chosen = item; break; } }
       if (chosen === null) continue;
       const book = chosen.book ?? { ref: chosen.work.ref, pages: chosen.work.pages, read: 0, status: "reading", sittings: [], lastAt: at, ground: [], modern: chosen.work.modern };
-      if (chosen.reread) { book.read = 0; book.status = "reading"; }
+      if (chosen.reread) { book.read = 0; book.status = "reading"; thread.rereads = (thread.rereads ?? 0) + 1; }
       thread.books.set(book.ref, book);
       // A sitting: how the book takes it, then as far as attention carries it.
       const ground = groundOf(book, at);
       const likes = tasteOf(thread.name, book.ref) - 0.6 * ground + (random() - 0.5) * 0.3;
       // As the reading probe found Sol answering (Dec 7, 71 readings): never put_off,
       // going_on for the coolest fifth, drawn_in for the rest.
-      const value = arm.probeWords ? (likes > 0.25 ? 1 : arm.goingOn) : likes > 0.6 ? 1 : likes > 0.3 ? 0.6 : 0.1;
+      // Reused: the word live talk records, calibrated to the reading probe (Dec 8,
+      // 71 readings on Sol): new 31%, some_new 55%, nothing_new 14%.
+      const value = arm.reuse ? (likes > SPECIES.newAbove ? 1 : likes > SPECIES.someNewAbove ? 0.5 : -0.3)
+        : arm.probeWords ? (likes > 0.25 ? 1 : arm.goingOn) : likes > 0.6 ? 1 : likes > 0.3 ? 0.6 : 0.1;
+      thread.said = thread.said ?? { 1: 0, 0.5: 0, [-0.3]: 0 }; if (arm.reuse) thread.said[value] += 1;
       thread.words = (thread.words ?? 0) + (value < 1 ? 1 : 0); thread.sittingsAll = (thread.sittingsAll ?? 0) + 1;
+      // As built, a sitting's length is set before the reader says how the book takes it.
+      const before = likingOf(book, at);
       book.sittings.push({ at, value });
       book.ground.push(at);
       const liking = likingOf(book, at + 1);
-      const pages = arm.halfPage ? SPECIES.halfPage
-        : SPECIES.pagesFlat + (SPECIES.pagesAbsorbed - SPECIES.pagesFlat) * Math.max(0, Math.min(1, (liking - 0.2) / 0.7));
+      const absorbed = arm.spanBeforeWord ? before : liking;
+      // Reused: how far a sitting carries it follows its warmth toward the book so far.
+      const warmthBefore = arm.reuse ? warmthOf(thread, { sittings: book.sittings.slice(0, -1) }) : null;
+      const pages = arm.halfPage ? SPECIES.halfPage : arm.fixedPages
+        ?? (arm.reuse ? SPECIES.pagesFlat + (SPECIES.pagesAbsorbed - SPECIES.pagesFlat) * Math.max(0, Math.min(1, (warmthBefore + 0.3) / 1.3))
+          : SPECIES.pagesFlat + (SPECIES.pagesAbsorbed - SPECIES.pagesFlat) * Math.max(0, Math.min(1, (absorbed - 0.2) / 0.7)));
       const turned = Math.min(pages, book.pages - book.read);
       book.read += turned;
       thread.sittingPages.push(turned);
       book.lastAt = at;
       if (book.modern) thread.modernRead += 1;
       // Put off at the very first sitting: put back on the shelf, as a browse.
-      if (arm.drops && book.sittings.length === 1 && value < 0.3 && !book.modern) { book.status = "dropped"; thread.putBack += 1; continue; }
+      if (!arm.reuse && (arm.putBack ?? arm.drops) && book.sittings.length === 1 && value < 0.3 && !book.modern) { book.status = "dropped"; thread.putBack += 1; continue; }
       if (book.read >= book.pages) {
         book.status = "finished";
         if (!book.modern) {
           thread.finished.push(book.ref);
           if (at - t0 >= days * DAY_MS / 2) thread.late += 1;
           thread.longest = Math.max(thread.longest, (at - (book.sittings[0]?.at ?? at)) / DAY_MS);
-          if (liking > 0.6) thread.tells += 1;
+          if (arm.reuse ? warmthOf(thread, book) > 0.5 : liking > 0.6) thread.tells += 1;
         }
       }
     }
@@ -193,6 +250,23 @@ export const ARMS = {
   // The reading probe (Dec 7): Sol never says put_off (0 of 71) and says going_on in 22%.
   "as designed, with the probe's words (going_on read as 0.6)": { itchFollowsLiking: true, coolAfterSitting: true, drops: true, ownAlways: false, halfPage: false, probeWords: true, goingOn: 0.6 },
   "as designed, with the probe's words (going_on read as lukewarm, 0.35)": { itchFollowsLiking: true, coolAfterSitting: true, drops: true, ownAlways: false, halfPage: false, probeWords: true, goingOn: 0.35 },
+  // As built, slice by slice (Dec 7), with the probe's words: (a) a fixed sitting of 25 pages;
+  // (b) a sitting's length and the itch follow liking held before the sitting, a first put_off
+  // puts the book back; (c) the book in progress is in a glance only when felt, and letting go.
+  "built: (a) sittings": { itchFollowsLiking: false, coolAfterSitting: false, drops: false, ownAlways: true, halfPage: false, fixedPages: 25, probeWords: true, goingOn: 0.35 },
+  "built: (a)+(b) liking": { itchFollowsLiking: true, holdByPersistence: false, coolAfterSitting: false, drops: false, putBack: true, ownAlways: true, halfPage: false, spanBeforeWord: true, probeWords: true, goingOn: 0.35 },
+  "built: (a)+(b)+(c) felt glance, letting go": { itchFollowsLiking: true, holdByPersistence: false, coolAfterSitting: false, drops: true, ownAlways: false, halfPage: false, spanBeforeWord: true, probeWords: true, goingOn: 0.35 },
+  // Reused (Guy, Dec 8): warmth from the talk word, missing it as longing through the bond, the itch as the core has it.
+  "reused: people machinery": { reuse: true, drops: true, ownAlways: false, rereadAfterDays: 14 },
+  "reused, probe: missing eases after two weeks apart (30 d)": { reuse: true, drops: true, ownAlways: false, rereadAfterDays: 14, longingEases: 30 },
+  "reused, probe: rereading only after 45 days": { reuse: true, drops: true, ownAlways: false, rereadAfterDays: 45 },
+  "reused, probe: both": { reuse: true, drops: true, ownAlways: false, rereadAfterDays: 45, longingEases: 30 },
+  "reused, missing grows then eases toward the bond (Guy, Dec 8)": { reuse: true, drops: true, ownAlways: false, rereadAfterDays: 0, longingEases: 30, easesToBond: true },
+  "reused, but a book's own bond (knowing × (1 + ½ warmth))": { reuse: true, bookBond: true, drops: true, ownAlways: false, rereadAfterDays: 14 },
+  "reused, ablate: no longing (itch only)": { reuse: true, drops: true, ownAlways: false, noLonging: true, rereadAfterDays: 14 },
+  "reused, ablate: no itch (longing only)": { reuse: true, drops: true, ownAlways: false, noItch: true, rereadAfterDays: 14 },
+  "reused, ablate: book in progress in every glance": { reuse: true, drops: true, ownAlways: true, rereadAfterDays: 14 },
+  "reused, ablate: fixed sitting (no warmth)": { reuse: true, drops: true, ownAlways: false, fixedPages: 23, rereadAfterDays: 14 },
 };
 
 function main(argv) {
@@ -210,8 +284,9 @@ function main(argv) {
     console.log(`\n■ ${name}: finished ${per((t) => t.finished.length).toFixed(1)} · put back after a first sitting ${per((t) => t.putBack).toFixed(1)} · dropped later ${per((t) => t.dropped).toFixed(1)} · modern ${per((t) => t.modernRead).toFixed(1)}`
       + ` · pages/sitting ${per((t) => mean(t.sittingPages)).toFixed(1)} · longest ${per((t) => t.longest).toFixed(0)} d · books shared in progress at the end ${mean(runs.map((r) => r.shared)).toFixed(1)}`
       + ` · finished and liked enough to tell ${per((t) => t.tells).toFixed(1)} · finished in the second half ${per((t) => t.late).toFixed(1)}`
-      + ` · sittings not drawn in ${Math.round(100 * per((t) => (t.words ?? 0) / Math.max(1, t.sittingsAll ?? 0)))}%`);
-    if (name !== "as designed") continue;
+      + (arm.reuse ? ` · rereads ${per((t) => t.rereads ?? 0).toFixed(1)} · words new/some_new/nothing_new ${(() => { const all = runs.flatMap((r) => r.threads.map((t) => t.said)); const sum = (k) => all.reduce((a, s) => a + s[k], 0); const n = sum(1) + sum(0.5) + sum(-0.3); return [1, 0.5, -0.3].map((k) => `${Math.round(100 * sum(k) / n)}%`).join("/"); })()}`
+        : ` · sittings not drawn in ${Math.round(100 * per((t) => (t.words ?? 0) / Math.max(1, t.sittingsAll ?? 0)))}%`));
+    if (name !== "as designed" && !name.startsWith("built: (a)+(b)+(c)") && name !== "reused: people machinery" && name !== "reused, probe: both") continue;
     for (const thread of NAMES) {
       const rows = runs.map((run) => run.threads.find((t) => t.name === thread));
       const g = GENES[thread];

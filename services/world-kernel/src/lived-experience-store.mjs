@@ -20,6 +20,9 @@ import {
 const BOOK_CHUNK_BYTES=1_000_000;
 // A passage that reached a reader is at most a page or so (ADR-0042).
 const PASSAGE_TEXT_LIMIT=1_500;
+// Enough of a reader's latest sittings with a book for knowing it and warmth
+// toward it: older ones add almost nothing more (book life, Dec 8).
+const READING_CONTACTS_KEPT=24;
 
 function digest(value) {
   return `sha256:${sha256(canonicalJson(value))}`;
@@ -3183,6 +3186,19 @@ export class LivedExperienceStore {
       start_byte,next_byte,approx_pages,passages_json) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(sitting_id) DO NOTHING`)
       .run(sittingId,threadId,workRef,holdingRef,at,startByte,nextByte,approxPages,JSON.stringify(passages));
     return sittingId;
+  }
+
+  // Time spent with a book, as the people machinery reads time with a person
+  // (book life, Dec 8): each sitting before `before`, with how many passages
+  // reached the reader; the latest, oldest first.
+  readingContacts(threadId,workRef,{before}){
+    assertId("reading contacts threadId",threadId);
+    assertNonEmpty("reading contacts work",workRef);
+    assertIsoTimestamp("reading contacts before",before);
+    return Object.freeze(this.#database.prepare(`SELECT read_at,json_array_length(passages_json) AS passages
+      FROM thread_reading_sittings WHERE thread_id=? AND work_ref=? AND read_at<? ORDER BY read_at DESC LIMIT ?`)
+      .all(threadId,workRef,before,READING_CONTACTS_KEPT).reverse()
+      .map(row=>Object.freeze({at:row.read_at,passages:row.passages})));
   }
 
   listReadingSittings(threadId,workRef,{limit=12}={}){

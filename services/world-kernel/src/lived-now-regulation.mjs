@@ -15,7 +15,7 @@ import { regulationOrganismTrace } from "./regulation-cycle.mjs";
 import { wearinessOf } from "./engagement.mjs";
 import { competenceLevel, latelyLearned, learningMoments, noveltyLevel, unfinishedLearning } from "./knowledge.mjs";
 import { repeatedGroundName } from "./repeated-ground.mjs";
-import { bondOf, conversationDepletion, expectedRegard, longingOf, missingMoments, moodOf, regardOf, regardShown, reunionJoy, selfStanding,
+import { bondOf, conversationDepletion, expectedRegard, longingOf, missingMoments, moodOf, READING_DOORS, regardOf, regardOfWork, regardShown, reunionJoy, selfStanding,
   SLIGHT_GAP, stingHalfLife,
   socialEnergyEvidence } from "./social-body.mjs";
 
@@ -502,12 +502,27 @@ function peoplePercept({thread,people=[],experienceStore,memoryStore=null,at,kno
 function learningOf({thread,experienceStore,at}){
   if(typeof experienceStore?.listLearning!=="function")return {competence:0,unfinished:[],lately:null};
   const readings=typeof experienceStore.listThreadReadings!=="function"?[]:experienceStore.listThreadReadings(thread.threadId,{limit:8});
+  const unfinished=unfinishedLearning({readings,at});
   return {
+    // A book it is reading, as the social Body regards anyone (book life,
+    // Dec 8): known and warmed to over its sittings, and so, apart from it,
+    // missed in proportion to the bond.
+    bookBonds:booksBonded({thread,experienceStore,at,unfinished}),
     novelty:noveltyLevel({experienceStore,threadId:thread.threadId,at,persistence:locusOf(thread,"exploration")?.persistence??0}),
     competence:competenceLevel({experienceStore,threadId:thread.threadId,at,persistence:locusOf(thread,"mastery_itch")?.persistence??0}),
-    unfinished:unfinishedLearning({readings,at}),
+    unfinished,
     lately:latelyLearned({experienceStore,threadId:thread.threadId,at,readings}),
   };
+}
+function booksBonded({thread,experienceStore,at,unfinished}){
+  const attachment=locusOf(thread,"attachment_proximity");
+  return unfinished.flatMap(book=>{
+    const regard=regardOfWork({experienceStore,threadId:thread.threadId,workRef:book.workRef,at,attachmentLocus:attachment});
+    const bond=bondOf({regard,doors:READING_DOORS});
+    if(bond===0)return [];
+    const longing=longingOf({bond,regard,orientation:attachment?.orientation??null,persistence:attachment?.persistence??0,at});
+    return [{workRef:book.workRef,bond,present:false,longing:longing.level,evidenceRefs:[...book.evidenceRefs]}];
+  });
 }
 // For the operator's Body panel: what learning is doing to this Body at a
 // moment, read through the same regulation core (never a parallel copy):
@@ -573,7 +588,7 @@ export function livedRegulationForLivedHistory({
   const people=experienceStore===null||perceivedPeople.length===0?null:peoplePercept({
     thread,people:perceivedPeople,experienceStore,memoryStore,at:asOf,self,
   });
-  const {novelty=continuity.grounded?0:undefined,competence,unfinished,lately}=learningOf({thread,experienceStore,at:asOf});
+  const {novelty=continuity.grounded?0:undefined,competence,unfinished,lately,bookBonds=[]}=learningOf({thread,experienceStore,at:asOf});
   const ambience=experienceStore===null?null:ambiencePercept({thread,experienceStore,currentSituation,asOf});
   if(!continuity.grounded&&contact===null&&socialEnergy===null&&people===null&&self?.gap==null
     &&weariness===0&&novelty===undefined&&competence===0&&unfinished.length===0&&mood===null&&ambience===null)return null;
@@ -597,7 +612,7 @@ export function livedRegulationForLivedHistory({
       ...masteryPercept({competence,unfinished}),
       ...(people?.urgeAvailability===undefined?{}:{urgeAvailability:people.urgeAvailability}),
       ...(people===null?{}:{trust:people.trust}),
-      ...(people?.bonds===undefined?{}:{bonds:people.bonds}),
+      ...(people?.bonds===undefined&&bookBonds.length===0?{}:{bonds:[...(people?.bonds??[]),...bookBonds]}),
       ...standingFrame({self,people}),
       ...moodFrame(mood,self),
       ...(contact===null?{}:{contact}),

@@ -19,7 +19,7 @@ const readingsTableSql=`
       thread_id TEXT NOT NULL,
       reading TEXT NOT NULL CHECK (reading IN ('new','some_new','nothing_new',
         'absorbed','engaged','going_through_motions','weary')),
-      source_kind TEXT NOT NULL CHECK (source_kind IN ('turn','reflection')),
+      source_kind TEXT NOT NULL CHECK (source_kind IN ('turn','reflection','sitting')),
       source_ref TEXT NOT NULL,
       at TEXT NOT NULL,
       note TEXT CHECK (note IS NULL OR length(note)<=200),
@@ -28,11 +28,12 @@ const readingsTableSql=`
 
 function widenEngagementReadings(database){
   // Install-only migration (S5b repair): readings become what was new, with
-  // the Thread's phrase for it. Earlier readings are kept as they were.
+  // the Thread's phrase for it; and (book life, Dec 8) a sitting with a book
+  // is read as talk is. Earlier readings are kept as they were.
   const sql=database.prepare(
     "SELECT sql FROM sqlite_master WHERE type='table' AND name='thread_engagement_readings'").get()?.sql??"";
-  if(sql===""||sql.includes("'nothing_new'"))return;
-  const columns="reading_id,thread_id,reading,source_kind,source_ref,at";
+  if(sql===""||sql.includes("'sitting'"))return;
+  const columns=`reading_id,thread_id,reading,source_kind,source_ref,at${sql.includes("'nothing_new'")?",note":""}`;
   database.exec(`
     DROP TABLE IF EXISTS thread_engagement_readings_kept;
     CREATE TABLE thread_engagement_readings_kept AS SELECT ${columns} FROM thread_engagement_readings;

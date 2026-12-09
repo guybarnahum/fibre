@@ -12,6 +12,14 @@ import { sha256 } from "./persistence-common.mjs";
 
 export const PAGE_BYTES = 2_000;
 export const SITTING_BYTES = 25 * PAGE_BYTES;
+
+// How far one sitting carries a reader (book life, Dec 8): as far as its
+// warmth toward the book so far, made as warmth toward a person is
+// (social-body.mjs): about ten pages for one that has given it nothing new,
+// forty for one that keeps giving it something new, seventeen for a book it
+// has not yet warmed to either way. A species figure until genes should
+// shape how fast reading tires.
+export const sittingBytes = (warmth) => Math.round(PAGE_BYTES * (10 + 30 * Math.max(0, Math.min(1, (warmth + 0.3) / 1.3))));
 const encoder = new TextEncoder();
 const bytesOf = (text) => encoder.encode(text).length;
 

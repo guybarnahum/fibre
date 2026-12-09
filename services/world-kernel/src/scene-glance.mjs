@@ -11,7 +11,10 @@ import { queueThreadExperienceConsolidation } from "./lived-experience-consolida
 import { createEncounterVisualization } from "./lived-encounter-visualization.mjs";
 import { assertPlainObject, canonicalJson, sha256 } from "./persistence-common.mjs";
 import { learningFromReading } from "./knowledge.mjs";
-import { readSitting } from "./reading-sitting.mjs";
+import { readSitting, sittingBytes } from "./reading-sitting.mjs";
+import { regardOfWork } from "./social-body.mjs";
+import { socialBodyLoci } from "./lived-now-regulation.mjs";
+import { ENGAGEMENT_READINGS } from "./engagement.mjs";
 
 const DAY_MS=86_400_000;
 // A library's shelves by subject (W1): each filled once from the public-domain
@@ -314,9 +317,12 @@ export async function readHolding({thread,situation,holdingRef,describeSelf,cata
   const prior=experienceStore.getThreadReading(thread.threadId,workRef);
   const fromByte=prior?.status==="finished"?null:prior?.nextByte??null;
   const kept=experienceStore.keptBookText?.(workRef)??null;
-  // A sitting: as far as attention carries it, and the moments it dwells on.
+  // A sitting: as far as its warmth toward the book so far carries it, and
+  // the moments it dwells on.
+  const {warmth}=regardOfWork({experienceStore,threadId:thread.threadId,workRef,at:situation.establishedAt,
+    attachmentLocus:socialBodyLoci(thread).attachment});
   let sitting;
-  try{sitting=await readSitting({catalogue,holding,kept,fromByte,maxChars:PASSAGE_CHARACTERS});}
+  try{sitting=await readSitting({catalogue,holding,kept,fromByte,spanBytes:sittingBytes(warmth),maxChars:PASSAGE_CHARACTERS});}
   catch(error){
     console.warn(JSON.stringify({event:"book-pages-unavailable",holdingRef,
       message:String(error?.message??error).slice(0,160)}));
@@ -345,13 +351,15 @@ export async function readHolding({thread,situation,holdingRef,describeSelf,cata
   const invocation=await modelAdapter.invoke({
     ...promptRequest("encounter.reading",{threadId:thread.threadId}),
     input,
-    responseSchema:{type:"object",additionalProperties:false,required:["experienceText","keepReading"],
-      properties:{experienceText:{type:"string",minLength:1,maxLength:1200},keepReading:{type:"boolean"}}},
+    responseSchema:{type:"object",additionalProperties:false,required:["experienceText","engagement","keepReading"],
+      properties:{experienceText:{type:"string",minLength:1,maxLength:1200},engagement:{type:"string",enum:[...ENGAGEMENT_READINGS]},
+        keepReading:{type:"boolean"}}},
     clientRequestId:`encounter-reading_${sha256(canonicalJson(input)).slice(0,40)}`,
   });
   const output=invocation.output;
   assertPlainObject("reading output",output);
   if(typeof output.experienceText!=="string"||!output.experienceText.trim())throw new TypeError("a reading needs its experience");
+  if(!ENGAGEMENT_READINGS.includes(output.engagement))throw new TypeError("a reading says what in it was new to the reader");
   const at=situation.establishedAt;
   const story={storyVersion:"encounter-story-v0.1",beats:[{actorThreadId:thread.threadId,kind:"action",
     text:`${describeSelf} reads from "${book.title}".`,holdingRef}]};
@@ -373,7 +381,11 @@ export async function readHolding({thread,situation,holdingRef,describeSelf,cata
   if(learned!==null)experienceStore.recordKnowledge?.({threadId:thread.threadId,learning:learned.learning,
     subjects:learned.subjects,sourceKind:"book",sourceRef:workRef,at});
   // What the sitting covered and what reached it, kept with its history (ADR-0042, Dec 7).
-  experienceStore.recordReadingSitting({threadId:thread.threadId,workRef,holdingRef,at,...sitting});
+  const sittingId=experienceStore.recordReadingSitting({threadId:thread.threadId,workRef,holdingRef,at,...sitting});
+  // How the sitting felt, in the private word talk records of each turn: its
+  // warmth toward the book is made of these, as toward a person (Dec 8).
+  experienceStore.recordEngagementReading({threadId:thread.threadId,reading:output.engagement,sourceKind:"sitting",
+    sourceRef:sittingId,at});
   const nextByte=sitting.sittingSpan.nextByte;
   return experienceStore.recordThreadReading({threadId:thread.threadId,workRef,holdingRef,title:book.title,
     nextByte,status:nextByte===null?"finished":output.keepReading===true?"reading":"set_aside",at});

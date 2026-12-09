@@ -395,6 +395,28 @@ export function regardOf({experienceStore,threadId,otherThreadId,at,trustLocus=n
       &&(lastInPerson===null||contact.at>lastInPerson)).map(contact=>contact.at))});
 }
 
+// A book this Thread reads, as the social Body regards anyone (book life,
+// Guy, Dec 8: a book is like a conversation with a stranger; reuse, not
+// duplication): each sitting is time with it, a conversation whose turns are
+// the passages that reached the reader, so it comes to know the book as it
+// would a person; how each sitting felt (the same private word live talk
+// records) makes its warmth toward it; and a book never harms its reader, so
+// trust is the safety those sittings built. Being apart is the days since it
+// last read on. Messages and slights do not reach a book.
+export function regardOfWork({experienceStore,threadId,workRef,at,attachmentLocus=null}){
+  const contacts=(experienceStore.readingContacts?.(threadId,workRef,{before:at})??[])
+    .map(sitting=>({at:sitting.at,kind:"conversation",turns:sitting.passages}));
+  if(contacts.length===0)return NO_ONE;
+  const {knowing,current}=familiarityOf(contacts,at);
+  const lived=livedTrust({contacts,acts:[],at,weights:SPECIES_WEIGHTS,pace:1});
+  const apart=rounded(days(contacts.at(-1).at,at));
+  return Object.freeze({...NO_ONE,knowing:rounded(knowing),staleness:rounded(knowing*(1-current)),trust:rounded(lived.trust),
+    ...warmthOf({experienceStore,threadId,contacts,regard:[],at,attachmentLocus}),
+    apartDays:apart,apartInPersonDays:apart,messagedAt:Object.freeze([])});
+}
+// The one door open between a reader and a book: it speaks, the reader takes it in.
+export const READING_DOORS=Object.freeze(["conversation"]);
+
 // The bond (ADR-0036 R2): how much a person has come to matter to this Body,
 // from how well it knows them, how far it trusts them, the doors they have
 // opened to each other, and how it has felt to be with them (ADR-0041 W3).

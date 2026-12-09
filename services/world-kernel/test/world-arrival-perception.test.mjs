@@ -516,19 +516,19 @@ test("a Thread reads a book in sittings: each covers a stretch from where it sto
       const [,from,to]=/bytes=(\d+)-(\d+)/u.exec(headers.Range);
       return new Response(bytes.slice(Number(from),Number(to)+1),{status:206});}})};
     const seen=[],readings=[];
-    for(let day=18;day<26&&readings.at(-1)?.status!=="finished";day+=1)readings.push(await readHolding({thread:ctx.threads.get(ctx.ids[0]),
+    for(let day=12;day<31&&readings.at(-1)?.status!=="finished";day+=1)readings.push(await readHolding({thread:ctx.threads.get(ctx.ids[0]),
       situation:{...ctx.situations[0],establishedAt:`2026-10-${day}T14:00:00.000Z`},holdingRef:holding.holdingRef,describeSelf:"A person",
       catalogue,experienceStore:ctx.store,
       modelAdapter:{async invoke({input}){seen.push(input.reading);
-        return {output:{experienceText:"The plainness of it holds me.",keepReading:true}};}}}));
-    assert.deepEqual(readings.map(reading=>reading.status),["reading","reading","finished"],
-      "a book was not read through in a few sittings of many pages each");
+        return {output:{experienceText:"The plainness of it holds me.",engagement:"some_new",keepReading:true}};}}}));
+    assert.ok(readings.length>=3&&readings.length<=6&&readings.at(-1).status==="finished"
+      &&readings.slice(0,-1).every(reading=>reading.status==="reading"),"a book was not read through in a few sittings of many pages each");
     assert.equal(seen[1].where,"where you left off","a returning reader was told it was starting over");
     const sittings=ctx.store.listReadingSittings(ctx.ids[0],`gutenberg:${holding.work.sourceId}`).toReversed();
     assert.ok(sittings.slice(1).every((sitting,i)=>sitting.sittingSpan.startByte>=sittings[i].sittingSpan.nextByte
       &&!new TextDecoder().decode(bytes.slice(sittings[i].sittingSpan.nextByte,sitting.sittingSpan.startByte)).trim()),
       "a sitting did not take up where the last one stopped");
-    assert.ok(sittings[0].sittingSpan.approxPages>=20,"a sitting covered a few lines, not a stretch of the book");
+    assert.ok(sittings[0].sittingSpan.approxPages>=15,"a sitting covered a few lines, not a stretch of the book");
     sittings.forEach((sitting,i)=>{
       assert.deepEqual(seen[i].passages,sitting.passagesRead.map(({position,text})=>({position,text})),
         "what reached the reader is not what was recorded as read");
@@ -541,11 +541,32 @@ test("a Thread reads a book in sittings: each covers a stretch from where it sto
       "the reader did not reach the book's last words");
     assert.ok(ctx.store.subjectsHeld(ctx.ids[0]).get("subject 0")?.encounters>=2,
       "what the Thread came to know from the book is not World fact");
-    assert.deepEqual(ctx.store.listLearning(ctx.ids[0],{since:AT,until:"2026-10-30T00:00:00.000Z"}).map(item=>item.learning).slice(0,2),
+    assert.deepEqual(ctx.store.listLearning(ctx.ids[0],{since:"2026-10-01T00:00:00.000Z",until:"2026-10-31T00:00:00.000Z"}).map(item=>item.learning).slice(0,2),
       ["discovery","depth"],"a first meeting with a subject was not a discovery, or going on with the book not a step deeper");
-    const lately=latelyLearned({experienceStore:ctx.store,threadId:ctx.ids[0],at:"2026-10-20T20:00:00.000Z",
+    const lately=latelyLearned({experienceStore:ctx.store,threadId:ctx.ids[0],at:new Date(Date.parse(readings.at(-1).lastReadAt)+3_600_000).toISOString(),
       readings:ctx.store.listThreadReadings(ctx.ids[0],{limit:8})});
     assert.ok(lately?.title===holding.work.title&&lately.subjects.length>0,"what it last learned from could not be named");
+  }finally{ctx.close();}
+});
+
+test("a book is warmed to as a person is, from how each sitting felt in the reader's own word: one that keeps bringing it something new carries it further",async()=>{
+  const ctx=setup();
+  try{
+    const [holding]=await displayHoldings({venueRef:"venue_verified_cafe",
+      catalogue:{async listWorks(){return WORKS;}},experienceStore:ctx.store,at:AT});
+    const body=Array.from({length:8000},(_,i)=>`Passage ${i}. The tide came in over the flats, and the birds rose before it.`).join("\n\n");
+    const bytes=new TextEncoder().encode(`*** START OF THE PROJECT GUTENBERG EBOOK TIDES ***\n\n${body}\n\n*** END OF THE PROJECT GUTENBERG EBOOK TIDES ***\n`);
+    const catalogue={readPassage:(args)=>readGutenbergPassage({...args,fetchImpl:null,kept:{read:(from,length)=>bytes.slice(from,from+length)}})};
+    const read=(threadId,day,engagement)=>readHolding({thread:ctx.threads.get(threadId),
+      situation:{...ctx.situations[0],establishedAt:`2026-10-${day}T14:00:00.000Z`},holdingRef:holding.holdingRef,describeSelf:"A person",
+      catalogue,experienceStore:ctx.store,modelAdapter:{async invoke(){return {output:{experienceText:"So it goes.",engagement,keepReading:true}};}}});
+    const pages=(threadId)=>ctx.store.listReadingSittings(threadId,`gutenberg:${holding.work.sourceId}`).map(item=>item.sittingSpan.approxPages);
+    const [keen,dull]=ctx.ids;
+    for(const day of [18,19,20,21]){await read(keen,day,"new");await read(dull,day,"nothing_new");}
+    assert.equal(pages(keen).at(-1),pages(dull).at(-1),"two readers new to a book did not begin alike");
+    assert.ok(pages(keen)[0]>pages(dull)[0]+10,"a book that kept bringing its reader something new carried it no further than one that brought nothing new");
+    assert.deepEqual(ctx.store.listEngagementReadings(keen,{since:AT,until:"2026-10-22T00:00:00.000Z"}).map(item=>[item.sourceKind,item.reading])[0],
+      ["sitting","new"],"how a sitting felt was not kept as talk keeps how a turn felt");
   }finally{ctx.close();}
 });
 
@@ -569,7 +590,7 @@ test("the library keeps its own copy of a book, and its pages are read from it w
       holdingRef:holding.holdingRef,describeSelf:"A person",catalogue,experienceStore:ctx.store,
       modelAdapter:{async invoke({input}){assert.equal(input.reading.passages[0].text,
         new TextDecoder().decode(text.subarray(1_999_990,2_000_030)),"the kept copy gave other pages than the book's");
-        return {output:{experienceText:"It holds me.",keepReading:true}};}}});
+        return {output:{experienceText:"It holds me.",engagement:"new",keepReading:true}};}}});
     assert.ok(reading!==null,"a kept book could not be read while the catalogue was down");
     assert.equal((await keepOneMoreBook({catalogue,experienceStore:ctx.store,holdings:[holding,other],at:AT})).kept,false,
       "a book that cannot be fetched now was counted as kept");
@@ -751,7 +772,7 @@ test("modern works stand in their own corners, never before they appeared, and a
     await readHolding({thread:ctx.threads.get(ctx.ids[0]),situation:ctx.situations[0],holdingRef:holding.holdingRef,
       describeSelf:"A person",catalogue:{async readPassage(){return {text:"Buses now run every five minutes.",nextByte:null};}},
       experienceStore:ctx.store,modelAdapter:{async invoke({input}){seen=input.book;
-        return {output:{experienceText:"Useful to know.",keepReading:false}};}}});
+        return {output:{experienceText:"Useful to know.",engagement:"some_new",keepReading:false}};}}});
     assert.deepEqual([seen?.what,seen?.published],["a news piece","2026-11-20"],"a news piece reached the reader as a book");
   }finally{ctx.close();}
 });
