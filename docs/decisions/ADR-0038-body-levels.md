@@ -1,7 +1,7 @@
 ---
 id: adr-0038-body-levels
 status: accepted
-last-reviewed: 2026-11-25
+last-reviewed: 2026-12-08
 canonical: true
 ---
 
@@ -121,6 +121,53 @@ Guy: "grows and levels off at some baseline depending on the bond. A deep bond m
 Longing reaches cognition where it did before: contact decisions (toward everyone the Thread could write to or go over to), people perceived at a venue, and live turns. A live turn uses the longing as the conversation began, without the spikes.
 
 **The Body panel** adds the people the Thread has relations with, up to four beyond the six it lived most with. For each it shows missing over the day, the baseline dashed beneath it, and ticks when a memory of them came back to mind.
+
+### Proposed Amendment to B3 (December 8, 2026): missing grows, then eases toward a genetic bond-sized floor
+
+**Status: proposed (dry-run verified in `b5b39fc`, `npm run dry-run:missing`; pending build and final acceptance).** Cross-referenced from [ADR-0036](ADR-0036-social-body.md) (R2) and [ADR-0041](ADR-0041-knowing.md) (slice `b′` book life on the people machinery).
+
+**Why.** On staging (Dec 5 snapshot), living Threads held 312 bonded pairs (`10/50/90%` bonds `0.05 / 0.17 / 0.50`, max `0.74`), with half apart for a month or more. Under B3 as built, every pair rose over three days and stayed pinned at its full bond forever (`38%` of light bonds and `100%` of middling/deep bonds still felt at day 120, every reminder bringing full sorrow and never pure fond memory), and the same rule kept books from ever being let go.
+
+Guy's direction (December 8, 2026): missing grows over the first days apart, then eases; when the person (or book) is mentioned or remembered, missing surfaces in its diminished form; **only deep bonds keep an ache — configurable and genetic** — so remembering a loved one brings both joy (the memory) and sorrow (missing), while lighter or faded bonds ease toward zero so remembering brings only joy.
+
+**Amended mechanism (`longingOf`, `social-body.mjs` — no new gene, no new urge family):**
+
+- **Rise (unchanged):** `rises = bond × (1 − 2^(−days / 3))²` over the first days apart, holding for 7 days (`easesAfterDays = 7`).
+- **Genetic, configurable floor:** after 7 days apart, missing eases toward **`w × bond^(2 − P)`** of itself:
+  - **`w`** is a species weight in the organism policy (default **`1`**; setting `w = 0` lets every bond ease to nothing);
+  - **`P`** is the existing `attachment_proximity` locus's inherited `persistence` (the same position that already scales the easing half-life; no new gene and no new urge family):
+    - `P = 0` gives `w × bond²` (only deep bonds keep an ache: a `0.74` bond keeps ~55% of itself, a `0.30` bond ~9%, a `0.10` bond ~1%);
+    - `P = +1` gives `w × bond` (holds on longer and keeps more of its ache);
+    - `P = −1` gives `w × bond³` (moves on more cleanly).
+- **Easing pace:** `halfLife = 21 days × 2^(2 × P)` (three weeks at `P = 0`, stretched or shortened by the same `attachment_proximity` persistence).
+- **Eased baseline:** `baseline = rises × (floor + (1 − floor) × 2^(−max(0, days − 7) / halfLife))`, where `floor = w × bond^(2 − P)`.
+- **Reminders (memories or mentions returning to mind):**
+  - **Diminished sorrow:** brings back `0.4 × current missing` (so `current + 0.4 × current`, replacing `+0.4 × bond`), fading back to the eased baseline with the existing 6-hour half-life scaled by `attachment_proximity` persistence.
+  - **Memory joy:** `+0.15 × bond` (a small joy of the memory itself, proportional to the bond). When a deep bond's eased ache stays above the Body's felt threshold, a reminder carries **both joy (the memory) and sorrow (missing)**; when a lighter or faded bond has eased below threshold, a reminder carries **only joy**.
+- **Reunion joy (`reunionJoy`)** and **shared scope:** reunion joy is unchanged (`bond × (1 − 2^(−days apart)) × (0.5 + 0.5 × longing / bond)`). Because book life runs on the same `bondOf` / `longingOf` / `attachment_proximity` machinery ([ADR-0041](ADR-0041-knowing.md) slice `b′`), missing eases for people and books alike through this single path.
+
+**Dry run (`npm run dry-run:missing`, `b5b39fc` — 8 living Threads' Dec 5 attachment genes × staging bond spectrum `0.05, 0.1, 0.17, 0.3, 0.5, 0.74`, 120 days apart, 20 seeds; full analysis in `claude/missing-eases-dry-run.md`):**
+
+| Arm | Light (`≤ 0.1`) at day 120 | Middling (`0.17–0.3`) at day 120 | Deep (`≥ 0.5`) at day 120 | Reminder after day 45 (sorrow / joy-only, middling) | `ρ(persistence)` on bond `0.3` |
+|---|---|---|---|---|---|
+| As built (B3: holds at full bond) | `38%` (`42` d) | `100%` (`116` d) | `100%` (`118` d) | `100% / 0%` | `0.14` |
+| **Proposed genetic (`w = 1`, `bond^(2−P)`)** | **`0%` (`9` d)** | **`13%` (`46` d)** | **`88%` (`108` d)** | **`35% / 65%`** | **`0.86`** |
+| Species floor only (`bond²`, `w = 1`) | `0%` (`9` d) | `6%` (`45` d) | `88%` (`110` d) | `34% / 66%` | `0.86` |
+| Species weight `w = 0.5` on `bond²` | `0%` (`9` d) | `6%` (`41` d) | `88%` (`107` d) | `28% / 72%` | `0.86` |
+| Linear floor (`bond`, gentler) | `6%` (`13` d) | `44%` (`65` d) | `100%` (`118` d) | `52% / 48%` | `0.29` |
+| Ablate: no floor (`w = 0`) | `0%` (`8` d) | `0%` (`37` d) | `13%` (`72` d) | `22% / 78%` | `0.86` |
+| Ablate: fixed 21d half-life (no `P`) | `0%` (`11` d) | `13%` (`41` d) | `81%` (`114` d) | `25% / 75%` | `0.14` |
+| Ablate: undiminished reminder (`+0.4 × bond`) | `0%` (`9` d) | `6%` (`45` d) | `88%` (`110` d) | `83% / 17%` | `0.86` |
+
+- **Genetic individuality (middling bond `0.3`, proposed genetic arm):** days missed span from **`12` days** (Hassan, Kaleb, `P = −0.55`) through `49` days (Nathan, Habiba, `P = −0.21`) and `76` days (Kadir, Surafel, `P = +0.31`) to **`115` days** (Mikias, `P = +0.95`) and **`120+` days** (Bontu, low felt threshold `T = +0.98`, `G = +0.70`).
+- **Reminder separation (proposed genetic arm, after day 45):** light bonds `4%` sorrow / `96%` joy-only; middling `35%` sorrow / `65%` joy-only; deep `89%` sorrow / `11%` joy-only.
+- **Each mechanism is load-bearing:** removing the floor (`w = 0`) collapses deep bonds at day 120 from `88%` to `13%`; removing persistence drops `ρ(persistence)` from `0.86` to `0.14`; keeping undiminished reminders leaves middling-bond reminders at `83%` sorrow instead of `35%`; using a linear floor (`bond`) keeps `44%` of middling bonds pinned at day 120 (`ρ(persistence) = 0.29`).
+
+**Vision and ambition guard:**
+- **Proves or enables:** genetically individual attachment across weeks and months of separation without pinning ordinary acquaintances or abandoned books at permanent full longing, while preserving bittersweet recall for deep bonds and pure fond memory for lighter ones.
+- **No new gene or urge family:** reuses the existing `attachment_proximity` locus (`gain`, `threshold`, `persistence`) and one configurable species weight `w` in the organism policy; reversible by setting `w` or reverting the formula.
+- **Excluded / deferred:** reminders triggered by hearing a person's name in conversation, visiting their place, or seeing their book remain deferred under the existing exclusion below until perception names the recalled person; exact felt-word phrasing distinguishing joy-only vs. joy-and-sorrow memories is verified in `interoceptive-cognition.mjs` when built.
+- **Permanent constraints:** none.
 
 ## B5 as built (November 25): mood, the wide effect of a feeling
 
