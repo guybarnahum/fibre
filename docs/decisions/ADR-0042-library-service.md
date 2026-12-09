@@ -1,7 +1,7 @@
 ---
 id: adr-0042-library-service
 status: proposed
-last-reviewed: 2026-12-08
+last-reviewed: 2026-12-09
 canonical: true
 ---
 
@@ -147,7 +147,7 @@ Existing holdings are matched to editions by `workRef` (source and source ID).
 
 ## Slices
 
-*Sequencing note (Dec 5, 2026): `L-1` and `L-2` have not yet been built; today the World keeps book texts in `library_book_texts` and fast-forward's `keptCatalogue` reads them from the snapshot. `L-3` therefore builds **offline first** into `.fibre/library/library.sqlite` (exact D1 layout) and feeds `world:fast-forward` via `libraryCatalogue(path)`. Until minimal `L-1` lands on staging (Library worker + D1 loaded from the same file), all modern-work gains are strictly **rehearsal-only `(R)`**.*
+*Progress note (Dec 9, 2026): Offline `L-3`/`L-4` store (`.fibre/library/library.sqlite`, 304 works across 7 kinds), standalone Cloudflare Library Service (`L-1`: D1 `fibre-library-catalog-staging` + R2 `fibre-library-objects-staging`, live at `fibre-library-staging.guybubba.workers.dev` with `304/304` synced editions at `0804d64`), runtime-agnostic `remote-library-client.mjs` (`761dc01`, enforcing the §6 `screening` shelf boundary and rotating pagination), Admin `/library` explorer + R2 reader, and realistic reading sittings (`01bf671`, confirmed live on staging Dec 9: Kaleb covered 24 pages of Josephus, `0.4% → 2.8%`, `~40` sittings to finish) are all shipped. Remaining `L-1`/`L-2` World wiring: connect `world-kernel`'s `LIBRARY` service binding to `composeWorldCatalogue` and move off legacy `library_book_texts` copies.*
 
 | Slice | What |
 |---|---|

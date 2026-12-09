@@ -1,7 +1,7 @@
 ---
 id: adr-0041-knowing
 status: accepted
-last-reviewed: 2026-12-08
+last-reviewed: 2026-12-09
 canonical: true
 ---
 
@@ -91,8 +91,8 @@ Nothing is labelled. Width and depth are measured for observation only, never sh
 
 | Order | Slice | Scope | ADR status |
 |---|---|---|---|
-| 1 | (a) | Realistic sitting span (`sittingSpan`) and verbatim anchors (`passagesRead`, `≤ 1,500` chars each; short works read whole) per [ADR-0042](ADR-0042-library-service.md) | Built (`01bf671`) |
-| 2 | (b′) | Books on the people machinery (`thread_engagement_readings` `source_kind: "sitting"`, `regardOfWork` in `social-body.mjs` with `warmthOf`, `apart`, `bondOf` unchanged `knowing × trust × doors × (1 + ½ warmth)` via `READING_DOORS = ["conversation"]` (`0.2`), `longingOf`, core `bonds[].workRef` → `attachment_proximity` on `work:<ref>`, sitting `10 + 30 × clamp((warmth + 0.3) / 1.3)` pages, `mastery_itch` unchanged) | Proposed here |
+| 1 | (a) | Realistic sitting span (`sittingSpan`) and verbatim anchors (`passagesRead`, `≤ 1,500` chars each; short works read whole) per [ADR-0042](ADR-0042-library-service.md) | **Confirmed live on staging** (`01bf671`, Dec 9 16:28 UTC snapshot: Kaleb's first live sitting covered 24 pages of Josephus, bytes `39,412 → 86,987`, start/middle/end `~1,490`-char anchors, `0.4% → 2.8%`, `~40` sittings to finish vs. `~2,000`) |
+| 2 | (b′) | Books on the people machinery (`thread_engagement_readings` `source_kind: "sitting"`, `regardOfWork` in `social-body.mjs` with `warmthOf`, `apart`, `bondOf` unchanged `knowing × trust × doors × (1 + ½ warmth)` via `READING_DOORS = ["conversation"]` (`0.2`), `longingOf`, core `bonds[].workRef` → `attachment_proximity` on `work:<ref>`, sitting `10 + 30 × clamp((warmth + 0.3) / 1.3)` pages, `mastery_itch` unchanged) | Built on `main` (`0804d64`, Dec 9; scheduled 5 pm AZ deploy) |
 | 3 | Missing eases | [ADR-0038](ADR-0038-body-levels.md) / [ADR-0036](ADR-0036-social-body.md) B3 amendment (people and books alike): rises over 3d, holds 7d, eases at `21d × 2^(2P)` toward configurable genetic floor `w × bond^(2 − P)` of itself; reminders return diminished sorrow (`0.4 × current`) + memory joy (`0.15 × bond` as a `mood` moment); no new gene or family | Proposed (`9dc1bcc` dry run) |
 | 4 | `closure` | Follower's own open loops per story (`≤ 3` open, `≤ 2` new/sitting), soft/hard/false closures, letting go, felt glance, rereading, afterglow into `self:share`; hope/worry via existing warmth/bond/mood, curiosity via `exploration` | Held pending sequential-sittings probe & dry run |
 
