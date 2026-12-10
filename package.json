@@ -148,6 +148,7 @@
     "dry-run:mood": "node tools/deployment/run-with-progress.mjs dry-run:mood node --disable-warning=ExperimentalWarning tools/dry-run/mood.mjs",
     "library:keep": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/ops/library-keep.mjs",
     "library:fill": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/library/fill-library.mjs",
+    "library:newsstand": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/library/fill-library.mjs --news-only",
     "library:export": "node --disable-warning=ExperimentalWarning tools/library/export-library-bundle.mjs",
     "library:deploy": "node --env-file-if-exists=.env tools/library/deploy-library.mjs",
     "library:sync": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/library/sync-library.mjs",

@@ -7,9 +7,10 @@ import { installedWorldStateStorage } from "../../services/world-kernel/test/sup
 import { openLivedExperienceStore } from "../../services/world-kernel/src/lived-experience-store.mjs";
 import { libraryCatalogue, MAX_PASSAGE_CHARS, openLibraryStore } from "./library-store.mjs";
 import { fillWikipediaFromSeeds } from "./wikipedia.mjs";
-import { fillGlobalVoices, stripHtmlToPlainText, verifyGlobalVoicesPostLicense } from "./global-voices.mjs";
-import { fillStackExchange } from "./stack-exchange.mjs";
+import { fillGlobalVoices, fillGlobalVoicesNewsstand, stripHtmlToPlainText, verifyGlobalVoicesPostLicense } from "./global-voices.mjs";
+import { DEFAULT_STACK_EXCHANGE_SITES, fillStackExchange } from "./stack-exchange.mjs";
 import { fillWikisourcePlays } from "./wikisource-plays.mjs";
+import { fillWikisourceStories, FIXED_WIKISOURCE_STORIES } from "./wikisource-stories.mjs";
 import { fillArxivAbstracts } from "./arxiv.mjs";
 import { fillPublicDomainReviewEssays } from "./public-domain-review.mjs";
 import { FIXED_ART_WORKS } from "./art-seeds.mjs";
@@ -660,6 +661,141 @@ test("Grounded art screening derives CC BY-SA screening editions strictly from h
     });
     assert.equal(second.admitted.length, 0);
     assert.equal(calls.length, 1, "already-held screenings must be skipped idempotently");
+  } finally {
+    store.close();
+  }
+});
+
+test("Wikisource stories adapter admits complete public-domain short fiction with characters & endings", async () => {
+  const dir = tempDir();
+  const store = openLibraryStore(join(dir, "stories.sqlite"));
+  try {
+    assert.ok(FIXED_WIKISOURCE_STORIES.length >= 24, "should carry a broad narrative fiction catalogue");
+    const longStory = `<div class="wst-header">Header chrome</div><p>${"To Sherlock Holmes she is always the woman. ".repeat(45)}</p>`;
+    const fakeFetch = async (url) => {
+      if (url.includes("Missing")) {
+        return new Response(JSON.stringify({ error: { code: "missingtitle", info: "The page you specified doesn't exist." } }), { status: 200 });
+      }
+      return new Response(JSON.stringify({
+        parse: {
+          pageid: 99123,
+          title: "The Strand Magazine/Volume 2/Issue 7/A Scandal in Bohemia",
+          text: longStory,
+        },
+      }), { status: 200 });
+    };
+    const res = await fillWikisourceStories({
+      store,
+      stories: [
+        FIXED_WIKISOURCE_STORIES[0],
+        { page: "Missing Story", title: "Missing Story", byline: "Nobody", publishedAt: "1900-01-01T00:00:00Z", topics: ["short story"] },
+      ],
+      gapMs: 0,
+      fetchImpl: fakeFetch,
+      now: () => "2026-12-10T18:00:00Z",
+    });
+    assert.equal(res.admitted.length, 1);
+    assert.equal(res.skipped.length, 1);
+    const stored = store.getWork("wikisource:99123");
+    assert.equal(stored.kind, "story");
+    assert.equal(stored.title, "A Scandal in Bohemia");
+    assert.equal(stored.license, "Public Domain");
+    assert.ok(stored.topics.includes("mystery") && stored.topics.includes("short story"));
+  } finally {
+    store.close();
+  }
+});
+
+test("Living Newsstand mixes general & lighter culture Global Voices feeds, everyday Stack Exchange sites, and Venue-Matched Shelves", async () => {
+  const dir = tempDir();
+  const dbPath = join(dir, "shelves.sqlite");
+  const store = openLibraryStore(dbPath);
+  try {
+    // Everyday lighter culture sites must be part of the default Stack Exchange pool.
+    const seSites = new Set(DEFAULT_STACK_EXCHANGE_SITES.map((s) => s.site));
+    for (const expected of ["coffee", "cooking", "travel", "sports", "boardgames", "gardening", "bicycles", "outdoors"]) {
+      assert.ok(seSites.has(expected), `expected lighter culture site ${expected} in DEFAULT_STACK_EXCHANGE_SITES`);
+    }
+
+    const fakeFetch = async (url) => {
+      if (url.includes("/wp-json/wp/v2/categories")) {
+        return new Response(JSON.stringify([{ id: 42, slug: "arts-culture" }, { id: 77, slug: "food" }]), { status: 200 });
+      }
+      if (url.includes("categories=42%2C77") || url.includes("categories=42,77")) {
+        return new Response(JSON.stringify([{
+          id: 702,
+          date_gmt: "2026-12-09T10:00:00",
+          link: "https://globalvoices.org/2026/12/09/coffee-music/",
+          title: { rendered: "How neighborhood coffee roasters revived vinyl jazz nights" },
+          content: { rendered: `<p>${"Small roasters and musicians are turning weekday mornings into lively listening rooms across the city. ".repeat(3)}</p>` },
+          _embedded: { author: [{ name: "Mekdes" }], "wp:term": [[{ name: "Arts & Culture" }, { name: "Music" }, { name: "Feature" }]] },
+        }]), { status: 200 });
+      }
+      return new Response(JSON.stringify([{
+        id: 701,
+        date_gmt: "2026-10-01T10:00:00",
+        link: "https://globalvoices.org/2026/10/01/older-dispatch/",
+        title: { rendered: "Regional transit corridor expands commuter rail" },
+        content: { rendered: `<p>${"Engineers completed two new commuter stations connecting eastern suburbs with central districts. ".repeat(3)}</p>` },
+        _embedded: { author: [{ name: "Samuel" }], "wp:term": [[{ name: "Governance" }, { name: "English" }]] },
+      }]), { status: 200 });
+    };
+
+    const newsstand = await fillGlobalVoicesNewsstand({
+      store,
+      maxGeneral: 5,
+      maxCulture: 5,
+      gapMs: 0,
+      fetchImpl: fakeFetch,
+      now: () => "2026-12-10T18:00:00Z",
+    });
+    assert.equal(newsstand.generalCount, 1);
+    assert.equal(newsstand.cultureCount, 1);
+    assert.equal(newsstand.admitted.length, 2);
+
+    // Add a short story, a museum essay, and a heavy abstract to verify venue shelf matching.
+    store.recordWorkAndEdition({
+      ref: "wikisource:55", source: "wikisource", sourceId: "55", form: "text", kind: "story",
+      title: "The Open Window", byline: "Saki", language: "en", publishedAt: "1911-11-18T00:00:00Z",
+      fetchedAt: "2026-12-10T18:00:00Z", license: "Public Domain", attribution: "Saki (Public Domain)",
+      url: "https://en.wikisource.org/wiki/The_Open_Window", topics: ["short story", "humor", "comedy"], leads: [],
+    }, "My aunt will be down presently, Mr. Nuttel, said a very self-possessed young lady of fifteen. ".repeat(12));
+    store.recordWorkAndEdition({
+      ref: "public-domain-review:88", source: "public-domain-review", sourceId: "88", form: "text", kind: "essay",
+      title: "Ancient Stone Churches and Painted Ceilings", byline: "Curator", language: "en", publishedAt: "2026-11-10T00:00:00Z",
+      fetchedAt: "2026-12-10T18:00:00Z", license: "CC BY-SA 4.0", attribution: "PDR (CC BY-SA 4.0)",
+      url: "https://publicdomainreview.org/essay/churches", topics: ["history", "architecture", "art"], leads: [],
+    }, "Centuries of carved stone and painted murals reveal how local guilds shaped sacred civic spaces. ".repeat(12));
+    store.recordWorkAndEdition({
+      ref: "arxiv:2612.0001", source: "arxiv", sourceId: "2612.0001", form: "text", kind: "abstract",
+      title: "Tensor Kernel Quantization", byline: "Researcher", language: "en", publishedAt: "2026-12-08T00:00:00Z",
+      fetchedAt: "2026-12-10T18:00:00Z", license: "CC0 1.0", attribution: "arXiv (CC0 1.0)",
+      url: "https://arxiv.org/abs/2612.0001", topics: ["cs.LG", "artificial intelligence"], leads: [],
+    }, "We propose a quantized kernel schedule for matrix multiplication on low-precision accelerators. ".repeat(12));
+
+    // Café shelf excludes heavy science abstracts and elevates coffee/music/humor single-sitting reads.
+    const cafe = store.listWorks({ shelf: "cafe", before: "2026-12-10T18:00:00Z" });
+    assert.ok(cafe.every((w) => w.kind !== "abstract"), "cafe shelf must exclude dense science abstracts");
+    assert.ok(["global-voices:702", "wikisource:55"].includes(cafe[0].ref), "cafe shelf should rank coffee/music/humor first");
+
+    // Museum shelf ranks history/architecture/art essay ahead of unrelated items and excludes news/abstracts.
+    const museum = store.listWorks({ shelf: "museum", before: "2026-12-10T18:00:00Z" });
+    assert.equal(museum[0].ref, "public-domain-review:88");
+    assert.ok(museum.every((w) => w.kind !== "news" && w.kind !== "abstract"));
+
+    // Living newsstand puts fresh Dec 9 dispatch ahead of older Oct 1 dispatch and respects before.
+    const news = store.listWorks({ shelf: "newsstand", before: "2026-12-10T18:00:00Z" });
+    assert.deepEqual(news.map((w) => w.ref), ["global-voices:702", "global-voices:701"]);
+    const newsEarly = store.listWorks({ shelf: "newsstand", before: "2026-11-01T00:00:00Z" });
+    assert.deepEqual(newsEarly.map((w) => w.ref), ["global-voices:701"]);
+
+    // Fiction shelf carries stories/plays only.
+    const fiction = store.listWorks({ shelf: "fiction", before: "2026-12-10T18:00:00Z" });
+    assert.deepEqual(fiction.map((w) => w.ref), ["wikisource:55"]);
+
+    const shelves = store.listShelves({ before: "2026-12-10T18:00:00Z" });
+    assert.ok(shelves.some((s) => s.id === "cafe" && s.totalWorks === 4));
+    assert.ok(shelves.some((s) => s.id === "newsstand" && s.totalWorks === 2));
   } finally {
     store.close();
   }

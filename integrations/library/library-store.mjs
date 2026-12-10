@@ -14,8 +14,23 @@ import {
   SHELF_ADMITTED_KINDS,
   sliceEditionPassage as slicePassageBytes,
 } from "./passage-slice.mjs";
+import {
+  applyVenueShelfRanking,
+  parseKindsFilter,
+  resolveVenueShelf,
+  VENUE_SHELF_IDS,
+  VENUE_SHELF_PROFILES,
+} from "./venue-shelves.mjs";
 
-export { isAdmittedOpenLicense, LIBRARY_FORMS, LIBRARY_KINDS, MAX_PASSAGE_CHARS, SHELF_ADMITTED_KINDS };
+export {
+  isAdmittedOpenLicense,
+  LIBRARY_FORMS,
+  LIBRARY_KINDS,
+  MAX_PASSAGE_CHARS,
+  SHELF_ADMITTED_KINDS,
+  VENUE_SHELF_IDS,
+  VENUE_SHELF_PROFILES,
+};
 const PAGE_SIZE = 32;
 
 export const LIBRARY_SCHEMA_SQL = `
@@ -289,7 +304,19 @@ export function openLibraryStore(path, { readOnly = false } = {}) {
     );
   }
 
-  function listWorks({ page = 1, topic = null, language = null, kind = null, before = null, pageSize = PAGE_SIZE } = {}) {
+  function listWorks({
+    page = 1,
+    topic = null,
+    language = null,
+    kind = null,
+    kinds = null,
+    shelf = null,
+    before = null,
+    since = null,
+    pageSize = PAGE_SIZE,
+  } = {}) {
+    const shelfProfile = shelf ? resolveVenueShelf(shelf) : null;
+    if (shelf && !shelfProfile) return [];
     const clauses = ["edition_id IS NOT NULL"];
     const params = [];
     if (typeof language === "string" && language.trim()) {
@@ -300,12 +327,24 @@ export function openLibraryStore(path, { readOnly = false } = {}) {
       clauses.push("kind = ?");
       params.push(kind.trim());
     }
+    const kindList = parseKindsFilter(kinds);
+    if (kindList) {
+      clauses.push(`kind IN (${kindList.map(() => "?").join(", ")})`);
+      params.push(...kindList);
+    }
     if (typeof before === "string" && before.trim()) {
       clauses.push("(published_at IS NULL OR published_at <= ?)");
       params.push(before.trim());
     }
+    if (typeof since === "string" && since.trim()) {
+      clauses.push("(published_at IS NOT NULL AND published_at >= ?)");
+      params.push(since.trim());
+    }
     const sql = `SELECT * FROM works WHERE ${clauses.join(" AND ")} ORDER BY published_at DESC, ref ASC`;
     let rows = db.prepare(sql).all(...params);
+    if (shelfProfile) {
+      rows = applyVenueShelfRanking(rows, { shelf: shelfProfile, before });
+    }
     if (typeof topic === "string" && topic.trim()) {
       const needle = topic.trim().toLowerCase();
       rows = rows.filter((row) => `${row.title} ${row.topics_json}`.toLowerCase().includes(needle));
@@ -315,6 +354,28 @@ export function openLibraryStore(path, { readOnly = false } = {}) {
     const start = ((safePage - 1) * 7) % rows.length;
     const rotated = [...rows.slice(start), ...rows.slice(0, start)].slice(0, pageSize);
     return rotated.map(hydrateWorkRow);
+  }
+
+  function listShelves({ language = "en", before = null } = {}) {
+    const clauses = ["edition_id IS NOT NULL"];
+    const params = [];
+    if (typeof language === "string" && language.trim()) {
+      clauses.push("language = ?");
+      params.push(language.trim());
+    }
+    if (typeof before === "string" && before.trim()) {
+      clauses.push("(published_at IS NULL OR published_at <= ?)");
+      params.push(before.trim());
+    }
+    const rows = db.prepare(`SELECT ref, kind, title, topics_json, published_at FROM works WHERE ${clauses.join(" AND ")}`).all(...params);
+    return Object.freeze(VENUE_SHELF_IDS.map((id) => {
+      const profile = VENUE_SHELF_PROFILES[id];
+      const ranked = applyVenueShelfRanking(rows, { shelf: profile, before });
+      return Object.freeze({
+        ...profile,
+        totalWorks: ranked.length,
+      });
+    }));
   }
 
   function getWork(ref) {
@@ -395,6 +456,7 @@ export function openLibraryStore(path, { readOnly = false } = {}) {
     resolveStoredLeads,
     recordFetchLog,
     listWorks,
+    listShelves,
     getWork,
     getEdition,
     fetchEditionText,
@@ -414,11 +476,13 @@ export function libraryCatalogue(path, { includeScreenings = false } = {}) {
   const kinds = Object.freeze(includeScreenings ? heldKinds : heldKinds.filter((k) => k !== "screening"));
   return Object.freeze({
     kinds,
-    listWorks: async ({ language = "en", page = 1, topic = null, kind = null, before = null } = {}) => {
+    shelves: VENUE_SHELF_IDS,
+    listWorks: async ({ language = "en", page = 1, topic = null, kind = null, kinds: kindsArg = null, shelf = null, before = null, since = null } = {}) => {
       if (!includeScreenings && kind === "screening") return [];
-      const works = store.listWorks({ language, page, topic, kind, before });
+      const works = store.listWorks({ language, page, topic, kind, kinds: kindsArg, shelf, before, since });
       return includeScreenings ? works : works.filter((w) => w.kind !== "screening");
     },
+    listShelves: async ({ language = "en", before = null } = {}) => store.listShelves({ language, before }),
     fetchText: async ({ source = null, sourceId = null, textUrl = null, workRef = null, editionId = null } = {}) => {
       const result = store.fetchEditionText({ source, sourceId, textUrl, workRef, editionId });
       if (result === null) throw new Error(`library edition not held for ${workRef ?? sourceId ?? editionId ?? textUrl}`);

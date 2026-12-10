@@ -4,7 +4,7 @@
 
 export const LIBRARY_FORMS = Object.freeze(["text"]);
 export const LIBRARY_KINDS = Object.freeze([
-  "book", "article", "news", "discussion", "play", "essay", "screening", "abstract", "transcript",
+  "book", "story", "article", "news", "discussion", "play", "essay", "screening", "abstract", "transcript",
 ]);
 // ADR-0042 §6 honesty boundary: screenings are kept in the Library and inspectable
 // in Admin, but excluded from World reading shelves until a dedicated L-5 venue

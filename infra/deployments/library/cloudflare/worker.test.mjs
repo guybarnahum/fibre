@@ -175,6 +175,14 @@ test("Library Cloudflare Worker enforces open-licence sync, stores immutable byt
     assert.equal(catalog.storageKind, "cloudflare-d1-r2");
     assert.equal(catalog.works.length, 1);
 
+    // /shelves returns canonical venue shelf profiles and /works rejects unknown shelves cleanly.
+    const shelvesRes = await worker.fetch(new Request("https://library.internal/shelves"), env);
+    assert.equal(shelvesRes.status, 200);
+    const shelvesBody = await shelvesRes.json();
+    assert.ok(Array.isArray(shelvesBody.shelves) && shelvesBody.shelves.some((s) => s.id === "cafe"));
+    const badShelfRes = await worker.fetch(new Request("https://library.internal/works?shelf=nonexistent"), env);
+    assert.equal(badShelfRes.status, 400);
+
     // /health confirms service and counts.
     const health = await (await worker.fetch(new Request("https://library.internal/health"), env)).json();
     assert.equal(health.ok, true);

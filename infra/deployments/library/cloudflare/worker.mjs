@@ -10,6 +10,13 @@ import {
   MAX_PASSAGE_CHARS,
   sliceEditionPassage,
 } from "#integrations/library/passage-slice.mjs";
+import {
+  applyVenueShelfRanking,
+  parseKindsFilter,
+  resolveVenueShelf,
+  VENUE_SHELF_IDS,
+  VENUE_SHELF_PROFILES,
+} from "#integrations/library/venue-shelves.mjs";
 
 const PAGE_SIZE = 32;
 const EDITION_ROUTE = /^\/editions\/([A-Za-z0-9_-]{8,128})$/u;
@@ -91,16 +98,29 @@ async function handleHealth(env) {
 async function handleWorksList(url, env) {
   const language = url.searchParams.get("language") || "en";
   const kind = url.searchParams.get("kind") || null;
+  const kindsParam = url.searchParams.get("kinds") || null;
+  const shelfParam = url.searchParams.get("shelf") || null;
   const excludeKind = url.searchParams.get("excludeKind") || null;
   const topic = url.searchParams.get("topic") || null;
   const before = url.searchParams.get("before") || null;
+  const since = url.searchParams.get("since") || null;
   const page = Math.max(1, Number.parseInt(url.searchParams.get("page") ?? "1", 10) || 1);
+
+  const shelfProfile = shelfParam ? resolveVenueShelf(shelfParam) : null;
+  if (shelfParam && !shelfProfile) {
+    return json(400, { error: "unknown_shelf", availableShelves: VENUE_SHELF_IDS });
+  }
 
   const clauses = ["edition_id IS NOT NULL", "language = ?"];
   const params = [language];
   if (kind) {
     clauses.push("kind = ?");
     params.push(kind);
+  }
+  const kindList = parseKindsFilter(kindsParam);
+  if (kindList) {
+    clauses.push(`kind IN (${kindList.map(() => "?").join(", ")})`);
+    params.push(...kindList);
   }
   if (excludeKind) {
     clauses.push("kind != ?");
@@ -109,6 +129,10 @@ async function handleWorksList(url, env) {
   if (before) {
     clauses.push("(published_at IS NULL OR published_at <= ?)");
     params.push(before);
+  }
+  if (since) {
+    clauses.push("(published_at IS NOT NULL AND published_at >= ?)");
+    params.push(since);
   }
   if (topic) {
     clauses.push("(lower(topics_json) LIKE ? OR lower(title) LIKE ?)");
@@ -119,7 +143,10 @@ async function handleWorksList(url, env) {
     `SELECT * FROM works WHERE ${clauses.join(" AND ")} ORDER BY COALESCE(published_at, '') DESC, ref ASC`,
   ).bind(...params).all();
 
-  const rows = results ?? [];
+  let rows = results ?? [];
+  if (shelfProfile) {
+    rows = applyVenueShelfRanking(rows, { shelf: shelfProfile, before });
+  }
   let slice = [];
   if (rows.length > 0) {
     // Rotating pagination matches offline library-store.mjs so multi-week venue
@@ -132,8 +159,36 @@ async function handleWorksList(url, env) {
     contract: "fibre-library-v1",
     page,
     pageSize: PAGE_SIZE,
+    ...(shelfProfile ? { shelf: shelfProfile.id } : {}),
     total: rows.length,
     works: slice.map(formatWorkRow),
+  }, "private, max-age=60");
+}
+
+async function handleShelves(url, env) {
+  const language = url.searchParams.get("language") || "en";
+  const before = url.searchParams.get("before") || null;
+  const clauses = ["edition_id IS NOT NULL", "language = ?"];
+  const params = [language];
+  if (before) {
+    clauses.push("(published_at IS NULL OR published_at <= ?)");
+    params.push(before);
+  }
+  const { results } = await env.LIBRARY_CATALOG.prepare(
+    `SELECT ref, kind, title, topics_json, published_at FROM works WHERE ${clauses.join(" AND ")}`,
+  ).bind(...params).all();
+  const rows = results ?? [];
+  const shelves = VENUE_SHELF_IDS.map((id) => {
+    const profile = VENUE_SHELF_PROFILES[id];
+    const ranked = applyVenueShelfRanking(rows, { shelf: profile, before });
+    return {
+      ...profile,
+      totalWorks: ranked.length,
+    };
+  });
+  return json(200, {
+    contract: "fibre-library-v1",
+    shelves,
   }, "private, max-age=60");
 }
 
@@ -466,6 +521,7 @@ export default {
     if (request.method === "GET" && url.pathname === "/health") return handleHealth(env);
     if (request.method === "GET" && url.pathname === "/works") return handleWorksList(url, env);
     if (request.method === "GET" && url.pathname === "/works/by-ref") return handleWorkByRef(url, env);
+    if (request.method === "GET" && url.pathname === "/shelves") return handleShelves(url, env);
     if (request.method === "GET" && url.pathname === "/catalog") return handleCatalog(env);
     if (request.method === "GET" && url.pathname === "/editions/resolve") return handleEditionResolve(url, env);
 

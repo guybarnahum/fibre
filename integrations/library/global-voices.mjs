@@ -3,6 +3,10 @@
 // (all HTML/images stripped) with strict per-post licence verification so
 // partner content republished under non-open terms is rejected fail-closed.
 const GLOBAL_VOICES_API = "https://globalvoices.org/wp-json/wp/v2/posts";
+const GLOBAL_VOICES_CATEGORIES_API = "https://globalvoices.org/wp-json/wp/v2/categories";
+export const GLOBAL_VOICES_CULTURE_SLUGS = Object.freeze([
+  "arts-culture", "food", "sport", "music", "film", "literature", "humor", "travel",
+]);
 const USER_AGENT = "FibreWorldLibrary/1.0 (https://insidefibre.com; offline open-licence library)";
 const ATTEMPTS = 2;
 const RETRY_AFTER_MS = 1_500;
@@ -241,12 +245,31 @@ export function globalVoicesFeedUrl({ page = 1, perPage = 20, categories = [] } 
   return `${GLOBAL_VOICES_API}?${params.toString()}`;
 }
 
+export function globalVoicesCategoriesUrl(slugs = GLOBAL_VOICES_CULTURE_SLUGS) {
+  const params = new URLSearchParams({
+    per_page: "50",
+    slug: slugs.join(","),
+  });
+  return `${GLOBAL_VOICES_CATEGORIES_API}?${params.toString()}`;
+}
+
+export async function resolveGlobalVoicesCategoryIds({
+  slugs = GLOBAL_VOICES_CULTURE_SLUGS,
+  fetchImpl = globalThis.fetch,
+} = {}) {
+  const url = globalVoicesCategoriesUrl(slugs);
+  const res = await fetchJson(url, { fetchImpl });
+  if (!Array.isArray(res.data)) return [];
+  return [...new Set(res.data.map((cat) => Number(cat?.id)).filter((id) => Number.isInteger(id) && id > 0))];
+}
+
 // Fill the Library store from fixed official Global Voices feed pages (Thread-blind).
 export async function fillGlobalVoices({
   store,
   pages = [1, 2],
   perPage = 20,
   maxPosts = 30,
+  categories = [],
   language = "en",
   gapMs = REQUEST_GAP_MS,
   fetchImpl = globalThis.fetch,
@@ -254,9 +277,10 @@ export async function fillGlobalVoices({
 } = {}) {
   const admitted = [];
   const rejected = [];
+  const seenRefs = new Set();
 
   for (let i = 0; i < pages.length && admitted.length < maxPosts; i += 1) {
-    const url = globalVoicesFeedUrl({ page: pages[i], perPage });
+    const url = globalVoicesFeedUrl({ page: pages[i], perPage, categories });
     const fetchedAt = now();
     const res = await fetchJson(url, { fetchImpl });
     if (!Array.isArray(res.data)) {
@@ -265,6 +289,7 @@ export async function fillGlobalVoices({
     }
     store.recordFetchLog({ at: fetchedAt, source: "global-voices", url, status: res.status, bytes: res.bytes, note: `fetched ${res.data.length} posts` });
 
+    let pageNew = 0;
     for (const post of res.data) {
       if (admitted.length >= maxPosts) break;
       const outcome = normalizeGlobalVoicesPost(post, { language, fetchedAt });
@@ -273,9 +298,13 @@ export async function fillGlobalVoices({
         store.recordFetchLog({ at: fetchedAt, source: "global-voices", url: outcome.url, status: 200, bytes: 0, note: `rejected: ${outcome.reason}` });
         continue;
       }
+      if (seenRefs.has(outcome.work.ref)) continue;
+      seenRefs.add(outcome.work.ref);
       const stored = store.recordWorkAndEdition(outcome.work, outcome.plainText);
       admitted.push({ ...stored, title: outcome.work.title, publishedAt: outcome.work.publishedAt });
+      pageNew += 1;
     }
+    if (res.data.length < perPage || pageNew === 0) break;
     if (gapMs > 0 && i + 1 < pages.length && admitted.length < maxPosts) {
       await pause(gapMs);
     }
@@ -285,4 +314,62 @@ export async function fillGlobalVoices({
   return Object.freeze({ admitted, rejected, leadResolution });
 }
 
-export { GLOBAL_VOICES_API };
+// Living Newsstand refresh: mixes latest general world reporting with lighter
+// arts, food, sports, music, film, humor & travel dispatches so café and library
+// tables stay fresh and emotionally balanced without personalizing to any Thread.
+export async function fillGlobalVoicesNewsstand({
+  store,
+  maxGeneral = 25,
+  maxCulture = 20,
+  cultureSlugs = GLOBAL_VOICES_CULTURE_SLUGS,
+  perPage = 20,
+  language = "en",
+  gapMs = REQUEST_GAP_MS,
+  fetchImpl = globalThis.fetch,
+  now = () => new Date().toISOString(),
+} = {}) {
+  const general = await fillGlobalVoices({
+    store,
+    pages: [1, 2, 3],
+    perPage,
+    maxPosts: maxGeneral,
+    language,
+    gapMs,
+    fetchImpl,
+    now,
+  });
+  let culture = Object.freeze({ admitted: [], rejected: [], leadResolution: general.leadResolution });
+  if (maxCulture > 0 && cultureSlugs.length > 0) {
+    const categoryIds = await resolveGlobalVoicesCategoryIds({ slugs: cultureSlugs, fetchImpl });
+    if (categoryIds.length > 0) {
+      if (gapMs > 0) await pause(gapMs);
+      culture = await fillGlobalVoices({
+        store,
+        pages: [1, 2],
+        perPage,
+        maxPosts: maxCulture,
+        categories: categoryIds,
+        language,
+        gapMs,
+        fetchImpl,
+        now,
+      });
+    }
+  }
+  const seen = new Set();
+  const admitted = [];
+  for (const item of [...general.admitted, ...culture.admitted]) {
+    if (seen.has(item.ref)) continue;
+    seen.add(item.ref);
+    admitted.push(item);
+  }
+  return Object.freeze({
+    admitted,
+    generalCount: general.admitted.length,
+    cultureCount: culture.admitted.length,
+    rejected: [...general.rejected, ...culture.rejected],
+    leadResolution: culture.leadResolution,
+  });
+}
+
+export { GLOBAL_VOICES_API, GLOBAL_VOICES_CATEGORIES_API };

@@ -209,6 +209,10 @@ test("Remote Library client works over a Cloudflare service binding, enforces AD
     assert.equal(classic[0].source, "gutenberg");
     const modern = await composed.listWorks({ kind: "news", before: "2026-12-08T00:00:00Z" });
     assert.equal(modern[0].ref, "global-voices:9001");
+    const cafeShelf = await composed.listWorks({ shelf: "cafe", before: "2026-12-08T00:00:00Z" });
+    assert.equal(cafeShelf[0].ref, "global-voices:9001");
+    const shelves = await composed.listShelves({ before: "2026-12-08T00:00:00Z" });
+    assert.ok(shelves.some((s) => s.id === "newsstand" && s.totalWorks === 1));
     const classicPassage = await composed.readPassage({ sourceId: "11", textUrl: "https://gutenberg.pglaf.org/11.txt" });
     assert.equal(classicPassage.text, "Down the rabbit hole.");
     const modernPassage = await composed.readPassage({ sourceId: "9001", textUrl: null });

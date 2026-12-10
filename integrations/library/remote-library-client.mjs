@@ -7,6 +7,7 @@ import {
   SHELF_ADMITTED_KINDS,
   sliceEditionPassage,
 } from "./passage-slice.mjs";
+import { VENUE_SHELF_IDS } from "./venue-shelves.mjs";
 
 const INTERNAL_ORIGIN = "https://library.internal";
 
@@ -149,21 +150,44 @@ export function createRemoteLibraryCatalogue({
 
   return Object.freeze({
     kinds: exposedKinds,
+    shelves: VENUE_SHELF_IDS,
 
-    async listWorks({ language = "en", page = 1, topic = null, kind = null, before = null } = {}) {
+    async listWorks({
+      language = "en",
+      page = 1,
+      topic = null,
+      kind = null,
+      kinds: kindsArg = null,
+      shelf = null,
+      before = null,
+      since = null,
+    } = {}) {
       if (!includeScreenings && kind === "screening") return [];
       const qs = new URLSearchParams();
       if (typeof language === "string" && language.trim()) qs.set("language", language.trim());
       if (Number.isFinite(Number(page)) && Number(page) > 0) qs.set("page", String(Math.floor(Number(page))));
       if (typeof topic === "string" && topic.trim()) qs.set("topic", topic.trim());
       if (typeof kind === "string" && kind.trim()) qs.set("kind", kind.trim());
+      if (Array.isArray(kindsArg) && kindsArg.length > 0) qs.set("kinds", kindsArg.join(","));
+      else if (typeof kindsArg === "string" && kindsArg.trim()) qs.set("kinds", kindsArg.trim());
+      if (typeof shelf === "string" && shelf.trim()) qs.set("shelf", shelf.trim());
       if (!includeScreenings) qs.set("excludeKind", "screening");
       if (typeof before === "string" && before.trim()) qs.set("before", before.trim());
+      if (typeof since === "string" && since.trim()) qs.set("since", since.trim());
 
       const payload = await readJsonOrThrow(await send(`/works?${qs.toString()}`), "GET /works");
       const rows = Array.isArray(payload?.works) ? payload.works : [];
       const admitted = includeScreenings ? rows : rows.filter((row) => row?.kind !== "screening");
       return admitted.map(hydrateRemoteWork);
+    },
+
+    async listShelves({ language = "en", before = null } = {}) {
+      const qs = new URLSearchParams();
+      if (typeof language === "string" && language.trim()) qs.set("language", language.trim());
+      if (typeof before === "string" && before.trim()) qs.set("before", before.trim());
+      const suffix = qs.toString() ? `?${qs.toString()}` : "";
+      const payload = await readJsonOrThrow(await send(`/shelves${suffix}`), "GET /shelves");
+      return Object.freeze(Array.isArray(payload?.shelves) ? payload.shelves : []);
     },
 
     async fetchText({ editionId = null, workRef = null, source = null, sourceId = null, textUrl = null } = {}) {
@@ -261,13 +285,17 @@ export function composeWorldCatalogue({ books, library = null } = {}) {
   if (!library) return books;
   const libKinds = Array.isArray(library.kinds) ? library.kinds : [];
   const kinds = Object.freeze(["book", ...libKinds.filter((k) => k !== "book")]);
-  const isModernKind = (kind) => typeof kind === "string" && kind !== "book";
+  const isModernQuery = (query = {}) => Boolean(query.shelf)
+    || Boolean(query.kinds)
+    || (typeof query.kind === "string" && query.kind !== "book");
   const routesToLibrary = (query = {}) => Boolean(query.editionId)
     || (query.textUrl === null || query.textUrl === undefined);
 
   return Object.freeze({
     kinds,
-    listWorks: (query = {}) => (isModernKind(query.kind) ? library.listWorks(query) : books.listWorks(query)),
+    shelves: library.shelves ?? VENUE_SHELF_IDS,
+    listWorks: (query = {}) => (isModernQuery(query) ? library.listWorks(query) : books.listWorks(query)),
+    ...(typeof library.listShelves === "function" ? { listShelves: (query = {}) => library.listShelves(query) } : {}),
     fetchText: (query = {}) => (routesToLibrary(query) && typeof library.fetchText === "function"
       ? library.fetchText(query)
       : books.fetchText(query)),

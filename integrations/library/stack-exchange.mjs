@@ -12,16 +12,24 @@ const REQUEST_GAP_MS = 400;
 
 export const DEFAULT_STACK_EXCHANGE_SITES = Object.freeze([
   // Art, story, opinion & meaning ("just to keep up with" & spark taste/debate)
-  Object.freeze({ site: "scifi", label: "Science Fiction & Fantasy", theme: "science fiction", count: 4 }),
-  Object.freeze({ site: "movies", label: "Movies & TV", theme: "cinema", count: 4 }),
-  Object.freeze({ site: "literature", label: "Literature", theme: "literature", count: 4 }),
-  Object.freeze({ site: "philosophy", label: "Philosophy", theme: "philosophy", count: 3 }),
-  Object.freeze({ site: "worldbuilding", label: "Worldbuilding", theme: "worldbuilding", count: 3 }),
+  Object.freeze({ site: "scifi", label: "Science Fiction & Fantasy", theme: "science fiction", count: 3 }),
+  Object.freeze({ site: "movies", label: "Movies & TV", theme: "cinema", count: 3 }),
+  Object.freeze({ site: "literature", label: "Literature", theme: "literature", count: 3 }),
+  Object.freeze({ site: "philosophy", label: "Philosophy", theme: "philosophy", count: 2 }),
+  Object.freeze({ site: "worldbuilding", label: "Worldbuilding", theme: "worldbuilding", count: 2 }),
   Object.freeze({ site: "music", label: "Music Practice & Theory", theme: "music", count: 3 }),
-  // Practical craft & skill building (interests Threads can practice & develop)
-  Object.freeze({ site: "writing", label: "Writing", theme: "writing craft", count: 3 }),
-  Object.freeze({ site: "photography", label: "Photography", theme: "photography", count: 3 }),
+  // Lighter everyday culture, warmth, leisure & city life (mood & social range)
+  Object.freeze({ site: "coffee", label: "Coffee", theme: "coffee", count: 3 }),
   Object.freeze({ site: "cooking", label: "Seasoned Advice", theme: "cooking", count: 3 }),
+  Object.freeze({ site: "travel", label: "Travel", theme: "travel", count: 3 }),
+  Object.freeze({ site: "sports", label: "Sports", theme: "sports", count: 3 }),
+  Object.freeze({ site: "boardgames", label: "Board & Card Games", theme: "games", count: 3 }),
+  Object.freeze({ site: "gardening", label: "Gardening & Landscaping", theme: "gardening", count: 3 }),
+  Object.freeze({ site: "bicycles", label: "Bicycles", theme: "bicycles", count: 3 }),
+  Object.freeze({ site: "outdoors", label: "The Great Outdoors", theme: "outdoors", count: 3 }),
+  // Practical craft & skill building
+  Object.freeze({ site: "writing", label: "Writing", theme: "writing craft", count: 2 }),
+  Object.freeze({ site: "photography", label: "Photography", theme: "photography", count: 2 }),
   Object.freeze({ site: "ux", label: "User Experience", theme: "design", count: 2 }),
   Object.freeze({ site: "softwareengineering", label: "Software Engineering", theme: "software craft", count: 2 }),
 ]);
@@ -162,7 +170,7 @@ export function normalizeStackExchangeDiscussion({ site, label, theme, question,
 export async function fillStackExchange({
   store,
   sites = DEFAULT_STACK_EXCHANGE_SITES,
-  maxDiscussions = 30,
+  maxDiscussions = 48,
   gapMs = REQUEST_GAP_MS,
   fetchImpl = globalThis.fetch,
   now = () => new Date().toISOString(),
