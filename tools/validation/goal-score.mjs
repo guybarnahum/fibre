@@ -103,6 +103,8 @@ export function measureReadingLife({ db, living, from, to }) {
       name: t.name ?? t.threadId,
       sittings: 0,
       rereads: 0,
+      bookRereads: 0,
+      newsRereads: 0,
       finished: 0,
       setAside: 0,
       modernWorks: 0,
@@ -114,15 +116,51 @@ export function measureReadingLife({ db, living, from, to }) {
   const livingSet = new Set(living.map((t) => t.threadId));
   const get = (threadId) => (livingSet.has(threadId) ? byId.get(threadId) : null);
 
-  // Sittings & rereads (start_byte = 0 on a work that already had a sitting with next_byte IS NULL).
+  // Sittings & rereads (start_byte = 0 on a work that already had a sitting with next_byte IS NULL),
+  // separating book rereads from news rereads.
+  const hasHoldings = tableExists(db, "venue_holdings");
+  const kindByWorkRef = new Map();
+  if (hasHoldings && tableExists(db, "thread_readings")) {
+    const kRows = db.prepare(`
+      SELECT r.work_ref, h.work_json
+      FROM thread_readings r
+      LEFT JOIN venue_holdings h ON h.holding_ref = r.holding_ref
+      WHERE h.work_json IS NOT NULL
+    `).all();
+    for (const r of kRows) {
+      try {
+        const w = JSON.parse(r.work_json);
+        if (w?.kind) kindByWorkRef.set(r.work_ref, w.kind);
+      } catch {}
+    }
+  }
+  const workKindOf = (workRef, workJson) => {
+    if (workJson) {
+      try {
+        const w = JSON.parse(workJson);
+        if (w?.kind) return w.kind;
+      } catch {}
+    }
+    if (kindByWorkRef.has(workRef)) return kindByWorkRef.get(workRef);
+    return String(workRef ?? "").startsWith("global-voices:") ? "news" : "book";
+  };
+
   const sittingsByThread = new Map();
   if (tableExists(db, "thread_reading_sittings")) {
-    const sRows = db.prepare(`
-      SELECT thread_id, work_ref, read_at, start_byte, next_byte
-      FROM thread_reading_sittings
-      WHERE read_at <= ?
-      ORDER BY read_at ASC, rowid ASC
-    `).all(to);
+    const sRows = hasHoldings
+      ? db.prepare(`
+          SELECT s.thread_id, s.work_ref, s.read_at, s.start_byte, s.next_byte, h.work_json
+          FROM thread_reading_sittings s
+          LEFT JOIN venue_holdings h ON h.holding_ref = s.holding_ref
+          WHERE s.read_at <= ?
+          ORDER BY s.read_at ASC, s.rowid ASC
+        `).all(to)
+      : db.prepare(`
+          SELECT thread_id, work_ref, read_at, start_byte, next_byte, NULL AS work_json
+          FROM thread_reading_sittings
+          WHERE read_at <= ?
+          ORDER BY read_at ASC, rowid ASC
+        `).all(to);
     const finishedBefore = new Set();
     for (const row of sRows) {
       const entry = get(row.thread_id);
@@ -130,7 +168,12 @@ export function measureReadingLife({ db, living, from, to }) {
       const key = `${row.thread_id}::${row.work_ref}`;
       if (row.read_at > from) {
         entry.sittings += 1;
-        if (Number(row.start_byte) === 0 && finishedBefore.has(key)) entry.rereads += 1;
+        if (Number(row.start_byte) === 0 && finishedBefore.has(key)) {
+          entry.rereads += 1;
+          const kind = workKindOf(row.work_ref, row.work_json);
+          if (kind === "news") entry.newsRereads += 1;
+          else if (kind === "book") entry.bookRereads += 1;
+        }
         const times = sittingsByThread.get(row.thread_id) ?? [];
         times.push(row.read_at);
         sittingsByThread.set(row.thread_id, times);
@@ -141,7 +184,6 @@ export function measureReadingLife({ db, living, from, to }) {
 
   // Finished, modern works (G3.1 measures unchanged), and set_aside (keeps last_read_at as last real sitting).
   if (tableExists(db, "thread_readings")) {
-    const hasHoldings = tableExists(db, "venue_holdings");
     const rRows = hasHoldings
       ? db.prepare(`
           SELECT r.thread_id, r.status, r.last_read_at, h.work_json
@@ -268,6 +310,8 @@ export function measureReadingLife({ db, living, from, to }) {
     totals: {
       sittings: totalSittings,
       rereads: sum((t) => t.rereads),
+      bookRereads: sum((t) => t.bookRereads),
+      newsRereads: sum((t) => t.newsRereads),
       finished: sum((t) => t.finished),
       setAside: sum((t) => t.setAside),
       modernWorks: sum((t) => t.modernWorks),
@@ -589,14 +633,16 @@ export function formatReadingClosureLines(reading, controlReading = null) {
   const lines = [controlReading ? "Reading, Their-Shoes & Closure (A/B: control -> treatment):" : "Reading, Their-Shoes & Closure:"];
   if (controlReading) {
     const c = controlReading.totals;
+    const cBook = c.bookRereads ?? 0;
+    const cNews = c.newsRereads ?? 0;
     lines.push(
-      `  Cohort: sittings ${fmtDelta(t.sittings, c.sittings)} · finished ${fmtDelta(t.finished, c.finished)} · rereads ${fmtDelta(t.rereads, c.rereads)} · modern ${fmtDelta(t.modernWorks, c.modernWorks)} · set_aside ${fmtDelta(t.setAside, c.setAside)} · tellings ${fmtDelta(t.peerTeachings, c.peerTeachings)}`,
+      `  Cohort: sittings ${fmtDelta(t.sittings, c.sittings)} · finished ${fmtDelta(t.finished, c.finished)} · rereads ${fmtDelta(t.rereads, c.rereads)} (books ${cBook}->${t.bookRereads}, news ${cNews}->${t.newsRereads}) · modern ${fmtDelta(t.modernWorks, c.modernWorks)} · set_aside ${fmtDelta(t.setAside, c.setAside)} · tellings ${fmtDelta(t.peerTeachings, c.peerTeachings)}`,
       `  Questions: opened ${fmtDelta(t.questions.opened, c.questions.opened)} · heldEnd ${fmtDelta(t.questions.heldAtEnd, c.questions.heldAtEnd)} · meanHeld ${fmtDelta(t.questions.meanHeld, c.questions.meanHeld)} · answered ${fmtDelta(t.questions.answered, c.questions.answered)} (worked ${t.questions.workedOut} / told ${t.questions.told}) · cold ${t.questions.cold} · hanging ${t.questions.hanging} · forgotten ${t.questions.forgotten}`,
       `  Their shoes: people ${fmtDelta(t.storyPeople.total, c.storyPeople.total)} (${t.storyPeople.perSitting}/sitting) · struck admire=${t.storyPeople.struck.admire} ordinary=${t.storyPeople.struck.ordinary} dislike=${t.storyPeople.struck.dislike}`,
     );
   } else {
     lines.push(
-      `  Cohort: sittings=${t.sittings} · finished=${t.finished} · rereads=${t.rereads} · modern=${t.modernWorks} · set_aside=${t.setAside} · tellings=${t.peerTeachings}`,
+      `  Cohort: sittings=${t.sittings} · finished=${t.finished} · rereads=${t.rereads} (books=${t.bookRereads}/news=${t.newsRereads}) · modern=${t.modernWorks} · set_aside=${t.setAside} · tellings=${t.peerTeachings}`,
       `  Questions: opened=${t.questions.opened} · heldEnd=${t.questions.heldAtEnd} · meanHeld=${t.questions.meanHeld} · answered=${t.questions.answered} (worked=${t.questions.workedOut}/told=${t.questions.told}) · cold=${t.questions.cold} · hanging=${t.questions.hanging} · forgotten=${t.questions.forgotten}`,
       `  Their shoes: people=${t.storyPeople.total} (${t.storyPeople.perSitting}/sitting) · struck admire=${t.storyPeople.struck.admire} ordinary=${t.storyPeople.struck.ordinary} dislike=${t.storyPeople.struck.dislike}`,
     );
@@ -606,12 +652,12 @@ export function formatReadingClosureLines(reading, controlReading = null) {
     lines.push(`  Happened: ${topHappened.map(([k, v]) => `${k}=${v}`).join(" · ")}`);
   }
   if (reading.perThread.length > 0) {
-    lines.push("  Per Thread (sit / fin / reread / mod / aside | Q op/held/ans[w:t]/cold | people [adm:ord:dis] | tell):");
+    lines.push("  Per Thread (sit / fin / rer[b:n] / mod / aside | Q op/held/ans[w:t]/cold | people [adm:ord:dis] | tell):");
     for (const row of reading.perThread) {
       const q = row.questions;
       const p = row.storyPeople;
       lines.push(
-        `    ${String(row.name).padEnd(16)} ${String(row.sittings).padStart(3)} / ${String(row.finished).padStart(2)} / ${String(row.rereads).padStart(2)} / ${String(row.modernWorks).padStart(2)} / ${String(row.setAside).padStart(2)}`
+        `    ${String(row.name).padEnd(16)} ${String(row.sittings).padStart(3)} / ${String(row.finished).padStart(2)} / ${String(row.rereads).padStart(2)}[${row.bookRereads}:${row.newsRereads}] / ${String(row.modernWorks).padStart(2)} / ${String(row.setAside).padStart(2)}`
         + ` | Q ${q.opened}/${q.heldAtEnd}(avg ${q.meanHeld})/${q.answered}[${q.workedOut}:${q.told}]/${q.cold}`
         + ` | P ${p.total}[${p.struck.admire}:${p.struck.ordinary}:${p.struck.dislike}]`
         + ` | tell ${row.peerTeachings}`,

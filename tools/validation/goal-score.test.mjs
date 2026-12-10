@@ -138,15 +138,24 @@ test("goal:score reads Step 3 closure questions, rereads, set_aside, and their-s
       JSON.stringify({ source: "gutenberg", sourceId: "99", kind: "book", title: "Old Book" }),
       tBefore,
     );
+    db.prepare("INSERT INTO venue_holdings (holding_ref, venue_ref, section, position, work_json, recorded_at) VALUES (?, ?, ?, ?, ?, ?)").run(
+      "hold_news", "venue_abrehot", "table:week-1", 0,
+      JSON.stringify({ source: "global-voices", sourceId: "860541", kind: "news", title: "Daily Dispatch" }),
+      tBefore,
+    );
     db.prepare("INSERT INTO thread_readings (thread_id, work_ref, holding_ref, title, next_byte, status, last_read_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(
       "thr_kaleb", "gutenberg:2848", "hold_josephus", "Josephus", null, "finished", t2,
+    );
+    db.prepare("INSERT INTO thread_readings (thread_id, work_ref, holding_ref, title, next_byte, status, last_read_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(
+      "thr_kaleb", "global-voices:860541", "hold_news", "Daily Dispatch", null, "finished", t2,
     );
     // Letting go preserves last_read_at as the last real sitting (even before window `from`).
     db.prepare("INSERT INTO thread_readings (thread_id, work_ref, holding_ref, title, next_byte, status, last_read_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(
       "thr_kaleb", "gutenberg:99", "hold_old", "Old Book", 4000, "set_aside", tBefore,
     );
 
-    // Sitting 1 finishes Josephus (next_byte IS NULL); Sitting 2 rereads from start_byte = 0.
+    // Sitting 1 finishes Josephus (next_byte IS NULL); Sitting 2 rereads Josephus (book) from start_byte = 0.
+    // Sitting 3 finishes a news piece; Sitting 4 rereads that news piece from start_byte = 0.
     db.prepare(`INSERT INTO thread_reading_sittings (sitting_id, thread_id, work_ref, holding_ref, read_at, start_byte, next_byte, approx_pages, passages_json)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       "sit_r1", "thr_kaleb", "gutenberg:2848", "hold_josephus", t1, 50000, null, 20, "[]",
@@ -154,6 +163,14 @@ test("goal:score reads Step 3 closure questions, rereads, set_aside, and their-s
     db.prepare(`INSERT INTO thread_reading_sittings (sitting_id, thread_id, work_ref, holding_ref, read_at, start_byte, next_byte, approx_pages, passages_json)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       "sit_r2", "thr_kaleb", "gutenberg:2848", "hold_josephus", t2, 0, 30000, 15, "[]",
+    );
+    db.prepare(`INSERT INTO thread_reading_sittings (sitting_id, thread_id, work_ref, holding_ref, read_at, start_byte, next_byte, approx_pages, passages_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      "sit_n1", "thr_kaleb", "global-voices:860541", "hold_news", t1, 0, null, 3, "[]",
+    );
+    db.prepare(`INSERT INTO thread_reading_sittings (sitting_id, thread_id, work_ref, holding_ref, read_at, start_byte, next_byte, approx_pages, passages_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      "sit_n2", "thr_kaleb", "global-voices:860541", "hold_news", t2, 0, null, 3, "[]",
     );
 
     // Closure questions: q1 opened at t1, worked_out at t2; q2 opened at t1, cold at t2; q3 opened at t2, held at end.
@@ -181,9 +198,11 @@ test("goal:score reads Step 3 closure questions, rereads, set_aside, and their-s
     });
     db.close();
 
-    assert.equal(reading.totals.sittings, 2);
-    assert.equal(reading.totals.rereads, 1);
-    assert.equal(reading.totals.finished, 1);
+    assert.equal(reading.totals.sittings, 4);
+    assert.equal(reading.totals.rereads, 2);
+    assert.equal(reading.totals.bookRereads, 1);
+    assert.equal(reading.totals.newsRereads, 1);
+    assert.equal(reading.totals.finished, 2);
     assert.equal(reading.totals.setAside, 1);
     assert.equal(reading.totals.questions.opened, 3);
     assert.equal(reading.totals.questions.heldAtEnd, 1);
@@ -193,13 +212,13 @@ test("goal:score reads Step 3 closure questions, rereads, set_aside, and their-s
     assert.equal(reading.totals.questions.told, 0);
     assert.equal(reading.totals.questions.cold, 1);
     assert.equal(reading.totals.storyPeople.total, 2);
-    assert.equal(reading.totals.storyPeople.perSitting, 1);
+    assert.equal(reading.totals.storyPeople.perSitting, 0.5);
     assert.deepEqual(reading.totals.storyPeople.struck, { admire: 1, ordinary: 0, dislike: 1 });
     assert.deepEqual(reading.totals.storyPeople.happened, { in_danger: 1, achieved: 1 });
 
     const controlReading = {
       totals: {
-        sittings: 2, rereads: 4, finished: 1, setAside: 0, modernWorks: 0, peerTeachings: 0,
+        sittings: 2, rereads: 4, bookRereads: 3, newsRereads: 1, finished: 1, setAside: 0, modernWorks: 0, peerTeachings: 0,
         questions: { opened: 0, heldAtEnd: 0, meanHeld: 0, answered: 0, workedOut: 0, told: 0, cold: 0, hanging: 0, forgotten: 0 },
         storyPeople: { total: 0, perSitting: 0, struck: { admire: 0, ordinary: 0, dislike: 0 }, happened: {} },
       },
@@ -207,9 +226,9 @@ test("goal:score reads Step 3 closure questions, rereads, set_aside, and their-s
     };
     const lines = formatReadingClosureLines(reading, controlReading).join("\n");
     assert.match(lines, /Reading, Their-Shoes & Closure \(A\/B: control -> treatment\):/u);
-    assert.match(lines, /rereads 4 -> 1 \(-3\)/u);
+    assert.match(lines, /rereads 4 -> 2 \(-2\) \(books 3->1, news 1->1\)/u);
     assert.match(lines, /answered 0 -> 1 \(\+1\) \(worked 1 \/ told 0\)/u);
-    assert.match(lines, /Kaleb\s+2 \/  1 \/  1 \/  0 \/  1 \| Q 3\/1\(avg 1\.5\)\/1\[1:0\]\/1 \| P 2\[1:0:1\]/u);
+    assert.match(lines, /Kaleb\s+4 \/  2 \/  2\[1:1\] \/  1 \/  1 \| Q 3\/1\(avg 1\.5\)\/1\[1:0\]\/1 \| P 2\[1:0:1\]/u);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
