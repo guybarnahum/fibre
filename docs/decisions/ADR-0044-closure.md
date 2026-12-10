@@ -47,7 +47,7 @@ Once books can finish (`01bf671`, confirmed live Dec 9), warm up with sittings (
 
 ### 5. Letting go and the felt glance (kept as a safety valve)
 
-- **Felt glance:** a begun work appears in `encounter.glance` only while at least one Body pull toward it (`mastery_itch`, `attachment_proximity` missing, or `closure` question pull) is felt past its inherited threshold.
+- **Felt glance:** a begun work appears in `encounter.glance` only while at least one Body pull toward it (`mastery_itch`, `attachment_proximity` missing, or `closure` question pull) is felt past its inherited threshold; a finished non-modern book re-enters the glance naturally once `longing × (1 − contentment)` rises back past the Thread's attachment threshold (zero hard-coded reread timer).
 - **Letting go:** a begun work with zero felt pull and untouched for **14 days** (`droppedAfterDays = 14`) is quietly set aside (`status: "dropped"`).
 - **Honest dry-run status:** while the core's `mastery_itch` holds for weeks (`168h × 2^(2P)`), letting go and the felt glance rarely fire on their own (`0.0` drops in 60 days). They are kept explicitly as a **safety valve** against orphaned or unwanted works (verified active in the `no itch` ablation, where `dropped` rises to `5.3`), not claimed as the main driver of modern-work uptake.
 

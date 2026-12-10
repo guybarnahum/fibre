@@ -1,7 +1,7 @@
 ---
 id: adr-0043-their-shoes
 status: proposed
-last-reviewed: 2026-12-09
+last-reviewed: 2026-12-10
 canonical: true
 ---
 
@@ -95,7 +95,7 @@ Shared machinery is built **once**; each channel adds only how readings arrive o
 
 | Order | Slice | Scope | Readiness |
 |---|---|---|---|
-| 1 | Shared core + **Books** channel | Shared record of others (on people machinery, `conversation` door `0.2`), vicarious evaluation at **`½`** in `intrinsic-regulation.mjs`, `safety_threat` enabled for vicarious danger, B3 easing of open fates, and book-sitting extraction in `encounter.reading` | Dry-run verified (`3004c44`) |
+| 1 | Shared core + **Books** channel | Shared record of others (`regardOfOther` on people machinery, `conversation` door `0.2`, append-only `thread_story_people`), vicarious evaluation at **`½`** in `intrinsic-regulation.mjs` (`vicarious.mjs`), `safety_threat` enabled for vicarious danger (organism policy + `wrangler.jsonc`), B3 easing of open fates, and book-sitting extraction (`encounter.reading` v7). *(Mood spillover not yet included in row 1.)* | **Built on `main` (`8469aa4`, Dec 10; not yet deployed — ships in Dec 11 5 pm AZ bundled deploy).** Dry-run verified (`3004c44`) + `their-shoes-solo` fast-forward smoke pass (Kaleb alone, Dec 5 snapshot, 5 days, `$1.39`: 8 sittings, 23 people followed; Body felt `"afraid for Moses" ×9`, `"glad for Joseph / Rebeka"`, `"it galls you that Nimrod prospers"`; Kaleb's own words: `"I am also afraid for Moses"` and `"the people are trapped, and I feel the danger sharply"`; small overall magnitude fitting Kaleb's genes; `claude/their-shoes-row1-build.md`) |
 | 2 | **Conversation (incl. jokes)** channel | Third-party situations and jokes (punchline = closure coloured by attitude toward the butt) arriving from live talk and messages | Proposed |
 | 3 | **Hearsay** channel | Reports about real Threads moving the listener's unified record for that Thread, weighted by `trust` in the teller through `information_disclosure_records` ([ADR-0040](ADR-0040-disclosure.md)) | Proposed, dry run before build |
 | 4 | **"Close to home"** damping | Easing the `½` vicarious damping toward `1` when the Thread lately lived the same situation itself | Proposed, dry run before build |
@@ -104,8 +104,8 @@ Shared machinery is built **once**; each channel adds only how readings arrive o
 **Overall Track A reading & attachment build sequence (as of Dec 10, 2026):**
 1. `(a)` realistic sittings ([ADR-0042](ADR-0042-library-service.md)) — **confirmed live on staging Dec 9** (`01bf671`).
 2. `(b′)` books on the people machinery ([ADR-0041](ADR-0041-knowing.md)) — **confirmed live on staging Dec 10** (`0804d64` / `4d5fac1`: Kaleb `new` sitting `15` pages, `2,707` rows preserved).
-3. **Missing eases** ([ADR-0038](ADR-0038-body-levels.md) B3 Dec 8 amendment) — **built on `main` (`3f4065c`, Dec 10)**, deploys Dec 10 evening (zero schema change).
-4. **Their shoes** (this ADR — shared core + books channel first).
+3. **Missing eases** ([ADR-0038](ADR-0038-body-levels.md) B3 Dec 8 amendment) — **built on `main` (`3f4065c`, Dec 10)**, ships in Dec 11 bundled deploy.
+4. **Their shoes** (this ADR — row 1 shared core + books channel) — **built on `main` (`8469aa4`, Dec 10; smoke-tested in `their-shoes-solo`, `$1.39` / 5 days)**, ships in Dec 11 bundled deploy (includes schema `thread_story_people`).
 5. **`closure`** ([ADR-0044](ADR-0044-closure.md) — cognition's burning understanding questions, `closure` attained joy into `self:share`, 30-day post-finish contentment; proposed, dry-run verified in `13740075`).
 
 ## Vision and ambition guard

@@ -11,6 +11,7 @@ import { projectCurrentThreadLocation,projectOperatorCurrentPlace,genesisContext
 import { openLivedExperienceInspectionStore, openLivedExperienceStore } from "#services/world-kernel/src/lived-experience-store.mjs";
 import { keepLibraryBooks } from "#services/world-kernel/src/scene-glance.mjs";
 import { fetchGutenbergText } from "#integrations/books/gutenberg-text.mjs";
+import { composeWorldCatalogue, createRemoteLibraryCatalogue } from "#integrations/library/remote-library-client.mjs";
 import {readWorldEventOverview} from "#services/world-kernel/src/world-event-observatory.mjs";
 import {readWorldSnapshotPage} from "#services/world-kernel/src/world-snapshot.mjs";
 import {readPublicSociety} from "#services/world-kernel/src/public-society.mjs";
@@ -815,9 +816,16 @@ export class FibreWorldDurableObject extends DurableObject {
       const body=await request.json().catch(()=>({}));
       const limit=Number.isSafeInteger(body?.limit)&&body.limit>=1&&body.limit<=12?body.limit:6;
       const experience=openLivedExperienceStore(this.worldStorage);
+      const booksCatalogue={fetchText:(query)=>fetchGutenbergText(query)};
+      const catalogue=this.env?.LIBRARY
+        ?composeWorldCatalogue({
+          books:booksCatalogue,
+          library:createRemoteLibraryCatalogue({fetcher:this.env.LIBRARY}),
+        })
+        :booksCatalogue;
       try{
         return Response.json(await keepLibraryBooks({experienceStore:experience,limit,at:new Date().toISOString(),
-          catalogue:{fetchText:(query)=>fetchGutenbergText(query)}}));
+          catalogue}));
       }finally{experience.close?.();}
     }
     // For an operator rehearsing the World locally (world:fast-forward): the

@@ -184,6 +184,20 @@ export async function deployCloudflareService({
   if(serviceId==="world-kernel"&&process.env.GEONAMES_USERNAME?.trim()){
     deployConfig.vars.GEONAMES_USERNAME=process.env.GEONAMES_USERNAME.trim();
   }
+  // Attach the standalone Library Worker service binding (ADR-0042) to World
+  // automatically whenever the Library has been deployed to this environment.
+  if(serviceId==="world-kernel"){
+    try{
+      const libEvidence=JSON.parse(await readFileImpl(resolve(root,".fibre","cloudflare",env,"library-deployment.json"),"utf8"));
+      if(typeof libEvidence?.workerName==="string"&&libEvidence.workerName.trim()){
+        const services=Array.isArray(deployConfig.services)?[...deployConfig.services]:[];
+        if(!services.some(item=>item?.binding==="LIBRARY")){
+          services.push({binding:"LIBRARY",service:libEvidence.workerName.trim()});
+          deployConfig.services=services;
+        }
+      }
+    }catch{}
+  }
   relocateWranglerMain(deployConfig, {
     repoRoot:root,
     sourceConfigPath:current.sourceConfigPath,

@@ -18,6 +18,7 @@ import { worldAlarmNeedsRevival } from "#services/world-kernel/src/world-reconci
 import { resolveGeoNamesLocality } from "#integrations/geography/geonames.mjs";
 import { listPublicDomainWorks } from "#integrations/books/gutendex.mjs";
 import { fetchGutenbergText, readGutenbergPassage } from "#integrations/books/gutenberg-text.mjs";
+import { composeWorldCatalogue, createRemoteLibraryCatalogue } from "#integrations/library/remote-library-client.mjs";
 import { createLivedNowWriteApi } from "#services/world-kernel/src/lived-now-write-api.mjs";
 import { createInsideFibreAvailabilityService } from "#services/world-kernel/src/inside-fibre-availability.mjs";
 import { createInsideFibreWorkService } from "#services/world-kernel/src/inside-fibre-work.mjs";
@@ -133,6 +134,17 @@ export class FibreWorldDurableObject extends BaseWorldDurableObject {
   livedWorldForRequest() {
     if(this.livedWorld===null){
       const runtime=this.runtimeForRequest();
+      const booksCatalogue={
+        listWorks:(query)=>listPublicDomainWorks(query),
+        readPassage:(query)=>readGutenbergPassage(query),
+        fetchText:(query)=>fetchGutenbergText(query),
+      };
+      const catalogue=this.env?.LIBRARY
+        ?composeWorldCatalogue({
+          books:booksCatalogue,
+          library:createRemoteLibraryCatalogue({fetcher:this.env.LIBRARY}),
+        })
+        :booksCatalogue;
       this.livedWorld=createLivedWorldProcesses({
         worldStorage:runtime.worldStorage,worldStore:runtime.worldStore,
         reconciliationRuntime:runtime.reconciliationRuntime,
@@ -140,9 +152,7 @@ export class FibreWorldDurableObject extends BaseWorldDurableObject {
         reasoningFor:(port,options)=>this.reasoningFor(port,options),
         meaningEmbedder:()=>this.meaningEmbedder(),
         resolveDestinationGeography:this.destinationGeographyResolver(),
-        catalogue:{listWorks:(query)=>listPublicDomainWorks(query),
-          readPassage:(query)=>readGutenbergPassage(query),
-          fetchText:(query)=>fetchGutenbergText(query)},
+        catalogue,
         journalBook:()=>this.journalBookForRequest(),
         onAfterthoughts:(event)=>this.liveEncounterRegistry.publishAfterthoughts(event),
         onConversationEnded:logConversationEnded,

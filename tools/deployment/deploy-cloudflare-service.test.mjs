@@ -242,3 +242,47 @@ test("targeted World deploy shares bounded schema-install retry before health ac
     rmSync(repoRoot,{recursive:true,force:true});
   }
 });
+
+test("world-kernel deploy automatically binds LIBRARY when the standalone Library Worker is deployed for that environment", async () => {
+  const repoRoot = mkdtempSync(join(tmpdir(), "fibre-service-deploy-lib-"));
+  const writes = [];
+  try {
+    await deployCloudflareService({
+      repoRoot,
+      environment: "staging",
+      service: "world-kernel",
+      async getWorldSchemaDigest() { return "d".repeat(64); },
+      async checkDoHeadroom() {},
+      async resolveSource() { return SHA; },
+      async resolveConfig() {
+        return {
+          sourceConfigPath: "infra/deployments/world-kernel/cloudflare/wrangler.jsonc",
+          config: {
+            ...resolvedConfig(),
+            services: [{ binding: "THREAD_PRESENTATION", service: "fibre-thread-presentation-staging" }],
+          },
+        };
+      },
+      async readFileImpl(path) {
+        if (String(path).endsWith("library-deployment.json")) {
+          return JSON.stringify({ workerName: "fibre-library-staging" });
+        }
+        throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+      },
+      async writeFileImpl(path, content) { writes.push([path, JSON.parse(content)]); },
+      async ensureD1MigrationsImpl() {},
+      async acceptServiceRevisionImpl() { return { baseUrl: "https://world.example" }; },
+      async acceptSchemaImpl() { return { ok: true }; },
+      print: () => {},
+      async runner() { return { stdout: "deployed", stderr: "" }; },
+    });
+
+    assert.equal(writes.length, 1);
+    assert.deepEqual(writes[0][1].services, [
+      { binding: "THREAD_PRESENTATION", service: "fibre-thread-presentation-staging" },
+      { binding: "LIBRARY", service: "fibre-library-staging" },
+    ]);
+  } finally {
+    rmSync(repoRoot, { recursive: true, force: true });
+  }
+});
