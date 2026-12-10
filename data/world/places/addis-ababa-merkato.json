@@ -1,0 +1,18 @@
+{
+  "venueIdentity": "addis-merkato:addis-ababa",
+  "displayName": "Addis Merkato",
+  "streetAddress": "Addis Ketema, Addis Ababa, Ethiopia",
+  "locality": "Addis Ababa",
+  "country": "Ethiopia",
+  "countryCode": "ET",
+  "lat": 9.0319,
+  "long": 38.738,
+  "timeZone": "Africa/Addis_Ababa",
+  "evidenceRef": "https://en.wikipedia.org/wiki/Addis_Mercato",
+  "affordances": [
+    "Market stalls",
+    "Food shopping",
+    "Trade",
+    "Browsing"
+  ]
+}

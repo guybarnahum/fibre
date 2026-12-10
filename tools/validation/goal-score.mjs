@@ -32,7 +32,7 @@ const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const DEFAULT_OUT = join(ROOT, ".fibre", "cockpit-exports", "goal-score.json");
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
-const USAGE = "usage: goal:score -- [--run <dir> [--against <control-dir>] | --snapshot <file> | --latest-run | --latest-snapshot] [--hours 48] [--out <file>] [--json]";
+const USAGE = "usage: goal:score -- [--run <dir> [--against <control-dir>] [--ambience] | --snapshot <file> | --latest-run | --latest-snapshot] [--hours 48] [--out <file>] [--json]";
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const round2 = (v) => Math.round(v * 100) / 100;
@@ -312,6 +312,7 @@ export function scoreWorldRun({
   modelCalls = [],
   socialFriction = null,
   controlRun = null,
+  ambienceAb = false,
   meta = {},
 }) {
   const run = readWorldRun({ path: sqlitePath, from, to, captures, modelCalls });
@@ -447,10 +448,10 @@ export function scoreWorldRun({
     const teachPerThreadWeek = round2((peerTeachings / nLiving) * (7 / windowDays));
     const g42Score = peerTeachings === 0 ? -0.30 : round2(clamp((teachPerThreadWeek * 0.80) - 0.30, -0.30, 0.50));
 
-    // G5.1: ambience A/B if controlRun supplied
+    // G5.1: ambience A/B only when explicitly requested via --ambience
     let g51Leaf = null;
     let abSummary = null;
-    if (controlRun) {
+    if (controlRun && ambienceAb) {
       const ab = normalizeRehearsalReport(buildRehearsalAbReport({
         treatmentRun: run,
         controlRun,
@@ -690,13 +691,14 @@ async function latestEntry(dir, predicate) {
 }
 
 function parseArgs(argv) {
-  const opts = { run: null, against: null, snapshot: null, latestRun: false, latestSnapshot: false, hours: null, out: null, json: false };
+  const opts = { run: null, against: null, ambience: false, snapshot: null, latestRun: false, latestSnapshot: false, hours: null, out: null, json: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--run") opts.run = argv[++i];
     else if (arg.startsWith("--run=")) opts.run = arg.slice(6);
     else if (arg === "--against") opts.against = argv[++i];
     else if (arg.startsWith("--against=")) opts.against = arg.slice(10);
+    else if (arg === "--ambience") opts.ambience = true;
     else if (arg === "--snapshot") opts.snapshot = argv[++i];
     else if (arg.startsWith("--snapshot=")) opts.snapshot = arg.slice(11);
     else if (arg === "--latest-run") opts.latestRun = true;
@@ -764,6 +766,7 @@ async function main(argv) {
       modelCalls: treat.modelCalls,
       socialFriction: treat.socialFriction,
       controlRun,
+      ambienceAb: opts.ambience,
       meta: treat.report,
     });
   } else {

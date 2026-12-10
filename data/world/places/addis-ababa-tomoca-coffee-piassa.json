@@ -1,0 +1,18 @@
+{
+  "venueIdentity": "tomoca-coffee:wavel-street:addis-ababa",
+  "displayName": "Tomoca Coffee (Piassa)",
+  "streetAddress": "Wavel Street, Piassa, Addis Ababa, Ethiopia",
+  "locality": "Addis Ababa",
+  "country": "Ethiopia",
+  "countryCode": "ET",
+  "lat": 9.0332,
+  "long": 38.7515,
+  "timeZone": "Africa/Addis_Ababa",
+  "evidenceRef": "https://en.wikipedia.org/wiki/Tomoca_Coffee",
+  "affordances": [
+    "Coffee",
+    "Conversation",
+    "Reading",
+    "People-watching"
+  ]
+}

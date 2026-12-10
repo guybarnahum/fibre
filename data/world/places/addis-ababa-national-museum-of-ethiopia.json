@@ -1,0 +1,18 @@
+{
+  "venueIdentity": "national-museum-of-ethiopia:arat-kilo:addis-ababa",
+  "displayName": "National Museum of Ethiopia",
+  "streetAddress": "King George VI Street, Arat Kilo, Addis Ababa, Ethiopia",
+  "locality": "Addis Ababa",
+  "country": "Ethiopia",
+  "countryCode": "ET",
+  "lat": 9.0384,
+  "long": 38.7621,
+  "timeZone": "Africa/Addis_Ababa",
+  "evidenceRef": "https://en.wikipedia.org/wiki/National_Museum_of_Ethiopia",
+  "affordances": [
+    "Exhibitions",
+    "History",
+    "Art",
+    "Learning"
+  ]
+}

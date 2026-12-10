@@ -277,8 +277,18 @@ test("Global Voices adapter strips images/HTML and rejects partner posts lacking
       },
       _embedded: {
         author: [{ name: "Selamawit Bekele" }],
-        "wp:term": [[{ name: "Ethiopia" }, { name: "Media" }]],
+        "wp:term": [[{ name: "English" }, { name: "Feature" }, { name: "WORLD" }, { name: "Ethiopia" }, { name: "Media" }, { name: "Weblog" }]],
       },
+    },
+    {
+      id: 504,
+      link: "https://globalvoices.org/2026/12/04/support-gv/",
+      date_gmt: "2026-12-04T10:00:00",
+      title: { rendered: "Support Global Voices’ December Spotlight: Digital communities" },
+      content: {
+        rendered: "<p>Please consider supporting our December fundraising campaign so our global volunteer community can continue publishing stories from every region around the world.</p>",
+      },
+      _embedded: { author: [{ name: "Global Voices" }], "wp:term": [[{ name: "Announcements" }, { name: "Weblog" }]] },
     },
     {
       id: 502,
@@ -324,7 +334,7 @@ test("Global Voices adapter strips images/HTML and rejects partner posts lacking
       now: () => "2026-12-05T12:00:00Z",
     });
     assert.equal(res.admitted.length, 1, "only open CC BY 3.0 post may be admitted");
-    assert.equal(res.rejected.length, 2, "partner-restricted and CC BY-NC posts must be rejected fail-closed");
+    assert.equal(res.rejected.length, 3, "partner-restricted, CC BY-NC, and fundraising announcement posts must be rejected");
 
     const work = store.getWork("global-voices:501");
     assert.equal(work.kind, "news");
@@ -339,7 +349,7 @@ test("Global Voices adapter strips images/HTML and rejects partner posts lacking
     assert.match(passage.text, /Independent community radio producers.*posting photos on social media/);
 
     const rejectedLogs = store.db.prepare("SELECT note FROM fetch_log WHERE note LIKE 'rejected:%'").all();
-    assert.equal(rejectedLogs.length, 2, "every rejected post must be audited in fetch_log");
+    assert.equal(rejectedLogs.length, 3, "every rejected post must be audited in fetch_log");
   } finally {
     store.close();
   }

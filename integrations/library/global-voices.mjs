@@ -110,20 +110,38 @@ function extractInternalLeads(rawHtml, selfUrl) {
   return leads;
 }
 
-function extractTopics(post) {
+const EDITORIAL_META_TOPICS = new Set([
+  "announcements", "english", "feature", "featured", "global voices", "gv",
+  "news", "post", "special coverage", "uncategorized", "weblog", "world",
+]);
+const HOUSEKEEPING_TITLE_RX = /^(?:support|donate\s+to|join|subscribe\s+to)\s+global\s+voices\b/iu;
+
+function rawTermNames(post) {
   const out = [];
-  const seen = new Set();
   const termGroups = post?._embedded?.["wp:term"] ?? [];
   for (const group of termGroups) {
     if (!Array.isArray(group)) continue;
     for (const term of group) {
       const name = decodeHtmlEntities(term?.name ?? "").trim();
-      if (!name) continue;
-      const key = name.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push(name);
+      if (name) out.push(name);
     }
+  }
+  return out;
+}
+
+export function isHousekeepingPost({ title, rawTopics = [] }) {
+  if (HOUSEKEEPING_TITLE_RX.test(String(title ?? "").trim())) return true;
+  return rawTopics.some((t) => String(t ?? "").trim().toLowerCase() === "announcements");
+}
+
+function extractTopics(post) {
+  const out = [];
+  const seen = new Set();
+  for (const name of rawTermNames(post)) {
+    const key = name.toLowerCase();
+    if (EDITORIAL_META_TOPICS.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    out.push(name);
   }
   return out;
 }
@@ -151,6 +169,9 @@ export function normalizeGlobalVoicesPost(post, { language = "en", fetchedAt }) 
   const plainText = stripHtmlToPlainText(rawHtml);
   if (!id || !url || !title || plainText.length < 120) {
     return { admitted: false, reason: "incomplete or empty post", url: url || GLOBAL_VOICES_API };
+  }
+  if (isHousekeepingPost({ title, rawTopics: rawTermNames(post) })) {
+    return { admitted: false, reason: "editorial announcement or fundraising post", url };
   }
   const check = verifyGlobalVoicesPostLicense({
     url,
