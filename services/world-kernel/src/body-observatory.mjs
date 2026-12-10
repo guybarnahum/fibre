@@ -6,7 +6,7 @@ import { HOUR_MS, DAY_MS } from "#core/src/body-level.mjs";
 import { bondOf, longingOf, missingMoments, moodOf, regardOf, selfStanding, socialEnergyEvidence } from "./social-body.mjs";
 import { learningMoments } from "./knowledge.mjs";
 import { wearinessLevel } from "./engagement.mjs";
-import { learningBodyAt, socialBodyLoci } from "./lived-now-regulation.mjs";
+import { learningBodyAt, missingKeeps, socialBodyLoci } from "./lived-now-regulation.mjs";
 import { learningFelt } from "./interoceptive-cognition.mjs";
 
 const iso=(ms)=>new Date(ms).toISOString();
@@ -110,7 +110,7 @@ export function bodyObservatory({thread,experienceStore,memoryStore=null,at,name
           trustLocus:loci.trust,standingLocus:loci.standing,attachmentLocus:loci.attachment});
         const bond=bondOf({regard:seen,doors:records.listOpenDoors(threadId,person)});
         const longing=longingOf({bond,regard:seen,orientation:attachment?.orientation??null,
-          persistence:attachment?.persistence??0,at:instant,absorbed:moments.absorbed,
+          persistence:attachment?.persistence??0,keeps:missingKeeps(),at:instant,absorbed:moments.absorbed,
           reminders:bond>0?moments.remindersOf(person):[]});
         return [person,Object.freeze({knowing:round(seen.knowing),staleness:round(seen.staleness),
           trust:round(seen.trust),warmth:round(seen.warmth),promise:round(seen.promise??0),hurt:round(seen.hurt),held:round(seen.status),treated:round(seen.treated??0),

@@ -433,33 +433,48 @@ export function bondOf({regard,doors}){
 }
 
 // Missing a bonded person (body levels B3, Guy, November 13): a baseline
-// that rises over the first days apart and levels off at the bond, so a
-// light bond is missed faintly and a deep one aches for as long as they are
-// apart. Apart means not in each other's presence, except for a Body whose
+// that rises over the first days apart toward the bond, so a light bond is
+// missed faintly and a deep one aches. Then it eases (Guy, December 8:
+// "missing grows then eases; strong attachments don't go to zero"): it holds
+// a week, then halves every three weeks, more slowly the more persistent the
+// attachment, toward what the bond keeps of it, keeps × bond^(2−P): with an
+// ordinary persistence a deep bond keeps about half its ache and a light one
+// nothing; a persistent attachment holds on to more, one quick to move on to
+// less. `keeps` is the species' weight (organism policy; 0: every bond eases
+// to nothing). Dry run: npm run dry-run:missing. Apart means not in each other's presence, except for a Body whose
 // attachment is to the exchange itself, which a message answers.
 // On it, since they parted: a memory of time with them coming back to mind
-// brings them back; something new or absorbing elsewhere takes the mind off them;
-// for a Body that longs for their presence, a message relieves part of it.
-// Each fades back to the baseline, more slowly the more persistent this
-// Body's attachment locus (persistence already scaled by inherited spread).
+// brings them back, as much as is left of missing them; something new or
+// absorbing elsewhere takes the mind off them; for a Body that longs for
+// their presence, a message relieves part of it. Each fades back to the
+// baseline, more slowly the more persistent this Body's attachment locus
+// (persistence already scaled by inherited spread).
 const MISSING_HALF_LIFE_MS=6*HOUR_MS;
 const REMINDED=0.4,ABSORBED=-0.2,MESSAGED=-0.5;
+const MISSING_HOLDS_DAYS=7,MISSING_EASES_DAYS=21;
 const NO_LONGING=Object.freeze({level:0,baseline:0,reminded:false});
-export function longingOf({bond,regard,orientation=null,persistence=0,at=null,reminders=[],absorbed=[]}){
+// What is left of how much they are missed, `apart` days on: all of the
+// bond for the first week, then easing toward what the bond keeps.
+export function missingKept({bond,apart,persistence=0,keeps=1}){
+  const floor=Math.min(1,Math.max(0,keeps*bond**(2-persistence)));
+  return floor+(1-floor)*2**(-Math.max(0,apart-MISSING_HOLDS_DAYS)/(MISSING_EASES_DAYS*2**(2*persistence)));
+}
+export function longingOf({bond,regard,orientation=null,persistence=0,keeps=1,at=null,reminders=[],absorbed=[]}){
   const reciprocal=orientation==="reciprocal_contact";
   const apart=reciprocal?regard.apartDays:regard.apartInPersonDays;
   if(bond===0||apart===null)return NO_LONGING;
-  const baseline=bond*(1-2**(-apart/3))**2;
+  const held=bond*missingKept({bond,apart,persistence,keeps});
+  const baseline=held*(1-2**(-apart/3))**2;
   if(at===null)return Object.freeze({level:rounded(baseline),baseline:rounded(baseline),reminded:false});
   const parted=Date.parse(at)-apart*DAY_MS;
-  const since=(times,size)=>times.filter(when=>Date.parse(when)>parted).map(when=>({at:when,size:size*bond}));
+  const since=(times,size)=>times.filter(when=>Date.parse(when)>parted).map(when=>({at:when,size:size*held}));
   const reminded=since(reminders,REMINDED);
   const {level}=bodyLevel({at,baseline:{given:baseline},bound:{min:0,max:1},
     halfLife:inheritedHalfLife(MISSING_HALF_LIFE_MS,persistence),
     events:[...reminded,...since(absorbed,ABSORBED),...(reciprocal?[]:since(regard.messagedAt??[],MESSAGED))]});
   return Object.freeze({level:rounded(level),baseline:rounded(baseline),
     reminded:reminded.some(event=>fade(event.size,Date.parse(at)-Date.parse(event.at),
-      inheritedHalfLife(MISSING_HALF_LIFE_MS,persistence))>0.1*bond)});
+      inheritedHalfLife(MISSING_HALF_LIFE_MS,persistence))>0.1*held)});
 }
 
 // The joy of being with a bonded person again (B3): every bond brings it, in

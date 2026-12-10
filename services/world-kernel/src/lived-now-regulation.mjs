@@ -20,6 +20,9 @@ import { bondOf, conversationDepletion, expectedRegard, longingOf, missingMoment
   socialEnergyEvidence } from "./social-body.mjs";
 
 let organismPolicy=DEFAULT_ORGANISM_POLICY;
+// How much of missing someone a bond keeps after long apart: the species'
+// weight (1 unless the organism policy sets it).
+export const missingKeeps=()=>organismPolicy.missingKeeps??1;
 export function configureWorldOrganismPolicy(value){
   organismPolicy=normalizeOrganismPolicy(value);
 }
@@ -466,7 +469,7 @@ function peoplePercept({thread,people=[],experienceStore,memoryStore=null,at,kno
     if(bond===0)return null;
     apart??=experienceStore?missingMoments({experienceStore,memoryStore,threadId:thread.threadId,at}):null;
     const longing=longingOf({bond,regard,orientation:attachment?.orientation??null,
-      persistence:attachment?.persistence??0,at,absorbed:apart?.absorbed??[],
+      persistence:attachment?.persistence??0,keeps:missingKeeps(),at,absorbed:apart?.absorbed??[],
       reminders:apart?.remindersOf(person.threadId)??[]});
     const present=person.present!==false;
     return {personRef:person.threadId,bond,present,longing:longing.level,
@@ -520,7 +523,7 @@ function booksBonded({thread,experienceStore,at,unfinished}){
     const regard=regardOfWork({experienceStore,threadId:thread.threadId,workRef:book.workRef,at,attachmentLocus:attachment});
     const bond=bondOf({regard,doors:READING_DOORS});
     if(bond===0)return [];
-    const longing=longingOf({bond,regard,orientation:attachment?.orientation??null,persistence:attachment?.persistence??0,at});
+    const longing=longingOf({bond,regard,orientation:attachment?.orientation??null,persistence:attachment?.persistence??0,keeps:missingKeeps(),at});
     return [{workRef:book.workRef,bond,present:false,longing:longing.level,evidenceRefs:[...book.evidenceRefs]}];
   });
 }

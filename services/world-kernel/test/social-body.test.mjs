@@ -327,15 +327,27 @@ test("a friend who wronged one is missed and guarded at once", async () => {
   assert.ok(feltTowardPeople(wronged).get("thr_other").length >= 3, "the mixed feeling did not reach words");
 });
 
-test("missing someone rises over the days apart and levels off at the bond: faint for a light bond, an ache for a deep one", async () => {
+test("missing someone rises over the days apart, then eases: a light bond is let go, a deep one keeps an ache, and how much is its attachment's", async () => {
   const { longingOf } = await import("../src/social-body.mjs");
   const { feltTowardPeople } = await import("../src/interoceptive-cognition.mjs");
-  const after = (bond, days) => longingOf({ bond, regard:{ apartDays:days, apartInPersonDays:days } }).level;
-  assert.ok(after(0.3, 1) < after(0.3, 7) && Math.abs(after(0.3, 90) - 0.3) < 0.01, "missing did not rise to the bond and stay");
-  assert.ok(Math.abs(after(0.95, 365) - 0.95) < 0.01, "a deep bond was missed less after a year apart");
+  const after = (bond, days, persistence = 0, keeps = 1) => longingOf({ bond, persistence, keeps, regard:{ apartDays:days, apartInPersonDays:days } }).level;
+  assert.ok(after(0.3, 1) < after(0.3, 7) && after(0.3, 10) > 0.5 * 0.3, "missing did not rise toward the bond over the first days");
+  assert.ok(after(0.1, 120) < 0.01 && after(0.3, 120) < 0.05, "a light or middling bond was still missed months apart");
+  assert.ok(after(0.8, 365) > 0.4, "a deep bond stopped aching");
+  assert.ok(after(0.3, 120, 0.9) > 2 * after(0.3, 120, -0.9), "a persistent attachment let go as soon as one quick to move on");
+  assert.ok(after(0.8, 365, 0, 0) < 0.01, "with the species weight at nothing, a deep bond still ached a year on");
   const thread = { ...bodyOf("attachment_proximity_04"), threadId:"thr_self" };
   const felt = async (contacts) => feltTowardPeople(await missing(thread, bondedStore({ contacts }), false)).get("thr_other") ?? [];
-  assert.notDeepEqual(await felt(friendship(60)), await felt(friendship(5)), "months apart from a close friend felt like days");
+  assert.notDeepEqual(await felt(friendship(12)), await felt(friendship(1)), "two weeks apart from a close friend felt like a day");
+  const pull = async (contacts) => attachment(await missing(thread, bondedStore({ contacts }), false))?.pressure ?? 0;
+  assert.ok(await pull(friendship(180)) < await pull(friendship(12)), "half a year apart was missed as much as two weeks");
+  const { configureWorldOrganismPolicy } = await import("../src/lived-now-regulation.mjs");
+  const { DEFAULT_ORGANISM_POLICY } = await import("#core/src/organism-policy.mjs");
+  const kept = await pull(friendship(365));
+  try {
+    configureWorldOrganismPolicy({ ...DEFAULT_ORGANISM_POLICY, missingKeeps:0 });
+    assert.ok(kept > 0 && await pull(friendship(365)) < kept / 4, "the species weight did not decide what a year apart keeps of missing a friend");
+  } finally { configureWorldOrganismPolicy(DEFAULT_ORGANISM_POLICY); }
 });
 
 test("a memory of time with them brings someone back to mind, something absorbing eases it, and each fades back", async () => {
@@ -350,6 +362,9 @@ test("a memory of time with them brings someone back to mind, something absorbin
   assert.ok(level({ reminders:[hoursAgo(12)] }, 0.8) > level({ reminders:[hoursAgo(12)] }, -0.8) + 0.05,
     "a persistent attachment let go of a reminder as fast as a fleeting one");
   assert.equal(level({ reminders:[minutesBefore(60 * 24 * 21)] }), quiet, "a memory from before they parted counted as missing them");
+  const stirred = (days) => { const apart = { apartDays:days, apartInPersonDays:days };
+    return longingOf({ bond:0.3, regard:apart, at:AT, reminders:[hoursAgo(1)] }).level - longingOf({ bond:0.3, regard:apart, at:AT }).level; };
+  assert.ok(stirred(120) < stirred(10) / 3, "a memory months on brought back missing them as it was, not as it now is");
 });
 
 test("something new takes the mind off missing someone; going over the same ground does not", async () => {

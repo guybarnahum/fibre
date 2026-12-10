@@ -10,13 +10,17 @@ export const DEFAULT_ORGANISM_POLICY=Object.freeze({
 export function normalizeOrganismPolicy(value){
   const raw=typeof value==="string"?JSON.parse(value):value;
   if(!raw||typeof raw!=="object"||Array.isArray(raw))throw new TypeError("organism policy must be an object");
-  const expected=["version","inheritedSpread","plasticity","plasticityHalfLifeDays","enabledFamilies","characterFormation"];
+  // How much of missing someone a bond keeps after long apart (Dec 8): an
+  // optional species weight, 1 when absent; 0 lets every bond ease to nothing.
+  const expected=["version","inheritedSpread","plasticity","plasticityHalfLifeDays","enabledFamilies","characterFormation",
+    ...(raw.missingKeeps===undefined?[]:["missingKeeps"])];
   if(Object.keys(raw).sort().join("|")!==expected.sort().join("|"))throw new TypeError("organism policy fields invalid");
   if(raw.version!=="1")throw new TypeError("organism policy version unsupported");
   const bounded=(name,n,min,max)=>{if(typeof n!=="number"||!Number.isFinite(n)||n<min||n>max)throw new TypeError(name+" out of bounds");return n};
   bounded("inheritedSpread",raw.inheritedSpread,0,1);
   bounded("plasticity",raw.plasticity,0,1);
   bounded("plasticityHalfLifeDays",raw.plasticityHalfLifeDays,1,365);
+  if(raw.missingKeeps!==undefined)bounded("missingKeeps",raw.missingKeeps,0,1);
   if(!Array.isArray(raw.enabledFamilies)||new Set(raw.enabledFamilies).size!==raw.enabledFamilies.length
     ||raw.enabledFamilies.some(family=>!URGE_FAMILY_BY_NAME.has(family)))
     throw new TypeError("organism policy enabledFamilies invalid");
@@ -32,6 +36,7 @@ export function normalizeOrganismPolicy(value){
     plasticityHalfLifeDays:raw.plasticityHalfLifeDays,
     enabledFamilies:Object.freeze([...raw.enabledFamilies]),
     characterFormation:Object.freeze({...character}),
+    ...(raw.missingKeeps===undefined?{}:{missingKeeps:raw.missingKeeps}),
   });
 }
 
