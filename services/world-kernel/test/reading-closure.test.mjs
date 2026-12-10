@@ -5,7 +5,7 @@ import { evaluateIntrinsicRegulation } from "#core/src/intrinsic-regulation.mjs"
 import { feltSocialBody } from "../src/interoceptive-cognition.mjs";
 import { livedRegulationForLivedHistory } from "../src/lived-now-regulation.mjs";
 import { closureOf, contentmentOf } from "../src/reading-closure.mjs";
-import { ownBooksFelt, questionsAfter } from "../src/scene-glance.mjs";
+import { knownBooks, ownBooksFelt, questionsAfter } from "../src/scene-glance.mjs";
 
 // Closure (ADR-0044): burning questions about a work pull toward it and ease
 // while it is set down; an answer is the closure urge attained, and good news
@@ -113,4 +113,13 @@ test("its own books come to its eye only while a pull toward them is felt; one n
   assert.deepEqual(recorded.map((item) => [item.status, item.at]), [["set_aside", daysAgo(15)]], "a book neither felt nor opened for two weeks was not let go");
   own("reading", "mastery_itch", daysAgo(15));
   assert.equal(recorded.length, 1, "a book still felt was let go");
+});
+
+test("a work it comes upon by chance that it has read through, or begun and put aside, it recognizes in the glance; its own books and new ones are as they were", () => {
+  const status = { w1:"finished", w2:"set_aside", w3:"reading" };
+  const experienceStore = { getVenueHolding:(ref) => ({ holdingRef:ref, work:{ source:"gutenberg", sourceId:ref } }),
+    getThreadReading:(threadId, workRef) => status[workRef.split(":")[1]] ? { status:status[workRef.split(":")[1]] } : null };
+  const items = [{ kind:"book", ref:"w1" }, { kind:"book", ref:"w2" }, { kind:"book", ref:"w3", yours:"Yours." }, { kind:"book", ref:"w4" }, { kind:"person", ref:"thr_b" }];
+  assert.deepEqual(knownBooks({ items, experienceStore, threadId:"thr_a" }).map((item) => item.readBefore ?? null),
+    ["You have read this through already.", "You began this once and put it aside.", null, null, null]);
 });

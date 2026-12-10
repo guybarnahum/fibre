@@ -110,6 +110,20 @@ function bookItem(holding,where="on the display table"){
     ...(what?{what}:{}),...(what&&holding.work.publishedAt?{published:String(holding.work.publishedAt).slice(0,10)}:{})};
 }
 
+// What it already knows of a book it comes upon by chance (Gemini, Dec 10:
+// a news piece read through yesterday was taken up again today as if new):
+// one read through, or begun and put aside, it recognizes. A World fact;
+// whether it takes it up again is its own.
+const READ_BEFORE=Object.freeze({finished:"You have read this through already.",set_aside:"You began this once and put it aside."});
+export function knownBooks({items,experienceStore,threadId}){
+  return items.map(item=>{
+    if(item.kind!=="book"||item.yours)return item;
+    const holding=experienceStore.getVenueHolding?.(item.ref)??null;
+    const status=holding===null?null:experienceStore.getThreadReading?.(threadId,workRefOf(holding.work))?.status??null;
+    return READ_BEFORE[status]?{...item,readBefore:READ_BEFORE[status]}:item;
+  });
+}
+
 // Books this Thread has been reading and means to go on with, newest first,
 // each with the holding where it is kept: its own history, so it can come
 // back to one.

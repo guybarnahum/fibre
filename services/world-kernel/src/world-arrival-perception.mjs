@@ -1,5 +1,5 @@
 import {admitEncounterAttention,recognitionFor} from "./lived-encounter-attention.mjs";
-import {admitGlance,appraiseGlance,bookInHand,ownBooksFelt,booksWithinReach,glanceItems,holdsBooks,keepBookText,
+import {admitGlance,appraiseGlance,bookInHand,knownBooks,ownBooksFelt,booksWithinReach,glanceItems,holdsBooks,keepBookText,
   keepOneMoreBook,readHolding}
   from "./scene-glance.mjs";
 import {createEncounterVisualization} from "./lived-encounter-visualization.mjs";
@@ -206,7 +206,7 @@ export function createWorldArrivalPerception({
             // books it feels drawn back to (ADR-0044). Felt, not an order.
             const frame=livedRegulationForLivedHistory({thread:arrivingThread,livedNowStore,
               currentSituation:arrival,experienceStore,asOf:obligation.dueAt});
-            const items=glanceItems({venueRef:obligation.venueRef,at:obligation.dueAt,
+            const items=knownBooks({experienceStore,threadId:arrival.threadId,items:glanceItems({venueRef:obligation.venueRef,at:obligation.dueAt,
               holdings:reach?.display??[],shelf:reach?.shelf??null,returns:reach?.returns??[],modern:reach?.modern??[],
               ownBooks:ownBooksFelt({experienceStore,threadId:arrival.threadId,frame,at:obligation.dueAt}),
               people:witnesses.map(situation=>{
@@ -214,7 +214,7 @@ export function createWorldArrivalPerception({
                 const felt=curious.get(situation.threadId)?.join(" ");
                 return {kind:"person",ref:situation.threadId,text:presence(situation),
                   ...(known?{knownAs:known}:{}),...(felt?{felt}:{})};
-              })});
+              })})});
             const semanticStates=semanticStateStore.listCurrentState(arrival.threadId);
             const memories=memoryStore.listCurrentMemories(arrival.threadId,{inMind:"background",
               limit:6,newestFirst:true,
