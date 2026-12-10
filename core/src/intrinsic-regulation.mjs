@@ -270,7 +270,7 @@ function feltUrges({drives,policy,urgeProjection,previousUrges=[],asOf,percept=n
     const gene=projection.get(item.family)??null;
     const inherited=gene!==null&&policy.inheritedSpread!==0;
     const triggerKind=item.triggerKind??null;
-    const matched=inherited&&(family.kind==="directional"||gene.orientation===triggerKind);
+    const matched=inherited&&(family.kind==="directional"||gene.orientation===triggerKind||item.anyOrientation===true);
     const position=matched?gene.positions:null;
     const gain=position===null?1:2**(position.gain*policy.inheritedSpread);
     const species=THREAD_SPECIES_PROFILE;
@@ -305,6 +305,26 @@ function feltUrges({drives,policy,urgeProjection,previousUrges=[],asOf,percept=n
       felt,
     };
   });
+}
+
+// What this Thread is waiting to understand (closure, ADR-0044), as World
+// measured it: the pull of each work's open questions, eased while it is set
+// down, and the joy of a question lately answered (from 0 to 1).
+function normalizeClosure(value) {
+  if (value === undefined) return { works: [], understood: 0, evidenceRefs: [] };
+  plainObject("perceptFrame.closure", value);
+  const works = value.works ?? [];
+  if (!Array.isArray(works) || works.length > 3) throw new TypeError("perceptFrame.closure.works must list at most three");
+  return {
+    works: works.map((item, index) => {
+      const name = `perceptFrame.closure.works[${index}]`;
+      plainObject(name, item);
+      return { workRef: nonEmpty(`${name}.workRef`, item.workRef), pull: unit(`${name}.pull`, item.pull),
+        evidenceRefs: normalizeRefs(`${name}.evidenceRefs`, item.evidenceRefs) };
+    }),
+    understood: optionalUnit("perceptFrame.closure.understood", value.understood) ?? 0,
+    evidenceRefs: normalizeRefs("perceptFrame.closure.evidenceRefs", value.evidenceRefs ?? []),
+  };
 }
 
 // Learning this Thread began and has not gone back to (ADR-0041): each a
@@ -507,6 +527,7 @@ export function normalizePerceptFrame(value) {
     environment: normalizeEnvironment(value.environment ?? {}),
     exploration: normalizeExploration(value.exploration ?? {}),
     mastery: normalizeMastery(value.mastery),
+    closure: normalizeClosure(value.closure),
     contact: normalizeContact(value.contact),
     socialEnergy: normalizeSocialEnergy(value.socialEnergy),
     trust: normalizeTrust(value.trust),
@@ -708,9 +729,10 @@ function basalDrives(percept, profile) {
   // height as the hunger for company. Whom is the bond's and warmth's to
   // decide; whether to tell, and how much, what foresight imagines.
   const noveltyFloor = species.explorationNoveltyFloor;
+  // So is something it has been wondering about coming clear (ADR-0044).
   const lifted = Math.max(
     exploration.novelty !== undefined && exploration.novelty > noveltyFloor ? (exploration.novelty - noveltyFloor) / (1 - noveltyFloor) : 0,
-    percept.mastery.competence);
+    percept.mastery.competence, percept.closure.understood);
   if (lifted > 0) {
     const share = 0.8 * lifted * profile.sensitivity.social;
     drives.push(drive({
@@ -721,6 +743,32 @@ function basalDrives(percept, profile) {
       urgency:share,
       evidenceRefs,
     }));
+  }
+
+  // Closure (ADR-0044): a question a work has left it holding pulls toward
+  // the work, felt by this Body's own closure locus whatever it is most
+  // inclined to close; an answer come lately is that urge attained.
+  for (const work of percept.closure.works) {
+    drives.push({...drive({
+      family:"closure",
+      targetRef:`work:${work.workRef}`,
+      orientation:"approach",
+      pressure:work.pull,
+      urgency:work.pull,
+      evidenceRefs:[...new Set([...evidenceRefs, ...work.evidenceRefs])],
+    }), anyOrientation:true});
+  }
+  if (percept.closure.understood > 0) {
+    drives.push({...drive({
+      family:"closure",
+      targetRef:"self:understanding",
+      orientation:"approach",
+      pressure:0,
+      urgency:0,
+      progressError:percept.closure.understood,
+      attained:true,
+      evidenceRefs:[...new Set([...evidenceRefs, ...percept.closure.evidenceRefs])],
+    }), anyOrientation:true});
   }
 
   // Going deeper in what it knows has just satisfied it (ADR-0041): the

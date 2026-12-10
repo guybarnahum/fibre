@@ -610,6 +610,29 @@ export function createLivedExperienceTables(database) {
     CREATE TRIGGER IF NOT EXISTS thread_story_people_no_update
       BEFORE UPDATE ON thread_story_people
       BEGIN SELECT RAISE(ABORT,'thread_story_people is append-only'); END;
+    -- What a reader is waiting to understand about a work (closure, ADR-0044):
+    -- each question as it was opened, and what became of it: answered (worked
+    -- out or told), gone cold, left hanging at the ending, or forgotten for a
+    -- newer one. Held while opened and nothing else.
+    CREATE TABLE IF NOT EXISTS thread_reading_questions (
+      question_id TEXT NOT NULL,
+      event TEXT NOT NULL CHECK (event IN ('opened','answered','cold','hanging','forgotten')),
+      thread_id TEXT NOT NULL,
+      work_ref TEXT NOT NULL,
+      sitting_id TEXT NOT NULL,
+      at TEXT NOT NULL,
+      question TEXT NOT NULL CHECK (length(question)<=160),
+      about_json TEXT NOT NULL CHECK (json_valid(about_json)),
+      answer TEXT NOT NULL CHECK (length(answer)<=160),
+      how TEXT CHECK (how IS NULL OR how IN ('worked_out','told')),
+      PRIMARY KEY (question_id,event),
+      FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS idx_thread_reading_questions_work ON thread_reading_questions(thread_id,work_ref,at);
+    CREATE INDEX IF NOT EXISTS idx_thread_reading_questions_at ON thread_reading_questions(thread_id,event,at);
+    CREATE TRIGGER IF NOT EXISTS thread_reading_questions_no_update
+      BEFORE UPDATE ON thread_reading_questions
+      BEGIN SELECT RAISE(ABORT,'thread_reading_questions is append-only'); END;
     CREATE TABLE IF NOT EXISTS thread_appointment_outcomes (
       appointment_id TEXT PRIMARY KEY,
       outcome TEXT NOT NULL CHECK (outcome IN ('kept','broken')),

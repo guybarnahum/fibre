@@ -594,6 +594,29 @@ test("a reader keeps who it followed in the pages, what happened to them and how
   }finally{ctx.close();}
 });
 
+test("a reader carries the questions a work leaves it burning to understand from sitting to sitting, until the pages answer them",async()=>{
+  const ctx=setup();
+  try{
+    const [holding]=await displayHoldings({venueRef:"venue_verified_cafe",
+      catalogue:{async listWorks(){return WORKS;}},experienceStore:ctx.store,at:AT});
+    const bytes=new TextEncoder().encode(`*** START OF THE PROJECT GUTENBERG EBOOK TIDES ***\n\n${"The tide came in. ".repeat(40000)}\n`);
+    const catalogue={readPassage:(args)=>readGutenbergPassage({...args,fetchImpl:null,kept:{read:(from,length)=>bytes.slice(from,from+length)}})};
+    const seen=[];
+    const read=(day,questions)=>readHolding({thread:ctx.threads.get(ctx.ids[0]),situation:{...ctx.situations[0],establishedAt:`2026-10-${day}T14:00:00.000Z`},
+      holdingRef:holding.holdingRef,describeSelf:"A person",catalogue,experienceStore:ctx.store,
+      modelAdapter:{async invoke({input}){seen.push(input.story?.openQuestions??[]);
+        return {output:{experienceText:"Why the tide?",engagement:"new",people:[],questions,keepReading:true}};}}});
+    await read(18,{answered:[],goneCold:[],opened:[{question:"Why does the tide keep coming?",about:["the tide"]}]});
+    await read(19,{answered:[],goneCold:[],opened:[]});
+    await read(20,{answered:[{index:0,answer:"The moon.",how:"worked_out"}],goneCold:[],opened:[]});
+    assert.deepEqual(seen.map(list=>list.map(item=>item.question)),[[],["Why does the tide keep coming?"],["Why does the tide keep coming?"]],
+      "the question it opened was not carried to the next sittings");
+    assert.equal(ctx.store.heldQuestions(ctx.ids[0],{before:"2026-10-21T00:00:00.000Z"}).length,0,"an answered question was still held");
+    assert.deepEqual(ctx.store.questionsAnswered(ctx.ids[0],{since:AT,until:"2026-10-21T00:00:00.000Z"}).map(item=>item.how),["worked_out"],
+      "how it came to the answer was not kept");
+  }finally{ctx.close();}
+});
+
 test("the library keeps its own copy of a book, and its pages are read from it when the catalogue is down",async()=>quietly(async()=>{
   const ctx=setup();
   try{

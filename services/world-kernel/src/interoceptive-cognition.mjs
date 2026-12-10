@@ -347,6 +347,11 @@ const UNFINISHED=Object.freeze({
   repeated_practice:(title)=>`You want to keep at what you began in "${title}".`,
 });
 const UNFINISHED_ANY=(title)=>`You keep coming back in your mind to "${title}"; you want to get back to it.`;
+// Closure (ADR-0044): a question a work left it holding, named in its own
+// words; and the joy of something it was waiting to understand coming clear.
+const WONDERING=(title,question)=>`Something in "${title}" still puzzles you; you want to understand it: ${question}`;
+const UNDERSTOOD=Object.freeze([[0.15,null],[0.4,"Something you had been wondering about has come clear, and it pleases you."],
+  [1.01,"Working something out has given you real joy."]]);
 // Missing a book it has come to know and warm to, as it misses a person.
 const MISSING_BOOK=Object.freeze([
   [0.15,(title)=>`"${title}" comes back to you now and then.`],
@@ -583,15 +588,23 @@ export function feltSocialBody(regulationFrame){
     const glow=band(GLOW,competence.progressError);
     if(glow)lines.push(glow);
   }
-  // The two books most on its mind: the pull of one left unfinished, and
-  // missing one it has come to know and warm to (book life, Dec 8).
-  const onMind=regulationFrame.drives.filter(item=>["mastery_itch","attachment_proximity"].includes(item.family)
-    &&item.targetRef?.startsWith("work:")&&item.felt!==false&&item.pressure>0&&!item.attained&&regulationFrame.unfinishedTitles?.[item.targetRef]);
+  const understood=regulationFrame.drives.find(item=>item.family==="closure"&&item.targetRef==="self:understanding"&&item.attained)??null;
+  if(understood!==null){
+    const joy=band(UNDERSTOOD,understood.progressError);
+    if(joy)lines.push(joy);
+  }
+  // The two books most on its mind: the pull of one left unfinished, missing
+  // one it has come to know and warm to (book life, Dec 8), and what one
+  // left it wanting to understand (ADR-0044).
+  const onMind=regulationFrame.drives.filter(item=>["mastery_itch","attachment_proximity","closure"].includes(item.family)
+    &&item.targetRef?.startsWith("work:")&&item.felt!==false&&item.pressure>0&&!item.attained&&regulationFrame.bookTitles?.[item.targetRef]);
   for(const ref of [...new Set(onMind.sort((a,b)=>b.pressure-a.pressure).map(item=>item.targetRef))].slice(0,2)){
-    const title=regulationFrame.unfinishedTitles[ref];
+    const title=regulationFrame.bookTitles[ref];
     const itch=onMind.find(item=>item.targetRef===ref&&item.family==="mastery_itch");
     const missed=onMind.find(item=>item.targetRef===ref&&item.family==="attachment_proximity");
+    const wondering=onMind.find(item=>item.targetRef===ref&&item.family==="closure");
     if(itch)lines.push((UNFINISHED[itch.inheritedDirection]??UNFINISHED_ANY)(title));
+    if(wondering&&regulationFrame.openQuestions?.[ref])lines.push(WONDERING(title,regulationFrame.openQuestions[ref]));
     const miss=missed?band(MISSING_BOOK,missed.pressure):null;
     if(miss)lines.push(miss(title));
   }

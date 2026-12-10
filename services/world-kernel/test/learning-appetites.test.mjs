@@ -55,7 +55,7 @@ test("mastery: a book begun and not gone back to itches as the genome makes it; 
     { workRef:"gutenberg:1", title:"Set aside", holdingRef:"hld_set", status:"set_aside", lastReadAt:hoursAgo(30) }];
   assert.deepEqual(unfinishedLearning({ readings, at:AT }).map((item) => item.title), ["Tarzan of the Apes"],
     "a book it chose to set aside still itched");
-  const itching = { ...body({ novelty:0.5, unfinished:[book(30)], genes }), unfinishedTitles:{ "work:gutenberg:78":"Tarzan of the Apes" } };
+  const itching = { ...body({ novelty:0.5, unfinished:[book(30)], genes }), bookTitles:{ "work:gutenberg:78":"Tarzan of the Apes" } };
   assert.match(feltSocialBody(itching).join(" "), /Tarzan of the Apes/u, "the itch did not name the book on its mind");
   const competence = competenceLevel({ experienceStore:store([{ learning:"depth", at:hoursAgo(1) }]), threadId:"thr_kadir", at:AT });
   const satisfied = body({ novelty:0.5, competence, genes });

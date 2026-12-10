@@ -1,5 +1,5 @@
 import {admitEncounterAttention,recognitionFor} from "./lived-encounter-attention.mjs";
-import {admitGlance,appraiseGlance,bookInHand,booksInProgress,booksWithinReach,glanceItems,holdsBooks,keepBookText,
+import {admitGlance,appraiseGlance,bookInHand,ownBooksFelt,booksWithinReach,glanceItems,holdsBooks,keepBookText,
   keepOneMoreBook,readHolding}
   from "./scene-glance.mjs";
 import {createEncounterVisualization} from "./lived-encounter-visualization.mjs";
@@ -201,9 +201,14 @@ export function createWorldArrivalPerception({
             const curious=feltTowardPeople(bodyTowardPeople({thread:arrivingThread,experienceStore,
               asOf:obligation.dueAt,people:witnesses.map(situation=>({threadId:situation.threadId,
                 evidenceRef:situation.situationId}))}));
+            // The Body at the moment of choosing: weariness of the same and
+            // what it would welcome instead, company wanted (W1), and the
+            // books it feels drawn back to (ADR-0044). Felt, not an order.
+            const frame=livedRegulationForLivedHistory({thread:arrivingThread,livedNowStore,
+              currentSituation:arrival,experienceStore,asOf:obligation.dueAt});
             const items=glanceItems({venueRef:obligation.venueRef,at:obligation.dueAt,
               holdings:reach?.display??[],shelf:reach?.shelf??null,returns:reach?.returns??[],modern:reach?.modern??[],
-              ownBooks:booksInProgress({experienceStore,threadId:arrival.threadId}).map(item=>item.holding),
+              ownBooks:ownBooksFelt({experienceStore,threadId:arrival.threadId,frame,at:obligation.dueAt}),
               people:witnesses.map(situation=>{
                 const known=knownAs(situation.threadId);
                 const felt=curious.get(situation.threadId)?.join(" ");
@@ -214,10 +219,6 @@ export function createWorldArrivalPerception({
             const memories=memoryStore.listCurrentMemories(arrival.threadId,{inMind:"background",
               limit:6,newestFirst:true,
             }).filter(m=>Date.parse(m.asOf)<=Date.parse(obligation.dueAt));
-            // The Body at the moment of choosing: weariness of the same and
-            // what it would welcome instead, company wanted (W1). Felt, not an order.
-            const frame=livedRegulationForLivedHistory({thread:arrivingThread,livedNowStore,
-              currentSituation:arrival,experienceStore,asOf:obligation.dueAt});
             const body=feltSocialBody(frame);
             const onBooks=await booksFelt({frame,items,threadId:arrival.threadId,at:obligation.dueAt,
               experienceStore,meaning,log});

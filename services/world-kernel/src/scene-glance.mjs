@@ -16,6 +16,7 @@ import { regardOfOther } from "./social-body.mjs";
 import { socialBodyLoci } from "./lived-now-regulation.mjs";
 import { ENGAGEMENT_READINGS } from "./engagement.mjs";
 import { HAPPENED_WORDS, STRUCK_WORDS } from "./vicarious.mjs";
+import { HELD_QUESTIONS } from "./reading-closure.mjs";
 
 const DAY_MS=86_400_000;
 // A library's shelves by subject (W1): each filled once from the public-domain
@@ -119,6 +120,33 @@ export function booksInProgress({experienceStore,threadId,limit=3}){
     .filter(item=>item.holding!==null).slice(0,limit);
 }
 
+// Its own books as its Body holds them on arriving (ADR-0044): one it is
+// reading comes to its eye only while some pull toward it is felt (the itch
+// to go on, missing it, a question it left open); one it finished, only while
+// it is missed. A book it is reading that it no longer feels anything for,
+// and has not opened for two weeks, it lets go: set aside, as it would have.
+// Without a Body frame nothing is let go.
+export const LET_GO_AFTER_DAYS=14;
+const PULLS=Object.freeze(["mastery_itch","attachment_proximity","closure"]);
+export function ownBooksFelt({experienceStore,threadId,frame,at}){
+  const felt=(workRef,families=PULLS)=>(frame?.drives??[]).some(item=>item.targetRef===`work:${workRef}`
+    &&families.includes(item.family)&&item.felt!==false&&item.pressure>0&&!item.attained);
+  const readings=experienceStore.listThreadReadings?.(threadId,{limit:8})??[];
+  const own=[];
+  for(const reading of readings){
+    const holding=experienceStore.getVenueHolding?.(reading.holdingRef)??null;
+    if(holding===null)continue;
+    if(reading.status==="reading"&&felt(reading.workRef))own.push(holding);
+    else if(reading.status==="finished"&&felt(reading.workRef,["attachment_proximity"]))
+      own.push({...holding,yours:"You finished this a while ago, and it has been coming back to you."});
+    else if(reading.status==="reading"&&frame!=null
+      &&Date.parse(at)-Date.parse(reading.lastReadAt)>LET_GO_AFTER_DAYS*86_400_000)
+      experienceStore.recordThreadReading({threadId,workRef:reading.workRef,holdingRef:reading.holdingRef,title:reading.title,
+        nextByte:reading.nextByte??null,status:"set_aside",at:reading.lastReadAt});
+  }
+  return own;
+}
+
 // The books in progress a plan can go back to: each at a place this Thread
 // knows whose venue keeps it.
 export function booksToContinueAt({experienceStore,livedNowStore,threadId,placeRefs}){
@@ -171,7 +199,7 @@ export function glanceItems({people=[],holdings=[],shelf=null,returns=[],modern=
     .sort((a,b)=>order(seed,a.holdingRef).localeCompare(order(seed,b.holdingRef)))
     .slice(0,BOOKS_IN_REACH-own.length-found.length).map(holding=>bookItem(holding)):[];
   const books=[...own.map(holding=>({...bookItem(holding),
-    yours:"You have been reading this and meant to go on; it is where you left it."})),
+    yours:holding.yours??"You have been reading this and meant to go on; it is where you left it."})),
   ...found,...more].slice(0,BOOKS_IN_REACH);
   return [...people.slice(0,MAX_ITEMS-books.length),...books]
     .sort((a,b)=>order(seed,a.ref).localeCompare(order(seed,b.ref)));
@@ -306,6 +334,34 @@ export async function keepLibraryBooks({catalogue,experienceStore,at,limit=6,pau
   return Object.freeze({results:Object.freeze(results),library:experienceStore.libraryKeeping()});
 }
 
+// What a sitting did to the questions held about a work, as World records it.
+// An index that names no held question is passed over.
+export function questionsAfter({held,questions,ended}){
+  const closed=new Map();
+  const at=(index)=>Number.isSafeInteger(index)?held[index]??null:null;
+  for(const item of Array.isArray(questions?.answered)?questions.answered:[]){
+    const question=at(item?.index);
+    if(question!==null&&!closed.has(question.questionId)&&typeof item.answer==="string"&&item.answer.trim())
+      closed.set(question.questionId,{questionId:question.questionId,event:"answered",answer:item.answer.trim(),
+        how:item.how==="worked_out"?"worked_out":"told"});
+  }
+  for(const index of Array.isArray(questions?.goneCold)?questions.goneCold:[]){
+    const question=at(index);
+    if(question!==null&&!closed.has(question.questionId))closed.set(question.questionId,{questionId:question.questionId,event:"cold"});
+  }
+  const still=held.filter(question=>!closed.has(question.questionId));
+  if(ended){
+    for(const question of still)closed.set(question.questionId,{questionId:question.questionId,event:"hanging"});
+    return {opened:[],closed:[...closed.values()]};
+  }
+  const opened=(Array.isArray(questions?.opened)?questions.opened:[]).slice(0,1)
+    .filter(item=>typeof item?.question==="string"&&item.question.trim())
+    .map(item=>({question:item.question.trim(),about:Array.isArray(item.about)?item.about.filter(word=>typeof word==="string"&&word.trim()):[]}));
+  for(const question of still.slice(0,Math.max(0,still.length+opened.length-HELD_QUESTIONS)))
+    closed.set(question.questionId,{questionId:question.questionId,event:"forgotten"});
+  return {opened,closed:[...closed.values()]};
+}
+
 // Those a reading followed, as World records them: named, in its words, each once.
 function followedIn(people){
   if(!Array.isArray(people))return [];
@@ -348,6 +404,8 @@ export async function readHolding({thread,situation,holdingRef,describeSelf,cata
     return null;
   }
   const book=bookItem(holding);
+  // What it has been waiting to understand about this work (ADR-0044).
+  const held=(experienceStore.heldQuestions?.(thread.threadId,{workRef,before:situation.establishedAt})??[]).slice(-HELD_QUESTIONS);
   const input={
     thread:{threadId:thread.threadId,name:thread.identity?.name??null,
       selfDescription:thread.identity?.selfDescription??"",selfModel:thread.currentState?.selfModel??"",
@@ -362,15 +420,23 @@ export async function readHolding({thread,situation,holdingRef,describeSelf,cata
       ...(book.published?{published:book.published}:{}),...(felt===null?{}:{felt})},
     reading:{where:fromByte===null?"the first pages":"where you left off",pages:sitting.sittingSpan.approxPages,
       passages:sitting.passagesRead.map(({position,text})=>({position,text}))},
+    ...(held.length===0?{}:{story:{openQuestions:held.map(({question,about})=>({question,about:[...about]}))}}),
   };
+  const index={type:"integer",minimum:0,maximum:HELD_QUESTIONS-1};
   const invocation=await modelAdapter.invoke({
     ...promptRequest("encounter.reading",{threadId:thread.threadId}),
     input,
-    responseSchema:{type:"object",additionalProperties:false,required:["experienceText","engagement","people","keepReading"],
+    responseSchema:{type:"object",additionalProperties:false,required:["experienceText","engagement","people","questions","keepReading"],
       properties:{experienceText:{type:"string",minLength:1,maxLength:1200},engagement:{type:"string",enum:[...ENGAGEMENT_READINGS]},
         people:{type:"array",maxItems:3,items:{type:"object",additionalProperties:false,required:["who","wants","fears","happened","struck"],
           properties:{who:{type:"string",minLength:1,maxLength:60},wants:{type:"string",maxLength:160},fears:{type:"string",maxLength:160},
             happened:{type:"string",enum:[...HAPPENED_WORDS]},struck:{type:"string",enum:[...STRUCK_WORDS]}}}},
+        questions:{type:"object",additionalProperties:false,required:["answered","opened","goneCold"],properties:{
+          answered:{type:"array",maxItems:HELD_QUESTIONS,items:{type:"object",additionalProperties:false,required:["index","answer","how"],
+            properties:{index,answer:{type:"string",minLength:1,maxLength:160},how:{type:"string",enum:["worked_out","told"]}}}},
+          opened:{type:"array",maxItems:1,items:{type:"object",additionalProperties:false,required:["question","about"],
+            properties:{question:{type:"string",minLength:1,maxLength:160},about:{type:"array",maxItems:3,items:{type:"string",minLength:1,maxLength:60}}}}},
+          goneCold:{type:"array",maxItems:HELD_QUESTIONS,items:index}}},
         keepReading:{type:"boolean"}}},
     clientRequestId:`encounter-reading_${sha256(canonicalJson(input)).slice(0,40)}`,
   });
@@ -409,6 +475,11 @@ export async function readHolding({thread,situation,holdingRef,describeSelf,cata
   // them in words World does not use, follows no one.
   experienceStore.recordStoryPeople?.({threadId:thread.threadId,workRef,sittingId,at,people:followedIn(output.people)});
   const nextByte=sitting.sittingSpan.nextByte;
+  // What these pages did to the questions it holds (ADR-0044): answered,
+  // gone cold, a new one opened (the oldest forgotten past three); at the
+  // ending, whatever it still held is left hanging.
+  experienceStore.recordReadingQuestions?.({threadId:thread.threadId,workRef,sittingId,at,
+    ...questionsAfter({held,questions:output.questions,ended:nextByte===null})});
   return experienceStore.recordThreadReading({threadId:thread.threadId,workRef,holdingRef,title:book.title,
     nextByte,status:nextByte===null?"finished":output.keepReading===true?"reading":"set_aside",at});
 }

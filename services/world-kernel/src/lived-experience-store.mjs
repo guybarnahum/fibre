@@ -3246,6 +3246,53 @@ export class LivedExperienceStore {
         who:row.who,happened:row.happened,struck:row.struck,at:row.read_at,sittingId:row.sitting_id})));
   }
 
+  // What a sitting did to the questions a reader holds about a work (closure,
+  // ADR-0044): those it opened, and those it answered, let go cold, left
+  // hanging at the ending or forgot for a newer one.
+  recordReadingQuestions({threadId,workRef,sittingId,at,opened=[],closed=[]}){
+    assertId("questions threadId",threadId);
+    assertNonEmpty("questions work",workRef);
+    assertNonEmpty("questions sitting",sittingId);
+    assertIsoTimestamp("questions at",at);
+    if(!Array.isArray(opened)||opened.length>2||!Array.isArray(closed)||closed.length>6)throw new TypeError("a sitting settles few questions");
+    const insert=this.#database.prepare(`INSERT INTO thread_reading_questions(question_id,event,thread_id,work_ref,sitting_id,at,
+      question,about_json,answer,how) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(question_id,event) DO NOTHING`);
+    this.#database.transaction(()=>{
+      for(const {questionId,event,answer="",how=null} of closed){
+        if(!["answered","cold","hanging","forgotten"].includes(event))throw new TypeError("a question is answered, goes cold, is left hanging or is forgotten");
+        insert.run(questionId,event,threadId,workRef,sittingId,at,"","[]",String(answer).slice(0,160),event==="answered"?how:null);
+      }
+      opened.forEach(({question,about=[]},index)=>{
+        const questionId=`q_${sha256(canonicalJson({threadId,workRef,sittingId,index})).slice(0,32)}`;
+        insert.run(questionId,"opened",threadId,workRef,sittingId,at,String(question).trim().slice(0,160),
+          JSON.stringify(about.slice(0,3).map(item=>String(item).slice(0,60))),"",null);
+      });
+    });
+  }
+
+  // The questions a reader still holds before `before`, oldest first: about
+  // one work, or every work.
+  heldQuestions(threadId,{workRef=null,before}){
+    assertId("held questions threadId",threadId);
+    assertIsoTimestamp("held questions before",before);
+    return Object.freeze(this.#database.prepare(`SELECT question_id,work_ref,question,about_json,at FROM thread_reading_questions AS q
+      WHERE thread_id=? AND event='opened' AND at<? ${workRef===null?"":"AND work_ref=?"}
+      AND NOT EXISTS (SELECT 1 FROM thread_reading_questions AS c WHERE c.question_id=q.question_id AND c.event<>'opened' AND c.at<?)
+      ORDER BY at,question_id LIMIT 24`).all(threadId,before,...(workRef===null?[]:[workRef]),before)
+      .map(row=>Object.freeze({questionId:row.question_id,workRef:row.work_ref,question:row.question,
+        about:Object.freeze(JSON.parse(row.about_json)),openedAt:row.at})));
+  }
+
+  // Questions it found answered between `since` and `until`, oldest first.
+  questionsAnswered(threadId,{since,until}){
+    assertId("answered threadId",threadId);
+    assertIsoTimestamp("answered since",since);
+    assertIsoTimestamp("answered until",until);
+    return Object.freeze(this.#database.prepare(`SELECT question_id,work_ref,at,how,sitting_id FROM thread_reading_questions
+      WHERE thread_id=? AND event='answered' AND at>=? AND at<? ORDER BY at LIMIT 48`).all(threadId,since,until)
+      .map(row=>Object.freeze({questionId:row.question_id,workRef:row.work_ref,at:row.at,how:row.how,sittingId:row.sitting_id})));
+  }
+
   listReadingSittings(threadId,workRef,{limit=12}={}){
     assertId("sittings threadId",threadId);
     assertNonEmpty("sittings work",workRef);

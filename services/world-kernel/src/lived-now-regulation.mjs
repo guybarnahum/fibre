@@ -14,6 +14,7 @@ import {
 import { regulationOrganismTrace } from "./regulation-cycle.mjs";
 import { wearinessOf } from "./engagement.mjs";
 import { othersInMind } from "./vicarious.mjs";
+import { closureOf, contentmentOf } from "./reading-closure.mjs";
 import { competenceLevel, latelyLearned, learningMoments, noveltyLevel, unfinishedLearning } from "./knowledge.mjs";
 import { repeatedGroundName } from "./repeated-ground.mjs";
 import { bondOf, conversationDepletion, expectedRegard, longingOf, missingMoments, moodOf, READING_DOORS, regardOf, regardOfOther, regardShown, reunionJoy, selfStanding,
@@ -507,26 +508,36 @@ function learningOf({thread,experienceStore,at}){
   if(typeof experienceStore?.listLearning!=="function")return {competence:0,unfinished:[],lately:null};
   const readings=typeof experienceStore.listThreadReadings!=="function"?[]:experienceStore.listThreadReadings(thread.threadId,{limit:8});
   const unfinished=unfinishedLearning({readings,at});
+  const closure=closureOf({experienceStore,threadId:thread.threadId,at,
+    closureLocus:locusOf(thread,"closure"),attachmentLocus:locusOf(thread,"attachment_proximity")});
   return {
-    // A book it is reading, as the social Body regards anyone (book life,
-    // Dec 8): known and warmed to over its sittings, and so, apart from it,
-    // missed in proportion to the bond.
-    bookBonds:booksBonded({thread,experienceStore,at,unfinished}),
+    // A book it is reading or has finished, as the social Body regards
+    // anyone (book life, Dec 8): known and warmed to over its sittings, and
+    // so, apart from it, missed in proportion to the bond.
+    bookBonds:booksBonded({thread,experienceStore,at,readings}),
+    // What its works have left it waiting to understand (ADR-0044).
+    closure,
+    // What each book on its mind is called.
+    titles:Object.fromEntries(readings.map(item=>[`work:${item.workRef}`,item.title])),
     novelty:noveltyLevel({experienceStore,threadId:thread.threadId,at,persistence:locusOf(thread,"exploration")?.persistence??0}),
     competence:competenceLevel({experienceStore,threadId:thread.threadId,at,persistence:locusOf(thread,"mastery_itch")?.persistence??0}),
     unfinished,
     lately:latelyLearned({experienceStore,threadId:thread.threadId,at,readings}),
   };
 }
-function booksBonded({thread,experienceStore,at,unfinished}){
+// A finished one is missed too, held back while finishing it still contents
+// it (ADR-0044): remembered with satisfaction rather than missed at once.
+// The three most missed.
+function booksBonded({thread,experienceStore,at,readings}){
   const attachment=locusOf(thread,"attachment_proximity");
-  return unfinished.flatMap(book=>{
+  return readings.filter(book=>book.status==="reading"||book.status==="finished").flatMap(book=>{
     const regard=regardOfOther({experienceStore,threadId:thread.threadId,other:{kind:"work",workRef:book.workRef},at,attachmentLocus:attachment});
     const bond=bondOf({regard,doors:READING_DOORS});
     if(bond===0)return [];
     const longing=longingOf({bond,regard,orientation:attachment?.orientation??null,persistence:attachment?.persistence??0,keeps:missingKeeps(),at});
-    return [{workRef:book.workRef,bond,present:false,longing:longing.level,evidenceRefs:[...book.evidenceRefs]}];
-  });
+    const content=book.status==="finished"?contentmentOf({finishedAt:book.lastReadAt,at}):0;
+    return [{workRef:book.workRef,bond,present:false,longing:Math.round(longing.level*(1-content)*1e6)/1e6,evidenceRefs:[book.holdingRef]}];
+  }).sort((a,b)=>b.longing-a.longing).slice(0,3);
 }
 // Those in stories still with it (ADR-0043), with what they read of them in.
 function othersFor({thread,experienceStore,at}){
@@ -542,13 +553,16 @@ export function learningBodyAt({thread,experienceStore,at}){
   const learning=learningOf({thread,experienceStore,at});
   if(learning.novelty===undefined)return null;
   const frame=evaluateIntrinsicRegulation({
-    perceptFrame:{asOf:at,evidenceRefs:[`self:learning:${at}`],exploration:{novelty:learning.novelty},...masteryPercept(learning)},
+    perceptFrame:{asOf:at,evidenceRefs:[`self:learning:${at}`],exploration:{novelty:learning.novelty},...masteryPercept(learning),...closurePercept(learning.closure??null)},
     runtimeBaselines:thread.genome?.runtimeBaselines??{},urgeProjection:thread.genome?.urgeProjection??null,organismPolicy});
   const drive=(family,targetRef)=>frame.drives.find(item=>item.family===family&&item.targetRef===targetRef)??null;
   const novelty=drive("exploration","world:novelty"),share=drive("social_contact","self:share");
   return Object.freeze({novelty:learning.novelty,competence:learning.competence,lifted:novelty?.attained===true,
     noveltyHunger:novelty?.attained?0:novelty?.pressure??0,share:share?.felt===false?0:share?.pressure??0,frame});
 }
+const closurePercept=(closure)=>closure===null||(closure.works.length===0&&closure.understood===0)?{}
+  :{closure:{works:closure.works.map(({workRef,pull,evidenceRefs})=>({workRef,pull,evidenceRefs:[...evidenceRefs]})),
+    understood:closure.understood,evidenceRefs:[...closure.evidenceRefs]}};
 const masteryPercept=({competence,unfinished})=>competence===0&&unfinished.length===0?{}
   :{mastery:{competence,unfinished:unfinished.map(({workRef,hoursSince,evidenceRefs})=>({workRef,hoursSince,evidenceRefs:[...evidenceRefs]}))}};
 // What its felt words need besides the drives: what each unfinished book is
@@ -557,11 +571,13 @@ const masteryPercept=({competence,unfinished})=>competence===0&&unfinished.lengt
 // drives' to say.
 // And the ground it keeps coming back to, in its own words (C1), so that
 // having had enough of it says of what.
-// And who each other in mind is, and in what they read of them (ADR-0043).
-const withTitles=(frame,{unfinished=[],lately=null,others=[]}={},ground=null)=>frame===null
-  ||(unfinished.length===0&&lately===null&&ground===null&&others.length===0)?frame
+// And who each other in mind is, and in what they read of them (ADR-0043),
+// and the question each work has most lately left it holding (ADR-0044).
+const withTitles=(frame,{titles={},lately=null,others=[],closure=null}={},ground=null)=>frame===null
+  ||(Object.keys(titles).length===0&&lately===null&&ground===null&&others.length===0)?frame
   :Object.freeze({...frame,
-    ...(unfinished.length===0?{}:{unfinishedTitles:Object.freeze(Object.fromEntries(unfinished.map(item=>[`work:${item.workRef}`,item.title])))}),
+    ...(Object.keys(titles).length===0?{}:{bookTitles:Object.freeze({...titles})}),
+    ...(closure===null||closure.works.length===0?{}:{openQuestions:Object.freeze(Object.fromEntries(closure.works.map(item=>[`work:${item.workRef}`,item.question])))}),
     ...(others.length===0?{}:{otherNames:Object.freeze(Object.fromEntries(others.map(item=>[`other:${item.otherRef}`,
       Object.freeze({who:item.who,...(item.title?{title:item.title}:{})})])))}),
     ...(lately===null?{}:{lately}),...(ground===null?{}:{repeatedGround:ground})});
@@ -601,12 +617,12 @@ export function livedRegulationForLivedHistory({
   const people=experienceStore===null||perceivedPeople.length===0?null:peoplePercept({
     thread,people:perceivedPeople,experienceStore,memoryStore,at:asOf,self,
   });
-  const {novelty=continuity.grounded?0:undefined,competence,unfinished,lately,bookBonds=[]}=learningOf({thread,experienceStore,at:asOf});
+  const {novelty=continuity.grounded?0:undefined,competence,unfinished,lately,bookBonds=[],closure=null,titles={}}=learningOf({thread,experienceStore,at:asOf});
   const ambience=experienceStore===null?null:ambiencePercept({thread,experienceStore,currentSituation,asOf});
   const others=experienceStore===null?[]:othersFor({thread,experienceStore,at:asOf});
   if(!continuity.grounded&&contact===null&&socialEnergy===null&&people===null&&self?.gap==null
     &&weariness===0&&novelty===undefined&&competence===0&&unfinished.length===0&&mood===null&&ambience===null
-    &&others.length===0)return null;
+    &&others.length===0&&bookBonds.length===0&&(closure===null||(closure.works.length===0&&closure.understood===0)))return null;
   const frame=evaluateIntrinsicRegulation({
     perceptFrame:{
       asOf,
@@ -625,6 +641,7 @@ export function livedRegulationForLivedHistory({
         ...(weariness>0?{weariness}:{}),
       },
       ...masteryPercept({competence,unfinished}),
+      ...closurePercept(closure),
       ...(people?.urgeAvailability===undefined?{}:{urgeAvailability:people.urgeAvailability}),
       ...(people===null?{}:{trust:people.trust}),
       ...(people?.bonds===undefined&&bookBonds.length===0?{}:{bonds:[...(people?.bonds??[]),...bookBonds]}),
@@ -639,7 +656,7 @@ export function livedRegulationForLivedHistory({
     urgeProjection:thread.genome?.urgeProjection??null,
     organismPolicy,
   });
-  return withTitles(frame,{unfinished,lately,others},experienceStore===null?null
+  return withTitles(frame,{titles,lately,others,closure},experienceStore===null?null
     :repeatedGroundName({experienceStore,threadId:thread.threadId,at:asOf}));
 }
 
