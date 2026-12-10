@@ -103,8 +103,8 @@ Shared machinery is built **once**; each channel adds only how readings arrive o
 
 **Overall Track A reading & attachment build sequence (as of Dec 9, 2026):**
 1. `(a)` realistic sittings ([ADR-0042](ADR-0042-library-service.md)) — **confirmed live on staging Dec 9** (`01bf671`).
-2. `(b′)` books on the people machinery ([ADR-0041](ADR-0041-knowing.md)) — **built on `main` (`0804d64`)**, deploys Dec 9 evening.
-3. **Missing eases** ([ADR-0038](ADR-0038-body-levels.md) B3 Dec 8 amendment, proposed).
+2. `(b′)` books on the people machinery ([ADR-0041](ADR-0041-knowing.md)) — **live on staging Dec 9** (`0804d64`, deployed at `4d5fac1`, schema `2cea485`).
+3. **Missing eases** ([ADR-0038](ADR-0038-body-levels.md) B3 Dec 8 amendment, proposed — deploys Dec 10 evening after `(b′)` snapshot check).
 4. **Their shoes** (this ADR — shared core + books channel first).
 5. **`closure`** (cognition's burning understanding questions; ADR held until its dry run completes).
 
