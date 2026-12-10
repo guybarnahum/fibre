@@ -106,7 +106,7 @@ Shared machinery is built **once**; each channel adds only how readings arrive o
 2. `(b′)` books on the people machinery ([ADR-0041](ADR-0041-knowing.md)) — **confirmed live on staging Dec 10** (`0804d64` / `4d5fac1`: Kaleb `new` sitting `15` pages, `2,707` rows preserved).
 3. **Missing eases** ([ADR-0038](ADR-0038-body-levels.md) B3 Dec 8 amendment) — **built on `main` (`3f4065c`, Dec 10)**, ships in Dec 11 bundled deploy.
 4. **Their shoes** (this ADR — row 1 shared core + books channel) — **built on `main` (`8469aa4`, Dec 10; smoke-tested in `their-shoes-solo`, `$1.39` / 5 days)**, ships in Dec 11 bundled deploy (includes schema `thread_story_people`).
-5. **`closure`** ([ADR-0044](ADR-0044-closure.md) — cognition's burning understanding questions, `closure` attained joy into `self:share`, 30-day post-finish contentment; proposed, dry-run verified in `13740075`).
+5. **`closure`** ([ADR-0044](ADR-0044-closure.md) — cognition's burning understanding questions in `thread_reading_questions`, `closure` attained joy into `self:share`, finished books bonded with 30-day post-finish contentment, `set_aside` safety valve) — **built on `main` (`14a2295`, Dec 10)**, ships in Dec 11 bundled deploy.
 
 ## Vision and ambition guard
 

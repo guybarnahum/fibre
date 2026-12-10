@@ -8,7 +8,7 @@ import test from "node:test";
 import { installedWorldStateStorage } from "../../services/world-kernel/test/support/world-state-storage-fixture.mjs";
 import { openLivedNowStore } from "../../services/world-kernel/src/lived-now-store.mjs";
 import { openLivedExperienceStore } from "../../services/world-kernel/src/lived-experience-store.mjs";
-import { formatScorecardReport, scoreWorldRun } from "./goal-score.mjs";
+import { formatReadingClosureLines, formatScorecardReport, measureReadingLife, scoreWorldRun } from "./goal-score.mjs";
 
 test("goal:score computes G3-G5 leaves from World records and enforces the (R) 50% positive rehearsal cap", () => {
   const dir = mkdtempSync(join(tmpdir(), "fibre-goal-score-test-"));
@@ -100,6 +100,116 @@ test("goal:score computes G3-G5 leaves from World records and enforces the (R) 5
     assert.match(text, /\n\s+G3\s+[+-]?\d+\.\d{2}\s+min=/u);
     assert.doesNotMatch(text, /\bNaN\b/u);
     assert.match(text, /discoveries=2, modernWorksRead=1, finishedBooks=2, peerTeachings=1/u);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("goal:score reads Step 3 closure questions, rereads, set_aside, and their-shoes people per Thread and formats A/B deltas", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fibre-goal-score-closure-test-"));
+  const dbPath = join(dir, "world.sqlite");
+  try {
+    const storage = installedWorldStateStorage(dbPath);
+    const lived = openLivedNowStore(storage);
+    const experience = openLivedExperienceStore(storage);
+    lived.close?.();
+    experience.close?.();
+    storage.close?.();
+
+    const db = new DatabaseSync(dbPath);
+    const tBefore = "2026-11-20T08:00:00.000Z";
+    const t0 = "2026-12-06T08:00:00.000Z";
+    const t1 = "2026-12-06T12:00:00.000Z";
+    const t2 = "2026-12-07T12:00:00.000Z";
+    const t3 = "2026-12-08T12:00:00.000Z";
+
+    db.prepare("INSERT INTO threads (thread_id, version, status, state_json, state_hash, last_event_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(
+      "thr_kaleb", 1, "active",
+      JSON.stringify({ threadId: "thr_kaleb", identity: { name: "Kaleb" }, genome: { urgeProjection: [] } }),
+      "sha256:state", "evt_1", tBefore, tBefore,
+    );
+    db.prepare("INSERT INTO venue_holdings (holding_ref, venue_ref, section, position, work_json, recorded_at) VALUES (?, ?, ?, ?, ?, ?)").run(
+      "hold_josephus", "venue_abrehot", "shelf:history", 0,
+      JSON.stringify({ source: "gutenberg", sourceId: "2848", kind: "book", title: "Josephus" }),
+      tBefore,
+    );
+    db.prepare("INSERT INTO venue_holdings (holding_ref, venue_ref, section, position, work_json, recorded_at) VALUES (?, ?, ?, ?, ?, ?)").run(
+      "hold_old", "venue_abrehot", "shelf:history", 1,
+      JSON.stringify({ source: "gutenberg", sourceId: "99", kind: "book", title: "Old Book" }),
+      tBefore,
+    );
+    db.prepare("INSERT INTO thread_readings (thread_id, work_ref, holding_ref, title, next_byte, status, last_read_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(
+      "thr_kaleb", "gutenberg:2848", "hold_josephus", "Josephus", null, "finished", t2,
+    );
+    // Letting go preserves last_read_at as the last real sitting (even before window `from`).
+    db.prepare("INSERT INTO thread_readings (thread_id, work_ref, holding_ref, title, next_byte, status, last_read_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(
+      "thr_kaleb", "gutenberg:99", "hold_old", "Old Book", 4000, "set_aside", tBefore,
+    );
+
+    // Sitting 1 finishes Josephus (next_byte IS NULL); Sitting 2 rereads from start_byte = 0.
+    db.prepare(`INSERT INTO thread_reading_sittings (sitting_id, thread_id, work_ref, holding_ref, read_at, start_byte, next_byte, approx_pages, passages_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      "sit_r1", "thr_kaleb", "gutenberg:2848", "hold_josephus", t1, 50000, null, 20, "[]",
+    );
+    db.prepare(`INSERT INTO thread_reading_sittings (sitting_id, thread_id, work_ref, holding_ref, read_at, start_byte, next_byte, approx_pages, passages_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      "sit_r2", "thr_kaleb", "gutenberg:2848", "hold_josephus", t2, 0, 30000, 15, "[]",
+    );
+
+    // Closure questions: q1 opened at t1, worked_out at t2; q2 opened at t1, cold at t2; q3 opened at t2, held at end.
+    const insQ = db.prepare(`INSERT INTO thread_reading_questions
+      (question_id, event, thread_id, work_ref, sitting_id, at, question, about_json, answer, how)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    insQ.run("q1", "opened", "thr_kaleb", "gutenberg:2848", "sit_r1", t1, "Why did they flee?", "[]", "", null);
+    insQ.run("q1", "answered", "thr_kaleb", "gutenberg:2848", "sit_r2", t2, "Why did they flee?", "[]", "Pharaoh pursued.", "worked_out");
+    insQ.run("q2", "opened", "thr_kaleb", "gutenberg:2848", "sit_r1", t1, "What became of the scribe?", "[]", "", null);
+    insQ.run("q2", "cold", "thr_kaleb", "gutenberg:2848", "sit_r2", t2, "What became of the scribe?", "[]", "", null);
+    insQ.run("q3", "opened", "thr_kaleb", "gutenberg:2848", "sit_r2", t2, "How does the covenant hold?", "[]", "", null);
+
+    // Their shoes: Moses admired & in_danger; Nimrod disliked & achieved.
+    const insP = db.prepare(`INSERT INTO thread_story_people
+      (sitting_id, who_key, thread_id, work_ref, read_at, who, wants, fears, happened, struck)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    insP.run("sit_r1", "moses", "thr_kaleb", "gutenberg:2848", t1, "Moses", "lead people to safety", "capture", "in_danger", "admire");
+    insP.run("sit_r2", "nimrod", "thr_kaleb", "gutenberg:2848", t2, "Nimrod", "dominion", "revolt", "achieved", "dislike");
+
+    const reading = measureReadingLife({
+      db,
+      living: [{ threadId: "thr_kaleb", name: "Kaleb" }],
+      from: t0,
+      to: t3,
+    });
+    db.close();
+
+    assert.equal(reading.totals.sittings, 2);
+    assert.equal(reading.totals.rereads, 1);
+    assert.equal(reading.totals.finished, 1);
+    assert.equal(reading.totals.setAside, 1);
+    assert.equal(reading.totals.questions.opened, 3);
+    assert.equal(reading.totals.questions.heldAtEnd, 1);
+    assert.equal(reading.totals.questions.meanHeld, 1.5);
+    assert.equal(reading.totals.questions.answered, 1);
+    assert.equal(reading.totals.questions.workedOut, 1);
+    assert.equal(reading.totals.questions.told, 0);
+    assert.equal(reading.totals.questions.cold, 1);
+    assert.equal(reading.totals.storyPeople.total, 2);
+    assert.equal(reading.totals.storyPeople.perSitting, 1);
+    assert.deepEqual(reading.totals.storyPeople.struck, { admire: 1, ordinary: 0, dislike: 1 });
+    assert.deepEqual(reading.totals.storyPeople.happened, { in_danger: 1, achieved: 1 });
+
+    const controlReading = {
+      totals: {
+        sittings: 2, rereads: 4, finished: 1, setAside: 0, modernWorks: 0, peerTeachings: 0,
+        questions: { opened: 0, heldAtEnd: 0, meanHeld: 0, answered: 0, workedOut: 0, told: 0, cold: 0, hanging: 0, forgotten: 0 },
+        storyPeople: { total: 0, perSitting: 0, struck: { admire: 0, ordinary: 0, dislike: 0 }, happened: {} },
+      },
+      perThread: [],
+    };
+    const lines = formatReadingClosureLines(reading, controlReading).join("\n");
+    assert.match(lines, /Reading, Their-Shoes & Closure \(A\/B: control -> treatment\):/u);
+    assert.match(lines, /rereads 4 -> 1 \(-3\)/u);
+    assert.match(lines, /answered 0 -> 1 \(\+1\) \(worked 1 \/ told 0\)/u);
+    assert.match(lines, /Kaleb\s+2 \/  1 \/  1 \/  0 \/  1 \| Q 3\/1\(avg 1\.5\)\/1\[1:0\]\/1 \| P 2\[1:0:1\]/u);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

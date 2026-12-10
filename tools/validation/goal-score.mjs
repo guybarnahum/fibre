@@ -92,6 +92,212 @@ function measurePostStressorCoping({ db, lived, experience, threadIds, from, to 
   return { totalStressors, patterns: Object.fromEntries(patterns.entries()), distinctPatterns: patterns.size };
 }
 
+// Measure Step 3 reading, their-shoes (ADR-0043), and closure (ADR-0044)
+// outcomes per living Thread directly from World SQLite tables, staying
+// backwards-compatible with snapshots/runs predating the new tables.
+export function measureReadingLife({ db, living, from, to }) {
+  const byId = new Map();
+  for (const t of living) {
+    byId.set(t.threadId, {
+      threadId: t.threadId,
+      name: t.name ?? t.threadId,
+      sittings: 0,
+      rereads: 0,
+      finished: 0,
+      setAside: 0,
+      modernWorks: 0,
+      peerTeachings: 0,
+      questions: { opened: 0, heldAtEnd: 0, meanHeld: 0, answered: 0, workedOut: 0, told: 0, cold: 0, hanging: 0, forgotten: 0 },
+      storyPeople: { total: 0, perSitting: 0, struck: { admire: 0, ordinary: 0, dislike: 0 }, happened: {} },
+    });
+  }
+  const livingSet = new Set(living.map((t) => t.threadId));
+  const get = (threadId) => (livingSet.has(threadId) ? byId.get(threadId) : null);
+
+  // Sittings & rereads (start_byte = 0 on a work that already had a sitting with next_byte IS NULL).
+  const sittingsByThread = new Map();
+  if (tableExists(db, "thread_reading_sittings")) {
+    const sRows = db.prepare(`
+      SELECT thread_id, work_ref, read_at, start_byte, next_byte
+      FROM thread_reading_sittings
+      WHERE read_at <= ?
+      ORDER BY read_at ASC, rowid ASC
+    `).all(to);
+    const finishedBefore = new Set();
+    for (const row of sRows) {
+      const entry = get(row.thread_id);
+      if (!entry) continue;
+      const key = `${row.thread_id}::${row.work_ref}`;
+      if (row.read_at > from) {
+        entry.sittings += 1;
+        if (Number(row.start_byte) === 0 && finishedBefore.has(key)) entry.rereads += 1;
+        const times = sittingsByThread.get(row.thread_id) ?? [];
+        times.push(row.read_at);
+        sittingsByThread.set(row.thread_id, times);
+      }
+      if (row.next_byte === null || row.next_byte === undefined) finishedBefore.add(key);
+    }
+  }
+
+  // Finished, modern works (G3.1 measures unchanged), and set_aside (keeps last_read_at as last real sitting).
+  if (tableExists(db, "thread_readings")) {
+    const hasHoldings = tableExists(db, "venue_holdings");
+    const rRows = hasHoldings
+      ? db.prepare(`
+          SELECT r.thread_id, r.status, r.last_read_at, h.work_json
+          FROM thread_readings r
+          LEFT JOIN venue_holdings h ON h.holding_ref = r.holding_ref
+        `).all()
+      : db.prepare("SELECT thread_id, status, last_read_at, NULL AS work_json FROM thread_readings").all();
+    for (const r of rRows) {
+      const entry = get(r.thread_id);
+      if (!entry) continue;
+      if (r.status === "set_aside") entry.setAside += 1;
+      if (r.last_read_at && r.last_read_at > from && r.last_read_at <= to) {
+        const work = r.work_json ? JSON.parse(r.work_json) : null;
+        if ((work?.kind ?? "book") !== "book") entry.modernWorks += 1;
+        if (r.status === "finished") entry.finished += 1;
+      }
+    }
+  }
+
+  // Peer tellings (G4.2 measure unchanged: source_kind = 'heard').
+  if (tableExists(db, "thread_knowledge_events")) {
+    const kRows = db.prepare(`
+      SELECT thread_id FROM thread_knowledge_events
+      WHERE source_kind = 'heard' AND at > ? AND at <= ?
+    `).all(from, to);
+    for (const r of kRows) {
+      const entry = get(r.thread_id);
+      if (entry) entry.peerTeachings += 1;
+    }
+  }
+
+  // Questions (closure, ADR-0044): one opened row + at most one closing row.
+  const hasQuestions = tableExists(db, "thread_reading_questions");
+  if (hasQuestions) {
+    const qRows = db.prepare(`
+      SELECT question_id, event, thread_id, at, how
+      FROM thread_reading_questions
+      WHERE at <= ?
+      ORDER BY at ASC, rowid ASC
+    `).all(to);
+    const byQuestion = new Map();
+    for (const r of qRows) {
+      const entry = get(r.thread_id);
+      if (!entry) continue;
+      const q = byQuestion.get(r.question_id) ?? { threadId: r.thread_id, openedAt: null, closedAt: null };
+      if (r.event === "opened") q.openedAt = r.at;
+      else q.closedAt = r.at;
+      byQuestion.set(r.question_id, q);
+
+      if (r.at > from) {
+        if (r.event === "opened") entry.questions.opened += 1;
+        else if (r.event === "answered") {
+          entry.questions.answered += 1;
+          if (r.how === "worked_out") entry.questions.workedOut += 1;
+          else if (r.how === "told") entry.questions.told += 1;
+        } else if (r.event === "cold") entry.questions.cold += 1;
+        else if (r.event === "hanging") entry.questions.hanging += 1;
+        else if (r.event === "forgotten") entry.questions.forgotten += 1;
+      }
+    }
+    const qsByThread = new Map();
+    for (const q of byQuestion.values()) {
+      if (!q.openedAt) continue;
+      const list = qsByThread.get(q.threadId) ?? [];
+      list.push(q);
+      qsByThread.set(q.threadId, list);
+      if (q.closedAt === null || q.closedAt > to) {
+        const entry = get(q.threadId);
+        if (entry) entry.questions.heldAtEnd += 1;
+      }
+    }
+    for (const [threadId, entry] of byId.entries()) {
+      const qs = qsByThread.get(threadId) ?? [];
+      const times = sittingsByThread.get(threadId) ?? [];
+      if (times.length === 0) {
+        entry.questions.meanHeld = entry.questions.heldAtEnd;
+      } else {
+        let sum = 0;
+        for (const at of times) {
+          for (const q of qs) {
+            if (q.openedAt <= at && (q.closedAt === null || q.closedAt > at)) sum += 1;
+          }
+        }
+        entry.questions.meanHeld = round2(sum / times.length);
+      }
+    }
+  }
+
+  // People followed (their shoes, ADR-0043).
+  const hasStoryPeople = tableExists(db, "thread_story_people");
+  const totalHappened = {};
+  if (hasStoryPeople) {
+    const pRows = db.prepare(`
+      SELECT thread_id, happened, struck
+      FROM thread_story_people
+      WHERE read_at > ? AND read_at <= ?
+    `).all(from, to);
+    for (const r of pRows) {
+      const entry = get(r.thread_id);
+      if (!entry) continue;
+      entry.storyPeople.total += 1;
+      if (r.struck === "admire" || r.struck === "ordinary" || r.struck === "dislike") {
+        entry.storyPeople.struck[r.struck] += 1;
+      }
+      const h = String(r.happened ?? "").trim();
+      if (h) {
+        entry.storyPeople.happened[h] = (entry.storyPeople.happened[h] ?? 0) + 1;
+        totalHappened[h] = (totalHappened[h] ?? 0) + 1;
+      }
+    }
+    for (const entry of byId.values()) {
+      entry.storyPeople.perSitting = entry.sittings > 0 ? round2(entry.storyPeople.total / entry.sittings) : 0;
+    }
+  }
+
+  const perThread = [...byId.values()];
+  const sum = (fn) => perThread.reduce((acc, t) => acc + fn(t), 0);
+  const totalSittings = sum((t) => t.sittings);
+  const totalPeople = sum((t) => t.storyPeople.total);
+  const meanHeld = perThread.length > 0 ? round2(sum((t) => t.questions.meanHeld) / perThread.length) : 0;
+  return {
+    hasQuestions,
+    hasStoryPeople,
+    totals: {
+      sittings: totalSittings,
+      rereads: sum((t) => t.rereads),
+      finished: sum((t) => t.finished),
+      setAside: sum((t) => t.setAside),
+      modernWorks: sum((t) => t.modernWorks),
+      peerTeachings: sum((t) => t.peerTeachings),
+      questions: {
+        opened: sum((t) => t.questions.opened),
+        heldAtEnd: sum((t) => t.questions.heldAtEnd),
+        meanHeld,
+        answered: sum((t) => t.questions.answered),
+        workedOut: sum((t) => t.questions.workedOut),
+        told: sum((t) => t.questions.told),
+        cold: sum((t) => t.questions.cold),
+        hanging: sum((t) => t.questions.hanging),
+        forgotten: sum((t) => t.questions.forgotten),
+      },
+      storyPeople: {
+        total: totalPeople,
+        perSitting: totalSittings > 0 ? round2(totalPeople / totalSittings) : 0,
+        struck: {
+          admire: sum((t) => t.storyPeople.struck.admire),
+          ordinary: sum((t) => t.storyPeople.struck.ordinary),
+          dislike: sum((t) => t.storyPeople.struck.dislike),
+        },
+        happened: totalHappened,
+      },
+    },
+    perThread,
+  };
+}
+
 // Compute measurable G0-G5 leaf scores directly from a local World SQLite copy
 // (and optional captures, modelCalls, socialFriction, and controlRun for A/B).
 export function scoreWorldRun({
@@ -327,6 +533,9 @@ export function scoreWorldRun({
       },
     ];
 
+    // Reading, their-shoes (ADR-0043), and closure (ADR-0044) Step 3 metrics
+    const reading = measureReadingLife({ db, living: run.living, from, to });
+
     const payload = {
       contract: "fibre-goal-scorecard-v0.1",
       asOf: String(to).slice(0, 10),
@@ -354,6 +563,7 @@ export function scoreWorldRun({
         favourites: favRate === null ? null : { count: withFavourite, of: activeSocial },
         coping,
         abSummary,
+        reading,
       },
     };
   } finally {
@@ -363,7 +573,61 @@ export function scoreWorldRun({
   }
 }
 
-export function formatScorecardReport({ scorecard, baseline = normalizeGoalScorecard(BASELINE_GOAL_SCORECARD), chainAudit = null, diagnostics = null, outPath = null }) {
+export function formatReadingClosureLines(reading, controlReading = null) {
+  if (!reading) return [];
+  const t = reading.totals;
+  const hasAny = controlReading !== null
+    || t.sittings > 0 || t.finished > 0 || t.modernWorks > 0 || t.setAside > 0
+    || t.questions.opened > 0 || t.questions.heldAtEnd > 0 || t.storyPeople.total > 0;
+  if (!hasAny) return [];
+
+  const fmtDelta = (after, before) => {
+    const d = round2(after - before);
+    return `${before} -> ${after} (${d > 0 ? `+${d}` : d})`;
+  };
+  const lines = [controlReading ? "Reading, Their-Shoes & Closure (A/B: control -> treatment):" : "Reading, Their-Shoes & Closure:"];
+  if (controlReading) {
+    const c = controlReading.totals;
+    lines.push(
+      `  Cohort: sittings ${fmtDelta(t.sittings, c.sittings)} · finished ${fmtDelta(t.finished, c.finished)} · rereads ${fmtDelta(t.rereads, c.rereads)} · modern ${fmtDelta(t.modernWorks, c.modernWorks)} · set_aside ${fmtDelta(t.setAside, c.setAside)} · tellings ${fmtDelta(t.peerTeachings, c.peerTeachings)}`,
+      `  Questions: opened ${fmtDelta(t.questions.opened, c.questions.opened)} · heldEnd ${fmtDelta(t.questions.heldAtEnd, c.questions.heldAtEnd)} · meanHeld ${fmtDelta(t.questions.meanHeld, c.questions.meanHeld)} · answered ${fmtDelta(t.questions.answered, c.questions.answered)} (worked ${t.questions.workedOut} / told ${t.questions.told}) · cold ${t.questions.cold} · hanging ${t.questions.hanging} · forgotten ${t.questions.forgotten}`,
+      `  Their shoes: people ${fmtDelta(t.storyPeople.total, c.storyPeople.total)} (${t.storyPeople.perSitting}/sitting) · struck admire=${t.storyPeople.struck.admire} ordinary=${t.storyPeople.struck.ordinary} dislike=${t.storyPeople.struck.dislike}`,
+    );
+  } else {
+    lines.push(
+      `  Cohort: sittings=${t.sittings} · finished=${t.finished} · rereads=${t.rereads} · modern=${t.modernWorks} · set_aside=${t.setAside} · tellings=${t.peerTeachings}`,
+      `  Questions: opened=${t.questions.opened} · heldEnd=${t.questions.heldAtEnd} · meanHeld=${t.questions.meanHeld} · answered=${t.questions.answered} (worked=${t.questions.workedOut}/told=${t.questions.told}) · cold=${t.questions.cold} · hanging=${t.questions.hanging} · forgotten=${t.questions.forgotten}`,
+      `  Their shoes: people=${t.storyPeople.total} (${t.storyPeople.perSitting}/sitting) · struck admire=${t.storyPeople.struck.admire} ordinary=${t.storyPeople.struck.ordinary} dislike=${t.storyPeople.struck.dislike}`,
+    );
+  }
+  const topHappened = Object.entries(t.storyPeople.happened).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 6);
+  if (topHappened.length > 0) {
+    lines.push(`  Happened: ${topHappened.map(([k, v]) => `${k}=${v}`).join(" · ")}`);
+  }
+  if (reading.perThread.length > 0) {
+    lines.push("  Per Thread (sit / fin / reread / mod / aside | Q op/held/ans[w:t]/cold | people [adm:ord:dis] | tell):");
+    for (const row of reading.perThread) {
+      const q = row.questions;
+      const p = row.storyPeople;
+      lines.push(
+        `    ${String(row.name).padEnd(16)} ${String(row.sittings).padStart(3)} / ${String(row.finished).padStart(2)} / ${String(row.rereads).padStart(2)} / ${String(row.modernWorks).padStart(2)} / ${String(row.setAside).padStart(2)}`
+        + ` | Q ${q.opened}/${q.heldAtEnd}(avg ${q.meanHeld})/${q.answered}[${q.workedOut}:${q.told}]/${q.cold}`
+        + ` | P ${p.total}[${p.struck.admire}:${p.struck.ordinary}:${p.struck.dislike}]`
+        + ` | tell ${row.peerTeachings}`,
+      );
+    }
+  }
+  return lines;
+}
+
+export function formatScorecardReport({
+  scorecard,
+  baseline = normalizeGoalScorecard(BASELINE_GOAL_SCORECARD),
+  chainAudit = null,
+  diagnostics = null,
+  controlReading = null,
+  outPath = null,
+}) {
   const diff = compareScorecards(baseline, scorecard);
   const g0Delta = round2(scorecard.northStar.mean - baseline.northStar.mean);
   const lines = [
@@ -385,6 +649,11 @@ export function formatScorecardReport({ scorecard, baseline = normalizeGoalScore
   }
   if (diagnostics) {
     lines.push("", `Measured (${diagnostics.livingThreads} Threads): discoveries=${diagnostics.discoveries}, modernWorksRead=${diagnostics.modernWorksRead}, finishedBooks=${diagnostics.finishedBooks}, peerTeachings=${diagnostics.peerTeachings}, stressors=${diagnostics.coping.totalStressors} (${diagnostics.coping.distinctPatterns} patterns)`);
+    const readingLines = formatReadingClosureLines(diagnostics.reading, controlReading);
+    if (readingLines.length > 0) {
+      lines.push("");
+      for (const line of readingLines) lines.push(line);
+    }
   }
   if (chainAudit) {
     lines.push("");
@@ -402,7 +671,9 @@ async function loadRehearsalDir(dirPath, hours) {
   const modelCalls = lines.filter((line) => line.startsWith('{"event":"model-call"')).map((line) => JSON.parse(line));
   let socialFriction = null;
   try { socialFriction = JSON.parse(await readFile(join(dir, "social-friction.json"), "utf8")); } catch {}
-  const from = new Date(Math.max(Date.parse(report.from), Date.parse(report.to) - hours * HOUR_MS)).toISOString();
+  const from = hours === null
+    ? report.from
+    : new Date(Math.max(Date.parse(report.from), Date.parse(report.to) - hours * HOUR_MS)).toISOString();
   return { dir, report, from, to: report.to, captures, modelCalls, socialFriction, sqlitePath: join(dir, "world.sqlite") };
 }
 
@@ -419,7 +690,7 @@ async function latestEntry(dir, predicate) {
 }
 
 function parseArgs(argv) {
-  const opts = { run: null, against: null, snapshot: null, latestRun: false, latestSnapshot: false, hours: 48, out: null, json: false };
+  const opts = { run: null, against: null, snapshot: null, latestRun: false, latestSnapshot: false, hours: null, out: null, json: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--run") opts.run = argv[++i];
@@ -437,7 +708,7 @@ function parseArgs(argv) {
     else if (arg === "--json") opts.json = true;
     else throw new TypeError(USAGE);
   }
-  if (!(opts.hours > 0)) throw new TypeError(USAGE);
+  if (opts.hours !== null && !(opts.hours > 0)) throw new TypeError(USAGE);
   return opts;
 }
 
@@ -468,12 +739,19 @@ async function main(argv) {
   }
 
   let result;
+  let controlReading = null;
   if (opts.run) {
     const treat = await loadRehearsalDir(opts.run, opts.hours);
     let controlRun = null;
     if (opts.against) {
       const ctrl = await loadRehearsalDir(opts.against, opts.hours);
       controlRun = readWorldRun({ path: ctrl.sqlitePath, from: ctrl.from, to: ctrl.to, captures: ctrl.captures, modelCalls: ctrl.modelCalls });
+      const ctrlDb = new DatabaseSync(ctrl.sqlitePath, { readOnly: true });
+      try {
+        controlReading = measureReadingLife({ db: ctrlDb, living: controlRun.living, from: ctrl.from, to: ctrl.to });
+      } finally {
+        ctrlDb.close();
+      }
     }
     result = scoreWorldRun({
       sqlitePath: treat.sqlitePath,
@@ -493,7 +771,8 @@ async function main(argv) {
     let meta = {};
     try { meta = JSON.parse(await readFile(`${sqlitePath}.json`, "utf8")); } catch {}
     const to = meta.at ?? new Date().toISOString();
-    const from = new Date(Date.parse(to) - opts.hours * HOUR_MS).toISOString();
+    const hours = opts.hours ?? 48;
+    const from = new Date(Date.parse(to) - hours * HOUR_MS).toISOString();
     result = scoreWorldRun({
       sqlitePath,
       from,
@@ -511,12 +790,13 @@ async function main(argv) {
   await writeFile(outPath, `${JSON.stringify(result.payload, null, 2)}\n`, "utf8");
 
   if (opts.json) {
-    console.log(JSON.stringify({ ...result.payload, northStar: result.scorecard.northStar, diagnostics: result.diagnostics }, null, 2));
+    console.log(JSON.stringify({ ...result.payload, northStar: result.scorecard.northStar, diagnostics: { ...result.diagnostics, ...(controlReading ? { controlReading } : {}) } }, null, 2));
   } else {
     console.log(formatScorecardReport({
       scorecard: result.scorecard,
       chainAudit: result.run.chainAudit,
       diagnostics: result.diagnostics,
+      controlReading,
       outPath,
     }));
   }

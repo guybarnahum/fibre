@@ -7,7 +7,7 @@ canonical: true
 
 # ADR-0044 — Closure: burning understanding questions, answered joy, and contentment after finishing
 
-**Proposed December 10, 2026** (dry-run verified in `13740075`, `tools/dry-run/book-life.mjs`; pending build and Guy's acceptance). Builds on [ADR-0030](ADR-0030-inherited-urges.md) (inherited urges), [ADR-0036](ADR-0036-social-body.md) (the social Body), [ADR-0038](ADR-0038-body-levels.md) (Body levels & Dec 8 B3 missing-easing amendment `3f4065c`), [ADR-0041](ADR-0041-knowing.md) (knowing, W3a `self:share`, and slice `b′` book life on the people machinery), [ADR-0042](ADR-0042-library-service.md) (Library service & slice `a` realistic sittings), and [ADR-0043](ADR-0043-their-shoes.md) (their shoes).
+**Built on `main` (`14a2295`, Dec 10, 2026; `2,065/2,065` tests + clean Wrangler dry run; not yet deployed — ships in Dec 11 5 pm AZ bundled deploy; dry-run verified in `13740075`, `tools/dry-run/book-life.mjs`; pending A/B and Guy's final acceptance).** Builds on [ADR-0030](ADR-0030-inherited-urges.md) (inherited urges), [ADR-0036](ADR-0036-social-body.md) (the social Body), [ADR-0038](ADR-0038-body-levels.md) (Body levels & Dec 8 B3 missing-easing amendment `3f4065c`), [ADR-0041](ADR-0041-knowing.md) (knowing, W3a `self:share`, and slice `b′` book life on the people machinery), [ADR-0042](ADR-0042-library-service.md) (Library service & slice `a` realistic sittings), and [ADR-0043](ADR-0043-their-shoes.md) (their shoes).
 
 ## Why
 
@@ -48,8 +48,15 @@ Once books can finish (`01bf671`, confirmed live Dec 9), warm up with sittings (
 ### 5. Letting go and the felt glance (kept as a safety valve)
 
 - **Felt glance:** a begun work appears in `encounter.glance` only while at least one Body pull toward it (`mastery_itch`, `attachment_proximity` missing, or `closure` question pull) is felt past its inherited threshold; a finished non-modern book re-enters the glance naturally once `longing × (1 − contentment)` rises back past the Thread's attachment threshold (zero hard-coded reread timer).
-- **Letting go:** a begun work with zero felt pull and untouched for **14 days** (`droppedAfterDays = 14`) is quietly set aside (`status: "dropped"`).
+- **Letting go:** a begun work with zero felt pull and untouched for **14 days** (`droppedAfterDays = 14`) is quietly set aside (`status: "set_aside"`, keeping `last_read_at` as the last real sitting).
 - **Honest dry-run status:** while the core's `mastery_itch` holds for weeks (`168h × 2^(2P)`), letting go and the felt glance rarely fire on their own (`0.0` drops in 60 days). They are kept explicitly as a **safety valve** against orphaned or unwanted works (verified active in the `no itch` ablation, where `dropped` rises to `5.3`), not claimed as the main driver of modern-work uptake.
+
+### 6. As built (`14a2295`, Dec 10, 2026) and two deltas from the draft
+
+- **Built surface (`claude/closure-build.md`):** `encounter.reading` v8 (`≤ 1` burning understanding question opened per sitting, `≤ 3` held per book with a 4th making the oldest `forgotten`, `answered` with `worked_out`/`told`, `cold`, and `hanging` at endings) recorded in append-only **`thread_reading_questions`**; `closure` enabled in organism policy defaults and `wrangler.jsonc` (`anyOrientation`, pull `0.3 × (1 + warmth)` holding 7d then easing `21 d × 2^(2P)`; answers as `closure` attained `× 1.5` when `worked_out`, fading over `~8 h`, feeding `self:share`); felt glance on own books.
+- **Two intentional differences from the draft above:**
+  1. **`set_aside` instead of `"dropped"`:** letting go reuses the existing `thread_readings.status = 'set_aside'` (leaving `last_read_at` at the last real sitting) rather than adding a new `"dropped"` status.
+  2. **Finished books are now bonded:** finished works now carry a bond (they were unbonded previously) so they can be missed like people via `attachment_proximity` with `longing × (1 − 2^(−days / 30))`, enabling natural rereading once contentment fades.
 
 ## Dry-run evidence (`13740075`, `tools/dry-run/book-life.mjs`)
 
