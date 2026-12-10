@@ -101,10 +101,10 @@ Shared machinery is built **once**; each channel adds only how readings arrive o
 | 4 | **"Close to home"** damping | Easing the `½` vicarious damping toward `1` when the Thread lately lived the same situation itself | Proposed, dry run before build |
 | 5 | **Witnessing** channel | Direct observation of what happens to another person in a shared venue Story ([ADR-0036](ADR-0036-social-body.md) / [ADR-0037](ADR-0037-status-and-conflict.md)) | Proposed |
 
-**Overall Track A reading & attachment build sequence (as of Dec 9, 2026):**
+**Overall Track A reading & attachment build sequence (as of Dec 10, 2026):**
 1. `(a)` realistic sittings ([ADR-0042](ADR-0042-library-service.md)) — **confirmed live on staging Dec 9** (`01bf671`).
-2. `(b′)` books on the people machinery ([ADR-0041](ADR-0041-knowing.md)) — **live on staging Dec 9** (`0804d64`, deployed at `4d5fac1`, schema `2cea485`).
-3. **Missing eases** ([ADR-0038](ADR-0038-body-levels.md) B3 Dec 8 amendment, proposed — deploys Dec 10 evening after `(b′)` snapshot check).
+2. `(b′)` books on the people machinery ([ADR-0041](ADR-0041-knowing.md)) — **confirmed live on staging Dec 10** (`0804d64` / `4d5fac1`: Kaleb `new` sitting `15` pages, `2,707` rows preserved).
+3. **Missing eases** ([ADR-0038](ADR-0038-body-levels.md) B3 Dec 8 amendment) — **built on `main` (`3f4065c`, Dec 10)**, deploys Dec 10 evening (zero schema change).
 4. **Their shoes** (this ADR — shared core + books channel first).
 5. **`closure`** (cognition's burning understanding questions; ADR held until its dry run completes).
 

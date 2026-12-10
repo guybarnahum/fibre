@@ -1,7 +1,7 @@
 ---
 id: adr-0038-body-levels
 status: accepted
-last-reviewed: 2026-12-08
+last-reviewed: 2026-12-10
 canonical: true
 ---
 
@@ -124,7 +124,7 @@ Longing reaches cognition where it did before: contact decisions (toward everyon
 
 ### Proposed Amendment to B3 (December 8, 2026): missing grows, then eases toward a genetic bond-sized floor
 
-**Status: proposed (dry-run verified in `b5b39fc`, `npm run dry-run:missing`; pending build and final acceptance).** Cross-referenced from [ADR-0036](ADR-0036-social-body.md) (R2) and [ADR-0041](ADR-0041-knowing.md) (slice `b′` book life on the people machinery).
+**Status: built on `main` (`3f4065c`, Dec 10; deploys Dec 10 evening — zero schema change; dry-run verified in `b5b39fc` / `9dc1bcc`, `npm run dry-run:missing`; pending staging check and final acceptance).** Cross-referenced from [ADR-0036](ADR-0036-social-body.md) (R2) and [ADR-0041](ADR-0041-knowing.md) (slice `b′` book life on the people machinery).
 
 **Why.** On staging (Dec 5 snapshot), living Threads held 312 bonded pairs (`10/50/90%` bonds `0.05 / 0.17 / 0.50`, max `0.74`), with half apart for a month or more. Under B3 as built, every pair rose over three days and stayed pinned at its full bond forever (`38%` of light bonds and `100%` of middling/deep bonds still felt at day 120, every reminder bringing full sorrow and never pure fond memory), and the same rule kept books from ever being let go.
 
@@ -134,7 +134,7 @@ Guy's direction (December 8, 2026): missing grows over the first days apart, the
 
 - **Rise (unchanged):** `rises = bond × (1 − 2^(−days / 3))²` over the first days apart, holding for 7 days (`easesAfterDays = 7`).
 - **Genetic, configurable floor:** after 7 days apart, missing eases toward **`w × bond^(2 − P)`** of itself:
-  - **`w`** is a species weight in the organism policy (default **`1`**; setting `w = 0` lets every bond ease to nothing);
+  - **`w`** (`missingKeeps` in `core/src/organism-policy.mjs`, `0..1`, optional — defaults to **`1`** when absent; setting `0` lets every bond ease to nothing);
   - **`P`** is the existing `attachment_proximity` locus's inherited `persistence` (the same position that already scales the easing half-life; no new gene and no new urge family):
     - `P = 0` gives `w × bond²` (only deep bonds keep an ache: a `0.74` bond keeps ~55% of itself, a `0.30` bond ~9%, a `0.10` bond ~1%);
     - `P = +1` gives `w × bond` (holds on longer and keeps more of its ache);

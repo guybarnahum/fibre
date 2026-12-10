@@ -1,7 +1,7 @@
 ---
 id: adr-0041-knowing
 status: accepted
-last-reviewed: 2026-12-09
+last-reviewed: 2026-12-10
 canonical: true
 ---
 
@@ -92,8 +92,8 @@ Nothing is labelled. Width and depth are measured for observation only, never sh
 | Order | Slice | Scope | ADR status |
 |---|---|---|---|
 | 1 | (a) | Realistic sitting span (`sittingSpan`) and verbatim anchors (`passagesRead`, `≤ 1,500` chars each; short works read whole) per [ADR-0042](ADR-0042-library-service.md) | **Confirmed live on staging** (`01bf671`, Dec 9 16:28 UTC snapshot: Kaleb's first live sitting covered 24 pages of Josephus, bytes `39,412 → 86,987`, start/middle/end `~1,490`-char anchors, `0.4% → 2.8%`, `~40` sittings to finish vs. `~2,000`) |
-| 2 | (b′) | Books on the people machinery (`thread_engagement_readings` `source_kind: "sitting"`, `regardOfWork` in `social-body.mjs` with `warmthOf`, `apart`, `bondOf` unchanged `knowing × trust × doors × (1 + ½ warmth)` via `READING_DOORS = ["conversation"]` (`0.2`), `longingOf`, core `bonds[].workRef` → `attachment_proximity` on `work:<ref>`, sitting `10 + 30 × clamp((warmth + 0.3) / 1.3)` pages, `mastery_itch` unchanged) | **Live on staging** (`0804d64` / deployed at `4d5fac1`, Dec 9; schema `2cea485` installed in 25 s; snapshot check Dec 10 8:08–8:50 am AZ) |
-| 3 | Missing eases | [ADR-0038](ADR-0038-body-levels.md) / [ADR-0036](ADR-0036-social-body.md) B3 amendment (people and books alike): rises over 3d, holds 7d, eases at `21d × 2^(2P)` toward configurable genetic floor `w × bond^(2 − P)` of itself; reminders return diminished sorrow (`0.4 × current`) + memory joy (`0.15 × bond` as a `mood` moment); no new gene or family | Proposed (`9dc1bcc` dry run) |
+| 2 | (b′) | Books on the people machinery (`thread_engagement_readings` `source_kind: "sitting"`, `regardOfWork` in `social-body.mjs` with `warmthOf`, `apart`, `bondOf` unchanged `knowing × trust × doors × (1 + ½ warmth)` via `READING_DOORS = ["conversation"]` (`0.2`), `longingOf`, core `bonds[].workRef` → `attachment_proximity` on `work:<ref>`, sitting `10 + 30 × clamp((warmth + 0.3) / 1.3)` pages, `mastery_itch` unchanged) | **Confirmed live on staging** (`0804d64` / `4d5fac1`, Dec 10 16:12 UTC snapshot: Kaleb `05:15 UTC` sitting recorded `new` as `source_kind: "sitting"`, 15 pages `86,988 → 117,755` bytes matching unwarmed `~17`-page span, all `2,707` rows preserved; next sitting projected `~26` pages) |
+| 3 | Missing eases | [ADR-0038](ADR-0038-body-levels.md) / [ADR-0036](ADR-0036-social-body.md) B3 amendment (people and books alike): rises over 3d, holds 7d, eases at `21d × 2^(2P)` toward configurable genetic floor `w × bond^(2 − P)` (`missingKeeps` in organism policy); reminders return diminished sorrow (`0.4 × current`) + memory joy (`0.15 × bond` as a `mood` moment); no new gene or family | Built on `main` (`3f4065c`, Dec 10; deploys 5 pm AZ, zero schema change) |
 | 4 | Their shoes | [ADR-0043](ADR-0043-their-shoes.md) (shared record of others + books, vicarious evaluation at `½`, `safety_threat` enabled for vicarious danger, B3 easing of open fates; conversation/jokes, witnessing, hearsay trust weighting, and close-to-home damping follow — the last two dry-run before build) | Proposed (`3004c44` dry run) |
 | 5 | `closure` | Follower's own burning *understanding* questions per story (`≤ 3` open, `≤ 2` new/sitting; unimportant ones go cold; fate tension belongs to the Body in [ADR-0043](ADR-0043-their-shoes.md)), soft/hard/false closures, letting go, felt glance, rereading, afterglow into `self:share` | Held pending dry run |
 
