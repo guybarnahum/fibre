@@ -12,9 +12,10 @@ import { createEncounterVisualization } from "./lived-encounter-visualization.mj
 import { assertPlainObject, canonicalJson, sha256 } from "./persistence-common.mjs";
 import { learningFromReading } from "./knowledge.mjs";
 import { readSitting, sittingBytes } from "./reading-sitting.mjs";
-import { regardOfWork } from "./social-body.mjs";
+import { regardOfOther } from "./social-body.mjs";
 import { socialBodyLoci } from "./lived-now-regulation.mjs";
 import { ENGAGEMENT_READINGS } from "./engagement.mjs";
+import { HAPPENED_WORDS, STRUCK_WORDS } from "./vicarious.mjs";
 
 const DAY_MS=86_400_000;
 // A library's shelves by subject (W1): each filled once from the public-domain
@@ -305,6 +306,20 @@ export async function keepLibraryBooks({catalogue,experienceStore,at,limit=6,pau
   return Object.freeze({results:Object.freeze(results),library:experienceStore.libraryKeeping()});
 }
 
+// Those a reading followed, as World records them: named, in its words, each once.
+function followedIn(people){
+  if(!Array.isArray(people))return [];
+  const named=new Set();
+  return people.slice(0,3).flatMap(person=>{
+    const who=typeof person?.who==="string"?person.who.trim().replace(/\s+/gu," "):"";
+    const key=who.toLowerCase();
+    if(!who||who.length>60||named.has(key)||!HAPPENED_WORDS.includes(person.happened)||!STRUCK_WORDS.includes(person.struck))return [];
+    named.add(key);
+    const words=(value)=>typeof value==="string"?value.trim().slice(0,160):"";
+    return [{who,wants:words(person.wants),fears:words(person.fears),happened:person.happened,struck:person.struck}];
+  });
+}
+
 // Reading a book one has taken up: World supplies the actual pages it reaches,
 // from where this Thread left off; what it makes of them is its own. Its place
 // in the book is kept, with whether it means to go on. If the pages cannot be
@@ -319,7 +334,7 @@ export async function readHolding({thread,situation,holdingRef,describeSelf,cata
   const kept=experienceStore.keptBookText?.(workRef)??null;
   // A sitting: as far as its warmth toward the book so far carries it, and
   // the moments it dwells on.
-  const {warmth}=regardOfWork({experienceStore,threadId:thread.threadId,workRef,at:situation.establishedAt,
+  const {warmth}=regardOfOther({experienceStore,threadId:thread.threadId,other:{kind:"work",workRef},at:situation.establishedAt,
     attachmentLocus:socialBodyLoci(thread).attachment});
   let sitting;
   try{sitting=await readSitting({catalogue,holding,kept,fromByte,spanBytes:sittingBytes(warmth),maxChars:PASSAGE_CHARACTERS});}
@@ -351,8 +366,11 @@ export async function readHolding({thread,situation,holdingRef,describeSelf,cata
   const invocation=await modelAdapter.invoke({
     ...promptRequest("encounter.reading",{threadId:thread.threadId}),
     input,
-    responseSchema:{type:"object",additionalProperties:false,required:["experienceText","engagement","keepReading"],
+    responseSchema:{type:"object",additionalProperties:false,required:["experienceText","engagement","people","keepReading"],
       properties:{experienceText:{type:"string",minLength:1,maxLength:1200},engagement:{type:"string",enum:[...ENGAGEMENT_READINGS]},
+        people:{type:"array",maxItems:3,items:{type:"object",additionalProperties:false,required:["who","wants","fears","happened","struck"],
+          properties:{who:{type:"string",minLength:1,maxLength:60},wants:{type:"string",maxLength:160},fears:{type:"string",maxLength:160},
+            happened:{type:"string",enum:[...HAPPENED_WORDS]},struck:{type:"string",enum:[...STRUCK_WORDS]}}}},
         keepReading:{type:"boolean"}}},
     clientRequestId:`encounter-reading_${sha256(canonicalJson(input)).slice(0,40)}`,
   });
@@ -386,6 +404,10 @@ export async function readHolding({thread,situation,holdingRef,describeSelf,cata
   // warmth toward the book is made of these, as toward a person (Dec 8).
   experienceStore.recordEngagementReading({threadId:thread.threadId,reading:output.engagement,sourceKind:"sitting",
     sourceRef:sittingId,at});
+  // Those it followed in the pages (ADR-0043): its Body feels what happens to
+  // them through how they struck it. A reading that names no one, or names
+  // them in words World does not use, follows no one.
+  experienceStore.recordStoryPeople?.({threadId:thread.threadId,workRef,sittingId,at,people:followedIn(output.people)});
   const nextByte=sitting.sittingSpan.nextByte;
   return experienceStore.recordThreadReading({threadId:thread.threadId,workRef,holdingRef,title:book.title,
     nextByte,status:nextByte===null?"finished":output.keepReading===true?"reading":"set_aside",at});

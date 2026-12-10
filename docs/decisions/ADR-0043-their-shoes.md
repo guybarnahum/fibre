@@ -72,7 +72,7 @@ When someone's fate is left unresolved (a character left in peril between readin
   - Because characters and heard-of people hold only the `conversation` door (`0.2`), their bond stays acquaintance-sized, so an abandoned book's worry fades naturally within weeks and only deep attachments leave a quiet trace.
   - Keying the floor to raw attitude instead of bond was **rejected** by the dry run: it kept `35%` of abandoned worries pinned at 120 days (vs. `6%` on bond).
 - **Resuming & closing:** taking the story up again revives the unresolved worry at its current smaller size (just like a reminder in B3); when a later sitting or report answers the fate, the open worry closes and enters **`mood`** as relief or grief.
-- **Boundary with `closure`:** unresolved character/person fates belong here (Body tension); open *understanding* questions belong to cognition (`closure`, separate ADR held until its dry run completes).
+- **Boundary with `closure`:** unresolved character/person fates belong here (Body tension); open *understanding* questions belong to cognition (`closure`, [ADR-0044](ADR-0044-closure.md)).
 
 ## Dry-run evidence (`npm run dry-run:their-shoes`)
 
@@ -106,7 +106,7 @@ Shared machinery is built **once**; each channel adds only how readings arrive o
 2. `(b′)` books on the people machinery ([ADR-0041](ADR-0041-knowing.md)) — **confirmed live on staging Dec 10** (`0804d64` / `4d5fac1`: Kaleb `new` sitting `15` pages, `2,707` rows preserved).
 3. **Missing eases** ([ADR-0038](ADR-0038-body-levels.md) B3 Dec 8 amendment) — **built on `main` (`3f4065c`, Dec 10)**, deploys Dec 10 evening (zero schema change).
 4. **Their shoes** (this ADR — shared core + books channel first).
-5. **`closure`** (cognition's burning understanding questions; ADR held until its dry run completes).
+5. **`closure`** ([ADR-0044](ADR-0044-closure.md) — cognition's burning understanding questions, `closure` attained joy into `self:share`, 30-day post-finish contentment; proposed, dry-run verified in `13740075`).
 
 ## Vision and ambition guard
 
@@ -116,7 +116,7 @@ Shared machinery is built **once**; each channel adds only how readings arrive o
   - Conversation/jokes, hearsay, and witnessing channels: **deferred** behind the shared core + books slice (same core machinery; each channel adds only how readings arrive);
   - Real physical World hazards for `safety_threat`: **deferred** ([ADR-0036](ADR-0036-social-body.md); same family);
   - Non-text film/image channels: **deferred** to [ADR-0042](ADR-0042-library-service.md) `L-5`;
-  - Understanding questions (`closure`): **deferred** to its own ADR after its dry run completes.
+  - Understanding questions (`closure`): **owned by [ADR-0044](ADR-0044-closure.md)** (proposed, dry-run verified in `13740075`).
 - **No new gene or urge family:** every vicarious drive runs through existing ADR-0030 urge families (`safety_threat`, `standing_flare`, `attachment_proximity`, `mastery_itch`, `mood`) and existing inherited loci.
 - **Causal individuality & falsification:** directly falsifiable by the three dry-run ablations (`spread = 0` flattening `0–2.9` to `~2`; no easing pinning at `100%`; attitude floor pinning at `35%` vs. `6%` on bond) and post-build staging inspection of feeling words in consolidated experience.
 - **Permanent constraints:** none.

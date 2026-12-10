@@ -353,6 +353,35 @@ const MISSING_BOOK=Object.freeze([
   [0.4,(title)=>`You miss "${title}".`],
   [1.01,(title)=>`You miss "${title}" a great deal.`],
 ]);
+// In their shoes (ADR-0043): what happens to someone it knows of, felt as
+// its own Body feels it, through how they struck it. For someone it warms
+// to, their harm is its own by the family it is felt through, their good its
+// gladness; for someone it dislikes, the sign turns.
+const FOR_LIKED_HARMED=Object.freeze({
+  safety_threat:(who)=>`You are afraid for ${who}.`,
+  attachment_proximity:(who)=>`Your heart goes out to ${who}.`,
+  standing:(who)=>`You feel ${who}'s sting as if it were yours.`,
+  mastery_itch:(who)=>`You are sorry for ${who}.`,
+});
+const FOR_LIKED_HELPED=(who)=>`You are glad for ${who}.`;
+const FOR_DISLIKED_HARMED=(who)=>`You are not sorry to see ${who} brought low.`;
+const FOR_DISLIKED_HELPED=(who)=>`It galls you that ${who} prospers.`;
+const OTHERS_SAID=2;
+export function feltForOthers(regulationFrame){
+  const lines=[],said=new Set();
+  const felt=(regulationFrame?.drives??[]).filter(item=>item.vicarious&&item.felt!==false&&item.pressure>0
+    &&regulationFrame.otherNames?.[item.targetRef]).sort((a,b)=>b.pressure-a.pressure);
+  for(const item of felt){
+    if(said.has(item.targetRef)||said.size>=OTHERS_SAID)continue;
+    said.add(item.targetRef);
+    const {who,title=null}=regulationFrame.otherNames[item.targetRef];
+    const name=title===null?who:`${who} in "${title}"`;
+    const harmed=item.attitude>0?item.progressError<0:item.progressError>0;
+    lines.push(item.attitude>0?(harmed?FOR_LIKED_HARMED[item.family]:FOR_LIKED_HELPED)(name)
+      :(harmed?FOR_DISLIKED_HARMED:FOR_DISLIKED_HELPED)(name));
+  }
+  return lines;
+}
 const PLACE=Object.freeze({
   frustrated:"People do not give you the regard you feel is yours.",
   calm:"You feel at ease with your place among these people.",
@@ -528,6 +557,7 @@ export function feltSocialBody(regulationFrame){
     lines.push(lately?LATELY[mood.orientation==="avoid"?"sour":"good"]:band(mood.orientation==="avoid"?SOUR:SPIRITS,mood.pressure));
   }
   lines.push(...[...feltTowardPeople(regulationFrame).values()].flat());
+  lines.push(...feltForOthers(regulationFrame));
   const place=regulationFrame.drives.find(item=>item.family==="standing"&&item.targetRef==="self:standing")??null;
   if(place!==null){
     if(place.felt!==false&&place.pressure>0){

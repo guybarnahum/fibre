@@ -397,6 +397,32 @@ function normalizeBonds(value) {
   });
 }
 
+// Others this Thread has in mind (their shoes, ADR-0043): what is happening
+// or just happened to someone it knows of, as World measured it, felt
+// through the family its own life would feel it through; the size is signed
+// (good or bad for them), the attitude is its warmth toward them. An open
+// fate is someone it left in danger, eased as missing eases.
+const VICARIOUS_FAMILIES = Object.freeze(["safety_threat", "standing", "attachment_proximity", "mastery_itch"]);
+function normalizeOthers(value) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > 4) throw new TypeError("perceptFrame.others must list at most four");
+  return value.map((other, index) => {
+    const name = `perceptFrame.others[${index}]`;
+    plainObject(name, other);
+    if (!VICARIOUS_FAMILIES.includes(other.family)) throw new TypeError(`${name}.family is not felt for others`);
+    const signed = (field) => { const v = finite(`${name}.${field}`, other[field]); if (v < -1 || v > 1) throw new TypeError(`${name}.${field} must be -1..1`); return v; };
+    return {
+      otherRef: nonEmpty(`${name}.otherRef`, other.otherRef),
+      family: other.family,
+      size: signed("size"),
+      attitude: signed("attitude"),
+      situation: nonEmpty(`${name}.situation`, other.situation),
+      open: other.open === true,
+      evidenceRefs: normalizeRefs(`${name}.evidenceRefs`, other.evidenceRefs),
+    };
+  });
+}
+
 // Where this Thread feels it stands (ADR-0037), as World measured it from the
 // regard it perceived: in general (self, from -1 to 1, and gap, how the
 // regard it has been shown lately compares with what it expects, null when
@@ -486,6 +512,7 @@ export function normalizePerceptFrame(value) {
     trust: normalizeTrust(value.trust),
     bonds: normalizeBonds(value.bonds),
     standing: normalizeStanding(value.standing),
+    others: normalizeOthers(value.others),
     mood: normalizeMood(value.mood),
     urgeAvailability:normalizeUrgeAvailability(value.urgeAvailability??{}),
     urgeTriggers:normalizeUrgeTriggers(value.urgeTriggers??[]),
@@ -802,6 +829,25 @@ function basalDrives(percept, profile) {
       ...(person.recognition===null?{}:{recognition:person.recognition.act})});
   }
 
+  // In their shoes (ADR-0043): what happens to someone else is felt as if it
+  // were happening to it, damped (it is not), through the same family and
+  // the same inherited genes; a liked one's pain is its pain, a disliked
+  // one's fall satisfies (the sign turns with attitude). Never attained: it
+  // is not its own need met.
+  for (const other of percept.others) {
+    const pressure = Math.min(1, Math.abs(other.size) * Math.abs(other.attitude) * VICARIOUS_DAMPING);
+    const valence = Math.sign(other.size) * Math.sign(other.attitude);
+    drives.push({...drive({
+      family:other.family,
+      targetRef:`other:${other.otherRef}`,
+      orientation:"maintain",
+      pressure,
+      urgency:pressure,
+      progressError:valence * pressure,
+      evidenceRefs:[...new Set([...evidenceRefs,...other.evidenceRefs])],
+    }), vicarious:true, attitude:other.attitude, situation:other.situation, ...(other.open ? {open:true} : {})});
+  }
+
   // A mood is the Body's general tone, felt as sour or light whatever caused
   // it, less the part of how life has been going it has adapted to: most of
   // a good life, less of a hard one (people adapt to good fortune more fully
@@ -934,6 +980,8 @@ function socialResonance(percept, profile) {
 // other way; never a need it does not touch, and never past half again or
 // below half (npm run dry-run:mood: a stronger tint breeds sour spells).
 const MOOD_TINT=0.6;
+// How much of what happens to another is felt (ADR-0043): it is not happening to it.
+const VICARIOUS_DAMPING=0.5;
 const MOOD_ADAPTED=Object.freeze({good:0.8,bad:0.4});
 function moodTinted(drives,mood){
   const toward=Math.min(1.5,Math.max(0.5,1+MOOD_TINT*mood)),wary=Math.min(1.5,Math.max(0.5,1-MOOD_TINT*mood));

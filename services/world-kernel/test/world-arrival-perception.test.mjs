@@ -570,6 +570,30 @@ test("a book is warmed to as a person is, from how each sitting felt in the read
   }finally{ctx.close();}
 });
 
+test("a reader keeps who it followed in the pages, what happened to them and how they struck it, as it read them; a name World cannot use is followed no further",async()=>{
+  const ctx=setup();
+  try{
+    const [holding]=await displayHoldings({venueRef:"venue_verified_cafe",
+      catalogue:{async listWorks(){return WORKS;}},experienceStore:ctx.store,at:AT});
+    const bytes=new TextEncoder().encode(`*** START OF THE PROJECT GUTENBERG EBOOK TIDES ***\n\n${"The tide came in. ".repeat(4000)}\n`);
+    const catalogue={readPassage:(args)=>readGutenbergPassage({...args,fetchImpl:null,kept:{read:(from,length)=>bytes.slice(from,from+length)}})};
+    const people=[{who:"Jonathan  Ward",wants:"to cross before the tide",fears:"the water",happened:"in_danger",struck:"admire"},
+      {who:"jonathan ward",wants:"",fears:"",happened:"achieved",struck:"admire"},
+      {who:"The Ferryman",wants:"his fare",fears:"nothing",happened:"seized_the_day",struck:"dislike"}];
+    let asked=null;
+    await readHolding({thread:ctx.threads.get(ctx.ids[0]),situation:ctx.situations[0],holdingRef:holding.holdingRef,describeSelf:"A person",
+      catalogue,experienceStore:ctx.store,modelAdapter:{async invoke(request){asked=request.responseSchema;
+        return {output:{experienceText:"I hold my breath for him.",engagement:"new",people,keepReading:true}};}}});
+    assert.ok(asked.required.includes("people"),"the reading did not ask whom it followed");
+    const workRef=`gutenberg:${holding.work.sourceId}`;
+    const seen=ctx.store.storyAppearances(ctx.ids[0],workRef,"JONATHAN WARD",{before:"2026-10-19T00:00:00.000Z"});
+    assert.deepEqual(seen.map(item=>[item.happened,item.struck]),[["in_danger","admire"]],
+      "someone followed was not kept once, as the reader first named them");
+    assert.equal(ctx.store.storyAppearances(ctx.ids[0],workRef,"The Ferryman",{before:"2026-10-19T00:00:00.000Z"}).length,0,
+      "what happened was kept in words World does not use");
+  }finally{ctx.close();}
+});
+
 test("the library keeps its own copy of a book, and its pages are read from it when the catalogue is down",async()=>quietly(async()=>{
   const ctx=setup();
   try{

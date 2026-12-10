@@ -23,6 +23,8 @@ const PASSAGE_TEXT_LIMIT=1_500;
 // Enough of a reader's latest sittings with a book for knowing it and warmth
 // toward it: older ones add almost nothing more (book life, Dec 8).
 const READING_CONTACTS_KEPT=24;
+// One person in a story, whatever case or spacing the reader gave the name.
+const storyWhoKey=(who)=>String(who).trim().replace(/\s+/gu," ").toLowerCase();
 
 function digest(value) {
   return `sha256:${sha256(canonicalJson(value))}`;
@@ -3199,6 +3201,49 @@ export class LivedExperienceStore {
       FROM thread_reading_sittings WHERE thread_id=? AND work_ref=? AND read_at<? ORDER BY read_at DESC LIMIT ?`)
       .all(threadId,workRef,before,READING_CONTACTS_KEPT).reverse()
       .map(row=>Object.freeze({at:row.read_at,passages:row.passages})));
+  }
+
+  // Those the reader followed in one sitting (their shoes, ADR-0043), as it
+  // read them. The same name in the same work is the same person.
+  recordStoryPeople({threadId,workRef,sittingId,at,people}){
+    assertId("story people threadId",threadId);
+    assertNonEmpty("story people work",workRef);
+    assertNonEmpty("story people sitting",sittingId);
+    assertIsoTimestamp("story people at",at);
+    if(!Array.isArray(people)||people.length>3)throw new TypeError("a sitting follows at most three people");
+    const insert=this.#database.prepare(`INSERT INTO thread_story_people(sitting_id,who_key,thread_id,work_ref,read_at,
+      who,wants,fears,happened,struck) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(sitting_id,who_key) DO NOTHING`);
+    for(const {who,wants,fears,happened,struck} of people)
+      insert.run(sittingId,storyWhoKey(who),threadId,workRef,at,who.trim(),wants,fears,happened,struck);
+  }
+
+  // Each time someone in a story was read of before `before`, oldest first:
+  // when, and how their doings struck the reader.
+  storyAppearances(threadId,workRef,who,{before}){
+    assertId("story appearances threadId",threadId);
+    assertNonEmpty("story appearances work",workRef);
+    assertIsoTimestamp("story appearances before",before);
+    return Object.freeze(this.#database.prepare(`SELECT read_at,struck,happened FROM thread_story_people
+      WHERE thread_id=? AND work_ref=? AND who_key=? AND read_at<? ORDER BY read_at DESC LIMIT ?`)
+      .all(threadId,workRef,storyWhoKey(who),before,READING_CONTACTS_KEPT).reverse()
+      .map(row=>Object.freeze({at:row.read_at,struck:row.struck,happened:row.happened})));
+  }
+
+  // Everyone it read of in stories between `since` and `until`, oldest
+  // first; with `endangered`, only those it read of in danger then.
+  storyPeopleRead(threadId,{since,until,endangered=false,limit=240}){
+    assertId("story people threadId",threadId);
+    assertIsoTimestamp("story people since",since);
+    assertIsoTimestamp("story people until",until);
+    if(!Number.isSafeInteger(limit)||limit<1||limit>480)throw new TypeError("story people must be bounded");
+    return Object.freeze(this.#database.prepare(`SELECT work_ref,who_key,who,happened,struck,read_at,sitting_id
+      FROM thread_story_people AS seen WHERE thread_id=? AND read_at>=? AND read_at<?
+      ${endangered?`AND EXISTS (SELECT 1 FROM thread_story_people AS danger WHERE danger.thread_id=seen.thread_id
+        AND danger.work_ref=seen.work_ref AND danger.who_key=seen.who_key AND danger.happened='in_danger'
+        AND danger.read_at>=? AND danger.read_at<?)`:""}
+      ORDER BY read_at DESC LIMIT ?`)
+      .all(threadId,since,until,...(endangered?[since,until]:[]),limit).reverse().map(row=>Object.freeze({workRef:row.work_ref,whoKey:row.who_key,
+        who:row.who,happened:row.happened,struck:row.struck,at:row.read_at,sittingId:row.sitting_id})));
   }
 
   listReadingSittings(threadId,workRef,{limit=12}={}){

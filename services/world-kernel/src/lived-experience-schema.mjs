@@ -588,6 +588,28 @@ export function createLivedExperienceTables(database) {
     CREATE TRIGGER IF NOT EXISTS thread_reading_sittings_no_update
       BEFORE UPDATE ON thread_reading_sittings
       BEGIN SELECT RAISE(ABORT,'thread_reading_sittings is append-only'); END;
+    -- Those a reader followed in a sitting (their shoes, ADR-0043): who, what
+    -- it read them to want and fear, what just happened to them in its own
+    -- words, and how their doings struck it.
+    CREATE TABLE IF NOT EXISTS thread_story_people (
+      sitting_id TEXT NOT NULL,
+      who_key TEXT NOT NULL,
+      thread_id TEXT NOT NULL,
+      work_ref TEXT NOT NULL,
+      read_at TEXT NOT NULL,
+      who TEXT NOT NULL CHECK (length(who) BETWEEN 1 AND 60),
+      wants TEXT NOT NULL CHECK (length(wants)<=160),
+      fears TEXT NOT NULL CHECK (length(fears)<=160),
+      happened TEXT NOT NULL,
+      struck TEXT NOT NULL CHECK (struck IN ('admire','ordinary','dislike')),
+      PRIMARY KEY (sitting_id,who_key),
+      FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS idx_thread_story_people_read ON thread_story_people(thread_id,read_at);
+    CREATE INDEX IF NOT EXISTS idx_thread_story_people_who ON thread_story_people(thread_id,work_ref,who_key,read_at);
+    CREATE TRIGGER IF NOT EXISTS thread_story_people_no_update
+      BEFORE UPDATE ON thread_story_people
+      BEGIN SELECT RAISE(ABORT,'thread_story_people is append-only'); END;
     CREATE TABLE IF NOT EXISTS thread_appointment_outcomes (
       appointment_id TEXT PRIMARY KEY,
       outcome TEXT NOT NULL CHECK (outcome IN ('kept','broken')),

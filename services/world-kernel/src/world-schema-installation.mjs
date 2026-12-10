@@ -112,7 +112,7 @@ export function installWorldSchemas(storage,{deploymentGitSha="local",schemaDige
       "thread_life_rest","thread_life_rest_events",
       "relationship_ledger","relationship_doors",
       "information_disclosure_records","thread_knowledge_events",
-      "thread_reading_sittings",
+      "thread_reading_sittings","thread_story_people",
       "library_book_texts","library_book_text_chunks",
     ]){
       database.prepare(`SELECT 1 FROM "${name}" LIMIT 1`).get();

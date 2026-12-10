@@ -346,12 +346,19 @@ function talksFelt({experienceStore,threadId,contacts,at}){
     return {at:when,peak,tone:(peak+end)/2};
   });
 }
+// How time with someone felt, as a tracked level: each moment's tone moves it
+// part of the way (more slowly the more persistent the attachment locus),
+// and being valued by them lifts it a while. One track for anyone, whatever
+// the channel: talks with a person, sittings with a book, a story's people.
+function warmthFrom({felt,valued=[],at,attachmentLocus=null}){
+  const rate=WARMTH_RATE*2**(-(attachmentLocus?.persistence??0));
+  return bodyLevel({at,events:[...felt.map(moment=>({at:moment.at,value:moment.tone})),...valued],
+    baseline:{track:{rate}},halfLife:VALUED_HALF_LIFE_MS,bound:{min:-1,max:1}}).level;
+}
 export function warmthOf({experienceStore,threadId,contacts,regard,at,attachmentLocus=null}){
   const talks=talksFelt({experienceStore,threadId,contacts,at});
   const valued=regard.filter(act=>act.by==="them"&&VALUED_BY[act.act]).map(act=>({at:act.at,size:VALUED_BY[act.act]}));
-  const rate=WARMTH_RATE*2**(-(attachmentLocus?.persistence??0));
-  const warmth=bodyLevel({at,events:[...talks.map(talk=>({at:talk.at,value:talk.tone})),...valued],
-    baseline:{track:{rate}},halfLife:VALUED_HALF_LIFE_MS,bound:{min:-1,max:1}}).level;
+  const warmth=warmthFrom({felt:talks,valued,at,attachmentLocus});
   const promise=bodyLevel({at,events:talks.filter(talk=>talk.peak>0).map(talk=>({at:talk.at,size:talk.peak})),
     halfLife:PROMISE_HALF_LIFE_MS,bound:{saturate:1}}).level;
   return Object.freeze({warmth:rounded(warmth),promise:rounded(promise)});
@@ -395,26 +402,40 @@ export function regardOf({experienceStore,threadId,otherThreadId,at,trustLocus=n
       &&(lastInPerson===null||contact.at>lastInPerson)).map(contact=>contact.at))});
 }
 
-// A book this Thread reads, as the social Body regards anyone (book life,
-// Guy, Dec 8: a book is like a conversation with a stranger; reuse, not
-// duplication): each sitting is time with it, a conversation whose turns are
-// the passages that reached the reader, so it comes to know the book as it
-// would a person; how each sitting felt (the same private word live talk
-// records) makes its warmth toward it; and a book never harms its reader, so
-// trust is the safety those sittings built. Being apart is the days since it
-// last read on. Messages and slights do not reach a book.
-export function regardOfWork({experienceStore,threadId,workRef,at,attachmentLocus=null}){
-  const contacts=(experienceStore.readingContacts?.(threadId,workRef,{before:at})??[])
-    .map(sitting=>({at:sitting.at,kind:"conversation",turns:sitting.passages}));
+// Anyone this Thread knows of, regarded one way whatever the channel (Guy,
+// Dec 8–9: a book is like a conversation with a stranger; "we need
+// unification: this is how media leaks into real life and into our psyche";
+// ADR-0043). `other` names who:
+//   {kind:"thread", threadId}  a Thread it has met: time together, how it
+//                              felt, what they did to it (regardOf);
+//   {kind:"work", workRef}     a book it reads: each sitting is time with it,
+//                              a conversation whose turns are the passages
+//                              that reached it, warmed by how each felt (the
+//                              private word talk records);
+//   {kind:"story", workRef, who}  someone in a story it reads: each sitting
+//                              they appear in is time with them, warmed by
+//                              how their doings struck it.
+// Read of, not met: such an other never harms the reader, so trust is the
+// safety those encounters built; messages and slights do not reach them;
+// being apart is the days since the last.
+export function regardOfOther({experienceStore,threadId,other,at,trustLocus=null,standingLocus=null,attachmentLocus=null}){
+  if(other.kind==="thread")return regardOf({experienceStore,threadId,otherThreadId:other.threadId,at,trustLocus,standingLocus,attachmentLocus});
+  const read=other.kind==="work"
+    ?(experienceStore.readingContacts?.(threadId,other.workRef,{before:at})??[]).map(sitting=>({at:sitting.at,turns:sitting.passages}))
+    :(experienceStore.storyAppearances?.(threadId,other.workRef,other.who,{before:at})??[]).map(seen=>({at:seen.at,turns:1,tone:STRUCK[seen.struck]}));
+  const contacts=read.map(item=>({at:item.at,kind:"conversation",turns:item.turns}));
   if(contacts.length===0)return NO_ONE;
   const {knowing,current}=familiarityOf(contacts,at);
   const lived=livedTrust({contacts,acts:[],at,weights:SPECIES_WEIGHTS,pace:1});
   const apart=rounded(days(contacts.at(-1).at,at));
+  const felt=other.kind==="work"?warmthOf({experienceStore,threadId,contacts,regard:[],at,attachmentLocus})
+    :Object.freeze({warmth:rounded(warmthFrom({felt:read.filter(item=>item.tone!==undefined),at,attachmentLocus})),promise:0});
   return Object.freeze({...NO_ONE,knowing:rounded(knowing),staleness:rounded(knowing*(1-current)),trust:rounded(lived.trust),
-    ...warmthOf({experienceStore,threadId,contacts,regard:[],at,attachmentLocus}),
-    apartDays:apart,apartInPersonDays:apart,messagedAt:Object.freeze([])});
+    ...felt,apartDays:apart,apartInPersonDays:apart,messagedAt:Object.freeze([])});
 }
-// The one door open between a reader and a book: it speaks, the reader takes it in.
+// How the doings of someone in a story struck the reader, as a tone of time with them.
+const STRUCK=Object.freeze({admire:1,ordinary:0.1,dislike:-1});
+// The one door open between a reader and what it reads: it speaks, the reader takes it in.
 export const READING_DOORS=Object.freeze(["conversation"]);
 
 // The bond (ADR-0036 R2): how much a person has come to matter to this Body,
