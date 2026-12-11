@@ -145,6 +145,7 @@
     "dry-run:encounters": "node --disable-warning=ExperimentalWarning tools/dry-run/encounters.mjs",
     "dry-run:rivalry": "node --disable-warning=ExperimentalWarning tools/dry-run/rivalry.mjs",
     "dry-run:social-battery": "node --disable-warning=ExperimentalWarning tools/dry-run/social-battery.mjs",
+    "dry-run:social-signal": "node --disable-warning=ExperimentalWarning tools/dry-run/social-signal.mjs",
     "dry-run:ambience": "node --disable-warning=ExperimentalWarning tools/dry-run/ambience.mjs",
     "dry-run:mood": "node tools/deployment/run-with-progress.mjs dry-run:mood node --disable-warning=ExperimentalWarning tools/dry-run/mood.mjs",
     "library:keep": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/ops/library-keep.mjs",
