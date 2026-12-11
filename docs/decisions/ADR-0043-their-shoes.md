@@ -1,13 +1,13 @@
 ---
 id: adr-0043-their-shoes
 status: proposed
-last-reviewed: 2026-12-10
+last-reviewed: 2026-12-11
 canonical: true
 ---
 
 # ADR-0043 — Their shoes: one record of others across channels, and vicarious feeling through the Thread's own Body
 
-**Proposed December 9, 2026** (dry-run verified via `npm run dry-run:their-shoes`; pending build and Guy's acceptance). Builds on [ADR-0030](ADR-0030-inherited-urges.md) (inherited urges), [ADR-0036](ADR-0036-social-body.md) (the social Body), [ADR-0037](ADR-0037-status-and-conflict.md) (standing and slights), [ADR-0038](ADR-0038-body-levels.md) (Body levels, including the proposed Dec 8 B3 missing-easing amendment), [ADR-0040](ADR-0040-disclosure.md) (disclosure ledger), [ADR-0041](ADR-0041-knowing.md) (knowing and slice `b′` book life on the people machinery), and [ADR-0042](ADR-0042-library-service.md) (Library service).
+**Proposed December 9, 2026** (dry-run verified via `npm run dry-run:their-shoes`; Row 1 built `8469aa4`; §1 amended and Rows 3–4 dry-run verified by [ADR-0045](ADR-0045-encounters-are-encounters.md) on Dec 11, 2026; pending Guy's acceptance). Builds on [ADR-0030](ADR-0030-inherited-urges.md) (inherited urges), [ADR-0036](ADR-0036-social-body.md) (the social Body), [ADR-0037](ADR-0037-status-and-conflict.md) (standing and slights), [ADR-0038](ADR-0038-body-levels.md) (Body levels, including the proposed Dec 8 B3 missing-easing amendment), [ADR-0040](ADR-0040-disclosure.md) (disclosure ledger), [ADR-0041](ADR-0041-knowing.md) (knowing and slice `b′` book life on the people machinery), and [ADR-0042](ADR-0042-library-service.md) (Library service).
 
 ## Why
 
@@ -22,7 +22,9 @@ Guy's direction (December 9, 2026): **unify how Threads feel toward others acros
 
 ## Decision
 
-### 1. One unified record of others across every channel (on the people machinery)
+### 1. One unified record of others across every channel (on the people machinery; amended by [ADR-0045](ADR-0045-encounters-are-encounters.md))
+
+*(Amendment, Dec 11, 2026: [ADR-0045](ADR-0045-encounters-are-encounters.md) generalizes this record to **all entity kinds** — `thread:`, `human:`, `work:`, `figure:`, `place:` — under one `encountersOf` / `regardOfOther` / `recognitionOf` path, and records the `U0` dry-run outcomes below.)*
 
 Every person a Thread knows of — whether **met in person**, **told about (hearsay)**, **read about** (in a book, play, essay, or news piece), or **a figure in a joke** — lives in **one unified record** evaluated by the existing people machinery ([ADR-0036](ADR-0036-social-body.md), [ADR-0038](ADR-0038-body-levels.md), [ADR-0041](ADR-0041-knowing.md) slice `b′`):
 
@@ -31,8 +33,9 @@ Every person a Thread knows of — whether **met in person**, **told about (hear
 - **Bond** uses `bondOf` **unchanged**: `knowing × trust × doors × (1 + ½ warmth)`.
   - **Reading or being told opens only the `conversation` door (`0.2`)** — the same `READING_DOORS = ["conversation"]` ceiling established in [ADR-0041](ADR-0041-knowing.md) slice `b′`, so characters, third parties, and figures in jokes stay at an acquaintance-scale bond (`~0.2–0.3`) and never outrank deep multi-door real-life relationships.
   - **Meeting in person** opens the full social doors (`conversation`, `contact`, `time`, `place`, etc.) on that exact same record.
-- **Hearsay about a real Thread (through [ADR-0040](ADR-0040-disclosure.md); proposed, dry run before build):**
-  - When a Thread hears about a real third-party Thread in conversation or a message, the telling passes through the existing **`information_disclosure_records`** ledger ([ADR-0040](ADR-0040-disclosure.md)) and updates the listener's unified record for that real Thread, **weighted by the listener's `trust` in the teller** ([ADR-0036](ADR-0036-social-body.md) S3/R1). A trusted friend's report moves attitude and knowing strongly; an untrusted teller barely moves them. *(Trust weighting is proposed and will be dry-run before build.)*
+- **Hearsay about a real Thread (through [ADR-0040](ADR-0040-disclosure.md); dry-run verified Dec 11 in [ADR-0045](ADR-0045-encounters-are-encounters.md)):**
+  - When a Thread hears about a real third-party Thread in conversation or a message, the telling passes through the existing **`information_disclosure_records`** ledger ([ADR-0040](ADR-0040-disclosure.md)) and updates the listener's unified record for that real Thread (`23%` of first meetings heard of beforehand, `68%` right in sign, faint prior warmth `0.08`).
+  - **Trust weighting cut as decorative (Dec 11 U0 dry run):** Weighting hearsay by the listener's `trust` in the teller made no difference (`68%` weighted vs. `68%` unweighted; `64%` both even with acquaintances misreporting), because tellers are mostly trusted friends. Trust weighting is dropped from the build and deferred ([ADR-0045](ADR-0045-encounters-are-encounters.md)).
 - **Jokes as tiny stories:**
   - A joke is a miniature story whose **punchline is closure**, coloured by the listener's **attitude toward the butt** of the joke through the exact same signed vicarious evaluation below (a stumble or comeuppance lands warmly/amusingly when the butt is disliked or lightly regarded, and winces when the butt is deeply liked).
 
@@ -46,8 +49,8 @@ Every vicarious feeling travels through the single Body regulation path (`core/s
 - **Sign turns with attitude:**
   - Toward someone **liked** (`attitude > 0`): their danger is felt as vicarious fear/worry, their slight as vicarious indignation, their loss as vicarious sorrow, their breakthrough as vicarious lift, their failure as vicarious dismay.
   - Toward someone **disliked** (`attitude < 0`): **the sign turns** — their setback, comeuppance, or punchline registers positively (relief / schadenfreude / amusement), while their undeserved triumph registers negatively (dismay / sting).
-- **"Close to home" (damping eases — proposed, dry run before build):**
-  - When the Thread has **lately lived the same situation itself** (e.g., recently stung by a slight, recently suffered a loss, recently felt threatened, or recently struggled with mastery), the `½` damping eases toward `1` (never exceeding first-person intensity). Personal history directly bends how strongly a story, joke, or piece of news hits — and the resulting vicarious drive spills into mood (`moodOf`, [ADR-0038](ADR-0038-body-levels.md) B5) and experience consolidation, letting media leak naturally into life and psyche. *(Proposed, not yet dry-run; excluded from build row 1 until dry-run verified.)*
+- **"Close to home" (damping eases — dry-run verified Dec 11 in [ADR-0045](ADR-0045-encounters-are-encounters.md)):**
+  - When the Thread has **lately lived the same situation itself** (same urge family, `bodyLevel` deviation fading with a 3-day half-life), the `½` damping eases smoothly toward `1` (`0.5 + 0.5 × lately`, never exceeding first-person intensity: `15/62` moments eased, `+9%` more felt overall, `0` over first-person in `npm run dry-run:encounters`). Personal history directly bends how strongly a story, joke, or piece of news hits — and the resulting vicarious drive spills into mood (`moodOf`, [ADR-0038](ADR-0038-body-levels.md) B5) and experience consolidation, letting media leak naturally into life and psyche. *(Ready for U2 build; excluded from row 1.)*
 
 ### 3. Shared situation vocabulary and enabling `safety_threat`
 
@@ -97,8 +100,8 @@ Shared machinery is built **once**; each channel adds only how readings arrive o
 |---|---|---|---|
 | 1 | Shared core + **Books** channel | Shared record of others (`regardOfOther` on people machinery, `conversation` door `0.2`, append-only `thread_story_people`), vicarious evaluation at **`½`** in `intrinsic-regulation.mjs` (`vicarious.mjs`), `safety_threat` enabled for vicarious danger (organism policy + `wrangler.jsonc`), B3 easing of open fates, and book-sitting extraction (`encounter.reading` v7). *(Mood spillover not yet included in row 1.)* | **Built on `main` (`8469aa4`, Dec 10; not yet deployed — ships in Dec 11 5 pm AZ bundled deploy).** Dry-run verified (`3004c44`) + `their-shoes-solo` fast-forward smoke pass (Kaleb alone, Dec 5 snapshot, 5 days, `$1.39`: 8 sittings, 23 people followed; Body felt `"afraid for Moses" ×9`, `"glad for Joseph / Rebeka"`, `"it galls you that Nimrod prospers"`; Kaleb's own words: `"I am also afraid for Moses"` and `"the people are trapped, and I feel the danger sharply"`; small overall magnitude fitting Kaleb's genes; `claude/their-shoes-row1-build.md`) |
 | 2 | **Conversation (incl. jokes)** channel | Third-party situations and jokes (punchline = closure coloured by attitude toward the butt) arriving from live talk and messages | Proposed |
-| 3 | **Hearsay** channel | Reports about real Threads moving the listener's unified record for that Thread, weighted by `trust` in the teller through `information_disclosure_records` ([ADR-0040](ADR-0040-disclosure.md)) | Proposed, dry run before build |
-| 4 | **"Close to home"** damping | Easing the `½` vicarious damping toward `1` when the Thread lately lived the same situation itself | Proposed, dry run before build |
+| 3 | **Hearsay** channel | Reports about real Threads moving the listener's unified record for that Thread through `information_disclosure_records` ([ADR-0040](ADR-0040-disclosure.md)), **unweighted** (trust weighting cut as decorative in Dec 11 U0 dry run; [ADR-0045](ADR-0045-encounters-are-encounters.md)) | **Dry-run verified (Dec 11, U0)** — queued in [ADR-0045](ADR-0045-encounters-are-encounters.md) U2 |
+| 4 | **"Close to home"** damping | Easing the `½` vicarious damping smoothly toward `1` (`0.5 + 0.5 × lately`, 3-day half-life) when the Thread lately lived the same family itself (`+9%` felt, `0` over first-person) | **Dry-run verified (Dec 11, U0)** — queued in [ADR-0045](ADR-0045-encounters-are-encounters.md) U2 |
 | 5 | **Witnessing** channel | Direct observation of what happens to another person in a shared venue Story ([ADR-0036](ADR-0036-social-body.md) / [ADR-0037](ADR-0037-status-and-conflict.md)) | Proposed |
 
 **Overall Track A reading & attachment build sequence (as of Dec 10, 2026):**
