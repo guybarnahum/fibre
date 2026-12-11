@@ -19,25 +19,62 @@ import { traceWallClock } from "./wall-clock-trace.mjs";
 import { fastForward, virtualAlarmDriver, worldClock } from "./world-time.mjs";
 
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
-const USAGE = "usage: world:fast-forward -- [--days 1] [--snapshot <file>] [--label name] [--route job=provider:model] [--policy <json>] [--rest thr_a,thr_b] [--library <file>] [--max-cost 5]";
+const USAGE = "usage: world:fast-forward -- [--days 1] [--snapshot <file>] [--label name] [--route job=provider:model] [--policy <json>] [--only Habiba,Kaleb | --rest thr_a,thr_b] [--wake-all] [--library <file>] [--max-cost 5]";
 
 export function options(argv) {
-  const o = { days: 1, snapshot: null, label: "run", routes: [], policy: null, rest: [], library: null, maxCost: 5 };
+  const o = { days: 1, snapshot: null, label: "run", routes: [], policy: null, only: [], rest: [], wakeAll: false, library: null, maxCost: 5 };
   for (let i = 0; i < argv.length; i += 1) {
-    const [name, inline] = argv[i].split(/=(.*)/su, 2), value = inline ?? argv[++i];
+    const raw = argv[i];
+    if (raw === "--wake-all") { o.wakeAll = true; continue; }
+    const [name, inline] = raw.split(/=(.*)/su, 2), value = inline ?? argv[++i];
     if (name === "--days") o.days = Number(value);
     else if (name === "--snapshot") o.snapshot = value;
     else if (name === "--label") o.label = value;
     else if (name === "--route") { const [job, spec] = String(value).split(/=(.*)/su, 2); o.routes.push({ job, spec }); }
     else if (name === "--policy") o.policy = value;
-    else if (name === "--rest") o.rest = String(value).split(",").filter(Boolean);
+    else if (name === "--only") o.only = String(value).split(",").map((s) => s.trim()).filter(Boolean);
+    else if (name === "--rest") o.rest = String(value).split(",").map((s) => s.trim()).filter(Boolean);
     else if (name === "--library") o.library = value;
     else if (name === "--max-cost") o.maxCost = Number(value);
     else throw new TypeError(USAGE);
   }
+  if (o.only.length > 0 && (o.rest.length > 0 || o.wakeAll)) {
+    throw new TypeError("--only cannot be combined with --rest or --wake-all");
+  }
   if (!(o.days > 0 && o.days <= 14) || !(o.maxCost > 0) || !/^[a-z0-9-]{1,40}$/u.test(o.label)
     || o.routes.some(({ job, spec }) => !job || !spec)) throw new TypeError(USAGE);
   return o;
+}
+
+// Resolve operator-friendly Thread selectors (first name, full name, or thr_... ID)
+// into exact { toWake, toRest } lists inside the local rehearsal copy.
+export function resolveThreadSelection({ threads, only = [], rest = [], wakeAll = false }) {
+  const matchOne = (token) => {
+    const needle = String(token ?? "").trim();
+    const low = needle.toLowerCase();
+    const exactId = threads.find((t) => t.threadId === needle);
+    if (exactId) return exactId.threadId;
+    const exactName = threads.filter((t) => String(t.name ?? "").trim().toLowerCase() === low);
+    if (exactName.length === 1) return exactName[0].threadId;
+    const firstName = threads.filter((t) => String(t.name ?? "").trim().toLowerCase().split(/\s+/u)[0] === low);
+    if (firstName.length === 1) return firstName[0].threadId;
+    const names = threads.map((t) => t.name ?? t.threadId).join(", ");
+    throw new TypeError(firstName.length > 1
+      ? `ambiguous Thread selector "${needle}" (matches multiple: ${firstName.map((t) => t.name).join(", ")})`
+      : `unknown Thread selector "${needle}" (available: ${names})`);
+  };
+  if (only.length > 0) {
+    const keep = new Set(only.map(matchOne));
+    return Object.freeze({
+      toWake: [...keep],
+      toRest: threads.map((t) => t.threadId).filter((id) => !keep.has(id)),
+    });
+  }
+  const restSet = new Set(rest.map(matchOne));
+  return Object.freeze({
+    toWake: wakeAll ? threads.map((t) => t.threadId).filter((id) => !restSet.has(id)) : [],
+    toRest: [...restSet],
+  });
 }
 
 // The library's own books as a catalogue: a topic gives the kept works whose
@@ -71,11 +108,11 @@ export function keptCatalogue(path, readPassage) {
 // text; everything else is a book. Neither fetches: a rehearsal never does.
 export function rehearsalCatalogue(books, library = null) {
   if (library === null) return books;
-  const kinds = ["book", ...Object.keys(library.stats().worksByKind).filter((kind) => kind !== "book")];
-  const modern = (kind) => typeof kind === "string" && kind !== "book";
+  const kinds = ["book", ...Object.keys(library.stats().worksByKind).filter((kind) => kind !== "book" && kind !== "screening")];
+  const modern = (query = {}) => Boolean(query.shelf) || Boolean(query.kinds) || (typeof query.kind === "string" && query.kind !== "book");
   return Object.freeze({
     kinds: Object.freeze(kinds),
-    listWorks: (query = {}) => (modern(query.kind) ? library.listWorks(query) : books.listWorks(query)),
+    listWorks: (query = {}) => (modern(query) ? library.listWorks(query) : books.listWorks(query)),
     readPassage: (query) => (query.textUrl === null || query.textUrl === undefined ? library.readPassage(query) : books.readPassage(query)),
   });
 }
@@ -197,9 +234,23 @@ async function main(argv) {
     },
     journalBook: () => journal, log, now: clock.iso, clock: clock.ms,
   }).all();
-  if (o.rest.length > 0) {
+  let appliedRest = o.rest;
+  let appliedWake = [];
+  if (o.only.length > 0 || o.rest.length > 0 || o.wakeAll) {
+    const db = new DatabaseSync(path, { readOnly: true });
+    let activeThreads;
+    try {
+      activeThreads = db.prepare("SELECT thread_id, state_json FROM threads WHERE status != 'retired'").all().map((row) => {
+        const st = JSON.parse(row.state_json);
+        return { threadId: row.thread_id, name: st.identity?.name ?? row.thread_id };
+      });
+    } finally { db.close(); }
+    const selection = resolveThreadSelection({ threads: activeThreads, only: o.only, rest: o.rest, wakeAll: o.wakeAll });
+    appliedRest = selection.toRest;
+    appliedWake = selection.toWake;
     const rest = openThreadLifeRestStore(storage);
-    for (const threadId of o.rest) rest.rest({ threadId, reason: "rested for a smaller rehearsal", actor: "operator:fast-forward", at: clock.iso() });
+    for (const threadId of appliedWake) rest.wake({ threadId, reason: "woken for rehearsal", actor: "operator:fast-forward", at: clock.iso() });
+    for (const threadId of appliedRest) rest.rest({ threadId, reason: "rested for a smaller rehearsal", actor: "operator:fast-forward", at: clock.iso() });
     rest.close?.();
   }
 
@@ -229,7 +280,7 @@ async function main(argv) {
   const days = (clock.ms() - Date.parse(startedAt)) / 86_400_000;
   const report = { snapshot: { at: meta.at, gitSha: meta.gitSha }, label: o.label, routes: o.routes, policy: o.policy,
     library: library === null ? null : { path: o.library, ...library.stats() },
-    rested: o.rest, from: startedAt, to: clock.iso(), passes: result.passes, stopped: result.stopped,
+    rested: appliedRest, woken: appliedWake, from: startedAt, to: clock.iso(), passes: result.passes, stopped: result.stopped,
     modelCalls: calls, cost, costPerThreadDay: run.living.length && days > 0 ? cost / (run.living.length * days) : null,
     jobs, endings, socialChances: run.socialChances, failures, threads: run.living, wallClockReads: trace.sites() };
   await writeFile(join(dir, "report.json"), JSON.stringify(report, null, 2));
