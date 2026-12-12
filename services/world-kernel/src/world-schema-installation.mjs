@@ -10,7 +10,6 @@ import {openLivedNowStore} from "./lived-now-store.mjs";
 import {openLivedExperienceStore} from "./lived-experience-store.mjs";
 import {SymbolicGenomeStore} from "./symbolic-genome-store.mjs";
 import {openInsideFibreWorkStore} from "./inside-fibre-work-store.mjs";
-import {openEconomicWorkStore} from "./economic-work-store.mjs";
 import {openObligationApplicabilityStore} from "./obligation-applicability-store.mjs";
 import {openSemanticStateStore} from "./semantic-state-store.mjs";
 import {openWorldReconciliationRetryStore} from "./world-reconciliation-retry-store.mjs";
@@ -45,7 +44,6 @@ export function installWorldSchemas(storage,{deploymentGitSha="local",schemaDige
     ()=>new ThreadVisualPublicationWorksetStore(storage),
     ()=>openContactStore(storage),
     ()=>openInsideFibreWorkStore(storage),
-    ()=>openEconomicWorkStore(storage),
     ()=>{
       const database=openWorldStateDatabase(storage,{storeName:"GuardianCognitionSchema"});
       try{database.transaction(()=>createGuardianCognitionTables(database));}
@@ -118,8 +116,6 @@ export function installWorldSchemas(storage,{deploymentGitSha="local",schemaDige
       "information_disclosure_records","thread_knowledge_events",
       "thread_reading_sittings","thread_story_people","thread_reading_questions",
       "thread_figure_links","thread_heard_encounters","thread_human_encounters",
-      "external_work_offers","external_work_appraisals","external_work_contracts",
-      "external_work_deliverables","external_work_outcomes","fibre_credit_ledger",
       "library_book_texts","library_book_text_chunks",
     ]){
       database.prepare(`SELECT 1 FROM "${name}" LIMIT 1`).get();

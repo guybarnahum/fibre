@@ -49,6 +49,9 @@ export function discoverTestSuites(root = DEFAULT_TEST_ROOT) {
   const fibreIdentityAuthority = walkTests(join(root, "services/fibre-identity-authority/test"));
   const populationLab = walkTests(join(root, "services/population-lab/test"));
   const threadPresentation = walkTests(join(root, "services/thread-presentation/test"));
+  const workMarket = walkTests(join(root, "services/work-market/test"));
+  const banking = walkTests(join(root, "services/banking/test"));
+  const payments = walkTests(join(root, "services/payments/test"));
   const worldKernel = walkTests(join(root, "services/world-kernel/test"));
   const tools = walkTests(join(root, "tools"));
   const integrations = walkTests(join(root, "integrations"));
@@ -62,6 +65,9 @@ export function discoverTestSuites(root = DEFAULT_TEST_ROOT) {
     ...fibreIdentityAuthority,
     ...populationLab,
     ...threadPresentation,
+    ...workMarket,
+    ...banking,
+    ...payments,
     ...worldKernel,
     ...tools,
     ...integrations,

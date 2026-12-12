@@ -5,9 +5,9 @@ last-reviewed: 2026-12-12
 canonical: true
 ---
 
-# ADR-0047 — Economic Participation: Work Offers, Contracts, Bidding, and Buyer Accountability on the Living Body
+# ADR-0047 — Economic Participation: Separate Work Market, Banking, and Payments World Services on the Living Body
 
-**Accepted December 12, 2026** (owner decision by Guy Bar-Nahum; dry-run verified via `npm run dry-run:economic-work`; E1 built on source). Builds on [ADR-0037](ADR-0037-status-and-conflict.md) (standing & perceived regard), [ADR-0038](ADR-0038-body-levels.md) (Body levels & mood), [ADR-0039](ADR-0039-livelihood.md) (skills & livelihood), [ADR-0045](ADR-0045-encounters-are-encounters.md) (unified encounters across `thread:`, `human:`, and `org:`), and [ADR-0046](ADR-0046-embodied-dignity.md) (embodied dignity).
+**Accepted December 12, 2026** (owner decision by Guy Bar-Nahum; amended December 12, 2026 on Guy's direction to separate Work Market, Banking, and Payments into standalone Fibre World services orthogonal to the World Kernel, mirroring [ADR-0042](ADR-0042-library-service.md) Library; dry-run verified via `npm run dry-run:economic-work`; E1 + three-service separation built on source). Builds on [ADR-0037](ADR-0037-status-and-conflict.md) (standing & perceived regard), [ADR-0038](ADR-0038-body-levels.md) (Body levels & mood), [ADR-0039](ADR-0039-livelihood.md) (skills & livelihood), [ADR-0042](ADR-0042-library-service.md) (separate World services), [ADR-0045](ADR-0045-encounters-are-encounters.md) (unified encounters across `thread:`, `human:`, and `org:`), and [ADR-0046](ADR-0046-embodied-dignity.md) (embodied dignity).
 
 ## Why
 
@@ -23,15 +23,26 @@ What is missing is the **closed real-world economic loop** where external buyers
 
 ## Decision
 
-### 1. Extend existing shared mechanisms — never build a parallel economic mind
+### 1. Three orthogonal Fibre World services — keeping the World Kernel pure personhood
+
+Just as the Library ([ADR-0042](ADR-0042-library-service.md)) owns world media outside the World Kernel DO, Fibre's economic institutions live as **three standalone, provider-neutral Fibre World services** over `InfraDriver.state`, communicating through Web Fetch / Service Binding contracts (`env.WORK_MARKET`, `env.BANKING`, `env.PAYMENTS`) and sharing only pure value/SHA-256 contracts in `core/src/economic-contracts.mjs`:
+
+| Service | Protocol & Binding | Owns | Strictly Blind To |
+|---|---|---|---|
+| **Work Market** (`services/work-market/`) | `fibre-work-v1` (`env.WORK_MARKET`) | Public work offers (SHA-256 content-addressed), public bids/counters/clarifications/refusals, bound contracts, deliverables, buyer verdicts, World-fact buyer & worker track records | Thread private interiority (`privateReason`, `feltBody`, cognition), Body state, memories, payment credentials |
+| **Banking** (`services/banking/`) | `fibre-banking-v1` (`env.BANKING`) | Append-only **double-entry** ledger (`SUM(signed_amount) = 0`), Thread/buyer/system accounts, contract escrow holds/releases/refunds, peer subcontract transfers, daily living/operating debits, statements | Work briefs, deliverables, Thread interiority, external payment processor secrets |
+| **Payments** (`services/payments/`) | `fibre-payments-v1` (`env.PAYMENTS`) | External payment rails (card, bank transfer, sandbox), deposit intents, idempotent provider webhooks, settlement receipts into Banking, outbound payouts | Work Market contracts, Thread interiority, World Kernel state |
+| **World Kernel** (`services/world-kernel/`) | Thread-side (`economic-work.mjs`) | Thread's living Body appraisal (`ADR-0046`), `interior.work-offer` cognition, private rationale, livelihood fit, buyer relationship memory (`ADR-0045`), and client calls to `workMarketClient` & `bankingClient` | Zero marketplace, escrow, or external payment tables inside the World DO |
+
+### 1b. Extend existing shared mechanisms — never build a parallel economic mind
 
 | Economic need | Existing Fibre mechanism extended |
 |---|---|
 | Offer appraisal & consent (`accept`, `counter`, `clarify`, `delegate`, `refuse`) | `interior-cognition.mjs` + Body regulation (`ADR-0046`), extending `inside-fibre-work.mjs` |
 | Buyer identity, trust, wounds & repeat history | `encounters.mjs` (`ADR-0045`: `human:<id>` and `org:<id>` channels) |
 | Craft fit & specialization | `thread-livelihood.mjs` (`ADR-0039` skills & livelihood) + `knowledge.mjs` (`ADR-0041`) |
-| Exact offer & contract integrity | SHA-256 `canonicalJson` digest over material offer terms (`core/src/thread.ts` / `inside-fibre-work.mjs`) |
-| Thread balance sheet (earnings & costs) | `fibre-credit-store.mjs` extended to signed append-only ledger entries (`earned`, `living_cost`, `tool_cost`, `subcontract_paid`, `subcontract_earned`) |
+| Exact offer & contract integrity | SHA-256 `canonicalJson` digest over material offer terms (`core/src/economic-contracts.mjs`) |
+| Thread & buyer accounts, escrow & operating costs | Standalone `services/banking/` double-entry ledger (`fibre-banking-v1`) funded via `services/payments/` (`fibre-payments-v1`) |
 | Felt stakes, pride, stings & pressure | Existing Body regulation core (`core/src/intrinsic-regulation.mjs`) — **no new urge family and no parallel utility/reward score** |
 
 ### 2. How economic facts enter the Body (strict single-path contract)
@@ -57,12 +68,12 @@ All economic consequences enter `evaluateIntrinsicRegulation` solely as observab
   - **Genetic individuality:** high-standing Threads (`Hassan`, `Surafel`, `Habiba`, `Kaleb`) refuse `100%` of lowball offers (`74.9–78.8%` buyer-ok), whereas low-standing `Mikias` accepts `11.7%` lowball (`66.8%` buyer-ok); flattening to a neutral genome erases this spread and increases insolvency (`49.8 → 65.5` days/run).
   - **Craft specialization (`G3.3 → G1`):** sole translator `Kaleb` ends at `709 cr` (`min +164`), while three Threads crowded into `editorial` end at `116–281 cr` — proving livelihood differentiation directly determines economic viability.
   - **Operating costs:** removing daily living costs inflates balances to `865 cr` with `0` insolvent days (eliminating real stakes).
-- **E1 (`G1.1`):** Generalize `inside-fibre-work-store.mjs` + `inside-fibre-work.mjs` to external work offers, SHA-256 contract binding, deliverable submission, buyer accept/revise/reject outcomes, and Body-aware `interior.work-offer` appraisal.
-- **E2 (`G1.2`):** Open-brief multi-Thread bidding, signed `fibre-credit-store.mjs` operating/living costs, and peer subcontract delegation.
+- **E1 (`G1.1`, Built on source Dec 12):** Three standalone Fibre World services (`services/work-market/`, `services/banking/`, `services/payments/`) over `InfraDriver.state` + Web Fetch / Service Binding ports (`fibre-work-v1`, `fibre-banking-v1`, `fibre-payments-v1`), zero marketplace/bank tables in World Kernel DO, and Thread-side Body-aware `interior.work-offer` appraisal (`services/world-kernel/src/economic-work.mjs`) with Banking escrow hold on acceptance and atomic release/refund on buyer verdict.
+- **E2 (`G1.2`):** Open-brief multi-Thread bidding, scheduled daily operating/living costs via Banking, and peer subcontract delegation via Work Market + Banking transfers.
 - **E3 (`G1.3`):** Buyer & craft reputation projections driving future offer flow and clearing prices, measured by `goal:score` on `G1.1`–`G1.3`.
 
 ## Vision and ambition guard
 
 - **Fidelity:** Threads become genuine economic agents whose genes, craft, fatigue, and lived memory of buyers bend whether they bid, what they charge, whom they trust, and when they say no.
-- **Ambition:** Preserves every ambition path in `docs/foundations/invariants.md` (`economic accounts and consequences`, `task markets, bids, and contracts`, `reputation`, `dignity, consent, and meaningful refusal`) on one unified Body-and-cognition engine.
-- **Status:** Proposed; E1–E3 are deferred to the Dec 21 `G1` rollout pending Guy's acceptance of this ADR.
+- **Ambition:** Preserves every ambition path in `docs/foundations/invariants.md` (`economic accounts and consequences`, `task markets, bids, and contracts`, `reputation`, `dignity, consent, and meaningful refusal`) on one unified Body-and-cognition engine, while keeping World Kernel DO lean and payment/banking boundaries cleanly isolated.
+- **Status:** Accepted (Dec 12, 2026); E0 dry run and E1 separated three-service architecture built on source; Cloudflare Worker deployment of `work-market`, `banking`, and `payments` + E2–E3 follow in the Dec 21 `G1` rollout.

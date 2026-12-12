@@ -1,7 +1,14 @@
-// Role in Fibre: G1.1 external economic work service (ADR-0047 E1 / ADR-0046).
-// Appraises external work offers through the Thread's living Body, craft/livelihood,
-// buyer track record, and Fibre Credit balance; binds accepted contracts by SHA-256
-// offer digest; records deliverables; and settles buyer verdicts onto the credit ledger.
+// Role in Fibre: Thread-side economic participation orchestrator (ADR-0047 / ADR-0046).
+// Appraises external work offers from the standalone Work Market service through
+// the Thread's living Body, craft/livelihood, buyer track record, and Banking
+// balance. Keeps private rationale and felt Body strictly Thread-side while
+// binding public acceptances, Banking escrow holds, deliverables, and settlements.
+import {
+  BUYER_VERDICTS,
+  WORK_DECISIONS,
+  normalizeWorkOffer,
+  threadActorRef,
+} from "#core/src/economic-contracts.mjs";
 import {
   assertExactKeys,
   assertId,
@@ -13,11 +20,6 @@ import { requireMethod } from "./http-common.mjs";
 import { runInteriorCognition } from "./interior-cognition.mjs";
 import { livedRegulationForLivedHistory } from "./lived-now-regulation.mjs";
 import { feltSocialBody } from "./interoceptive-cognition.mjs";
-import {
-  BUYER_VERDICTS,
-  WORK_APPRAISAL_DECISIONS,
-  normalizeExternalWorkOffer,
-} from "./economic-work-store.mjs";
 
 const EXTERNAL_WORK_ADAPTER = Object.freeze({
   id: "external-work-offer",
@@ -34,7 +36,7 @@ const EXTERNAL_WORK_ADAPTER = Object.freeze({
       "privateReason",
     ],
     properties: {
-      decision: { type: "string", enum: WORK_APPRAISAL_DECISIONS },
+      decision: { type: "string", enum: WORK_DECISIONS },
       counterCredits: { anyOf: [{ type: "integer", minimum: 1 }, { type: "null" }] },
       counterDeadlineAt: { anyOf: [{ type: "string" }, { type: "null" }] },
       clarifyingQuestion: { anyOf: [{ type: "string", minLength: 1, maxLength: 400 }, { type: "null" }] },
@@ -65,8 +67,8 @@ export function createEconomicWorkService({
   memoryStore,
   situatedLifeStore,
   experienceStore = null,
-  economicWorkStore,
-  fibreCreditStore,
+  workMarketClient,
+  bankingClient,
   modelAdapter,
 }) {
   requireMethod(worldReader, "economic work worldReader", "getThread");
@@ -76,10 +78,19 @@ export function createEconomicWorkService({
   requireMethod(semanticStateStore, "economic work semanticStateStore", "listCurrentState");
   requireMethod(memoryStore, "economic work memoryStore", "listCurrentMemories");
   requireMethod(situatedLifeStore, "economic work situatedLifeStore", "listCurrentLifeRelations");
-  requireMethod(economicWorkStore, "economic work economicWorkStore", "admitOffer");
-  requireMethod(economicWorkStore, "economic work economicWorkStore", "recordAppraisalAndOptionalContract");
-  requireMethod(fibreCreditStore, "economic work fibreCreditStore", "balance");
-  requireMethod(fibreCreditStore, "economic work fibreCreditStore", "recordLedgerEntry");
+  requireMethod(workMarketClient, "economic work workMarketClient", "admitOffer");
+  requireMethod(workMarketClient, "economic work workMarketClient", "getContractForOffer");
+  requireMethod(workMarketClient, "economic work workMarketClient", "acceptOffer");
+  requireMethod(workMarketClient, "economic work workMarketClient", "recordResponse");
+  requireMethod(workMarketClient, "economic work workMarketClient", "recordDeliverable");
+  requireMethod(workMarketClient, "economic work workMarketClient", "recordOutcome");
+  requireMethod(workMarketClient, "economic work workMarketClient", "buyerTrackRecord");
+  requireMethod(workMarketClient, "economic work workMarketClient", "workerTrackRecord");
+  requireMethod(workMarketClient, "economic work workMarketClient", "listContracts");
+  requireMethod(bankingClient, "economic work bankingClient", "balance");
+  requireMethod(bankingClient, "economic work bankingClient", "holdEscrow");
+  requireMethod(bankingClient, "economic work bankingClient", "releaseEscrow");
+  requireMethod(bankingClient, "economic work bankingClient", "refundEscrow");
   requireMethod(modelAdapter, "economic work modelAdapter", "invoke");
 
   const sourceStores = Object.freeze({
@@ -95,18 +106,21 @@ export function createEconomicWorkService({
     async considerOffer({ threadId, offer: rawOffer, at }) {
       assertId("economic work threadId", threadId);
       assertIsoTimestamp("economic work at", at);
-      const { offer } = economicWorkStore.admitOffer(rawOffer, { createdAt: at });
+      const actorRef = threadActorRef(threadId);
+      const { offer } = await workMarketClient.admitOffer(rawOffer, { createdAt: at });
       if (Date.parse(offer.deadlineAt) <= Date.parse(at)) {
         throw new TypeError("external work offer deadline must be after the offer time");
       }
 
-      const existing = economicWorkStore.getContractForOffer(threadId, offer.offerDigest);
+      const existing = await workMarketClient.getContractForOffer(actorRef, offer.offerDigest);
       if (existing !== null) {
         return Object.freeze({
           decision: "accept",
           offer,
-          appraisal: null,
+          privateAppraisal: null,
+          publicResponse: null,
           contract: existing,
+          escrow: null,
           alreadyAccepted: true,
         });
       }
@@ -116,13 +130,21 @@ export function createEconomicWorkService({
         throw new TypeError(`Thread ${threadId} was not found`);
       }
 
-      const fibreCredits = fibreCreditStore.balance(threadId);
+      const [
+        fibreCredits,
+        activeContracts,
+        buyerHistoryForThread,
+        buyerGlobalRecord,
+        threadTrackRecord,
+      ] = await Promise.all([
+        bankingClient.balance(actorRef),
+        workMarketClient.listContracts(actorRef),
+        workMarketClient.buyerTrackRecord(offer.buyerRef, { actorRef }),
+        workMarketClient.buyerTrackRecord(offer.buyerRef),
+        workMarketClient.workerTrackRecord(actorRef),
+      ]);
       const currentSituation = livedNowStore.getCurrentSituation(threadId);
       const currentPlan = livedNowStore.latestPlan(threadId, "personal", { at });
-      const activeContracts = economicWorkStore.listContracts(threadId);
-      const buyerHistoryForThread = economicWorkStore.buyerTrackRecord(offer.buyerRef, { threadId });
-      const buyerGlobalRecord = economicWorkStore.buyerTrackRecord(offer.buyerRef);
-      const threadTrackRecord = economicWorkStore.threadTrackRecord(threadId);
 
       // Compute the Thread's felt Body on the one canonical Body path (ADR-0046).
       const body = currentSituation !== null && typeof livedNowStore.listRecentSituations === "function"
@@ -172,56 +194,98 @@ export function createEconomicWorkService({
         "outwardReply",
         "privateReason",
       ]);
-      if (!WORK_APPRAISAL_DECISIONS.includes(cognition.result.decision)) {
+      if (!WORK_DECISIONS.includes(cognition.result.decision)) {
         throw new TypeError(`external work decision is invalid: ${cognition.result.decision}`);
       }
       assertNonEmpty("external work outwardReply", cognition.result.outwardReply);
       assertNonEmpty("external work privateReason", cognition.result.privateReason);
 
-      const witness = cognitionWitness(cognition);
-      const recorded = economicWorkStore.recordAppraisalAndOptionalContract({
-        offer,
+      // Private appraisal stays strictly inside the Thread / World Kernel boundary;
+      // Work Market receives ONLY the Thread's chosen outward expression.
+      const privateAppraisal = Object.freeze({
+        offerId: offer.offerId,
+        offerDigest: offer.offerDigest,
         threadId,
         decision: cognition.result.decision,
-        counterCredits: cognition.result.counterCredits,
-        counterDeadlineAt: cognition.result.counterDeadlineAt,
-        clarifyingQuestion: cognition.result.clarifyingQuestion,
-        outwardReply: cognition.result.outwardReply,
-        privateReason: cognition.result.privateReason,
-        feltBody: body,
-        cognition: witness,
+        privateReason: cognition.result.privateReason.trim(),
+        feltBody: Object.freeze([...body]),
+        cognition: cognitionWitness(cognition),
         appraisedAt: at,
       });
 
+      if (cognition.result.decision !== "accept") {
+        const publicResponse = await workMarketClient.recordResponse({
+          offerId: offer.offerId,
+          offerDigest: offer.offerDigest,
+          actorRef,
+          decision: cognition.result.decision,
+          counterCredits: cognition.result.counterCredits,
+          counterDeadlineAt: cognition.result.counterDeadlineAt,
+          clarifyingQuestion: cognition.result.clarifyingQuestion,
+          outwardReply: cognition.result.outwardReply,
+          respondedAt: at,
+        });
+        return Object.freeze({
+          decision: cognition.result.decision,
+          offer,
+          privateAppraisal,
+          publicResponse,
+          contract: null,
+          escrow: null,
+          alreadyAccepted: false,
+        });
+      }
+
+      // Accepting locks buyer funds in Banking escrow BEFORE binding the contract in Work Market.
+      const escrowHold = await bankingClient.holdEscrow({
+        contractRef: `${offer.offerId}:${actorRef}`,
+        buyerRef: offer.buyerRef,
+        workerRef: actorRef,
+        amount: offer.compensationCredits,
+        occurredAt: at,
+        note: `Escrow for work offer: ${offer.title}`,
+      });
+      const { contract } = await workMarketClient.acceptOffer({
+        offerId: offer.offerId,
+        offerDigest: offer.offerDigest,
+        actorRef,
+        outwardReply: cognition.result.outwardReply,
+        escrowId: escrowHold.escrow.escrowId,
+        acceptedAt: at,
+      });
+
       return Object.freeze({
-        decision: cognition.result.decision,
+        decision: "accept",
         offer,
-        appraisal: recorded.appraisal,
-        contract: recorded.contract,
+        privateAppraisal,
+        publicResponse: null,
+        contract,
+        escrow: escrowHold.escrow,
         alreadyAccepted: false,
       });
     },
 
-    submitDeliverable({ contractId, threadId, summary, contentText, at }) {
+    async submitDeliverable({ contractId, threadId, summary, contentText, at }) {
+      assertId("deliverable threadId", threadId);
       assertIsoTimestamp("deliverable at", at);
-      return economicWorkStore.recordDeliverable({
+      return workMarketClient.recordDeliverable({
         contractId,
-        threadId,
+        actorRef: threadActorRef(threadId),
         summary,
         contentText,
         submittedAt: at,
       });
     },
 
-    recordBuyerOutcome({ contractId, deliverableId, buyerRef, verdict, feedback, at }) {
+    async recordBuyerOutcome({ contractId, deliverableId, buyerRef, verdict, feedback, at }) {
       assertIsoTimestamp("buyer outcome at", at);
       if (!BUYER_VERDICTS.includes(verdict)) {
         throw new TypeError(`buyer verdict is invalid: ${verdict}`);
       }
-      const contract = economicWorkStore.getContract(contractId);
+      const contract = await workMarketClient.getContract(contractId);
       if (contract === null) throw new TypeError(`contract ${contractId} was not found`);
       const settledCredits = verdict === "accepted" ? contract.agreedCredits : 0;
-      const outcome = economicWorkStore.recordOutcome({
+      const outcome = await workMarketClient.recordOutcome({
         contractId,
         deliverableId,
         buyerRef,
@@ -230,25 +294,32 @@ export function createEconomicWorkService({
         settledCredits,
         recordedAt: at,
       });
-      let settlement = null;
-      if (verdict === "accepted") {
-        settlement = fibreCreditStore.recordLedgerEntry({
-          threadId: contract.threadId,
-          kind: "external_work_settlement",
-          delta: settledCredits,
-          refId: contract.contractId,
-          counterpartyRef: contract.buyerRef,
-          occurredAt: at,
-          note: `Settled external contract: ${contract.title}`,
-        });
+
+      let escrowResolution = null;
+      if (contract.escrowId) {
+        if (verdict === "accepted") {
+          escrowResolution = await bankingClient.releaseEscrow({
+            escrowId: contract.escrowId,
+            occurredAt: at,
+            note: `Settled accepted contract: ${contract.title}`,
+          });
+        } else if (verdict === "rejected") {
+          escrowResolution = await bankingClient.refundEscrow({
+            escrowId: contract.escrowId,
+            occurredAt: at,
+            note: `Refunded rejected contract: ${contract.title}`,
+          });
+        }
       }
+
       return Object.freeze({
         outcome,
-        settlement,
-        balance: fibreCreditStore.balance(contract.threadId),
+        escrowResolution,
+        workerBalance: await bankingClient.balance(contract.actorRef),
+        buyerBalance: await bankingClient.balance(contract.buyerRef),
       });
     },
   });
 }
 
-export { normalizeExternalWorkOffer };
+export { normalizeWorkOffer as normalizeExternalWorkOffer };

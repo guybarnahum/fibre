@@ -31,6 +31,13 @@ function classifyRole(filePath) {
     return "5. Birth, Lineage & Genesis";
   }
   if (filePath.startsWith("services/fibre-identity-authority/")) return "5. Birth, Lineage & Genesis";
+  if (
+    filePath.startsWith("services/work-market/")
+    || filePath.startsWith("services/banking/")
+    || filePath.startsWith("services/payments/")
+  ) {
+    return "4. Memory, Development & Work";
+  }
   if (filePath.startsWith("services/thread-presentation/") || filePath.startsWith("services/asset-generator/")) {
     return "6. Presentation, Media & Public Seam";
   }

@@ -97,6 +97,7 @@ The accepted [Constitution](../foundations/constitution.md), [Thirteen Principle
 | Capability | Level | Notes |
 |---|---|---|
 | Fibre Credits ledger and paid Inside Fibre visitor work | Observed (bounded) | A Thread accepted a paid availability shift, met a visitor and was paid exactly once. A broad economy is not built. |
+| Separate Work Market (`fibre-work-v1`), Banking (`fibre-banking-v1`), and Payments (`fibre-payments-v1`) World services ([ADR-0047](../decisions/ADR-0047-economic-participation.md) E1) | Source | Orthogonal `InfraDriver.state` services keeping marketplace, double-entry ledger/escrow, and external payment rail state strictly outside the World Kernel DO. World Kernel keeps Thread-side Body appraisal (`interior.work-offer`), private rationale, and thin `workMarketClient` / `bankingClient` ports. Not yet deployed to Cloudflare Workers or tested with live external buyers (Dec 21 rollout). |
 | Model cost control: rest, one call per conversation turn, explicit prompt caching (write only a reused prefix), a cheaper deferred tier for cognition that can wait minutes with immediate fallback, memory gists | Observed | About $109 a day with 88 living Threads (November 4, billed) → about $2.1 a day with four to eight (November 6, at list prices), roughly $0.45–0.50 per living Thread per day. |
 | World write budget per day (Cloudflare Durable Objects) | Observed | About 2–5k rows a day with 4–8 living Threads, against a 100k free-tier allowance ([write diet](../operations/world-write-diet.md)). |
 
