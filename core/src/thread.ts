@@ -1,3 +1,5 @@
+// Role in Fibre: Core portable Thread domain validation, SHA-256 request
+// fingerprinting (reused by G1 economic contracts), and snapshot integrity.
 import type {
   ActivationRequest,
   AuthorizationDecision,

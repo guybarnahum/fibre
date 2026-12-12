@@ -1,3 +1,5 @@
+// Role in Fibre: Provider-neutral wake scheduler ensuring pending
+// consolidations execute after their reflection delay.
 import { assertId } from "./persistence-common.mjs";
 
 export const EXPERIENCE_CONSOLIDATION_DELAY_MS=15*60_000;

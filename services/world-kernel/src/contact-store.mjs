@@ -1,3 +1,5 @@
+// Role in Fibre: Durable store for routable person/Thread contact channels,
+// outreach state machines, and private inbox delivery.
 import {
   assertId,
   assertIsoTimestamp,

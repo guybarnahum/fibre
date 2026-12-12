@@ -1,3 +1,5 @@
+// Role in Fibre: Thread-owned interior choice on whether to enter the shared
+// Fibre Commons context.
 import {
   assertExactKeys,
   assertId,

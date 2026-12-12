@@ -1,3 +1,4 @@
+// Role in Fibre: Internal HTTP API for initiating Fibre Commons gatherings.
 import {
   assertExactKeys,
   assertId,

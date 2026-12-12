@@ -1,3 +1,5 @@
+// Role in Fibre: Barrel exports for population-context family profiles and
+// appearance calibration coverage tools.
 export {
   FAMILY_PROFILES_SCHEMA,
   normalizeFamilyProfiles,

@@ -1,3 +1,5 @@
+// Role in Fibre: Asynchronous live-encounter state machine tracking speech
+// deltas, pauses, interruptions, and participant attention boundaries.
 const DEFAULT_PAUSE_THRESHOLD_MS=650;
 const WORLD_EVENT_LIMIT=12;
 const SENTENCE_END=/[.!?]+(?=\s|$)/gu;

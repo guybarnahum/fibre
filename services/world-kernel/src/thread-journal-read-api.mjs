@@ -1,3 +1,5 @@
+// Role in Fibre: Internal read-only HTTP API for operator inspection of a
+// Thread private Journal book.
 import { assertId } from "./persistence-common.mjs";
 import { constantTimeEqual } from "./http-common.mjs";
 

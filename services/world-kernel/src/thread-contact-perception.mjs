@@ -1,3 +1,5 @@
+// Role in Fibre: Delivers received private messages into a Thread lived
+// experience stream so they are noticed, read, and consolidated.
 import { admitEncounterAttention } from "./lived-encounter-attention.mjs";
 import { sha256 } from "./persistence-common.mjs";
 

@@ -1,3 +1,5 @@
+// Role in Fibre: Pure helpers detecting co-presence and actor arrival
+// occurrences at shared physical venues.
 import {assertIsoTimestamp} from "./persistence-common.mjs";
 
 // An enacted CurrentSituation is already a World fact. This projection

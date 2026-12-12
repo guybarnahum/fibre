@@ -1,3 +1,5 @@
+// Role in Fibre: Orchestrates Inside Fibre mediated visitor meetings within
+// a Thread current enacted situation.
 import { respondToLivedEncounter } from "./lived-encounter-cognition.mjs";
 import { createEncounterVisualization } from "./lived-encounter-visualization.mjs";
 import { formThreadEncounterExperience } from "./lived-thread-experience-cognition.mjs";

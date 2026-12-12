@@ -1,3 +1,5 @@
+// Role in Fibre: Resolves birth physical inheritance from real parent genomes
+// or deterministic founder sampling when parents are absent.
 import {sampleFounderPhysicalGenome} from "./founder-genome.mjs";
 import {recombinePhysicalGenomes} from "./physical-genome.mjs";
 

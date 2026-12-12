@@ -1,3 +1,5 @@
+// Role in Fibre: Shared TypeScript domain contracts for Thread snapshots,
+// entities, policies, and participation records.
 export type ThreadStatus =
   | "frozen"
   | "thawing"

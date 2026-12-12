@@ -1,3 +1,5 @@
+// Role in Fibre: Computes next Flight Plan transition deadlines and audits
+// continuous lived-time frontiers across awake Threads.
 import { LivedNowCoverageError } from "./lived-now-service.mjs";
 import { WORLD_LIFE_CONTINUITY_POLICY } from "./world-life-continuity-policy.mjs";
 

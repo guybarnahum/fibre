@@ -1,3 +1,5 @@
+// Role in Fibre: Body-grounded delayed-contact cognition deciding whether
+// to write, go over in person, or keep private, and drafting outward notes.
 import { situationInMind } from "./situation-in-mind.mjs";
 import { memoryInMind } from "./memory-in-mind.mjs";
 import { promptRequest } from "./cognition-prompts.mjs";

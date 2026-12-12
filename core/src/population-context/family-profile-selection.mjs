@@ -1,3 +1,5 @@
+// Role in Fibre: Selects grounded household/family profiles from locality
+// population distributions during Genesis.
 import {createHash} from "node:crypto";
 
 import {normalizeAncestry} from "../human-phenotype/ancestry.mjs";

@@ -1,3 +1,5 @@
+// Role in Fibre: Internal HTTP API for registering/revoking human contact
+// capabilities and reading private contact inboxes.
 import {
   assertExactKeys,
   assertId,

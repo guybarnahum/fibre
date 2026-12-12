@@ -1,3 +1,5 @@
+// Role in Fibre: Internal HTTP API for admitting World environmental
+// encounters.
 import {
   assertExactKeys,
   assertId,

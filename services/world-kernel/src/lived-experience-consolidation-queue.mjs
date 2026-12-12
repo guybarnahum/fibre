@@ -1,3 +1,5 @@
+// Role in Fibre: Enqueues newly formed Thread experiences for delayed
+// consolidation into autobiographical memory.
 import {
   assertId,
   assertIsoTimestamp,

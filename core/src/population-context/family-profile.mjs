@@ -1,3 +1,5 @@
+// Role in Fibre: Schema validation, language checks, and deterministic
+// sampling for place-and-era family profiles (ADR-0032).
 import {referencePopulationIds} from "../human-appearance/index.mjs";
 import {selectPopulationFamilyProfile} from "./family-profile-selection.mjs";
 

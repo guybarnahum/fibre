@@ -1,3 +1,5 @@
+// Role in Fibre: Ancestry proportion normalization and parental ancestry
+// inheritance without overriding actual parental genomes.
 const clamp01 = value => Math.max(0, Math.min(1, Number(value)));
 
 export function normalizeAncestry(ancestry, label = "ancestry") {

@@ -1,3 +1,5 @@
+// Role in Fibre: Materializes personal and shared World places from Genesis
+// contexts and admitted public venues for LivedNow enactment.
 import { worldTableExists,worldSchemaReady } from "./world-state-storage.mjs";
 import {
   IntegrityError,

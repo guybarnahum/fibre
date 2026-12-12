@@ -1,3 +1,5 @@
+// Role in Fibre: Anchors admitted autobiographical memory revisions onto
+// the immutable Thread event stream.
 import {
   assertExactKeys,
   assertFiniteNumber,

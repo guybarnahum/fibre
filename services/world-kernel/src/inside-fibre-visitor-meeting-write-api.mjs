@@ -1,3 +1,5 @@
+// Role in Fibre: Internal HTTP API for scheduled Inside Fibre visitor
+// meetings.
 import {
   assertExactKeys,
   assertId,

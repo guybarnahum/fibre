@@ -1,3 +1,5 @@
+// Role in Fibre: Streams and normalizes outward spoken words into live
+// encounters while honoring interruption and completion boundaries.
 import { assertExpressionModelAdapter } from "./guardian-model-adapter.mjs";
 import {
   assertId,

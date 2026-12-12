@@ -1,3 +1,5 @@
+// Role in Fibre: SQLite DDL for private contact capabilities, outreach
+// attempts, stages, and delivered message inboxes.
 export function createContactTables(database){
   const needsPendingWork=database.prepare(`
     SELECT 1 FROM sqlite_master WHERE type='table'

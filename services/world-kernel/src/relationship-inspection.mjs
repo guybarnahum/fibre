@@ -1,3 +1,5 @@
+// Role in Fibre: Operator read-only API inspecting World relationship doors
+// and spoken-turn shape without exposing private cognition.
 import { assertIsoTimestamp } from "./persistence-common.mjs";
 import { openWorldStateDatabase } from "./world-state-storage.mjs";
 import { storyRelationalPair } from "./relationship-doors.mjs";

@@ -1,3 +1,5 @@
+// Role in Fibre: Applies reviewed reference-population calibration admissions
+// while preserving prior baseline history.
 import {physicalGenomeLoci} from "./physical-genome.mjs";
 
 const LOCI=new Set(physicalGenomeLoci);

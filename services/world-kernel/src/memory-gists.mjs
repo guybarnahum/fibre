@@ -1,3 +1,5 @@
+// Role in Fibre: Forms concise one-line memory gists so Threads carry wide
+// autobiographical recall inside bounded cognition token budgets.
 import {promptRequest} from "./cognition-prompts.mjs";
 import {AUTOBIOGRAPHICAL_MEMORY_FORMAT_V2} from "./autobiographical-memory-domain.mjs";
 import {assertPlainObject,canonicalJson,sha256} from "./persistence-common.mjs";

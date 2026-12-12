@@ -1,3 +1,5 @@
+// Role in Fibre: Age-conditioned physical development model preserving the
+// canonical 25-year adult baseline across life stages.
 import {createHash} from "node:crypto";
 import {expressPhysicalGenome} from "../human-phenotype/physical-genome.mjs";
 import {referencePhysicalState} from "./reference-physical-state.mjs";

@@ -1,3 +1,5 @@
+// Role in Fibre: Domain rules and prompt provenance for optional visual
+// companion photos linked to autobiographical memories.
 import {
   assertExactKeys,
   assertFiniteNumber,

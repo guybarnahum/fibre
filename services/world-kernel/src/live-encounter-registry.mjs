@@ -1,3 +1,5 @@
+// Role in Fibre: In-memory registry of active asynchronous live encounters
+// supporting interruption and concurrent speech turns.
 import {
   assertId,
   assertNonEmpty,

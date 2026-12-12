@@ -1,3 +1,5 @@
+// Role in Fibre: SQLite DDL for symbolic genomes, runtime baselines, loci,
+// and mutation history tables.
 export function createSymbolicGenomeTables(database) {
   database.exec(`
     CREATE TABLE IF NOT EXISTS symbolic_genomes (

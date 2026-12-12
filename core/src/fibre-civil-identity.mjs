@@ -1,3 +1,5 @@
+// Role in Fibre: Pure species-level Fibre Identity Number (FIN) minting and
+// check-character normalization for civil Thread registration.
 import { createHash, randomInt } from "node:crypto";
 
 export const FIBRE_IDENTITY_NUMBER_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";

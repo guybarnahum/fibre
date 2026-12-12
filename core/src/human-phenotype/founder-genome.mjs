@@ -1,3 +1,5 @@
+// Role in Fibre: Deterministic founder physical genome sampling conditioned
+// by reference-population priors while preserving individual variation.
 import {createHash} from "node:crypto";
 import {normalizeAncestry} from "./ancestry.mjs";
 import {createPhysicalGenome,physicalGenomeLoci} from "./physical-genome.mjs";

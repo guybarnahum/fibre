@@ -1,3 +1,5 @@
+// Role in Fibre: Evaluates multi-beat environmental continuations when an
+// ordinary World happening evolves before a Thread moves on.
 import { promptRequest } from "./cognition-prompts.mjs";
 import { createEncounterVisualization } from "./lived-encounter-visualization.mjs";
 import { admitEncounterAttention } from "./lived-encounter-attention.mjs";

@@ -1,3 +1,5 @@
+// Role in Fibre: Transactional SQLite helpers verifying symbolic genome
+// lineage and recombined parent genome sources.
 import { worldTableExists,worldSchemaReady } from "./world-state-storage.mjs";
 import {
   IntegrityError,

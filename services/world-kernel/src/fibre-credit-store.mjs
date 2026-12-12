@@ -1,3 +1,5 @@
+// Role in Fibre: Append-only Thread economic credit ledger recording earned
+// balances and settlement entries (foundation for G1 economic accounts).
 import {
   IntegrityError,
   assertId,

@@ -1,3 +1,5 @@
+// Role in Fibre: Append-only SQLite ledger for ADR-0040 Thread disclosure
+// decisions (including public whereabouts visibility).
 import { canonicalJson, sha256 } from "./persistence-common.mjs";
 import { migrateDatabase } from "./persistence-sqlite.mjs";
 import { openWorldStateDatabase } from "./world-state-storage.mjs";

@@ -1,3 +1,5 @@
+// Role in Fibre: Runtime accessor over compiled prompt assets, attaching
+// thread/shared cache keys and latency tiers to every model request.
 import { PROMPTS } from "./generated/prompts.mjs";
 
 // One fixed system prompt per cognitive job, authored in ../prompts/<id>.md.

@@ -1,3 +1,5 @@
+// Role in Fibre: Transactional SQLite helpers enforcing memory reference
+// resolution and monotonic revision compatibility.
 import {
   IntegrityError,
   canonicalJson,

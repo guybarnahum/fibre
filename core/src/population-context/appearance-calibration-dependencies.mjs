@@ -1,3 +1,5 @@
+// Role in Fibre: Tracks calibration dependency chains and migration plans
+// when reference-population appearance models advance.
 import { normalizeAncestry } from "../human-phenotype/ancestry.mjs";
 import {
   referencePopulationDependencyChain,

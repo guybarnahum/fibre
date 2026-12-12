@@ -1,3 +1,5 @@
+// Role in Fibre: Expresses an inherited physical genome into quantitative
+// anatomical phenotype traits conditioned by sex.
 import {expressPhysicalGenome} from "./physical-genome.mjs";
 
 const clamp01=value=>Math.max(0,Math.min(1,(Number(value)+1)/2));

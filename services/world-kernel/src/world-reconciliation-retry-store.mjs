@@ -1,3 +1,5 @@
+// Role in Fibre: Durable backoff and retry-streak store preventing runaway
+// wake loops when an external reasoning model is unavailable.
 import { openWorldStateDatabase } from "./world-state-storage.mjs";
 
 export function openWorldReconciliationRetryStore(storage) {

@@ -1,3 +1,5 @@
+// Role in Fibre: Turns World happenings into noticed or missed personal
+// experiences for each co-present Thread.
 import { promptRequest } from "./cognition-prompts.mjs";
 import { admitEncounterAttention } from "./lived-encounter-attention.mjs";
 import { createEncounterVisualization } from "./lived-encounter-visualization.mjs";

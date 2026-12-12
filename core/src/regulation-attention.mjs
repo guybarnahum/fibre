@@ -1,3 +1,5 @@
+// Role in Fibre: Selects the bounded salient drives from a Body regulation
+// frame so cognition hears felt urgency without drive-list flooding.
 const PRESSURE_THRESHOLD = 0.6;
 const ABRUPT_DELTA = 0.25;
 

@@ -1,3 +1,5 @@
+// Role in Fibre: Internal HTTP API for presenting work offers, inspecting
+// commitments, and reconciling accepted work.
 import {
   assertExactKeys,
   assertFiniteNumber,

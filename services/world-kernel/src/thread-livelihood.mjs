@@ -1,3 +1,5 @@
+// Role in Fibre: Forms and maintains Thread-owned skills and real-world
+// livelihood direction (ADR-0039) from memories, family, and interests.
 import {promptRequest} from "./cognition-prompts.mjs";
 import {assertPlainObject,canonicalJson,sha256} from "./persistence-common.mjs";
 import {memoryInMind} from "./memory-in-mind.mjs";

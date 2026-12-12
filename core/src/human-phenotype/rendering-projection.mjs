@@ -1,3 +1,5 @@
+// Role in Fibre: Projects anatomical phenotype into renderer-safe visual
+// geometry layers without leaking demographic labels or grooming tendencies.
 import { phenotypeFromPhysicalGenome } from "./phenotype.mjs";
 
 const LATENT_MEANING=Object.freeze({

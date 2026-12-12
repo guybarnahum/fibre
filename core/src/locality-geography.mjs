@@ -1,3 +1,5 @@
+// Role in Fibre: Canonical real-world locality, country-code, coordinate,
+// and distance registry grounding Thread birthplaces and travel.
 const COUNTRY_CODES=Object.freeze({
   Argentina:"AR", Armenia:"AM", Australia:"AU", Bangladesh:"BD", "Bosnia and Herzegovina":"BA",
   Brazil:"BR", Canada:"CA", Chile:"CL", China:"CN", Colombia:"CO", Ecuador:"EC", Egypt:"EG",

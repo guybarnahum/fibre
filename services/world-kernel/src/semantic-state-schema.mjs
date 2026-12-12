@@ -1,3 +1,5 @@
+// Role in Fibre: SQLite DDL and head-maintenance triggers for Thread
+// descriptive semantic states.
 import { BUILTIN_SEMANTIC_DIMENSIONS } from "./semantic-state.mjs";
 
 // The current-head projection is bounded by live semantic slots, not history.

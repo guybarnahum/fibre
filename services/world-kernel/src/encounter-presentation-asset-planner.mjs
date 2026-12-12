@@ -1,3 +1,5 @@
+// Role in Fibre: Plans visual presentation asset slots for admitted
+// Encounter Stories when public encounter media is requested.
 import {
   normalizeThreadVisualIdentityProjection,
   threadVisualIdentityProjectionDigest,

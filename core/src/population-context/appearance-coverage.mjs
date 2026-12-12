@@ -1,3 +1,5 @@
+// Role in Fibre: Audits geographic and population appearance calibration
+// coverage across living and candidate cohorts.
 import {
   PHYSICAL_GENOME_VERSION,
   referencePopulationCalibration,

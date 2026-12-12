@@ -1,3 +1,5 @@
+// Role in Fibre: Internal HTTP API for advancing LivedNow horizons,
+// inspecting enacted situations, and triggering bounded catch-up.
 import {
   assertExactKeys,
   assertId,

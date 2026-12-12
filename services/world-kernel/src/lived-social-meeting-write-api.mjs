@@ -1,3 +1,5 @@
+// Role in Fibre: Internal HTTP API for triggering co-present social meeting
+// evaluation between Threads.
 import {
   assertExactKeys,
   assertId,

@@ -1,3 +1,5 @@
+// Role in Fibre: Forms, normalizes, and revises Thread-owned durable
+// interests and open questions from lived memories and reading.
 import {promptRequest} from "./cognition-prompts.mjs";
 import {assertPlainObject,canonicalJson,sha256} from "./persistence-common.mjs";
 import {memoryInMind} from "./memory-in-mind.mjs";

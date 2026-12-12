@@ -1,3 +1,5 @@
+// Role in Fibre: Domain rules, validation, digests, and v2 rehydration for
+// selective Thread-owned autobiographical memories.
 import {
   assertExactKeys,
   assertFiniteNumber,

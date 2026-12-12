@@ -1,3 +1,5 @@
+// Role in Fibre: Internal HTTP API for admitting public real-world venues
+// and updating their discovery metadata.
 import {
   assertExactKeys,assertId,assertPlainObject,
 } from "./persistence-common.mjs";

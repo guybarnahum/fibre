@@ -1,3 +1,5 @@
+// Role in Fibre: Durable ADR-0034 rest/wake ledger allowing Threads to pause
+// and resume lived-time execution without losing continuity.
 import {
   assertId,
   assertIsoTimestamp,

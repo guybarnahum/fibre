@@ -1,3 +1,5 @@
+// Role in Fibre: Samples replayable multi-generation family ancestry mixtures
+// for population-grounded birth.
 import {createHash} from "node:crypto";
 import {normalizeAncestry} from "./ancestry.mjs";
 

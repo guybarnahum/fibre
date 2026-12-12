@@ -1,3 +1,5 @@
+// Role in Fibre: Top-level World wake-loop scheduler uniting LivedNow
+// boundaries, happenings, social opportunities, consolidation, and outreach.
 import { requireInfraCapabilities } from "#infra";
 import { openWorldReconciliationRetryStore } from "./world-reconciliation-retry-store.mjs";
 

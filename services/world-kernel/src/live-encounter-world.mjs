@@ -1,3 +1,5 @@
+// Role in Fibre: Projects admitted World events into live encounter
+// participant streams so speech can react to noticed interruptions.
 import {
   assertId,
   assertIsoTimestamp,

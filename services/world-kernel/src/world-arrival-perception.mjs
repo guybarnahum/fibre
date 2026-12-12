@@ -1,3 +1,5 @@
+// Role in Fibre: Runs scene glances when a Thread arrives at a place,
+// surfacing co-present people and library/venue holdings (ADR-0035).
 import {admitEncounterAttention,recognitionFor} from "./lived-encounter-attention.mjs";
 import {admitGlance,appraiseGlance,bookInHand,knownBooks,ownBooksFelt,booksWithinReach,glanceItems,holdsBooks,keepBookText,
   keepOneMoreBook,readHolding}

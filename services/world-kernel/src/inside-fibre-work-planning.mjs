@@ -1,3 +1,5 @@
+// Role in Fibre: Replans a Thread Flight Plan around accepted Inside Fibre
+// work commitments without overwriting voluntary agency.
 import {
   assertId,
 } from "./persistence-common.mjs";

@@ -1,3 +1,5 @@
+// Role in Fibre: Internal HTTP API for admitting direct lived encounters
+// and queuing post-encounter consolidation.
 import {
   assertExactKeys,
   assertId,

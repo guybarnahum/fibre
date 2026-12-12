@@ -1,3 +1,5 @@
+// Role in Fibre: Core LivedNow domain rules: Flight Plan normalization,
+// care constraints, wakefulness states, and travel feasibility checks.
 import {
   assertExactKeys,
   assertId,

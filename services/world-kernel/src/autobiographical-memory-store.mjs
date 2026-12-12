@@ -1,3 +1,5 @@
+// Role in Fibre: Durable store for Thread autobiographical memories with
+// K5 trusted-runtime fast paths and availability-scoped recall.
 import { IntegrityError, canonicalJson } from "./persistence-common.mjs";
 import {
   migrateDatabase,

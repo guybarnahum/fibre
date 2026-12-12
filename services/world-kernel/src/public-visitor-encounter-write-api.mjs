@@ -1,3 +1,5 @@
+// Role in Fibre: Internal HTTP API receiving public visitor utterances and
+// verified returning-visitor principals (K2 / G4.3).
 import {
   assertExactKeys,
   assertId,

@@ -1,3 +1,5 @@
+// Role in Fibre: Manages each Thread private Journal book profile and
+// chronological private journal entries.
 import { promptRequest } from "./cognition-prompts.mjs";
 import { openWorldStateDatabase } from "./world-state-storage.mjs";
 import {

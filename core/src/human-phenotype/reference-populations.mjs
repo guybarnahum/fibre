@@ -1,3 +1,5 @@
+// Role in Fibre: Evidence-backed reference population morphology hierarchy,
+// calibration history, and prior resolution for founder physical genomes.
 import {physicalGenomeLoci} from "./physical-genome.mjs";
 import {applyReferencePopulationAdmissions} from "./reference-population-admission.mjs";
 

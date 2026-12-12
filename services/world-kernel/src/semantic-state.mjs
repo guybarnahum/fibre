@@ -1,3 +1,5 @@
+// Role in Fibre: Domain vocabulary and validation for descriptive semantic
+// states across allowed organism dimensions.
 import {
   assertExactKeys,
   assertId,

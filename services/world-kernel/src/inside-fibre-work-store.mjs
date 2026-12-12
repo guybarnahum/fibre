@@ -1,3 +1,5 @@
+// Role in Fibre: Durable SQLite store for work offers, Thread appraisals,
+// active commitments, and settlement records.
 import {
   IntegrityError,
   assertExactKeys,

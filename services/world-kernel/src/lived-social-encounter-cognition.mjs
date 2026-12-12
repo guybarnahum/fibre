@@ -1,3 +1,5 @@
+// Role in Fibre: Live turn-by-turn social cognition (social.live-turn) with
+// Body signal shaping, perceived-regard reading, and revocable consent.
 import { relayExpressionIntoLiveEncounter } from "./live-encounter-expression.mjs";
 import { promptRequest } from "./cognition-prompts.mjs";
 import { RECORDED_READINGS } from "./engagement.mjs";

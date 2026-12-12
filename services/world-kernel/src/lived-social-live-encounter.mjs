@@ -1,3 +1,5 @@
+// Role in Fibre: Drives multi-turn Thread-to-Thread conversations to natural
+// lulls, tired endings, or agreed appointments.
 import { createLiveEncounter } from "./live-encounter.mjs";
 import { spokenWords } from "./live-encounter-expression.mjs";
 import { takeLiveSocialTurn } from "./lived-social-encounter-cognition.mjs";

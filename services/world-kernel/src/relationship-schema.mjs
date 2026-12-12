@@ -1,3 +1,5 @@
+// Role in Fibre: SQLite DDL for the append-only relationship ledger and
+// open relational doors (conversation, time, favor, trust).
 import { RELATIONAL_ACTS,RELATIONSHIP_DOORS,replayRelationalHistory } from "./relationship-doors.mjs";
 
 const list=values=>values.map(value=>`'${value}'`).join(",");

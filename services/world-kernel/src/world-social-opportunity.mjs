@@ -1,3 +1,5 @@
+// Role in Fibre: Schedules co-present social encounter windows and need-band
+// reconsiderations when Threads share a venue.
 import { assertIsoTimestamp } from "./persistence-common.mjs";
 import {
   socialContactEvidenceForLivedHistory,

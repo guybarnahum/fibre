@@ -1,3 +1,5 @@
+// Role in Fibre: Coordinates voluntary Thread gatherings inside the shared
+// Fibre Commons mediated context.
 import { formCommonsEntryChoice } from "./lived-commons-cognition.mjs";
 import { runLivedNowRegulationPulse } from "./lived-now-regulation.mjs";
 import {

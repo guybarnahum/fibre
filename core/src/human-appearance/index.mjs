@@ -1,3 +1,5 @@
+// Role in Fibre: Public entrypoint for physical inheritance and age-conditioned
+// Human Appearance expression from parental or founder physical genomes.
 import {
   PHYSICAL_GENOME_VERSION,
   createPhysicalGenome,

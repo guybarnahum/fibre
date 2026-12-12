@@ -1,3 +1,5 @@
+// Role in Fibre: Builds deterministic visual prompt provenance for admitted
+// Encounter Stories.
 import {
   assertId,
   assertNonEmpty,

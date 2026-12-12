@@ -1,3 +1,5 @@
+// Role in Fibre: Shared ADR-0037 perceived-regard vocabulary, normalization,
+// and admission (credited, corrected, talked_over, gave_way, ordinary regard).
 import {canonicalJson,sha256} from "./persistence-common.mjs";
 
 // Perceived regard (ADR-0037): in its own reflection a Thread recognises

@@ -1,3 +1,5 @@
+// Role in Fibre: Domain rules and schemas for formative reading and
+// intellectual encounters recorded during Genesis childhood.
 import {
   assertExactKeys,
   assertId,

@@ -1,3 +1,5 @@
+// Role in Fibre: Durable SQLite store for Flight Plans, enacted
+// CurrentSituations, hot frontiers, and wake deadlines.
 import {
   IntegrityError,
   assertExactKeys,

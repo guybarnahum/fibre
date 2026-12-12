@@ -1,3 +1,5 @@
+// Role in Fibre: Barrel exports for Fibre physical genome, ancestry, and
+// phenotype rendering projection primitives.
 export {normalizeAncestry, inheritedAncestry} from "./ancestry.mjs";
 export {phenotypeFromPhysicalGenome} from "./phenotype.mjs";
 export {sampleFamilyAncestry} from "./population-ancestry.mjs";

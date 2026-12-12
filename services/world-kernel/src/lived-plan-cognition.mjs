@@ -1,3 +1,5 @@
+// Role in Fibre: Thread-owned daily Flight Plan formation grounded in Body
+// interoception, livelihood, appointments, city venues, and unfinished books.
 import { projectDailyRhythm } from "./daily-rhythm.mjs";
 import {genesisPlaceLabel} from "./genesis-place-presentation.mjs";
 import {

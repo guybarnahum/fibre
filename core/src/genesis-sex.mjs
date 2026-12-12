@@ -1,3 +1,4 @@
+// Role in Fibre: Deterministic biological sex assignment rule for Genesis birth.
 import { createHash } from "node:crypto";
 
 export const GENESIS_SEX_RULE = Object.freeze({

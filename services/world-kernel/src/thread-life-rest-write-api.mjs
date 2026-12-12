@@ -1,3 +1,4 @@
+// Role in Fibre: Internal HTTP API for operator rest and wake commands.
 import { assertId } from "./persistence-common.mjs";
 import { constantTimeEqual, jsonNoStore as json } from "./http-common.mjs";
 

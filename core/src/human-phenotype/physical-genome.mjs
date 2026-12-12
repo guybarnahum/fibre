@@ -1,3 +1,5 @@
+// Role in Fibre: Diploid physical genome representation, Mendelian
+// recombination across parents, and additive locus expression.
 import {createHash} from "node:crypto";
 
 export const PHYSICAL_GENOME_VERSION="physical-genome-v0.3";

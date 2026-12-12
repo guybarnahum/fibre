@@ -1,3 +1,5 @@
+// Role in Fibre: Replayable anatomical state projection keeping structural
+// geometry separate from surface presentation and demographic labels.
 import {createHash} from "node:crypto";
 
 import {expressPhysicalGenome} from "../human-phenotype/physical-genome.mjs";

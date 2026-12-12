@@ -1,3 +1,5 @@
+// Role in Fibre: Durable store for Thread-authored semantic states (mood,
+// orientation, ongoing concerns) updated by interoception and reflection.
 import {
   IntegrityError,
   assertId,

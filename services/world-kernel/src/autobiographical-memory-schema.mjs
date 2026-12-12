@@ -1,3 +1,5 @@
+// Role in Fibre: SQLite DDL for autobiographical memory records, lineage
+// heads, current heads, and recall availability.
 export function createAutobiographicalMemoryTables(database) {
   database.exec(`
     CREATE TABLE IF NOT EXISTS autobiographical_memory_records (

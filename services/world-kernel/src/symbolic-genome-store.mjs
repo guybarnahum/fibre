@@ -1,3 +1,5 @@
+// Role in Fibre: Durable World store for Thread symbolic genomes, inherited
+// urge loci, and versioned baseline expression.
 import { worldTableExists } from "./world-state-storage.mjs";
 
 import {

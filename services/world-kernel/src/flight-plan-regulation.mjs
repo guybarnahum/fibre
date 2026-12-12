@@ -1,3 +1,5 @@
+// Role in Fibre: Translates enacted Flight Plan progress and care constraints
+// into Body presence-regulation observations.
 import {
   assertId,
   assertIsoTimestamp,

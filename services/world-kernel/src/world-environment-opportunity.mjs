@@ -1,3 +1,5 @@
+// Role in Fibre: World-authored ordinary happenings and place ambience
+// (world.happening@4) grounded in real locality, venue, weekday, and hour.
 import { localMoment } from "./appointments.mjs";
 import { promptRequest } from "./cognition-prompts.mjs";
 import { genesisPlaceLabel } from "./genesis-place-presentation.mjs";

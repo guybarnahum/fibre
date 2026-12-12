@@ -1,3 +1,5 @@
+// Role in Fibre: Thread-owned work offer consideration, acceptance/refusal,
+// and credit settlement service (precursor to G1 external work markets).
 import {
   assertExactKeys,
   assertFiniteNumber,

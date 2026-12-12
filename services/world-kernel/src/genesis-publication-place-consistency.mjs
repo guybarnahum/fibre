@@ -1,3 +1,5 @@
+// Role in Fibre: Verifies Genesis candidate and episode place references
+// remain consistent before admission into the live World.
 const LOCATIVE_CUES = Object.freeze([
   { kinds: ["home"], pattern: /\b(?:at|inside|outside|in) (?:the |their |his |her )?(?:home|house|apartment|flat|kitchen|bedroom|living room)\b/iu },
   {

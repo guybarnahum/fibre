@@ -1,3 +1,5 @@
+// Role in Fibre: Agreed meeting appointments between Threads — parsing
+// spoken proposals, local-time resolution, planning injection, and settlement.
 import { promptRequest } from "./cognition-prompts.mjs";
 import { observablePerson } from "./world-observable-person.mjs";
 import { createEncounterVisualization } from "./lived-encounter-visualization.mjs";

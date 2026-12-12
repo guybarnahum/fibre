@@ -1,3 +1,5 @@
+// Role in Fibre: Evaluates what a Thread notices in an Encounter Story,
+// projecting unified recognition (ADR-0045) without leaking unseen facts.
 import { situationInMind } from "./situation-in-mind.mjs";
 import { memoryInMind } from "./memory-in-mind.mjs";
 import { promptRequest } from "./cognition-prompts.mjs";

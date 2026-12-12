@@ -1,3 +1,5 @@
+// Role in Fibre: Internal HTTP boundary for late expression of newly
+// enabled urge-library loci onto existing living Threads.
 import { constantTimeEqual, json } from "./thread-life-rest-write-api.mjs";
 
 export const GENOME_EXPRESSION_ROUTE="/internal/thread-genome/express";

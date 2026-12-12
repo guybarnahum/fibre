@@ -1,3 +1,5 @@
+// Role in Fibre: Evaluates whether a situated opportunity crosses a Thread
+// salience threshold given its current Body regulation frame.
 import {
   assertId,
   assertNonEmpty,

@@ -1,3 +1,5 @@
+// Role in Fibre: Projects a Thread current enacted situation into its
+// privacy-bounded public present for Presentation delivery.
 import { projectCurrentSituationPresent } from "fibre/thread-presentation/current-present";
 
 function requireMethod(owner, name) {

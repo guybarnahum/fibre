@@ -1,3 +1,5 @@
+// Role in Fibre: Live World public place registry, venue admission, and
+// locality lookup grounding where Threads travel, gather, and work.
 import {
   IntegrityError,assertId,assertNonEmpty,
   assertPlainObject,canonicalJson,sha256,
