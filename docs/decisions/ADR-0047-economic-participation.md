@@ -1,13 +1,13 @@
 ---
 id: adr-0047-economic-participation
-status: proposed
+status: accepted
 last-reviewed: 2026-12-12
 canonical: true
 ---
 
 # ADR-0047 — Economic Participation: Work Offers, Contracts, Bidding, and Buyer Accountability on the Living Body
 
-**Proposed December 12, 2026** (dry-run verified via `npm run dry-run:economic-work`; ready for owner review ahead of the Dec 21 `G1` milestone). Builds on [ADR-0037](ADR-0037-status-and-conflict.md) (standing & perceived regard), [ADR-0038](ADR-0038-body-levels.md) (Body levels & mood), [ADR-0039](ADR-0039-livelihood.md) (skills & livelihood), [ADR-0045](ADR-0045-encounters-are-encounters.md) (unified encounters across `thread:`, `human:`, and `org:`), and [ADR-0046](ADR-0046-embodied-dignity.md) (embodied dignity).
+**Accepted December 12, 2026** (owner decision by Guy Bar-Nahum; dry-run verified via `npm run dry-run:economic-work`; E1 built on source). Builds on [ADR-0037](ADR-0037-status-and-conflict.md) (standing & perceived regard), [ADR-0038](ADR-0038-body-levels.md) (Body levels & mood), [ADR-0039](ADR-0039-livelihood.md) (skills & livelihood), [ADR-0045](ADR-0045-encounters-are-encounters.md) (unified encounters across `thread:`, `human:`, and `org:`), and [ADR-0046](ADR-0046-embodied-dignity.md) (embodied dignity).
 
 ## Why
 

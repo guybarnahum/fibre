@@ -12,6 +12,8 @@ import {
 } from "./persistence-common.mjs";
 import { runInteriorCognition } from "./interior-cognition.mjs";
 import { replanForAcceptedInsideFibreWork } from "./inside-fibre-work-planning.mjs";
+import { livedRegulationForLivedHistory } from "./lived-now-regulation.mjs";
+import { feltSocialBody } from "./interoceptive-cognition.mjs";
 
 export const INSIDE_FIBRE_VISITOR_WORK = Object.freeze({
   kind:"inside_fibre_visitor_availability",
@@ -127,6 +129,7 @@ export function createInsideFibreWorkService({
   semanticStateStore,
   memoryStore,
   situatedLifeStore,
+  experienceStore = null,
   workStore,
   fibreCreditStore,
   modelAdapter,
@@ -213,6 +216,16 @@ export function createInsideFibreWorkService({
         offer.endAt,
       );
       const worldTimeZone = livedNowStore.getWorldContext(input.threadId, { required:false })?.timeZone ?? null;
+      const body = currentSituation !== null && typeof livedNowStore.listRecentSituations === "function"
+        ? feltSocialBody(livedRegulationForLivedHistory({
+          thread,
+          livedNowStore,
+          currentSituation,
+          experienceStore,
+          memoryStore,
+          asOf:input.at,
+        }))
+        : [];
 
       const cognition = await runInteriorCognition({
         threadId:input.threadId,
@@ -227,6 +240,7 @@ export function createInsideFibreWorkService({
             currentFlightPlan:currentPlan === null ? null : structuredClone(currentPlan),
             flightPlanAtWorkWindow:planAtWorkWindow === null ? null : structuredClone(planAtWorkWindow),
             requiredConstraintsAtWorkWindow:structuredClone(requiredConstraintsAtWorkWindow),
+            ...(body.length > 0 ? { body:[...body] } : {}),
             localWorkWindow:worldTimeZone === null ? null : {
               timeZone:worldTimeZone,
               start:localCivilMoment(offer.startAt, worldTimeZone),
