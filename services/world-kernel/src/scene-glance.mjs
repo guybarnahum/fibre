@@ -17,6 +17,7 @@ import { socialBodyLoci } from "./lived-now-regulation.mjs";
 import { ENGAGEMENT_READINGS } from "./engagement.mjs";
 import { HAPPENED_WORDS, STRUCK_WORDS } from "./vicarious.mjs";
 import { HELD_QUESTIONS } from "./reading-closure.mjs";
+import { recognitionOf } from "./encounters.mjs";
 
 const DAY_MS=86_400_000;
 // A library's shelves by subject (W1): each filled once from the public-domain
@@ -125,17 +126,19 @@ function bookItem(holding,where="on the display table"){
     ...(what?{what}:{}),...(what&&holding.work.publishedAt?{published:String(holding.work.publishedAt).slice(0,10)}:{})};
 }
 
-// What it already knows of a book it comes upon by chance (Gemini, Dec 10:
-// a news piece read through yesterday was taken up again today as if new):
+// What it already knows of a book it comes upon by chance (ADR-0045 `recognitionOf`):
 // one read through, or begun and put aside, it recognizes. A World fact;
 // whether it takes it up again is its own.
-const READ_BEFORE=Object.freeze({finished:"You have read this through already.",set_aside:"You began this once and put it aside."});
 export function knownBooks({items,experienceStore,threadId}){
   return items.map(item=>{
     if(item.kind!=="book"||item.yours)return item;
     const holding=experienceStore.getVenueHolding?.(item.ref)??null;
-    const status=holding===null?null:experienceStore.getThreadReading?.(threadId,workRefOf(holding.work))?.status??null;
-    return READ_BEFORE[status]?{...item,readBefore:READ_BEFORE[status]}:item;
+    const rec=holding===null?null:recognitionOf({
+      threadId,
+      entity:{kind:"work",workRef:workRefOf(holding.work)},
+      experienceStore,
+    });
+    return rec?.readBefore?{...item,readBefore:rec.readBefore}:item;
   });
 }
 
@@ -156,21 +159,15 @@ export function booksInProgress({experienceStore,threadId,limit=3}){
 // and has not opened for two weeks, it lets go: set aside, as it would have.
 // Without a Body frame nothing is let go.
 export const LET_GO_AFTER_DAYS=14;
-const PULLS=Object.freeze(["mastery_itch","attachment_proximity","closure"]);
 export function ownBooksFelt({experienceStore,threadId,frame,at}){
-  const felt=(workRef,families=PULLS)=>(frame?.drives??[]).some(item=>item.targetRef===`work:${workRef}`
-    &&families.includes(item.family)&&item.felt!==false&&item.pressure>0&&!item.attained);
   const readings=experienceStore.listThreadReadings?.(threadId,{limit:8})??[];
   const own=[];
   for(const reading of readings){
     const holding=experienceStore.getVenueHolding?.(reading.holdingRef)??null;
     if(holding===null)continue;
-    if(reading.status==="reading"&&felt(reading.workRef))own.push(holding);
-    // One it put aside still comes to its eye while a question it left is felt.
-    else if(reading.status==="set_aside"&&felt(reading.workRef,["closure"]))
-      own.push({...holding,yours:"You put this aside, but something in it still puzzles you."});
-    else if(reading.status==="finished"&&felt(reading.workRef,["attachment_proximity"]))
-      own.push({...holding,yours:"You finished this a while ago, and it has been coming back to you."});
+    const rec=recognitionOf({threadId,entity:{kind:"work",workRef:reading.workRef},frame,reading});
+    if(rec.yours==="reading")own.push(holding);
+    else if(rec.yours!==null)own.push({...holding,yours:rec.yours});
     else if(reading.status==="reading"&&frame!=null
       &&Date.parse(at)-Date.parse(reading.lastReadAt)>LET_GO_AFTER_DAYS*86_400_000)
       experienceStore.recordThreadReading({threadId,workRef:reading.workRef,holdingRef:reading.holdingRef,title:reading.title,

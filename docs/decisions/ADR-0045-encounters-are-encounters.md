@@ -111,7 +111,7 @@ Nothing from this ADR enters the Dec 11, 5 pm AZ bundled staging deploy.
 | Slice | Scope | Status |
 |---|---|---|
 | **U0** | In-vitro dry run (`npm run dry-run:encounters`, `dry-run-encounters.patch`) covering unified encounters, door ceiling, subjective 30-day fading links, hearsay (with/without trust weighting & gossip), and close-to-home damping | **Done (Dec 11, 2026)** |
-| **U1** | Behavior-preserving refactor: unify `encountersOf`, `regardOfOther`, and `recognitionOf` over existing tables with bounded indexed reads; zero schema change, zero prompt change, all existing tests unchanged | Next |
+| **U1** | Behavior-preserving refactor: unify `encountersOf`, `regardOfOther`, and `recognitionOf` over existing tables with bounded indexed reads (`services/world-kernel/src/encounters.mjs`); zero schema change, zero prompt change, all existing tests unchanged | **Built (Dec 11, 2026)** |
 | **U2** | New channels & mechanisms: append-only Thread-owned subjective `figure:` links (30-day fading when unborne out), **hearsay** (`told_about` through [ADR-0040](ADR-0040-disclosure.md), unweighted per U0), **close to home** (`0.5 + 0.5 × lately`, 3-day half-life), and **`place:`** familiarity | After U1 |
 
 ## Vision and ambition guard

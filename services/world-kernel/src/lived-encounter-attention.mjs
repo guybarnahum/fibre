@@ -2,7 +2,7 @@ import { situationInMind } from "./situation-in-mind.mjs";
 import { memoryInMind } from "./memory-in-mind.mjs";
 import { promptRequest } from "./cognition-prompts.mjs";
 import { queueThreadExperienceConsolidation } from "./lived-experience-consolidation-queue.mjs";
-import { knownPersonName } from "./world-observable-person.mjs";
+import { recognitionOf } from "./encounters.mjs";
 import {
   assertExactKeys,
   assertId,
@@ -137,12 +137,18 @@ export async function appraiseEncounterAttention({
 }
 
 // Whom an observer recognizes in a Story is the World's record of a meeting,
-// an introduction or a life relation; the objective Story names no one.
+// an introduction or a life relation (ADR-0029, unified via ADR-0045
+// `recognitionOf`); the objective Story names no one.
 export function recognitionFor({thread,worldReader,situatedLifeStore=null,experienceStore,at}){
   if(!worldReader)return ()=>null;
-  return threadId=>knownPersonName({observerThreadId:thread.threadId,threadId,at,
-    name:worldReader.getThread(threadId,{required:false})?.identity?.name??null,
-    situatedLifeStore,experienceStore});
+  return threadId=>recognitionOf({
+    threadId:thread.threadId,
+    entity:{kind:"thread",threadId},
+    at,
+    worldReader,
+    situatedLifeStore,
+    experienceStore,
+  }).knownAs;
 }
 
 /** Admit one observer's attention to an already-admitted objective World story. */

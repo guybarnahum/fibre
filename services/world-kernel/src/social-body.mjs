@@ -6,6 +6,7 @@
 
 import { bodyLevel, DAY_MS, fade, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
 import { talksOf, tookItsMind } from "./engagement.mjs";
+import { encountersOf, NON_MET_DOORS, normalizeEntity } from "./encounters.mjs";
 
 const days=(from,to)=>(Date.parse(to)-Date.parse(from))/DAY_MS;
 
@@ -420,24 +421,21 @@ export function regardOf({experienceStore,threadId,otherThreadId,at,trustLocus=n
 // safety those encounters built; messages and slights do not reach them;
 // being apart is the days since the last.
 export function regardOfOther({experienceStore,threadId,other,at,trustLocus=null,standingLocus=null,attachmentLocus=null}){
-  if(other.kind==="thread")return regardOf({experienceStore,threadId,otherThreadId:other.threadId,at,trustLocus,standingLocus,attachmentLocus});
-  const read=other.kind==="work"
-    ?(experienceStore.readingContacts?.(threadId,other.workRef,{before:at})??[]).map(sitting=>({at:sitting.at,turns:sitting.passages}))
-    :(experienceStore.storyAppearances?.(threadId,other.workRef,other.who,{before:at})??[]).map(seen=>({at:seen.at,turns:1,tone:STRUCK[seen.struck]}));
-  const contacts=read.map(item=>({at:item.at,kind:"conversation",turns:item.turns}));
+  const target=normalizeEntity(other);
+  if(target.kind==="thread")return regardOf({experienceStore,threadId,otherThreadId:target.threadId,at,trustLocus,standingLocus,attachmentLocus});
+  const encounters=encountersOf({experienceStore,threadId,entity:target,at});
+  const contacts=encounters.map(item=>({at:item.at,kind:"conversation",turns:item.depth}));
   if(contacts.length===0)return NO_ONE;
   const {knowing,current}=familiarityOf(contacts,at);
   const lived=livedTrust({contacts,acts:[],at,weights:SPECIES_WEIGHTS,pace:1});
   const apart=rounded(days(contacts.at(-1).at,at));
-  const felt=other.kind==="work"?warmthOf({experienceStore,threadId,contacts,regard:[],at,attachmentLocus})
-    :Object.freeze({warmth:rounded(warmthFrom({felt:read.filter(item=>item.tone!==undefined),at,attachmentLocus})),promise:0});
+  const felt=target.kind==="work"?warmthOf({experienceStore,threadId,contacts,regard:[],at,attachmentLocus})
+    :Object.freeze({warmth:rounded(warmthFrom({felt:encounters.filter(item=>item.tone!==undefined),at,attachmentLocus})),promise:0});
   return Object.freeze({...NO_ONE,knowing:rounded(knowing),staleness:rounded(knowing*(1-current)),trust:rounded(lived.trust),
     ...felt,apartDays:apart,apartInPersonDays:apart,messagedAt:Object.freeze([])});
 }
-// How the doings of someone in a story struck the reader, as a tone of time with them.
-const STRUCK=Object.freeze({admire:1,ordinary:0.1,dislike:-1});
-// The one door open between a reader and what it reads: it speaks, the reader takes it in.
-export const READING_DOORS=Object.freeze(["conversation"]);
+// The one door open between a reader and what it reads (ADR-0045 §3).
+export const READING_DOORS=NON_MET_DOORS;
 
 // The bond (ADR-0036 R2): how much a person has come to matter to this Body,
 // from how well it knows them, how far it trusts them, the doors they have
