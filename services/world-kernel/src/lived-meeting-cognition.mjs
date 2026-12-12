@@ -221,7 +221,9 @@ async function formSocialResponse({
       kind:"social_response",
       ...(observedContext.situatedPercept?.observed?.some(person=>
         person.threadId===socialRequest.initiatorThreadId)
-        ?{focusPartyId:socialRequest.initiatorThreadId}:{}),
+        ?{focusPartyId:socialRequest.initiatorThreadId}
+        :socialRequest.requesterKind==="person"&&typeof socialRequest.visitorPrincipal==="string"
+          ?{focusPartyId:socialRequest.visitorPrincipal}:{}),
       question:"How do I want to respond to this concrete social request now?",
       externalContext:{
         socialRequest:structuredClone(socialRequest),
@@ -322,6 +324,7 @@ export async function formVisitorMeetingStance({
   situation,
   requestText,
   recentEncounterStories = [],
+  visitorPrincipal = null,
   sourceStores,
   modelAdapter,
 }) {
@@ -336,6 +339,9 @@ export async function formVisitorMeetingStance({
   if (!Array.isArray(recentEncounterStories)) {
     throw new TypeError("visitor meeting recent Encounter Stories must be an array");
   }
+  if (visitorPrincipal !== null && (typeof visitorPrincipal !== "string" || !/^person_[A-Za-z0-9_-]{8,120}$/u.test(visitorPrincipal))) {
+    throw new TypeError("visitor meeting stance visitorPrincipal must be a valid person_<id>");
+  }
 
   return formSocialResponse({
     threadId,
@@ -344,6 +350,7 @@ export async function formVisitorMeetingStance({
     socialRequest:{
       requesterKind:"person",
       text:requestText.trim(),
+      ...(visitorPrincipal === null ? {} : { visitorPrincipal }),
     },
     observedContext:{
       currentSituation:structuredClone(situation),

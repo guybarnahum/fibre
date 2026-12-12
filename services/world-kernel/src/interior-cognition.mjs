@@ -97,9 +97,13 @@ function selectEvidence(threadId, sourceStores, policy, at, focus=null) {
 
   const candidates = [];
   const sharedExperienceRefs=focusIds.size===0?null:new Set([...focusIds].flatMap(
-    partyId=>sourceStores.experienceStore?.listSharedExperienceRefs?.(
-      threadId,partyId,{before:at,limit:64},
-    )??[],
+    partyId=>partyId.startsWith("person_")
+      ?(sourceStores.experienceStore?.listHumanExperienceRefs?.(
+        threadId,partyId,{before:at,limit:64},
+      )??[])
+      :(sourceStores.experienceStore?.listSharedExperienceRefs?.(
+        threadId,partyId,{before:at,limit:64},
+      )??[]),
   ));
 
   // This Thread's own regard for the person in focus comes before newer states.
@@ -236,10 +240,13 @@ function normalizeConcern(concern) {
     if(!["social_initiation","social_response"].includes(concern.kind)){
       throw new TypeError("person focus requires a social concern");
     }
-    if(!Array.isArray(observed)||observed.length!==1
+    const returningHumanVisitor=concern.kind==="social_response"
+      &&externalContext.socialRequest?.requesterKind==="person"
+      &&externalContext.socialRequest?.visitorPrincipal===focusPartyId;
+    if(!returningHumanVisitor&&(!Array.isArray(observed)||observed.length!==1
       ||observed[0]?.threadId!==focusPartyId
       ||(concern.kind==="social_response"
-        &&externalContext.socialRequest?.initiatorThreadId!==focusPartyId)){
+        &&externalContext.socialRequest?.initiatorThreadId!==focusPartyId))){
       throw new TypeError("social person focus must be the actually perceived counterpart");
     }
   }

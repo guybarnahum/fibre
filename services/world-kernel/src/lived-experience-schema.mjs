@@ -679,6 +679,29 @@ export function createLivedExperienceTables(database) {
     CREATE TRIGGER IF NOT EXISTS thread_heard_encounters_no_delete
       BEFORE DELETE ON thread_heard_encounters
       BEGIN SELECT RAISE(ABORT,'thread_heard_encounters is append-only'); END;
+    -- Opt-in returning human visitor encounters (K2 / N7.10 / ADR-0045 human:):
+    -- World routing link between a Thread's admitted public encounter and a
+    -- Presentation-verified visitor principal (person_<id>). Routing identity
+    -- never equals autobiographical recognition: recognition occurs only when
+    -- the Thread's own consolidation retained a memory or stance citing these refs.
+    CREATE TABLE IF NOT EXISTS thread_human_encounters (
+      human_encounter_id TEXT PRIMARY KEY,
+      thread_id TEXT NOT NULL,
+      visitor_principal TEXT NOT NULL CHECK (length(visitor_principal) BETWEEN 8 AND 128),
+      encounter_ref TEXT NOT NULL,
+      experience_ref TEXT,
+      situation_id TEXT NOT NULL,
+      occurred_at TEXT NOT NULL,
+      FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS idx_thread_human_encounters_visitor
+      ON thread_human_encounters(thread_id,visitor_principal,occurred_at);
+    CREATE TRIGGER IF NOT EXISTS thread_human_encounters_no_update
+      BEFORE UPDATE ON thread_human_encounters
+      BEGIN SELECT RAISE(ABORT,'thread_human_encounters is append-only'); END;
+    CREATE TRIGGER IF NOT EXISTS thread_human_encounters_no_delete
+      BEFORE DELETE ON thread_human_encounters
+      BEGIN SELECT RAISE(ABORT,'thread_human_encounters is append-only'); END;
     CREATE TABLE IF NOT EXISTS thread_appointment_outcomes (
       appointment_id TEXT PRIMARY KEY,
       outcome TEXT NOT NULL CHECK (outcome IN ('kept','broken')),

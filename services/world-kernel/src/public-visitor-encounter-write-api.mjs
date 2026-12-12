@@ -75,9 +75,11 @@ export function createPublicVisitorEncounterWriteApi({
       try {
         body = await request.json();
         assertPlainObject("public visitor encounter request", body);
-        const keys = Object.hasOwn(body, "priorEncounterStoryId")
-          ? ["requestId", "threadId", "expectedSituationId", "utterance", "priorEncounterStoryId"]
-          : ["requestId", "threadId", "expectedSituationId", "utterance"];
+        const keys = [
+          "requestId", "threadId", "expectedSituationId", "utterance",
+          ...(Object.hasOwn(body, "priorEncounterStoryId") ? ["priorEncounterStoryId"] : []),
+          ...(Object.hasOwn(body, "visitorPrincipal") ? ["visitorPrincipal"] : []),
+        ];
         assertExactKeys("public visitor encounter request", body, keys);
         assertId("public visitor encounter request.requestId", body.requestId);
         assertId("public visitor encounter request.threadId", body.threadId);
@@ -85,6 +87,11 @@ export function createPublicVisitorEncounterWriteApi({
         assertNonEmpty("public visitor encounter request.utterance", body.utterance);
         if (Object.hasOwn(body, "priorEncounterStoryId")) {
           assertId("public visitor encounter request.priorEncounterStoryId", body.priorEncounterStoryId);
+        }
+        if (Object.hasOwn(body, "visitorPrincipal")) {
+          if (typeof body.visitorPrincipal !== "string" || !/^person_[A-Za-z0-9_-]{8,120}$/u.test(body.visitorPrincipal)) {
+            throw new TypeError("public visitor encounter request.visitorPrincipal must be a valid person_<id>");
+          }
         }
       } catch (error) {
         return json({ error:"invalid_public_encounter", detail:error.message }, 400);
@@ -96,6 +103,7 @@ export function createPublicVisitorEncounterWriteApi({
         expectedSituationId:body.expectedSituationId,
         utterance:body.utterance,
         ...(body.priorEncounterStoryId===undefined?{}:{priorEncounterStoryId:body.priorEncounterStoryId}),
+        ...(body.visitorPrincipal===undefined?{}:{visitorPrincipal:body.visitorPrincipal}),
         at:now(),
       };
       if(request.headers.get("accept")?.includes("text/event-stream")){

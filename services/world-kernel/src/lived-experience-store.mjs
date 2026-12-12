@@ -3399,6 +3399,51 @@ export class LivedExperienceStore {
         disclosureRef:row.disclosure_ref,at:row.at,tone:row.tone,happened:row.happened,sourceRef:row.source_ref})));
   }
 
+  // World routing record of an accepted encounter with an opted-in returning
+  // human visitor (K2 / N7.10 / ADR-0045 human:). Append-only.
+  recordHumanEncounter({threadId,visitorPrincipal,encounterRef,experienceRef=null,situationId,occurredAt}){
+    assertId("human encounter threadId",threadId);
+    if(typeof visitorPrincipal!=="string"||!/^person_[A-Za-z0-9_-]{8,120}$/u.test(visitorPrincipal))
+      throw new TypeError("visitorPrincipal must be a valid person_<id>");
+    assertId("human encounter encounterRef",encounterRef);
+    if(experienceRef!==null)assertId("human encounter experienceRef",experienceRef);
+    assertId("human encounter situationId",situationId);
+    assertIsoTimestamp("human encounter occurredAt",occurredAt);
+    const humanEncounterId=`henc_${sha256(canonicalJson({threadId,visitorPrincipal,encounterRef,experienceRef,situationId,occurredAt})).slice(0,32)}`;
+    this.#database.prepare(`INSERT INTO thread_human_encounters
+      (human_encounter_id,thread_id,visitor_principal,encounter_ref,experience_ref,situation_id,occurred_at)
+      VALUES (?,?,?,?,?,?,?) ON CONFLICT(human_encounter_id) DO NOTHING`)
+      .run(humanEncounterId,threadId,visitorPrincipal,encounterRef,experienceRef,situationId,occurredAt);
+    return humanEncounterId;
+  }
+
+  // Bounded encounters between this Thread and a returning human visitor, oldest first.
+  listHumanEncounters(threadId,visitorPrincipal,{before=null,limit=24}={}){
+    assertId("human encounters threadId",threadId);
+    if(typeof visitorPrincipal!=="string"||!/^person_[A-Za-z0-9_-]{8,120}$/u.test(visitorPrincipal))
+      throw new TypeError("visitorPrincipal must be a valid person_<id>");
+    if(before!==null)assertIsoTimestamp("human encounters before",before);
+    if(!Number.isSafeInteger(limit)||limit<1||limit>64)throw new TypeError("human encounters must be bounded");
+    return Object.freeze(this.#database.prepare(`SELECT human_encounter_id,encounter_ref,experience_ref,situation_id,occurred_at
+      FROM thread_human_encounters WHERE thread_id=? AND visitor_principal=? ${before===null?"":"AND occurred_at<?"}
+      ORDER BY occurred_at DESC LIMIT ?`)
+      .all(threadId,visitorPrincipal,...(before===null?[]:[before]),limit).reverse()
+      .map(row=>Object.freeze({humanEncounterId:row.human_encounter_id,encounterRef:row.encounter_ref,
+        experienceRef:row.experience_ref,situationId:row.situation_id,occurredAt:row.occurred_at})));
+  }
+
+  // Encounter and experience refs shared with a returning human visitor, for
+  // Thread-owned memory lookup (N7.10: never fabricates memories).
+  listHumanExperienceRefs(threadId,visitorPrincipal,{before=null,limit=64}={}){
+    const rows=this.listHumanEncounters(threadId,visitorPrincipal,{before,limit:Math.min(64,limit)});
+    const refs=[];
+    for(const row of rows){
+      refs.push(row.encounterRef);
+      if(row.experienceRef)refs.push(row.experienceRef);
+    }
+    return Object.freeze([...new Set(refs)]);
+  }
+
   listReadingSittings(threadId,workRef,{limit=12}={}){
     assertId("sittings threadId",threadId);
     assertNonEmpty("sittings work",workRef);

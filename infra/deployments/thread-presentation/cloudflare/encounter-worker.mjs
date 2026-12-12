@@ -3,6 +3,7 @@ import baseWorker, { FibreAdminLiveDurableObject, FibrePresentationChannelDurabl
 import { createCloudflareActivityRecorder } from "../../cloudflare-activity.mjs";
 import { createPublicCurrentLifeApi } from "#services/thread-presentation/src/http/current-life-api.mjs";
 import { createPublicSocietyApi } from "#services/thread-presentation/src/public-society.mjs";
+import { issueVisitorWitness, verifyVisitorWitness } from "#services/thread-presentation/src/visitor-witness.mjs";
 
 export { FibreAdminLiveDurableObject, FibrePresentationChannelDurableObject };
 
@@ -62,6 +63,9 @@ async function callWorldVisitorEncounter(env, threadId, input, live=false) {
       ...(input.priorEncounterStoryId===undefined
         ?{}
         :{ priorEncounterStoryId:input.priorEncounterStoryId }),
+      ...(input.visitorPrincipal===undefined
+        ?{}
+        :{ visitorPrincipal:input.visitorPrincipal }),
     }),
   }));
   if(live&&response.ok)return response;
@@ -206,6 +210,12 @@ export default {
       },
       interruptEncounter(threadId,requestId){
         return callWorldVisitorInterrupt(env,threadId,requestId);
+      },
+      issueVisitorWitness(){
+        return issueVisitorWitness({ secret:env.FIBRE_VISITOR_WITNESS_SECRET??env.FIBRE_PRIVATE_TOKEN });
+      },
+      verifyVisitorWitness(token){
+        return verifyVisitorWitness({ secret:env.FIBRE_VISITOR_WITNESS_SECRET??env.FIBRE_PRIVATE_TOKEN, token });
       },
     });
     const currentLifeResponse=await currentLifeApi.fetch(request);

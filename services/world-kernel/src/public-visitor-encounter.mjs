@@ -62,30 +62,65 @@ function recentEncounterStories({
   return stories.reverse();
 }
 
+const VISITOR_PRINCIPAL_PATTERN = /^person_[A-Za-z0-9_-]{8,120}$/u;
+
+function assertVisitorPrincipal(value) {
+  if (typeof value !== "string" || !VISITOR_PRINCIPAL_PATTERN.test(value)) {
+    throw new TypeError("public visitor encounter.visitorPrincipal must be a valid person_<id>");
+  }
+}
+
 function publicEncounterRequestDigest(input) {
   return `sha256:${sha256(canonicalJson({
     threadId:input.threadId,
     expectedSituationId:input.expectedSituationId,
     utterance:input.utterance,
     priorEncounterStoryId:input.priorEncounterStoryId ?? null,
+    ...(input.visitorPrincipal === undefined ? {} : { visitorPrincipal:input.visitorPrincipal }),
   }))}`;
 }
 
-function livedContext({ threadId, situation, worldReader, semanticStateStore, memoryStore }) {
+function livedContext({
+  threadId,
+  situation,
+  worldReader,
+  semanticStateStore,
+  memoryStore,
+  experienceStore = null,
+  visitorPrincipal = null,
+  at = null,
+}) {
   const thread = worldReader.getThread(threadId, { required:false });
   if (thread === null) throw new TypeError(`Thread ${threadId} was not found`);
+  const background = memoryStore.listCurrentMemories(threadId, {
+    inMind:"background",
+    limit:MEMORY_LIMIT,
+    newestFirst:true,
+  });
+  let selected = background;
+  if (visitorPrincipal !== null && typeof experienceStore?.listHumanExperienceRefs === "function") {
+    // N7.10: surface only memories this Thread's own consolidation retained
+    // referencing prior encounters with this human; never fabricate familiarity.
+    const sharedRefs = new Set(experienceStore.listHumanExperienceRefs(threadId, visitorPrincipal, { before:at, limit:64 }));
+    if (sharedRefs.size > 0) {
+      const retained = (memoryStore.listCurrentMemories(threadId, { inMind:"deliberate" }) ?? [])
+        .filter((memory) => memory.accessibility !== "inaccessible"
+          && memory.retentionState !== "unavailable"
+          && (memory.eventRefs ?? []).some((ref) => sharedRefs.has(ref)))
+        .sort((left, right) => String(right.asOf ?? "").localeCompare(String(left.asOf ?? "")));
+      if (retained.length > 0) {
+        const seen = new Set(retained.map((m) => m.memoryId));
+        selected = [...retained, ...background.filter((m) => !seen.has(m.memoryId))].slice(0, MEMORY_LIMIT);
+      }
+    }
+  }
   return Object.freeze({
     thread:structuredClone(thread),
     situation:structuredClone(situation),
     semanticStates:Object.freeze(
       semanticStateStore.listCurrentState(threadId).map((state) => structuredClone(state)),
     ),
-    memories:Object.freeze(
-      memoryStore.listCurrentMemories(threadId,{inMind:"background",
-        limit:MEMORY_LIMIT,
-        newestFirst:true,
-      }).map((memory) => structuredClone(memory)),
-    ),
+    memories:Object.freeze(selected.map((memory) => structuredClone(memory))),
   });
 }
 
@@ -131,9 +166,11 @@ export function createPublicVisitorEncounterService({
       if(onLiveEvent!==null&&typeof onLiveEvent!=="function")throw new TypeError("live event observer must be a function");
       if(signal!==null&&onLiveEvent===null)throw new TypeError("live cancellation needs an event observer");
       assertPlainObject("public visitor encounter", input);
-      const keys = Object.hasOwn(input, "priorEncounterStoryId")
-        ? ["requestId", "threadId", "expectedSituationId", "utterance", "priorEncounterStoryId", "at"]
-        : ["requestId", "threadId", "expectedSituationId", "utterance", "at"];
+      const keys = [
+        "requestId", "threadId", "expectedSituationId", "utterance", "at",
+        ...(Object.hasOwn(input, "priorEncounterStoryId") ? ["priorEncounterStoryId"] : []),
+        ...(Object.hasOwn(input, "visitorPrincipal") ? ["visitorPrincipal"] : []),
+      ];
       assertExactKeys("public visitor encounter", input, keys);
       assertId("public visitor encounter.requestId", input.requestId);
       assertId("public visitor encounter.threadId", input.threadId);
@@ -141,6 +178,9 @@ export function createPublicVisitorEncounterService({
       assertNonEmpty("public visitor encounter.utterance", input.utterance);
       if (Object.hasOwn(input, "priorEncounterStoryId")) {
         assertId("public visitor encounter.priorEncounterStoryId", input.priorEncounterStoryId);
+      }
+      if (Object.hasOwn(input, "visitorPrincipal")) {
+        assertVisitorPrincipal(input.visitorPrincipal);
       }
       assertIsoTimestamp("public visitor encounter.at", input.at);
 
@@ -184,6 +224,9 @@ export function createPublicVisitorEncounterService({
             worldReader,
             semanticStateStore,
             memoryStore,
+            experienceStore,
+            visitorPrincipal:input.visitorPrincipal ?? null,
+            at:encounterStory.occurredAt,
           });
           const experienceText=await formThreadEncounterExperience({
             thread:context.thread,
@@ -200,6 +243,16 @@ export function createPublicVisitorEncounterService({
             occurredAt:encounterStory.occurredAt,
             outcome:"noticed",
             experienceText,
+          });
+        }
+        if (input.visitorPrincipal !== undefined) {
+          experienceStore.recordHumanEncounter?.({
+            threadId:input.threadId,
+            visitorPrincipal:input.visitorPrincipal,
+            encounterRef:encounterStory.encounterId,
+            experienceRef:attention.experience?.experienceId ?? null,
+            situationId,
+            occurredAt:encounterStory.occurredAt,
           });
         }
         await queueThreadExperienceConsolidation({
@@ -284,6 +337,9 @@ export function createPublicVisitorEncounterService({
         worldReader,
         semanticStateStore,
         memoryStore,
+        experienceStore,
+        visitorPrincipal:input.visitorPrincipal ?? null,
+        at:input.at,
       });
       const plan = livedNowStore.latestPlan(input.threadId, "personal", { at:input.at });
       const sourceStores = {
@@ -292,6 +348,7 @@ export function createPublicVisitorEncounterService({
         semanticStateStore,
         memoryStore,
         situatedLifeStore,
+        experienceStore,
       };
       const stance = await formVisitorMeetingStance({
         threadId:input.threadId,
@@ -300,6 +357,7 @@ export function createPublicVisitorEncounterService({
         situation:context.situation,
         requestText:input.utterance,
         recentEncounterStories:immediateHistory,
+        visitorPrincipal:input.visitorPrincipal ?? null,
         sourceStores,
         modelAdapter,
       });

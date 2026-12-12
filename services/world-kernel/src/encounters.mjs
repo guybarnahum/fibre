@@ -160,6 +160,19 @@ export function encountersOf({ experienceStore, livedNowStore = null, threadId, 
     const heard = at ? mapHeard(target.ref, experienceStore.heardEncounters?.(threadId, { entity: target.ref, until: at, limit: 24 }) ?? []) : [];
     return Object.freeze([...direct, ...heard].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)));
   }
+  if (target.kind === "human") {
+    const visits = experienceStore.listHumanEncounters?.(threadId, target.humanId, { before: at ?? null, limit: 24 }) ?? [];
+    const direct = visits.map((visit) => Object.freeze({
+      entity: target.ref,
+      channel: "met",
+      at: visit.occurredAt,
+      depth: 1,
+      encounterRef: visit.encounterRef,
+      ...(visit.experienceRef ? { experienceRef: visit.experienceRef } : {}),
+    }));
+    const heard = at ? mapHeard(target.ref, experienceStore.heardEncounters?.(threadId, { entity: target.ref, until: at, limit: 16 }) ?? []) : [];
+    return Object.freeze([...direct, ...heard].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)));
+  }
   if (target.kind === "work") {
     const sittings = experienceStore.readingContacts?.(threadId, target.workRef, { before: at }) ?? [];
     return Object.freeze(sittings.map((sitting) => Object.freeze({
@@ -226,6 +239,7 @@ export function recognitionOf({
   situatedLifeStore = null,
   experienceStore = null,
   livedNowStore = null,
+  memoryStore = null,
   frame = null,
   reading = undefined,
 }) {
@@ -243,6 +257,32 @@ export function recognitionOf({
     // ADR-0029: hearsay never grants visual face-to-name recognition (`knownAs`).
     const heardOf = at ? (experienceStore?.heardEncounters?.(threadId, { entity: target.ref, until: at, limit: 1 })?.length ?? 0) > 0 : false;
     return Object.freeze({ entity: target.ref, kind: "thread", recognized: knownAs !== null, knownAs, ...(heardOf ? { heardOf: true } : {}) });
+  }
+  if (target.kind === "human") {
+    // N7.10: World routing identity (`person_<id>`) never equals
+    // autobiographical recognition. A returning human is recognized only when
+    // the Thread's own consolidation retained an accessible memory citing one
+    // of their shared encounter or experience refs.
+    const encounters = encountersOf({ experienceStore, threadId, entity: target, at });
+    const sharedRefs = new Set();
+    for (const item of encounters) {
+      if (item.encounterRef) sharedRefs.add(item.encounterRef);
+      if (item.experienceRef) sharedRefs.add(item.experienceRef);
+    }
+    const retainedMemoryIds = sharedRefs.size === 0 || !memoryStore
+      ? []
+      : (memoryStore.listCurrentMemories?.(threadId, { inMind: "deliberate" }) ?? [])
+        .filter((memory) => memory.accessibility !== "inaccessible"
+          && memory.retentionState !== "unavailable"
+          && (memory.eventRefs ?? []).some((ref) => sharedRefs.has(ref)))
+        .map((memory) => memory.memoryId);
+    return Object.freeze({
+      entity: target.ref,
+      kind: "human",
+      recognized: retainedMemoryIds.length > 0,
+      encounterCount: encounters.length,
+      retainedMemoryIds: Object.freeze(retainedMemoryIds),
+    });
   }
   if (target.kind === "work") {
     const held = reading !== undefined ? reading : (experienceStore?.getThreadReading?.(threadId, target.workRef) ?? null);

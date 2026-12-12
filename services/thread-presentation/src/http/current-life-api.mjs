@@ -17,7 +17,7 @@ function cors(request, viewerOrigin) {
   return {
     "Access-Control-Allow-Origin":origin,
     "Access-Control-Allow-Methods":"GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers":"Content-Type",
+    "Access-Control-Allow-Headers":"Content-Type, X-Fibre-Visitor-Witness",
     "Vary":"Origin",
   };
 }
@@ -40,6 +40,8 @@ export function createPublicCurrentLifeApi({
   submitEncounter,
   streamEncounter = null,
   interruptEncounter = null,
+  issueVisitorWitness = null,
+  verifyVisitorWitness = null,
   viewerOrigin = null,
 } = {}) {
   if (typeof isPublicThread !== "function") throw new TypeError("public current-life API requires isPublicThread");
@@ -49,6 +51,21 @@ export function createPublicCurrentLifeApi({
   return Object.freeze({
     async fetch(request) {
       const url=new URL(request.url);
+      if(url.pathname==="/api/visitor/witness"){
+        if(request.headers.get("Origin")!==null&&allowedOrigin(request,viewerOrigin)===false){
+          return json({ error:"origin_not_allowed" },request,viewerOrigin,403);
+        }
+        if(request.method==="OPTIONS")return new Response(null,{ status:204,headers:cors(request,viewerOrigin) });
+        if(request.method!=="POST")return json({ error:"method_not_allowed" },request,viewerOrigin,405);
+        if(typeof issueVisitorWitness!=="function"){
+          return json({ error:"visitor_witness_unavailable" },request,viewerOrigin,503);
+        }
+        try{
+          return json(await issueVisitorWitness(request),request,viewerOrigin);
+        }catch(error){
+          return json({ error:"visitor_witness_unavailable",detail:safeDetail(error) },request,viewerOrigin,503);
+        }
+      }
       const presentMatch=/^\/api\/threads\/([^/]+)\/present$/.exec(url.pathname);
       const encounterMatch=/^\/api\/threads\/([^/]+)\/encounter$/.exec(url.pathname);
       const interruptMatch=/^\/api\/threads\/([^/]+)\/encounter\/([^/]+)\/interrupt$/.exec(url.pathname);
@@ -110,21 +127,17 @@ export function createPublicCurrentLifeApi({
 
       if(encounter){
         let body;
+        let witnessToken = request.headers.get("x-fibre-visitor-witness");
         try{
           body=await request.json();
           if(!body||typeof body!=="object"||Array.isArray(body))throw new TypeError("encounter body must be an object");
-          const keys=Object.keys(body).sort();
-          const firstTurn=keys.length===3
-            &&keys[0]==="requestId"
-            &&keys[1]==="situationId"
-            &&keys[2]==="utterance";
-          const continuation=keys.length===4
-            &&keys[0]==="priorEncounterStoryId"
-            &&keys[1]==="requestId"
-            &&keys[2]==="situationId"
-            &&keys[3]==="utterance";
-          if(!firstTurn&&!continuation){
-            throw new TypeError("encounter body must contain requestId, situationId, utterance and optional priorEncounterStoryId");
+          const allowed = new Set(["requestId","situationId","utterance","priorEncounterStoryId","visitorWitness"]);
+          const keys=Object.keys(body);
+          if(!keys.every((k)=>allowed.has(k))
+            ||!Object.hasOwn(body,"requestId")
+            ||!Object.hasOwn(body,"situationId")
+            ||!Object.hasOwn(body,"utterance")){
+            throw new TypeError("encounter body must contain requestId, situationId, utterance and optional priorEncounterStoryId or visitorWitness");
           }
           id("requestId",body.requestId);
           id("situationId",body.situationId);
@@ -133,6 +146,12 @@ export function createPublicCurrentLifeApi({
           }
           if(body.priorEncounterStoryId!==undefined){
             id("priorEncounterStoryId",body.priorEncounterStoryId);
+          }
+          if(body.visitorWitness!==undefined){
+            if(typeof body.visitorWitness!=="string"||body.visitorWitness.trim()===""){
+              throw new TypeError("visitorWitness must be a non-empty token string");
+            }
+            witnessToken=body.visitorWitness.trim();
           }
           body={
             requestId:body.requestId,
@@ -144,6 +163,17 @@ export function createPublicCurrentLifeApi({
           };
         }catch(error){
           return json({ error:"invalid_public_encounter",detail:error.message },request,viewerOrigin,400);
+        }
+
+        if(witnessToken!==null&&witnessToken.trim()!==""){
+          if(typeof verifyVisitorWitness!=="function"){
+            return json({ error:"visitor_witness_unavailable" },request,viewerOrigin,503);
+          }
+          const verified=await verifyVisitorWitness(witnessToken.trim(),request);
+          if(verified===null||typeof verified?.visitorPrincipal!=="string"){
+            return json({ error:"invalid_visitor_witness",detail:"visitor witness signature could not be verified" },request,viewerOrigin,400);
+          }
+          body={ ...body, visitorPrincipal:verified.visitorPrincipal };
         }
 
         const live=request.headers.get("accept")?.includes("text/event-stream");
