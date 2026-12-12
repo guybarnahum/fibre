@@ -1,3 +1,6 @@
+// Role in Fibre: Durable Thread Embodiment persistence & rights-authority store.
+// Verifies rights authorities and lineage chains on write and audit, with a
+// trusted-runtime fast path for listCurrent on installed Worlds (K5).
 import { IntegrityError, canonicalJson, sha256 } from "./persistence-common.mjs";
 import { migrateDatabase, translateStorageError } from "./persistence-sqlite.mjs";
 import { openWorldStateDatabase,worldSchemaReady } from "./world-state-storage.mjs";
@@ -241,6 +244,16 @@ export class EmbodimentStore {
 
   listCurrent(threadId) {
     this.#requireThread(threadId);
+    if (worldSchemaReady(this.#db)) {
+      return this.#db.prepare(`
+        SELECT records.embodiment_id,records.record_json
+        FROM embodiment_current_heads current
+        JOIN embodiment_records records
+          ON records.embodiment_id=current.embodiment_id AND records.revision=current.revision
+        WHERE current.thread_id=?
+        ORDER BY current.embodiment_id
+      `).all(threadId).map((row) => parseRow(row, true));
+    }
     const projectedCount = Number(this.#db.prepare(
       "SELECT COUNT(*) AS count FROM embodiment_current_heads WHERE thread_id=?",
     ).get(threadId).count);

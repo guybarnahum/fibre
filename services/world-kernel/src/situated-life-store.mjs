@@ -1,4 +1,7 @@
 
+// Role in Fibre: Durable Situated Life persistence (life relations & place
+// episodes). Enforces evidence/lineage verification on write and audit, with a
+// trusted-runtime fast path on installed Worlds (K5 DO read-audit separation).
 import {
   IntegrityError,
   canonicalJson,
@@ -7,7 +10,7 @@ import {
   migrateDatabase,
   translateStorageError,
 } from "./persistence-sqlite.mjs";
-import { openWorldStateDatabase } from "./world-state-storage.mjs";
+import { openWorldStateDatabase, worldSchemaReady } from "./world-state-storage.mjs";
 import {
   normalizeLifeRelation,
   normalizePlaceEpisode,
@@ -310,6 +313,18 @@ export class SituatedLifeStore {
 
   listCurrentLifeRelations(threadId) {
     this.#requireThread(threadId);
+    if (worldSchemaReady(this.#database)) {
+      return this.#database.prepare(`
+        SELECT r.record_json
+        FROM situated_life_current c
+        JOIN life_relation_records r
+          ON r.relation_id=c.lineage_id AND r.revision=c.revision
+        WHERE c.thread_id=? AND c.ledger_kind='life_relation'
+        ORDER BY c.lineage_id
+      `).all(threadId)
+        .map((row) => parseRecord("life relation", row.record_json))
+        .filter(situatedLifeRecordIsCurrent);
+    }
     const rows=this.#database.prepare(`
       SELECT r.*,c.head_digest,c.recorded_at AS head_recorded_at,
         (SELECT previous.record_digest FROM life_relation_records previous
@@ -333,6 +348,18 @@ export class SituatedLifeStore {
 
   listCurrentPlaceEpisodes(threadId) {
     this.#requireThread(threadId);
+    if (worldSchemaReady(this.#database)) {
+      return this.#database.prepare(`
+        SELECT r.record_json
+        FROM situated_life_current c
+        JOIN place_episode_records r
+          ON r.episode_id=c.lineage_id AND r.revision=c.revision
+        WHERE c.thread_id=? AND c.ledger_kind='place_episode'
+        ORDER BY c.lineage_id
+      `).all(threadId)
+        .map((row) => parseRecord("place episode", row.record_json))
+        .filter(situatedLifeRecordIsCurrent);
+    }
     const rows=this.#database.prepare(`
       SELECT r.*,c.head_digest,c.recorded_at AS head_recorded_at,
         (SELECT previous.record_digest FROM place_episode_records previous

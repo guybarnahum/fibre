@@ -44,9 +44,10 @@ The runtime read-audit separation is not yet exhaustive. The following
 ordinary read paths still repeat storage verification and are **not** listed
 as authority-bearing consumption:
 
-- `situated-life-store.mjs` — `lifeRelationHistory`,
-  `placeEpisodeHistory`, and current lineage projections still verify
-  canonical JSON, digests, revision chains, and head witnesses.
+- `situated-life-store.mjs` — `lifeRelationHistory` and `placeEpisodeHistory`
+  still verify canonical JSON, digests, revision chains, and head witnesses;
+  `listCurrentLifeRelations` and `listCurrentPlaceEpisodes` now have trusted
+  runtime fast paths on installed Worlds.
 - `genesis-store.mjs` — remaining readers including raised-language
   projections and Genesis inspection/attempt histories still normalize or
   cross-check admitted data on read; the principal WorldSpec, manifest,
@@ -54,9 +55,10 @@ as authority-bearing consumption:
 - `autobiographical-memory-store.mjs` — memory history and selected
   current-head verification paths still reread lineage and Thread-history
   anchors; the ordinary current-memory list has a trusted runtime path.
-- `embodiment-persistence-store.mjs` — embodiment history and current-head
-  projection readers still check revision/head chains; this is distinct
-  from rights-authority validation, which must remain live.
+- `embodiment-persistence-store.mjs` — embodiment history readers still check
+  revision/head chains (distinct from rights-authority validation, which
+  remains live); `listCurrent` now has a trusted runtime fast path on
+  installed Worlds.
 - `live-world-geography.mjs` and `symbolic-genome-persistence.mjs` —
   specialized read paths retain some digest/normalization work beyond
   their installed-World fast paths.
