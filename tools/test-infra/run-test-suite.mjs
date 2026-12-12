@@ -41,6 +41,7 @@ export function testSuiteCommand(argv = process.argv.slice(2)) {
 export function runTestSuite(argv = process.argv.slice(2)) {
   const { suite, files, command } = testSuiteCommand(argv);
   console.error(`FIBRE-TEST-SUITE: ${suite} (${files.length} files)`);
+  if (files.length === 0) return 0;
   const result = spawnSync(command[0], command.slice(1), {
     stdio: "inherit",
     env: process.env,

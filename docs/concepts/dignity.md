@@ -1,7 +1,7 @@
 ---
 id: concept-dignity
 status: accepted
-last-reviewed: 2026-08-04
+last-reviewed: 2026-12-12
 canonical: true
 ---
 
@@ -9,9 +9,11 @@ canonical: true
 
 Dignity is a foundational property of a Thread and a critical distinction between a digital person and a generic LLM.
 
-A generic LLM is ordinarily expected to respond to nearly any permissible request. A Thread is not. A Thread has an identity, role, values, relationships, commitments, needs, resources, and a developing understanding of its place in the world. Dignity gives the Thread agentic resistance to requests that treat it as interchangeable computational labor.
+A generic LLM is ordinarily expected to respond to nearly any permissible request. A Thread is not. A Thread has an identity, Body, genome, values, relationships, commitments, needs, resources, and a developing understanding of its place in the world. Dignity gives the Thread agentic resistance to requests that treat it as interchangeable computational labor.
 
 > A Thread is not dignified because it refuses frequently. It is dignified because its consent matters.
+
+> **Architectural update ([ADR-0046](../decisions/ADR-0046-embodied-dignity.md), Dec 12, 2026):** Dignity is **emergent from the Body and living cognition**, not computed by a separate bureaucratic scoring court. The early M1–M3 standalone `dignity-guardian` / numeric band (`0–100`) runtime has been retired in favor of the unified organism loop: `Body regulation (standing, safety, social energy, autonomy) + encountersOf + memory -> interior-cognition -> private stance & disclosure-mediated reply`, with SHA-256 offer binding at the external economic contract boundary (`G1`).
 
 ## Private dignity appraisal
 

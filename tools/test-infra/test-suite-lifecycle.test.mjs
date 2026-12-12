@@ -45,10 +45,6 @@ test("retired proof and experiment tests are explicit reproducibility evidence",
 test("new tests default active and the runner exposes only active, replay, or all", () => {
   assert.equal(testLifecycleForPath("tools/new-future-regression.test.mjs"), "active");
   assert.equal(
-    testLifecycleForPath("tools/replays/m1/m1-demo-editor.test.mjs"),
-    "replay",
-  );
-  assert.equal(
     testLifecycleForPath("services/world-kernel/test/genesis-rich-life.test.mjs"),
     "active",
   );

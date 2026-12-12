@@ -20,11 +20,10 @@ A design is drifting if it produces any of the following:
 - A milestone treats different prompt or capsule contents as sufficient proof of non-interchangeability without requiring any attributable behavioral or future-state consequence.
 - History is remembered but cannot bend a later appraisal, authority decision, relationship, opportunity, resource state, or action.
 - A Thread automatically complies with every request that is safe and technically feasible.
-- Dignity becomes a decorative score that does not affect participation or relationship state.
-- Request appraisal ignores the Thread's individualized advantage, the requester's need, Thread-owned relationship history, participation terms, or recorded obligations.
-- Clarification, negotiation, delegation, and refusal exist in prose but the runtime begins the requested task anyway.
-- A low-dignity acceptance proposal reaches authorization or execution.
-- An authorization can be replayed against different request content, another requester, another Thread, or a stale Thread version.
+- Dignity becomes a decorative score or separate bureaucratic court disconnected from the Body, genome, relationships, and lived memory ([ADR-0046](../decisions/ADR-0046-embodied-dignity.md)).
+- Request participation ignores the Thread's Body state (`standing`, `safety_threat`, `social_energy`, `autonomy`), individualized craft/livelihood, Thread-owned relationship history (`encountersOf`), participation terms, or recorded commitments.
+- Clarification, negotiation, delegation, and refusal exist in prose but the runtime begins the requested work anyway.
+- An external work commitment can be replayed against different offer content, another requester, another Thread, or mutated terms without an exact SHA-256 content binding.
 - A request digest is too narrow to function as an adversarial integrity binding or omits a material request field.
 - A caller-authored or blank obligation reference can override the Thread's private desire.
 - An authorization override is not revalidated at the execution boundary.

@@ -82,7 +82,7 @@ test("every subpath specifier used in the repository resolves to a real file", (
 });
 
 test("relocated executable wrappers remain real files with stable main guards", async () => {
-  for (const relativePath of ["tools/m1-demo-world-kernel.mjs"]) {
+  for (const relativePath of ["tools/ops/token-audit.mjs"]) {
     const absolute = resolve(root, relativePath);
     assert.equal(lstatSync(absolute).isSymbolicLink(), false, `${relativePath} must remain a real executable wrapper`);
     await assert.doesNotReject(import(`file://${absolute}`), `${relativePath} must remain importable`);

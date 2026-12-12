@@ -7,10 +7,7 @@ export const DEFAULT_TEST_ROOT = resolve(fileURLToPath(new URL("../..", import.m
 // Replay tests are explicit current replay demonstrations that are intentionally
 // kept outside the active suite. Historical experiment chronology belongs in
 // Git history, not in this manifest.
-export const REPLAY_TOOL_TEST_PATHS = Object.freeze([
-  "tools/replays/m1/m1-demo-editor.test.mjs",
-  "tools/replays/m1/m1-reviewed-proof.test.mjs",
-]);
+export const REPLAY_TOOL_TEST_PATHS = Object.freeze([]);
 
 const REPLAY_PATH_SET = new Set(REPLAY_TOOL_TEST_PATHS);
 

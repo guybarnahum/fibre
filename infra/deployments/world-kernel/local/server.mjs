@@ -9,11 +9,7 @@ import { createGenesisPresentationDeliveryService } from "#services/thread-prese
 import { CivilRegistryStore } from "#services/world-kernel/src/civil-registry-store.mjs";
 import { GenesisPresentationOutboxStore } from "#services/world-kernel/src/genesis-presentation-outbox-store.mjs";
 import { openWorldStore } from "#services/world-kernel/src/persistence.mjs";
-import { openRuntimeStore } from "#services/world-kernel/src/runtime-store.mjs";
-import { openFreezeStore } from "#services/world-kernel/src/freeze-store.mjs";
-import { openLifecycleHardeningStore } from "#services/world-kernel/src/lifecycle-hardening-store.mjs";
-import { openExpressionStore } from "#services/world-kernel/src/expression-store.mjs";
-import { openCausalContextStore } from "#services/world-kernel/src/causal-context-store.mjs";
+import { WorldKernelService } from "#services/world-kernel/src/kernel-service.mjs";
 import { openSemanticStateStore } from "#services/world-kernel/src/semantic-state-store.mjs";
 import { openLivedNowStore } from "#services/world-kernel/src/lived-now-store.mjs";
 import { enactedActorOccurrence,coPresentAtActorArrival } from "#services/world-kernel/src/world-occurrence.mjs";
@@ -51,8 +47,6 @@ import {
   createWorldEnvironmentOpportunity,
   worldAmbientScene,
 } from "#services/world-kernel/src/world-environment-opportunity.mjs";
-import { projectCurrentLife } from "#services/world-kernel/src/current-life-projection.mjs";
-import { openGuardianCognitionStore } from "#services/world-kernel/src/guardian-cognition-store.mjs";
 import { openIdentityStore } from "#services/world-kernel/src/identity-store.mjs";
 import { openAutobiographicalMemoryStore } from "#services/world-kernel/src/autobiographical-memory-store.mjs";
 import { openSituatedLifeStore } from "#services/world-kernel/src/situated-life-store.mjs";
@@ -65,16 +59,12 @@ import {
   createWorldReconciliationRuntime,
 } from "#services/world-kernel/src/world-reconciliation-process.mjs";
 import { attachGenesisBirthPublicationHttpServer } from "#services/world-kernel/src/genesis-birth-http-server.mjs";
-import { openObligationApplicabilityStore } from "#services/world-kernel/src/obligation-applicability-store.mjs";
-import { openStructuredAuthorityWithdrawalStore } from "#services/world-kernel/src/structured-authority-withdrawal-store.mjs";
-import { openStructuredObligationInspectionStore } from "#services/world-kernel/src/structured-obligation-inspection-store.mjs";
-import { StructuredObligationCausalWorldKernelService } from "#services/world-kernel/src/structured-causal-service.mjs";
 import {
   assertLoopbackBindHost,
   closeWorldKernelHttpServer,
+  createWorldKernelHttpServer,
   listenWorldKernelHttpServer,
 } from "#services/world-kernel/src/http-server.mjs";
-import { createStructuredObligationInspectionHttpServer } from "#services/world-kernel/src/structured-obligation-inspection-http-server.mjs";
 import { lazyReasoningIntegration,selectReasoningIntegration } from "../../integration-selection.mjs";
 import { parseDeploymentManifest, resolveServiceDeployment } from "../../manifest.mjs";
 import { createThreadPresentationPublisher } from "./thread-presentation-publisher.mjs";
@@ -211,16 +201,10 @@ export async function startWorldKernelFromEnvironment(
   });
   const worldStorage = Object.freeze({ infraDriver, stateScopeId: "world" });
   const store = openWorldStore(worldStorage);
-  let runtimeStore;
-  let freezeStore;
-  let lifecycleStore;
-  let expressionStore;
-  let causalContextStore;
   let semanticStateStore;
   let livedNowStore;
   let livedExperienceStore;
   let contactStore;
-  let guardianCognitionStore;
   let identityStore;
   let autobiographicalMemoryStore;
   let situatedLifeStore;
@@ -229,20 +213,11 @@ export async function startWorldKernelFromEnvironment(
   let genesisStore;
   let civilRegistryStore;
   let presentationOutboxStore;
-  let applicabilityStore;
-  let authorityWithdrawalStore;
-  let inspectionStore;
   try {
-    runtimeStore = openRuntimeStore(worldStorage);
-    freezeStore = openFreezeStore(worldStorage);
-    lifecycleStore = openLifecycleHardeningStore(worldStorage);
-    expressionStore = openExpressionStore(worldStorage);
-    causalContextStore = openCausalContextStore(worldStorage);
     semanticStateStore = openSemanticStateStore(worldStorage);
     livedNowStore = openLivedNowStore(worldStorage);
     livedExperienceStore = openLivedExperienceStore(worldStorage);
     contactStore = openContactStore(worldStorage);
-    guardianCognitionStore = openGuardianCognitionStore(worldStorage);
     identityStore = openIdentityStore(worldStorage);
     autobiographicalMemoryStore = openAutobiographicalMemoryStore(worldStorage);
     situatedLifeStore = openSituatedLifeStore(worldStorage);
@@ -251,13 +226,7 @@ export async function startWorldKernelFromEnvironment(
     genesisStore = new GenesisStore(worldStorage);
     civilRegistryStore = new CivilRegistryStore(worldStorage);
     presentationOutboxStore = new GenesisPresentationOutboxStore(worldStorage);
-    applicabilityStore = openObligationApplicabilityStore(worldStorage);
-    authorityWithdrawalStore = openStructuredAuthorityWithdrawalStore(worldStorage);
-    inspectionStore = openStructuredObligationInspectionStore(worldStorage);
   } catch (error) {
-    inspectionStore?.close();
-    authorityWithdrawalStore?.close();
-    applicabilityStore?.close();
     presentationOutboxStore?.close();
     civilRegistryStore?.close();
     genesisStore?.close();
@@ -266,48 +235,15 @@ export async function startWorldKernelFromEnvironment(
     situatedLifeStore?.close();
     autobiographicalMemoryStore?.close();
     identityStore?.close();
-    guardianCognitionStore?.close();
     contactStore?.close();
     livedExperienceStore?.close();
     livedNowStore?.close();
     semanticStateStore?.close();
-    causalContextStore?.close();
-    expressionStore?.close();
-    lifecycleStore?.close();
-    freezeStore?.close();
-    runtimeStore?.close();
     store.close();
     throw error;
   }
 
-  const guardianModelAdapter = serviceOptions.guardianModelAdapter
-    ?? selectReasoningIntegration(DEPLOYMENT.integrations.dignityGuardian, { environment });
-  const identityContextSourceStores = {
-    worldStore: store,
-    identityStore,
-    memoryStore: autobiographicalMemoryStore,
-    situatedLifeStore,
-    embodimentStore,
-    symbolicGenomeStore,
-    semanticStateStore,
-  };
-  const service = new StructuredObligationCausalWorldKernelService(
-    store,
-    runtimeStore,
-    freezeStore,
-    lifecycleStore,
-    expressionStore,
-    causalContextStore,
-    {
-      ...serviceOptions,
-      semanticStateStore,
-      guardianCognitionStore,
-      guardianModelAdapter,
-      identityContextSourceStores,
-      applicabilityStore,
-      authorityWithdrawalStore,
-    },
-  );
+  const service = new WorldKernelService(store, serviceOptions);
   const authoritativeBirthPublisher = createGenesisBirthPublicationService({
     authority: genesisStore,
     worldSpecAuthority: genesisStore,
@@ -557,16 +493,11 @@ export async function startWorldKernelFromEnvironment(
       message: error?.message ?? "Unknown error",
     })}\n`);
   };
-  const server = createStructuredObligationInspectionHttpServer({
+  const server = createWorldKernelHttpServer({
     service,
-    inspectionStore,
-    currentLifeReader: (threadId) => projectCurrentLife({
-      threadId,
-      livedNowStore,
-      semanticStateStore,
-    }),
     adminToken,
     privateToken,
+    requireAdminTokenForCommands: true,
     onError: onRequestError,
   });
   attachGenesisBirthPublicationHttpServer({
@@ -640,9 +571,6 @@ export async function startWorldKernelFromEnvironment(
       try {
         await closeWorldKernelHttpServer(server);
       } finally {
-        inspectionStore.close();
-        authorityWithdrawalStore.close();
-        applicabilityStore.close();
         presentationOutboxStore.close();
         civilRegistryStore.close();
         genesisStore.close();
@@ -651,7 +579,6 @@ export async function startWorldKernelFromEnvironment(
         situatedLifeStore.close();
         autobiographicalMemoryStore.close();
         identityStore.close();
-        guardianCognitionStore.close();
         contactStore.close();
         threadLifeRestStore.close();
         relationshipInspectionStore.close();
@@ -660,11 +587,6 @@ export async function startWorldKernelFromEnvironment(
         firstLifeStore.close();
         livedNowStore.close();
         semanticStateStore.close();
-        causalContextStore.close();
-        expressionStore.close();
-        lifecycleStore.close();
-        freezeStore.close();
-        runtimeStore.close();
         store.close();
       }
     };
@@ -674,16 +596,10 @@ export async function startWorldKernelFromEnvironment(
       infraDriver,
       worldStorage,
       store,
-      runtimeStore,
-      freezeStore,
-      lifecycleStore,
-      expressionStore,
-      causalContextStore,
       semanticStateStore,
       livedNowStore,
       livedExperienceStore,
       contactStore,
-      guardianCognitionStore,
       identityStore,
       autobiographicalMemoryStore,
       situatedLifeStore,
@@ -694,9 +610,6 @@ export async function startWorldKernelFromEnvironment(
       presentationOutboxStore,
       presentationDelivery,
       birthPublisher,
-      applicabilityStore,
-      authorityWithdrawalStore,
-      inspectionStore,
       service,
       address,
       databasePath,
@@ -714,20 +627,9 @@ export async function startWorldKernelFromEnvironment(
       privateAccessEnabled: privateToken !== null,
       genesisBirthPublicationEnabled: true,
       genesisPresentationDeliveryEnabled: presentationDelivery !== null,
-      causalParticipationEnabled: true,
-      identityContextConsumptionEnabled: true,
-      structuredObligationAuthorityEnabled: true,
-      structuredObligationDischargeEnabled: true,
-      structuredAuthorityWithdrawalClosureEnabled: true,
-      structuredObligationInspectionEnabled: true,
-      guardianProvider: guardianModelAdapter.provider ?? "configured_adapter",
-      guardianModelId: guardianModelAdapter.modelId ?? "configured_model",
       close,
     };
   } catch (error) {
-    inspectionStore.close();
-    authorityWithdrawalStore.close();
-    applicabilityStore.close();
     presentationOutboxStore.close();
     civilRegistryStore.close();
     genesisStore.close();
@@ -736,7 +638,6 @@ export async function startWorldKernelFromEnvironment(
     situatedLifeStore.close();
     autobiographicalMemoryStore.close();
     identityStore.close();
-    guardianCognitionStore.close();
     contactStore.close();
     threadLifeRestStore.close();
     relationshipInspectionStore.close();
@@ -744,11 +645,6 @@ export async function startWorldKernelFromEnvironment(
     firstLifeStore.close();
     livedNowStore.close();
     semanticStateStore.close();
-    causalContextStore.close();
-    expressionStore.close();
-    lifecycleStore.close();
-    freezeStore.close();
-    runtimeStore.close();
     store.close();
     throw error;
   }
@@ -767,20 +663,6 @@ async function main() {
     privateAccessEnabled: runtime.privateAccessEnabled,
     genesisBirthPublicationEnabled: runtime.genesisBirthPublicationEnabled,
     genesisPresentationDeliveryEnabled: runtime.genesisPresentationDeliveryEnabled,
-    causalParticipationEnabled: true,
-    identityContextConsumptionEnabled: true,
-    structuredObligationAuthorityEnabled: true,
-    structuredObligationDischargeEnabled: true,
-    structuredAuthorityWithdrawalClosureEnabled: true,
-    structuredObligationInspectionEnabled: true,
-    runtimeProfileVersion: 1,
-    freezeProfileVersion: 2,
-    lifecycleClosureProfileVersion: 1,
-    expressionProfileVersion: 1,
-    causalParticipationProfileVersion: 4,
-    structuredObligationInspectionProfileVersion: 1,
-    guardianProvider: runtime.guardianProvider,
-    guardianModelId: runtime.guardianModelId,
   })}\n`);
 
   const shutdown = async (signal) => {

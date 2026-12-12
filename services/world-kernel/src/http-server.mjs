@@ -23,15 +23,6 @@ import {
   WorldKernelService,
   assertRouteThread,
 } from "./kernel-service.mjs";
-import {
-  ParticipationAuthorizationRejectedError,
-  RuntimeConflictError,
-  RuntimeLeaseExpiredError,
-  RuntimeNotFoundError,
-  RuntimeOrderError,
-  RuntimeStateChangedError,
-  ThawLeaseConflictError,
-} from "./runtime-domain.mjs";
 
 export const DEFAULT_MAX_HTTP_BODY_BYTES = 1024 * 1024;
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
@@ -129,9 +120,6 @@ function mapError(error) {
   if (error instanceof PrivateRequestNotFoundError) {
     return new HttpProblemError(404, "PRIVATE_REQUEST_NOT_FOUND", error.message);
   }
-  if (error instanceof RuntimeNotFoundError) {
-    return new HttpProblemError(404, "RUNTIME_NOT_FOUND", error.message);
-  }
   if (error instanceof ThreadAlreadyExistsError) {
     return new HttpProblemError(409, "THREAD_ALREADY_EXISTS", error.message);
   }
@@ -155,28 +143,6 @@ function mapError(error) {
   }
   if (error instanceof RouteThreadMismatchError) {
     return new HttpProblemError(409, "ROUTE_THREAD_MISMATCH", error.message);
-  }
-  if (error instanceof RuntimeStateChangedError) {
-    return new HttpProblemError(409, "RUNTIME_STATE_CHANGED", error.message);
-  }
-  if (error instanceof RuntimeConflictError) {
-    return new HttpProblemError(409, "RUNTIME_CONFLICT", error.message);
-  }
-  if (error instanceof ThawLeaseConflictError) {
-    return new HttpProblemError(409, "THAW_LEASE_CONFLICT", error.message);
-  }
-  if (error instanceof RuntimeOrderError) {
-    return new HttpProblemError(409, "RUNTIME_ORDER_REJECTED", error.message);
-  }
-  if (error instanceof RuntimeLeaseExpiredError) {
-    return new HttpProblemError(409, "THAW_LEASE_EXPIRED", error.message);
-  }
-  if (error instanceof ParticipationAuthorizationRejectedError) {
-    return new HttpProblemError(
-      422,
-      "PARTICIPATION_AUTHORIZATION_REJECTED",
-      error.message,
-    );
   }
   if (error instanceof LifecycleCommandError) {
     return new HttpProblemError(422, "LIFECYCLE_COMMAND_REJECTED", error.message);
@@ -275,6 +241,7 @@ export function createWorldKernelHttpServer({
   service,
   adminToken = null,
   privateToken = null,
+  requireAdminTokenForCommands = false,
   maxBodyBytes = DEFAULT_MAX_HTTP_BODY_BYTES,
   onError = () => {},
 } = {}) {
@@ -303,7 +270,7 @@ export function createWorldKernelHttpServer({
         return writeJson(
           response,
           200,
-          { ...service.health(), repairEnabled: adminToken !== null },
+          { ...service.health(), kernelTime: new Date().toISOString(), repairEnabled: adminToken !== null },
           requestId,
         );
       }
@@ -390,70 +357,6 @@ export function createWorldKernelHttpServer({
               const result = service.recordPrivateStance(threadId, privateRequestId, body);
               return writeJson(response, result.idempotent ? 200 : 201, result, requestId);
             }
-            if (parts.length === 6 && parts[5] === "runtime") {
-              if (method !== "POST") throw methodNotAllowed("POST");
-              if (typeof service.acquireThawRuntime !== "function") {
-                throw new HttpProblemError(503, "RUNTIME_DISABLED", "M1 runtime is not enabled");
-              }
-              const body = await readJson(request, maxBodyBytes);
-              assertExactKeys("request body", body, [
-                "operationId",
-                "decision",
-                "selection",
-                "causationId",
-                "correlationId",
-              ]);
-              const result = service.acquireThawRuntime(threadId, privateRequestId, body);
-              return writeJson(response, result.idempotent ? 200 : 201, result, requestId);
-            }
-          }
-
-          if (parts.length >= 4 && parts[3] === "runtime") {
-            if (typeof service.getRuntime !== "function") {
-              throw new HttpProblemError(503, "RUNTIME_DISABLED", "M1 runtime is not enabled");
-            }
-            if (parts.length === 4) {
-              if (method !== "GET") throw methodNotAllowed("GET");
-              return writeJson(
-                response,
-                200,
-                { runtimes: service.listRuntimeSummaries(threadId) },
-                requestId,
-              );
-            }
-            const sessionId = parts[4];
-            if (parts.length === 5) {
-              if (method !== "GET") throw methodNotAllowed("GET");
-              return writeJson(
-                response,
-                200,
-                { runtime: service.getRuntime(threadId, sessionId) },
-                requestId,
-              );
-            }
-            if (parts.length === 6 && parts[5] === "integrity") {
-              if (method !== "GET") throw methodNotAllowed("GET");
-              return writeJson(
-                response,
-                200,
-                service.verifyRuntimeIntegrity(threadId, sessionId),
-                requestId,
-              );
-            }
-            if (parts.length === 6 && parts[5] === "actor") {
-              if (method !== "POST") throw methodNotAllowed("POST");
-              const body = await readJson(request, maxBodyBytes);
-              assertExactKeys("request body", body, ["operationId"]);
-              const result = service.runDeterministicActor(threadId, sessionId, body);
-              return writeJson(response, result.idempotent ? 200 : 201, result, requestId);
-            }
-            if (parts.length === 6 && parts[5] === "goal-guardian") {
-              if (method !== "POST") throw methodNotAllowed("POST");
-              const body = await readJson(request, maxBodyBytes);
-              assertExactKeys("request body", body, ["operationId"]);
-              const result = service.runGoalGuardian(threadId, sessionId, body);
-              return writeJson(response, result.idempotent ? 200 : 201, result, requestId);
-            }
           }
         }
 
@@ -466,6 +369,14 @@ export function createWorldKernelHttpServer({
         }
         if (parts.length === 3 && parts[2] === "commands") {
           if (method !== "POST") throw methodNotAllowed("POST");
+          if (requireAdminTokenForCommands) {
+            if (adminToken === null) {
+              throw new HttpProblemError(503, "COMMAND_ACCEPTANCE_DISABLED", "Command acceptance is not enabled");
+            }
+            if (!safeTokenEqual(request.headers["x-fibre-admin-token"], adminToken)) {
+              throw new HttpProblemError(403, "ADMIN_TOKEN_REQUIRED", "A valid administrative token is required");
+            }
+          }
           const body = await readJson(request, maxBodyBytes);
           assertExactKeys("request body", body, ["previewId", "command"]);
           assertRouteThread(threadId, body.command);
