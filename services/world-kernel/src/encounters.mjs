@@ -8,6 +8,7 @@
 // agent interaction (thread:, human:). U2 plugs subjective figure links,
 // hearsay (told_about), close-to-home damping, and place familiarity into this
 // same boundary without duplicating per-channel code.
+import { DAY_MS } from "#core/src/body-level.mjs";
 import { knownPersonName } from "./world-observable-person.mjs";
 
 export const ENTITY_KINDS = Object.freeze(["thread", "human", "work", "figure", "place"]);
@@ -15,6 +16,10 @@ export const ENTITY_CHANNELS = Object.freeze(["met", "messaged", "witnessed", "r
 // Every channel other than `met` opens only the conversation door (0.2 bond
 // ceiling; ADR-0045 §3, dry-run:encounters: 0% vs 45% figures outranking friends).
 export const NON_MET_DOORS = Object.freeze(["conversation"]);
+// Subjective links not borne out fade with a 30-day half-life (ADR-0045 §5, U0).
+export const LINK_HALF_LIFE_DAYS = 30;
+// Hearsay adds half-depth knowing and faint tone, unweighted by teller trust (U0).
+export const HEARSAY_DEPTH = 0.5;
 // How the doings of someone in a story struck the reader, as a tone of time with them.
 export const STRUCK_TONE = Object.freeze({ admire: 1, ordinary: 0.1, dislike: -1 });
 // Historical work recognition phrases (distinct from active `yours` pulls; ADR-0045 §4).
@@ -25,6 +30,10 @@ export const READ_BEFORE_TEXT = Object.freeze({
 const WORK_PULL_FAMILIES = Object.freeze(["mastery_itch", "attachment_proximity", "closure"]);
 
 export const figureKey = (who) => String(who ?? "").trim().replace(/\s+/gu, " ").toLowerCase();
+export const figureLinkStrength = (confirmedAt, at) => {
+  const days = Math.max(0, (Date.parse(at) - Date.parse(confirmedAt)) / DAY_MS);
+  return Math.round((2 ** (-days / LINK_HALF_LIFE_DAYS)) * 1e6) / 1e6;
+};
 
 // Canonical typed entity ref: thread:<id> | human:<id> | work:<ref> |
 // figure:<workRef>:<whoKey> | place:<ref>. Accepts canonical strings or legacy
@@ -96,19 +105,60 @@ export function doorsForEntity({ experienceStore, threadId, entity, at }) {
   return NON_MET_DOORS;
 }
 
+function mapStoryAppearances(entityRef, rows, weight = 1) {
+  return rows.map((item) => Object.freeze({
+    entity: entityRef,
+    channel: "read",
+    at: item.at,
+    depth: Math.round(weight * 1e6) / 1e6,
+    ...(weight < 1 ? { weight } : {}),
+    ...(STRUCK_TONE[item.struck] !== undefined ? { tone: Math.round(STRUCK_TONE[item.struck] * weight * 1e6) / 1e6 } : {}),
+    ...(item.happened ? { happened: item.happened } : {}),
+  }));
+}
+
+function mapHeard(entityRef, rows) {
+  return rows.map((item) => Object.freeze({
+    entity: entityRef,
+    channel: "told_about",
+    at: item.at,
+    depth: HEARSAY_DEPTH,
+    tone: item.tone,
+    ...(item.happened && item.happened !== "nothing_much" ? { happened: item.happened } : {}),
+    tellerThreadId: item.tellerThreadId,
+    ...(item.disclosureRef ? { disclosureRef: item.disclosureRef } : {}),
+  }));
+}
+
 // One read-only encounter projection over existing bounded tables (ADR-0045 §2):
 // each entry carries { entity, channel, at, depth, tone?, happened? }.
-export function encountersOf({ experienceStore, threadId, entity, at }) {
+export function encountersOf({ experienceStore, livedNowStore = null, threadId, entity, at }) {
   const target = normalizeEntity(entity);
+  if (target.kind === "place") {
+    if (!livedNowStore) return Object.freeze([]);
+    const visits = (livedNowStore.listRecentSituations?.(threadId, { limit: 32 }) ?? [])
+      .filter((situation) => situation?.location?.placeRef === target.placeRef
+        && (!at || Date.parse(situation.establishedAt) < Date.parse(at)))
+      .sort((a, b) => Date.parse(a.establishedAt) - Date.parse(b.establishedAt));
+    return Object.freeze(visits.map((situation) => Object.freeze({
+      entity: target.ref,
+      channel: "witnessed",
+      at: situation.establishedAt,
+      depth: 1,
+    })));
+  }
   if (!experienceStore) return Object.freeze([]);
   if (target.kind === "thread") {
-    const contacts = experienceStore.listSocialContacts?.(threadId, target.threadId, { before: at }) ?? [];
-    return Object.freeze(contacts.map((contact) => Object.freeze({
+    const readContacts = experienceStore.listSharedContact ?? experienceStore.listSocialContacts;
+    const contacts = readContacts?.call(experienceStore, threadId, target.threadId, { before: at }) ?? [];
+    const direct = contacts.map((contact) => Object.freeze({
       entity: target.ref,
       channel: contact.kind === "message" ? "messaged" : "met",
       at: contact.at,
       depth: contact.turns,
-    })));
+    }));
+    const heard = at ? mapHeard(target.ref, experienceStore.heardEncounters?.(threadId, { entity: target.ref, until: at, limit: 24 }) ?? []) : [];
+    return Object.freeze([...direct, ...heard].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)));
   }
   if (target.kind === "work") {
     const sittings = experienceStore.readingContacts?.(threadId, target.workRef, { before: at }) ?? [];
@@ -120,15 +170,42 @@ export function encountersOf({ experienceStore, threadId, entity, at }) {
     })));
   }
   if (target.kind === "figure" && target.workRef !== null) {
-    const seen = experienceStore.storyAppearances?.(threadId, target.workRef, target.who, { before: at }) ?? [];
-    return Object.freeze(seen.map((item) => Object.freeze({
-      entity: target.ref,
-      channel: "read",
-      at: item.at,
-      depth: 1,
-      ...(STRUCK_TONE[item.struck] !== undefined ? { tone: STRUCK_TONE[item.struck] } : {}),
-      ...(item.happened ? { happened: item.happened } : {}),
-    })));
+    const seen = mapStoryAppearances(target.ref,
+      experienceStore.storyAppearances?.(threadId, target.workRef, target.who, { before: at }) ?? []);
+    const linked = [];
+    // Follow Thread-authored subjective links outward (alias -> canonical target)
+    // and inward (aliases -> this canonical target), weighted by 30-day fade.
+    const seenKeys = new Set([`${target.workRef}\u0000${target.whoKey}`]);
+    for (const link of experienceStore.figureLinksFrom?.(threadId, target.workRef, target.who, { before: at }) ?? []) {
+      const strength = figureLinkStrength(link.confirmedAt, at);
+      if (strength < 0.02) continue;
+      let resolved;
+      try { resolved = normalizeEntity(link.targetEntity); } catch { continue; }
+      if (resolved.kind === "figure" && resolved.workRef !== null) {
+        const key = `${resolved.workRef}\u0000${resolved.whoKey}`;
+        if (!seenKeys.has(key)) {
+          seenKeys.add(key);
+          linked.push(...mapStoryAppearances(target.ref,
+            experienceStore.storyAppearances?.(threadId, resolved.workRef, resolved.who, { before: at }) ?? [], strength));
+        }
+      }
+      if (at) {
+        for (const item of experienceStore.heardEncounters?.(threadId, { entity: link.targetEntity, until: at, limit: 16 }) ?? []) {
+          linked.push(...mapHeard(target.ref, [{ ...item, tone: Math.round(item.tone * strength * 1e6) / 1e6 }]));
+        }
+      }
+    }
+    for (const link of experienceStore.figureLinksTo?.(threadId, target.ref, { before: at }) ?? []) {
+      const strength = figureLinkStrength(link.confirmedAt, at);
+      if (strength < 0.02) continue;
+      const key = `${link.aliasWorkRef}\u0000${link.aliasWhoKey}`;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      linked.push(...mapStoryAppearances(target.ref,
+        experienceStore.storyAppearances?.(threadId, link.aliasWorkRef, link.aliasWhoKey, { before: at }) ?? [], strength));
+    }
+    const heard = at ? mapHeard(target.ref, experienceStore.heardEncounters?.(threadId, { entity: target.ref, until: at, limit: 16 }) ?? []) : [];
+    return Object.freeze([...seen, ...linked, ...heard].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)));
   }
   return Object.freeze([]);
 }
@@ -163,7 +240,9 @@ export function recognitionOf({
       situatedLifeStore,
       experienceStore,
     }) : null;
-    return Object.freeze({ entity: target.ref, kind: "thread", recognized: knownAs !== null, knownAs });
+    // ADR-0029: hearsay never grants visual face-to-name recognition (`knownAs`).
+    const heardOf = at ? (experienceStore?.heardEncounters?.(threadId, { entity: target.ref, until: at, limit: 1 })?.length ?? 0) > 0 : false;
+    return Object.freeze({ entity: target.ref, kind: "thread", recognized: knownAs !== null, knownAs, ...(heardOf ? { heardOf: true } : {}) });
   }
   if (target.kind === "work") {
     const held = reading !== undefined ? reading : (experienceStore?.getThreadReading?.(threadId, target.workRef) ?? null);

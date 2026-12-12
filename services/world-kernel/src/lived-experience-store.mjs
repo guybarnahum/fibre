@@ -3304,6 +3304,101 @@ export class LivedExperienceStore {
       .map(row=>Object.freeze({questionId:row.question_id,workRef:row.work_ref,at:row.at,how:row.how,sittingId:row.sitting_id})));
   }
 
+  // Thread-authored subjective belief that a figure in a work is an already
+  // known entity (ADR-0045 §5). Append-only; fades at read time if unborne out.
+  recordFigureLink({threadId,aliasWorkRef,aliasWho,targetEntity,at,sourceRef}){
+    assertId("figure link threadId",threadId);
+    assertNonEmpty("figure link aliasWorkRef",aliasWorkRef);
+    assertNonEmpty("figure link aliasWho",aliasWho);
+    assertNonEmpty("figure link targetEntity",targetEntity);
+    assertIsoTimestamp("figure link at",at);
+    assertNonEmpty("figure link sourceRef",sourceRef);
+    const aliasWhoKey=storyWhoKey(aliasWho);
+    const target=String(targetEntity).trim();
+    const linkId=`flink_${sha256(canonicalJson({threadId,aliasWorkRef,aliasWhoKey,target,at,sourceRef})).slice(0,32)}`;
+    this.#database.prepare(`INSERT INTO thread_figure_links(link_id,thread_id,alias_work_ref,alias_who_key,target_entity,at,source_ref)
+      VALUES (?,?,?,?,?,?,?) ON CONFLICT(link_id) DO NOTHING`)
+      .run(linkId,threadId,aliasWorkRef,aliasWhoKey,target,at,sourceRef);
+    return linkId;
+  }
+
+  // Latest subjective link(s) authored from a work figure before `before`.
+  figureLinksFrom(threadId,workRef,who,{before,limit=16}){
+    assertId("figure links threadId",threadId);
+    assertNonEmpty("figure links work",workRef);
+    assertIsoTimestamp("figure links before",before);
+    return Object.freeze(this.#database.prepare(`SELECT target_entity,MAX(at) AS confirmed_at
+      FROM thread_figure_links WHERE thread_id=? AND alias_work_ref=? AND alias_who_key=? AND at<?
+      GROUP BY target_entity ORDER BY confirmed_at DESC LIMIT ?`)
+      .all(threadId,workRef,storyWhoKey(who),before,limit)
+      .map(row=>Object.freeze({targetEntity:row.target_entity,confirmedAt:row.confirmed_at})));
+  }
+
+  // Aliases subjectively linked to `targetEntity` before `before`, with latest confirmation time.
+  figureLinksTo(threadId,targetEntity,{before,limit=16}){
+    assertId("figure links threadId",threadId);
+    assertNonEmpty("figure links target",targetEntity);
+    assertIsoTimestamp("figure links before",before);
+    return Object.freeze(this.#database.prepare(`SELECT alias_work_ref,alias_who_key,MAX(at) AS confirmed_at
+      FROM thread_figure_links WHERE thread_id=? AND target_entity=? AND at<?
+      GROUP BY alias_work_ref,alias_who_key ORDER BY confirmed_at DESC LIMIT ?`)
+      .all(threadId,String(targetEntity).trim(),before,limit)
+      .map(row=>Object.freeze({aliasWorkRef:row.alias_work_ref,aliasWhoKey:row.alias_who_key,confirmedAt:row.confirmed_at})));
+  }
+
+  // Best-known figures this Thread has read of before `before` (bounded to 6 for
+  // subjective cross-work recognition, ADR-0045 §5; optionally excluding one work).
+  knownFigures(threadId,{before,excludeWorkRef=null,limit=6}){
+    assertId("known figures threadId",threadId);
+    assertIsoTimestamp("known figures before",before);
+    if(!Number.isSafeInteger(limit)||limit<1||limit>12)throw new TypeError("known figures must be bounded");
+    return Object.freeze(this.#database.prepare(`SELECT sp.work_ref,sp.who_key,MAX(sp.who) AS who,
+        COUNT(*) AS appearances,MAX(sp.read_at) AS last_at,COALESCE(tr.title,sp.work_ref) AS work_title
+      FROM thread_story_people AS sp
+      LEFT JOIN thread_readings AS tr ON tr.thread_id=sp.thread_id AND tr.work_ref=sp.work_ref
+      WHERE sp.thread_id=? AND sp.read_at<? ${excludeWorkRef===null?"":"AND sp.work_ref<>?"}
+      GROUP BY sp.work_ref,sp.who_key
+      ORDER BY appearances DESC,last_at DESC LIMIT ?`)
+      .all(threadId,before,...(excludeWorkRef===null?[]:[excludeWorkRef]),limit)
+      .map(row=>Object.freeze({entity:`figure:${row.work_ref}:${row.who_key}`,workRef:row.work_ref,
+        whoKey:row.who_key,who:row.who,from:row.work_title,appearances:row.appearances,lastAt:row.last_at})));
+  }
+
+  // Listener's private reading of hearsay about another entity (ADR-0045 §2, §6.1).
+  recordHeardEncounter({threadId,entity,tellerThreadId,disclosureRef=null,at,tone,happened="nothing_much",sourceRef}){
+    assertId("heard threadId",threadId);
+    assertNonEmpty("heard entity",entity);
+    assertId("heard tellerThreadId",tellerThreadId);
+    assertIsoTimestamp("heard at",at);
+    assertNonEmpty("heard sourceRef",sourceRef);
+    const clamped=Math.max(-1,Math.min(1,Number(tone)));
+    if(!Number.isFinite(clamped))throw new TypeError("heard tone must be finite");
+    const target=String(entity).trim();
+    const heardId=`heard_${sha256(canonicalJson({threadId,target,tellerThreadId,at,sourceRef,happened})).slice(0,32)}`;
+    this.#database.prepare(`INSERT INTO thread_heard_encounters
+      (heard_id,thread_id,entity,teller_thread_id,disclosure_ref,at,tone,happened,source_ref)
+      VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(heard_id) DO NOTHING`)
+      .run(heardId,threadId,target,tellerThreadId,disclosureRef??null,at,clamped,String(happened||"nothing_much"),sourceRef);
+    return heardId;
+  }
+
+  // Bounded hearsay readings for one entity or across all entities in a time window.
+  heardEncounters(threadId,{entity=null,since=null,until,limit=48}){
+    assertId("heard threadId",threadId);
+    assertIsoTimestamp("heard until",until);
+    if(since!==null)assertIsoTimestamp("heard since",since);
+    if(!Number.isSafeInteger(limit)||limit<1||limit>120)throw new TypeError("heard encounters must be bounded");
+    const clauses=["thread_id=?","at<?"];
+    const params=[threadId,until];
+    if(entity!==null){clauses.push("entity=?");params.push(String(entity).trim());}
+    if(since!==null){clauses.push("at>=?");params.push(since);}
+    return Object.freeze(this.#database.prepare(`SELECT heard_id,entity,teller_thread_id,disclosure_ref,at,tone,happened,source_ref
+      FROM thread_heard_encounters WHERE ${clauses.join(" AND ")} ORDER BY at DESC LIMIT ?`)
+      .all(...params,limit).reverse()
+      .map(row=>Object.freeze({heardId:row.heard_id,entity:row.entity,tellerThreadId:row.teller_thread_id,
+        disclosureRef:row.disclosure_ref,at:row.at,tone:row.tone,happened:row.happened,sourceRef:row.source_ref})));
+  }
+
   listReadingSittings(threadId,workRef,{limit=12}={}){
     assertId("sittings threadId",threadId);
     assertNonEmpty("sittings work",workRef);

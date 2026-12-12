@@ -104,6 +104,23 @@ export function othersInMind({experienceStore,threadId,at,attachmentLocus=null,k
         situation:fresh.happened,open:false,...(closeToHome>0?{closeToHome}:{}),evidenceRefs:[`sitting:${fresh.sittingId}`]});
     }
   }
+  // Hearsay vicarious feelings (ADR-0043 row 3 / ADR-0045 §6.1): what was heard
+  // lately about another entity, felt through the same family & genes.
+  if(typeof experienceStore?.heardEncounters==="function"){
+    const heard=experienceStore.heardEncounters(threadId,{since:since(FRESH_FOR_MS),until:at,limit:24});
+    for(const item of heard){
+      const entry=HAPPENED[item.happened];
+      if(entry===undefined)continue;
+      const regard=regardOfOther({experienceStore,threadId,other:item.entity,at,attachmentLocus});
+      const attitude=regard.warmth!==0?regard.warmth:item.tone;
+      if(attitude===0)continue;
+      const [family,size]=entry;
+      const closeToHome=lately[family]??0;
+      const faded=round(fade(size,Date.parse(at)-Date.parse(item.at),FRESH_HALF_LIFE_MS));
+      if(faded!==0)felt.push({otherRef:`heard:${item.entity}`,who:item.entity,workRef:null,attitude,family,size:faded,
+        situation:item.happened,open:false,...(closeToHome>0?{closeToHome}:{}),evidenceRefs:[item.sourceRef]});
+    }
+  }
   const weight=(item)=>Math.abs(item.size*item.attitude)*(0.5+0.5*(item.closeToHome??0));
   return felt.filter(item=>item.size!==0)
     .sort((a,b)=>weight(b)-weight(a)).slice(0,OTHERS_FELT);
@@ -111,32 +128,47 @@ export function othersInMind({experienceStore,threadId,at,attachmentLocus=null,k
 
 // Vicarious moments from the last week that spill into mood (ADR-0043,
 // ADR-0038 B5; dry-run:mood-feeders): what happened to someone followed in a
-// story, damped to half strength (eased toward 1 when close to home, or 0.75
-// when settling an open danger fate in relief or grief) and signed by attitude.
+// story or heard of in hearsay, damped to half strength (eased toward 1 when
+// close to home, or 0.75 when settling an open danger fate in relief or grief)
+// and signed by attitude.
 export function vicariousMoodMoments({experienceStore,threadId,at,attachmentLocus=null,lately={}}){
-  if(typeof experienceStore?.storyPeopleRead!=="function")return [];
   const since=new Date(Date.parse(at)-MOOD_WINDOW_DAYS*DAY_MS).toISOString();
-  const rows=experienceStore.storyPeopleRead(threadId,{since,until:at})
-    .slice().sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
-  if(rows.length===0)return [];
-  const inDanger=new Set();
   const moments=[];
-  for(const row of rows){
-    const key=`${row.workRef}\u0000${row.whoKey}`;
-    const entry=HAPPENED[row.happened];
-    if(entry===undefined)continue;
-    const afterRead=new Date(Date.parse(row.at)+1).toISOString();
-    const regard=regardOfOther({experienceStore,threadId,other:{kind:"story",workRef:row.workRef,who:row.who},at:afterRead,attachmentLocus});
-    if(regard.warmth===0)continue;
-    const closing=inDanger.has(key)&&closesDanger(row.happened);
-    if(row.happened==="in_danger")inDanger.add(key);
-    else if(closing)inDanger.delete(key);
-    const close=lately[entry[0]]??0;
-    const baseScale=closing?FATE_CLOSE_MOOD:VICARIOUS_MOOD;
-    const scale=baseScale+(1-baseScale)*close;
-    const value=round(entry[1]*regard.warmth*scale);
-    if(value!==0)moments.push(Object.freeze({at:row.at,value}));
+  if(typeof experienceStore?.storyPeopleRead==="function"){
+    const rows=experienceStore.storyPeopleRead(threadId,{since,until:at})
+      .slice().sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
+    const inDanger=new Set();
+    for(const row of rows){
+      const key=`${row.workRef}\u0000${row.whoKey}`;
+      const entry=HAPPENED[row.happened];
+      if(entry===undefined)continue;
+      const afterRead=new Date(Date.parse(row.at)+1).toISOString();
+      const regard=regardOfOther({experienceStore,threadId,other:{kind:"story",workRef:row.workRef,who:row.who},at:afterRead,attachmentLocus});
+      if(regard.warmth===0)continue;
+      const closing=inDanger.has(key)&&closesDanger(row.happened);
+      if(row.happened==="in_danger")inDanger.add(key);
+      else if(closing)inDanger.delete(key);
+      const close=lately[entry[0]]??0;
+      const baseScale=closing?FATE_CLOSE_MOOD:VICARIOUS_MOOD;
+      const scale=baseScale+(1-baseScale)*close;
+      const value=round(entry[1]*regard.warmth*scale);
+      if(value!==0)moments.push(Object.freeze({at:row.at,value}));
+    }
   }
-  return Object.freeze(moments);
+  if(typeof experienceStore?.heardEncounters==="function"){
+    for(const item of experienceStore.heardEncounters(threadId,{since,until:at,limit:24})){
+      const entry=HAPPENED[item.happened];
+      if(entry===undefined)continue;
+      const afterHeard=new Date(Date.parse(item.at)+1).toISOString();
+      const regard=regardOfOther({experienceStore,threadId,other:item.entity,at:afterHeard,attachmentLocus});
+      const attitude=regard.warmth!==0?regard.warmth:item.tone;
+      if(attitude===0)continue;
+      const close=lately[entry[0]]??0;
+      const scale=VICARIOUS_MOOD+(1-VICARIOUS_MOOD)*close;
+      const value=round(entry[1]*attitude*scale);
+      if(value!==0)moments.push(Object.freeze({at:item.at,value}));
+    }
+  }
+  return Object.freeze(moments.sort((a,b)=>a.at.localeCompare(b.at)));
 }
 const round=(value)=>Math.round(value*1e6)/1e6;

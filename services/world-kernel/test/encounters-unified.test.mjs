@@ -1,14 +1,27 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import {
   doorsForEntity,
   encountersOf,
   entityRefOf,
+  figureLinkStrength,
   NON_MET_DOORS,
   normalizeEntity,
   recognitionOf,
 } from "../src/encounters.mjs";
-import { bondOf, regardOfOther } from "../src/social-body.mjs";
+import { openLivedExperienceStore } from "../src/lived-experience-store.mjs";
+import { openWorldStore } from "../src/persistence.mjs";
+import { bondOf, regardOf, regardOfOther } from "../src/social-body.mjs";
+import { othersInMind, vicariousMoodMoments } from "../src/vicarious.mjs";
+import { installedWorldStateStorage } from "./support/world-state-storage-fixture.mjs";
+
+const SEED_THREAD = JSON.parse(readFileSync(
+  new URL("../../../fixtures/threads/mina.thread.json", import.meta.url), "utf8",
+));
 
 const AT = "2026-12-11T15:00:00.000Z";
 
@@ -119,4 +132,101 @@ test("recognitionOf unifies thread, work, figure, and place recognition while pr
   const place = recognitionOf({ threadId: "thr_self", entity: "place:wpl_cafe", livedNowStore });
   assert.equal(place.recognized, true);
   assert.equal(place.name, "Tomoca Coffee");
+});
+
+test("ADR-0045 U2b: subjective figure links carry cross-work knowing/warmth with 30-day fading, never name matching, and hearsay respects ADR-0029 & safety trust", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fibre-u2b-"));
+  const dbPath = join(dir, "world.sqlite");
+  try {
+    const storage = installedWorldStateStorage(dbPath);
+    const world = openWorldStore(storage);
+    const exp = openLivedExperienceStore(storage);
+    const self = structuredClone(SEED_THREAD);
+    self.threadId = "thr_self_u2b"; self.provenance.lastEventId = "evt_self_u2b";
+    world.seedThread(self);
+    const teller = structuredClone(SEED_THREAD);
+    teller.threadId = "thr_teller_u2b"; teller.identity.name = "Kaleb Bekele"; teller.provenance.lastEventId = "evt_teller_u2b";
+    world.seedThread(teller);
+    const unmet = structuredClone(SEED_THREAD);
+    unmet.threadId = "thr_unmet_u2b"; unmet.identity.name = "Bontu Jaalala"; unmet.provenance.lastEventId = "evt_unmet_u2b";
+    world.seedThread(unmet);
+
+    // Two distinct works mention "Moses": without a Thread-authored link, Book B starts at zero.
+    exp.recordStoryPeople({
+      threadId: self.threadId, workRef: "book:exodus", sittingId: "sit_a1", at: "2026-12-01T10:00:00.000Z",
+      people: [{ who: "Moses", wants: "lead", fears: "pharaoh", happened: "in_danger", struck: "admire" }],
+    });
+    exp.recordStoryPeople({
+      threadId: self.threadId, workRef: "book:exodus", sittingId: "sit_a2", at: "2026-12-02T10:00:00.000Z",
+      people: [{ who: "Moses", wants: "safety", fears: "pursuit", happened: "safe_again", struck: "admire" }],
+    });
+    exp.recordStoryPeople({
+      threadId: self.threadId, workRef: "book:josephus", sittingId: "sit_b1", at: "2026-12-05T10:00:00.000Z",
+      people: [{ who: "Moses", wants: "law", fears: "rebellion", happened: "nothing_much", struck: "ordinary" }],
+    });
+
+    const unlinked = regardOfOther({ experienceStore: exp, threadId: self.threadId, other: "figure:book:josephus:moses", at: "2026-12-06T10:00:00.000Z" });
+    const known = exp.knownFigures(self.threadId, { before: "2026-12-06T10:00:00.000Z", excludeWorkRef: "book:josephus", limit: 6 });
+    assert.equal(known.length, 1);
+    assert.equal(known[0].entity, "figure:book:exodus:moses");
+
+    // Thread links Josephus's Moses -> Exodus's Moses: knowing and warmth immediately carry over.
+    exp.recordFigureLink({
+      threadId: self.threadId, aliasWorkRef: "book:josephus", aliasWho: "Moses",
+      targetEntity: "figure:book:exodus:moses", at: "2026-12-05T10:00:00.000Z", sourceRef: "sit_b1",
+    });
+    const linked = regardOfOther({ experienceStore: exp, threadId: self.threadId, other: "figure:book:josephus:moses", at: "2026-12-06T10:00:00.000Z" });
+    assert.ok(linked.knowing > unlinked.knowing, "subjective link carries cross-work knowing");
+    assert.ok(linked.warmth > unlinked.warmth, "subjective link carries cross-work warmth");
+
+    // Link fades with a 30-day half-life when unborne out.
+    assert.ok(Math.abs(figureLinkStrength("2026-12-05T10:00:00.000Z", "2027-01-04T10:00:00.000Z") - 0.5) < 1e-4);
+    assert.ok(Math.abs(figureLinkStrength("2026-12-05T10:00:00.000Z", "2027-02-03T10:00:00.000Z") - 0.25) < 1e-4);
+
+    // Hearsay about an unmet real Thread gives faint warmth & vicarious feeling without safety trust or ADR-0029 name leak.
+    exp.recordHeardEncounter({
+      threadId: self.threadId, entity: `thread:${unmet.threadId}`, tellerThreadId: teller.threadId,
+      at: "2026-12-11T14:00:00.000Z", tone: 0.8, happened: "humiliated_publicly", sourceRef: "enc_talk_1",
+    });
+    const heardRegard = regardOf({ experienceStore: exp, threadId: self.threadId, otherThreadId: unmet.threadId, at: AT });
+    assert.ok(heardRegard.knowing > 0 && heardRegard.warmth > 0, "hearsay creates faint prior knowing and warmth");
+    assert.equal(heardRegard.trust, 0, "ADR-0045 §3: hearsay never inflates interpersonal safety trust before meeting");
+
+    const rec = recognitionOf({ threadId: self.threadId, entity: `thread:${unmet.threadId}`, at: AT, worldReader: world, experienceStore: exp });
+    assert.equal(rec.knownAs, null, "ADR-0029: hearsay never grants visual face-to-name recognition");
+    assert.equal(rec.heardOf, true);
+
+    const others = othersInMind({ experienceStore: exp, threadId: self.threadId, at: AT });
+    assert.ok(others.some((o) => o.otherRef === `heard:thread:${unmet.threadId}` && o.situation === "humiliated_publicly"),
+      "hearsay situation reaches vicarious othersInMind");
+    const moodMoments = vicariousMoodMoments({ experienceStore: exp, threadId: self.threadId, at: AT });
+    assert.ok(moodMoments.some((m) => m.value < 0), "hearsay humiliation of liked person spills sour mood moment");
+
+    // Place familiarity via encountersOf (read-only over livedNowStore situations).
+    const livedNowStore = {
+      listRecentSituations: () => [
+        { location: { placeRef: "wpl_tomoca" }, establishedAt: "2026-12-09T09:00:00.000Z" },
+        { location: { placeRef: "wpl_tomoca" }, establishedAt: "2026-12-10T09:00:00.000Z" },
+        { location: { placeRef: "wpl_other" }, establishedAt: "2026-12-10T12:00:00.000Z" },
+      ],
+    };
+    const placeEnc = encountersOf({ experienceStore: exp, livedNowStore, threadId: self.threadId, entity: "place:wpl_tomoca", at: AT });
+    assert.equal(placeEnc.length, 2);
+    assert.equal(placeEnc[0].channel, "witnessed");
+    const placeRegard = regardOfOther({ experienceStore: exp, livedNowStore, threadId: self.threadId, other: "place:wpl_tomoca", at: AT });
+    assert.ok(placeRegard.knowing > 0);
+
+    // Append-only triggers reject updates and deletes on both new tables.
+    const raw = new DatabaseSync(dbPath);
+    assert.throws(() => raw.prepare("UPDATE thread_figure_links SET target_entity='x'").run(), /append-only/u);
+    assert.throws(() => raw.prepare("DELETE FROM thread_figure_links").run(), /append-only/u);
+    assert.throws(() => raw.prepare("UPDATE thread_heard_encounters SET tone=0").run(), /append-only/u);
+    assert.throws(() => raw.prepare("DELETE FROM thread_heard_encounters").run(), /append-only/u);
+    raw.close();
+
+    exp.close();
+    world.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

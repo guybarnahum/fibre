@@ -392,7 +392,7 @@ export function questionsAfter({held,questions,ended}){
 }
 
 // Those a reading followed, as World records them: named, in its words, each once.
-function followedIn(people){
+function followedIn(people,knownFigures=[]){
   if(!Array.isArray(people))return [];
   const named=new Set();
   return people.slice(0,3).flatMap(person=>{
@@ -401,7 +401,8 @@ function followedIn(people){
     if(!who||who.length>60||named.has(key)||!HAPPENED_WORDS.includes(person.happened)||!STRUCK_WORDS.includes(person.struck))return [];
     named.add(key);
     const words=(value)=>typeof value==="string"?value.trim().slice(0,160):"";
-    return [{who,wants:words(person.wants),fears:words(person.fears),happened:person.happened,struck:person.struck}];
+    const sameAs=Number.isInteger(person.sameAs)&&person.sameAs>=0&&person.sameAs<knownFigures.length?person.sameAs:null;
+    return [{who,wants:words(person.wants),fears:words(person.fears),happened:person.happened,struck:person.struck,sameAs}];
   });
 }
 
@@ -433,8 +434,14 @@ export async function readHolding({thread,situation,holdingRef,describeSelf,cata
     return null;
   }
   const book=bookItem(holding);
-  // What it has been waiting to understand about this work (ADR-0044).
+  // What it has been waiting to understand about this work (ADR-0044) and the
+  // best-known figures from other works it might recognize (ADR-0045 §5).
   const held=(experienceStore.heldQuestions?.(thread.threadId,{workRef,before:situation.establishedAt})??[]).slice(-HELD_QUESTIONS);
+  const knownFigures=experienceStore.knownFigures?.(thread.threadId,{before:situation.establishedAt,excludeWorkRef:workRef,limit:6})??[];
+  const storyContext={
+    ...(held.length===0?{}:{openQuestions:held.map(({question,about})=>({question,about:[...about]}))}),
+    ...(knownFigures.length===0?{}:{knownFigures:knownFigures.map(({who,from},i)=>({index:i,who,from}))}),
+  };
   const input={
     thread:{threadId:thread.threadId,name:thread.identity?.name??null,
       selfDescription:thread.identity?.selfDescription??"",selfModel:thread.currentState?.selfModel??"",
@@ -449,17 +456,20 @@ export async function readHolding({thread,situation,holdingRef,describeSelf,cata
       ...(book.published?{published:book.published}:{}),...(felt===null?{}:{felt})},
     reading:{where:fromByte===null?"the first pages":"where you left off",pages:sitting.sittingSpan.approxPages,
       passages:sitting.passagesRead.map(({position,text})=>({position,text}))},
-    ...(held.length===0?{}:{story:{openQuestions:held.map(({question,about})=>({question,about:[...about]}))}}),
+    ...(Object.keys(storyContext).length===0?{}:{story:storyContext}),
   };
   const index={type:"integer",minimum:0,maximum:HELD_QUESTIONS-1};
+  const personRequired=["who","wants","fears","happened","struck",...(knownFigures.length>0?["sameAs"]:[])];
+  const personProperties={who:{type:"string",minLength:1,maxLength:60},wants:{type:"string",maxLength:160},fears:{type:"string",maxLength:160},
+    happened:{type:"string",enum:[...HAPPENED_WORDS]},struck:{type:"string",enum:[...STRUCK_WORDS]},
+    ...(knownFigures.length>0?{sameAs:{anyOf:[{type:"integer",minimum:0,maximum:knownFigures.length-1},{type:"null"}]}}:{})};
   const invocation=await modelAdapter.invoke({
     ...promptRequest("encounter.reading",{threadId:thread.threadId}),
     input,
     responseSchema:{type:"object",additionalProperties:false,required:["experienceText","engagement","people","questions","keepReading"],
       properties:{experienceText:{type:"string",minLength:1,maxLength:1200},engagement:{type:"string",enum:[...ENGAGEMENT_READINGS]},
-        people:{type:"array",maxItems:3,items:{type:"object",additionalProperties:false,required:["who","wants","fears","happened","struck"],
-          properties:{who:{type:"string",minLength:1,maxLength:60},wants:{type:"string",maxLength:160},fears:{type:"string",maxLength:160},
-            happened:{type:"string",enum:[...HAPPENED_WORDS]},struck:{type:"string",enum:[...STRUCK_WORDS]}}}},
+        people:{type:"array",maxItems:3,items:{type:"object",additionalProperties:false,required:personRequired,
+          properties:personProperties}},
         questions:{type:"object",additionalProperties:false,required:["answered","opened","goneCold"],properties:{
           answered:{type:"array",maxItems:HELD_QUESTIONS,items:{type:"object",additionalProperties:false,required:["index","answer","how"],
             properties:{index,answer:{type:"string",minLength:1,maxLength:160},how:{type:"string",enum:["worked_out","told"]}}}},
@@ -501,8 +511,17 @@ export async function readHolding({thread,situation,holdingRef,describeSelf,cata
     sourceRef:sittingId,at});
   // Those it followed in the pages (ADR-0043): its Body feels what happens to
   // them through how they struck it. A reading that names no one, or names
-  // them in words World does not use, follows no one.
-  experienceStore.recordStoryPeople?.({threadId:thread.threadId,workRef,sittingId,at,people:followedIn(output.people)});
+  // them in words World does not use, follows no one. Any Thread-authored
+  // cross-work recognition (`sameAs`, ADR-0045 §5) is recorded as an
+  // append-only subjective link.
+  const followed=followedIn(output.people,knownFigures);
+  experienceStore.recordStoryPeople?.({threadId:thread.threadId,workRef,sittingId,at,people:followed});
+  for(const person of followed){
+    if(person.sameAs!==null){
+      experienceStore.recordFigureLink?.({threadId:thread.threadId,aliasWorkRef:workRef,aliasWho:person.who,
+        targetEntity:knownFigures[person.sameAs].entity,at,sourceRef:sittingId});
+    }
+  }
   const nextByte=sitting.sittingSpan.nextByte;
   // What these pages did to the questions it holds (ADR-0044): answered,
   // gone cold, a new one opened (the oldest forgotten past three); at the

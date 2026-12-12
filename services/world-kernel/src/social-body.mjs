@@ -357,14 +357,19 @@ function warmthFrom({felt,valued=[],at,attachmentLocus=null}){
   return bodyLevel({at,events:[...felt.map(moment=>({at:moment.at,value:moment.tone})),...valued],
     baseline:{track:{rate}},halfLife:VALUED_HALF_LIFE_MS,bound:{min:-1,max:1}}).level;
 }
-export function warmthOf({experienceStore,threadId,contacts,regard,at,attachmentLocus=null}){
+export function warmthOf({experienceStore,threadId,contacts,regard,extraFelt=[],at,attachmentLocus=null}){
   const talks=talksFelt({experienceStore,threadId,contacts,at});
+  const felt=[...talks,...extraFelt].sort((a,b)=>a.at.localeCompare(b.at));
   const valued=regard.filter(act=>act.by==="them"&&VALUED_BY[act.act]).map(act=>({at:act.at,size:VALUED_BY[act.act]}));
-  const warmth=warmthFrom({felt:talks,valued,at,attachmentLocus});
+  const warmth=warmthFrom({felt,valued,at,attachmentLocus});
   const promise=bodyLevel({at,events:talks.filter(talk=>talk.peak>0).map(talk=>({at:talk.at,size:talk.peak})),
     halfLife:PROMISE_HALF_LIFE_MS,bound:{saturate:1}}).level;
   return Object.freeze({warmth:rounded(warmth),promise:rounded(promise)});
 }
+
+// Faint prior warmth from hearsay (ADR-0045 §6.1 / U0: ~0.08–0.12 prior that
+// real lived talks smoothly override; never inflates safety trust).
+const HEARSAY_WARMTH=0.3;
 
 // How this Thread's Body regards another person, from the lived contact and
 // the relational acts World recorded between them: how well it knows them,
@@ -375,20 +380,25 @@ export function warmthOf({experienceStore,threadId,contacts,regard,at,attachment
 export function regardOf({experienceStore,threadId,otherThreadId,at,trustLocus=null,standingLocus=null,attachmentLocus=null}){
   if(otherThreadId===null||otherThreadId===threadId)return NO_ONE;
   const contacts=experienceStore.listSharedContact(threadId,otherThreadId,{before:at});
+  const heard=experienceStore.heardEncounters?.(threadId,{entity:`thread:${otherThreadId}`,until:at,limit:16})??[];
   const regard=regardActs({contacts,at,otherThreadId,
     records:experienceStore.listPerceivedRegard?.(threadId,otherThreadId,{before:at})??[]});
   const slights=regard.filter(act=>act.by==="them"&&LIFT[act.act]>0&&act.perceived)
     .map(act=>({kind:act.witnesses>0||PUBLIC_ACTS.includes(act.act)?"slighted_publicly":"slighted",occurredAt:act.at}));
   const acts=[...experienceStore.listPairActs(threadId,otherThreadId,{before:at})
     .filter(act=>act.actorThreadId===otherThreadId),...slights];
-  const {knowing,current}=familiarityOf(contacts,at);
+  const familiarContacts=heard.length===0?contacts
+    :[...contacts,...heard.map(item=>({at:item.at,kind:"message",turns:1}))];
+  const {knowing,current}=familiarityOf(familiarContacts,at);
   const latest=(items)=>items.reduce((when,contact)=>when===null||contact.at>when?contact.at:when,null);
   const last=latest(contacts),lastInPerson=latest(contacts.filter(contact=>contact.kind!=="message"));
+  // ADR-0045 §3: interpersonal safety trust runs strictly on direct contacts, never hearsay.
   const lived=livedTrust({contacts,acts,at,weights:TRUST_WEIGHTS[trustLocus?.orientation]??SPECIES_WEIGHTS,
     pace:2**(2*(trustLocus?.persistence??0))});
   return Object.freeze({knowing:rounded(knowing),staleness:rounded(knowing*(1-current)),
     trust:rounded(lived.trust),hurt:rounded(lived.hurt),revived:lived.revived,
-    ...warmthOf({experienceStore,threadId,contacts,regard,at,attachmentLocus}),
+    ...warmthOf({experienceStore,threadId,contacts,regard,
+      extraFelt:heard.map(item=>({at:item.at,tone:HEARSAY_WARMTH*item.tone})),at,attachmentLocus}),
     status:rounded(heldOf(treatedOf(regard,standingLocus?.orientation??null),standingLocus)),
     treated:rounded(treatedOf(regard,standingLocus?.orientation??null)),
     // What it held before the last day's acts: what those acts were judged
@@ -420,10 +430,10 @@ export function regardOf({experienceStore,threadId,otherThreadId,at,trustLocus=n
 // Read of, not met: such an other never harms the reader, so trust is the
 // safety those encounters built; messages and slights do not reach them;
 // being apart is the days since the last.
-export function regardOfOther({experienceStore,threadId,other,at,trustLocus=null,standingLocus=null,attachmentLocus=null}){
+export function regardOfOther({experienceStore,livedNowStore=null,threadId,other,at,trustLocus=null,standingLocus=null,attachmentLocus=null}){
   const target=normalizeEntity(other);
   if(target.kind==="thread")return regardOf({experienceStore,threadId,otherThreadId:target.threadId,at,trustLocus,standingLocus,attachmentLocus});
-  const encounters=encountersOf({experienceStore,threadId,entity:target,at});
+  const encounters=encountersOf({experienceStore,livedNowStore,threadId,entity:target,at});
   const contacts=encounters.map(item=>({at:item.at,kind:"conversation",turns:item.depth}));
   if(contacts.length===0)return NO_ONE;
   const {knowing,current}=familiarityOf(contacts,at);

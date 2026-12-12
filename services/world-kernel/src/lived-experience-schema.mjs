@@ -633,6 +633,52 @@ export function createLivedExperienceTables(database) {
     CREATE TRIGGER IF NOT EXISTS thread_reading_questions_no_update
       BEFORE UPDATE ON thread_reading_questions
       BEGIN SELECT RAISE(ABORT,'thread_reading_questions is append-only'); END;
+    -- Subjective cross-channel figure links (ADR-0045 §5): Thread-authored
+    -- beliefs that a figure seen in a work is the same entity as one already
+    -- known. Append-only; historical story rows are never rewritten, and links
+    -- not borne out fade with a 30-day half-life at read time.
+    CREATE TABLE IF NOT EXISTS thread_figure_links (
+      link_id TEXT PRIMARY KEY,
+      thread_id TEXT NOT NULL,
+      alias_work_ref TEXT NOT NULL,
+      alias_who_key TEXT NOT NULL,
+      target_entity TEXT NOT NULL CHECK (length(target_entity) BETWEEN 3 AND 180),
+      at TEXT NOT NULL,
+      source_ref TEXT NOT NULL,
+      FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS idx_thread_figure_links_alias ON thread_figure_links(thread_id,alias_work_ref,alias_who_key,at);
+    CREATE INDEX IF NOT EXISTS idx_thread_figure_links_target ON thread_figure_links(thread_id,target_entity,at);
+    CREATE TRIGGER IF NOT EXISTS thread_figure_links_no_update
+      BEFORE UPDATE ON thread_figure_links
+      BEGIN SELECT RAISE(ABORT,'thread_figure_links is append-only'); END;
+    CREATE TRIGGER IF NOT EXISTS thread_figure_links_no_delete
+      BEFORE DELETE ON thread_figure_links
+      BEGIN SELECT RAISE(ABORT,'thread_figure_links is append-only'); END;
+    -- Private hearsay readings (ADR-0045 §2, §6.1 / ADR-0043 row 3): what a
+    -- listener heard about another entity from a teller, unweighted by teller
+    -- trust (dry-run:encounters). Never leaks face-to-name visual recognition
+    -- (ADR-0029) and never inflates interpersonal safety trust (ADR-0036).
+    CREATE TABLE IF NOT EXISTS thread_heard_encounters (
+      heard_id TEXT PRIMARY KEY,
+      thread_id TEXT NOT NULL,
+      entity TEXT NOT NULL CHECK (length(entity) BETWEEN 3 AND 180),
+      teller_thread_id TEXT NOT NULL,
+      disclosure_ref TEXT,
+      at TEXT NOT NULL,
+      tone REAL NOT NULL CHECK (tone BETWEEN -1 AND 1),
+      happened TEXT NOT NULL,
+      source_ref TEXT NOT NULL,
+      FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS idx_thread_heard_encounters_entity ON thread_heard_encounters(thread_id,entity,at);
+    CREATE INDEX IF NOT EXISTS idx_thread_heard_encounters_at ON thread_heard_encounters(thread_id,at);
+    CREATE TRIGGER IF NOT EXISTS thread_heard_encounters_no_update
+      BEFORE UPDATE ON thread_heard_encounters
+      BEGIN SELECT RAISE(ABORT,'thread_heard_encounters is append-only'); END;
+    CREATE TRIGGER IF NOT EXISTS thread_heard_encounters_no_delete
+      BEFORE DELETE ON thread_heard_encounters
+      BEGIN SELECT RAISE(ABORT,'thread_heard_encounters is append-only'); END;
     CREATE TABLE IF NOT EXISTS thread_appointment_outcomes (
       appointment_id TEXT PRIMARY KEY,
       outcome TEXT NOT NULL CHECK (outcome IN ('kept','broken')),
