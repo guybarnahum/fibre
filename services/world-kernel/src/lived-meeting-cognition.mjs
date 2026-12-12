@@ -1,3 +1,7 @@
+// Role in Fibre: Living social initiation and consent cognition (ADR-0046).
+// Runs Thread-owned interior cognition to decide whether and how to initiate
+// with co-present Threads or respond (accept / defer / decline) to social and
+// visitor invitations, grounded in Body interoception, memory, and Flight Plan.
 import {
   assertExactKeys,
   assertId,
@@ -211,6 +215,7 @@ async function formSocialResponse({
   plan,
   socialRequest,
   observedContext,
+  body = [],
   sourceStores,
   modelAdapter,
 }) {
@@ -228,6 +233,7 @@ async function formSocialResponse({
       externalContext:{
         socialRequest:structuredClone(socialRequest),
         ...structuredClone(observedContext),
+        ...(Array.isArray(body) && body.length > 0 ? { body:[...body] } : {}),
         remainingFlightPlan:remainingPlanForCognition(plan,at),
       },
     },
@@ -286,6 +292,7 @@ export async function formMeetingStance({
   plan,
   request,
   situatedPercept,
+  body = [],
   sourceStores,
   modelAdapter,
 }) {
@@ -312,6 +319,7 @@ export async function formMeetingStance({
     plan,
     socialRequest:request,
     observedContext:{ situatedPercept },
+    body,
     sourceStores,
     modelAdapter,
   });
@@ -325,6 +333,7 @@ export async function formVisitorMeetingStance({
   requestText,
   recentEncounterStories = [],
   visitorPrincipal = null,
+  body = [],
   sourceStores,
   modelAdapter,
 }) {
@@ -356,6 +365,7 @@ export async function formVisitorMeetingStance({
       currentSituation:structuredClone(situation),
       recentEncounterStories:structuredClone(recentEncounterStories),
     },
+    body,
     sourceStores,
     modelAdapter,
   });

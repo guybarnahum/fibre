@@ -1,3 +1,5 @@
+// Role in Fibre: Species-level organism policy governing which urge families
+// are enabled, their active baselines, and missing-floor weighting (ADR-0038).
 import {createHash} from "node:crypto";
 import {URGE_FAMILIES,URGE_FAMILY_BY_NAME,SPECIES_STANDARD_ORIENTATION} from "./inherited-urges.mjs";
 

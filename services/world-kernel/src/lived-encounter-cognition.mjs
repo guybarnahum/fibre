@@ -1,3 +1,6 @@
+// Role in Fibre: Living human-visitor reply and streamed speech cognition
+// (visitor.reply / visitor.speech). Grounds each reply in enacted situation,
+// retained memories, recent exchange history, and felt Body interoception.
 import { memoryInMind } from "./memory-in-mind.mjs";
 import { promptFor } from "./cognition-prompts.mjs";
 import { streamExpressionIntoLiveEncounter } from "./live-encounter-expression.mjs";
@@ -109,6 +112,7 @@ function livedEncounterResponseInput({
   semanticStateStore,
   memoryStore,
   recentEncounterStories,
+  body = [],
   liveInteraction=null,
 }) {
   assertPlainObject("lived encounter", encounter);
@@ -142,6 +146,7 @@ function livedEncounterResponseInput({
     currentSituation,
     semanticStates,
     autobiographicalMemories,
+    ...(Array.isArray(body) && body.length > 0 ? { body: [...body] } : {}),
     recentEncounterStories:immediateEncounterHistory,
     visitorUtterance: encounter.utterance,
     occurredAt: encounter.occurredAt,
@@ -163,6 +168,7 @@ export async function respondToLivedEncounter({
   semanticStateStore = null,
   memoryStore = null,
   recentEncounterStories = [],
+  body = [],
   modelAdapter,
 }) {
   if (modelAdapter === null || typeof modelAdapter !== "object" || typeof modelAdapter.invoke !== "function") {
@@ -182,10 +188,12 @@ export async function respondToLivedEncounter({
     semanticStateStore,
     memoryStore,
     recentEncounterStories,
+    body,
   });
 
   const invocation = await modelAdapter.invoke({
     systemPrompt: SYSTEM_PROMPT,
+    cacheThrough: "autobiographicalMemories",
     input,
     responseSchema: {
       type: "object",
@@ -228,6 +236,7 @@ export async function streamLivedEncounterResponse({
   semanticStateStore = null,
   memoryStore = null,
   recentEncounterStories = [],
+  body = [],
   liveEncounter,
   participantId,
   priorExpression = null,
@@ -271,6 +280,7 @@ export async function streamLivedEncounterResponse({
     semanticStateStore,
     memoryStore,
     recentEncounterStories,
+    body,
     liveInteraction,
   });
 

@@ -1,5 +1,11 @@
+// Role in Fibre: Public human-visitor encounter orchestrator (K2 / ADR-0045 / ADR-0046).
+// Validates enacted scene continuity, computes the Thread's felt social Body,
+// runs embodied consent (accept / defer / decline) via formVisitorMeetingStance,
+// streams or generates reply speech, records human encounters, and queues consolidation.
 import { formVisitorMeetingStance } from "./lived-meeting-cognition.mjs";
 import { respondToLivedEncounter, streamLivedEncounterResponse } from "./lived-encounter-cognition.mjs";
+import { livedRegulationForLivedHistory } from "./lived-now-regulation.mjs";
+import { feltSocialBody } from "./interoceptive-cognition.mjs";
 import { createLiveEncounter } from "./live-encounter.mjs";
 import { sameEnactedScene } from "./lived-now-service.mjs";
 import { createEncounterVisualization } from "./lived-encounter-visualization.mjs";
@@ -350,6 +356,16 @@ export function createPublicVisitorEncounterService({
         situatedLifeStore,
         experienceStore,
       };
+      const visitorBody = typeof livedNowStore.listRecentSituations === "function"
+        ? feltSocialBody(livedRegulationForLivedHistory({
+          thread:context.thread,
+          livedNowStore,
+          currentSituation:context.situation,
+          experienceStore,
+          memoryStore,
+          asOf:input.at,
+        }))
+        : [];
       const stance = await formVisitorMeetingStance({
         threadId:input.threadId,
         at:input.at,
@@ -358,6 +374,7 @@ export function createPublicVisitorEncounterService({
         requestText:input.utterance,
         recentEncounterStories:immediateHistory,
         visitorPrincipal:input.visitorPrincipal ?? null,
+        body:visitorBody,
         sourceStores,
         modelAdapter,
       });
@@ -496,6 +513,7 @@ export function createPublicVisitorEncounterService({
             livedContext:context,
             encounter:{utterance:input.utterance,occurredAt:input.at},
             recentEncounterStories:immediateHistory,
+            body:visitorBody,
             liveEncounter:live,
             participantId:input.threadId,
             modelAdapter,
@@ -522,6 +540,7 @@ export function createPublicVisitorEncounterService({
         livedContext:context,
         encounter:{utterance:input.utterance,occurredAt:input.at},
         recentEncounterStories:immediateHistory,
+        body:visitorBody,
         modelAdapter,
       });
       const afterResponse=sceneChangeSince(context.situation);

@@ -1,3 +1,7 @@
+// Role in Fibre: Delayed outreach & private messaging process.
+// Evaluates post-consolidation afterthoughts through Body-grounded contact
+// decisions (contact, go_over, keep_private), composes embodied messages,
+// and delivers private contact across Threads and routed people.
 import {
   assertId,
   assertIsoTimestamp,
@@ -401,12 +405,19 @@ export function createThreadContactProcess({
         limit:8,
         newestFirst:true,
       });
+      const expressionBody=[
+        ...(decisionStage.payload?.felt?.body??feltSocialBody(livedRegulationForLivedHistory({
+          thread,livedNowStore,currentSituation,experienceStore,asOf:contactAt,
+        }))),
+        ...(decisionStage.payload?.felt?.toward?.[recipientPartyId]??[]),
+      ];
       const expression=await expressLaterContact({
         thread,
         afterthoughts,
         currentSituation,
         semanticStates,
         memories,
+        body:expressionBody,
         candidate,
         privateDecision:decisionStage.payload,
         modelAdapter,

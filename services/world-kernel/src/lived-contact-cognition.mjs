@@ -150,6 +150,7 @@ export async function expressLaterContact({
   currentSituation=null,
   semanticStates=[],
   memories=[],
+  body=[],
   candidate,
   privateDecision,
   modelAdapter,
@@ -172,6 +173,7 @@ export async function expressLaterContact({
     semanticStates:semanticContext(semanticStates),
     autobiographicalMemories:boundedMemories(memories),
     currentSituation:situationInMind(currentSituation),
+    ...(Array.isArray(body)&&body.length>0?{body:[...body]}:{}),
     delayedPrivateResidue:afterthoughts.map((item)=>structuredClone(item)),
     recipient:{
       partyId:candidate.partyId,

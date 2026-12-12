@@ -1,3 +1,7 @@
+// Role in Fibre: The single Body regulation core (ADR-0030/0036/0037/0038/0043).
+// Evaluates normalized World percepts against a Thread's inherited genome loci
+// (gain, felt threshold, persistence, direction) and emits felt urges/drives.
+// No other module in Fibre may compute felt needs, satisfactions, or rewards.
 import {URGE_FAMILY_BY_NAME,SPECIES_STANDARD_ORIENTATION} from "./inherited-urges.mjs";
 import {normalizeOrganismPolicy,organismPolicyDigest,legacySensitivity} from "./organism-policy.mjs";
 const ORIENTATIONS = new Set(["approach", "avoid", "maintain"]);

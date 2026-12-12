@@ -1,3 +1,6 @@
+// Role in Fibre: The sole translator from Body drives to felt natural-language
+// lines (feltSocialBody, feltTowardPeople, projectInteroception) and semantic
+// interoception updates (body.interoception). Keeps Body words on one path.
 import { promptRequest } from "./cognition-prompts.mjs";
 import {
   assertId,

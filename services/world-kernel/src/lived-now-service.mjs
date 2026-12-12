@@ -1,3 +1,6 @@
+// Role in Fibre: Continuous lived-time enactment engine (LivedNow).
+// Advances each awake Thread's Flight Plan into enacted CurrentSituations across
+// bounded catch-up horizons, maintaining continuity without visitors or cron lag.
 import {
   assertExactKeys,
   assertId,

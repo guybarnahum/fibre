@@ -1,3 +1,7 @@
+// Role in Fibre: Post-encounter reflection & memory consolidation pipeline.
+// Turns lived experiences into selective autobiographical memories, private
+// journals, perceived regard (ADR-0037), interests/livelihood updates, heard
+// knowledge (ADR-0041), and delayed contact afterthoughts.
 import {EXPERIENCE_CONSOLIDATION_DELAY_MS} from "./lived-experience-consolidation-scheduler.mjs";
 import {promptRequest} from "./cognition-prompts.mjs";
 import {observablePerson} from "./world-observable-person.mjs";

@@ -1,3 +1,5 @@
+// Role in Fibre: Frozen, versioned catalog of inherited urge families (v1–v7)
+// that define the species-level dimensions of a Thread's Body regulation system.
 import {createHash} from "node:crypto";
 
 // Every published library stays immutable birth authority for the Threads

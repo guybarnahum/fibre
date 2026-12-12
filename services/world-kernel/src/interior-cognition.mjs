@@ -1,3 +1,7 @@
+// Role in Fibre: Core Thread-owned private agency engine.
+// Selects bounded Thread-owned evidence (memories, relations, interests,
+// livelihood, skills, semantic states) and invokes interior cognition prompts
+// for Flight Plans, social initiation, embodied consent (ADR-0046), and work.
 import { promptFor, promptRequest } from "./cognition-prompts.mjs";
 import { interestText } from "./thread-interests.mjs";
 import { livelihoodRef, livelihoodText, skillText } from "./thread-livelihood.mjs";

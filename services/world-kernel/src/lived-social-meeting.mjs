@@ -1,3 +1,7 @@
+// Role in Fibre: Co-present Thread-to-Thread social encounter orchestrator.
+// Evaluates salience, runs social initiation and embodied invitee consent
+// (ADR-0046), drives live turn-by-turn conversation with Body feedback, and
+// admits durable Encounter Stories, appointments, and heard knowledge.
 import {
   formSocialEncounterRequest,
   formMeetingStance,
@@ -1106,12 +1110,22 @@ export function createSocialMeetingService({
           embodimentStore,
           experienceStore,
         });
+        const inviteeBody = feltSocialBody(livedRegulationForLivedHistory({
+          thread:counterparty.thread,
+          livedNowStore,
+          currentSituation:counterparty.situation,
+          experienceStore,
+          memoryStore,
+          asOf:input.at,
+          perceivedPeople:[{ threadId:initiator.thread.threadId, evidenceRef:initiator.situation.situationId }],
+        }));
         const stance = await formMeetingStance({
           threadId:counterparty.thread.threadId,
           at:input.at,
           plan:livedNowStore.latestPlan(counterparty.thread.threadId, "personal", { at:input.at }),
           request,
           situatedPercept:inviteePercept,
+          body:inviteeBody,
           sourceStores:{
             worldStore:worldReader,
             identityStore,
