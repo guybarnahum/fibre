@@ -104,6 +104,7 @@ export async function decideLaterContact({
   };
   const invocation=await modelAdapter.invoke({
     ...promptRequest("contact.decision",{threadId:thread.threadId}),
+    cacheThrough:"autobiographicalMemories",
     input,
     responseSchema:{
       type:"object",
@@ -185,6 +186,7 @@ export async function expressLaterContact({
   };
   const invocation=await modelAdapter.invoke({
     ...promptRequest("contact.message",{threadId:thread.threadId}),
+    cacheThrough:"autobiographicalMemories",
     input,
     responseSchema:{
       type:"object",

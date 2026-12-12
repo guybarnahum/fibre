@@ -255,6 +255,7 @@ export async function appraiseGlance({thread,situation,venueName,items,semanticS
   };
   const invocation=await modelAdapter.invoke({
     ...promptRequest("encounter.glance",{threadId:thread.threadId}),
+    cacheThrough:"autobiographicalMemories",
     input,
     responseSchema:{type:"object",additionalProperties:false,required:["focus","experienceText","passedReason"],
       properties:{
@@ -465,6 +466,7 @@ export async function readHolding({thread,situation,holdingRef,describeSelf,cata
     ...(knownFigures.length>0?{sameAs:{anyOf:[{type:"integer",minimum:0,maximum:knownFigures.length-1},{type:"null"}]}}:{})};
   const invocation=await modelAdapter.invoke({
     ...promptRequest("encounter.reading",{threadId:thread.threadId}),
+    cacheThrough:"autobiographicalMemories",
     input,
     responseSchema:{type:"object",additionalProperties:false,required:["experienceText","engagement","people","questions","keepReading"],
       properties:{experienceText:{type:"string",minLength:1,maxLength:1200},engagement:{type:"string",enum:[...ENGAGEMENT_READINGS]},

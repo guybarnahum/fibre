@@ -1,23 +1,11 @@
 import { assertId } from "./persistence-common.mjs";
+import { constantTimeEqual, jsonNoStore as json } from "./http-common.mjs";
+
+export { constantTimeEqual, json };
 
 const LIVES_ROUTE="/internal/thread-life";
 const REST_ROUTE="/internal/thread-life/rest";
 const WAKE_ROUTE="/internal/thread-life/wake";
-const TOKEN_ENCODER=new TextEncoder();
-
-export function constantTimeEqual(left,right){
-  if(typeof left!=="string"||typeof right!=="string")return false;
-  const a=TOKEN_ENCODER.encode(left),b=TOKEN_ENCODER.encode(right);
-  let difference=a.length^b.length;
-  for(let index=0;index<Math.max(a.length,b.length);index+=1){
-    difference|=(a[index]??0)^(b[index]??0);
-  }
-  return difference===0;
-}
-
-export function json(value,status=200){
-  return Response.json(value,{status,headers:{"cache-control":"no-store"}});
-}
 
 function command(body,known){
   if(!body||typeof body!=="object"||Array.isArray(body)

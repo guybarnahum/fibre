@@ -167,7 +167,7 @@ async function main(argv) {
   // its next deploy, so a snapshot taken before a schema change still
   // rehearses the code that will run (install is idempotent, as at deploy).
   installWorldSchemas(localWorldStateStorage(path, { driverId: "sqlite-world-fast-forward-install" }),
-    { schemaDigest: await readWorldSchemaDigest({ repoRoot: ROOT }) });
+    { schemaDigest: await readWorldSchemaDigest({ repoRoot: ROOT }), installedAt: meta.at });
   const storage = { ...localWorldStateStorage(path, { driverId: "sqlite-world-fast-forward" }), schemaReady: true };
   // The Library's modern works, read from its own store, never fetched.
   const library = o.library === null ? null

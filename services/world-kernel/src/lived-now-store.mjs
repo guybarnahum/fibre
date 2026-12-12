@@ -78,7 +78,7 @@ function digest(record) {
   return `sha256:${sha256(canonicalJson(record))}`;
 }
 
-function createTables(database) {
+function createTables(database, { installedAt = null } = {}) {
   const needsFrontier=database.prepare(`
     SELECT 1 FROM sqlite_master
     WHERE type='table' AND name='current_situation_frontier'
@@ -241,7 +241,8 @@ function createTables(database) {
         situation_id=excluded.situation_id,due_at=excluded.due_at
       WHERE lived_now_next_boundaries.due_at IS NULL
     `);
-    const base=Date.now();
+    const parsedInstalledAt=installedAt!==null?Date.parse(installedAt):Number.NaN;
+    const base=Number.isFinite(parsedInstalledAt)?parsedInstalledAt:Date.now();
     for(const [index,entry] of stranded.entries()){
       const dueAt=new Date(base+(index+1)*15*60_000).toISOString();
       adopt.run(entry.thread_id,entry.situation_id,dueAt);
@@ -344,13 +345,13 @@ export class LivedNowStore {
   #database;
   #readOnly;
 
-  constructor(storage, { readOnly = false } = {}) {
+  constructor(storage, { readOnly = false, installedAt = null } = {}) {
     this.#readOnly = readOnly;
     this.#database = openWorldStateDatabase(storage, { readOnly, storeName: "LivedNowStore" });
     try {
       if (!readOnly && !storage.schemaReady) {
         migrateDatabase(this.#database);
-        this.#database.transaction(() => createTables(this.#database));
+        this.#database.transaction(() => createTables(this.#database, { installedAt }));
       }
     } catch (error) {
       this.#database.close();
@@ -1456,8 +1457,8 @@ export class LivedNowStore {
   }
 }
 
-export function openLivedNowStore(storage) {
-  return new LivedNowStore(storage);
+export function openLivedNowStore(storage, options) {
+  return new LivedNowStore(storage, options);
 }
 
 export function openLivedNowInspectionStore(storage) {

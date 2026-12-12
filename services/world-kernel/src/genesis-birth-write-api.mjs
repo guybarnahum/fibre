@@ -1,7 +1,7 @@
 import {GenesisConflictError} from "./genesis-store.mjs";
+import { constantTimeEqual } from "./http-common.mjs";
 
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
-const TOKEN_ENCODER = new TextEncoder();
 export const DEFAULT_GENESIS_BIRTH_MAX_BODY_BYTES = 1024 * 1024;
 
 function requestId(value) {
@@ -12,18 +12,6 @@ function requestId(value) {
 
 function activityId(value) {
   return typeof value === "string" && REQUEST_ID_PATTERN.test(value) ? value : null;
-}
-
-function constantTimeEqual(left, right) {
-  if (typeof left !== "string" || typeof right !== "string") return false;
-  const leftBytes = TOKEN_ENCODER.encode(left);
-  const rightBytes = TOKEN_ENCODER.encode(right);
-  const length = Math.max(leftBytes.length, rightBytes.length);
-  let difference = leftBytes.length ^ rightBytes.length;
-  for (let index = 0; index < length; index += 1) {
-    difference |= (leftBytes[index] ?? 0) ^ (rightBytes[index] ?? 0);
-  }
-  return difference === 0;
 }
 
 function json(status, payload, id, headers = {}) {

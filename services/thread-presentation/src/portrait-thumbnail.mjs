@@ -1,6 +1,10 @@
-// One public, immutable rendition of an already-authorized canonical portrait.
+// Role in Fibre: Presentation rendition policy for immutable public portrait
+// thumbnails. Provider-neutral — image encoding adapters live under infra/providers/.
 const SIZE=128;
 const QUALITY=76;
+export const PORTRAIT_THUMBNAIL_SPEC=Object.freeze({
+  width:SIZE,height:SIZE,fit:"cover",format:"image/webp",quality:QUALITY,
+});
 const ROLE="portrait_thumbnail";
 const encoder=new TextEncoder();
 
@@ -153,14 +157,4 @@ export async function publishPublicPortraitThumbnail({
     }
   }
   return {published:true,reused:existing!==null,objectRef:id.objectRef};
-}
-
-export async function cloudflarePortraitThumbnail(bytes,images){
-  if(typeof images?.input!=="function")throw new Error("Cloudflare Images binding is unavailable");
-  const result=await images.input(new Response(bytes).body)
-    .transform({width:SIZE,height:SIZE,fit:"cover"})
-    .output({format:"image/webp",quality:QUALITY,anim:false});
-  const response=result.response();
-  if(!response.ok)throw new Error("portrait thumbnail conversion failed");
-  return response.arrayBuffer();
 }

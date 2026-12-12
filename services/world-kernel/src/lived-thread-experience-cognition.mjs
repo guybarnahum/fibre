@@ -70,7 +70,7 @@ export async function formThreadEncounterExperience({
 
   const invocation = await modelAdapter.invoke({
     ...promptRequest("encounter.experience",{threadId:thread.threadId}),
-    // One experience per Thread per encounter: nothing reads a cached prefix.
+    cacheThrough:"autobiographicalMemories",
     // It may wait minutes, except where a visitor waits for the reply.
     ...(latency===null?{}:{latency}),
     input,

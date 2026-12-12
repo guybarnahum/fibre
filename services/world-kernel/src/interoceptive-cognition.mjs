@@ -158,6 +158,7 @@ export async function interpretIntrinsicRegulation({
   };
   const invocation = await modelAdapter.invoke({
     ...promptRequest("body.interoception", { threadId: thread.threadId }),
+    cacheThrough: "currentSemanticState",
     input,
     responseSchema: RESPONSE_SCHEMA,
     clientRequestId: `interoception_${sha256(canonicalJson(input))}`,

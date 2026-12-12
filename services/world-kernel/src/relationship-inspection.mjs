@@ -2,19 +2,9 @@ import { assertIsoTimestamp } from "./persistence-common.mjs";
 import { openWorldStateDatabase } from "./world-state-storage.mjs";
 import { storyRelationalPair } from "./relationship-doors.mjs";
 import { contentWords,topicOverlap,utteranceShape } from "./conversation-shape.mjs";
+import { constantTimeEqual } from "./http-common.mjs";
 
 const ROUTE="/internal/relationships";
-const TOKEN_ENCODER=new TextEncoder();
-
-function constantTimeEqual(left,right){
-  if(typeof left!=="string"||typeof right!=="string")return false;
-  const a=TOKEN_ENCODER.encode(left),b=TOKEN_ENCODER.encode(right);
-  let difference=a.length^b.length;
-  for(let index=0;index<Math.max(a.length,b.length);index+=1){
-    difference|=(a[index]??0)^(b[index]??0);
-  }
-  return difference===0;
-}
 
 // Operator-only, bounded reads of World relationship facts and of the spoken
 // shape of recent Stories. Never model-visible; spoken words do not leave.

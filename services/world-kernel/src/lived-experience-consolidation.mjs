@@ -258,6 +258,7 @@ async function formDecision({
 
   const invocation=await modelAdapter.invoke({
     ...promptRequest("experience.consolidation",{threadId:thread.threadId}),
+    cacheThrough:"interests",
     input,
     responseSchema:{
       type:"object",

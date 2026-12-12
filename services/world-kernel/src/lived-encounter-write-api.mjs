@@ -9,28 +9,9 @@ import { respondToLivedEncounter } from "./lived-encounter-cognition.mjs";
 import { createEncounterVisualization } from "./lived-encounter-visualization.mjs";
 import { formThreadEncounterExperience } from "./lived-thread-experience-cognition.mjs";
 import { queueThreadExperienceConsolidation } from "./lived-experience-consolidation-queue.mjs";
+import { constantTimeEqual, jsonNoStore as json } from "./http-common.mjs";
 
-const TOKEN_ENCODER = new TextEncoder();
 const ENCOUNTER_MEMORY_LIMIT = 6;
-
-function constantTimeEqual(left, right) {
-  if (typeof left !== "string" || typeof right !== "string") return false;
-  const leftBytes = TOKEN_ENCODER.encode(left);
-  const rightBytes = TOKEN_ENCODER.encode(right);
-  const length = Math.max(leftBytes.length, rightBytes.length);
-  let difference = leftBytes.length ^ rightBytes.length;
-  for (let index = 0; index < length; index += 1) {
-    difference |= (leftBytes[index] ?? 0) ^ (rightBytes[index] ?? 0);
-  }
-  return difference === 0;
-}
-
-function json(value, status = 200) {
-  return Response.json(value, {
-    status,
-    headers: { "cache-control": "no-store" },
-  });
-}
 
 function requireDependency(name, value, method) {
   if (value === null || typeof value !== "object" || typeof value[method] !== "function") {

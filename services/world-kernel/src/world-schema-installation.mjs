@@ -22,7 +22,7 @@ import {compactWorldPendingWork} from "./world-pending-work-migration.mjs";
 // Called by the explicit deployment command, never by an ordinary World
 // request. Constructors retain local development setup, but skip this work
 // when their Cloudflare storage has schemaReady=true.
-export function installWorldSchemas(storage,{deploymentGitSha="local",schemaDigest=deploymentGitSha}={}){
+export function installWorldSchemas(storage,{deploymentGitSha="local",schemaDigest=deploymentGitSha,installedAt=new Date().toISOString()}={}){
   const worldReader=openWorldStore(storage);
   try{
   // Repair legacy or missing semantic heads before constructors can create
@@ -33,7 +33,7 @@ export function installWorldSchemas(storage,{deploymentGitSha="local",schemaDige
   finally{semanticDatabase.close();}
   const constructors=[
     ()=>new GenesisStore(storage),
-    ()=>openLivedNowStore(storage),
+    ()=>openLivedNowStore(storage,{installedAt}),
     ()=>openLivedExperienceStore(storage),
     ()=>new SymbolicGenomeStore(storage),
     ()=>openSemanticStateStore(storage),
@@ -124,14 +124,14 @@ export function installWorldSchemas(storage,{deploymentGitSha="local",schemaDige
     ).all();
     database.transaction(()=>{
       for(const {world_spec_id} of worlds)
-        materializeLiveWorldPlacesForWorld(database,world_spec_id);
+        materializeLiveWorldPlacesForWorld(database,world_spec_id,{recordedAt:installedAt});
       // Stamp only after installation, materialization, and verification succeed.
       database.prepare(`INSERT INTO world_schema_installation
         (id,installed_git_sha,installed_at,installed_schema_digest) VALUES (1,?,?,?)
         ON CONFLICT(id) DO UPDATE SET installed_git_sha=excluded.installed_git_sha,
           installed_at=excluded.installed_at,
           installed_schema_digest=excluded.installed_schema_digest`)
-        .run(deploymentGitSha,new Date().toISOString(),schemaDigest);
+        .run(deploymentGitSha,installedAt,schemaDigest);
     });
   }finally{database.close();}
   return {hotFrontiers,semanticHeads,pendingWork};

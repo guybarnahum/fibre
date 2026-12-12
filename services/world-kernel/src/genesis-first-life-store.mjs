@@ -75,7 +75,8 @@ export function openGenesisFirstLifeStore(storage){
     },
     // Operator-only, read-only backlog inspection. A published birth,
     // blocked obligation and missing obligation are different diagnoses.
-    unstarted(){
+    unstarted({at=new Date().toISOString()}={}){
+      assertIsoTimestamp("first-life unstarted inspection time",at);
       return database.prepare(`
         SELECT t.thread_id AS threadId,
           CASE
@@ -108,7 +109,7 @@ export function openGenesisFirstLifeStore(storage){
         WHERE t.status<>'retired' AND f.thread_id IS NULL
         ORDER BY t.thread_id
         LIMIT 500
-      `).all(new Date().toISOString()).map(row=>({
+      `).all(at).map(row=>({
         ...row,hasGroundedPlace:row.hasGroundedPlace===1,
       }));
     },

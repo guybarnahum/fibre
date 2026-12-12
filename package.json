@@ -36,6 +36,7 @@
     "#infra/providers/cloudflare/queue": "./infra/providers/cloudflare/queue.mjs",
     "#infra/providers/cloudflare/scheduler": "./infra/providers/cloudflare/scheduler.mjs",
     "#infra/providers/cloudflare/presentation-channel-do": "./infra/providers/cloudflare/presentation-channel-do.mjs",
+    "#infra/providers/cloudflare/portrait-thumbnail": "./infra/providers/cloudflare/portrait-thumbnail.mjs",
     "#fixtures/*": "./fixtures/*",
     "#tools/*": "./tools/*",
     "#repo-root": "./tools/shared/repo-root.mjs"
@@ -85,6 +86,7 @@
     "editor": "node tools/editor/serve-thread-editor.mjs",
     "infra:measure": "node tools/ops/infra-measure.mjs",
     "infra:state-usage": "node --env-file-if-exists=.env tools/ops/infra-state-usage.mjs",
+    "ops:token-audit": "node tools/ops/token-audit.mjs",
     "world:integrity-audit": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/ops/world-integrity-audit.mjs",
     "world-genome:express": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/ops/world-genome-express.mjs",
     "world-life:rest": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/ops/world-life-rest.mjs rest",

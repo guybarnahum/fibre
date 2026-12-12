@@ -83,6 +83,19 @@ function evidenceCandidate(ref, kind, text) {
   return Object.freeze({ ref, kind, text });
 }
 
+// Keep verbose multi-paragraph interest/livelihood summaries concise in shared
+// cognition inputs so they do not crowd out Body cues and retained memories
+// (dry-run:social-signal / token-audit). Memories, states, moments, skills,
+// identity assertions, and relationships always stay verbatim.
+const COMPACT_INTEREST_CHARS = 320;
+function compactEvidenceProse(text, limit = COMPACT_INTEREST_CHARS) {
+  const s = String(text ?? "").trim();
+  if (s.length <= limit) return s;
+  const cut = s.slice(0, limit);
+  const stop = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("; "));
+  return (stop >= Math.floor(limit * 0.55) ? cut.slice(0, stop + 1) : `${cut.trimEnd()}…`).trim();
+}
+
 // focus: the people this Thread is facing (none, one, or the company it is
 // choosing among); its regard, relations and shared memories with them first.
 function selectEvidence(threadId, sourceStores, policy, at, focus=null) {
@@ -132,12 +145,12 @@ function selectEvidence(threadId, sourceStores, policy, at, focus=null) {
   }
   // Then what this Thread itself cares about: its own subjects and questions.
   for(const interest of sourceStores.experienceStore?.listCurrentInterests?.(threadId)??[]){
-    candidates.push(evidenceCandidate(interest.interestId,"interest",interestText(interest)));
+    candidates.push(evidenceCandidate(interest.interestId,"interest",compactEvidenceProse(interestText(interest))));
   }
   // What it is doing with its life now, and what it can do (livelihood L1).
   const livelihood=sourceStores.experienceStore?.getCurrentLivelihood?.(threadId)??null;
   if(livelihood!==null&&Date.parse(livelihood.asOf)<=Date.parse(at)){
-    candidates.push(evidenceCandidate(livelihoodRef(threadId,livelihood.revision),"livelihood",livelihoodText(livelihood)));
+    candidates.push(evidenceCandidate(livelihoodRef(threadId,livelihood.revision),"livelihood",compactEvidenceProse(livelihoodText(livelihood))));
   }
   for(const skill of sourceStores.experienceStore?.listCurrentSkills?.(threadId,{limit:3})??[]){
     if(Date.parse(skill.asOf)<=Date.parse(at))candidates.push(evidenceCandidate(skill.skillId,"skill",skillText(skill)));
@@ -399,6 +412,7 @@ export async function runInteriorCognition({
     invocation = await modelAdapter.invoke({
       clientRequestId:requestId,
       ...adapterPrompt(normalizedAdapter, threadId),
+      cacheThrough:"developedSelfEvidence",
       input,
       responseSchema:responseSchema(normalizedAdapter),
     });

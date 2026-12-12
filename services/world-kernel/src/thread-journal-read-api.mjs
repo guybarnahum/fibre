@@ -1,19 +1,7 @@
 import { assertId } from "./persistence-common.mjs";
+import { constantTimeEqual } from "./http-common.mjs";
 
-const TOKEN_ENCODER = new TextEncoder();
 const ROUTE = /^\/internal\/threads\/([^/]+)\/journal$/u;
-
-function constantTimeEqual(left, right) {
-  if (typeof left !== "string" || typeof right !== "string") return false;
-  const leftBytes = TOKEN_ENCODER.encode(left);
-  const rightBytes = TOKEN_ENCODER.encode(right);
-  const length = Math.max(leftBytes.length, rightBytes.length);
-  let difference = leftBytes.length ^ rightBytes.length;
-  for (let index = 0; index < length; index += 1) {
-    difference |= (leftBytes[index] ?? 0) ^ (rightBytes[index] ?? 0);
-  }
-  return difference === 0;
-}
 
 export function createThreadJournalReadApi({ journalBook, privateToken }) {
   if (journalBook === null || typeof journalBook !== "object" || typeof journalBook.read !== "function") {

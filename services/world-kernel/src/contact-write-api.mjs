@@ -4,33 +4,11 @@ import {
   assertNonEmpty,
   assertPlainObject,
 } from "./persistence-common.mjs";
+import { constantTimeEqual, jsonNoStore as json, requireMethod } from "./http-common.mjs";
 
-const TOKEN_ENCODER=new TextEncoder();
 const CAPABILITY_ROUTE="/internal/contact/person-capability";
 const REVOKE_ROUTE="/internal/contact/person-capability/revoke";
 const INBOX_ROUTE="/internal/contact/inbox";
-
-function constantTimeEqual(left,right){
-  if(typeof left!=="string"||typeof right!=="string")return false;
-  const leftBytes=TOKEN_ENCODER.encode(left);
-  const rightBytes=TOKEN_ENCODER.encode(right);
-  const length=Math.max(leftBytes.length,rightBytes.length);
-  let difference=leftBytes.length^rightBytes.length;
-  for(let index=0;index<length;index+=1){
-    difference|=(leftBytes[index]??0)^(rightBytes[index]??0);
-  }
-  return difference===0;
-}
-
-function json(value,status=200){
-  return Response.json(value,{status,headers:{"cache-control":"no-store"}});
-}
-
-function requireMethod(owner,name,method){
-  if(!owner||typeof owner[method]!=="function"){
-    throw new TypeError(`${name} must expose ${method}()`);
-  }
-}
 
 export function createContactWriteApi({
   contactStore,

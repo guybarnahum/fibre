@@ -4,32 +4,12 @@ import {
   assertPlainObject,
 } from "./persistence-common.mjs";
 import { LivedNowCoverageError } from "./lived-now-service.mjs";
-
-const TOKEN_ENCODER = new TextEncoder();
-
-function constantTimeEqual(left, right) {
-  if (typeof left !== "string" || typeof right !== "string") return false;
-  const leftBytes = TOKEN_ENCODER.encode(left);
-  const rightBytes = TOKEN_ENCODER.encode(right);
-  const length = Math.max(leftBytes.length, rightBytes.length);
-  let difference = leftBytes.length ^ rightBytes.length;
-  for (let index = 0; index < length; index += 1) {
-    difference |= (leftBytes[index] ?? 0) ^ (rightBytes[index] ?? 0);
-  }
-  return difference === 0;
-}
+import { constantTimeEqual, jsonNoStore as json } from "./http-common.mjs";
 
 function requireMethod(owner, name) {
   if (!owner || typeof owner[name] !== "function") {
     throw new TypeError(`${name} is required for the LivedNow write API`);
   }
-}
-
-function json(value, status = 200) {
-  return Response.json(value, {
-    status,
-    headers: { "cache-control": "no-store" },
-  });
 }
 
 function safeText(value, maximum = 1200) {
