@@ -525,6 +525,14 @@ function learningOf({thread,experienceStore,at}){
   const unfinished=unfinishedLearning({readings,at});
   const closure=closureOf({experienceStore,threadId:thread.threadId,at,
     closureLocus:locusOf(thread,"closure"),attachmentLocus:locusOf(thread,"attachment_proximity")});
+  const titles=Object.fromEntries(readings.map(item=>[`work:${item.workRef}`,item.title]));
+  for(const item of closure?.works??[]){
+    const key=`work:${item.workRef}`;
+    if(!titles[key]){
+      const found=experienceStore.getThreadReading?.(thread.threadId,item.workRef)?.title??null;
+      if(found)titles[key]=found;
+    }
+  }
   return {
     // A book it is reading or has finished, as the social Body regards
     // anyone (book life, Dec 8): known and warmed to over its sittings, and
@@ -533,7 +541,7 @@ function learningOf({thread,experienceStore,at}){
     // What its works have left it waiting to understand (ADR-0044).
     closure,
     // What each book on its mind is called.
-    titles:Object.fromEntries(readings.map(item=>[`work:${item.workRef}`,item.title])),
+    titles,
     novelty:noveltyLevel({experienceStore,threadId:thread.threadId,at,persistence:locusOf(thread,"exploration")?.persistence??0}),
     competence:competenceLevel({experienceStore,threadId:thread.threadId,at,persistence:locusOf(thread,"mastery_itch")?.persistence??0}),
     unfinished,
@@ -589,7 +597,7 @@ const masteryPercept=({competence,unfinished})=>competence===0&&unfinished.lengt
 // And who each other in mind is, and in what they read of them (ADR-0043),
 // and the question each work has most lately left it holding (ADR-0044).
 const withTitles=(frame,{titles={},lately=null,others=[],closure=null}={},ground=null)=>frame===null
-  ||(Object.keys(titles).length===0&&lately===null&&ground===null&&others.length===0)?frame
+  ||(Object.keys(titles).length===0&&lately===null&&ground===null&&others.length===0&&(closure===null||closure.works.length===0))?frame
   :Object.freeze({...frame,
     ...(Object.keys(titles).length===0?{}:{bookTitles:Object.freeze({...titles})}),
     ...(closure===null||closure.works.length===0?{}:{openQuestions:Object.freeze(Object.fromEntries(closure.works.map(item=>[`work:${item.workRef}`,item.question])))}),

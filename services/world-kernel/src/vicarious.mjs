@@ -106,8 +106,11 @@ export function othersInMind({experienceStore,threadId,at,attachmentLocus=null,k
   }
   // Hearsay vicarious feelings (ADR-0043 row 3 / ADR-0045 §6.1): what was heard
   // lately about another entity, felt through the same family & genes.
+  // Deduplicate by entity (strongest faded feeling wins) and never leak raw
+  // opaque thread:thr_... IDs into felt Body words.
   if(typeof experienceStore?.heardEncounters==="function"){
     const heard=experienceStore.heardEncounters(threadId,{since:since(FRESH_FOR_MS),until:at,limit:24});
+    const bestHeardByEntity=new Map();
     for(const item of heard){
       const entry=HAPPENED[item.happened];
       if(entry===undefined)continue;
@@ -117,13 +120,42 @@ export function othersInMind({experienceStore,threadId,at,attachmentLocus=null,k
       const [family,size]=entry;
       const closeToHome=lately[family]??0;
       const faded=round(fade(size,Date.parse(at)-Date.parse(item.at),FRESH_HALF_LIFE_MS));
-      if(faded!==0)felt.push({otherRef:`heard:${item.entity}`,who:item.entity,workRef:null,attitude,family,size:faded,
-        situation:item.happened,open:false,...(closeToHome>0?{closeToHome}:{}),evidenceRefs:[item.sourceRef]});
+      if(faded===0)continue;
+      const candidate={
+        otherRef:`heard:${item.entity}`,
+        who:readableHeardEntity(item.entity),
+        workRef:null,
+        attitude,
+        family,
+        size:faded,
+        situation:item.happened,
+        open:false,
+        ...(closeToHome>0?{closeToHome}:{}),
+        evidenceRefs:[item.sourceRef],
+      };
+      const prior=bestHeardByEntity.get(item.entity);
+      const score=(x)=>Math.abs(x.size*x.attitude)*(0.5+0.5*(x.closeToHome??0));
+      if(prior===undefined||score(candidate)>score(prior))bestHeardByEntity.set(item.entity,candidate);
     }
+    felt.push(...bestHeardByEntity.values());
   }
   const weight=(item)=>Math.abs(item.size*item.attitude)*(0.5+0.5*(item.closeToHome??0));
   return felt.filter(item=>item.size!==0)
     .sort((a,b)=>weight(b)-weight(a)).slice(0,OTHERS_FELT);
+}
+
+function readableHeardEntity(entity){
+  const raw=String(entity??"").trim();
+  if(raw.startsWith("figure:")||raw.startsWith("human:")){
+    const label=raw.slice(raw.indexOf(":")+1).replace(/[_-]+/g," ").trim();
+    if(label&&!/^(?:thr|hum|fig)_[0-9a-f]{12,}$/i.test(label))return label;
+  }
+  if(raw.startsWith("thread:")){
+    const id=raw.slice("thread:".length).trim();
+    if(id&&!/^thr_[0-9a-f]{12,}$/i.test(id))return id;
+    return "someone you heard about";
+  }
+  return /^(?:thr|hum|fig|work)_[0-9a-f]{12,}$/i.test(raw)?"someone you heard about":raw;
 }
 
 // Vicarious moments from the last week that spill into mood (ADR-0043,

@@ -14,6 +14,8 @@ import { openWorldStore } from "#services/world-kernel/src/persistence.mjs";
 import { WorldKernelService } from "#services/world-kernel/src/kernel-service.mjs";
 import { openSemanticStateStore } from "#services/world-kernel/src/semantic-state-store.mjs";
 import { openLivedNowStore } from "#services/world-kernel/src/lived-now-store.mjs";
+import { configureWorldOrganismPolicy } from "#services/world-kernel/src/lived-now-regulation.mjs";
+import { DEFAULT_ORGANISM_POLICY } from "#core/src/organism-policy.mjs";
 import { enactedActorOccurrence,coPresentAtActorArrival } from "#services/world-kernel/src/world-occurrence.mjs";
 import { createWorldArrivalPerception } from "#services/world-kernel/src/world-arrival-perception.mjs";
 import { createLivedNowService } from "#services/world-kernel/src/lived-now-service.mjs";
@@ -202,6 +204,7 @@ export async function startWorldKernelFromEnvironment(
     },
   });
   const worldStorage = Object.freeze({ infraDriver, stateScopeId: "world" });
+  configureWorldOrganismPolicy(environment.FIBRE_ORGANISM_POLICY ?? DEFAULT_ORGANISM_POLICY);
   const store = openWorldStore(worldStorage);
   let semanticStateStore;
   let livedNowStore;

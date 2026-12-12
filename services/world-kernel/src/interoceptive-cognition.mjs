@@ -340,7 +340,9 @@ const LIFTED=Object.freeze([[0.1,null],[0.35,"Something new you came across has 
 // pull has something to tell.
 const SHARE=Object.freeze([[0.1,null],[0.3,"Something you came across is still with you; you would like to share it."],
   [1.01,"Something has lifted you; you want to tell someone about it."]]);
-const ON_YOUR_MIND=({title,subjects})=>`It is "${title}" on your mind${subjects.length?`: ${subjects.join(", ")}`:""}.`;
+const ON_YOUR_MIND=({title,heard=false,subjects})=>title===null&&heard
+  ?`What you heard lately is on your mind${subjects.length?`: ${subjects.join(", ")}`:""}.`
+  :`It is "${title}" on your mind${subjects.length?`: ${subjects.join(", ")}`:""}.`;
 const PROMISING="They tend to bring you something new.";
 // Mastery (ADR-0041): the satisfaction of going deeper.
 const GLOW=Object.freeze([[0.15,null],[0.5,"Going further in what you know gives you a quiet satisfaction."],

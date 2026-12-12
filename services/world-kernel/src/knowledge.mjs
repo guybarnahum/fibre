@@ -156,9 +156,14 @@ const LATELY_HOURS=24;
 export function latelyLearned({experienceStore,threadId,at,readings=[]}){
   const last=learningOf({experienceStore,threadId,at}).filter(item=>hoursBetween(item.at,at)<=LATELY_HOURS).at(-1);
   if(last===undefined)return null;
-  const title=readings.find(item=>item.workRef===last.sourceRef)?.title??null;
-  return title===null?null:Object.freeze({workRef:last.sourceRef,title,learning:last.learning,
-    subjects:Object.freeze([...(last.subjects??[])].slice(0,3))});
+  const subjects=Object.freeze([...(last.subjects??[])].slice(0,3));
+  if(last.sourceKind==="heard"){
+    return Object.freeze({workRef:last.sourceRef,title:null,heard:true,learning:last.learning,subjects});
+  }
+  const title=readings.find(item=>item.workRef===last.sourceRef)?.title
+    ??experienceStore?.getThreadReading?.(threadId,last.sourceRef)?.title
+    ??null;
+  return title===null?null:Object.freeze({workRef:last.sourceRef,title,learning:last.learning,subjects});
 }
 
 // For observation only, never shown to a Thread: how many subjects it holds
