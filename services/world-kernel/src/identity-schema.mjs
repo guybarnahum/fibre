@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Thread identity module for identity schema (createIdentityTables, persistIdentityAssertionRow, persistLegacySeedIdentity, backfillLegacyThreadIdentity).
+// Owns durable identity assertions, provenance, and civil registration records.
 import {
   IntegrityError,
   canonicalJson,

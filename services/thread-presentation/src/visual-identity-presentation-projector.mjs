@@ -1,3 +1,5 @@
+// Role in Fibre: Thread Presentation service module for visual identity presentation projector (projectVisualIdentityThreadPresentation).
+// Projects privacy-bounded public Thread profiles, media, and visitor seams.
 import {
   FIBRE_IDENTITY_CARD_CREDENTIAL_VERSION,
   normalizeThreadPresentationBundle,

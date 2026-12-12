@@ -1,3 +1,5 @@
+// Role in Fibre: Asset Generator service module for asset generation control service (createAssetGenerationControlService).
+// Coordinates provenanced visual asset generation and completion receipts.
 import { normalizeAssetGenerationJob } from "./asset-generation-domain.mjs";
 import { createAssetGenerationService } from "./asset-generation-service.mjs";
 import { readAssetGenerationFailure } from "./asset-generation-failure.mjs";

@@ -1,3 +1,5 @@
+// Role in Fibre: Asset Generator service module for asset generation error (assetGenerationCategoryRetryable, AssetGenerationError, toAssetGenerationError, parseRetryAfterMs).
+// Coordinates provenanced visual asset generation and completion receipts.
 import { InfraImmutableObjectConflictError } from "#infra";
 
 export const ASSET_GENERATION_ERROR_PHASES = Object.freeze([

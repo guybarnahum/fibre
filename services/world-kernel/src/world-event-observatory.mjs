@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel runtime module for world event observatory (projectWorldEventOverview, readWorldEventOverview).
+// Supports authoritative World state, continuity, or operator inspection.
 import {openWorldStateDatabase} from "./world-state-storage.mjs";
 import {enactedActorOccurrence} from "./world-occurrence.mjs";
 

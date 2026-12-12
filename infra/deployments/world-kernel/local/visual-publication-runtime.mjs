@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (world-kernel / local) for visual publication runtime (attachWorldVisualPublicationRuntime).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { createGenesisCanonicalEmbodimentMaterializer } from "#services/world-kernel/src/genesis-canonical-visual-identity.mjs";
 import { createThreadVisualPublicationProcess } from "#services/world-kernel/src/thread-visual-publication-process.mjs";
 import { createThreadVisualPublicationReconciler } from "#services/world-kernel/src/thread-visual-publication-reconciler.mjs";

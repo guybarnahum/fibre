@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis pass b domain (normalizePassBWorld, normalizePassBHistoryEpisode, normalizePassBGenomeExposure, normalizePassBInput).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import {
   assertExactKeys,
   assertFiniteNumber,

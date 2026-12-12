@@ -1,3 +1,5 @@
+// Role in Fibre: Cloudflare infrastructure provider adapter for presentation ports (createCloudflareStreamPort, createCloudflareCatalogPort).
+// Implements Fibre storage, queue, schedule, or channel ports on Cloudflare Workers/DO/D1/R2.
 import {cloudflareCapacityError} from "./capacity.mjs";
 import {InfraCapacityExhaustedError} from "../../infra-driver.mjs";
 import {

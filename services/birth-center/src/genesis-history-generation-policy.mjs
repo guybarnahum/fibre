@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for genesis history generation policy (richPassAGenerationDecision).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import {
   GENESIS_PASS_A_POLICY,
   GENESIS_PASS_A_RELIABILITY_POLICY_V3,

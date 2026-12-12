@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (admin-dashboard / cloudflare) for thread identity (presentationOrigin, resolveAdminWorldThreadIdentity, resolveAdminThreadIdentity, combineAdminThreadIdentity).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/u;
 const PLACEHOLDER_NAMES = new Set(["fibre thread", "fiber thread"]);
 

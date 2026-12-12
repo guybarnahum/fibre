@@ -1,3 +1,5 @@
+// Role in Fibre: Local Node.js infrastructure provider adapter for sqlite state (createSqliteTransactionalStatePort, createSqliteStateInfraDriver).
+// Implements provider-neutral Fibre runtime ports on local SQLite and HTTP.
 import { mkdirSync, realpathSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";

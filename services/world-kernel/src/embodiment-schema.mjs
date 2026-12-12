@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel embodiment & visual publication module for embodiment schema (createEmbodimentTables).
+// Enforces provenance, rights authority, and canonical visual lineage for Threads.
 export function createEmbodimentTables(database) {
   const needsReferenceIndex=database.prepare(`
     SELECT 1 FROM sqlite_master

@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel compatibility/schema module for obligation applicability store (ApplicabilityNotFoundError, ApplicabilityConflictError, ApplicabilityRequestNotFoundError, applicabilityInputDigest).
+// Preserves legacy table compatibility and core persistence-domain contracts.
 
 import {
   IntegrityError,

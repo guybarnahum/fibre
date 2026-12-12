@@ -1,3 +1,5 @@
+// Role in Fibre: Thread Presentation service module for fid lifecycle reconciler (createFidLifecycleReconciler).
+// Projects privacy-bounded public Thread profiles, media, and visitor seams.
 function nonEmpty(name, value) {
   if (typeof value !== "string" || value.trim() === "") throw new TypeError(`${name} is required`);
   return value.trim();

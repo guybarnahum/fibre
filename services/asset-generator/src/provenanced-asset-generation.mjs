@@ -1,3 +1,5 @@
+// Role in Fibre: Asset Generator service module for provenanced asset generation (normalizeProvenancedAssetReceipt, normalizeStoredAssetReceipt, verifyProvenancedAssetForPublication, executeProvenancedAssetGenerationJob).
+// Coordinates provenanced visual asset generation and completion receipts.
 import {
   InfraImmutableObjectConflictError,
   requireInfraCapabilities,

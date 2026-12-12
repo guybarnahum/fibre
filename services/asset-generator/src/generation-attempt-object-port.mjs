@@ -1,3 +1,5 @@
+// Role in Fibre: Asset Generator service module for generation attempt object port (createGenerationAttemptObjectPort).
+// Coordinates provenanced visual asset generation and completion receipts.
 const ATTEMPT_KIND = "generation_attempt";
 const OUTPUT_KIND = "staged_provider_output";
 const BUNDLE_KIND = "generation_attempt_bundle";

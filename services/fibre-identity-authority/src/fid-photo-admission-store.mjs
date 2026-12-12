@@ -1,3 +1,5 @@
+// Role in Fibre: Fibre Identity Authority (FIN/FID) module for fid photo admission store (FidPhotoAdmissionStore).
+// Issues, verifies, and manages cryptographic civil identity credentials.
 import {
   requireInfraCapabilities,
   requireTransactionalStateGuarantees,

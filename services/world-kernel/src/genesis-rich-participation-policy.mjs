@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis rich participation policy (richCounterpartMode, richCounterpartPolicyWitness).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import { canonicalJson, sha256 } from "./persistence-common.mjs";
 
 export const GENESIS_RICH_COUNTERPART_POLICY_VERSION = "genesis-rich-counterpart-policy-v2";

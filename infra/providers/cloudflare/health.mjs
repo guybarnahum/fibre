@@ -1,3 +1,5 @@
+// Role in Fibre: Cloudflare infrastructure provider adapter for health (classifyCloudflareInfraError, normalCloudflareCheck, probeCloudflareHealth, createCloudflareHealthPort).
+// Implements Fibre storage, queue, schedule, or channel ports on Cloudflare Workers/DO/D1/R2.
 const HEALTH_OBJECT_KEY = "fibre/health";
 
 function bounded(value) {

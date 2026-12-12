@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (admin-dashboard / cloudflare) for appearance experiments (launchAdminPopulationLabExperiment, launchAdminPopulationLabShadowExperiment, runAdminPopulationLabExperimentWorkflow, launchAdminPopulationLabVisualExperiment).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import {createCloudflareInfraDriver} from "#infra/providers/cloudflare";
 import {
   withExperimentLifecycleHints,

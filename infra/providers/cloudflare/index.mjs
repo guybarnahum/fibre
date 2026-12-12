@@ -1,3 +1,5 @@
+// Role in Fibre: Cloudflare infrastructure provider adapter for index (createCloudflareInfraDriver).
+// Implements Fibre storage, queue, schedule, or channel ports on Cloudflare Workers/DO/D1/R2.
 import {
   assertInfraDriver,
 } from "../../infra-driver.mjs";

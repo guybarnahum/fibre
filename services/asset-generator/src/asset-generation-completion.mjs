@@ -1,3 +1,5 @@
+// Role in Fibre: Asset Generator service module for asset generation completion (normalizeAssetGenerationCompletion, createAssetGenerationCompletion, publishAssetGenerationCompletion).
+// Coordinates provenanced visual asset generation and completion receipts.
 import { requireInfraCapabilities } from "#infra";
 
 export const ASSET_GENERATION_COMPLETION_VERSION = "asset-generation-completion-v0.1";

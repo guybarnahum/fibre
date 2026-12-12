@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (admin-dashboard / cloudflare) for infra monitor (sampleAdminInfraHealth, readAdminInfraMonitor, readCachedInfraHealth).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { createCloudflareInfraDriver, sampleCloudflareResourceHealth, normalizeResourceHealthLimits, classifyCloudflareInfraError } from "#infra/providers/cloudflare";
 
 const DEFAULT_TTL_MS = 15 * 60_000;

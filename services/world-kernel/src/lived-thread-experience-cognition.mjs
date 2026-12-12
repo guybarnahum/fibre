@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel runtime module for lived thread experience cognition (formThreadEncounterExperience).
+// Supports authoritative World state, continuity, or operator inspection.
 import { situationInMind } from "./situation-in-mind.mjs";
 import { memoryInMind } from "./memory-in-mind.mjs";
 import { promptRequest } from "./cognition-prompts.mjs";

@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for genesis memory admission (GenesisPassBAdmissionError, normalizedLexicalTokens, findVerbatimGenomeNgram, assertPassBGenomeCopyBoundary).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import {
   normalizePassBInput,
   normalizePassBModelOutput,

@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for birth write api (createBirthCenterWriteApi).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 const TOKEN_ENCODER = new TextEncoder();
 export const DEFAULT_BIRTH_CENTER_MAX_BODY_BYTES = 1024 * 1024;
 

@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (thread-presentation / fid-authority-boundary.mjs) for fid authority boundary (createFidAuthorityBoundary).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 function nonEmpty(name, value) {
   if (typeof value !== "string" || value.trim() === "") throw new TypeError(`${name} is required`);
   return value.trim();

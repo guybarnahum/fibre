@@ -1,3 +1,5 @@
+// Role in Fibre: Asset Generator service module for fibre short id (assertFibreSha256Digest, assertFibreShortIdSuffix, fibreShortIdCandidates, fibreShortIdSuffix).
+// Coordinates provenanced visual asset generation and completion receipts.
 export const FIBRE_SHORT_ID_HEX_LENGTH = 12;
 
 const SHA256_DIGEST = /^sha256:([0-9a-f]{64})$/;

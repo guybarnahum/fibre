@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (admin-dashboard / cloudflare) for admin worker (readAdminCanonicalPhoto, proxyAdminLive, proxyFinCardVerify, proxyFidReissue).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { reverseGeoNamesPlace, searchGeoNamesPlaces } from "#integrations/geography/geonames.mjs";
 import { createCloudflareObjectPort } from "#infra/providers/cloudflare";
 

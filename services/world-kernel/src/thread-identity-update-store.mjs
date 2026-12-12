@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Thread identity module for thread identity update store (ThreadIdentityUpdateStore).
+// Owns durable identity assertions, provenance, and civil registration records.
 import { normalizeGenesisSex } from "#core/src/genesis-sex.mjs";
 import {
   boundedThreadScopedId,

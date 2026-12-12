@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel runtime module for social presence cognition (formSocialPresenceTarget).
+// Supports authoritative World state, continuity, or operator inspection.
 import { promptFor } from "./cognition-prompts.mjs";
 import {
   assertId,

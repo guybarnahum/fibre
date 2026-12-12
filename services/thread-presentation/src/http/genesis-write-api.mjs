@@ -1,3 +1,5 @@
+// Role in Fibre: Thread Presentation service module for genesis write api (createGenesisPresentationWriteApi).
+// Projects privacy-bounded public Thread profiles, media, and visitor seams.
 import {
   normalizeThreadPresentationBundle,
   presentationProvenanceDigest,

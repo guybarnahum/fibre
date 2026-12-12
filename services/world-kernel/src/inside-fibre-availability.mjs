@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel runtime module for inside fibre availability (createInsideFibreAvailabilityService).
+// Supports authoritative World state, continuity, or operator inspection.
 import {
   assertId,
   assertIsoTimestamp,

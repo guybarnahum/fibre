@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Thread identity module for situated identity grounding (resolveSituatedReference, assertAllSituatedReferencesResolve, assertSituatedIdentityWitnesses).
+// Owns durable identity assertions, provenance, and civil registration records.
 import { worldTableExists } from "./world-state-storage.mjs";
 import { IntegrityError } from "./persistence-common.mjs";
 

@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel persistence & schema module for situated life persistence (appendLifeRelationRevisionInTransaction, appendPlaceEpisodeRevisionInTransaction).
+// Maintains append-only World state, migrations, and storage boundaries.
 import { IntegrityError, canonicalJson } from "./persistence-common.mjs";
 import { normalizeLifeRelation, normalizePlaceEpisode } from "./situated-life-domain.mjs";
 import { lifeRelationRevisionRef, placeEpisodeRevisionRef } from "./situated-life-evidence.mjs";

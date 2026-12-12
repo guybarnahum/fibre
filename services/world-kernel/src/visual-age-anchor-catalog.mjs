@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel embodiment & visual publication module for visual age anchor catalog (readVisualAgeAnchorAdmissions).
+// Enforces provenance, rights authority, and canonical visual lineage for Threads.
 import {normalizeVisualAgeAnchorAdmission} from "./visual-age-anchors.mjs";
 
 export const VISUAL_AGE_ANCHOR_ADMISSION_CATALOG_PREFIX="visual-age-anchor:admission:";

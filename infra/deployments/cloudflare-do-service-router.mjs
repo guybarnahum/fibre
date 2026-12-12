@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (cloudflare-do-service-router.mjs / deployment) for cloudflare do service router (createCloudflareDurableObjectServiceRouter).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { classifyCloudflareInfraError } from "#infra/providers/cloudflare";
 
 function nonEmpty(name, value) {

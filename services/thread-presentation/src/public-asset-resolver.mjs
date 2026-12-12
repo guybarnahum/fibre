@@ -1,3 +1,5 @@
+// Role in Fibre: Thread Presentation service module for public asset resolver (PublicPresentationAssetIntegrityError, threadPresentationChannelId, createPublicPresentationAssetResolver).
+// Projects privacy-bounded public Thread profiles, media, and visitor seams.
 import { requireInfraCapabilities } from "#infra";
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/;

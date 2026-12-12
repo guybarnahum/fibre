@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel presentation boundary module for presentation asset completion service (createPresentationAssetCompletionService).
+// Projects privacy-bounded Thread records and asset demand to Presentation.
 import {
   normalizeAssetGenerationCompletion,
   normalizeStoredAssetReceipt,

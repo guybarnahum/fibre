@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel embodiment & visual publication module for appearance coverage service (createAppearanceCoverageService).
+// Enforces provenance, rights authority, and canonical visual lineage for Threads.
 import { analyzeAppearanceCoverage } from "#core/src/population-context/index.mjs";
 
 function requireMethod(name,value,method){

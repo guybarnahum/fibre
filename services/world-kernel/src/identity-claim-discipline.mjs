@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Thread identity module for identity claim discipline (assertSingleMaterialProposition, normalizeClaimPredicate, assertCurrentClaimDiscipline, assertRecordedClaimDiscipline).
+// Owns durable identity assertions, provenance, and civil registration records.
 import {
   assertExactKeys,
   assertNonEmpty,

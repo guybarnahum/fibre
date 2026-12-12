@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for genesis memory input (buildGenesisPassBInput).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import {
   GENESIS_PASS_B_INPUT_VERSION,
   GENESIS_PASS_B_POLICY,

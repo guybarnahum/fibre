@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for durable invocation journal (DurableInvocationConflictError, DurableInvocationIntegrityError, durableInvocationRequestWitness, createStateModelInvocationJournal).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import { openBirthStateDatabase } from "../birth-state-storage.mjs";
 import {
   canonicalDigest,

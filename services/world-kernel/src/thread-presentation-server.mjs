@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel presentation boundary module for thread presentation server (PresentationSnapshotSequenceConflictError, createThreadPresentationServer).
+// Projects privacy-bounded Thread records and asset demand to Presentation.
 import { canonicalJson, assertId, assertNonEmpty, sha256 } from "./persistence-common.mjs";
 import { requireInfraCapabilities } from "#infra";
 import { publicBirthPlaceFromPresentation } from "fibre/thread-presentation/thread-directory";

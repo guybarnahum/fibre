@@ -1,3 +1,5 @@
+// Role in Fibre: Local Node.js infrastructure provider adapter for memory driver (createMemoryInfraDriver).
+// Implements provider-neutral Fibre runtime ports on local SQLite and HTTP.
 import {
   INFRA_DRIVER_VERSION,
   InfraIdempotencyConflictError,

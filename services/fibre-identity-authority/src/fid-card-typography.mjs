@@ -1,3 +1,5 @@
+// Role in Fibre: Fibre Identity Authority (FIN/FID) module for fid card typography (createFidTrueTypeFont, measureFidText, drawFidText).
+// Issues, verifies, and manages cryptographic civil identity credentials.
 function dataView(value) {
   if (value instanceof ArrayBuffer) return new DataView(value);
   if (ArrayBuffer.isView(value)) return new DataView(value.buffer, value.byteOffset, value.byteLength);

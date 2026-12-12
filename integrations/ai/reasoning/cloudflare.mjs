@@ -1,3 +1,5 @@
+// Role in Fibre: Reasoning model integration adapter for cloudflare (createCloudflareModelAdapter).
+// Connects Fibre cognition prompts to replaceable LLM providers with caching and retry.
 import { GuardianModelError } from "../guardian-model-adapter.mjs";
 import { recoverModelOutput, schemaMiss } from "./output-recovery.mjs";
 import { assertId, assertNonEmpty, assertPlainObject, canonicalJson, sha256 } from "../persistence-common.mjs";

@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis birth http server (attachGenesisBirthPublicationHttpServer).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { URL } from "node:url";
 

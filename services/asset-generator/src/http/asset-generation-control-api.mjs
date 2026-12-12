@@ -1,3 +1,5 @@
+// Role in Fibre: Asset Generator service module for asset generation control api (createAssetGenerationControlApi).
+// Coordinates provenanced visual asset generation and completion receipts.
 function nonEmpty(name, value) {
   if (typeof value !== "string" || value.trim() === "") throw new TypeError(`${name} is required`);
   return value;

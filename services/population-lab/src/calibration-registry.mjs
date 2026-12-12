@@ -1,3 +1,5 @@
+// Role in Fibre: Population Lab cohort & calibration module for calibration registry (createHumanAppearanceCalibrationRegistry).
+// Supports population-level appearance, ancestry, and family-profile evaluation.
 import {requireInfraCapabilities} from "#infra";
 import {
   createReferencePopulationModel,

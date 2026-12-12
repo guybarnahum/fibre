@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (asset-generator / cloudflare) for worker (AssetGenerationWorkflow).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { WorkflowEntrypoint } from "cloudflare:workers";
 import { NonRetryableError } from "cloudflare:workflows";
 

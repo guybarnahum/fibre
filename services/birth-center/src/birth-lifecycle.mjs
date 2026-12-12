@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for birth lifecycle (preflightGenesisAdmission, createBirthLifecycle).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import { resolveGeoNamesPlace } from "../../../integrations/geography/geonames.mjs";
 import { buildGenesisDevelopmentPlan } from "./genesis-development-plan.mjs";
 import { deriveGenesisLifeContinuity } from "./genesis-development-contracts.mjs";

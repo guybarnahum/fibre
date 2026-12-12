@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (world-kernel / cloudflare) for worker (FibreWorldDurableObject).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { DurableObject } from "cloudflare:workers";
 
 import { createCloudflareInfraDriver } from "#infra/providers/cloudflare";

@@ -1,3 +1,5 @@
+// Role in Fibre: Asset Generator service module for asset generation domain (normalizeAssetGenerationBrief, normalizeAssetGenerationJob, assertMediaGenerationProvider, normalizeMediaGenerationResult).
+// Coordinates provenanced visual asset generation and completion receipts.
 export const ASSET_GENERATION_JOB_VERSION = "asset-generation-job-v0.1";
 export const ASSET_GENERATION_RECEIPT_VERSION = "asset-generation-receipt-v0.1";
 export const MEDIA_GENERATION_PROVIDER_VERSION = "media-generation-provider-v0.1";

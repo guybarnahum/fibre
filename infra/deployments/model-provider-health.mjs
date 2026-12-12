@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (model-provider-health.mjs / deployment) for model provider health (modelProviderChecks, withModelProviders).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { selectReasoningIntegration } from "./integration-selection.mjs";
 
 // Whether the minds a service is configured to think with can be reached:

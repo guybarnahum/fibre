@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel compatibility/schema module for obligation domain (normalizeStructuredObligation, structuredObligationDigest, legacyObligationReferenceDigest, legacyObligationTombstoneId).
+// Preserves legacy table compatibility and core persistence-domain contracts.
 import {
   assertExactKeys,
   assertFiniteNumber,

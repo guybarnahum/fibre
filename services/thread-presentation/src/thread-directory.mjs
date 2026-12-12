@@ -1,3 +1,5 @@
+// Role in Fibre: Thread Presentation service module for thread directory (publicBirthPlaceFromPresentation, publicThreadDirectoryEntry, matchesThreadDirectoryEntry, chooseThreadDirectoryEntry).
+// Projects privacy-bounded public Thread profiles, media, and visitor seams.
 import { resolveLocalityGeography } from "#core/src/locality-geography.mjs";
 
 function cleanString(value) {

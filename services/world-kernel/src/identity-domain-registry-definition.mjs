@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Thread identity module for identity domain registry definition (identityDomainV2Definition).
+// Owns durable identity assertions, provenance, and civil registration records.
 import { canonicalJson, sha256 } from "./persistence-common.mjs";
 import { IDENTITY_DOMAIN_REGISTRIES } from "./identity-domain-registry.mjs";
 import { IDENTITY_CLAIM_STRUCTURE } from "./identity-claim-discipline.mjs";

@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for thread genesis repair service (createThreadGenesisRepairService).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import {
   HUMAN_APPEARANCE_MODEL_VERSION,
   PHYSICAL_GENOME_VERSION,

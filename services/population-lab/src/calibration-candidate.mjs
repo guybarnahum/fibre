@@ -1,3 +1,5 @@
+// Role in Fibre: Population Lab cohort & calibration module for calibration candidate (buildPopulationLabCalibrationCandidate).
+// Supports population-level appearance, ancestry, and family-profile evaluation.
 import {physicalGenomeLoci} from "../../../core/src/human-appearance/index.mjs";
 
 export const POPULATION_LAB_CALIBRATION_CANDIDATE_VERSION="fibre-population-lab-calibration-candidate-v0.1";

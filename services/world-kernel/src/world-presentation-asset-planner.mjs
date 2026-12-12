@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel presentation boundary module for world presentation asset planner (planWorldPresentationAssetSlots).
+// Projects privacy-bounded Thread records and asset demand to Presentation.
 import {
   assertJsonValue,
   assertNonEmpty,

@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel persistence & schema module for structured authority withdrawal schema (createStructuredAuthorityWithdrawalTables).
+// Maintains append-only World state, migrations, and storage boundaries.
 export function createStructuredAuthorityWithdrawalTables(database) {
   database.exec(`
     CREATE TABLE IF NOT EXISTS structured_authority_withdrawal_closures (

@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for birthplace sampler (sampleBirthplace).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import { localityCoordinates } from "#core/src/locality-geography.mjs";
 import { sha256 } from "./genesis-development-contracts.mjs";
 

@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (asset-generator / local) for worker harness (createLocalAssetGenerationWorker).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import {
   createAssetGenerationCompletion,
   createAssetGenerationRuntime,

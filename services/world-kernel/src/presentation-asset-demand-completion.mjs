@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel presentation boundary module for presentation asset demand completion (createPresentationAssetDemandCompletionStore).
+// Projects privacy-bounded Thread records and asset demand to Presentation.
 import { requireInfraCapabilities } from "#infra";
 import { normalizePresentationAssetDemand } from "./presentation-asset-demand.mjs";
 import {

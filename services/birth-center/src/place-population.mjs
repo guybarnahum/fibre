@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for place population (placeSchoolingProfile, normalizePlacePopulation, normalizeNamingTradition, validatePlacePopulation).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import { sha256 } from "./state-codec.mjs";
 import { referencePopulationIds } from "../../../core/src/human-appearance/index.mjs";
 import {validateLanguages} from "../../../core/src/population-context/family-profile.mjs";

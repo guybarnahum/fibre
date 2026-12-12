@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for genesis memory prompts (passBResponseSchemaForVisibleEpisodes, passBPromptHash, passBResponseSchemaHash).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import { birthCenterPromptText } from "./genesis-prompt-bundle.mjs";
 import { canonicalJson, sha256 } from "fibre/world-kernel/genesis-authority-contracts";
 

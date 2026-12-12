@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel embodiment & visual publication module for thread visual publication recovery api (createThreadVisualPublicationRecoveryApi).
+// Enforces provenance, rights authority, and canonical visual lineage for Threads.
 import { constantTimeEqual } from "./http-common.mjs";
 
 const RECOVERY_ROUTE = /^\/internal\/threads\/([A-Za-z0-9][A-Za-z0-9._:-]{0,255})\/visual-publication\/recover$/u;

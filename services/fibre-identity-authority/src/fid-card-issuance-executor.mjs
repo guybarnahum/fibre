@@ -1,3 +1,5 @@
+// Role in Fibre: Fibre Identity Authority (FIN/FID) module for fid card issuance executor (createFidCardIssuanceExecutor).
+// Issues, verifies, and manages cryptographic civil identity credentials.
 import {
   buildFidMachineCredentialPayload,
   sealFidMachineCredential,

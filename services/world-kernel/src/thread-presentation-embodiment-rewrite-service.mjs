@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel embodiment & visual publication module for thread presentation embodiment rewrite service (ThreadPresentationVisualIdentityConflictError, createThreadPresentationEmbodimentRewriteService).
+// Enforces provenance, rights authority, and canonical visual lineage for Threads.
 import { normalizeEmbodimentRepresentation } from "./embodiment-domain.mjs";
 import { canonicalJson, assertId, sha256 } from "./persistence-common.mjs";
 import { projectPublicEmbodimentVisualIdentity } from "./thread-presentation-embodiment-projection.mjs";

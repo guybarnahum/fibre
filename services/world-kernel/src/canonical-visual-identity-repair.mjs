@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel embodiment & visual publication module for canonical visual identity repair (repairCanonicalVisualIdentity, renewCanonicalVisualIdentity, createCanonicalVisualIdentityRepairService).
+// Enforces provenance, rights authority, and canonical visual lineage for Threads.
 import {
   embodimentId,
   embodimentSpecificationDigest,

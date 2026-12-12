@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Thread identity module for identity context policy.
+// Owns durable identity assertions, provenance, and civil registration records.
 export const IDENTITY_CONTEXT_PROJECTION_POLICY = Object.freeze({
   id: "identity_context_projection",
   version: "2",

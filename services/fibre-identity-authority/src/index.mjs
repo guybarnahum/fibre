@@ -1,3 +1,5 @@
+// Role in Fibre: Fibre Identity Authority (FIN/FID) module for index.
+// Issues, verifies, and manages cryptographic civil identity credentials.
 export {
   FID_CREDENTIAL_RECORD_VERSION,
   FID_LIFECYCLE_STATUSES,

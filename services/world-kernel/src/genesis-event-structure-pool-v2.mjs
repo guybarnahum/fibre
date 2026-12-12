@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis event structure pool v2 (normalizeEventStructurePoolV2, eventStructurePoolV2Digest, sampleEventStructuresV2, buildPassAInputWithEventStructurePoolV2).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import {
   assertExactKeys,
   assertId,

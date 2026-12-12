@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel compatibility/schema module for private participation (validateActivationRequest, normalizeActivationRequest, requestFingerprint, validateContextSelection).
+// Preserves legacy table compatibility and core persistence-domain contracts.
 import {
   IntegrityError,
   assertExactKeys,

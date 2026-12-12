@@ -1,3 +1,5 @@
+// Role in Fibre: Thread Presentation service module for read api (createPresentationReadApi).
+// Projects privacy-bounded public Thread profiles, media, and visitor seams.
 import {
   PublicPresentationAssetIntegrityError,
   createPublicPresentationAssetResolver,

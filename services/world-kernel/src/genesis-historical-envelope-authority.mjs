@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis historical envelope authority (genesisHistoricalEnvelopeStatistics, genesisHistoricalEnvelopePlanDigest, normalizeGenesisHistoricalEnvelopePlan, assertGenesisHistoricalEnvelopePublication).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import {
   assertPlainObject,
   canonicalJson,

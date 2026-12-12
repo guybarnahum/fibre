@@ -1,7 +1,5 @@
-/**
- * Age-specific anatomical guidance for portraits of one continuous person.
- * Boundaries organize the prompt; they are not biological discontinuities.
- */
+// Role in Fibre: Age-specific anatomical guidance for portraits of one continuous
+// person (boundaries organize the prompt, not biological discontinuities).
 const stages=[
   {min:3,max:6,name:"early childhood",
     anatomy:"Reconstruct early-childhood craniofacial proportions: relatively short lower face and jaw, developing nose and midface, fuller cheeks and age-appropriate facial volume. This must look like an actual young child, never an adult face with softened skin."},

@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel embodiment & visual publication module for canonical visual identity generation (requiresCanonicalVisualIdentityGeometryAnchor, canonicalVisualIdentityGeometryObjectRef, canonicalVisualIdentityGeometryBrief, canonicalVisualIdentityBrief).
+// Enforces provenance, rights authority, and canonical visual lineage for Threads.
 import {
   ASSET_GENERATION_JOB_VERSION,
   normalizeAssetGenerationJob,

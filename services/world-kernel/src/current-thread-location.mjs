@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel runtime module for current thread location (authoredGenesisPlaceLocality, isModernGenesisPlace, isModernGenesisWorldPlace, genesisContextLocations).
+// Supports authoritative World state, continuity, or operator inspection.
 import {
   FIBRE_LOCALITY_GEOGRAPHY,
   resolveLocalityGeography,

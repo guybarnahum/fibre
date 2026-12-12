@@ -1,3 +1,5 @@
+// Role in Fibre: Provider-neutral infrastructure contract for telemetry (ActivityTelemetryIdempotencyConflictError, sanitizeActivityMessage, normalizeActivityRecord, normalizeActivityQuery).
+// Keeps Fibre services decoupled from specific cloud or local runtime vendors.
 import {
   assertInfraFiniteNumber,
   assertInfraId,

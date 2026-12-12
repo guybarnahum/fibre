@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Thread identity module for identity context capsule (compileIdentityContextCapsule, buildIdentityContextWorkerPacket).
+// Owns durable identity assertions, provenance, and civil registration records.
 import { resolvePromptAsset } from "#integrations/ai/reasoning/prompt-assets.mjs";
 import { assertId, canonicalJson, sha256 } from "./persistence-common.mjs";
 import { normalizeActivationRequest, requestFingerprint } from "./private-participation.mjs";

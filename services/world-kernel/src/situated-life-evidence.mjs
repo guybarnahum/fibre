@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel runtime module for situated life evidence (lifeRelationRevisionRef, placeEpisodeRevisionRef, situatedLifeEvidenceSummary).
+// Supports authoritative World state, continuity, or operator inspection.
 import { normalizeLifeRelation, normalizePlaceEpisode } from "./situated-life-domain.mjs";
 
 export function lifeRelationRevisionRef(candidate) {

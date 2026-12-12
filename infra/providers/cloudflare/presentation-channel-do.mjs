@@ -1,3 +1,5 @@
+// Role in Fibre: Cloudflare infrastructure provider adapter for presentation channel do (FibrePresentationChannelDurableObject).
+// Implements Fibre storage, queue, schedule, or channel ports on Cloudflare Workers/DO/D1/R2.
 import { DurableObject } from "cloudflare:workers";
 import { normalizePublicWhereabouts, publicPresentPayload } from "fibre/thread-presentation/current-present";
 

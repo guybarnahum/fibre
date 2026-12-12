@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (birth-center / cloudflare) for worker (FibreBirthCenterDurableObject).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { DurableObject } from "cloudflare:workers";
 
 import { createCloudflareInfraDriver } from "#infra/providers/cloudflare";

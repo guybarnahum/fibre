@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel runtime module for world integrity audit (auditWorldIntegrityBatch).
+// Supports authoritative World state, continuity, or operator inspection.
 import {openWorldStateDatabase} from "./world-state-storage.mjs";
 import {openWorldStore} from "./persistence.mjs";
 import {openSituatedLifeInspectionStore} from "./situated-life-store.mjs";

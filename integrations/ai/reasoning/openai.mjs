@@ -1,3 +1,5 @@
+// Role in Fibre: Reasoning model integration adapter for openai (projectOpenAIStructuredOutputSchema, assertOpenAIStrictResponseSchema, assertOpenAIProjectedSchemaConstraints, createOpenAIModelAdapter).
+// Connects Fibre cognition prompts to replaceable LLM providers with caching and retry.
 import { recoverModelOutput } from "#integrations/ai/reasoning/output-recovery.mjs";
 import { streamSseJson } from "#integrations/ai/reasoning/sse.mjs";
 

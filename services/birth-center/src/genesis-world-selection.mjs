@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for genesis world selection (normalizeGenesisWorldSelector, selectDefaultBirthplace, normalizeHeritage, parseGenesisArgs).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import { sha256 } from "./state-codec.mjs";
 import { sampleBirthplace } from "./birthplace-sampler.mjs";
 import { FAMILY_PROFILES_SCHEMA, normalizeFamilyProfiles, sampleFamilyProfile, validateFamilyProfiles } from "../../../core/src/population-context/index.mjs";

@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Thread identity module for thread presentation identity domain (assertFibreIdentityNumberFormat, normalizePresentationCivilIdentity, normalizeThreadVisualIdentityProjection, threadVisualIdentityProjectionDigest).
+// Owns durable identity assertions, provenance, and civil registration records.
 import {
   assertExactKeys,
   assertFiniteNumber,

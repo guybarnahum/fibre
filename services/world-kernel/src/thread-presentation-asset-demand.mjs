@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel presentation boundary module for thread presentation asset demand (createThreadPresentationAssetDemandTrigger).
+// Projects privacy-bounded Thread records and asset demand to Presentation.
 import { assertIsoTimestamp, assertNonEmpty } from "./persistence-common.mjs";
 import { planThreadPresentationAssetSlotsWithAdmittedAges } from "./thread-presentation-asset-planner.mjs";
 

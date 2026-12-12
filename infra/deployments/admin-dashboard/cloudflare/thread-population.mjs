@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (admin-dashboard / cloudflare) for thread population (readAdminThreadPopulationThread, readAdminThreadPopulation).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { logD1Cost } from "../../cloudflare-d1-cost.mjs";
 
 const MAX_ADMITTED_THREADS = 5000;

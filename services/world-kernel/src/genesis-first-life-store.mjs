@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis first life store (createGenesisFirstLifeTables, openGenesisFirstLifeStore).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import { openWorldStateDatabase } from "./world-state-storage.mjs";
 import { assertId,assertIsoTimestamp } from "./persistence-common.mjs";
 

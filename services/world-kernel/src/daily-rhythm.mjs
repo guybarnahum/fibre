@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel runtime module for daily rhythm (projectDailyRhythm).
+// Supports authoritative World state, continuity, or operator inspection.
 import { normalizeSymbolicRuntimeBaselines } from "./symbolic-genome-domain.mjs";
 
 const BASE_WAKE_MINUTE = (7 * 60) + 30;

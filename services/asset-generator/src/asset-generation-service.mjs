@@ -1,3 +1,5 @@
+// Role in Fibre: Asset Generator service module for asset generation service (createAssetGenerationService, executeAssetGenerationJob).
+// Coordinates provenanced visual asset generation and completion receipts.
 import {
   InfraWorkflowConflictError,
   requireInfraCapabilities,

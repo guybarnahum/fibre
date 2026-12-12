@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel runtime module for situated life domain (lifeRelationId, placeEpisodeId, situatedLifeStatus, situatedLifeRecordIsCurrent).
+// Supports authoritative World state, continuity, or operator inspection.
 import {
   assertExactKeys,
   assertFiniteNumber,

@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel runtime module for thread health projection store (ThreadHealthProjectionStore).
+// Supports authoritative World state, continuity, or operator inspection.
 import { canonicalJson } from "./persistence-common.mjs";
 import { openWorldStateDatabase,worldTableExists } from "./world-state-storage.mjs";
 

@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel persistence & schema module for obligation schema (createObligationTables, legacyConsumptionRowsToTombstones, migrateLegacyConsumedObligations, applicabilityDecisionDigest).
+// Maintains append-only World state, migrations, and storage boundaries.
 import {
   canonicalJson,
   sha256,

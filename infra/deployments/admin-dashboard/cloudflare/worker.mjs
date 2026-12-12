@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (admin-dashboard / cloudflare) for worker (parseAdminActivityQuery, buildAdminActivitySql, normalizeAdminPrincipalEmail, authorizeAdminPrincipal).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { normalizeActivityRecord } from "#infra/telemetry";
 import { resolveAdminThreadIdentity } from "./thread-identity.mjs";
 import { parseAdminActivityPage, queryAdminActivityPage } from "./activity-page.mjs";

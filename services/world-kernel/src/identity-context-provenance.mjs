@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Thread identity module for identity context provenance (buildIdentityContextSourceBindings).
+// Owns durable identity assertions, provenance, and civil registration records.
 import { assertId, canonicalJson, sha256 } from "./persistence-common.mjs";
 import { semanticStateDigest } from "./semantic-state.mjs";
 

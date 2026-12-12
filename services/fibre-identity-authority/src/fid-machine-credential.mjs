@@ -1,3 +1,5 @@
+// Role in Fibre: Fibre Identity Authority (FIN/FID) module for fid machine credential (buildFidMachineCredentialPayload, fidMachineCredentialBytes, signFidMachineCredentialPayload, verifyFidMachineCredentialSignature).
+// Issues, verifies, and manages cryptographic civil identity credentials.
 import { createHash } from "node:crypto";
 
 import { normalizeFidIssuanceWorkflowRecord } from "./fid-card-issuance-domain.mjs";

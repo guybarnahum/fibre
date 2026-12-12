@@ -1,3 +1,5 @@
+// Role in Fibre: Asset Generator service module for asset provenance domain (normalizeProviderRequestWitness, assertWitnessedMediaGenerationProvider, normalizeWitnessedMediaGenerationResult, normalizeGenerationRecord).
+// Coordinates provenanced visual asset generation and completion receipts.
 import {
   normalizeAssetGenerationBrief,
   normalizeAssetGenerationJob,

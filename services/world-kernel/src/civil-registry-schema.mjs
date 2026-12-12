@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Thread identity module for civil registry schema (createCivilRegistryTables).
+// Owns durable identity assertions, provenance, and civil registration records.
 export function createCivilRegistryTables(database) {
   database.exec(`
     CREATE TABLE IF NOT EXISTS fibre_civil_registrations (

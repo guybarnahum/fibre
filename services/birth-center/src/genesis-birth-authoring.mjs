@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for genesis birth authoring (composeGenesisBirthRequest).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import { GENESIS_DEVELOPMENT_REQUEST_VERSION } from "./genesis-development-plan.mjs";
 import { composeBirthSubjectIdentity, freshBirthParticipants } from "./birth-material.mjs";
 import { selectedUrgesForBirth } from "../../../core/src/inherited-urges.mjs";

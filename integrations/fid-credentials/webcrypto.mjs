@@ -1,3 +1,5 @@
+// Role in Fibre: External integration adapter for webcrypto (createFidCredentialCrypto).
+// Isolates third-party API/credential protocols behind Fibre-owned contracts.
 const ISSUER_KEY_ID = "fibre-fia-production-v1";
 const ISSUER_TRUST_POLICY = "fibre_fid_issuer_v1";
 const CREDENTIAL_KEY_ID = "fibre-fid-private-v1";

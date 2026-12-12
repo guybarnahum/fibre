@@ -1,3 +1,5 @@
+// Role in Fibre: Thread Presentation service module for fid lifecycle write api (createFidLifecycleWriteApi).
+// Projects privacy-bounded public Thread profiles, media, and visitor seams.
 function authorized(request, privateToken) {
   return typeof privateToken === "string"
     && privateToken.length > 0

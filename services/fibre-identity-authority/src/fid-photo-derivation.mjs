@@ -1,3 +1,5 @@
+// Role in Fibre: Fibre Identity Authority (FIN/FID) module for fid photo derivation (FidPhotoDerivationUnavailableError, buildFidPhotoDerivationJob).
+// Issues, verifies, and manages cryptographic civil identity credentials.
 import { createHash } from "node:crypto";
 
 import { normalizeFidIssuanceWorkflowRecord } from "./fid-card-issuance-domain.mjs";

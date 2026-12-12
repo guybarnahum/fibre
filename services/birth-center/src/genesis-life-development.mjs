@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for genesis life development (generateGenesisLifeCandidate).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import {
   GENESIS_PASS_C_INPUT_VERSION,
   GENESIS_PASS_C_POLICY,

@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel runtime module for situated life integrity (situatedRecordDigest, ensureSituatedLifeDigestColumns).
+// Supports authoritative World state, continuity, or operator inspection.
 import { canonicalJson, sha256, IntegrityError } from "./persistence-common.mjs";
 
 export function situatedRecordDigest(kind, record, previousDigest = null) {

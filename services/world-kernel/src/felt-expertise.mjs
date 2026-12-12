@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel runtime module for felt expertise (normalizeMoments, admitMoments, momentsInReflection, momentText).
+// Supports authoritative World state, continuity, or operator inspection.
 import {canonicalJson,sha256} from "./persistence-common.mjs";
 
 // Useful and learning moments: in its own reflection a Thread recognises that

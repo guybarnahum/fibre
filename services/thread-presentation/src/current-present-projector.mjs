@@ -1,3 +1,5 @@
+// Role in Fibre: Thread Presentation service module for current present projector (normalizePublicWhereabouts, withinPublicKnowledge, projectCurrentSituationPresent, publicPresentPayload).
+// Projects privacy-bounded public Thread profiles, media, and visitor seams.
 import {
   normalizeCurrentSituation,
   normalizeLifeRelation,

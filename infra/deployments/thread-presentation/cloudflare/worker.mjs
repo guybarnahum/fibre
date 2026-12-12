@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (thread-presentation / cloudflare) for worker.
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { createCloudflareInfraDriver } from "#infra/providers/cloudflare";
 import { FibrePresentationChannelDurableObject } from "#infra/providers/cloudflare/presentation-channel-do";
 import { FibreAdminLiveDurableObject } from "./admin-live-do.mjs";

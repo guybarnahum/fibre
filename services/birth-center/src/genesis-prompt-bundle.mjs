@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for genesis prompt bundle (birthCenterPromptText, birthCenterPromptResolution).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import { sha256 } from "fibre/world-kernel/genesis-authority-contracts";
 
 const MEMORY_FORMATION_BASE = `You are Fibre Genesis Pass B for autobiographical memory formation.

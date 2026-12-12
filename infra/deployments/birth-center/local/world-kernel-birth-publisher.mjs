@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (birth-center / local) for world kernel birth publisher (createWorldKernelBirthPublisher).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import {
   WorldKernelBirthPublicationError,
   createWorldKernelBirthPublisher as createPublisher,

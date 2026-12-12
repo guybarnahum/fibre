@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis sex migration store (GenesisSexMigrationStore).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import { normalizeGenesisSex } from "#core/src/genesis-sex.mjs";
 import {
   boundedThreadScopedId,

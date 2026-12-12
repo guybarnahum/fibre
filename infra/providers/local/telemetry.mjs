@@ -1,3 +1,5 @@
+// Role in Fibre: Local Node.js infrastructure provider adapter for telemetry (createLocalActivityTelemetryPort).
+// Implements provider-neutral Fibre runtime ports on local SQLite and HTTP.
 import { infraCanonicalJson } from "../../internal.mjs";
 import {
   ActivityTelemetryIdempotencyConflictError,

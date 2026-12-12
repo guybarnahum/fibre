@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis historical realization v1 (normalizeHistoricalRealizationModelOutput, historicalEnvelopeEpisodeId, materializeHistoricalEnvelopeEpisode).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import {
   assertExactKeys,
   assertNonEmpty,

@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel compatibility/schema module for freeze domain (FreezeNotFoundError, FreezeConflictError, FreezeRejectedError, AuthorizationConsumedError).
+// Preserves legacy table compatibility and core persistence-domain contracts.
 import {
   IntegrityError,
   assertExactKeys,

@@ -1,3 +1,5 @@
+// Role in Fibre: Cloudflare infrastructure provider adapter for transactional state (createCloudflareTransactionalStatePort, createCloudflareStateInfraDriver).
+// Implements Fibre storage, queue, schedule, or channel ports on Cloudflare Workers/DO/D1/R2.
 import {checkPortableSchemaSql,checkRuntimeSchemaSql,runtimeSchemaGuardMode} from "../../runtime-schema-guard.mjs";
 import {cloudflareCapacityError} from "./capacity.mjs";
 import {

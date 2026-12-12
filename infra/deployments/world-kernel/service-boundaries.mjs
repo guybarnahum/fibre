@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (world-kernel / service-boundaries.mjs) for service boundaries (createCanonicalVisualRootBoundary, createThreadPresentationVisualBoundary, createThreadPresentationPublisher).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 function nonEmpty(name, value) {
   if (typeof value !== "string" || value.trim() === "") throw new TypeError(`${name} is required`);
   return value;

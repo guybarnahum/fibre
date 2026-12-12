@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel embodiment & visual publication module for thread visual publication workset store (ThreadVisualPublicationWorksetStore).
+// Enforces provenance, rights authority, and canonical visual lineage for Threads.
 import { assertId } from "./persistence-common.mjs";
 import { openWorldStateDatabase } from "./world-state-storage.mjs";
 

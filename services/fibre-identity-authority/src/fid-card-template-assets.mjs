@@ -1,3 +1,5 @@
+// Role in Fibre: Fibre Identity Authority (FIN/FID) module for fid card template assets (createFidCardTemplateFromPngAssets).
+// Issues, verifies, and manages cryptographic civil identity credentials.
 import { FID_CARD_SIZE } from "./fid-card-renderer.mjs";
 import { decodePngRgba } from "./fid-photo-surface.mjs";
 import { createFidTrueTypeFont } from "./fid-card-typography.mjs";

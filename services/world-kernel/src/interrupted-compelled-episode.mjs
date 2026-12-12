@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel runtime module for interrupted compelled episode (interruptedCompelledEpisodePayload, interruptedCompelledEpisodeActor, interruptedCompelledEpisodeProvenance, interruptedCompelledEpisodeEventId).
+// Supports authoritative World state, continuity, or operator inspection.
 import {
   IntegrityError,
   assertExactKeys,

@@ -1,3 +1,5 @@
+// Role in Fibre: Local Node.js infrastructure provider adapter for service (createNodeServiceHandler).
+// Implements provider-neutral Fibre runtime ports on local SQLite and HTTP.
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 

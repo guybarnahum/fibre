@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis life continuity v1 (deriveGenesisLifeContinuity).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import { assertId, canonicalJson, sha256 } from "./persistence-common.mjs";
 
 export const GENESIS_LIFE_CONTINUITY_VERSION = "genesis-life-continuity-v1";

@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel runtime module for current life projection (projectCurrentLife).
+// Supports authoritative World state, continuity, or operator inspection.
 import {
   assessCareConstrainedPresence,
   assessFlightPlanPresence,

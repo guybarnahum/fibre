@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel persistence & schema module for persistence common (ThreadNotFoundError, ThreadAlreadyExistsError, StaleThreadVersionError, IdempotencyConflictError).
+// Maintains append-only World state, migrations, and storage boundaries.
 import { createHash } from "node:crypto";
 import { THREAD_EVENT_TYPES } from "./thread-event-schema.mjs";
 

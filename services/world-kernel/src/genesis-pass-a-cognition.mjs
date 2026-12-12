@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis pass a cognition (projectPassAInputForCognition, passACognitionInputDigest).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import { canonicalJson, sha256 } from "./persistence-common.mjs";
 import { assertPassAInputBoundary } from "./genesis-pass-a-domain.mjs";
 

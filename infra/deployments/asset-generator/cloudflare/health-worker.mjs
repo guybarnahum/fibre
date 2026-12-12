@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (asset-generator / cloudflare) for health worker.
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { createCloudflareInfraDriver } from "#infra/providers/cloudflare";
 import { withCloudflareQueueBindings } from "#infra/providers/cloudflare/queue";
 import baseWorker, { AssetGenerationWorkflow } from "./worker.mjs";

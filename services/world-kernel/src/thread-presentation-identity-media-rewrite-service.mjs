@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Thread identity module for thread presentation identity media rewrite service (ThreadPresentationIdentityMediaConflictError, createThreadPresentationIdentityMediaRewriteService).
+// Owns durable identity assertions, provenance, and civil registration records.
 import {
   FIBRE_IDENTITY_CARD_CREDENTIAL_VERSION,
   threadVisualIdentityProjectionDigest,

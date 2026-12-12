@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (world-kernel / local) for canonical visual root boundary (createCanonicalVisualRootBoundary).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { createAssetGenerationControlService } from "#services/asset-generator/src/index.mjs";
 
 /**

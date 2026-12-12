@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel runtime module for lived cultural formation authoring (livedCulturalFormationClaim).
+// Supports authoritative World state, continuity, or operator inspection.
 import { assertId, assertStringArray } from "./persistence-common.mjs";
 import { IDENTITY_ATOMIC_CLAIM_POLICY } from "./identity-claim-discipline.mjs";
 import { identityDomainV2Definition } from "./identity-domain-registry-definition.mjs";

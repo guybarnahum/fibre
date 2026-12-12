@@ -1,3 +1,5 @@
+// Role in Fibre: Population Lab cohort & calibration module for portrait prompt (populationGeometryAnchorPrompt, populationSurfacePortraitPrompt, populationPortraitPrompt).
+// Supports population-level appearance, ancestry, and family-profile evaluation.
 function required(name,value){
   if(typeof value!=="string"||value.trim()==="")throw new TypeError(`${name} is required`);
   return value.trim();

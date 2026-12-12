@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel embodiment & visual publication module for visual identity reference domain (ageYearsAt).
+// Enforces provenance, rights authority, and canonical visual lineage for Threads.
 export const CANONICAL_VISUAL_IDENTITY_REFERENCE_AGE_YEARS = 25;
 
 export function ageYearsAt(birthDate, at) {

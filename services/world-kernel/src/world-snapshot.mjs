@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel runtime module for world snapshot (readWorldSnapshotPage).
+// Supports authoritative World state, continuity, or operator inspection.
 import {openWorldStateDatabase} from "./world-state-storage.mjs";
 
 // A copy of the whole World for rehearsal (world:fast-forward, Nov 28): one

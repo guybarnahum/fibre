@@ -1,3 +1,5 @@
+// Role in Fibre: Provider-neutral infrastructure contract for infra driver (InfraSequenceConflictError, InfraSnapshotConflictError, InfraIdempotencyConflictError, InfraImmutableObjectConflictError).
+// Keeps Fibre services decoupled from specific cloud or local runtime vendors.
 import { assertInfraNonEmpty, assertInfraPlainObject } from "./internal.mjs";
 import { assertSchedulerPort, SCHEDULER_VERSION } from "./scheduler.mjs";
 import {

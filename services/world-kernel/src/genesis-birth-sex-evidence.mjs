@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis birth sex evidence (GenesisBirthSexEvidence).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import { worldTableExists } from "./world-state-storage.mjs";
 import { normalizeGenesisSex } from "#core/src/genesis-sex.mjs";
 import { assertId, canonicalJson, sha256 } from "./persistence-common.mjs";

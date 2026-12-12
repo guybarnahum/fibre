@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (birth-center / cloudflare) for birth schema probe (probeBirthModelSchemas).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import {createOpenAIModelAdapter} from "#integrations/ai/reasoning/openai.mjs";
 import {BIRTH_RESPONSE_SCHEMAS,assertBirthResponseSchemaPatterns} from "#services/birth-center/src/model-response-schemas.mjs";
 

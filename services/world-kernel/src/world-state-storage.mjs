@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel persistence & schema module for world state storage (recoverInterruptedEventTable, worldStateInitialization, worldSchemaReady, worldTableExists).
+// Maintains append-only World state, migrations, and storage boundaries.
 import {
   FIBRE_WORLD_STATE_REQUIREMENTS,
   requireInfraCapabilities,

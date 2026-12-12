@@ -1,3 +1,5 @@
+// Role in Fibre: Provider-neutral infrastructure contract for service (ServiceHttpError, bearerAuth, readJsonRequest, createService).
+// Keeps Fibre services decoupled from specific cloud or local runtime vendors.
 const TOKEN_ENCODER = new TextEncoder();
 
 function nonEmpty(name, value) {

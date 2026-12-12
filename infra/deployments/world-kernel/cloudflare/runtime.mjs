@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (world-kernel / cloudflare) for runtime (repairReconciliationDisposition, createWorldCloudflareRuntime).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import {configureWorldOrganismPolicy} from "#services/world-kernel/src/lived-now-regulation.mjs";
 import {DEFAULT_ORGANISM_POLICY} from "#core/src/organism-policy.mjs";
 import { createCloudflareInfraDriver } from "#infra/providers/cloudflare";

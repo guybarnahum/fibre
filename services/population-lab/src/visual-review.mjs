@@ -1,3 +1,5 @@
+// Role in Fibre: Population Lab cohort & calibration module for visual review (buildPopulationLabVisualReview).
+// Supports population-level appearance, ancestry, and family-profile evaluation.
 export const POPULATION_LAB_VISUAL_REVIEW_VERSION="fibre-population-lab-visual-review-v0.1";
 
 const DECISIONS=new Set(["open","supports_candidate","reject","inconclusive"]);

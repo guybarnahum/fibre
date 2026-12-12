@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis origin authority store (GenesisOriginAuthorityConflictError, GenesisOriginAuthorityNotFoundError, GenesisOriginAuthorityStore).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 
 import {
   IntegrityError,

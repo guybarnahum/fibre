@@ -1,3 +1,5 @@
+// Role in Fibre: Fibre Identity Authority (FIN/FID) module for fid card renderer (fidRenderPhotoDigest, renderFidCard).
+// Issues, verifies, and manages cryptographic civil identity credentials.
 import { createHash } from "node:crypto";
 import { deflateSync } from "node:zlib";
 

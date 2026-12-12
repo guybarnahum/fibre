@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel presentation boundary module for presentation asset demand (presentationAssetSourceDigest, normalizePresentationAssetSlot, presentationAssetIdentityValue, presentationAssetIdentityDigest).
+// Projects privacy-bounded Thread records and asset demand to Presentation.
 import {
   ASSET_GENERATION_JOB_VERSION,
   ASSET_KINDS,

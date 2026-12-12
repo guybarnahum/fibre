@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for birth request store (createBirthRequestStore).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import { openBirthStateDatabase } from "./birth-state-storage.mjs";
 
 const ACTIVE = new Set(["queued","authoring","developing","publishing"]);

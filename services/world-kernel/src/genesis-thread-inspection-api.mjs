@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis thread inspection api (createGenesisThreadInspectionApi).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import { constantTimeEqual } from "./http-common.mjs";
 
 const INSPECTION_ROUTE = /^\/internal\/genesis\/([A-Za-z0-9][A-Za-z0-9._:-]{0,255})\/threads\/([A-Za-z0-9][A-Za-z0-9._:-]{0,255})\/inspection$/u;

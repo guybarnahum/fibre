@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel embodiment & visual publication module for visual age anchors (normalizeVisualAgeAnchorAdmission, admittedVisualAgeAnchors, resolveVisualAgeReferences).
+// Enforces provenance, rights authority, and canonical visual lineage for Threads.
 import {CANONICAL_VISUAL_IDENTITY_REFERENCE_AGE_YEARS} from "./visual-identity-reference-domain.mjs";
 
 export const VISUAL_AGE_ANCHOR_ADMISSION_VERSION = "visual-age-anchor-admission-v0.1";

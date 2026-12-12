@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (admin-dashboard / cloudflare) for workflow worker (PopulationLabExperimentWorkflow).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import {WorkflowEntrypoint} from "cloudflare:workers";
 import {NonRetryableError} from "cloudflare:workflows";
 

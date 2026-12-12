@@ -1,3 +1,5 @@
+// Role in Fibre: Population Lab cohort & calibration module for visual experiment (normalizeVisualExperimentRequest, buildPopulationLabVisualPlan, renderPopulationLabVisualReport).
+// Supports population-level appearance, ancestry, and family-profile evaluation.
 import {populationLabExperimentRef} from "./experiment-artifacts.mjs";
 import {
   populationGeometryAnchorPrompt,

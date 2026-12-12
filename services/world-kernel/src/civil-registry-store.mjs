@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Thread identity module for civil registry store (persistCivilRegistrationInTransaction, CivilRegistryStore).
+// Owns durable identity assertions, provenance, and civil registration records.
 import { worldTableExists,worldSchemaReady } from "./world-state-storage.mjs";
 import {
   normalizeFibreCivilRegistration,

@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for birth material (selectBirthSlot, selectBirthNameParts, composeBirthSubjectIdentity, freshBirthParticipants).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import { sha256 } from "./state-codec.mjs";
 import { resolveHumanPhysicalInheritance } from "../../../core/src/human-appearance/index.mjs";
 

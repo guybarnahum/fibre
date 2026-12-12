@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Thread identity module for identity grounding guard (createIdentityGroundingGuards).
+// Owns durable identity assertions, provenance, and civil registration records.
 import { THREAD_LIFE_EPISODE_RECORDED } from "./genesis-life-episode.mjs";
 
 export function createIdentityGroundingGuards(database) {

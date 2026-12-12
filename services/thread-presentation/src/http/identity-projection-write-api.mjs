@@ -1,3 +1,5 @@
+// Role in Fibre: Thread Presentation service module for identity projection write api (createIdentityProjectionWriteApi).
+// Projects privacy-bounded public Thread profiles, media, and visitor seams.
 import {
   FIBRE_IDENTITY_CARD_CURRENT_VERSION,
   normalizeThreadPresentationBundle,

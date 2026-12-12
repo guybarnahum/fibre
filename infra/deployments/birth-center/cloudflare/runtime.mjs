@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (birth-center / cloudflare) for runtime (stillbornBirths, publishQueuedBirths, createBirthCenterCloudflareRuntime).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { createCloudflareInfraDriver } from "#infra/providers/cloudflare";
 import { createBirthCenterWriteApi } from "#services/birth-center/src/birth-write-api.mjs";
 import { createGenesisDevelopmentApi } from "#services/birth-center/src/genesis-development-api.mjs";

@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis birth genome lineage (bindBirthGenomeAndLineageInTransaction).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import {
   IntegrityError,
   canonicalJson,

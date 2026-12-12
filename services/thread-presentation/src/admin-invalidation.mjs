@@ -1,3 +1,5 @@
+// Role in Fibre: Thread Presentation service module for admin invalidation (threadPresentationInvalidation, presentationCompletionInvalidation, publishAdminInvalidation).
+// Projects privacy-bounded public Thread profiles, media, and visitor seams.
 export const ADMIN_INVALIDATION_CHANNEL = "admin";
 
 export function threadPresentationInvalidation(threadId) {

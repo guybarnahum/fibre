@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel compatibility/schema module for episode evidence (requestEpisodeEvidenceRef, authorizationEpisodeEvidenceRef, currentEpisodeEvidenceRefs, currentEpisodeEvidenceRefsFromContext).
+// Preserves legacy table compatibility and core persistence-domain contracts.
 import {
   assertId,
   assertPlainObject,

@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel presentation boundary module for presentation asset demand service (normalizePresentationAssetDemandScope, presentationAssetDemandCatalogKey, normalizePresentationAssetDemandProjection, createPresentationAssetDemandService).
+// Projects privacy-bounded Thread records and asset demand to Presentation.
 import {
   createAssetGenerationService,
   fibreShortIdCandidates,

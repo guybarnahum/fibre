@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Thread identity module for thread identity command service (createThreadIdentityCommandService).
+// Owns durable identity assertions, provenance, and civil registration records.
 import { canonicalJson } from "./persistence-common.mjs";
 
 function requireMethod(name, value, method) {

@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for model response schemas (assertBirthResponseSchemaPatterns).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import {PLACE_POPULATION_SCHEMA,NAMING_TRADITION_SCHEMA} from "./place-population.mjs";
 import {
   GENESIS_HISTORICAL_REALIZATION_RESPONSE_SCHEMA,

@@ -1,3 +1,5 @@
+// Role in Fibre: Population Lab cohort & calibration module for experiment artifacts (populationLabExperimentRef, populationLabExperimentCatalogKey, createPopulationLabExperimentStore).
+// Supports population-level appearance, ancestry, and family-profile evaluation.
 import {requireInfraCapabilities} from "#infra";
 import {buildPopulationLabCalibrationCandidate} from "./calibration-candidate.mjs";
 import {buildPopulationLabCalibrationApproval} from "./calibration-approval.mjs";

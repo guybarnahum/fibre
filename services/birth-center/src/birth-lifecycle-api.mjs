@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for birth lifecycle api (createBirthLifecycleApi).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 const ITEM=/^\/births\/([A-Za-z0-9][A-Za-z0-9._:-]{0,127})(?:\/(resume|abandon|place))?$/u;
 
 function json(status,payload){

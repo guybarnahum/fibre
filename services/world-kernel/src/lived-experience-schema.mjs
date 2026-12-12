@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel persistence & schema module for lived experience schema (createLivedExperienceTables).
+// Maintains append-only World state, migrations, and storage boundaries.
 const regardTableSql=`
     CREATE TABLE IF NOT EXISTS thread_perceived_regard (
       regard_id TEXT PRIMARY KEY,

@@ -1,3 +1,5 @@
+// Role in Fibre: Thread Presentation service module for visual publication reconciler (createThreadPresentationVisualPublicationReconciler).
+// Projects privacy-bounded public Thread profiles, media, and visitor seams.
 import { THREAD_PRESENTATION_STREAM_VERSION } from "fibre/world-kernel/thread-presentation-contracts";
 import { planCurrentPresentDepiction } from "./current-present-depiction.mjs";
 import { normalizePublicWhereabouts } from "./current-present-projector.mjs";

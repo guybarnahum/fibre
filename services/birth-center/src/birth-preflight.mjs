@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for birth preflight (snapshotStoredBirthMaterial, rehearseBirthSnapshot, rehearseStoredBirth).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import {sha256} from "./state-codec.mjs";
 import {normalizeGenesisWorldSelector,composeGenesisWorldSelection} from "./genesis-world-selection.mjs";
 import {selectBirthChronology} from "./birth-material.mjs";

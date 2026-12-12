@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel embodiment & visual publication module for embodiment store (EmbodimentStore, openEmbodimentStore, openEmbodimentInspectionStore).
+// Enforces provenance, rights authority, and canonical visual lineage for Threads.
 import { canonicalJson } from "./persistence-common.mjs";
 import { openWorldStateDatabase } from "./world-state-storage.mjs";
 import { normalizeEmbodimentRepresentation } from "./embodiment-domain.mjs";

@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for runtime (createBirthCenterRuntime).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import { requireInfraCapabilities } from "#infra";
 
 import {

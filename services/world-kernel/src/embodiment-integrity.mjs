@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel embodiment & visual publication module for embodiment integrity (embodimentContentDigest, embodimentHeadDigest, ensureEmbodimentIntegrity).
+// Enforces provenance, rights authority, and canonical visual lineage for Threads.
 import { canonicalJson, IntegrityError, sha256 } from "./persistence-common.mjs";
 
 export function embodimentContentDigest(record) {

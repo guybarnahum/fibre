@@ -1,3 +1,5 @@
+// Role in Fibre: Thread Presentation service module for current present write api (createCurrentPresentWriteApi).
+// Projects privacy-bounded public Thread profiles, media, and visitor seams.
 import { THREAD_PRESENTATION_STREAM_VERSION } from "fibre/world-kernel/thread-presentation-contracts";
 import { threadPresentationChannelId } from "../public-asset-resolver.mjs";
 

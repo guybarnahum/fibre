@@ -1,3 +1,5 @@
+// Role in Fibre: Local Node.js infrastructure provider adapter for scheduler (createLocalSchedulerPort).
+// Implements provider-neutral Fibre runtime ports on local SQLite and HTTP.
 import {
   assertInfraId,
   assertInfraPlainObject,

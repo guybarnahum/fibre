@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for genesis development request store (GenesisDevelopmentRequestConflictError, createGenesisDevelopmentRequestStore).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import { openBirthStateDatabase } from "./birth-state-storage.mjs";
 import { canonicalDigest, canonicalJson } from "./state-codec.mjs";
 

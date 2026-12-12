@@ -1,3 +1,5 @@
+// Role in Fibre: Asset Generator service module for asset generation reuse (normalizeAssetGenerationReuse, createAssetGenerationReuse).
+// Coordinates provenanced visual asset generation and completion receipts.
 export const ASSET_GENERATION_REUSE_VERSION = "asset-generation-reuse-v0.1";
 export const ASSET_GENERATION_REUSE_MODES = Object.freeze([
   "none",

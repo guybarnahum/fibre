@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (world-kernel / cloudflare) for schema lifecycle (readWorldSchemaStatus, worldSchemaStatusError, deferAlarmForSchemaInstall, resumeAlarmAfterSchemaInstall).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import {classifyCloudflareInfraError} from "#infra/providers/cloudflare";
 
 // Only a real schema change requires expensive installation. Source Git SHA

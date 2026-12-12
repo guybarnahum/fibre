@@ -1,3 +1,5 @@
+// Role in Fibre: Population Lab cohort & calibration module for physical experiment (normalizePhysicalExperimentRequest, buildPhysicalExperimentEvidence, renderPhysicalExperimentReport, runPersistedPhysicalExperiment).
+// Supports population-level appearance, ancestry, and family-profile evaluation.
 import {
   generatePhysicalCalibrationCohort,
   physicalCalibrationDiagnostics,

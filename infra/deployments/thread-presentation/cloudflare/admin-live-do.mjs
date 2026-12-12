@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (thread-presentation / cloudflare) for admin live do (FibreAdminLiveDurableObject).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { DurableObject } from "cloudflare:workers";
 
 const TAG = "admin-live";

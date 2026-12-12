@@ -1,3 +1,5 @@
+// Role in Fibre: Cloudflare infrastructure provider adapter for telemetry (createCloudflareActivityTelemetryPort).
+// Implements Fibre storage, queue, schedule, or channel ports on Cloudflare Workers/DO/D1/R2.
 import { infraCanonicalJson } from "../../internal.mjs";
 import {
   ActivityTelemetryIdempotencyConflictError,

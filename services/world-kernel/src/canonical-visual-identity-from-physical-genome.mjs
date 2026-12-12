@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel embodiment & visual publication module for canonical visual identity from physical genome (canonicalVisualAppearanceLayers, canonicalVisualSpecificationFromPhysicalGenome).
+// Enforces provenance, rights authority, and canonical visual lineage for Threads.
 import {
   expressInheritedAppearance,
   referencePhysicalState,

@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for state codec (canonicalJson, sha256, canonicalDigest, rawTextDigest).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import { createHash } from "node:crypto";
 
 function assertPlainObject(name, value) {

@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel presentation boundary module for thread directory store (projectThreadBirthLocation, readThreadBirthCityNames, ThreadDirectoryStore).
+// Projects privacy-bounded Thread records and asset demand to Presentation.
 import { worldTableExists } from "./world-state-storage.mjs";
 import { birthGeographyNeedsRecovery, countryCodeForCountry, resolveLocalityGeographyEvidence } from "#core/src/locality-geography.mjs";
 import { IntegrityError } from "./persistence-common.mjs";

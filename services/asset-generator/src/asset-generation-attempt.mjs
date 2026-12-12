@@ -1,3 +1,5 @@
+// Role in Fibre: Asset Generator service module for asset generation attempt (assetGenerationJobDigest, generationAttemptObjectRef, stagedProviderOutputObjectRef, normalizeGenerationAttempt).
+// Coordinates provenanced visual asset generation and completion receipts.
 import { normalizeAssetGenerationJob } from "./asset-generation-domain.mjs";
 import { normalizeProviderRequestWitness } from "./asset-provenance-domain.mjs";
 

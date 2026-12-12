@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel runtime module for world observable person (knownPersonName, personKnownToObserver, observablePerson).
+// Supports authoritative World state, continuity, or operator inspection.
 import { projectPublicEmbodimentVisualIdentity } from "./thread-presentation-embodiment-projection.mjs";
 import { canonicalVisualAppearanceLayers } from "./canonical-visual-identity-from-physical-genome.mjs";
 import { ageYearsAt } from "./visual-identity-reference-domain.mjs";

@@ -1,3 +1,5 @@
+// Role in Fibre: Asset Generator service module for asset generation identity (assertAssetGenerationIdentityDigest, createAssetGenerationJobFromIdentity).
+// Coordinates provenanced visual asset generation and completion receipts.
 import { ASSET_GENERATION_JOB_VERSION, normalizeAssetGenerationJob } from "./asset-generation-domain.mjs";
 import { assertFibreSha256Digest, assertFibreShortIdSuffix, fibreShortIdCandidates, fibreShortRef } from "./fibre-short-id.mjs";
 

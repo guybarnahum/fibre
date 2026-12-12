@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for genesis development service (createGenesisDevelopmentService).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import {
   GENESIS_HISTORICAL_REALIZATION_RESPONSE_SCHEMA,
   GENESIS_LIFE_PASS_A_FORM_REPAIR_PROMPT,

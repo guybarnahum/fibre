@@ -1,3 +1,5 @@
+// Role in Fibre: Thread Presentation service module for genesis presentation delivery service (createGenesisPresentationDeliveryService).
+// Projects privacy-bounded public Thread profiles, media, and visitor seams.
 import { projectNewbornThreadPresentation } from "./newborn-presentation-projector.mjs";
 
 const RETRY_BASE_MS = 5_000;

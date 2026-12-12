@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Thread identity module for identity schema compatibility (repairIdentityAssertionRegistryV2Schema).
+// Owns durable identity assertions, provenance, and civil registration records.
 import { worldTableExists } from "./world-state-storage.mjs";
 import { IntegrityError } from "./persistence-common.mjs";
 import { IDENTITY_DOMAIN_REGISTRY_VERSION } from "./identity-domain-registry.mjs";

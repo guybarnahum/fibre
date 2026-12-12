@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (world-kernel / local) for visual server (startWorldKernelVisualPublicationFromEnvironment).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 

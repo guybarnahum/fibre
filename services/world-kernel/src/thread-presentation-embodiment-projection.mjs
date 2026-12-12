@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel embodiment & visual publication module for thread presentation embodiment projection (projectPublicEmbodimentVisualIdentity).
+// Enforces provenance, rights authority, and canonical visual lineage for Threads.
 import { normalizeEmbodimentRepresentation } from "./embodiment-domain.mjs";
 import {
   THREAD_VISUAL_IDENTITY_PROJECTION_VERSION,

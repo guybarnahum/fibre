@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis life episode (normalizePublishedGenesisEpisode, genesisLifeEpisodeEventId, applyGenesisLifeEpisodeEventToThread).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import {
   MAX_COMMAND_PAYLOAD_BYTES,
   IntegrityError,

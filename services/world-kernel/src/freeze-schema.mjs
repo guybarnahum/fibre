@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel persistence & schema module for freeze schema (createFreezeTables).
+// Maintains append-only World state, migrations, and storage boundaries.
 export function createFreezeTables(database) {
   database.exec(`
     CREATE TABLE IF NOT EXISTS authorization_consumptions (

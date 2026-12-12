@@ -1,3 +1,5 @@
+// Role in Fibre: Local Node.js infrastructure provider adapter for driver (createLocalInfraDriver).
+// Implements provider-neutral Fibre runtime ports on local SQLite and HTTP.
 import {
   INFRA_DRIVER_VERSION,
   InfraServiceCallError,

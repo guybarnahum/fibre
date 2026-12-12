@@ -1,3 +1,5 @@
+// Role in Fibre: Reasoning model integration adapter for sse.
+// Connects Fibre cognition prompts to replaceable LLM providers with caching and retry.
 function frameEnd(buffer) {
   const crlf = buffer.indexOf("\r\n\r\n");
   const lf = buffer.indexOf("\n\n");

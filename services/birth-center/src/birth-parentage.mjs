@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for birth parentage (parentAgesAtBirth, retainedSchoolForeignLanguage, birthSex, selectedOrigins).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import {sha256} from "./state-codec.mjs";
 import {GENESIS_DEVELOPMENT_REQUEST_VERSION} from "./genesis-development-plan.mjs";
 import {canonicalJson} from "./genesis-development-contracts.mjs";

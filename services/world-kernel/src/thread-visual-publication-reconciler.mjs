@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel embodiment & visual publication module for thread visual publication reconciler (createThreadVisualPublicationReconciler).
+// Enforces provenance, rights authority, and canonical visual lineage for Threads.
 import {
   bindVerifiedCanonicalVisualIdentityProof,
   planCanonicalVisualIdentityGeneration,

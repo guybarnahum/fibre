@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel runtime module for thread home location (planThreadLocation).
+// Supports authoritative World state, continuity, or operator inspection.
 import {
   FIBRE_LOCALITY_GEOGRAPHY,
   distanceKm,

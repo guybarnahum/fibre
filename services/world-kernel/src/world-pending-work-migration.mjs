@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel persistence & schema module for world pending work migration (compactWorldPendingWork).
+// Maintains append-only World state, migrations, and storage boundaries.
 const QUEUES=[
   ["thread_experience_pending_work","idx_thread_experience_pending_due"],
   ["thread_contact_pending_work","idx_thread_contact_pending_due"],

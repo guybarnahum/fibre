@@ -1,3 +1,5 @@
+// Role in Fibre: Asset Generator service module for asset generation runtime (createAssetGenerationRuntime).
+// Coordinates provenanced visual asset generation and completion receipts.
 import { requireInfraCapabilities } from "#infra";
 import { publishAssetGenerationCompletion } from "./asset-generation-completion.mjs";
 import { settleAssetGenerationFailure } from "./asset-generation-failure.mjs";

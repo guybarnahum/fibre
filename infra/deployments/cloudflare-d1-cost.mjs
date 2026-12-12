@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (cloudflare-d1-cost.mjs / deployment) for cloudflare d1 cost (d1Cost, logD1Cost).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 function metric(value) {
   const number = Number(value ?? 0);
   return Number.isSafeInteger(number) && number >= 0 ? number : 0;

@@ -1,3 +1,5 @@
+// Role in Fibre: Fibre Identity Authority (FIN/FID) module for fid card issuance store (FidIssuanceIdempotencyConflictError, FidIssuanceWorkflowIntegrityError, FidCardIssuanceStore).
+// Issues, verifies, and manages cryptographic civil identity credentials.
 import { normalizeFibreCivilRegistration } from "#core/src/fibre-civil-identity.mjs";
 import {
   requireInfraCapabilities,

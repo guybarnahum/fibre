@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (birth-center / world-kernel-boundary.mjs) for world kernel boundary (WorldKernelBirthPublicationError, createWorldKernelBirthPublisher).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 export class WorldKernelBirthPublicationError extends Error {
   constructor(message, { status = null, code = null } = {}) {
     super(message);

@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Thread identity module for identity provenance domain (IdentityConflictError, IdentityNotFoundError, IdentityHistoryIntegrityError, identityClaimId).
+// Owns durable identity assertions, provenance, and civil registration records.
 import {
   assertExactKeys,
   assertFiniteNumber,

@@ -1,3 +1,5 @@
+// Role in Fibre: Population Lab cohort & calibration module for physical cohort (generatePhysicalCalibrationCohort, physicalCalibrationDiagnostics).
+// Supports population-level appearance, ancestry, and family-profile evaluation.
 import {createHash} from "node:crypto";
 
 import {

@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis birth write api (createGenesisBirthWriteApi).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import {GenesisConflictError} from "./genesis-store.mjs";
 import { constantTimeEqual } from "./http-common.mjs";
 

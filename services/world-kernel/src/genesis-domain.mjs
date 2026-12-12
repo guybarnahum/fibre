@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis domain (normalizeWorldAuthorship, normalizeGenesisWorldSpec, normalizeGenesisEntry, publicationValidatorSetWitness).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import {
   normalizeFibreCivilRegistration,
 } from "#core/src/fibre-civil-identity.mjs";

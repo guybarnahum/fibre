@@ -1,3 +1,5 @@
+// Role in Fibre: Reasoning model integration adapter for output recovery (recoverModelOutput, schemaMiss).
+// Connects Fibre cognition prompts to replaceable LLM providers with caching and retry.
 function isSchemaObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }

@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (admin-dashboard / cloudflare) for appearance coverage (readAdminAppearanceCoverage).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 export async function readAdminAppearanceCoverage({
   worldKernel,
   privateToken,

@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel embodiment & visual publication module for embodiment domain (embodimentId, embodimentSpecificationDigest, embodimentSubjectDigest, normalizeEmbodimentRepresentation).
+// Enforces provenance, rights authority, and canonical visual lineage for Threads.
 import {
   assertExactKeys,
   assertFiniteNumber,

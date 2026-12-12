@@ -1,3 +1,5 @@
+// Role in Fibre: Provider-neutral infrastructure contract for scheduler (assertScheduledTimeMs, assertSchedulerPort).
+// Keeps Fibre services decoupled from specific cloud or local runtime vendors.
 import {
   assertInfraFiniteNumber,
   assertInfraPlainObject,

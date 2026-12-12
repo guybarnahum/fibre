@@ -1,3 +1,5 @@
+// Role in Fibre: Fibre Identity Authority (FIN/FID) module for fibre identity authority (FidCivilRegistrationNotFoundError, createFibreIdentityAuthority).
+// Issues, verifies, and manages cryptographic civil identity credentials.
 import {
   fidIssuanceRequestMatchesWorkflow,
   normalizeFidIssuanceRequest,

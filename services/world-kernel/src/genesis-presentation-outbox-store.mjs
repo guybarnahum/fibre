@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis presentation outbox store (GenesisPresentationOutboxStore).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import { assertId } from "./persistence-common.mjs";
 import { openWorldStateDatabase } from "./world-state-storage.mjs";
 

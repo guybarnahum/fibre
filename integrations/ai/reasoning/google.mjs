@@ -1,3 +1,5 @@
+// Role in Fibre: Reasoning model integration adapter for google (createGoogleModelAdapter).
+// Connects Fibre cognition prompts to replaceable LLM providers with caching and retry.
 import { GuardianModelError } from "../guardian-model-adapter.mjs";
 import { streamSseJson } from "./sse.mjs";
 import {

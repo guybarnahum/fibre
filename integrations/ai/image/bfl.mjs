@@ -1,3 +1,5 @@
+// Role in Fibre: Image generation model adapter for bfl (compileBflFluxImagePrompt, createBflFluxImageProvider).
+// Connects provenanced visual asset prompts to replaceable image providers.
 import {
   AssetGenerationError,
   parseRetryAfterMs,

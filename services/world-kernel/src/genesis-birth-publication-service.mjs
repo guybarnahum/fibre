@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis birth publication service (createGenesisBirthPublicationService).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import {urgeVariantsFromGenome} from "../../../core/src/inherited-urges.mjs";
 import {canonicalJson} from "./persistence-common.mjs";
 function assertAuthority(authority) {

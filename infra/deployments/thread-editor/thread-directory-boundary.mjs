@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (thread-editor / thread-directory-boundary.mjs) for thread directory boundary (normalizeWorldKernelUrl, attachThreadDirectoryBoundary).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { timingSafeEqual } from "node:crypto";
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "::1", "localhost"]);

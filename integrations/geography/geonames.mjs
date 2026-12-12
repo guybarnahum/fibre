@@ -1,3 +1,5 @@
+// Role in Fibre: External integration adapter for geonames (searchGeoNamesPlaces, reverseGeoNamesPlace, resolveGeoNamesPlace, resolveGeoNamesLocality).
+// Isolates third-party API/credential protocols behind Fibre-owned contracts.
 const GEONAMES_BASE_URL = "https://secure.geonames.org";
 
 function nonEmpty(name, value) {

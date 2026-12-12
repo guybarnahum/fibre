@@ -1,3 +1,5 @@
+// Role in Fibre: Local Node.js infrastructure provider adapter for artifact driver (createLocalArtifactInfraDriver).
+// Implements provider-neutral Fibre runtime ports on local SQLite and HTTP.
 import {mkdir,readFile,readdir,rm,writeFile} from "node:fs/promises";
 import {resolve} from "node:path";
 import {

@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel presentation boundary module for thread presentation asset planner (planThreadPresentationAssetSlots, planThreadPresentationAssetSlotsWithAdmittedAges, planThreadPresentationAssetGeneration, assetGenerationReceiptToPresentationEventInput).
+// Projects privacy-bounded Thread records and asset demand to Presentation.
 import { normalizeThreadPresentationBundle } from "./thread-presentation-domain.mjs";
 import {resolveVisualAgeReferences} from "./visual-age-anchors.mjs";
 import {readVisualAgeAnchorAdmissions} from "./visual-age-anchor-catalog.mjs";

@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel persistence & schema module for persistence (WorldStore, openWorldStore).
+// Maintains append-only World state, migrations, and storage boundaries.
 import { randomBytes } from "node:crypto";
 
 import {

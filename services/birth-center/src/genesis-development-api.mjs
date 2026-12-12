@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for genesis development api (createGenesisDevelopmentApi).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 const TOKEN_ENCODER = new TextEncoder();
 const INSPECTION_ROUTE = /^\/internal\/births\/develop\/([A-Za-z0-9][A-Za-z0-9._:-]{0,127})\/inspection$/u;
 export const DEFAULT_GENESIS_DEVELOPMENT_MAX_BODY_BYTES = 4 * 1024 * 1024;

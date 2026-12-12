@@ -1,3 +1,5 @@
+// Role in Fibre: Population Lab cohort & calibration module for calibration approval (projectCalibrationCandidateImpact, buildPopulationLabCalibrationApproval).
+// Supports population-level appearance, ancestry, and family-profile evaluation.
 import {POPULATION_LAB_CALIBRATION_CANDIDATE_VERSION} from "./calibration-candidate.mjs";
 
 export const POPULATION_LAB_CALIBRATION_APPROVAL_VERSION="fibre-population-lab-calibration-approval-v0.1";

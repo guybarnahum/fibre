@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (admin-dashboard / cloudflare) for thread migrations (readAdminThreadMigrations, readAdminThreadPopulationContext, readAdminThreadMigration, attachAdminMigrationSummary).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 function requireBinding(worldKernel){
   if(!worldKernel?.fetch)throw new Error("WORLD_KERNEL binding is unavailable");
   return worldKernel;

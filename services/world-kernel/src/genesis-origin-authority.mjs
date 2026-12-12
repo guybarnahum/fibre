@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis origin authority (normalizeGenesisOriginAuthority, genesisOriginAuthorityDigest).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import {
   assertExactKeys,
   assertId,

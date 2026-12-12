@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel persistence & schema module for runtime schema (createRuntimeTables).
+// Maintains append-only World state, migrations, and storage boundaries.
 export function createRuntimeTables(database) {
   database.exec(`
     CREATE TABLE IF NOT EXISTS participation_authorizations (

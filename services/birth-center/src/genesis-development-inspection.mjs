@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for genesis development inspection (createGenesisDevelopmentInspectionService).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 function assertRuntime(runtime) {
   if (!runtime || typeof runtime !== "object") throw new TypeError("Genesis development inspection requires a Birth Center runtime");
   if (

@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (status-page / cloudflare) for worker (currentPublicStatus, createStatusPageWorker).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 export const STATUS_PAGE_VERSION = "fibre-status-page-v0.3";
 const DEFAULT_BINDING_PROBE_TIMEOUT_MS = 2500;
 const DEFAULT_VIEWER_PROBE_TIMEOUT_MS = 3000;

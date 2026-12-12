@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel runtime module for kernel service (PreviewMismatchError, RouteThreadMismatchError, WorldKernelService, assertRouteThread).
+// Supports authoritative World state, continuity, or operator inspection.
 import {
   IdempotencyConflictError,
   IntegrityError,

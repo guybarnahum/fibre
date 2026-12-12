@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis first life process (createGenesisFirstLifeProcess).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import {planThreadLocation} from "./thread-home-location.mjs";
 import {projectThreadBirthLocation} from "./thread-directory-store.mjs";
 import { LivedNowCoverageError } from "./lived-now-service.mjs";

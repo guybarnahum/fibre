@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel presentation boundary module for thread directory http server (attachThreadDirectoryHttpServer).
+// Projects privacy-bounded Thread records and asset demand to Presentation.
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { URL } from "node:url";
 

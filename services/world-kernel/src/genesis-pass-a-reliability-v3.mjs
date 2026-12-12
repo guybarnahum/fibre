@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis pass a reliability v3.
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import { GENESIS_PASS_A_POLICY } from "./genesis-pass-a-domain.mjs";
 
 export const GENESIS_PASS_A_RELIABILITY_V3_VERSION = "pr39-g4-pass-a-reliability-amendment-v3";

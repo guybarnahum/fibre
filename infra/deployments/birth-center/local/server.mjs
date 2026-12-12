@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (birth-center / local) for server (startBirthCenterFromEnvironment).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";

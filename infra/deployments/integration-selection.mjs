@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (integration-selection.mjs / deployment) for integration selection (selectImageProviderRoute, selectImageProviderProfile, lazyReasoningIntegration, meteredReasoningIntegration).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { withStandIns } from "#integrations/ai/reasoning/stand-ins.mjs";
 import { createBflFluxImageProvider } from "#integrations/ai/image/bfl.mjs";
 import { createOpenAIImageProvider } from "#integrations/ai/image/openai.mjs";

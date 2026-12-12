@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (fibre-identity-authority / cloudflare) for worker (FibreIdentityAuthorityDurableObject).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { DurableObject } from "cloudflare:workers";
 import { createHash } from "node:crypto";
 

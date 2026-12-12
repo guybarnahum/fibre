@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Thread identity module for identity context consumption (assertIdentityContextConsumption, guardianIndividualEvidence, identityContextConsumptionWitness).
+// Owns durable identity assertions, provenance, and civil registration records.
 import {
   assertId,
   assertNonEmpty,

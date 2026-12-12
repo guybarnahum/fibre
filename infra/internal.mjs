@@ -1,3 +1,5 @@
+// Role in Fibre: Provider-neutral infrastructure contract for internal (assertInfraNonEmpty, assertInfraId, assertInfraPlainObject, assertInfraFiniteNumber).
+// Keeps Fibre services decoupled from specific cloud or local runtime vendors.
 export const INFRA_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/;
 
 export function assertInfraNonEmpty(name, value) {

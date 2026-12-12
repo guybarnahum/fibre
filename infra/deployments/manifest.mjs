@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (manifest.mjs / deployment) for manifest (parseDeploymentYaml, normalizeDeploymentManifest, parseDeploymentManifest, resolveServiceDeployment).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { INFRA_CAPABILITIES } from "#infra";
 
 export const FIBRE_DEPLOYMENT_SCHEMA = "fibre-deployment";

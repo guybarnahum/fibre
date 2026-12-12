@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (thread-presentation / cloudflare) for completion queue policy (completionQueueFailureDisposition).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 export const COMPLETION_QUEUE_MAX_RETRIES = 10;
 
 export function completionQueueFailureDisposition({ attempts, maxRetries = COMPLETION_QUEUE_MAX_RETRIES } = {}) {

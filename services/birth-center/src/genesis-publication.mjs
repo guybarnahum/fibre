@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for genesis publication (buildGenesisPublicationCognition, assertModernGenesisThreadIdentity, buildNeutralGenesisThreadSeed, materializeGenesisMemoryRecords).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import {urgeVariantsFromGenome} from "../../../core/src/inherited-urges.mjs";
 import { resolveLocalityGeography } from "#core/src/locality-geography.mjs";
 import {

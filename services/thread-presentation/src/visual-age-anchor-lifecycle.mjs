@@ -1,3 +1,5 @@
+// Role in Fibre: Thread Presentation service module for visual age anchor lifecycle (createVisualAgeAnchorLifecycle).
+// Projects privacy-bounded public Thread profiles, media, and visitor seams.
 import {createHash} from "node:crypto";
 import {
   VISUAL_AGE_ANCHOR_ADMISSION_VERSION,

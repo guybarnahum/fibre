@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (asset-generator / completion-routing.mjs) for completion routing (assetGenerationCompletionRoute, shouldPublishAssetGenerationCompletion, shouldWakeWorldAfterAssetCompletion).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 export const ASSET_COMPLETION_ROUTE_PRESENTATION = "presentation";
 export const ASSET_COMPLETION_ROUTE_WORLD_WAKE = "world_wake";
 export const ASSET_COMPLETION_ROUTE_NONE = "none";

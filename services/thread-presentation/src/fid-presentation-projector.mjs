@@ -1,3 +1,5 @@
+// Role in Fibre: Thread Presentation service module for fid presentation projector (createFidCardAssetDescriptor, materializeFidCardAsset, projectFidThreadPresentation, createFidPresentationProjectionService).
+// Projects privacy-bounded public Thread profiles, media, and visitor seams.
 import { requireInfraCapabilities } from "#infra";
 import {
   FIBRE_IDENTITY_CARD_CURRENT_VERSION,

@@ -1,3 +1,5 @@
+// Role in Fibre: Fibre Identity Authority (FIN/FID) module for fid photo surface (decodePngRgba).
+// Issues, verifies, and manages cryptographic civil identity credentials.
 const PNG_SIGNATURE = [137,80,78,71,13,10,26,10];
 
 function assertBytes(value) {

@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel runtime module for http server (assertLoopbackBindHost, createWorldKernelHttpServer, listenWorldKernelHttpServer, closeWorldKernelHttpServer).
+// Supports authoritative World state, continuity, or operator inspection.
 import { createServer } from "node:http";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { URL } from "node:url";

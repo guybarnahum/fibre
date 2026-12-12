@@ -1,3 +1,5 @@
+// Role in Fibre: Thread Presentation service module for current life api (createPublicCurrentLifeApi).
+// Projects privacy-bounded public Thread profiles, media, and visitor seams.
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/;
 
 function id(name, value) {

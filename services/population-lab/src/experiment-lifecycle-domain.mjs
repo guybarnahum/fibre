@@ -1,3 +1,5 @@
+// Role in Fibre: Population Lab cohort & calibration module for experiment lifecycle domain (withExperimentLifecycleHints, populationLabComparisonAlignmentInput, populationLabComparisonAlignmentKey, populationLabExperimentRequest).
+// Supports population-level appearance, ancestry, and family-profile evaluation.
 import {normalizePhysicalExperimentRequest} from "./physical-experiment.mjs";
 
 export function withExperimentLifecycleHints(store,publish){

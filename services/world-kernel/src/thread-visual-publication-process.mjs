@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel embodiment & visual publication module for thread visual publication process (createThreadVisualPublicationProcess).
+// Enforces provenance, rights authority, and canonical visual lineage for Threads.
 function requireMethod(name, value, method) {
   if (!value || typeof value[method] !== "function") {
     throw new TypeError(`${name} must expose ${method}()`);

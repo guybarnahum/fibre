@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Thread identity module for identity store (IdentityStore, openIdentityStore, openIdentityInspectionStore).
+// Owns durable identity assertions, provenance, and civil registration records.
 
 import {
   IntegrityError,

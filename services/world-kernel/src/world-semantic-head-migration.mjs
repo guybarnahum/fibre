@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel persistence & schema module for world semantic head migration (compactSemanticStateHeads).
+// Maintains append-only World state, migrations, and storage boundaries.
 import {
   createSemanticStateHeadsTable,
   installSemanticStateHeadTrigger,

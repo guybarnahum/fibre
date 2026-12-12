@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for genesis history generation (buildGenesisLifePassACognitionInput, generateGenesisHistoricalEpisode).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import { birthCenterPromptText } from "./genesis-prompt-bundle.mjs";
 import {
   GENESIS_HISTORICAL_REALIZATION_RESPONSE_SCHEMA,

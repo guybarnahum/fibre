@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel runtime module for lived world processes (createLivedWorldProcesses).
+// Supports authoritative World state, continuity, or operator inspection.
 import { createExperienceConsolidationProcess } from "./lived-experience-consolidation.mjs";
 import { createExperienceConsolidationWakeScheduler } from "./lived-experience-consolidation-scheduler.mjs";
 import { createThreadContactProcess } from "./thread-contact-process.mjs";

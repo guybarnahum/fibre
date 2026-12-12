@@ -1,3 +1,5 @@
+// Role in Fibre: Thread Presentation service module for newborn presentation projector (projectNewbornThreadPresentation).
+// Projects privacy-bounded public Thread profiles, media, and visitor seams.
 import { normalizeFibreCivilRegistration } from "#core/src/fibre-civil-identity.mjs";
 import {
   PRESENTATION_PROVENANCE_VERSION,

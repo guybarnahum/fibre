@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel persistence & schema module for world schema installation (installWorldSchemas).
+// Maintains append-only World state, migrations, and storage boundaries.
 import {openContactStore} from "./contact-store.mjs";
 import {GenesisStore} from "./genesis-store.mjs";
 import {openFibreCreditStore} from "./fibre-credit-store.mjs";

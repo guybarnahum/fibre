@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis pass a domain (GenesisPassAValidationError, eventStructureDigest, createEventStructure, normalizeEventStructure).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import {
   assertExactKeys,
   assertFiniteNumber,

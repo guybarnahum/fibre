@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel embodiment & visual publication module for thread appearance defaults (birthplacePhysicalMigrationSuggestion).
+// Enforces provenance, rights authority, and canonical visual lineage for Threads.
 import { resolveLocalityGeographyEvidence } from "#core/src/locality-geography.mjs";
 
 const COUNTRY_DEFAULTS=Object.freeze({

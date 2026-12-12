@@ -1,3 +1,5 @@
+// Role in Fibre: Fibre Identity Authority (FIN/FID) module for fid card proof (normalizeFidCardProofAssertion, fidCardProofAssertionJson, fidCardProofAssertionDigest, fidCardProofEnvelopeJson).
+// Issues, verifies, and manages cryptographic civil identity credentials.
 import { createHash } from "node:crypto";
 
 import { normalizeFibreIdentityNumber } from "#core/src/fibre-civil-identity.mjs";

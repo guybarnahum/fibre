@@ -1,3 +1,5 @@
+// Role in Fibre: Asset Generator service module for resumable provider operation (prepareResumableProviderExecution).
+// Coordinates provenanced visual asset generation and completion receipts.
 import {
   InfraImmutableObjectConflictError,
   requireInfraCapabilities,

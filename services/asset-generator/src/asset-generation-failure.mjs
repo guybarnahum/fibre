@@ -1,3 +1,5 @@
+// Role in Fibre: Asset Generator service module for asset generation failure (assetGenerationFailureObjectRef, normalizeAssetGenerationFailure, normalizeAssetGenerationSettlement, persistAssetGenerationFailure).
+// Coordinates provenanced visual asset generation and completion receipts.
 import { requireInfraCapabilities } from "#infra";
 import { normalizeAssetGenerationJob } from "./asset-generation-domain.mjs";
 import { ASSET_GENERATION_COMPLETION_QUEUE } from "./asset-generation-completion.mjs";

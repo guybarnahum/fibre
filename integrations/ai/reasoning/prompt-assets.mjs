@@ -1,3 +1,5 @@
+// Role in Fibre: Reasoning model integration adapter for prompt assets (resolvePromptAsset).
+// Connects Fibre cognition prompts to replaceable LLM providers with caching and retry.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 

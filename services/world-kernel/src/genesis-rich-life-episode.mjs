@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis rich life episode (assertRichStructureParticipation, normalizeRichPassAEpisode, validateRichPassAEpisode, normalizeRichPassAModelOutput).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import {
   assertExactKeys,
   assertPlainObject,

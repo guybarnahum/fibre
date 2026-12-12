@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for birth reconciliation process (createBirthReconciliationRuntime).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import { requireInfraCapabilities } from "#infra";
 
 export const BIRTH_RECONCILIATION_PROCESS_VERSION = "fibre-birth-reconciliation-process-v1";

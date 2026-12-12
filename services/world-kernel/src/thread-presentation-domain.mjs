@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel presentation boundary module for thread presentation domain (normalizeThreadPresentationPacket, normalizeThreadMediaPacket, normalizePresentationProvenance, normalizeThreadPresentationBundle).
+// Projects privacy-bounded Thread records and asset demand to Presentation.
 import {
   assertExactKeys,
   assertId,

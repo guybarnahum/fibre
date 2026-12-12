@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel persistence & schema module for expression schema (createExpressionTables).
+// Maintains append-only World state, migrations, and storage boundaries.
 export function createExpressionTables(database) {
   database.exec(`
     CREATE TABLE IF NOT EXISTS disclosure_strategies (

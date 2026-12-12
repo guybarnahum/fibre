@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel persistence & schema module for thread physical genome migration store (ThreadPhysicalGenomeMigrationStore).
+// Maintains append-only World state, migrations, and storage boundaries.
 import {
   PHYSICAL_GENOME_VERSION,
   expressInheritedAppearance,

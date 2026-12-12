@@ -1,3 +1,5 @@
+// Role in Fibre: Provider-neutral infrastructure contract for transactional state (assertTransactionalStateGuarantees, assertSynchronousTransactionResult, assertTransactionalStateSession, assertTransactionalStatePort).
+// Keeps Fibre services decoupled from specific cloud or local runtime vendors.
 import {
   assertInfraId,
   assertInfraPlainObject,

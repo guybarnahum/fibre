@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for birth state migrations (migrateBirthState, requireCurrentBirthState).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import { openBirthStateDatabase } from "./birth-state-storage.mjs";
 
 export const BIRTH_STATE_SCHEMA_VERSION = 5;

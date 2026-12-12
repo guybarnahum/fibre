@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (world-kernel / cloudflare) for encounter worker (FibreWorldDurableObject).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import baseWorker, { FibreWorldDurableObject as BaseWorldDurableObject } from "./worker.mjs";
 import { createCloudflareActivityRecorder } from "../../cloudflare-activity.mjs";
 import cloudflareDeploymentYaml from "../../environments/cloudflare.yaml";

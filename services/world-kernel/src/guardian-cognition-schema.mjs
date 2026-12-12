@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel persistence & schema module for guardian cognition schema (createGuardianCognitionTables).
+// Maintains append-only World state, migrations, and storage boundaries.
 export function createGuardianCognitionTables(database) {
   database.exec(`
     CREATE TABLE IF NOT EXISTS semantic_guardian_inputs (

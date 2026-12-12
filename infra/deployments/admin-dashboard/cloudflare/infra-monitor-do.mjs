@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (admin-dashboard / cloudflare) for infra monitor do (FibreAdminInfraMonitor).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { sampleCloudflareResourceHealth, normalizeResourceHealthLimits } from "#infra/providers/cloudflare";
 
 const SAMPLE_KEY = "sample";

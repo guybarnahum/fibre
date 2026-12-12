@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel runtime module for thread health projection service (createThreadHealthProjectionService).
+// Supports authoritative World state, continuity, or operator inspection.
 import { THREAD_REPAIR_CONTRACT } from "./thread-genesis-repair-api.mjs";
 
 const THREAD_HEALTH_PROJECTION_VERSION = "thread-health-v0.7";

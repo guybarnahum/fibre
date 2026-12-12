@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for birth state storage (openBirthStateDatabase).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import {
   FIBRE_BIRTH_STATE_REQUIREMENTS,
   requireInfraCapabilities,

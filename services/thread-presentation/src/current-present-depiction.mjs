@@ -1,3 +1,5 @@
+// Role in Fibre: Thread Presentation service module for current present depiction (planCurrentPresentDepiction).
+// Projects privacy-bounded public Thread profiles, media, and visitor seams.
 import {
   CANONICAL_VISUAL_IDENTITY_REFERENCE_AGE_YEARS,
   ageYearsAt,

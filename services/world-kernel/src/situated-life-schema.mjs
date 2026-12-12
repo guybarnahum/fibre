@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel persistence & schema module for situated life schema (createSituatedLifeTables).
+// Maintains append-only World state, migrations, and storage boundaries.
 export function createSituatedLifeTables(database) {
   const needsCurrent=database.prepare(`
     SELECT 1 FROM sqlite_master WHERE type='table'

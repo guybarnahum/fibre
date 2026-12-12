@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel persistence & schema module for persistence sqlite (translateStorageError, migrateDatabase).
+// Maintains append-only World state, migrations, and storage boundaries.
 import {
   WORLD_STORE_SCHEMA_VERSION,
   IntegrityError,

@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis schema (createGenesisTables).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import { createCivilRegistryTables } from "./civil-registry-schema.mjs";
 import { createGenesisFirstLifeTables } from "./genesis-first-life-store.mjs";
 

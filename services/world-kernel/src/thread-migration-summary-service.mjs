@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel persistence & schema module for thread migration summary service (createThreadMigrationSummaryService).
+// Maintains append-only World state, migrations, and storage boundaries.
 function requireMethod(name,value,method){
   if(!value||typeof value[method]!=="function")throw new TypeError(`${name} must expose ${method}()`);
 }

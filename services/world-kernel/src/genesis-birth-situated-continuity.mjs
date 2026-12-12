@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel Genesis authority module for genesis birth situated continuity (deriveGenesisSituatedContinuityRecords, publishGenesisSituatedContinuityInTransaction).
+// Validates and admits provider-free childhood history, identity, and birth bundles.
 import { canonicalJson } from "./persistence-common.mjs";
 import { normalizeGenesisWorldSpec } from "./genesis-domain.mjs";
 import {genesisEpisodePlaceName} from "./genesis-place-presentation.mjs";

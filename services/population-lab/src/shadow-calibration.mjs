@@ -1,3 +1,5 @@
+// Role in Fibre: Population Lab cohort & calibration module for shadow calibration (normalizePopulationLabShadowCalibration, populationLabShadowCalibrationResolvers).
+// Supports population-level appearance, ancestry, and family-profile evaluation.
 import {
   physicalGenomeLoci,
   referencePopulationPrior,

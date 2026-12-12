@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel presentation boundary module for thread directory service (createThreadDirectoryService).
+// Projects privacy-bounded Thread records and asset demand to Presentation.
 function clean(value) {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
 }

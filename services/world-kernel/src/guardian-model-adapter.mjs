@@ -1,3 +1,5 @@
+// Role in Fibre: World Kernel runtime module for guardian model adapter (GuardianModelError, assertGuardianModelAdapter, assertExpressionModelAdapter).
+// Supports authoritative World state, continuity, or operator inspection.
 export class GuardianModelError extends Error {
   constructor(message, {
     code = "MODEL_ERROR",

@@ -1,3 +1,5 @@
+// Role in Fibre: Deployment composition (cloudflare-activity.mjs / deployment) for cloudflare activity (createCloudflareActivityRecorder).
+// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { createActivityRecorder } from "#infra/telemetry";
 import { createCloudflareActivityTelemetryPort } from "#infra/providers/cloudflare/telemetry";
 import { logD1Cost } from "./cloudflare-d1-cost.mjs";

@@ -1,3 +1,5 @@
+// Role in Fibre: Birth Center authority module for civil registry (createCivilRegistryService).
+// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 import {
   buildFibreCivilRegistration,
   mintFibreIdentityNumber,
