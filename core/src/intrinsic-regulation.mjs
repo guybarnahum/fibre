@@ -438,6 +438,7 @@ function normalizeOthers(value) {
       attitude: signed("attitude"),
       situation: nonEmpty(`${name}.situation`, other.situation),
       open: other.open === true,
+      closeToHome: optionalUnit(`${name}.closeToHome`, other.closeToHome) ?? 0,
       evidenceRefs: normalizeRefs(`${name}.evidenceRefs`, other.evidenceRefs),
     };
   });
@@ -880,10 +881,13 @@ function basalDrives(percept, profile) {
   // In their shoes (ADR-0043): what happens to someone else is felt as if it
   // were happening to it, damped (it is not), through the same family and
   // the same inherited genes; a liked one's pain is its pain, a disliked
-  // one's fall satisfies (the sign turns with attitude). Never attained: it
-  // is not its own need met.
+  // one's fall satisfies (the sign turns with attitude). When the Thread has
+  // lately lived the same family itself ("close to home", ADR-0043 row 4 /
+  // ADR-0045 §6.2), damping eases smoothly from 1/2 toward 1 without ever
+  // exceeding first-person intensity. Never attained: it is not its own need met.
   for (const other of percept.others) {
-    const pressure = Math.min(1, Math.abs(other.size) * Math.abs(other.attitude) * VICARIOUS_DAMPING);
+    const damping = VICARIOUS_DAMPING + (1 - VICARIOUS_DAMPING) * other.closeToHome;
+    const pressure = Math.min(1, Math.abs(other.size) * Math.abs(other.attitude) * damping);
     const valence = Math.sign(other.size) * Math.sign(other.attitude);
     drives.push({...drive({
       family:other.family,
@@ -893,7 +897,9 @@ function basalDrives(percept, profile) {
       urgency:pressure,
       progressError:valence * pressure,
       evidenceRefs:[...new Set([...evidenceRefs,...other.evidenceRefs])],
-    }), vicarious:true, attitude:other.attitude, situation:other.situation, ...(other.open ? {open:true} : {})});
+    }), vicarious:true, attitude:other.attitude, situation:other.situation,
+      ...(other.open ? {open:true} : {}),
+      ...(other.closeToHome > 0 ? {closeToHome:other.closeToHome} : {})});
   }
 
   // A mood is the Body's general tone, felt as sour or light whatever caused

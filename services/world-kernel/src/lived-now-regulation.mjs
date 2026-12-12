@@ -13,7 +13,7 @@ import {
 } from "./interoceptive-cognition.mjs";
 import { regulationOrganismTrace } from "./regulation-cycle.mjs";
 import { wearinessOf } from "./engagement.mjs";
-import { othersInMind, vicariousMoodMoments } from "./vicarious.mjs";
+import { latelyLivedByFamily, othersInMind, vicariousMoodMoments } from "./vicarious.mjs";
 import { closureMoodMoments, closureOf, contentmentOf } from "./reading-closure.mjs";
 import { competenceLevel, latelyLearned, learningMoments, noveltyLevel, unfinishedLearning } from "./knowledge.mjs";
 import { repeatedGroundName } from "./repeated-ground.mjs";
@@ -393,11 +393,11 @@ const selfOf=({thread,experienceStore,at})=>selfStanding({experienceStore,thread
 // and in what it did (learning, closure answer joy ADR-0044), that spilled into
 // a general tone (dry-run:mood-feeders).
 const MEMORY_JOY=0.15;
-function moodFor({thread,experienceStore,at,self,memoryJoy=[]}){
+function moodFor({thread,experienceStore,at,self,memoryJoy=[],lately={}}){
   const attachmentLocus=locusOf(thread,"attachment_proximity");
   const mood=moodOf({
     people:[...(self?.felt??[]),...memoryJoy,
-      ...vicariousMoodMoments({experienceStore,threadId:thread.threadId,at,attachmentLocus})],
+      ...vicariousMoodMoments({experienceStore,threadId:thread.threadId,at,attachmentLocus,lately})],
     doing:[...learningMoments({experienceStore,threadId:thread.threadId,at}),
       ...closureMoodMoments({experienceStore,threadId:thread.threadId,at,attachmentLocus})],
     at,moodLocus:locusOf(thread,"mood")});
@@ -552,9 +552,9 @@ function booksBonded({thread,experienceStore,at,readings}){
   }).sort((a,b)=>b.longing-a.longing).slice(0,3);
 }
 // Those in stories still with it (ADR-0043), with what they read of them in.
-function othersFor({thread,experienceStore,at}){
+function othersFor({thread,experienceStore,at,lately={}}){
   return othersInMind({experienceStore,threadId:thread.threadId,at,
-    attachmentLocus:locusOf(thread,"attachment_proximity"),keeps:missingKeeps()})
+    attachmentLocus:locusOf(thread,"attachment_proximity"),keeps:missingKeeps(),lately})
     .map(item=>({...item,title:experienceStore.getThreadReading?.(thread.threadId,item.workRef)?.title??null}));
 }
 // For the operator's Body panel: what learning is doing to this Body at a
@@ -628,10 +628,13 @@ export function livedRegulationForLivedHistory({
   const people=experienceStore===null||perceivedPeople.length===0?null:peoplePercept({
     thread,people:perceivedPeople,experienceStore,memoryStore,at:asOf,self,
   });
-  const mood=experienceStore===null?null:moodFor({thread,experienceStore,at:asOf,self,memoryJoy:people?.memoryJoy??[]});
+  const livedLately=experienceStore===null?{}:latelyLivedByFamily({
+    experienceStore,threadId:thread.threadId,at:asOf,self,bonds:people?.bonds??[],trust:people?.trust??[],
+  });
+  const mood=experienceStore===null?null:moodFor({thread,experienceStore,at:asOf,self,memoryJoy:people?.memoryJoy??[],lately:livedLately});
   const {novelty=continuity.grounded?0:undefined,competence,unfinished,lately,bookBonds=[],closure=null,titles={}}=learningOf({thread,experienceStore,at:asOf});
   const ambience=experienceStore===null?null:ambiencePercept({thread,experienceStore,currentSituation,asOf});
-  const others=experienceStore===null?[]:othersFor({thread,experienceStore,at:asOf});
+  const others=experienceStore===null?[]:othersFor({thread,experienceStore,at:asOf,lately:livedLately});
   if(!continuity.grounded&&contact===null&&socialEnergy===null&&people===null&&self?.gap==null
     &&weariness===0&&novelty===undefined&&competence===0&&unfinished.length===0&&mood===null&&ambience===null
     &&others.length===0&&bookBonds.length===0&&(closure===null||(closure.works.length===0&&closure.understood===0)))return null;
@@ -658,8 +661,8 @@ export function livedRegulationForLivedHistory({
       ...(people===null?{}:{trust:people.trust}),
       ...(people?.bonds===undefined&&bookBonds.length===0?{}:{bonds:[...(people?.bonds??[]),...bookBonds]}),
       ...standingFrame({self,people}),
-      ...(others.length===0?{}:{others:others.map(({otherRef,family,size,attitude,situation,open,evidenceRefs})=>
-        ({otherRef,family,size,attitude,situation,open,evidenceRefs}))}),
+      ...(others.length===0?{}:{others:others.map(({otherRef,family,size,attitude,situation,open,closeToHome,evidenceRefs})=>
+        ({otherRef,family,size,attitude,situation,open,...(closeToHome?{closeToHome}:{}),evidenceRefs}))}),
       ...moodFrame(mood,self),
       ...(contact===null?{}:{contact}),
       ...(socialEnergy===null?{}:{socialEnergy}),

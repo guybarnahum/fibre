@@ -13,7 +13,7 @@
 // sets: someone read of has only the one door reading opens, so it eases to
 // almost nothing; npm run dry-run:their-shoes). A later reading of them safe,
 // or of their loss or failure, settles it.
-import { DAY_MS, HOUR_MS, fade } from "#core/src/body-level.mjs";
+import { bodyLevel, DAY_MS, HOUR_MS, fade } from "#core/src/body-level.mjs";
 import { READING_DOORS, bondOf, missingKept, regardOfOther } from "./social-body.mjs";
 
 // What happened to someone, the urge family its own life would feel it
@@ -34,16 +34,42 @@ const FRESH_FOR_MS=24*HOUR_MS;
 const FRESH_HALF_LIFE_MS=3*HOUR_MS;
 const REMEMBERED_DAYS=180;
 const MOOD_WINDOW_DAYS=7;
+const CLOSE_WINDOW_DAYS=14;
+const CLOSE_HALF_LIFE_MS=3*DAY_MS;
 const VICARIOUS_MOOD=0.5;
 const FATE_CLOSE_MOOD=0.75;
 export const OTHERS_FELT=4;
 const unsettled=(happened)=>happened==="in_danger"||happened==="nothing_much";
 const closesDanger=(happened)=>happened==="safe_again"||happened==="lost_someone"||happened==="failed";
 
+// Close to home (ADR-0043 row 4 / ADR-0045 §6.2; dry-run:encounters): what
+// this Thread has lately lived itself in each vicarious family, fading with a
+// 3-day half-life (0..1). Eases vicarious damping smoothly from 1/2 toward 1
+// in the regulation core without ever exceeding first-person intensity.
+export function latelyLivedByFamily({experienceStore=null,threadId=null,at,self=null,bonds=[],trust=[]}){
+  const standingEvents=(self?.felt??[]).filter(item=>item.at<=at)
+    .map(item=>({at:item.at,size:Math.abs(item.value)}));
+  const standing=standingEvents.length===0?0
+    :round(Math.min(1,bodyLevel({at,halfLife:CLOSE_HALF_LIFE_MS,events:standingEvents}).deviation));
+  const attachment=round(Math.min(1,(bonds??[]).reduce((max,item)=>
+    Math.max(max,item.longing??0,item.joy??0),0)));
+  const safety=round(Math.min(1,(trust??[]).reduce((max,item)=>
+    Math.max(max,item.hurt??0),0)));
+  let mastery=0;
+  if(threadId&&typeof experienceStore?.listLearning==="function"){
+    const since=new Date(Date.parse(at)-CLOSE_WINDOW_DAYS*DAY_MS).toISOString();
+    const learning=(experienceStore.listLearning(threadId,{since,until:at})??[])
+      .filter(item=>item.learning==="depth"||item.learning==="discovery")
+      .map(item=>({at:item.at,size:item.learning==="depth"?0.45:0.25}));
+    if(learning.length>0)mastery=round(Math.min(1,bodyLevel({at,halfLife:CLOSE_HALF_LIFE_MS,events:learning}).deviation));
+  }
+  return Object.freeze({standing,attachment_proximity:attachment,safety_threat:safety,mastery_itch:mastery});
+}
+
 // Those in stories still with this Thread at `at`, strongest first: who, in
 // which work, what of them it feels (the family and its signed size) and its
 // attitude toward them (warmth, as toward anyone it knows).
-export function othersInMind({experienceStore,threadId,at,attachmentLocus=null,keeps=1}){
+export function othersInMind({experienceStore,threadId,at,attachmentLocus=null,keeps=1,lately={}}){
   if(typeof experienceStore?.storyPeopleRead!=="function")return [];
   const since=(ms)=>new Date(Date.parse(at)-ms).toISOString();
   // Whoever it read of today, and whoever it read of in danger in the months before.
@@ -67,24 +93,27 @@ export function othersInMind({experienceStore,threadId,at,attachmentLocus=null,k
     if(open){
       const held=missingKept({bond:bondOf({regard,doors:READING_DOORS}),apart:(Date.parse(at)-Date.parse(last.at))/DAY_MS,
         persistence:attachmentLocus?.persistence??0,keeps});
+      const closeToHome=lately.safety_threat??0;
       felt.push({...other,family:"safety_threat",size:round(HAPPENED.in_danger[1]*held),situation:"in_danger",open:true,
-        evidenceRefs:[`sitting:${seen[danger].sittingId}`]});
+        ...(closeToHome>0?{closeToHome}:{}),evidenceRefs:[`sitting:${seen[danger].sittingId}`]});
     }
     if(fresh!==null){
       const [family,size]=HAPPENED[fresh.happened];
+      const closeToHome=lately[family]??0;
       felt.push({...other,family,size:round(fade(size,Date.parse(at)-Date.parse(fresh.at),FRESH_HALF_LIFE_MS)),
-        situation:fresh.happened,open:false,evidenceRefs:[`sitting:${fresh.sittingId}`]});
+        situation:fresh.happened,open:false,...(closeToHome>0?{closeToHome}:{}),evidenceRefs:[`sitting:${fresh.sittingId}`]});
     }
   }
+  const weight=(item)=>Math.abs(item.size*item.attitude)*(0.5+0.5*(item.closeToHome??0));
   return felt.filter(item=>item.size!==0)
-    .sort((a,b)=>Math.abs(b.size*b.attitude)-Math.abs(a.size*a.attitude)).slice(0,OTHERS_FELT);
+    .sort((a,b)=>weight(b)-weight(a)).slice(0,OTHERS_FELT);
 }
 
 // Vicarious moments from the last week that spill into mood (ADR-0043,
 // ADR-0038 B5; dry-run:mood-feeders): what happened to someone followed in a
-// story, damped to half strength (or 0.75 when settling an open danger fate in
-// relief or grief) and signed by the reader's attitude toward them.
-export function vicariousMoodMoments({experienceStore,threadId,at,attachmentLocus=null}){
+// story, damped to half strength (eased toward 1 when close to home, or 0.75
+// when settling an open danger fate in relief or grief) and signed by attitude.
+export function vicariousMoodMoments({experienceStore,threadId,at,attachmentLocus=null,lately={}}){
   if(typeof experienceStore?.storyPeopleRead!=="function")return [];
   const since=new Date(Date.parse(at)-MOOD_WINDOW_DAYS*DAY_MS).toISOString();
   const rows=experienceStore.storyPeopleRead(threadId,{since,until:at})
@@ -102,7 +131,10 @@ export function vicariousMoodMoments({experienceStore,threadId,at,attachmentLocu
     const closing=inDanger.has(key)&&closesDanger(row.happened);
     if(row.happened==="in_danger")inDanger.add(key);
     else if(closing)inDanger.delete(key);
-    const value=round(entry[1]*regard.warmth*(closing?FATE_CLOSE_MOOD:VICARIOUS_MOOD));
+    const close=lately[entry[0]]??0;
+    const baseScale=closing?FATE_CLOSE_MOOD:VICARIOUS_MOOD;
+    const scale=baseScale+(1-baseScale)*close;
+    const value=round(entry[1]*regard.warmth*scale);
     if(value!==0)moments.push(Object.freeze({at:row.at,value}));
   }
   return Object.freeze(moments);
