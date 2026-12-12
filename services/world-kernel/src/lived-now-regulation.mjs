@@ -13,8 +13,8 @@ import {
 } from "./interoceptive-cognition.mjs";
 import { regulationOrganismTrace } from "./regulation-cycle.mjs";
 import { wearinessOf } from "./engagement.mjs";
-import { othersInMind } from "./vicarious.mjs";
-import { closureOf, contentmentOf } from "./reading-closure.mjs";
+import { othersInMind, vicariousMoodMoments } from "./vicarious.mjs";
+import { closureMoodMoments, closureOf, contentmentOf } from "./reading-closure.mjs";
 import { competenceLevel, latelyLearned, learningMoments, noveltyLevel, unfinishedLearning } from "./knowledge.mjs";
 import { repeatedGroundName } from "./repeated-ground.mjs";
 import { bondOf, conversationDepletion, expectedRegard, longingOf, missingMoments, moodOf, READING_DOORS, regardOf, regardOfOther, regardShown, reunionJoy, selfStanding,
@@ -389,9 +389,17 @@ const selfOf=({thread,experienceStore,at})=>selfStanding({experienceStore,thread
   standingLocus:standingLocus(thread)});
 
 // Mood (ADR-0038 B5): the share of what this Body felt lately, toward people
-// and in what it did, that spilled into a general tone.
-function moodFor({thread,experienceStore,at,self}){
-  const mood=moodOf({people:self?.felt??[],doing:learningMoments({experienceStore,threadId:thread.threadId,at}),
+// (standing, recalled memory joy B3, vicarious story & fate feelings ADR-0043)
+// and in what it did (learning, closure answer joy ADR-0044), that spilled into
+// a general tone (dry-run:mood-feeders).
+const MEMORY_JOY=0.15;
+function moodFor({thread,experienceStore,at,self,memoryJoy=[]}){
+  const attachmentLocus=locusOf(thread,"attachment_proximity");
+  const mood=moodOf({
+    people:[...(self?.felt??[]),...memoryJoy,
+      ...vicariousMoodMoments({experienceStore,threadId:thread.threadId,at,attachmentLocus})],
+    doing:[...learningMoments({experienceStore,threadId:thread.threadId,at}),
+      ...closureMoodMoments({experienceStore,threadId:thread.threadId,at,attachmentLocus})],
     at,moodLocus:locusOf(thread,"mood")});
   return mood.level===0&&mood.baseline===0?null:mood;
 }
@@ -466,13 +474,16 @@ function peoplePercept({thread,people=[],experienceStore,memoryStore=null,at,kno
   if(regards.length===0)return null;
   const attachment=locusOf(thread,"attachment_proximity");
   let apart=null;
+  const memoryJoy=[];
   const bonds=regards.map(({person,regard})=>{
     const bond=bondOf({regard,doors:regard.doors??[]});
     if(bond===0)return null;
     apart??=experienceStore?missingMoments({experienceStore,memoryStore,threadId:thread.threadId,at}):null;
+    const reminders=apart?.remindersOf(person.threadId)??[];
+    for(const when of reminders)memoryJoy.push({at:when,value:rounded(MEMORY_JOY*bond)});
     const longing=longingOf({bond,regard,orientation:attachment?.orientation??null,
       persistence:attachment?.persistence??0,keeps:missingKeeps(),at,absorbed:apart?.absorbed??[],
-      reminders:apart?.remindersOf(person.threadId)??[]});
+      reminders});
     const present=person.present!==false;
     return {personRef:person.threadId,bond,present,longing:longing.level,
       ...(present?{joy:reunionJoy({bond,regard,longing:longing.level})}:{}),
@@ -490,6 +501,7 @@ function peoplePercept({thread,people=[],experienceStore,memoryStore=null,at,kno
     trust:regards.map(({person,regard})=>({personRef:person.threadId,trust:regard.trust,
       hurt:regard.hurt,revived:regard.revived,evidenceRefs:[person.evidenceRef]})),
     ...(bonds.length===0?{}:{bonds}),
+    ...(memoryJoy.length===0?{}:{memoryJoy}),
     ...(standing.people.length===0?{}:{standingPeople:standing.people}),
     ...(standing.triggers.length===0?{}:{urgeTriggers:standing.triggers}),
     ...(unfamiliarPeople.length===0?{}:{
@@ -613,10 +625,10 @@ export function livedRegulationForLivedHistory({
   // weary it is of what it has been going over (S5b).
   const self=experienceStore===null?null:selfOf({thread,experienceStore,at:asOf});
   const weariness=experienceStore===null?0:wearyOf({thread,experienceStore,at:asOf});
-  const mood=experienceStore===null?null:moodFor({thread,experienceStore,at:asOf,self});
   const people=experienceStore===null||perceivedPeople.length===0?null:peoplePercept({
     thread,people:perceivedPeople,experienceStore,memoryStore,at:asOf,self,
   });
+  const mood=experienceStore===null?null:moodFor({thread,experienceStore,at:asOf,self,memoryJoy:people?.memoryJoy??[]});
   const {novelty=continuity.grounded?0:undefined,competence,unfinished,lately,bookBonds=[],closure=null,titles={}}=learningOf({thread,experienceStore,at:asOf});
   const ambience=experienceStore===null?null:ambiencePercept({thread,experienceStore,currentSituation,asOf});
   const others=experienceStore===null?[]:othersFor({thread,experienceStore,at:asOf});
@@ -672,7 +684,7 @@ export function socialBodyInConversation({thread,start,regard,turns,asOf,other,s
   const fresh=[...heardNow].reverse().map(item=>({act:item.act,by:"them",at:asOf,witnesses:item.witnesses??0}));
   const now=talkedOverNow===0&&fresh.length===0?regard:{...regard,lately:[...fresh,
     ...Array.from({length:talkedOverNow},()=>({act:"talked_over",by:"them",at:asOf,witnesses:0})),...(regard.lately??[])]};
-  const {standingPeople,urgeTriggers,...people}=peoplePercept({thread,people:[other],at:asOf,known:now,self})??{};
+  const {standingPeople,urgeTriggers,memoryJoy:_mj,...people}=peoplePercept({thread,people:[other],at:asOf,known:now,self})??{};
   // What learning lately did for it, felt in the talk as everywhere else (ADR-0041).
   const exploration={...(people.exploration??{}),...(weariness>0?{weariness}:{}),
     ...(learning.novelty===undefined?{}:{novelty:learning.novelty})};
@@ -710,7 +722,7 @@ export function bodyTowardPeople({thread,people,experienceStore,memoryStore=null
   const self=selfOf({thread,experienceStore,at:asOf});
   const percept=peoplePercept({thread,people,experienceStore,memoryStore,at:asOf,self});
   if(percept===null)return null;
-  const {standingPeople,urgeTriggers,...rest}=percept;
+  const {standingPeople,urgeTriggers,memoryJoy:_mj,...rest}=percept;
   return evaluateIntrinsicRegulation({
     perceptFrame:{asOf,...rest,...standingFrame({self:null,people:{standingPeople,urgeTriggers}})},
     runtimeBaselines:thread.genome?.runtimeBaselines??{},

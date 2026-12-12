@@ -18,6 +18,8 @@ const HOLDS_DAYS=7,EASES_HALF_LIFE_DAYS=21;   // as missing eases (ADR-0038 B3, 
 const WORKED_OUT=1.5;              // worked out is sweeter than told
 const UNDERSTOOD_HALF_LIFE_MS=8*HOUR_MS;
 const CONTENTMENT_HALF_LIFE_DAYS=30;
+const MOOD_WINDOW_DAYS=7;
+const MAX_CLOSURE_MOOD=0.85;
 const rounded=(value)=>Math.round(value*1e6)/1e6;
 
 // How much a finished work still contents it, from 1 at the ending, halving every month.
@@ -53,4 +55,20 @@ export function closureOf({experienceStore,threadId,at,closureLocus=null,attachm
       *(item.how==="worked_out"?WORKED_OUT:1)}))}).level);
   return Object.freeze({works:Object.freeze(works),understood,
     evidenceRefs:Object.freeze(answered.map(item=>`question:${item.questionId}`).slice(-4))});
+}
+
+// Answered burning questions of the last week as positive doing moments for
+// mood (ADR-0044, ADR-0038 B5; dry-run:mood-feeders): working an answer out
+// lifts mood more than being told.
+export function closureMoodMoments({experienceStore,threadId,at,attachmentLocus=null}){
+  if(typeof experienceStore?.questionsAnswered!=="function")return [];
+  const since=new Date(Date.parse(at)-MOOD_WINDOW_DAYS*DAY_MS).toISOString();
+  const answered=experienceStore.questionsAnswered(threadId,{since,until:at});
+  if(answered.length===0)return [];
+  return Object.freeze(answered.map(item=>{
+    const value=rounded(Math.min(MAX_CLOSURE_MOOD,
+      tensionOf({experienceStore,threadId,workRef:item.workRef,at:item.at,attachmentLocus})
+      *(item.how==="worked_out"?WORKED_OUT:1)));
+    return Object.freeze({at:item.at,value});
+  }).filter(item=>item.value>0));
 }

@@ -148,6 +148,7 @@
     "dry-run:social-signal": "node --disable-warning=ExperimentalWarning tools/dry-run/social-signal.mjs",
     "dry-run:ambience": "node --disable-warning=ExperimentalWarning tools/dry-run/ambience.mjs",
     "dry-run:mood": "node tools/deployment/run-with-progress.mjs dry-run:mood node --disable-warning=ExperimentalWarning tools/dry-run/mood.mjs",
+    "dry-run:mood-feeders": "node --disable-warning=ExperimentalWarning tools/dry-run/mood-feeders.mjs",
     "library:keep": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/ops/library-keep.mjs",
     "library:fill": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/library/fill-library.mjs",
     "library:newsstand": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/library/fill-library.mjs --news-only",

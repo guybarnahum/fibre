@@ -33,8 +33,12 @@ export const STRUCK_WORDS=Object.freeze(["admire","ordinary","dislike"]);
 const FRESH_FOR_MS=24*HOUR_MS;
 const FRESH_HALF_LIFE_MS=3*HOUR_MS;
 const REMEMBERED_DAYS=180;
+const MOOD_WINDOW_DAYS=7;
+const VICARIOUS_MOOD=0.5;
+const FATE_CLOSE_MOOD=0.75;
 export const OTHERS_FELT=4;
 const unsettled=(happened)=>happened==="in_danger"||happened==="nothing_much";
+const closesDanger=(happened)=>happened==="safe_again"||happened==="lost_someone"||happened==="failed";
 
 // Those in stories still with this Thread at `at`, strongest first: who, in
 // which work, what of them it feels (the family and its signed size) and its
@@ -74,5 +78,33 @@ export function othersInMind({experienceStore,threadId,at,attachmentLocus=null,k
   }
   return felt.filter(item=>item.size!==0)
     .sort((a,b)=>Math.abs(b.size*b.attitude)-Math.abs(a.size*a.attitude)).slice(0,OTHERS_FELT);
+}
+
+// Vicarious moments from the last week that spill into mood (ADR-0043,
+// ADR-0038 B5; dry-run:mood-feeders): what happened to someone followed in a
+// story, damped to half strength (or 0.75 when settling an open danger fate in
+// relief or grief) and signed by the reader's attitude toward them.
+export function vicariousMoodMoments({experienceStore,threadId,at,attachmentLocus=null}){
+  if(typeof experienceStore?.storyPeopleRead!=="function")return [];
+  const since=new Date(Date.parse(at)-MOOD_WINDOW_DAYS*DAY_MS).toISOString();
+  const rows=experienceStore.storyPeopleRead(threadId,{since,until:at})
+    .slice().sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
+  if(rows.length===0)return [];
+  const inDanger=new Set();
+  const moments=[];
+  for(const row of rows){
+    const key=`${row.workRef}\u0000${row.whoKey}`;
+    const entry=HAPPENED[row.happened];
+    if(entry===undefined)continue;
+    const afterRead=new Date(Date.parse(row.at)+1).toISOString();
+    const regard=regardOfOther({experienceStore,threadId,other:{kind:"story",workRef:row.workRef,who:row.who},at:afterRead,attachmentLocus});
+    if(regard.warmth===0)continue;
+    const closing=inDanger.has(key)&&closesDanger(row.happened);
+    if(row.happened==="in_danger")inDanger.add(key);
+    else if(closing)inDanger.delete(key);
+    const value=round(entry[1]*regard.warmth*(closing?FATE_CLOSE_MOOD:VICARIOUS_MOOD));
+    if(value!==0)moments.push(Object.freeze({at:row.at,value}));
+  }
+  return Object.freeze(moments);
 }
 const round=(value)=>Math.round(value*1e6)/1e6;
