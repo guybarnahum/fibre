@@ -38,7 +38,15 @@ const MODERN_SECTIONS=Object.freeze([
   {kind:"news",where:"on the newspaper table",section:(week)=>`table:week-${week}`,pages:8},
   {kind:"article",where:"in the reference corner",section:()=>"reference",pages:4},
 ].map(Object.freeze));
-const WHAT=Object.freeze({article:"an article",news:"a news piece",abstract:"a paper's abstract",transcript:"a talk, written down"});
+const WHAT=Object.freeze({article:"an article",news:"a news piece",abstract:"a paper's abstract",transcript:"a talk, written down",
+  story:"a short story",essay:"an essay",play:"a play",discussion:"a discussion, written down"});
+// The rack a place keeps by what it is (ADR-0042 venue shelves): a café its
+// reading rack of news, stories, essays and talk; a library its stories and
+// plays. By the place, never by the Thread.
+const VENUE_RACKS=Object.freeze([
+  {when:(affordances)=>affordances.includes("Coffee"),shelf:"cafe",where:"on the café's reading rack"},
+  {when:()=>true,shelf:"fiction",where:"on the stories and plays shelf"},
+].map(Object.freeze));
 const RETURNS_DAYS=7;
 const BOOKS_IN_REACH=4;
 const MAX_ITEMS=6;
@@ -80,7 +88,7 @@ export async function displayHoldings({venueRef,catalogue,experienceStore,at,war
 // What is within reach on one visit (W1): the week's display, the one shelf
 // this walk happens to pass (by the venue and the moment, never by what the
 // Thread cares about), and the returns cart of books others read here lately.
-export async function booksWithinReach({venueRef,threadId,catalogue,experienceStore,at,warn=console.warn}){
+export async function booksWithinReach({venueRef,threadId,catalogue,experienceStore,at,affordances=[],warn=console.warn}){
   const display=await displayHoldings({venueRef,catalogue,experienceStore,at,warn});
   const shelf=LIBRARY_SHELVES[pick([venueRef,at,"shelf"],LIBRARY_SHELVES.length)];
   const shelved=await sectionHoldings({venueRef,section:`shelf:${shelf.topic}`,
@@ -94,6 +102,13 @@ export async function booksWithinReach({venueRef,threadId,catalogue,experienceSt
     const holdings=await sectionHoldings({venueRef,section:corner.section(week),
       query:{page:1+pick([venueRef,corner.kind,week],corner.pages),kind:corner.kind},catalogue,experienceStore,at,warn});
     modern.push(Object.freeze({where:corner.where,holdings}));
+  }
+  // And the rack this kind of place keeps, when the catalogue holds stories.
+  if((catalogue?.kinds??[]).includes("story")){
+    const rack=VENUE_RACKS.find(item=>item.when(affordances));
+    const holdings=await sectionHoldings({venueRef,section:`rack:${rack.shelf}:week-${week}`,
+      query:{page:1+pick([venueRef,rack.shelf,week],4),shelf:rack.shelf},catalogue,experienceStore,at,warn});
+    modern.push(Object.freeze({where:rack.where,holdings}));
   }
   return Object.freeze({display,shelf:Object.freeze({name:shelf.name,holdings:shelved}),returns,modern:Object.freeze(modern)});
 }
@@ -151,6 +166,9 @@ export function ownBooksFelt({experienceStore,threadId,frame,at}){
     const holding=experienceStore.getVenueHolding?.(reading.holdingRef)??null;
     if(holding===null)continue;
     if(reading.status==="reading"&&felt(reading.workRef))own.push(holding);
+    // One it put aside still comes to its eye while a question it left is felt.
+    else if(reading.status==="set_aside"&&felt(reading.workRef,["closure"]))
+      own.push({...holding,yours:"You put this aside, but something in it still puzzles you."});
     else if(reading.status==="finished"&&felt(reading.workRef,["attachment_proximity"]))
       own.push({...holding,yours:"You finished this a while ago, and it has been coming back to you."});
     else if(reading.status==="reading"&&frame!=null

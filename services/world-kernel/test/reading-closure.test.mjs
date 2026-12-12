@@ -107,6 +107,8 @@ test("its own books come to its eye only while a pull toward them is felt; one n
   assert.equal(own("reading", "closure").length, 1, "a book whose question pulled was not in its glance");
   assert.equal(own("reading", null).length, 0, "a book nothing drew it back to was in its glance");
   assert.equal(own("finished", "mastery_itch").length, 0, "a finished book came back to it without being missed");
+  assert.match(own("set_aside", "closure")[0]?.yours ?? "", /put this aside/u, "a book put aside whose question still pulled did not come back to its eye");
+  assert.equal(own("set_aside", "attachment_proximity").length, 0, "a book put aside came back for missing alone");
   assert.match(own("finished", "attachment_proximity")[0]?.yours ?? "", /finished/u, "a missed finished book did not come back to its eye");
   assert.equal(recorded.length, 0, "a book read three days ago was let go");
   own("reading", null, daysAgo(15));

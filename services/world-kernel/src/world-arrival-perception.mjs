@@ -101,7 +101,8 @@ export function createWorldArrivalPerception({
           // Books within reach are there whether or not anyone else is: the
           // week's display, the shelf this walk passes, the returns cart.
           const reach=eligible&&fresh&&holdsBooks(place)
-            ?await booksWithinReach({venueRef:obligation.venueRef,threadId:arrival.threadId,catalogue,experienceStore,at})
+            ?await booksWithinReach({venueRef:obligation.venueRef,threadId:arrival.threadId,catalogue,experienceStore,at,
+              affordances:place.affordances??[]})
             :null;
           const holdings=reach===null?[]:[...reach.display,...reach.shelf.holdings,...reach.returns,
             ...reach.modern.flatMap(corner=>corner.holdings)];

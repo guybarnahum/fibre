@@ -2888,6 +2888,17 @@ export class LivedExperienceStore {
         encounters:row.encounters,firstAt:row.first_at,lastAt:row.last_at})]));
   }
 
+  // Each subject this Thread holds with where it came from (a work it read,
+  // or someone it heard it from), most lately met first.
+  knowledgeSources(threadId,{until,limit=60}){
+    assertId("knowledge threadId",threadId);
+    assertIsoTimestamp("knowledge until",until);
+    return Object.freeze(this.#database.prepare(`SELECT subject_key,MIN(subject) AS subject,source_kind,source_ref,MAX(at) AS last_at
+      FROM thread_knowledge_events WHERE thread_id=? AND at<? GROUP BY subject_key,source_kind,source_ref
+      ORDER BY last_at DESC LIMIT ?`).all(threadId,until,limit).map(row=>Object.freeze({key:row.subject_key,subject:row.subject,
+        sourceKind:row.source_kind,sourceRef:row.source_ref,lastAt:row.last_at})));
+  }
+
   // Learning lived lately, for the Body: one entry per encounter and kind.
   listLearning(threadId,{since,until}){
     assertId("knowledge threadId",threadId);

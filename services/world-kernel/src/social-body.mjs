@@ -19,11 +19,12 @@ const KNOWING_SCALE=4;
 // every two weeks apart. Only someone known can be out of date.
 const CURRENT_HALF_LIFE_DAYS=14;
 
-// The battery: each turn of talk costs the Body in proportion to how
-// unknown the other is, a little for catching up, plus the harm they might
-// do. Expected harm starts at the same species baseline toward everyone and
-// falls as trust is lived.
+// The battery: each turn of talk costs the Body a base conversational effort
+// owed to anyone (ADR-0036; dry-run:social-battery moves tiring+ talks from
+// 1/59 into realistic dynamic range while strangers still cost >2x friends),
+// plus unfamiliarity, catching up, and expected harm.
 const TURN_COST=0.03;
+const BASE_EFFORT=0.65;
 const STALE_COST=0.25;
 const EXPECTED_HARM=0.5;
 const MESSAGE_WEIGHT=0.5;
@@ -529,7 +530,7 @@ export function missingMoments({experienceStore,memoryStore=null,threadId,at}){
 
 // What one turn of talk (or one message) with a person costs this Body.
 export function exposureCost({knowing=0,staleness=0,trust=0,kind="conversation"}){
-  return TURN_COST*((1-knowing)+STALE_COST*staleness+EXPECTED_HARM*(1-trust))*(kind==="message"?MESSAGE_WEIGHT:1);
+  return TURN_COST*(BASE_EFFORT+(1-knowing)+STALE_COST*staleness+EXPECTED_HARM*(1-trust))*(kind==="message"?MESSAGE_WEIGHT:1);
 }
 
 // Depletion after a run of exposures, recovering between them and after the
@@ -566,5 +567,5 @@ export function socialEnergyEvidence({threadId,experienceStore,asOf,trustLocus=n
 // patience for the same, and for anyone.
 export function conversationDepletion({start,turns,knowing=0,staleness=0,trust=0,weariness=0,frustration=0}){
   return Math.min(1,(start?.depletion??0)+turns*(exposureCost({knowing,staleness,trust})
-    +0.5*(weariness+frustration)*TURN_COST));
+    +0.6*(weariness+frustration)*TURN_COST));
 }

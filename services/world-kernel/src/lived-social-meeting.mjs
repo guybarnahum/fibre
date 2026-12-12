@@ -30,6 +30,7 @@ import { bookInHand } from "./scene-glance.mjs";
 import { recentExchanges } from "./engagement.mjs";
 import { createExchangeMeaning } from "./exchange-meaning.mjs";
 import { namedGround } from "./repeated-ground.mjs";
+import { learnedFromTelling } from "./knowledge.mjs";
 
 const MEMORY_LIMIT = 6;
 // How many of the people present one social consideration can hold at once.
@@ -623,11 +624,17 @@ export function createSocialMeetingService({
           &&beat.completion==="interrupted").length}));
     };
     // How the talk holds each participant, in its own reading, turn by turn;
-    // and whether it goes over ground it has covered lately (S5b).
-    const readingsFor=(self)=>{
+    // and whether it goes over ground it has covered lately (S5b). What the
+    // other just said, when it was new to it, may be something it learns from them.
+    const readingsFor=(self,other)=>{
       let turn=0;
-      return (reading)=>experienceStore.recordEngagementReading?.({threadId:self.thread.threadId,reading,
-        sourceKind:"turn",sourceRef:`live:${self.thread.threadId}:${at}:${turn++}`,at});
+      return async(reading,story=null)=>{
+        experienceStore.recordEngagementReading?.({threadId:self.thread.threadId,reading,
+          sourceKind:"turn",sourceRef:`live:${self.thread.threadId}:${at}:${turn++}`,at});
+        const said=(story?.beats??[]).filter(beat=>beat.kind==="utterance"&&beat.actorThreadId===other.thread.threadId).at(-1)?.text;
+        if(said)await learnedFromTelling({experienceStore,meaning,hearerThreadId:self.thread.threadId,
+          tellerThreadId:other.thread.threadId,reading,text:said,at}).catch(()=>null);
+      };
     };
     // How the other's last words or gesture treated each participant, in its
     // own reading, turn by turn (ADR-0037 C3b): its perception, recorded at
@@ -660,7 +667,7 @@ export function createSocialMeetingService({
     const speakerFacing=(self,other,heard=[])=>Object.freeze({
       ...self,
       feltBody:feltBodyFor(self,other,heard),
-      onReading:readingsFor(self),
+      onReading:readingsFor(self,other),
       onHeard:heardFor(self,other,heard),
       sameGround:sameGroundFor(self),
       perspective:Object.freeze({

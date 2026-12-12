@@ -617,3 +617,45 @@ export function feltSocialBody(regulationFrame){
   lines.push(...feltAmbience(regulationFrame));
   return lines;
 }
+
+// Live-turn salience filter (dry-run:social-signal, Dec 11): keeps feltSocialBody
+// complete for the Body panel and planning while preventing 9-13 line warm/praise
+// flooding from drowning tiredness, weariness, or standing stings during live talk.
+const LIVE_BODY_RULES=Object.freeze([
+  {kind:"battery",priority:100,rx:/Talking (?:has begun to tire|is tiring) you|You are worn out by talk/u},
+  {kind:"restore",priority:95,rx:/would restore you\.|would revive you/u},
+  {kind:"weary",priority:90,rx:/You have had enough of /u},
+  {kind:"stung",priority:88,rx:/stung|slight|short on patience|under your skin|do not give you the regard|count for little|hurts|guarded|not quite at ease/u},
+  {kind:"vicarious",priority:85,rx:/afraid for |heart goes out to |galls you |not sorry to see |glad for |sorry for |sting as if/u},
+  {kind:"hungry",priority:80,rx:/hungry for |miss company|little real company|badly want company|You miss /u},
+  {kind:"share",priority:60,rx:/Something has lifted you; you want to tell|Something you came across is still with you|on your mind:/u},
+  {kind:"lift",priority:45,rx:/Discovering something new has lit you up|Something new you came across has lifted you/u},
+  {kind:"mastery",priority:40,rx:/Getting deeper into something you know|Going further in what you know/u},
+  {kind:"promising",priority:35,rx:/They tend to bring you something new/u},
+  {kind:"valued",priority:30,rx:/People value you more|It warms you that they took notice|good spirits|high spirits|going well for you lately|lighter today/u},
+  {kind:"calm",priority:10,rx:/You feel at ease with your place among these people/u},
+]);
+const LIVE_BODY_MAX_LINES=4;
+export function liveTurnSocialBody(lines,{dull=false,spokenSoFar=0,maxLines=LIVE_BODY_MAX_LINES}={}){
+  if(!Array.isArray(lines)||lines.length===0)return [];
+  const tagged=lines.map((text,idx)=>{
+    const rule=LIVE_BODY_RULES.find(item=>item.rx.test(String(text??"")))??{kind:"other",priority:50};
+    return {text,idx,kind:rule.kind,priority:rule.priority};
+  });
+  const hasBattery=tagged.some(item=>item.kind==="battery");
+  const hasWeary=tagged.some(item=>item.kind==="weary");
+  const isDull=dull||hasWeary;
+  let kept=tagged.filter(item=>{
+    if(item.kind==="calm")return false;
+    if(isDull&&(item.kind==="lift"||item.kind==="mastery"))return false;
+    if(item.kind==="share"&&(hasBattery||hasWeary||spokenSoFar>=2))return false;
+    return true;
+  });
+  if(maxLines>0&&kept.length>maxLines){
+    kept=[...kept]
+      .sort((a,b)=>b.priority-a.priority||a.idx-b.idx)
+      .slice(0,maxLines)
+      .sort((a,b)=>a.idx-b.idx);
+  }
+  return kept.map(item=>item.text);
+}

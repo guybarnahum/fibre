@@ -12,6 +12,7 @@ import {MOMENT_SCHEMA,admitMoments,momentsInReflection,normalizeMoments} from ".
 import {formLivelihood,livelihoodPlaceOffer,strandedLivelihood} from "./thread-livelihood.mjs";
 import {REGARD_SCHEMA,admitRegard,normalizeRegard} from "./perceived-regard.mjs";
 import {ENGAGEMENT_READINGS,RECORDED_READINGS} from "./engagement.mjs";
+import {learnedFromTelling} from "./knowledge.mjs";
 import {createExchangeMeaning} from "./exchange-meaning.mjs";
 import {createRepeatedGroundNaming} from "./repeated-ground.mjs";
 import {livedRegulationForLivedHistory} from "./lived-now-regulation.mjs";
@@ -696,6 +697,12 @@ export function createExperienceConsolidationProcess({
     if(decision.engagement!==null&&decision.engagement!==undefined)experienceStore.recordEngagementReading?.({
       threadId:consolidation.threadId,reading:decision.engagement,sourceKind:"reflection",
       sourceRef:consolidation.consolidationId,at:consolidation.startedAt,note:decision.newToIt??null});
+    // A message that reached it as new may be something it learns from its
+    // writer (ADR-0041 W3), by what the message itself says. Only written
+    // words: what was said in live talk was learned from as it was heard.
+    for(const beat of encounterStories.flatMap(story=>story?.story?.beats??[]).filter(beat=>beat.authorThreadId&&beat.text))
+      await learnedFromTelling({experienceStore,meaning,hearerThreadId:consolidation.threadId,tellerThreadId:beat.authorThreadId,
+        reading:decision.engagement,text:beat.text,at:consolidation.startedAt}).catch(()=>null);
 
     // Regard as this Thread perceived it, for its Body's felt status (ADR-0037).
     const regard=typeof experienceStore.recordPerceivedRegard==="function"?admitRegard({

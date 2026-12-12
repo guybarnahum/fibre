@@ -1,12 +1,27 @@
 import { relayExpressionIntoLiveEncounter } from "./live-encounter-expression.mjs";
 import { promptRequest } from "./cognition-prompts.mjs";
 import { RECORDED_READINGS } from "./engagement.mjs";
+import { liveTurnSocialBody } from "./interoceptive-cognition.mjs";
 import {
   assertId,
   assertPlainObject,
   canonicalJson,
   sha256,
 } from "./persistence-common.mjs";
+
+const LIVE_VERBOSE_KINDS=new Set(["interest","livelihood"]);
+const LIVE_EVIDENCE_MAX_CHARS=260;
+// Keep full meaning-bearing interest/livelihood prose in storage and consolidation,
+// while trimming multi-paragraph blocks during live turns so Body and scene stay legible.
+export function compactLiveSelfEvidence({kind,text}){
+  const raw=String(text??"").trim();
+  if(!LIVE_VERBOSE_KINDS.has(kind)||raw.length<=LIVE_EVIDENCE_MAX_CHARS)return {kind,text:raw};
+  const slice=raw.slice(0,LIVE_EVIDENCE_MAX_CHARS);
+  const stop=Math.max(slice.lastIndexOf(". "),slice.lastIndexOf("? "),slice.lastIndexOf("! "));
+  if(stop>=Math.floor(LIVE_EVIDENCE_MAX_CHARS*0.45))return {kind,text:slice.slice(0,stop+1).trim()};
+  const space=slice.lastIndexOf(" ");
+  return {kind,text:`${(space>80?slice.slice(0,space):slice).trim()}…`};
+}
 
 function requestId(kind, input) {
   return `${kind}_${sha256(canonicalJson(input))}`;
@@ -39,6 +54,9 @@ function socialLiveInput({
   }
   assertPlainObject("live social opportunity",opportunity);
 
+  const spokenSoFar=story.beats.filter(beat=>beat.kind==="utterance").length;
+  const liveBody=liveTurnSocialBody(body,{dull:Boolean(sameGround),spokenSoFar});
+
   // The Thread speaks from its own developed self and present, and perceives
   // the other person only as it can: observable appearance, a name it actually
   // knows, and what it noticed of them before.
@@ -49,7 +67,7 @@ function socialLiveInput({
       selfModel:thread.currentState?.selfModel??"",
     },
     developedSelfEvidence:(perspective.developedSelfEvidence??[])
-      .map(({kind,text})=>({kind,text})),
+      .map(compactLiveSelfEvidence),
     currentSituation:{
       since:situation.establishedAt??null,
       place:perspective.placeName??null,
@@ -65,12 +83,12 @@ function socialLiveInput({
     liveInteraction:{
       // How long they have been talking, in turns spoken, so a person can
       // feel a conversation running its course.
-      spokenSoFar:story.beats.filter(beat=>beat.kind==="utterance").length,
+      spokenSoFar,
       heardSoFar:liveEncounter.heardSoFar(thread.threadId),
       perceivedWorldEvents:liveEncounter.perceivedWorldEvents(thread.threadId),
       opportunity:structuredClone(opportunity),
-      // How this Body feels the talk now, in words (ADR-0036).
-      ...(body.length===0?{}:{body:[...body]}),
+      // How this Body feels the talk now, in words (ADR-0036; top pressure-first signals).
+      ...(liveBody.length===0?{}:{body:liveBody}),
       // A fact, for this Thread's own judgment: whether this talk goes over
       // ground it has covered lately (S5b).
       ...(sameGround?{sameGround}:{}),
@@ -217,7 +235,7 @@ export async function takeLiveSocialTurn({
     await events.return?.();
     return SILENCE;
   }
-  if(turn?.reading&&turn.reading!=="none")onReading?.(turn.reading);
+  if(turn?.reading&&turn.reading!=="none")await onReading?.(turn.reading,story);
   if(turn?.heard&&turn.heard!=="none")onHeard?.(turn.heard);
   if(!turn||SPEECH.has(turn.decision)&&turn.rest.trim()===""){
     await remainder(events);

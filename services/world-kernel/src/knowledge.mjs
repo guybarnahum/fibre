@@ -7,6 +7,9 @@
 // other urge. Nothing here judges what is worth knowing; subjects are the
 // catalogue's own words for a work.
 import { bodyLevel, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
+import { contentWords } from "./conversation-shape.mjs";
+import { closeness } from "./meaning-vectors.mjs";
+import { sha256 } from "./persistence-common.mjs";
 
 // Catalogue groupings that name a collection, not what a work is about.
 const COLLECTION=/^(best books|harvard classics|banned books|movie books|bestsellers|gutenberg|contemporary reviews)\b/iu;
@@ -35,6 +38,63 @@ export function learningFromReading({held,work,continuing}){
   const unknown=subjects.filter(item=>!held.has(item.key));
   return Object.freeze({learning:!continuing&&unknown.length>0?"discovery":"depth",subjects});
 }
+
+// Learning from someone (ADR-0041 W3: "World records that the hearer learned
+// it from the teller"; Gemini's review, Dec 11: by what was actually said).
+// When what someone said or wrote reached this Thread as new or somewhat
+// new, by its own reading, and those words were about something the teller
+// knows and this Thread does not (a work it read, by its title, author or
+// subjects, or what it heard from someone), it now knows those subjects,
+// from them. By meaning where measured; else by the work's own names in the
+// words (an English heuristic, a named limit). Talk about the weather passes
+// nothing on; a teller's reading never spoken of leaks nothing. Heard
+// knowledge can be passed on in turn (book → Thread → Thread). Once per telling.
+const ABOUT=0.5;
+const TOLD_AT_MOST=3;
+const WORKS_IN_MIND=8;
+export async function learnedFromTelling({experienceStore,meaning=null,hearerThreadId,tellerThreadId,reading,text,at}){
+  if(!["new","some_new"].includes(reading)||hearerThreadId===tellerThreadId||typeof text!=="string"||!text.trim())return null;
+  if(typeof experienceStore?.knowledgeSources!=="function"||typeof experienceStore.recordKnowledge!=="function")return null;
+  const held=experienceStore.subjectsHeld(hearerThreadId,{until:at});
+  // What the teller knows that the hearer does not, by where it came from.
+  const sources=new Map();
+  for(const item of experienceStore.knowledgeSources(tellerThreadId,{until:at})){
+    if(held.has(item.key))continue;
+    const source=sources.get(item.sourceRef)??{sourceRef:item.sourceRef,sourceKind:item.sourceKind,subjects:[]};
+    source.subjects.push(Object.freeze({key:item.key,subject:item.subject}));
+    sources.set(item.sourceRef,source);
+  }
+  const candidates=[...sources.values()].slice(0,WORKS_IN_MIND).map(source=>{
+    const read=source.sourceKind==="book"?experienceStore.getThreadReading?.(tellerThreadId,source.sourceRef)??null:null;
+    const holding=read===null?null:experienceStore.getVenueHolding?.(read.holdingRef)??null;
+    const names=[read?.title??"",...(holding?.work?.authors??[]).map(author=>author.name)].filter(Boolean);
+    return {...source,names,about:`${names.join(", ")}${names.length?": ":""}${source.subjects.map(item=>item.subject).join("; ")}`};
+  });
+  if(candidates.length===0)return null;
+  const said=wordsOf([text]);
+  const named=(candidate)=>[...wordsOf([...candidate.names,...candidate.subjects.map(item=>item.subject)])].some(word=>said.has(word));
+  let near=new Set();
+  if(meaning?.measured){
+    try{
+      const vectors=await meaning.measure([{ref:`told:${hearerThreadId}:${at}:${sha(text)}`,at,text},
+        ...candidates.map(candidate=>({ref:`known-of:${candidate.sourceRef}`,at,text:candidate.about}))]);
+      const spoken=vectors.get(`told:${hearerThreadId}:${at}:${sha(text)}`);
+      if(spoken)near=new Set(candidates.filter(candidate=>{
+        const vector=vectors.get(`known-of:${candidate.sourceRef}`);
+        return vector&&closeness(spoken,vector)>=ABOUT;
+      }).map(candidate=>candidate.sourceRef));
+    }catch{}
+  }
+  const told=candidates.filter(candidate=>near.has(candidate.sourceRef)||named(candidate))
+    .flatMap(candidate=>candidate.subjects).slice(0,TOLD_AT_MOST);
+  if(told.length===0)return null;
+  experienceStore.recordKnowledge({threadId:hearerThreadId,learning:"discovery",subjects:told,
+    sourceKind:"heard",sourceRef:`thread:${tellerThreadId}`,at});
+  return Object.freeze({from:tellerThreadId,subjects:Object.freeze(told)});
+}
+const sha=(text)=>sha256(text).slice(0,16);
+// Content words, a possessive read as its name ("Josephus's" is Josephus).
+const wordsOf=(texts)=>new Set([...contentWords(texts)].map(word=>word.replace(/['’]s$/u,"")));
 
 const WEEK_HOURS=168;
 const NOVELTY_HALF_LIFE_HOURS=12;

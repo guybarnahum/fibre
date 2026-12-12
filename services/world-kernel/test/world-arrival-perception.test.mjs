@@ -778,6 +778,29 @@ test("a library offers books by chance: a weekly display, the shelf a walk passe
 // newspaper table (the week's news) and a reference corner; nothing is asked
 // for before it appeared, a glance and a reading say what each work is, and a
 // catalogue of books alone leaves the library as it was.
+test("a place keeps the rack its kind of place keeps: a café its reading rack, a library its stories and plays, met as what they are",async()=>{
+  const sections=new Map();
+  const store={listVenueHoldings:(venueRef,section)=>sections.get(`${venueRef}/${section}`)??[],
+    recordVenueHoldings:({venueRef,section,works})=>{
+      const held=works.map((work,position)=>({holdingRef:`hld_${section}_${position}`,venueRef,section,position,work}));
+      sections.set(`${venueRef}/${section}`,held);return held;}};
+  const story=(i)=>({source:"wikisource",sourceId:`story-${i}`,title:`Story ${i}`,authors:[{name:"A writer"}],languages:["en"],
+    subjects:["Fiction"],textUrl:null,evidenceRef:`https://example.org/story/${i}`,kind:"story",publishedAt:"1900-01-01T00:00:00Z"});
+  const asked=[];
+  const catalogue={kinds:["book","story"],async listWorks(query){asked.push(query);return query.shelf?[0,1].map(story):WORKS;}};
+  const at="2026-11-23T10:00:00.000Z";
+  const cafe=await booksWithinReach({venueRef:"venue_cafe",threadId:"thr_kadir",catalogue,experienceStore:store,at,affordances:["Coffee","Reading"]});
+  const library=await booksWithinReach({venueRef:"venue_library",threadId:"thr_kadir",catalogue,experienceStore:store,at,affordances:["Reading"]});
+  assert.deepEqual(asked.filter(query=>query.shelf).map(query=>query.shelf),["cafe","fiction"],"a place's rack was not the one its kind of place keeps");
+  assert.deepEqual([cafe.modern.at(-1).where,library.modern.at(-1).where],["on the café's reading rack","on the stories and plays shelf"]);
+  const items=Array.from({length:24},(_,h)=>glanceItems({venueRef:"venue_cafe",at:`2026-11-23T${String(h).padStart(2,"0")}:00:00.000Z`,
+    holdings:cafe.display,shelf:cafe.shelf,returns:[],modern:cafe.modern})).flat();
+  assert.equal(items.find(item=>item.where==="on the café's reading rack")?.what,"a short story","a story on the rack was met as a book");
+  const plain=await booksWithinReach({venueRef:"venue_plain",threadId:"thr_kadir",catalogue:{kinds:["book"],async listWorks(){return WORKS;}},
+    experienceStore:store,at,affordances:["Coffee"]});
+  assert.deepEqual(plain.modern,[],"a catalogue without stories gave a place a rack of them");
+});
+
 test("modern works stand in their own corners, never before they appeared, and are met and read as what they are",async()=>{
   const sections=new Map();
   const store={

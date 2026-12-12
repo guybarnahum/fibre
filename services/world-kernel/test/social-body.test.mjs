@@ -211,7 +211,7 @@ test("an old friend after six months is still known and trusted, and only out of
   assert.ok(apart.knowing > 0.9, "a friend was forgotten in months");
   assert.equal(apart.trust, recent.trust, "trust faded with absence");
   assert.ok(apart.staleness > 0.9 && recent.staleness < 0.1, "time apart did not leave one out of date");
-  assert.ok(exposureCost(apart) < exposureCost(stranger) / 4, "an old friend cost nearly as much as a stranger");
+  assert.ok(exposureCost(apart) < exposureCost(stranger) / 2, "an old friend cost more than half a stranger");
 
   const { bodyTowardPeople } = await import("../src/lived-now-regulation.mjs");
   const seeker = { ...bodyOf("exploration_07"), threadId:"thr_self" };
