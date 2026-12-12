@@ -1,0 +1,419 @@
+// Role in Fibre: Thread development, perceived regard, knowing, and novelty
+// persistence for LivedExperienceStore. Owns interests, skills, livelihood,
+// social moments, ADR-0037 perceived regard, ADR-0041 knowledge events,
+// engagement readings, and exchange meaning / repeated-ground tracking.
+import {
+  assertId,
+  assertIsoTimestamp,
+  assertNonEmpty,
+  assertPlainObject,
+  canonicalJson,
+  sha256,
+} from "./persistence-common.mjs";
+import { translateStorageError } from "./persistence-sqlite.mjs";
+import { worldTableExists } from "./world-state-storage.mjs";
+import { decodeMeaning } from "./meaning-vectors.mjs";
+
+// One act of regard as this Thread perceived it, with how many others saw it.
+function regardFromRow(row){
+  return Object.freeze({regardId:row.regard_id,personThreadId:row.person_thread_id,act:row.act,
+    actorThreadId:row.actor_thread_id,account:row.account,
+    evidenceRefs:Object.freeze(JSON.parse(row.evidence_refs_json)),sourceRef:row.source_ref,asOf:row.as_of,
+    witnesses:Math.max(0,Number(row.present)-2)});
+}
+
+export function createDevelopmentStoreMethods(database) {
+  return {
+  // A Thread's current interests: the latest revision of each not let go.
+  listCurrentInterests(threadId,{limit=4}={}){
+    assertId("interests threadId",threadId);
+    return database.prepare(`
+      SELECT i.interest_id,i.revision,i.interest_json,i.evidence_refs_json,i.as_of
+      FROM thread_interests i
+      WHERE i.thread_id=? AND i.status='current' AND i.revision=(
+        SELECT MAX(revision) FROM thread_interests
+        WHERE thread_id=i.thread_id AND interest_id=i.interest_id)
+      ORDER BY i.as_of DESC,i.interest_id LIMIT ?
+    `).all(threadId,limit).map(row=>Object.freeze({
+      interestId:row.interest_id,revision:row.revision,asOf:row.as_of,
+      ...JSON.parse(row.interest_json),
+      evidenceRefs:Object.freeze(JSON.parse(row.evidence_refs_json)),
+    }));
+  },
+
+  hasFormedInterests(threadId){
+    assertId("interests threadId",threadId);
+    return database.prepare(
+      "SELECT 1 FROM thread_interests WHERE thread_id=? LIMIT 1",
+    ).get(threadId)!==undefined;
+  },
+
+  // One revision of one interest, once per source: a retried reflection
+  // returns what it already recorded rather than a second revision.
+  recordInterest({threadId,interestId,status,interest,evidenceRefs,formedBy,sourceRef,asOf}){
+    assertId("interest threadId",threadId);
+    assertId("interestId",interestId);
+    assertId("interest sourceRef",sourceRef);
+    assertIsoTimestamp("interest asOf",asOf);
+    if(!["current","let_go"].includes(status))throw new TypeError("interest status is invalid");
+    if(!Array.isArray(evidenceRefs)||evidenceRefs.length===0)
+      throw new TypeError("an interest rests on at least one memory or experience");
+    return database.transaction(()=>{
+      const existing=database.prepare(`
+        SELECT revision FROM thread_interests
+        WHERE thread_id=? AND interest_id=? AND source_ref=?
+      `).get(threadId,interestId,sourceRef);
+      if(existing!==undefined)return Object.freeze({interestId,revision:existing.revision,inserted:false});
+      const revision=(database.prepare(`
+        SELECT MAX(revision) AS r FROM thread_interests WHERE thread_id=? AND interest_id=?
+      `).get(threadId,interestId).r??0)+1;
+      database.prepare(`
+        INSERT INTO thread_interests(thread_id,interest_id,revision,status,interest_json,
+          evidence_refs_json,formed_by,source_ref,as_of)
+        VALUES (?,?,?,?,?,?,?,?,?)
+      `).run(threadId,interestId,revision,status,canonicalJson(interest),
+        canonicalJson(evidenceRefs),formedBy,sourceRef,asOf);
+      return Object.freeze({interestId,revision,inserted:true});
+    });
+  },
+
+  // A Thread's current skills: the latest revision of each not let go.
+  listCurrentSkills(threadId,{limit=6}={}){
+    assertId("skills threadId",threadId);
+    return database.prepare(`
+      SELECT s.skill_id,s.revision,s.skill_json,s.evidence_refs_json,s.as_of
+      FROM thread_skills s
+      WHERE s.thread_id=? AND s.status='current' AND s.revision=(
+        SELECT MAX(revision) FROM thread_skills WHERE thread_id=s.thread_id AND skill_id=s.skill_id)
+      ORDER BY s.as_of DESC,s.skill_id LIMIT ?
+    `).all(threadId,limit).map(row=>Object.freeze({
+      skillId:row.skill_id,revision:row.revision,asOf:row.as_of,...JSON.parse(row.skill_json),
+      evidenceRefs:Object.freeze(JSON.parse(row.evidence_refs_json)),
+    }));
+  },
+
+  // One revision of one skill, once per source.
+  recordSkill({threadId,skillId,status="current",skill,evidenceRefs,formedBy,sourceRef,asOf}){
+    assertId("skill threadId",threadId);
+    assertId("skillId",skillId);
+    assertId("skill sourceRef",sourceRef);
+    assertIsoTimestamp("skill asOf",asOf);
+    if(!["current","let_go"].includes(status))throw new TypeError("skill status is invalid");
+    if(!Array.isArray(evidenceRefs)||evidenceRefs.length===0)
+      throw new TypeError("a skill rests on at least one memory or experience");
+    return database.transaction(()=>{
+      const existing=database.prepare(`SELECT revision FROM thread_skills
+        WHERE thread_id=? AND skill_id=? AND source_ref=?`).get(threadId,skillId,sourceRef);
+      if(existing!==undefined)return Object.freeze({skillId,revision:existing.revision,inserted:false});
+      const revision=(database.prepare(`SELECT MAX(revision) AS r FROM thread_skills
+        WHERE thread_id=? AND skill_id=?`).get(threadId,skillId).r??0)+1;
+      database.prepare(`INSERT INTO thread_skills(thread_id,skill_id,revision,status,skill_json,
+        evidence_refs_json,formed_by,source_ref,as_of) VALUES (?,?,?,?,?,?,?,?,?)`)
+        .run(threadId,skillId,revision,status,canonicalJson(skill),canonicalJson(evidenceRefs),formedBy,sourceRef,asOf);
+      return Object.freeze({skillId,revision,inserted:true});
+    });
+  },
+
+  // What a Thread is doing with its life now: its latest own account, or null.
+  getCurrentLivelihood(threadId){
+    assertId("livelihood threadId",threadId);
+    const row=database.prepare(`SELECT revision,livelihood_json,evidence_refs_json,as_of
+      FROM thread_livelihood WHERE thread_id=? ORDER BY revision DESC LIMIT 1`).get(threadId);
+    return row===undefined?null:Object.freeze({revision:row.revision,asOf:row.as_of,
+      ...JSON.parse(row.livelihood_json),evidenceRefs:Object.freeze(JSON.parse(row.evidence_refs_json))});
+  },
+
+  // One revision of its account of its life, once per source.
+  recordLivelihood({threadId,livelihood,evidenceRefs,formedBy,sourceRef,asOf}){
+    assertId("livelihood threadId",threadId);
+    assertId("livelihood sourceRef",sourceRef);
+    assertIsoTimestamp("livelihood asOf",asOf);
+    if(!Array.isArray(evidenceRefs)||evidenceRefs.length===0)
+      throw new TypeError("a life situation rests on at least one memory or experience");
+    return database.transaction(()=>{
+      const existing=database.prepare(`SELECT revision FROM thread_livelihood
+        WHERE thread_id=? AND source_ref=?`).get(threadId,sourceRef);
+      if(existing!==undefined)return Object.freeze({revision:existing.revision,inserted:false});
+      const revision=(database.prepare("SELECT MAX(revision) AS r FROM thread_livelihood WHERE thread_id=?")
+        .get(threadId).r??0)+1;
+      database.prepare(`INSERT INTO thread_livelihood(thread_id,revision,livelihood_json,
+        evidence_refs_json,formed_by,source_ref,as_of) VALUES (?,?,?,?,?,?,?)`)
+        .run(threadId,revision,canonicalJson(livelihood),canonicalJson(evidenceRefs),formedBy,sourceRef,asOf);
+      return Object.freeze({revision,inserted:true});
+    });
+  },
+
+  // A moment, once per reflection and position: a retried reflection adds nothing.
+  recordSocialMoment({momentId,threadId,kind,personThreadId,interestId,moment,evidenceRefs,sourceRef,asOf}){
+    assertId("moment id",momentId);
+    assertId("moment threadId",threadId);
+    assertId("moment person",personThreadId);
+    if(interestId!==null)assertId("moment interestId",interestId);
+    assertId("moment sourceRef",sourceRef);
+    assertIsoTimestamp("moment asOf",asOf);
+    if(!["useful","learning"].includes(kind))throw new TypeError("moment kind is invalid");
+    if(!Array.isArray(evidenceRefs)||evidenceRefs.length===0)
+      throw new TypeError("a moment rests on at least one experience");
+    const inserted=database.prepare(`
+      INSERT INTO thread_social_moments(moment_id,thread_id,kind,person_thread_id,interest_id,
+        moment_json,evidence_refs_json,source_ref,as_of)
+      VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(moment_id) DO NOTHING
+    `).run(momentId,threadId,kind,personThreadId,interestId,canonicalJson(moment),
+      canonicalJson(evidenceRefs),sourceRef,asOf).changes===1;
+    return Object.freeze({momentId,inserted});
+  },
+
+  // Perceived regard, once per reflection and position: a retried reflection
+  // adds nothing.
+  recordPerceivedRegard({regardId,threadId,personThreadId,act,actorThreadId,account,evidenceRefs,sourceRef,asOf}){
+    assertId("regard id",regardId);
+    assertId("regard threadId",threadId);
+    assertId("regard person",personThreadId);
+    assertId("regard sourceRef",sourceRef);
+    assertIsoTimestamp("regard asOf",asOf);
+    assertNonEmpty("regard account",account);
+    if(!Array.isArray(evidenceRefs)||evidenceRefs.length===0)
+      throw new TypeError("perceived regard rests on at least one experience");
+    const inserted=database.prepare(`
+      INSERT INTO thread_perceived_regard(regard_id,thread_id,person_thread_id,act,actor_thread_id,
+        account,evidence_refs_json,source_ref,as_of)
+      VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(regard_id) DO NOTHING
+    `).run(regardId,threadId,personThreadId,act,actorThreadId,account,
+      canonicalJson(evidenceRefs),sourceRef,asOf).changes===1;
+    return Object.freeze({regardId,inserted});
+  },
+
+  // The regard this Thread perceived with one person before a time, newest
+  // first, each with how many others witnessed it (others present in the
+  // Story its experience belongs to).
+  listPerceivedRegard(threadId,personThreadId,{before,limit=48}={}){
+    assertId("regard threadId",threadId);
+    assertId("regard person",personThreadId);
+    assertIsoTimestamp("regard before",before);
+    if(!Number.isSafeInteger(limit)||limit<1||limit>96)throw new TypeError("perceived regard must be bounded");
+    return Object.freeze(database.prepare(`
+      SELECT r.regard_id,r.person_thread_id,r.act,r.actor_thread_id,r.account,r.evidence_refs_json,r.source_ref,r.as_of,
+        (SELECT COUNT(*) FROM thread_encounter_experiences e
+          JOIN encounter_story_thread_presence p ON p.encounter_ref=e.encounter_ref
+          WHERE e.experience_id=json_extract(r.evidence_refs_json,'$[0]')) AS present
+      FROM thread_perceived_regard r WHERE r.thread_id=? AND r.person_thread_id=? AND r.as_of<?
+      ORDER BY r.as_of DESC,r.regard_id LIMIT ?
+    `).all(threadId,personThreadId,before,limit).map(regardFromRow));
+  },
+
+  // The regard this Thread perceived with anyone, newest first: its own
+  // record of how it has been treated and has treated others.
+  listRecentPerceivedRegard(threadId,{before,limit=96}={}){
+    assertId("regard threadId",threadId);
+    assertIsoTimestamp("regard before",before);
+    if(!Number.isSafeInteger(limit)||limit<1||limit>96)throw new TypeError("perceived regard must be bounded");
+    return Object.freeze(database.prepare(`
+      SELECT r.regard_id,r.person_thread_id,r.act,r.actor_thread_id,r.account,r.evidence_refs_json,r.source_ref,r.as_of,
+        (SELECT COUNT(*) FROM thread_encounter_experiences e
+          JOIN encounter_story_thread_presence p ON p.encounter_ref=e.encounter_ref
+          WHERE e.experience_id=json_extract(r.evidence_refs_json,'$[0]')) AS present
+      FROM thread_perceived_regard r WHERE r.thread_id=? AND r.as_of<?
+      ORDER BY r.as_of DESC,r.regard_id LIMIT ?
+    `).all(threadId,before,limit).map(regardFromRow));
+  },
+
+  // How an exchange held this Thread, in its own reading; once per source.
+  recordEngagementReading({threadId,reading,sourceKind,sourceRef,at,note=null}){
+    assertId("engagement threadId",threadId);
+    assertNonEmpty("engagement source",sourceRef);
+    assertIsoTimestamp("engagement at",at);
+    if(note!==null&&(typeof note!=="string"||note.length>200))throw new TypeError("engagement note must be short");
+    const readingId=`eng_${sha256(canonicalJson({threadId,sourceKind,sourceRef})).slice(0,32)}`;
+    database.prepare(`
+      INSERT INTO thread_engagement_readings(reading_id,thread_id,reading,source_kind,source_ref,at,note)
+      VALUES (?,?,?,?,?,?,?) ON CONFLICT(reading_id) DO NOTHING
+    `).run(readingId,threadId,reading,sourceKind,sourceRef,at,note);
+    return Object.freeze({readingId});
+  },
+
+  // Its own readings in a window, newest first.
+  // What a Thread came to know from one encounter (ADR-0041): a row per
+  // subject, kept once per source and subject.
+  recordKnowledge({threadId,learning,subjects,sourceKind,sourceRef,at}){
+    assertId("knowledge threadId",threadId);
+    if(!["discovery","depth"].includes(learning))throw new TypeError("learning is a discovery or a step deeper");
+    if(!["book","heard"].includes(sourceKind))throw new TypeError("knowledge comes from a book or from someone");
+    assertNonEmpty("knowledge source",sourceRef);
+    assertIsoTimestamp("knowledge at",at);
+    if(!Array.isArray(subjects)||subjects.length<1||subjects.length>6)throw new TypeError("knowledge names a few subjects");
+    const insert=database.prepare(`INSERT INTO thread_knowledge_events
+      (knowledge_id,thread_id,subject_key,subject,learning,source_kind,source_ref,at)
+      VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(knowledge_id) DO NOTHING`);
+    database.transaction(()=>{for(const {key,subject} of subjects){
+      assertNonEmpty("knowledge subject",subject);
+      insert.run(`know_${sha256(canonicalJson([threadId,key,sourceKind,sourceRef,at])).slice(0,40)}`,
+        threadId,key,subject,learning,sourceKind,sourceRef,at);
+    }});
+  },
+
+  // Each subject this Thread holds, with how often it met it and when first.
+  subjectsHeld(threadId,{until=null}={}){
+    assertId("knowledge threadId",threadId);
+    if(until!==null)assertIsoTimestamp("knowledge until",until);
+    return new Map(database.prepare(`SELECT subject_key,MIN(subject) AS subject,COUNT(*) AS encounters,
+      MIN(at) AS first_at,MAX(at) AS last_at FROM thread_knowledge_events
+      WHERE thread_id=? AND (? IS NULL OR at<?) GROUP BY subject_key ORDER BY first_at`)
+      .all(threadId,until,until).map(row=>[row.subject_key,Object.freeze({subject:row.subject,
+        encounters:row.encounters,firstAt:row.first_at,lastAt:row.last_at})]));
+  },
+
+  // Each subject this Thread holds with where it came from (a work it read,
+  // or someone it heard it from), most lately met first.
+  knowledgeSources(threadId,{until,limit=60}){
+    assertId("knowledge threadId",threadId);
+    assertIsoTimestamp("knowledge until",until);
+    return Object.freeze(database.prepare(`SELECT subject_key,MIN(subject) AS subject,source_kind,source_ref,MAX(at) AS last_at
+      FROM thread_knowledge_events WHERE thread_id=? AND at<? GROUP BY subject_key,source_kind,source_ref
+      ORDER BY last_at DESC LIMIT ?`).all(threadId,until,limit).map(row=>Object.freeze({key:row.subject_key,subject:row.subject,
+        sourceKind:row.source_kind,sourceRef:row.source_ref,lastAt:row.last_at})));
+  },
+
+  // Learning lived lately, for the Body: one entry per encounter and kind.
+  listLearning(threadId,{since,until}){
+    assertId("knowledge threadId",threadId);
+    assertIsoTimestamp("knowledge since",since);
+    assertIsoTimestamp("knowledge until",until);
+    return Object.freeze(database.prepare(`SELECT learning,source_ref AS sourceRef,at,
+      json_group_array(subject) AS subjects FROM thread_knowledge_events
+      WHERE thread_id=? AND at>=? AND at<=? GROUP BY learning,source_ref,at ORDER BY at`)
+      .all(threadId,since,until).map(row=>Object.freeze({...row,subjects:Object.freeze(JSON.parse(row.subjects))})));
+  },
+
+  listEngagementReadings(threadId,{since,until,limit=48}={}){
+    assertId("engagement threadId",threadId);
+    assertIsoTimestamp("engagement since",since);
+    assertIsoTimestamp("engagement until",until);
+    if(!Number.isSafeInteger(limit)||limit<1||limit>96)throw new TypeError("engagement readings must be bounded");
+    return Object.freeze(database.prepare(`
+      SELECT reading,source_kind AS sourceKind,source_ref AS sourceRef,at,note FROM thread_engagement_readings
+      WHERE thread_id=? AND at>=? AND at<? ORDER BY at DESC LIMIT ?
+    `).all(threadId,since,until,limit).map(row=>Object.freeze({...row})));
+  },
+
+  // The measured meaning of exchanges, by ref (S5b repair); unmeasured ones
+  // are absent.
+  exchangeMeanings(refs){
+    if(!Array.isArray(refs)||refs.length>48)throw new TypeError("exchange meanings must be bounded");
+    if(refs.length===0||!worldTableExists(database,"exchange_meanings"))return new Map();
+    const rows=database.prepare(`
+      SELECT exchange_ref AS ref,at,model,vector FROM exchange_meanings
+      WHERE exchange_ref IN (${refs.map(()=>"?").join(",")})
+    `).all(...refs);
+    return new Map(rows.map(row=>[row.ref,Object.freeze({at:row.at,model:row.model,vector:decodeMeaning(row.vector)})]));
+  },
+
+  // Keeps the meaning of newly measured exchanges, and lets go of those
+  // older than a week: a derived index, not history.
+  recordExchangeMeanings(items){
+    if(!Array.isArray(items)||items.length>48)throw new TypeError("exchange meanings must be bounded");
+    if(items.length===0)return;
+    const insert=database.prepare(`
+      INSERT INTO exchange_meanings(exchange_ref,at,model,vector) VALUES (?,?,?,?)
+      ON CONFLICT(exchange_ref) DO NOTHING`);
+    for(const {ref,at,model,vector} of items){
+      assertNonEmpty("exchange meaning ref",ref);
+      assertIsoTimestamp("exchange meaning at",at);
+      assertNonEmpty("exchange meaning model",model);
+      assertNonEmpty("exchange meaning vector",vector);
+      insert.run(ref,at,model,vector);
+    }
+    const newest=items.map(item=>item.at).sort().at(-1);
+    database.prepare("DELETE FROM exchange_meanings WHERE at<?")
+      .run(new Date(Date.parse(newest)-7*86_400_000).toISOString());
+  },
+
+  // The ground this Thread keeps coming back to, as it last named it.
+  getRepeatedGround(threadId){
+    assertId("repeated ground threadId",threadId);
+    if(!worldTableExists(database,"thread_repeated_ground"))return null;
+    const row=database.prepare(`SELECT named_at AS at,centre_ref AS centreRef,vector,name
+      FROM thread_repeated_ground WHERE thread_id=?`).get(threadId);
+    return row===undefined?null:Object.freeze({...row,vector:decodeMeaning(row.vector)});
+  },
+  recordRepeatedGround({threadId,at,centreRef,vector,name}){
+    assertId("repeated ground threadId",threadId);
+    assertIsoTimestamp("repeated ground at",at);
+    assertNonEmpty("repeated ground centre",centreRef);
+    assertNonEmpty("repeated ground vector",vector);
+    assertNonEmpty("repeated ground name",name);
+    if(name.length>120)throw new TypeError("repeated ground name must be a few words");
+    database.prepare(`INSERT INTO thread_repeated_ground(thread_id,named_at,centre_ref,vector,name)
+      VALUES (?,?,?,?,?) ON CONFLICT(thread_id) DO UPDATE SET named_at=excluded.named_at,
+      centre_ref=excluded.centre_ref,vector=excluded.vector,name=excluded.name`).run(threadId,at,centreRef,vector,name);
+  },
+
+  forgetRepeatedGround(threadId){
+    assertId("repeated ground threadId",threadId);
+    if(worldTableExists(database,"thread_repeated_ground"))
+      database.prepare("DELETE FROM thread_repeated_ground WHERE thread_id=?").run(threadId);
+  },
+
+  // What this Thread's recent exchanges said, newest first: the words of the
+  // conversations it spoke in and of the messages it sent or received.
+  // Facts, for measuring how much a new exchange repeats them.
+  listRecentExchangeTexts(threadId,{since,until,limit=12}={}){
+    assertId("exchanges threadId",threadId);
+    assertIsoTimestamp("exchanges since",since);
+    assertIsoTimestamp("exchanges until",until);
+    if(!Number.isSafeInteger(limit)||limit<1||limit>24)throw new TypeError("recent exchanges must be bounded");
+    const talk=database.prepare(`
+      SELECT own.occurred_at AS at,own.encounter_ref AS ref,
+        (SELECT group_concat(json_extract(beat.value,'$.text'),' ') FROM json_each(e.story_json,'$.beats') beat
+          WHERE json_extract(beat.value,'$.kind')='utterance') AS text
+      FROM thread_encounter_story_timeline own
+      JOIN encounter_story_records e ON e.encounter_id=own.encounter_ref
+      WHERE own.thread_id=? AND own.occurred_at>=? AND own.occurred_at<?
+        AND EXISTS (SELECT 1 FROM json_each(e.story_json,'$.beats') beat
+          WHERE json_extract(beat.value,'$.kind')='utterance'
+            AND json_extract(beat.value,'$.actorThreadId')=?)
+      ORDER BY own.occurred_at DESC LIMIT ?
+    `).all(threadId,since,until,threadId,limit);
+    const messages=!worldTableExists(database,"thread_contact_messages")?[]:database.prepare(`
+      SELECT sent_at AS at,message_id AS ref,message_text AS text FROM thread_contact_messages
+      WHERE (sender_thread_id=? OR (recipient_kind='thread' AND recipient_party_id=?))
+        AND sent_at>=? AND sent_at<?
+      ORDER BY sent_at DESC LIMIT ?
+    `).all(threadId,threadId,since,until,limit);
+    return Object.freeze([...talk,...messages].filter(item=>typeof item.text==="string"&&item.text.trim()!=="")
+      .sort((a,b)=>b.at.localeCompare(a.at)).slice(0,limit).map(item=>Object.freeze({...item})));
+  },
+
+  // A Thread's newest moments, optionally only those with some people.
+  listSocialMoments(threadId,{limit=6,personIds=null}={}){
+    assertId("moments threadId",threadId);
+    if(!Number.isSafeInteger(limit)||limit<1||limit>48)throw new TypeError("moments must be bounded");
+    const people=personIds===null?null:[...personIds];
+    if(people!==null&&people.length===0)return [];
+    const rows=database.prepare(`
+      SELECT moment_id,kind,person_thread_id,interest_id,moment_json,evidence_refs_json,source_ref,as_of
+      FROM thread_social_moments WHERE thread_id=?
+        ${people===null?"":`AND person_thread_id IN (${people.map(()=>"?").join(",")})`}
+      ORDER BY as_of DESC,moment_id LIMIT ?
+    `).all(threadId,...(people??[]),limit);
+    return rows.map(row=>Object.freeze({
+      momentId:row.moment_id,kind:row.kind,personThreadId:row.person_thread_id,
+      interestId:row.interest_id,...JSON.parse(row.moment_json),
+      evidenceRefs:Object.freeze(JSON.parse(row.evidence_refs_json)),
+      sourceRef:row.source_ref,asOf:row.as_of,
+    }));
+  },
+
+  inspectThreadInterests(threadId,{limit=24}={}){
+    assertId("interests threadId",threadId);
+    return database.prepare(`
+      SELECT interest_id,revision,status,interest_json,evidence_refs_json,formed_by,source_ref,as_of
+      FROM thread_interests WHERE thread_id=? ORDER BY as_of DESC,interest_id,revision DESC LIMIT ?
+    `).all(threadId,limit).map(row=>({
+      interestId:row.interest_id,revision:row.revision,status:row.status,
+      ...JSON.parse(row.interest_json),evidenceRefs:JSON.parse(row.evidence_refs_json),
+      formedBy:row.formed_by,sourceRef:row.source_ref,asOf:row.as_of,
+    }));
+  }
+
+  };
+}
