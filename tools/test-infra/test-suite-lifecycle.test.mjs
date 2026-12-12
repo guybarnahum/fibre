@@ -34,7 +34,7 @@ test("retired proof and experiment tests are explicit reproducibility evidence",
     "services/thread-presentation/test/deployment/presentation-read-api.test.mjs",
     "services/world-kernel/test/thread-presentation-asset-publisher.test.mjs",
     "tools/genesis/genesis-life-publication.test.mjs",
-    "tools/genesis/genesis-memory-meaning-characterization.test.mjs",
+    "tools/ops/token-audit.test.mjs",
     "tools/genesis/genesis-pass-c-semantics-audit.test.mjs",
     "tools/test-infra/test-suite-lifecycle.test.mjs",
   ]) {

@@ -1,6 +1,0 @@
-export {
-  IDENTITY_DOMAIN_REGISTRY_V2 as IDENTITY_DOMAIN_REGISTRY,
-  IDENTITY_DOMAIN_REGISTRY_V2_DIGEST as IDENTITY_DOMAIN_REGISTRY_DIGEST,
-  IDENTITY_DOMAIN_REGISTRY_V2_VERSION as IDENTITY_DOMAIN_REGISTRY_VERSION,
-  identityDomainV2Definition as identityDomainDefinition,
-} from "./identity-domain-registry-definition.mjs";

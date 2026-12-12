@@ -11,7 +11,7 @@ import {
 import { openAutobiographicalMemoryStore } from "../src/autobiographical-memory-store.mjs";
 import { createEncounterVisualization } from "../src/lived-encounter-visualization.mjs";
 import { openLivedExperienceStore } from "../src/lived-experience-store.mjs";
-import { internalizeThreadEncounterExperience } from "../src/lived-thread-experience-aftermath.mjs";
+import { internalizeThreadEncounterExperience } from "./support/lived-thread-experience-aftermath.mjs";
 import { openIdentityStore } from "../src/identity-store.mjs";
 import { formPersonalLivedPlan } from "../src/lived-plan-cognition.mjs";
 import {

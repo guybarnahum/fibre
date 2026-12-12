@@ -14,7 +14,6 @@ The Birth Center ownership seam is now stable: provider-facing Genesis generatio
 
 The remaining World Genesis filenames below still encode implementation chronology (`Pass A/B/C`, slice labels, or implementation versions) rather than enduring authority responsibility:
 
-- `world-kernel/src/genesis-event-structure-pool-v1.mjs`
 - `world-kernel/src/genesis-event-structure-pool-v2.mjs`
 - `world-kernel/src/genesis-event-structure-pool-v3.mjs`
 - `world-kernel/src/genesis-historical-envelope-v1.mjs`
@@ -22,15 +21,12 @@ The remaining World Genesis filenames below still encode implementation chronolo
 - `world-kernel/src/genesis-life-continuity-v1.mjs`
 - `world-kernel/src/genesis-pass-a-reliability-v3.mjs`
 - `world-kernel/src/genesis-pass-a-cognition.mjs`
-- `world-kernel/src/genesis-pass-a-consistency.mjs`
 - `world-kernel/src/genesis-pass-a-domain.mjs`
 - `world-kernel/src/genesis-pass-b-cognition.mjs`
 - `world-kernel/src/genesis-pass-b-domain.mjs`
 - `world-kernel/src/genesis-pass-c-cognition.mjs`
 - `world-kernel/src/genesis-pass-c-domain.mjs`
 - `world-kernel/src/genesis-pass-c-reinterpretation.mjs`
-- `world-kernel/src/genesis-slice-d-characterization.mjs`
-- `world-kernel/src/genesis-slice-e-characterization.mjs`
 
 Disposition: this residual debt is a provider-free World authority naming cleanup, not an ownership ambiguity. Rename it separately by enduring responsibilities such as historical envelope authority, realization validation, cognition projection, memory validation, meaning validation, reinterpretation scheduling, continuity, or characterization. Move characterization-only machinery out of runtime. Preserve A/B/C, slice, and policy-version labels in serialized contracts and historical evidence where they identify exact semantics.
 

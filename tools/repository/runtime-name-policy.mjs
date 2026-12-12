@@ -1,5 +1,4 @@
 export const RUNTIME_NAME_DEBT_PATHS = Object.freeze([
-  "services/world-kernel/src/genesis-event-structure-pool-v1.mjs",
   "services/world-kernel/src/genesis-event-structure-pool-v2.mjs",
   "services/world-kernel/src/genesis-event-structure-pool-v3.mjs",
   "services/world-kernel/src/genesis-historical-envelope-v1.mjs",
@@ -7,15 +6,12 @@ export const RUNTIME_NAME_DEBT_PATHS = Object.freeze([
   "services/world-kernel/src/genesis-life-continuity-v1.mjs",
   "services/world-kernel/src/genesis-pass-a-reliability-v3.mjs",
   "services/world-kernel/src/genesis-pass-a-cognition.mjs",
-  "services/world-kernel/src/genesis-pass-a-consistency.mjs",
   "services/world-kernel/src/genesis-pass-a-domain.mjs",
   "services/world-kernel/src/genesis-pass-b-cognition.mjs",
   "services/world-kernel/src/genesis-pass-b-domain.mjs",
   "services/world-kernel/src/genesis-pass-c-cognition.mjs",
   "services/world-kernel/src/genesis-pass-c-domain.mjs",
   "services/world-kernel/src/genesis-pass-c-reinterpretation.mjs",
-  "services/world-kernel/src/genesis-slice-d-characterization.mjs",
-  "services/world-kernel/src/genesis-slice-e-characterization.mjs",
 ]);
 
 const RUNTIME_NAME_RULES = Object.freeze([

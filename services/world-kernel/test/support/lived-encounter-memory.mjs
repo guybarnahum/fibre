@@ -1,4 +1,4 @@
-import { promptFor } from "./cognition-prompts.mjs";
+import { promptFor } from "../../src/cognition-prompts.mjs";
 import {
   assertExactKeys,
   assertFiniteNumber,
@@ -8,13 +8,13 @@ import {
   assertStringArray,
   canonicalJson,
   sha256,
-} from "./persistence-common.mjs";
+} from "../../src/persistence-common.mjs";
 import {
   AUTOBIOGRAPHICAL_MEMORY_FORMAT_V2,
   AUTOBIOGRAPHICAL_MEMORY_POLICY,
   autobiographicalMeaningPartId,
   autobiographicalMemoryId,
-} from "./autobiographical-memory-domain.mjs";
+} from "../../src/autobiographical-memory-domain.mjs";
 
 const SYSTEM_PROMPT = promptFor("encounter.memory-formation").text;
 
