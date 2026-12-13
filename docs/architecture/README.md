@@ -49,6 +49,7 @@ Architecture documents above own the durable rules. The live infra-pure workstre
 - [`temporal-world-reuse.md`](temporal-world-reuse.md) records reusable `PlaceSpec`, temporal `WorldSlice`, and Thread-specific `ThreadWorldContext` direction.
 - [`runtime-activity-log.md`](runtime-activity-log.md) proposes a small non-authoritative Activity Log for operational visibility.
 - [`public-ai-verification-registry.md`](public-ai-verification-registry.md) proposes the public AI-verification registry (`FIN`, [ADR-0022](../decisions/ADR-0022-fid-native-proof.md) FIN Card PNG proofs, and future `L3c` exact-handle verification) extending FIA and [ADR-0040](../decisions/ADR-0040-disclosure.md).
+- [`thread-unit-economics-and-financial-services.md`](thread-unit-economics-and-financial-services.md) records the proposed per-Thread unit economics ($6k/yr tax & fee waterfall), financial-services monetization matrix, internal Virtual Bank for Threads, charitable giving program, and payment-rail security posture activated once `G1` proves live Thread earnings.
 
 Forward documents do not claim deferred mechanisms are implemented or authoritative.
 
