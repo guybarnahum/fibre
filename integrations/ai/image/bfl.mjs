@@ -279,6 +279,7 @@ export function createBflFluxImageProvider({
   pollIntervalMs = DEFAULT_POLL_INTERVAL_MS,
   maxPollAttempts = DEFAULT_MAX_POLL_ATTEMPTS,
   maxDownloadAttempts = DEFAULT_MAX_DOWNLOAD_ATTEMPTS,
+  requestTimeoutMs = 30_000,
   fetchImpl = fetch,
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   now = () => new Date().toISOString(),
@@ -294,6 +295,7 @@ export function createBflFluxImageProvider({
   if (!Number.isSafeInteger(pollIntervalMs) || pollIntervalMs < 0) throw new TypeError("pollIntervalMs must be a non-negative safe integer");
   positiveInteger("maxPollAttempts", maxPollAttempts);
   positiveInteger("maxDownloadAttempts", maxDownloadAttempts);
+  positiveInteger("requestTimeoutMs", requestTimeoutMs);
   if (typeof fetchImpl !== "function") throw new TypeError("fetchImpl must be a function");
   if (typeof sleep !== "function") throw new TypeError("sleep must be a function");
   if (typeof now !== "function") throw new TypeError("now must be a function");
@@ -341,11 +343,12 @@ export function createBflFluxImageProvider({
             "Content-Type": "application/json",
           },
           body: JSON.stringify(body),
+          signal: AbortSignal.timeout(requestTimeoutMs),
         });
       } catch (error) {
         throw new AssetGenerationError("BFL FLUX submission transport failed with ambiguous acceptance", {
           phase: "provider_generation",
-          category: error?.name === "AbortError" ? "provider_timeout" : "network",
+          category: error?.name === "AbortError" || error?.name === "TimeoutError" ? "provider_timeout" : "network",
           retryable: false,
           provider: "bfl",
           model,
@@ -432,6 +435,7 @@ export function createBflFluxImageProvider({
               accept: "application/json",
               "x-key": apiKey,
             },
+            signal: AbortSignal.timeout(requestTimeoutMs),
           });
         } catch {
           continue;
@@ -501,7 +505,10 @@ export function createBflFluxImageProvider({
             let assetResponse;
             let bytes;
             try {
-              assetResponse = await fetchImpl(sampleUrl, { method: "GET" });
+              assetResponse = await fetchImpl(sampleUrl, {
+                method: "GET",
+                signal: AbortSignal.timeout(requestTimeoutMs),
+              });
               if (!assetResponse.ok) {
                 if (downloadAttempt < maxDownloadAttempts && pollIntervalMs > 0) await sleep(pollIntervalMs);
                 continue;

@@ -143,6 +143,7 @@ export async function sampleCloudflareResourceHealth({
     method:"POST",
     headers:{ Authorization:`Bearer ${token}`, Accept:"application/json", "Content-Type":"application/json" },
     body:JSON.stringify({ query:QUERY, variables:{ accountTag, date, start, end } }),
+    signal:AbortSignal.timeout(15_000),
   });
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload || payload.errors?.length) {

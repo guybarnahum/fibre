@@ -1,0 +1,310 @@
+// Role in Fibre: Sub-store methods for social interactions, co-presence,
+// reciprocal conversations, social exposures, open doors, and shared contact
+// queries, composed into `LivedExperienceStore`.
+import {
+  assertId,
+  assertIsoTimestamp,
+  assertNonEmpty,
+} from "./persistence-common.mjs";
+import { translateStorageError } from "./persistence-sqlite.mjs";
+import { worldTableExists } from "./world-state-storage.mjs";
+import { recordInvitationRelationalActs } from "./relationship-doors.mjs";
+import { digest, socialInteractionId } from "./lived-experience-story-normalization.mjs";
+
+export function createSocialContactStoreMethods(database) {
+  return {
+    recordSocialInteraction(candidate) {
+      assertIsoTimestamp("social interaction.occurredAt", candidate.occurredAt);
+      assertId("social interaction.initiatorThreadId", candidate.initiatorThreadId);
+      assertId("social interaction.recipientThreadId", candidate.recipientThreadId);
+      if (candidate.initiatorThreadId === candidate.recipientThreadId) {
+        throw new TypeError("social interaction requires two different Threads");
+      }
+      assertId("social interaction.initiatorSituationId", candidate.initiatorSituationId);
+      assertId("social interaction.recipientSituationId", candidate.recipientSituationId);
+      assertNonEmpty("social interaction.requestText", candidate.requestText);
+      if (!["accept","decline","defer"].includes(candidate.responseDecision)) {
+        throw new TypeError("social interaction responseDecision is invalid");
+      }
+      if (candidate.responseExpression !== null && candidate.responseExpression !== undefined) {
+        assertNonEmpty("social interaction.responseExpression", candidate.responseExpression);
+      }
+      if (candidate.suggestedAt !== null && candidate.suggestedAt !== undefined) {
+        assertIsoTimestamp("social interaction.suggestedAt", candidate.suggestedAt);
+      }
+
+      const normalized = {
+        occurredAt:candidate.occurredAt,
+        initiatorThreadId:candidate.initiatorThreadId,
+        recipientThreadId:candidate.recipientThreadId,
+        initiatorSituationId:candidate.initiatorSituationId,
+        recipientSituationId:candidate.recipientSituationId,
+        requestText:candidate.requestText,
+        responseDecision:candidate.responseDecision,
+        responseExpression:candidate.responseExpression ?? null,
+        suggestedAt:candidate.suggestedAt ?? null,
+      };
+      const interactionId = socialInteractionId(normalized);
+      const record = { interactionId, ...normalized };
+      const recordDigest = digest(record);
+
+      try {
+        return database.transaction(() => {
+          for (const threadId of [record.initiatorThreadId,record.recipientThreadId]) {
+            const thread = database.prepare(
+              "SELECT 1 AS present FROM threads WHERE thread_id=?",
+            ).get(threadId);
+            if (thread === undefined) throw new TypeError(`Thread ${threadId} was not found`);
+          }
+          const prior = database.prepare(
+            "SELECT record_digest FROM social_interaction_records WHERE interaction_id=?",
+          ).get(interactionId);
+          if (prior !== undefined) {
+            if (prior.record_digest !== recordDigest) {
+              throw new TypeError(`social interaction ${interactionId} conflicts`);
+            }
+            return record;
+          }
+          database.prepare(`
+            INSERT INTO social_interaction_records(
+              interaction_id,occurred_at,initiator_thread_id,recipient_thread_id,
+              initiator_situation_id,recipient_situation_id,request_text,response_decision,
+              response_expression,suggested_at,record_digest
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+          `).run(
+            record.interactionId,record.occurredAt,record.initiatorThreadId,record.recipientThreadId,
+            record.initiatorSituationId,record.recipientSituationId,record.requestText,record.responseDecision,
+            record.responseExpression,record.suggestedAt,recordDigest,
+          );
+          recordInvitationRelationalActs(database,record);
+          return record;
+        });
+      } catch (error) { throw translateStorageError(error); }
+    },
+
+    listSocialInteractions(threadId, { withThreadId = null, limit = 8, newestFirst = true } = {}) {
+      assertId("social interaction threadId", threadId);
+      if (withThreadId !== null) assertId("social interaction withThreadId", withThreadId);
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+        throw new TypeError("social interaction limit must be 1-100");
+      }
+      if (typeof newestFirst !== "boolean") throw new TypeError("social interaction newestFirst must be boolean");
+
+      const rows = database.prepare(`
+        SELECT interaction_id,occurred_at,initiator_thread_id,recipient_thread_id,
+          initiator_situation_id,recipient_situation_id,request_text,response_decision,
+          response_expression,suggested_at
+        FROM social_interaction_records
+        WHERE (initiator_thread_id=? OR recipient_thread_id=?)
+          AND (? IS NULL OR initiator_thread_id=? OR recipient_thread_id=?)
+        ORDER BY occurred_at ${newestFirst?"DESC":"ASC"}, interaction_id ${newestFirst?"DESC":"ASC"}
+        LIMIT ?
+      `).all(threadId,threadId,withThreadId,withThreadId,withThreadId,limit).map((row) => ({
+        interactionId:row.interaction_id,
+        occurredAt:row.occurred_at,
+        initiatorThreadId:row.initiator_thread_id,
+        recipientThreadId:row.recipient_thread_id,
+        initiatorSituationId:row.initiator_situation_id,
+        recipientSituationId:row.recipient_situation_id,
+        requestText:row.request_text,
+        responseDecision:row.response_decision,
+        responseExpression:row.response_expression,
+        suggestedAt:row.suggested_at,
+      }));
+      return rows;
+    },
+
+    // A prior accepted exchange alone is not acquaintance. Both people
+    // must also share a later admitted spoken Encounter Story.
+    hasMetEncounter(observerId,otherId,{before}={}){
+      assertId("known person observer",observerId);
+      assertId("known person candidate",otherId);
+      assertIsoTimestamp("known person before",before);
+      return database.prepare(`
+        SELECT 1 FROM social_interaction_records i
+        WHERE i.response_decision='accept' AND i.occurred_at<?
+          AND ((i.initiator_thread_id=? AND i.recipient_thread_id=?)
+            OR (i.initiator_thread_id=? AND i.recipient_thread_id=?))
+          AND EXISTS (
+            SELECT 1 FROM encounter_story_records e
+            JOIN encounter_story_thread_presence p1
+              ON p1.encounter_ref=e.encounter_id AND p1.thread_id=?
+            JOIN encounter_story_thread_presence p2
+              ON p2.encounter_ref=e.encounter_id AND p2.thread_id=?
+            WHERE e.occurred_at=i.occurred_at
+              AND EXISTS (
+                SELECT 1 FROM json_each(e.story_json,'$.beats') beat
+                WHERE json_extract(beat.value,'$.kind')='utterance'
+              )
+          ) LIMIT 1
+      `).get(before,observerId,otherId,otherId,observerId,observerId,otherId)!==undefined;
+    },
+
+    // Conversations this Thread took part in: it spoke and someone spoke with it.
+    // A one-shot small act holds one speaker, so a greeting alone never qualifies.
+    listReciprocalConversations(threadId,{since,until,limit=8}={}){
+      assertId("Reciprocal conversation threadId",threadId);
+      assertIsoTimestamp("Reciprocal conversation since",since);
+      assertIsoTimestamp("Reciprocal conversation until",until);
+      if(!Number.isSafeInteger(limit)||limit<1||limit>32){
+        throw new TypeError("Reciprocal conversation limit must be 1-32");
+      }
+      return database.prepare(`
+        SELECT own.encounter_ref AS encounterRef,own.occurred_at AS occurredAt
+        FROM thread_encounter_story_timeline own
+        JOIN encounter_story_records e ON e.encounter_id=own.encounter_ref
+        WHERE own.thread_id=? AND own.occurred_at BETWEEN ? AND ?
+          AND EXISTS (SELECT 1 FROM json_each(e.story_json,'$.beats') beat
+            WHERE json_extract(beat.value,'$.kind')='utterance'
+              AND json_extract(beat.value,'$.actorThreadId')=?)
+          AND EXISTS (SELECT 1 FROM json_each(e.story_json,'$.beats') beat
+            WHERE json_extract(beat.value,'$.kind')='utterance'
+              AND json_extract(beat.value,'$.actorThreadId')<>?)
+        ORDER BY own.occurred_at DESC,own.encounter_ref DESC
+        LIMIT ?
+      `).all(threadId,since,until,threadId,threadId,limit);
+    },
+
+    // Lived social exposure in a window, newest first: each conversation the
+    // Thread spoke in (with how many turns passed and who else spoke) and each
+    // message it sent or received. Facts for the social Body; no judgment.
+    listSocialExposures(threadId,{since,until,limit=16}={}){
+      assertId("social exposure threadId",threadId);
+      assertIsoTimestamp("social exposure since",since);
+      assertIsoTimestamp("social exposure until",until);
+      if(!Number.isSafeInteger(limit)||limit<1||limit>32)throw new TypeError("social exposure limit must be 1-32");
+      const talk=database.prepare(`
+        SELECT own.encounter_ref AS ref,own.occurred_at AS at,e.story_json AS story
+        FROM thread_encounter_story_timeline own
+        JOIN encounter_story_records e ON e.encounter_id=own.encounter_ref
+        WHERE own.thread_id=? AND own.occurred_at BETWEEN ? AND ?
+          AND EXISTS (SELECT 1 FROM json_each(e.story_json,'$.beats') beat
+            WHERE json_extract(beat.value,'$.kind')='utterance'
+              AND json_extract(beat.value,'$.actorThreadId')=?)
+        ORDER BY own.occurred_at DESC,own.encounter_ref DESC LIMIT ?
+      `).all(threadId,since,until,threadId,limit).map(row=>{
+        const spoken=JSON.parse(row.story).beats.filter(beat=>beat.kind==="utterance");
+        const other=spoken.find(beat=>beat.actorThreadId!==threadId)??null;
+        return {kind:"conversation",ref:row.ref,at:row.at,turns:spoken.length,
+          otherThreadId:other?.actorThreadId??null};
+      });
+      const messages=!worldTableExists(database,"thread_contact_messages")?[]:database.prepare(`
+        SELECT message_id AS ref,sent_at AS at,sender_thread_id AS sender,recipient_party_id AS recipient,
+          recipient_kind AS recipientKind
+        FROM thread_contact_messages
+        WHERE (sender_thread_id=? OR (recipient_kind='thread' AND recipient_party_id=?))
+          AND sent_at BETWEEN ? AND ?
+        ORDER BY sent_at DESC,message_id DESC LIMIT ?
+      `).all(threadId,threadId,since,until,limit).map(row=>{
+        const other=row.sender===threadId?row.recipient:row.sender;
+        return {kind:"message",ref:row.ref,at:row.at,turns:1,
+          otherThreadId:other.startsWith("thr_")?other:null};
+      });
+      return Object.freeze([...talk,...messages]
+        .sort((a,b)=>b.at.localeCompare(a.at)||b.ref.localeCompare(a.ref)).slice(0,limit)
+        .map(item=>Object.freeze(item)));
+    },
+
+    // The relational acts World recorded between two Threads before a time,
+    // newest first: facts (offered, accepted, declined, kept, broken, …), each
+    // by the Thread that did it.
+    listPairActs(threadId,otherThreadId,{before,limit=48}={}){
+      assertId("relational acts Thread",threadId);
+      assertId("relational acts person",otherThreadId);
+      assertIsoTimestamp("relational acts before",before);
+      if(!Number.isSafeInteger(limit)||limit<1||limit>96)throw new TypeError("relational acts must be bounded");
+      if(threadId===otherThreadId||!worldTableExists(database,"relationship_ledger"))return Object.freeze([]);
+      const [a,b]=threadId<otherThreadId?[threadId,otherThreadId]:[otherThreadId,threadId];
+      return Object.freeze(database.prepare(`
+        SELECT door,kind,actor_thread_id AS actorThreadId,occurred_at AS occurredAt FROM relationship_ledger
+        WHERE thread_a=? AND thread_b=? AND occurred_at<?
+        ORDER BY occurred_at DESC LIMIT ?
+      `).all(a,b,before,limit).map(row=>Object.freeze({...row})));
+    },
+
+    // Who this Thread has been in a Story with since a moment (presence): the
+    // people it has seen during a visit.
+    listSeenSince(threadId,{since}={}){
+      assertId("seen-since Thread",threadId);
+      assertIsoTimestamp("seen since",since);
+      return Object.freeze(database.prepare(`
+        SELECT DISTINCT other.thread_id AS threadId
+        FROM thread_encounter_story_timeline own
+        JOIN encounter_story_thread_presence other ON other.encounter_ref=own.encounter_ref
+        WHERE own.thread_id=? AND own.occurred_at>=? AND other.thread_id<>?
+        LIMIT 16
+      `).all(threadId,since,threadId).map(row=>row.threadId));
+    },
+
+    // The doors two Threads have open to each other at a time: facts, for the
+    // social Body's bond (ADR-0036 R2).
+    listOpenDoors(threadId,otherThreadId,{before}={}){
+      assertId("open doors Thread",threadId);
+      assertId("open doors person",otherThreadId);
+      assertIsoTimestamp("open doors before",before);
+      if(threadId===otherThreadId||!worldTableExists(database,"relationship_doors"))return Object.freeze([]);
+      const [a,b]=threadId<otherThreadId?[threadId,otherThreadId]:[otherThreadId,threadId];
+      return Object.freeze(database.prepare(`
+        SELECT door FROM relationship_doors WHERE thread_a=? AND thread_b=? AND opened_at<? ORDER BY door
+      `).all(a,b,before).map(row=>row.door));
+    },
+
+    // What this Thread has lived with another, newest first, for the social
+    // Body: Stories with both present that it noticed or in which both spoke
+    // (a conversation, with its turns), and messages between them. The most
+    // recent are enough: past sixty-odd contacts a person is fully known.
+    listSharedContact(threadId,otherThreadId,{before,limit=64}={}){
+      assertId("shared contact Thread",threadId);
+      assertId("shared contact person",otherThreadId);
+      assertIsoTimestamp("shared contact before",before);
+      if(!Number.isSafeInteger(limit)||limit<1||limit>96)throw new TypeError("shared contact must be bounded");
+      const stories=database.prepare(`
+        SELECT t.occurred_at AS at,
+          COALESCE(own.utterances,0) AS mine,COALESCE(theirs_.utterances,0) AS theirs,
+          COALESCE(own.interrupted,0) AS mineCut,COALESCE(theirs_.interrupted,0) AS theirsCut,
+          (SELECT COUNT(*) FROM encounter_story_thread_presence present WHERE present.encounter_ref=t.encounter_ref) AS present
+        FROM thread_encounter_story_timeline t
+        JOIN encounter_story_thread_presence other
+          ON other.encounter_ref=t.encounter_ref AND other.thread_id=?
+        LEFT JOIN encounter_story_participation own
+          ON own.encounter_ref=t.encounter_ref AND own.thread_id=t.thread_id
+        LEFT JOIN encounter_story_participation theirs_
+          ON theirs_.encounter_ref=t.encounter_ref AND theirs_.thread_id=other.thread_id
+        LEFT JOIN thread_encounter_attention a
+          ON a.encounter_ref=t.encounter_ref AND a.thread_id=t.thread_id
+        WHERE t.thread_id=? AND t.occurred_at<?
+          AND (a.outcome='noticed' OR (mine>0 AND theirs>0))
+        ORDER BY t.occurred_at DESC LIMIT ?
+      `).all(otherThreadId,threadId,before,limit)
+        .map(row=>row.mine>0&&row.theirs>0
+          ?{at:row.at,kind:"conversation",turns:row.mine+row.theirs,
+            interrupted:{me:row.mineCut,them:row.theirsCut},witnesses:Math.max(0,row.present-2)}
+          :{at:row.at,kind:"noticed",turns:0});
+      const messages=!worldTableExists(database,"thread_contact_messages")?[]:database.prepare(`
+        SELECT sent_at AS at FROM thread_contact_messages
+        WHERE ((sender_thread_id=? AND recipient_party_id=?) OR (sender_thread_id=? AND recipient_party_id=?))
+          AND sent_at<?
+        ORDER BY sent_at DESC LIMIT ?
+      `).all(threadId,otherThreadId,otherThreadId,threadId,before,limit).map(row=>({at:row.at,kind:"message",turns:1}));
+      return Object.freeze([...stories,...messages].sort((a,b)=>b.at.localeCompare(a.at)).slice(0,limit)
+        .map(item=>Object.freeze(item)));
+    },
+
+    listAcceptedHumanMeetings(threadId,{since,until,limit=8}={}){
+      assertId("Human meeting threadId",threadId);
+      assertIsoTimestamp("Human meeting since",since);
+      assertIsoTimestamp("Human meeting until",until);
+      if(!Number.isSafeInteger(limit)||limit<1||limit>32){
+        throw new TypeError("Human meeting limit must be 1-32");
+      }
+      return database.prepare(`
+        SELECT a.encounter_ref AS encounterRef,e.occurred_at AS occurredAt
+        FROM public_encounter_admissions a
+        JOIN encounter_story_records e ON e.encounter_id=a.encounter_ref
+        WHERE a.thread_id=? AND e.occurred_at BETWEEN ? AND ?
+        ORDER BY e.occurred_at DESC,e.encounter_id DESC
+        LIMIT ?
+      `).all(threadId,since,until,limit);
+    },
+  };
+}

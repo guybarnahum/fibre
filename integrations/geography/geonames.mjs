@@ -60,7 +60,10 @@ async function geonames(path, params, { username, fetchImpl }) {
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, String(value));
   url.searchParams.set("username", user);
 
-  const response = await fetchImpl(url, { headers:{ Accept:"application/json" } });
+  const response = await fetchImpl(url, {
+    headers:{ Accept:"application/json" },
+    signal:AbortSignal.timeout(15_000),
+  });
   const payload = await response.json().catch(() => null);
   if (!response.ok || payload === null) {
     const error=new Error(`GeoNames request failed: HTTP ${response.status}`);
@@ -176,7 +179,10 @@ export async function resolveGeoNamesLocality({
   url.searchParams.set("lat",String(place.lat));
   url.searchParams.set("lng",String(place.long));
   url.searchParams.set("username",nonEmpty("GEONAMES_USERNAME",username));
-  const response=await fetchImpl(url,{headers:{Accept:"application/json"}});
+  const response=await fetchImpl(url,{
+    headers:{Accept:"application/json"},
+    signal:AbortSignal.timeout(15_000),
+  });
   const data=await response.json().catch(()=>null);
   if(!response.ok||data===null||data.status)throw new Error("GeoNames timezone lookup failed");
   const timeZone=nonEmpty("destination timezone",data.timezoneId);

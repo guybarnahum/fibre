@@ -136,7 +136,10 @@ function accessToken(request) {
 async function jwks(teamDomain, fetchImpl) {
   const cached = ACCESS_CACHE.get(teamDomain);
   if (cached && cached.expiresAt > Date.now()) return cached.keys;
-  const response = await fetchImpl(`${teamDomain}/cdn-cgi/access/certs`, { headers:{ Accept:"application/json" } });
+  const response = await fetchImpl(`${teamDomain}/cdn-cgi/access/certs`, {
+    headers:{ Accept:"application/json" },
+    signal:AbortSignal.timeout(10_000),
+  });
   if (!response.ok) throw new Error("Cloudflare Access certificate fetch failed");
   const payload = await response.json().catch(() => null);
   if (!Array.isArray(payload?.keys)) throw new Error("Cloudflare Access certificate response is invalid");

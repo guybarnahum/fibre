@@ -155,6 +155,7 @@ export async function resolveAdminThreadIdentity({ environment, threadId, fetchI
   if (typeof fetchImpl !== "function") throw new TypeError("Thread identity resolver requires fetch()");
   const response = await fetchImpl(`${origin}/api/threads/${encodeURIComponent(resolvedThreadId)}/snapshot`, {
     headers: { Accept:"application/json" },
+    signal: AbortSignal.timeout(10_000),
   });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`Thread Presentation identity lookup failed with HTTP ${response.status}`);
