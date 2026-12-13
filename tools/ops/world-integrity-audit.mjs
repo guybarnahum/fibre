@@ -1,10 +1,10 @@
 import {readFileSync,mkdirSync,writeFileSync} from "node:fs";
 import {resolve,dirname} from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
-import {createSqliteStateInfraDriver} from "../../infra/providers/local/sqlite-state.mjs";
+import {createSqliteStateInfraDriver} from "#infra/providers/local/sqlite-state";
 import {
   auditWorldIntegrityBatch,WORLD_INTEGRITY_AUDIT_FAMILIES,
-} from "../../services/world-kernel/src/world-integrity-audit.mjs";
+} from "#services/world-kernel/src/world-integrity-audit.mjs";
 
 const ROOT=fileURLToPath(new URL("../../",import.meta.url));
 

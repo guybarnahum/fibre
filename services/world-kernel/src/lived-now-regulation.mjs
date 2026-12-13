@@ -1,10 +1,10 @@
 // Role in Fibre: Bridge from World facts to the Body regulation core.
 // Gathers enacted situations, social history, reading, vicarious fates, closure
 // questions, and mood feeders into percept frames for evaluateIntrinsicRegulation.
-import {DEFAULT_ORGANISM_POLICY,normalizeOrganismPolicy} from "../../../core/src/organism-policy.mjs";
-import { evaluateIntrinsicRegulation, sensoryExposure } from "../../../core/src/intrinsic-regulation.mjs";
-import { selectRegulationAttention } from "../../../core/src/regulation-attention.mjs";
-import { bodyLevel, fade, HOUR_MS, inheritedHalfLife } from "../../../core/src/body-level.mjs";
+import {DEFAULT_ORGANISM_POLICY,normalizeOrganismPolicy} from "#core/src/organism-policy.mjs";
+import { evaluateIntrinsicRegulation, sensoryExposure } from "#core/src/intrinsic-regulation.mjs";
+import { selectRegulationAttention } from "#core/src/regulation-attention.mjs";
+import { bodyLevel, fade, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
 import {
   assessFlightPlanPresence,
   observationFromCurrentSituation,

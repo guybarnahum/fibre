@@ -16,18 +16,18 @@ import {
   createAssetGenerationRuntime,
 } from "#services/asset-generator/src/index.mjs";
 import { createAssetGenerationControlApi } from "#services/asset-generator/src/http/asset-generation-control-api.mjs";
-import { createCloudflareActivityRecorder } from "../../cloudflare-activity.mjs";
+import { createCloudflareActivityRecorder } from "#infra/deployments/cloudflare-activity.mjs";
 import { shouldPublishAssetGenerationCompletion } from "../completion-routing.mjs";
 import cloudflareDeploymentYaml from "../../environments/cloudflare.yaml";
 import localDeploymentYaml from "../../environments/local.yaml";
 import {
   parseDeploymentManifest,
   resolveServiceDeployment,
-} from "../../manifest.mjs";
+} from "#infra/deployments/manifest.mjs";
 import {
   selectImageIntegration,
   selectImageProviderRoute,
-} from "../../integration-selection.mjs";
+} from "#infra/deployments/integration-selection.mjs";
 
 const FAILURE_OBSERVATION_VERSION = "asset-generation-failure-observation-v0.2";
 const WORKFLOW_RETRY_LIMIT = 5;

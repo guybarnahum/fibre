@@ -6,7 +6,7 @@ import {
   TELEMETRY_VERSION,
   normalizeActivityQuery,
   normalizeActivityRecord,
-} from "../../telemetry.mjs";
+} from "#infra/telemetry";
 
 function clone(value) {
   return structuredClone(value);

@@ -6,14 +6,14 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { normalizeCloudflareEnvironment } from "../deployment/cloudflare-operator.mjs";
 
-import { selectReasoningIntegration } from "../../infra/deployments/integration-selection.mjs";
+import { selectReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
 import {
   parseDeploymentManifest,
   resolveServiceDeployment,
-} from "../../infra/deployments/manifest.mjs";
-import { formPersonalLivedPlan } from "../../services/world-kernel/src/lived-plan-cognition.mjs";
+} from "#infra/deployments/manifest.mjs";
+import { formPersonalLivedPlan } from "#services/world-kernel/src/lived-plan-cognition.mjs";
 
-import { placeEpisodeRevisionRef } from "../../services/world-kernel/src/situated-life-evidence.mjs";
+import { placeEpisodeRevisionRef } from "#services/world-kernel/src/situated-life-evidence.mjs";
 
 const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const REQUEST_TIMEOUT_MS = 120_000;

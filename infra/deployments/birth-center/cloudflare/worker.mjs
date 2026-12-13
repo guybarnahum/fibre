@@ -8,11 +8,11 @@ import { migrateBirthState } from "#services/birth-center/src/birth-state-migrat
 import {rehearseStoredBirth,snapshotStoredBirthMaterial} from "#services/birth-center/src/birth-preflight.mjs";
 import {probeBirthModelSchemas} from "./birth-schema-probe.mjs";
 import {BIRTH_RESPONSE_SCHEMAS} from "#services/birth-center/src/model-response-schemas.mjs";
-import { modelProviderChecks, withModelProviders } from "../../model-provider-health.mjs";
-import { createCloudflareDurableObjectServiceRouter } from "../../cloudflare-do-service-router.mjs";
-import { selectReasoningIntegration } from "../../integration-selection.mjs";
+import { modelProviderChecks, withModelProviders } from "#infra/deployments/model-provider-health.mjs";
+import { createCloudflareDurableObjectServiceRouter } from "#infra/deployments/cloudflare-do-service-router.mjs";
+import { selectReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
 import cloudflareDeploymentYaml from "../../environments/cloudflare.yaml";
-import { parseDeploymentManifest, resolveServiceDeployment } from "../../manifest.mjs";
+import { parseDeploymentManifest, resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
 import { createBirthCenterCloudflareRuntime, publishQueuedBirths } from "./runtime.mjs";
 
 const BIRTH_SCOPE_ID = "birth";

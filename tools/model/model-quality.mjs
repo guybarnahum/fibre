@@ -21,16 +21,16 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { loadDeploymentManifest, resolveServiceDeployment } from "../deployment/deployment-manifest.mjs";
-import { reasoningIntegrationFor, selectReasoningIntegration } from "../../infra/deployments/integration-selection.mjs";
-import { promptFor } from "../../services/world-kernel/src/cognition-prompts.mjs";
+import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
+import { promptFor } from "#services/world-kernel/src/cognition-prompts.mjs";
 import { captures, costOf, mean, pool } from "./model-recorded-requests.mjs";
-import { CERTIFICATIONS_PATH, EMPTY_CERTIFICATIONS, cognitionSettings, parseModelSpec, recordCertifications } from "../../infra/deployments/model-certifications.mjs";
+import { CERTIFICATIONS_PATH, EMPTY_CERTIFICATIONS, cognitionSettings, parseModelSpec, recordCertifications } from "#infra/deployments/model-certifications.mjs";
 import { judgesFor } from "./model-judges.mjs";
 import { bodyLineup, bodyOf, dayAlarms, decision, defectText, goodEnough, interval, jobOf, lineup, modelCaused, otherBody,
   failedBy, perturbed, ratesOf, scopeOf, scoringJudges, SHOWN_WITHOUT_ANSWER, steadyDecision, withBody, withoutBody } from "./model-quality-criteria.mjs";
 import { centroid, closenessToOthers, meaningOf } from "../ops/thread-chain.mjs";
-import { createCloudflareEmbeddingAdapter } from "../../integrations/ai/embedding/cloudflare.mjs";
-import { agreement, readReview, readVerdicts, REVIEW_KIND, testReading } from "../../apps/admin-dashboard/model-quality-review.mjs";
+import { createCloudflareEmbeddingAdapter } from "#integrations/ai/embedding/cloudflare.mjs";
+import { agreement, readReview, readVerdicts, REVIEW_KIND, testReading } from "#apps/admin-dashboard/model-quality-review.mjs";
 
 const MIN_CASES = 30;
 const CANDIDATE_OUTPUT_TOKENS = 8000;

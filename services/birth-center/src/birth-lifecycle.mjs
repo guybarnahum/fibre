@@ -1,6 +1,5 @@
 // Role in Fibre: Birth Center authority module for birth lifecycle (preflightGenesisAdmission, createBirthLifecycle).
 // Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
-import { resolveGeoNamesPlace } from "../../../integrations/geography/geonames.mjs";
 import { buildGenesisDevelopmentPlan } from "./genesis-development-plan.mjs";
 import { deriveGenesisLifeContinuity } from "./genesis-development-contracts.mjs";
 import { DurableInvocationConflictError } from "./model-runtime/durable-invocation-journal.mjs";
@@ -168,7 +167,7 @@ export function createBirthLifecycle({
   store,runtime,developmentService,authorAdapter,populationAdapter=authorAdapter,
   worldFetch,presentationFetch,privateToken,geoNamesUsername=null,
   viewerOrigin="https://insidefibre.com",nowMs=Date.now,
-  resolvePlace=resolveGeoNamesPlace,
+  resolvePlace=async()=>{throw new TypeError("Birth lifecycle requires an injected resolvePlace integration");},
   onWake=()=>{},
 }={}){
   if(!store || !runtime || !developmentService || !authorAdapter ||

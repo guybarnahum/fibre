@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { canonicalJson } from "../src/persistence-common.mjs";
-import { GENESIS_EVENT_STRUCTURE_POOL_V2 } from "../src/genesis-event-structure-pool-v2.mjs";
+import { GENESIS_EVENT_STRUCTURE_POOL_V2 } from "../src/genesis-event-structure-catalog.mjs";
 import {
   GENESIS_EVENT_STRUCTURE_POOL_V3,
   GENESIS_YOUNG_ADULT_EVENT_STRUCTURES_V3,
   eventStructurePoolV3Digest,
   normalizeEventStructurePoolV3,
   sampleEventStructuresV3,
-} from "../src/genesis-event-structure-pool-v3.mjs";
+} from "../src/genesis-event-structure-pool.mjs";
 
 test("EventStructurePool v3 preserves every v2 entry and adds reviewed young-adult coverage", () => {
   const pool = normalizeEventStructurePoolV3();

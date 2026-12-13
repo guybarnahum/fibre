@@ -3,10 +3,10 @@ import test from "node:test";
 import { createServer } from "node:http";
 import { once } from "node:events";
 
-import { createNodeServiceHandler } from "../../../infra/providers/local/service.mjs";
+import { createNodeServiceHandler } from "#infra/providers/local/service";
 
 import { createPublicVisitorEncounterWriteApi } from "../src/public-visitor-encounter-write-api.mjs";
-import { createPublicCurrentLifeApi } from "../../thread-presentation/src/http/current-life-api.mjs";
+import { createPublicCurrentLifeApi } from "#services/thread-presentation/src/http/current-life-api.mjs";
 
 async function withLocalHttp(service,run){
   const server=createServer(createNodeServiceHandler({service}));

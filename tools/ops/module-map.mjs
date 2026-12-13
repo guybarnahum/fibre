@@ -171,11 +171,30 @@ function renderMarkdown(census) {
 
 function main() {
   const write = process.argv.includes("--write");
+  const check = process.argv.includes("--check");
   const census = buildModuleCensus(process.cwd());
+  const target = path.resolve(process.cwd(), "docs/architecture/module-map.md");
+  const rendered = renderMarkdown(census);
   if (write) {
-    const target = path.resolve(process.cwd(), "docs/architecture/module-map.md");
-    writeFileSync(target, renderMarkdown(census));
+    writeFileSync(target, rendered);
     console.log(`Wrote ${path.relative(process.cwd(), target)} (${census.totalFiles} files, ${census.totalLines} lines, ${census.withHeaders} with headers)`);
+    return;
+  }
+  if (check) {
+    const missingHeaders = census.modules.filter((m) => !m.hasHeader).map((m) => m.path);
+    const errors = [];
+    if (missingHeaders.length > 0) {
+      errors.push(`Active runtime modules missing // Role in Fibre: header (${missingHeaders.length}):\n  ${missingHeaders.join("\n  ")}`);
+    }
+    const existing = readFileSync(target, "utf8");
+    if (existing !== rendered) {
+      errors.push("docs/architecture/module-map.md is out of date; run `npm run ops:module-map -- --write`");
+    }
+    if (errors.length > 0) {
+      console.error(errors.join("\n"));
+      process.exit(1);
+    }
+    console.log(`Module map is current (${census.totalFiles}/${census.totalFiles} headers, 100.0%).`);
     return;
   }
   const pct = ((census.withHeaders / Math.max(1, census.totalFiles)) * 100).toFixed(1);

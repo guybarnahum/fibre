@@ -8,7 +8,7 @@ import {
   SCHEDULER_VERSION,
   assertScheduledTimeMs,
   assertSchedulerPort,
-} from "../../scheduler.mjs";
+} from "#infra/scheduler";
 
 function normalizeScopes(scopes) {
   assertInfraPlainObject("local scheduler scopes", scopes);

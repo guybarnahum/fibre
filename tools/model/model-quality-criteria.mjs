@@ -8,8 +8,8 @@
 // source, answer, decision, rates and rules; model:quality asks the models and the judges.
 
 import { decisionOf } from "./model-replay-judge.mjs";
-import { PROMPTS } from "../../services/world-kernel/src/generated/prompts.mjs";
-import { happeningOutcome } from "../../services/world-kernel/src/world-environment-opportunity.mjs";
+import { PROMPTS } from "#services/world-kernel/src/generated/prompts.mjs";
+import { happeningOutcome } from "#services/world-kernel/src/world-environment-opportunity.mjs";
 
 const without = (object, ...keys) => Object.fromEntries(Object.entries(object ?? {})
   .filter(([key]) => !keys.includes(key)));

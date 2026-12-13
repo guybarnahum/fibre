@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { agreement, readReview, readVerdicts, REVIEW_KIND, verdictsFile } from "../../apps/admin-dashboard/model-quality-review.mjs";
+import { agreement, readReview, readVerdicts, REVIEW_KIND, verdictsFile } from "#apps/admin-dashboard/model-quality-review.mjs";
 
 const review = readReview({ kind: REVIEW_KIND, id: "encounter.attention-run1", prompt: "encounter.attention", items: [
   { id: "a", model: "sol", answer: "Kaleb's greeting pulled me from the page.",

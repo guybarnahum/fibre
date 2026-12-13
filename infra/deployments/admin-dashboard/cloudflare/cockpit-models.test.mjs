@@ -7,16 +7,16 @@ import {
   compareScorecards,
   effectiveLeafScore,
   normalizeGoalScorecard,
-} from "../../../../apps/admin-dashboard/goal-scorecard-model.mjs";
+} from "#apps/admin-dashboard/goal-scorecard-model.mjs";
 import {
   normalizeSocietyBundle,
   pairAsymmetry,
   societyFromWorldOverview,
-} from "../../../../apps/admin-dashboard/society-model.mjs";
+} from "#apps/admin-dashboard/society-model.mjs";
 import {
   normalizeRehearsalReport,
   spearmanRho,
-} from "../../../../apps/admin-dashboard/rehearsal-lab-model.mjs";
+} from "#apps/admin-dashboard/rehearsal-lab-model.mjs";
 import {
   AMBIENCE_STATES,
   LEARNING_STATES,
@@ -24,7 +24,7 @@ import {
   ambienceRows,
   decisionMomentRows,
   presentStates,
-} from "../../../../apps/admin-dashboard/thread-body-model.mjs";
+} from "#apps/admin-dashboard/thread-body-model.mjs";
 
 test("Goal scorecard preserves -1..+1 roll-ups, structural-only flags, and (R) 50% positive cap", () => {
   const baseline = normalizeGoalScorecard(BASELINE_GOAL_SCORECARD);
@@ -171,7 +171,7 @@ import {
   buildRefCatalog,
   describeRef,
   shortHandle,
-} from "../../../../apps/admin-dashboard/ref-display.mjs";
+} from "#apps/admin-dashboard/ref-display.mjs";
 
 test("Human-friendly reference resolver turns opaque hashes into names, short handles, and links", () => {
   assert.equal(shortHandle("wpl_a41bd2fa31ae0a524221cb17c1c4989c9b9bba372e9ea9604c6e2950e757590d"), "wpl_a41bd2…");
@@ -221,13 +221,13 @@ test("Human-friendly reference resolver turns opaque hashes into names, short ha
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openLibraryStore } from "../../../../integrations/library/library-store.mjs";
-import { buildLibraryCatalogBundle } from "../../../../tools/library/export-library-bundle.mjs";
+import { openLibraryStore } from "#integrations/library/library-store.mjs";
+import { buildLibraryCatalogBundle } from "#tools/library/export-library-bundle.mjs";
 import {
   filterLibraryWorks,
   normalizeLibraryCatalog,
   summarizeLibraryHealth,
-} from "../../../../apps/admin-dashboard/library-model.mjs";
+} from "#apps/admin-dashboard/library-model.mjs";
 
 test("Library exporter and /library UI model round-trip multi-kind catalogs, grounded screenings, and licence audits", () => {
   const dir = mkdtempSync(join(tmpdir(), "fibre-library-ui-test-"));

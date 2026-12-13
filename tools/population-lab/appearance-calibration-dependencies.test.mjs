@@ -4,7 +4,7 @@ import test from "node:test";
 import {
   appearanceCalibrationDependencies,
   planAppearanceCalibrationMigration,
-} from "../../core/src/population-context/appearance-calibration-dependencies.mjs";
+} from "#core/src/population-context/appearance-calibration-dependencies.mjs";
 
 function dep({side,populationId,population,share=1,resolved,chain}) {
   return {

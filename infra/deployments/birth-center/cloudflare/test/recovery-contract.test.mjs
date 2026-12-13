@@ -7,7 +7,7 @@ import { createCloudflareInfraDriver } from "#infra/providers/cloudflare";
 import { migrateBirthState } from "#services/birth-center/src/birth-state-migrations.mjs";
 import { publicationValidatorSetWitness } from "#services/world-kernel/src/genesis-domain.mjs";
 import { attachTestCivilRegistration } from "#services/world-kernel/test/support/civil-registration-fixture.mjs";
-import { createWorldCloudflareRuntime } from "../../../world-kernel/cloudflare/runtime.mjs";
+import { createWorldCloudflareRuntime } from "#infra/deployments/world-kernel/cloudflare/runtime.mjs";
 import { createBirthCenterCloudflareRuntime } from "../runtime.mjs";
 
 const mina = JSON.parse(

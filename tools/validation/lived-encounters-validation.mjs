@@ -5,10 +5,10 @@ import { dirname, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { threadJournalPresentationModel } from "../../apps/admin-dashboard/thread-journal-presentation.mjs";
-import { planEncounterPresentationAssetSlot } from "../../services/world-kernel/src/encounter-presentation-asset-planner.mjs";
-import { reconcilePresentationAssets } from "../../services/world-kernel/src/presentation-asset-demand.mjs";
-import { placeEpisodeRevisionRef } from "../../services/world-kernel/src/situated-life-evidence.mjs";
+import { threadJournalPresentationModel } from "#apps/admin-dashboard/thread-journal-presentation.mjs";
+import { planEncounterPresentationAssetSlot } from "#services/world-kernel/src/encounter-presentation-asset-planner.mjs";
+import { reconcilePresentationAssets } from "#services/world-kernel/src/presentation-asset-demand.mjs";
+import { placeEpisodeRevisionRef } from "#services/world-kernel/src/situated-life-evidence.mjs";
 import { shortSha } from "../shared/repo-root.mjs";
 
 const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));

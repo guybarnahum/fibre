@@ -11,7 +11,7 @@ import {
   assertOpenAIStrictResponseSchema,
   createOpenAIModelAdapter,
   projectOpenAIStructuredOutputSchema,
-} from "../../../integrations/ai/reasoning/openai.mjs";
+} from "#integrations/ai/reasoning/openai.mjs";
 import {
   GENESIS_PASS_B_RESPONSE_SCHEMA,
   passBResponseSchemaHash,

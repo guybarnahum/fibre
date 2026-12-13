@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 
 import { createCloudflareStateInfraDriver } from "../../../infra/providers/cloudflare/transactional-state.mjs";
-import { createSqliteStateInfraDriver } from "../../../infra/providers/local/sqlite-state.mjs";
+import { createSqliteStateInfraDriver } from "#infra/providers/local/sqlite-state";
 import { openWorldStore, threadStateHash } from "../src/persistence.mjs";
 
 const fixture = JSON.parse(

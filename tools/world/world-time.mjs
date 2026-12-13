@@ -2,8 +2,8 @@
 // processes read instead of the wall, an alarm that only records when the World
 // wants to wake, and a loop that jumps straight to that moment. The World
 // itself is unchanged: it runs exactly as on staging, only time is skipped.
-import { INFRA_DRIVER_VERSION } from "../../infra/infra-driver.mjs";
-import { SCHEDULER_VERSION } from "../../infra/scheduler.mjs";
+import { INFRA_DRIVER_VERSION } from "#infra";
+import { SCHEDULER_VERSION } from "#infra/scheduler";
 
 // Between passes World time stands still and jumps; during a pass it flows
 // with real time, as on staging, where a pass that waits on minds for a

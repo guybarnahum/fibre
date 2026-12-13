@@ -16,11 +16,11 @@ import { createThreadPresentationServer } from "#services/world-kernel/src/threa
 import {
   selectImageIntegration,
   selectImageProviderProfile,
-} from "../../../integration-selection.mjs";
+} from "#infra/deployments/integration-selection.mjs";
 import {
   parseDeploymentManifest,
   resolveServiceDeployment,
-} from "../../../manifest.mjs";
+} from "#infra/deployments/manifest.mjs";
 
 const THREAD_ID = "thr_pr39_g2_04";
 const CHANNEL_ID = `presentation:${THREAD_ID}`;

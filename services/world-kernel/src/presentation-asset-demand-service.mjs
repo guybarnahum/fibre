@@ -4,7 +4,7 @@ import {
   createAssetGenerationService,
   fibreShortIdCandidates,
   fibreShortRef,
-} from "#services/asset-generator/src/index.mjs";
+} from "fibre/asset-generator/contracts";
 import {
   InfraCapacityExhaustedError,
   InfraImmutableObjectConflictError,

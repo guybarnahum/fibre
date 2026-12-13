@@ -1,18 +1,4 @@
-export const RUNTIME_NAME_DEBT_PATHS = Object.freeze([
-  "services/world-kernel/src/genesis-event-structure-pool-v2.mjs",
-  "services/world-kernel/src/genesis-event-structure-pool-v3.mjs",
-  "services/world-kernel/src/genesis-historical-envelope-v1.mjs",
-  "services/world-kernel/src/genesis-historical-realization-v1.mjs",
-  "services/world-kernel/src/genesis-life-continuity-v1.mjs",
-  "services/world-kernel/src/genesis-pass-a-reliability-v3.mjs",
-  "services/world-kernel/src/genesis-pass-a-cognition.mjs",
-  "services/world-kernel/src/genesis-pass-a-domain.mjs",
-  "services/world-kernel/src/genesis-pass-b-cognition.mjs",
-  "services/world-kernel/src/genesis-pass-b-domain.mjs",
-  "services/world-kernel/src/genesis-pass-c-cognition.mjs",
-  "services/world-kernel/src/genesis-pass-c-domain.mjs",
-  "services/world-kernel/src/genesis-pass-c-reinterpretation.mjs",
-]);
+export const RUNTIME_NAME_DEBT_PATHS = Object.freeze([]);
 
 const RUNTIME_NAME_RULES = Object.freeze([
   ["PR number", /(?:^|[-_/])pr\d+(?=[-_.\/]|$)/iu],

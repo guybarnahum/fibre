@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import {
   parseDeploymentManifest,
   resolveServiceDeployment,
-} from "../../../infra/deployments/manifest.mjs";
+} from "#infra/deployments/manifest.mjs";
 
 const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const CLOUDFLARE_RUNTIME_PATTERN = /cloudflare:workers|@cloudflare\/|WorkflowEntrypoint|NonRetryableError|\bDurableObject\b|\bwrangler\b/;

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createBirthCenterRuntime } from "../src/runtime.mjs";
-import { startBirthCenterFromEnvironment } from "../../../infra/deployments/birth-center/local/server.mjs";
+import { startBirthCenterFromEnvironment } from "#infra/deployments/birth-center/local/server.mjs";
 import { tempBirthState } from "./support/birth-state-fixture.mjs";
 
 function fakeAdapter(counter) {

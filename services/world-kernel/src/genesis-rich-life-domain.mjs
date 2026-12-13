@@ -8,17 +8,17 @@ import {
   canonicalJson,
   sha256,
 } from "./persistence-common.mjs";
-import { projectPassAInputForCognition } from "./genesis-pass-a-cognition.mjs";
+import { projectPassAInputForCognition } from "./genesis-history-cognition.mjs";
 import {
   assertPassAInputBoundary,
   buildPassAInput,
   normalizeEventStructure,
-} from "./genesis-pass-a-domain.mjs";
+} from "./genesis-history-domain.mjs";
 import {
   GENESIS_EVENT_STRUCTURE_POOL_V3,
   eventStructurePoolV3Digest,
   normalizeEventStructurePoolV3,
-} from "./genesis-event-structure-pool-v3.mjs";
+} from "./genesis-event-structure-pool.mjs";
 import {
   GENESIS_RICH_COUNTERPART_POLICY_VERSION,
   richCounterpartMode,

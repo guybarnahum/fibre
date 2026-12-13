@@ -13,26 +13,26 @@ export {
   GENESIS_EVENT_STRUCTURE_POOL_V3,
   eventStructurePoolV3Digest,
   sampleEventStructuresV3,
-} from "../src/genesis-event-structure-pool-v3.mjs";
+} from "../src/genesis-event-structure-pool.mjs";
 export {
   GENESIS_SPARSE_HISTORY_NOTICE,
   assertHistoricalEnvelopeRealized,
   buildHistoricalEnvelopePlan,
   constrainPassAContextToHistoricalEnvelope,
-} from "../src/genesis-historical-envelope-v1.mjs";
+} from "../src/genesis-historical-envelope.mjs";
 export {
   GENESIS_HISTORICAL_REALIZATION_RESPONSE_SCHEMA,
   materializeHistoricalEnvelopeEpisode,
   normalizeHistoricalRealizationModelOutput,
-} from "../src/genesis-historical-realization-v1.mjs";
+} from "../src/genesis-historical-realization.mjs";
 export {
   GENESIS_PASS_A_POLICY,
   GenesisPassAValidationError,
-} from "../src/genesis-pass-a-domain.mjs";
+} from "../src/genesis-history-domain.mjs";
 export {
   GENESIS_PASS_A_RELIABILITY_POLICY_V3,
   GENESIS_PASS_A_RELIABILITY_V3_VERSION,
-} from "../src/genesis-pass-a-reliability-v3.mjs";
+} from "../src/genesis-history-reliability.mjs";
 export {
   buildRichLifePassAInput,
   projectRichLifePassAInputForCognition,
@@ -44,8 +44,8 @@ export {
   assertUniquePassBEpisodeRefs,
   normalizePassBInput,
   normalizePassBModelOutput,
-} from "../src/genesis-pass-b-domain.mjs";
-export { projectPassBInputForCognition } from "../src/genesis-pass-b-cognition.mjs";
+} from "../src/genesis-memory-domain.mjs";
+export { projectPassBInputForCognition } from "../src/genesis-memory-cognition.mjs";
 export {
   GENESIS_PASS_C_INPUT_VERSION,
   GENESIS_PASS_C_POLICY,
@@ -53,16 +53,16 @@ export {
   normalizeInitialPassCModelOutput,
   normalizePassCInput,
   normalizeReinterpretationPassCModelOutput,
-} from "../src/genesis-pass-c-domain.mjs";
-export { projectPassCInputForCognition } from "../src/genesis-pass-c-cognition.mjs";
+} from "../src/genesis-meaning-domain.mjs";
+export { projectPassCInputForCognition } from "../src/genesis-meaning-cognition.mjs";
 export {
   buildScheduledReinterpretationPassCInput,
   scheduleReinterpretationOpportunities,
-} from "../src/genesis-pass-c-reinterpretation.mjs";
+} from "../src/genesis-meaning-reinterpretation.mjs";
 export { sharedIntellectualSourceRefs } from "../src/genesis-intellectual-encounter.mjs";
 export { autobiographicalMemoryId } from "../src/autobiographical-memory-domain.mjs";
 export { genesisLifeEpisodeEventId } from "../src/genesis-life-episode.mjs";
-export { deriveGenesisLifeContinuity } from "../src/genesis-life-continuity-v1.mjs";
+export { deriveGenesisLifeContinuity } from "../src/genesis-life-continuity.mjs";
 export {
   GENESIS_CANONICAL_VISUAL_IDENTITY_POLICY,
   attachGenesisCanonicalVisualIdentity,

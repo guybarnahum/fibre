@@ -7,7 +7,7 @@ export {
   normalizeGenesisManifest,
   publicationValidatorSetWitness,
 } from "../src/genesis-domain.mjs";
-export { eventStructurePoolV3Digest } from "../src/genesis-event-structure-pool-v3.mjs";
+export { eventStructurePoolV3Digest } from "../src/genesis-event-structure-pool.mjs";
 export { assertGenesisCandidatePlaceConsistency } from "../src/genesis-publication-place-consistency.mjs";
 export { normalizeSeedSnapshot, validateThreadSnapshot } from "../src/persistence-domain.mjs";
 export { canonicalJson, sha256 } from "../src/persistence-common.mjs";

@@ -1,4 +1,4 @@
-import {normalizeOrganismPolicy} from "../../core/src/organism-policy.mjs";
+import {normalizeOrganismPolicy} from "#core/src/organism-policy.mjs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, relative, resolve } from "node:path";
 import { spawn } from "node:child_process";

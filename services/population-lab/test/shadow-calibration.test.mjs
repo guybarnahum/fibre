@@ -5,7 +5,7 @@ import {
   referencePopulationCalibration,
   referencePopulationPrior,
   referencePopulationVariation,
-} from "../../../core/src/human-appearance/index.mjs";
+} from "#core/src/human-appearance/index.mjs";
 import {
   normalizePopulationLabShadowCalibration,
   populationLabShadowCalibrationResolvers,

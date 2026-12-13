@@ -12,7 +12,7 @@ import {
   GENESIS_RICH_PASS_A_RESPONSE_SCHEMA,
   validateRichPassAEpisode,
 } from "./genesis-rich-life-episode.mjs";
-import { assertHistoricalEnvelopeRealized } from "./genesis-historical-envelope-v1.mjs";
+import { assertHistoricalEnvelopeRealized } from "./genesis-historical-envelope.mjs";
 import { assertGenesisEpisodePlaceConsistency } from "./genesis-publication-place-consistency.mjs";
 
 export const GENESIS_HISTORICAL_REALIZATION_VERSION = "genesis-historical-realization-v1";

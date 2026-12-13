@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bodyLineup, bodyOf, dayAlarms, failedBy, goodEnough, jobOf, lineup, modelCaused, otherBody, perturbed, scopeOf, scoringJudges, withBody,
   withoutBody } from "./model-quality-criteria.mjs";
-import { promptFor } from "../../services/world-kernel/src/cognition-prompts.mjs";
+import { promptFor } from "#services/world-kernel/src/cognition-prompts.mjs";
 
 const ATTENTION = "encounter.attention@1";
 const thread = (id, name, activity) => ({

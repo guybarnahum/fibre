@@ -5,7 +5,7 @@ import {createMemoryInfraDriver} from "#infra/providers/local";
 import {
   referencePopulationCalibration,
   referencePopulationPrior,
-} from "../../../core/src/human-appearance/index.mjs";
+} from "#core/src/human-appearance/index.mjs";
 import {
   createPopulationLabExperimentStore,
   populationLabExperimentRef,

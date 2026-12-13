@@ -2,8 +2,8 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadDeploymentManifest, resolveServiceDeployment } from "./deployment-manifest.mjs";
-import { CERTIFICATIONS_PATH, uncertifiedRoutes } from "../../infra/deployments/model-certifications.mjs";
-import { PROMPTS } from "../../services/world-kernel/src/generated/prompts.mjs";
+import { CERTIFICATIONS_PATH, uncertifiedRoutes } from "#infra/deployments/model-certifications.mjs";
+import { PROMPTS } from "#services/world-kernel/src/generated/prompts.mjs";
 
 const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
 const requested = process.argv[2] ?? "infra/deployments/environments/local.yaml";

@@ -16,7 +16,7 @@ import { openIdentityStore } from "../src/identity-store.mjs";
 import { formPersonalLivedPlan } from "../src/lived-plan-cognition.mjs";
 import {
   assertOpenAIStrictResponseSchema,projectOpenAIStructuredOutputSchema,
-} from "../../../integrations/ai/reasoning/openai.mjs";
+} from "#integrations/ai/reasoning/openai.mjs";
 import { explorationInteroceptionForLivedContinuity } from "../src/lived-now-regulation.mjs";
 import { openWorldStore } from "../src/persistence.mjs";
 import { openSemanticStateStore } from "../src/semantic-state-store.mjs";

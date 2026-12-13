@@ -7,7 +7,7 @@ import test from "node:test";
 
 import { resolvePromptAsset } from "#integrations/ai/reasoning/prompt-assets.mjs";
 import { IDENTITY_CONTEXT_REASONING_PROMPT } from "../src/identity-context-capsule.mjs";
-import { MODEL_SMOKE_PROMPT } from "../../../tools/model/model-api-smoke.mjs";
+import { MODEL_SMOKE_PROMPT } from "#tools/model/model-api-smoke.mjs";
 
 const WORLD_KERNEL_PROMPTS = new URL("../prompts/", import.meta.url);
 const MODEL_PROMPTS = new URL("../../../tools/model/prompts/", import.meta.url);

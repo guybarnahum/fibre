@@ -27,12 +27,12 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { loadDeploymentManifest, resolveServiceDeployment } from "../deployment/deployment-manifest.mjs";
-import { reasoningIntegrationFor, selectReasoningIntegration } from "../../infra/deployments/integration-selection.mjs";
-import { promptFor } from "../../services/world-kernel/src/cognition-prompts.mjs";
+import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
+import { promptFor } from "#services/world-kernel/src/cognition-prompts.mjs";
 import { captures, pool } from "./model-recorded-requests.mjs";
-import { parseModelSpec } from "../../infra/deployments/model-certifications.mjs";
+import { parseModelSpec } from "#infra/deployments/model-certifications.mjs";
 import { lensOf, meaningOf, sharedMethod, textsIn } from "../ops/thread-chain.mjs";
-import { createCloudflareEmbeddingAdapter } from "../../integrations/ai/embedding/cloudflare.mjs";
+import { createCloudflareEmbeddingAdapter } from "#integrations/ai/embedding/cloudflare.mjs";
 
 const FELT = "You have had your fill of {method} for now.";
 // For a job whose prompt does not yet speak of the Body (reading, the day's

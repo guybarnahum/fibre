@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 
-import { reasoningIntegrationFor, selectReasoningIntegration } from "../../infra/deployments/integration-selection.mjs";
+import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
 import { resolvePromptAsset } from "#integrations/ai/reasoning/prompt-assets.mjs";
 import { createClaudeAdapter } from "./model-judges.mjs";
 

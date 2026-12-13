@@ -57,6 +57,11 @@ jobs:
             cat "$log"
             exit 1
           fi
+      - name: module map and $0 organism guards
+        run: |
+          npm run ops:module-map -- --check
+          npm run dry-run:economic-work -- --days 30 --seeds 3
+          npm run dry-run:mood-feeders
       - name: dry-run cloudflare workers
         run: |
           for cfg in \
@@ -65,6 +70,10 @@ jobs:
             infra/deployments/world-kernel/cloudflare/wrangler.jsonc \
             infra/deployments/fibre-identity-authority/cloudflare/wrangler.jsonc \
             infra/deployments/birth-center/cloudflare/wrangler.jsonc \
+            infra/deployments/library/cloudflare/wrangler.jsonc \
+            infra/deployments/work-market/cloudflare/wrangler.jsonc \
+            infra/deployments/banking/cloudflare/wrangler.jsonc \
+            infra/deployments/payments/cloudflare/wrangler.jsonc \
             infra/deployments/admin-dashboard/cloudflare/wrangler.jsonc \
             infra/deployments/status-page/cloudflare/wrangler.jsonc; do
             log="$RUNNER_TEMP/$(basename "$(dirname "$(dirname "$cfg")")").log"

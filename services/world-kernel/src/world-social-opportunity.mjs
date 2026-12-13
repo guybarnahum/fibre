@@ -5,7 +5,7 @@ import {
   socialContactEvidenceForLivedHistory,
   livedRegulationForLivedHistory,
 } from "./lived-now-regulation.mjs";
-import { threadRegulatorProfile } from "../../../core/src/intrinsic-regulation.mjs";
+import { threadRegulatorProfile } from "#core/src/intrinsic-regulation.mjs";
 import { nextLivedBoundary } from "./lived-now-boundary.mjs";
 
 

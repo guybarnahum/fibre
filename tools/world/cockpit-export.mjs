@@ -13,10 +13,10 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { localWorldStateStorage } from "../shared/local-world-state.mjs";
-import { openLivedNowInspectionStore } from "../../services/world-kernel/src/lived-now-store.mjs";
-import { openLivedExperienceInspectionStore } from "../../services/world-kernel/src/lived-experience-store.mjs";
-import { regardOf } from "../../services/world-kernel/src/social-body.mjs";
-import { socialBodyLoci } from "../../services/world-kernel/src/lived-now-regulation.mjs";
+import { openLivedNowInspectionStore } from "#services/world-kernel/src/lived-now-store.mjs";
+import { openLivedExperienceInspectionStore } from "#services/world-kernel/src/lived-experience-store.mjs";
+import { regardOf } from "#services/world-kernel/src/social-body.mjs";
+import { socialBodyLoci } from "#services/world-kernel/src/lived-now-regulation.mjs";
 import { ambienceComparison, readWorldRun } from "./world-run-readout.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));

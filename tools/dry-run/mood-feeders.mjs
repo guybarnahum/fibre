@@ -24,12 +24,12 @@ import { DatabaseSync } from "node:sqlite";
 import { bodyLevel, DAY_MS, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
 import { evaluateIntrinsicRegulation } from "#core/src/intrinsic-regulation.mjs";
 import { normalizeOrganismPolicy } from "#core/src/organism-policy.mjs";
-import { moodOf, selfStanding, regardOfOther } from "../../services/world-kernel/src/social-body.mjs";
-import { HAPPENED } from "../../services/world-kernel/src/vicarious.mjs";
-import { learningMoments } from "../../services/world-kernel/src/knowledge.mjs";
-import { openWorldStore } from "../../services/world-kernel/src/persistence.mjs";
-import { openLivedExperienceStore } from "../../services/world-kernel/src/lived-experience-store.mjs";
-import { socialBodyLoci } from "../../services/world-kernel/src/lived-now-regulation.mjs";
+import { moodOf, selfStanding, regardOfOther } from "#services/world-kernel/src/social-body.mjs";
+import { HAPPENED } from "#services/world-kernel/src/vicarious.mjs";
+import { learningMoments } from "#services/world-kernel/src/knowledge.mjs";
+import { openWorldStore } from "#services/world-kernel/src/persistence.mjs";
+import { openLivedExperienceStore } from "#services/world-kernel/src/lived-experience-store.mjs";
+import { socialBodyLoci } from "#services/world-kernel/src/lived-now-regulation.mjs";
 import { localWorldStateStorage } from "../shared/local-world-state.mjs";
 import { parseJsonc } from "../deployment/cloudflare-operator.mjs";
 
@@ -336,9 +336,9 @@ function study(label, opts, seeds, policy) {
 function replayRun(dir, policy) {
   const report = JSON.parse(readFileSync(join(dir, "report.json"), "utf8"));
   const sqlitePath = join(dir, "world.sqlite");
-  const storage = { ...localWorldStateStorage(sqlitePath, { driverId: "sqlite-mood-dry-run" }), schemaReady: true };
-  const world = openWorldStore(storage);
-  const exp = openLivedExperienceStore(storage);
+  const storage = localWorldStateStorage(sqlitePath, { driverId: "sqlite-mood-dry-run" });
+  const world = openWorldStore(storage, { readOnly: true });
+  const exp = openLivedExperienceStore(storage, { readOnly: true });
   const db = new DatabaseSync(sqlitePath, { readOnly: true });
   const fromMs = Date.parse(report.from), toMs = Date.parse(report.to);
 

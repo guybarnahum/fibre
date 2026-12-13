@@ -10,7 +10,7 @@ import { publicationValidatorSetWitness } from "../src/genesis-domain.mjs";
 import {
   genesisLifeEpisodeEventId,
 } from "../src/genesis-life-episode.mjs";
-import { normalizePassAEpisode } from "../src/genesis-pass-a-domain.mjs";
+import { normalizePassAEpisode } from "../src/genesis-history-domain.mjs";
 import { GenesisStore } from "../src/genesis-store.mjs";
 import { canonicalJson, threadStateHash } from "../src/persistence-common.mjs";
 import { openWorldStore } from "../src/persistence.mjs";

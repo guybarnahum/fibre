@@ -69,8 +69,8 @@ import {
   createWorldKernelHttpServer,
   listenWorldKernelHttpServer,
 } from "#services/world-kernel/src/http-server.mjs";
-import { lazyReasoningIntegration,selectReasoningIntegration } from "../../integration-selection.mjs";
-import { parseDeploymentManifest, resolveServiceDeployment } from "../../manifest.mjs";
+import { lazyReasoningIntegration,selectReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
+import { parseDeploymentManifest, resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
 import { createThreadPresentationPublisher } from "./thread-presentation-publisher.mjs";
 
 const LOCAL_MANIFEST = parseDeploymentManifest(

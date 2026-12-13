@@ -1,7 +1,7 @@
 // Role in Fibre: World Kernel Genesis authority module for genesis pass c cognition (projectPassCInputForCognition, passCCognitionInputDigest).
 // Validates and admits provider-free childhood history, identity, and birth bundles.
 import { canonicalJson, sha256 } from "./persistence-common.mjs";
-import { normalizePassCInput } from "./genesis-pass-c-domain.mjs";
+import { normalizePassCInput } from "./genesis-meaning-domain.mjs";
 
 export const GENESIS_PASS_C_COGNITION_INPUT_VERSION = "genesis-pass-c-cognition-input-v1";
 

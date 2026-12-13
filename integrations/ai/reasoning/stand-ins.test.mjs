@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { standInsFor } from "./stand-ins.mjs";
-import { routedReasoningIntegration } from "../../../infra/deployments/integration-selection.mjs";
+import { routedReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
 
 const THREAD = "thr_0d3f276016a51d102e04976ba1b8a206055f8f52", OTHER = "thr_f174ab75a7424d0e6ec3bb24c8bda128214ec803";
 const MEMORY = "mem_9a8b7c6d5e4f30211203f4e5d6c7b8a9";

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { createOpenAIImageProvider } from "../../../integrations/ai/image/openai.mjs";
+import { createOpenAIImageProvider } from "#integrations/ai/image/openai.mjs";
 import { AssetGenerationError } from "../src/asset-generation-error.mjs";
 
 function imageRequest(overrides = {}) {

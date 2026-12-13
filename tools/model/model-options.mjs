@@ -7,8 +7,8 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadDeploymentManifest, resolveServiceDeployment } from "../deployment/deployment-manifest.mjs";
-import { CERTIFICATIONS_PATH } from "../../infra/deployments/model-certifications.mjs";
-import { PROMPTS } from "../../services/world-kernel/src/generated/prompts.mjs";
+import { CERTIFICATIONS_PATH } from "#infra/deployments/model-certifications.mjs";
+import { PROMPTS } from "#services/world-kernel/src/generated/prompts.mjs";
 
 const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const money = (value) => value === null || value === undefined ? "—" : `$${value < 0.1 ? value.toFixed(3) : value.toFixed(2)}`;

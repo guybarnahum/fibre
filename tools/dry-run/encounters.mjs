@@ -35,7 +35,7 @@
 //
 //   npm run dry-run:encounters [-- --days 60] [--seeds 30]
 import { pathToFileURL } from "node:url";
-import { bodyLevel } from "../../core/src/body-level.mjs";
+import { bodyLevel } from "#core/src/body-level.mjs";
 import { GENES, SITUATIONS } from "./their-shoes.mjs";
 
 const DAY = 86_400_000, T0 = Date.parse("2026-12-11T00:00:00.000Z");

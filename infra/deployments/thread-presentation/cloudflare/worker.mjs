@@ -8,7 +8,7 @@ import {
   ASSET_COMPLETION_ROUTE_WORLD_WAKE,
   assetGenerationCompletionRoute,
   shouldWakeWorldAfterAssetCompletion,
-} from "../../asset-generator/completion-routing.mjs";
+} from "#infra/deployments/asset-generator/completion-routing.mjs";
 import { createService } from "#infra/service";
 import {
   createAssetGenerationService,
@@ -43,14 +43,14 @@ import { createThreadPresentationEmbodimentRewriteService } from "#services/worl
 import { createThreadPresentationServer } from "#services/world-kernel/src/thread-presentation-server.mjs";
 import {readVisualAgeAnchorAdmissions} from "#services/world-kernel/src/visual-age-anchor-catalog.mjs";
 import {admittedVisualAgeAnchors} from "#services/world-kernel/src/visual-age-anchors.mjs";
-import { createCloudflareActivityRecorder } from "../../cloudflare-activity.mjs";
+import { createCloudflareActivityRecorder } from "#infra/deployments/cloudflare-activity.mjs";
 import cloudflareDeploymentYaml from "../../environments/cloudflare.yaml";
 import localDeploymentYaml from "../../environments/local.yaml";
 import {
   selectImageProviderProfile,
   selectImageProviderRoute,
-} from "../../integration-selection.mjs";
-import { parseDeploymentManifest, resolveServiceDeployment } from "../../manifest.mjs";
+} from "#infra/deployments/integration-selection.mjs";
+import { parseDeploymentManifest, resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
 import {
   COMPLETION_QUEUE_MAX_RETRIES,
   completionQueueFailureDisposition,

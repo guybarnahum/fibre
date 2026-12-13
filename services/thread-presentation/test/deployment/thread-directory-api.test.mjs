@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createMemoryInfraDriver } from "#infra/providers/local";
-import { createPresentationReadApi, channelIdForThread } from "../../src/http/read-api.mjs";
+import { createPresentationReadApi, channelIdForThread } from "#services/thread-presentation/src/http/read-api.mjs";
 
 async function directoryApi() {
   const infra = createMemoryInfraDriver();

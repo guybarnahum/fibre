@@ -5,6 +5,7 @@
   "description": "Persistent world for artificial persons called Threads",
   "type": "module",
   "exports": {
+    "./asset-generator/contracts": "./services/asset-generator/public/contracts.mjs",
     "./birth-center/genesis-development": "./services/birth-center/public/genesis-development.mjs",
     "./population-lab/experiment-lifecycle": "./services/population-lab/public/experiment-lifecycle.mjs",
     "./thread-presentation/age-portrait-guidance": "./services/thread-presentation/public/age-portrait-guidance.mjs",

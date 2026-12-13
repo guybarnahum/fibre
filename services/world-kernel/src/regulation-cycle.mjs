@@ -1,6 +1,6 @@
 // Role in Fibre: Runs one traceable Body regulation cycle from World percepts
 // through evaluateIntrinsicRegulation and organism-policy tracing.
-import { selectRegulationAttention } from "../../../core/src/regulation-attention.mjs";
+import { selectRegulationAttention } from "#core/src/regulation-attention.mjs";
 import { interpretIntrinsicRegulation } from "./interoceptive-cognition.mjs";
 import { formSocialPresenceTarget } from "./social-presence-cognition.mjs";
 

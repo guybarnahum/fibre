@@ -1,6 +1,6 @@
 // Role in Fibre: Birth Center authority module for genesis development plan (normalizeGenesisDevelopmentRequest, buildGenesisDevelopmentPlan, serializeGenesisDevelopmentPlan, hydrateGenesisDevelopmentPlan).
 // Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
-import {urgeVariantsFromGenome} from "../../../core/src/inherited-urges.mjs";
+import {urgeVariantsFromGenome} from "#core/src/inherited-urges.mjs";
 import {
   GENESIS_EVENT_STRUCTURE_POOL_V3,
   buildDeNovoSymbolicGenome,

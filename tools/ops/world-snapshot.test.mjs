@@ -3,10 +3,10 @@ import test from "node:test";
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { installedWorldStateStorage, localWorldStateStorage } from "../../services/world-kernel/test/support/world-state-storage-fixture.mjs";
-import { openWorldStore } from "../../services/world-kernel/src/persistence.mjs";
-import { openLivedExperienceStore } from "../../services/world-kernel/src/lived-experience-store.mjs";
-import { readWorldSnapshotPage } from "../../services/world-kernel/src/world-snapshot.mjs";
+import { installedWorldStateStorage, localWorldStateStorage } from "#services/world-kernel/test/support/world-state-storage-fixture.mjs";
+import { openWorldStore } from "#services/world-kernel/src/persistence.mjs";
+import { openLivedExperienceStore } from "#services/world-kernel/src/lived-experience-store.mjs";
+import { readWorldSnapshotPage } from "#services/world-kernel/src/world-snapshot.mjs";
 import { rebuildWorld, snapshotTables } from "./world-snapshot.mjs";
 
 const seed = JSON.parse(readFileSync(new URL("../../fixtures/threads/mina.thread.json", import.meta.url), "utf8"));

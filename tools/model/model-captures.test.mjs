@@ -3,8 +3,8 @@ import test from "node:test";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { meteredReasoningIntegration } from "../../infra/deployments/integration-selection.mjs";
-import { promptFor } from "../../services/world-kernel/src/cognition-prompts.mjs";
+import { meteredReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
+import { promptFor } from "#services/world-kernel/src/cognition-prompts.mjs";
 import { recordedRequests } from "./model-captures.mjs";
 import { captures } from "./model-recorded-requests.mjs";
 

@@ -6,7 +6,7 @@ import {
   INFRA_DRIVER_VERSION,
   InfraImmutableObjectConflictError,
   assertInfraDriver,
-} from "../../infra-driver.mjs";
+} from "#infra";
 import {
   assertInfraFiniteNumber,
   assertInfraId,

@@ -5,7 +5,7 @@ import {cloudflareCapacityError} from "./capacity.mjs";
 import {
   INFRA_DRIVER_VERSION,
   assertInfraDriver,
-} from "../../infra-driver.mjs";
+} from "#infra";
 import {
   assertInfraId,
   assertInfraPlainObject,

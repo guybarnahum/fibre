@@ -2,7 +2,7 @@
 // Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { createCloudflareInfraDriver } from "#infra/providers/cloudflare";
 import baseWorker, { FibreAdminLiveDurableObject, FibrePresentationChannelDurableObject } from "./worker.mjs";
-import { createCloudflareActivityRecorder } from "../../cloudflare-activity.mjs";
+import { createCloudflareActivityRecorder } from "#infra/deployments/cloudflare-activity.mjs";
 import { createPublicCurrentLifeApi } from "#services/thread-presentation/src/http/current-life-api.mjs";
 import { createPublicSocietyApi } from "#services/thread-presentation/src/public-society.mjs";
 import { issueVisitorWitness, verifyVisitorWitness } from "#services/thread-presentation/src/visitor-witness.mjs";

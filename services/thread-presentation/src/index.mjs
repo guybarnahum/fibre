@@ -22,7 +22,7 @@ export {
   presentationProvenanceDigest,
   threadMediaPacketDigest,
   threadPresentationPacketDigest,
-} from "../../world-kernel/src/thread-presentation-domain.mjs";
+} from "fibre/world-kernel/thread-presentation-contracts";
 
 export {
   FIBRE_IDENTITY_CARD_CREDENTIAL_VERSION,
@@ -39,7 +39,7 @@ export {
   normalizePresentationCivilIdentity,
   normalizeThreadVisualIdentityProjection,
   threadVisualIdentityProjectionDigest,
-} from "../../world-kernel/src/thread-presentation-identity-domain.mjs";
+} from "fibre/world-kernel/thread-presentation-contracts";
 
 export {
   civilRegistrationToPresentationCivilIdentity,

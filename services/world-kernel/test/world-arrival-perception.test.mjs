@@ -13,7 +13,7 @@ import {evaluateSalience} from "../src/salience-gate.mjs";
 import {embodimentSpecificationDigest} from "../src/embodiment-domain.mjs";
 import {latelyLearned} from "../src/knowledge.mjs";
 import {sha256} from "../src/persistence-common.mjs";
-import {readGutenbergPassage} from "../../../integrations/books/gutenberg-text.mjs";
+import {readGutenbergPassage} from "#integrations/books/gutenberg-text.mjs";
 import {booksToContinueAt,booksWithinReach,displayHoldings,glanceItems,keepBookText,keepLibraryBooks,keepOneMoreBook,LIBRARY_SHELVES,readHolding} from "../src/scene-glance.mjs";
 
 const seed=JSON.parse(readFileSync(

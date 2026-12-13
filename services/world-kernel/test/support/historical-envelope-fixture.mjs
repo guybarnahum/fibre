@@ -4,12 +4,12 @@
 import {
   GENESIS_HISTORICAL_ENVELOPE_VERSION,
   GENESIS_SPARSE_HISTORY_NOTICE,
-} from "../../src/genesis-historical-envelope-v1.mjs";
+} from "#services/world-kernel/src/genesis-historical-envelope.mjs";
 import {
   genesisHistoricalEnvelopePlanDigest,
   genesisHistoricalEnvelopeStatistics,
   normalizeGenesisHistoricalEnvelopePlan,
-} from "../../src/genesis-historical-envelope-authority.mjs";
+} from "#services/world-kernel/src/genesis-historical-envelope-authority.mjs";
 
 const WEEKDAYS = Object.freeze(["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]);
 

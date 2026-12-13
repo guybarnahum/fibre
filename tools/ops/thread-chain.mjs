@@ -14,8 +14,8 @@ import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { normalizeCloudflareEnvironment } from "../deployment/cloudflare-operator.mjs";
-import { subjectsOf } from "../../services/world-kernel/src/knowledge.mjs";
-import { createCloudflareEmbeddingAdapter } from "../../integrations/ai/embedding/cloudflare.mjs";
+import { subjectsOf } from "#services/world-kernel/src/knowledge.mjs";
+import { createCloudflareEmbeddingAdapter } from "#integrations/ai/embedding/cloudflare.mjs";
 
 const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const USAGE = "usage: thread:chain -- --env staging --label nov24 [--hours 24] [--no-meaning]";

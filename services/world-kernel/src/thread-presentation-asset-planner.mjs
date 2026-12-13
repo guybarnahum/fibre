@@ -7,7 +7,7 @@ import { threadVisualIdentityProjectionDigest } from "./thread-presentation-iden
 import { canonicalJson, sha256 } from "./persistence-common.mjs";
 import {
   normalizeAssetGenerationReceipt,
-} from "#services/asset-generator/src/index.mjs";
+} from "fibre/asset-generator/contracts";
 import {
   presentationAssetSourceDigest,
   reconcilePresentationAssets,

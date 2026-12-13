@@ -8,7 +8,7 @@ import {
   eventStructurePoolV2Digest,
   normalizeEventStructurePoolV2,
   sampleEventStructuresV2,
-} from "../src/genesis-event-structure-pool-v2.mjs";
+} from "../src/genesis-event-structure-catalog.mjs";
 import {
   GENESIS_INTELLECTUAL_ENCOUNTER_KINDS,
   genesisIntellectualSubjectRef,

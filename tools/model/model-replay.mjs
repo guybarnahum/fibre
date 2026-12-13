@@ -16,11 +16,11 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { loadDeploymentManifest, resolveServiceDeployment } from "../deployment/deployment-manifest.mjs";
-import { reasoningIntegrationFor, selectReasoningIntegration } from "../../infra/deployments/integration-selection.mjs";
-import { promptFor } from "../../services/world-kernel/src/cognition-prompts.mjs";
+import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
+import { promptFor } from "#services/world-kernel/src/cognition-prompts.mjs";
 import { decisionOf, judgeReplay, sharedEventKey } from "./model-replay-judge.mjs";
 import { captures, costOf, mean, pool } from "./model-recorded-requests.mjs";
-import { withStandIns } from "../../integrations/ai/reasoning/stand-ins.mjs";
+import { withStandIns } from "#integrations/ai/reasoning/stand-ins.mjs";
 
 const BLIND_READ_PAIRS = 20;
 

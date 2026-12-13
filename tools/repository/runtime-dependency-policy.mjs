@@ -7,16 +7,7 @@ const RUNTIME_SOURCE = /\.(?:mjs|js|ts|tsx|jsx)$/u;
 const STATIC_MODULE_SPECIFIER = /\b(?:import|export)\s+(?:[^"'`;]*?\s+from\s+)?["']([^"']+)["']/gsu;
 const DYNAMIC_MODULE_SPECIFIER = /\bimport\s*\(\s*["']([^"']+)["']\s*\)/gu;
 
-export const PRIVATE_SERVICE_MIGRATION_EDGES = Object.freeze([
-  "services/thread-presentation/src/civil-identity-projection.mjs::#services/world-kernel/src/thread-presentation-identity-domain.mjs",
-  "services/thread-presentation/src/index.mjs::../../world-kernel/src/thread-presentation-domain.mjs",
-  "services/thread-presentation/src/index.mjs::../../world-kernel/src/thread-presentation-identity-domain.mjs",
-  "services/world-kernel/src/presentation-asset-completion-service.mjs::#services/asset-generator/src/index.mjs",
-  "services/world-kernel/src/presentation-asset-demand-service.mjs::#services/asset-generator/src/index.mjs",
-  "services/world-kernel/src/presentation-asset-demand.mjs::#services/asset-generator/src/index.mjs",
-  "services/world-kernel/src/thread-presentation-asset-planner.mjs::#services/asset-generator/src/index.mjs",
-  "services/world-kernel/src/thread-presentation-asset-publisher.mjs::#services/asset-generator/src/index.mjs",
-]);
+export const PRIVATE_SERVICE_MIGRATION_EDGES = Object.freeze([]);
 
 const PRIVATE_SERVICE_MIGRATION_SET = new Set(PRIVATE_SERVICE_MIGRATION_EDGES);
 const SERVICE_ALLOWED_INTEGRATION_SPECIFIERS = new Set([
@@ -108,6 +99,12 @@ function serviceProviderSelectionViolationsForSource(path, text) {
     }
     if (specifier.startsWith("#integrations/") && !SERVICE_ALLOWED_INTEGRATION_SPECIFIERS.has(specifier)) {
       errors.push(`Runtime dependency boundary: ${normalizedPath} selects concrete integration ${specifier}; integration selection belongs in infra/deployments`);
+    }
+    if (specifier.startsWith(".")) {
+      const resolved = normalizeRepoPath(normalizePosix(join(dirname(normalizedPath), specifier)));
+      if (resolved.startsWith("integrations/") && !SERVICE_ALLOWED_INTEGRATION_SPECIFIERS.has(`#${resolved}`)) {
+        errors.push(`Runtime dependency boundary: ${normalizedPath} selects concrete integration ${specifier}; integration selection belongs in infra/deployments`);
+      }
     }
   }
   return errors;

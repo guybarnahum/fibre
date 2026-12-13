@@ -38,8 +38,8 @@ import { createScriptedGuardianModelAdapter } from "#services/world-kernel/test/
 import {
   selectImageIntegration,
   selectImageProviderProfile,
-} from "../../integration-selection.mjs";
-import { parseDeploymentManifest, resolveServiceDeployment } from "../../manifest.mjs";
+} from "#infra/deployments/integration-selection.mjs";
+import { parseDeploymentManifest, resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
 import { startWorldKernelFromEnvironment } from "./server.mjs";
 
 const mina = JSON.parse(

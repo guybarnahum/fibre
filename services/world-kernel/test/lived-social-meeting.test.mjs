@@ -4,7 +4,7 @@ import test from "node:test";
 import { createSocialMeetingService } from "../src/lived-social-meeting.mjs";
 import {
   assertOpenAIStrictResponseSchema,projectOpenAIStructuredOutputSchema,
-} from "../../../integrations/ai/reasoning/openai.mjs";
+} from "#integrations/ai/reasoning/openai.mjs";
 import { placeEpisodeRevisionRef } from "../src/situated-life-evidence.mjs";
 
 const AT = "2026-09-21T18:00:00.000Z";

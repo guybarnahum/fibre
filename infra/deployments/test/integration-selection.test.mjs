@@ -14,7 +14,7 @@ import {
   meteredReasoningIntegration,
   selectReasoningIntegration,
 } from "../integration-selection.mjs";
-import { assertExpressionModelAdapter } from "../../../services/world-kernel/src/guardian-model-adapter.mjs";
+import { assertExpressionModelAdapter } from "#services/world-kernel/src/guardian-model-adapter.mjs";
 
 const local = parseDeploymentManifest(
   readFileSync(new URL("../environments/local.yaml", import.meta.url), "utf8"),

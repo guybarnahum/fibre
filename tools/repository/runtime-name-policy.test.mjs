@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { runtimeNameSmellReason, validateRuntimeNames } from "./runtime-name-policy.mjs";
+import { RUNTIME_NAME_DEBT_PATHS, runtimeNameSmellReason, validateRuntimeNames } from "./runtime-name-policy.mjs";
+
+test("zero chronological runtime naming debt paths remain", () => {
+  assert.deepEqual(RUNTIME_NAME_DEBT_PATHS, []);
+});
 
 test("runtime naming policy accepts semantic capability names", () => {
   assert.equal(runtimeNameSmellReason("services/thread-presentation/src/index.mjs"), null);

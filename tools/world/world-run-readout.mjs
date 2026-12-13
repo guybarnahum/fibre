@@ -5,14 +5,14 @@
 // The same reading serves a staging snapshot (world:readout) and a rehearsal.
 import { DatabaseSync } from "node:sqlite";
 import { localWorldStateStorage } from "../shared/local-world-state.mjs";
-import { openLivedNowInspectionStore } from "../../services/world-kernel/src/lived-now-store.mjs";
-import { openLivedExperienceInspectionStore } from "../../services/world-kernel/src/lived-experience-store.mjs";
-import { repeatedGround } from "../../services/world-kernel/src/repeated-ground.mjs";
-import { closeness, decodeMeaning } from "../../services/world-kernel/src/meaning-vectors.mjs";
-import { unboundContext } from "../../services/world-kernel/src/live-world-place.mjs";
-import { evaluateIntrinsicRegulation } from "../../core/src/intrinsic-regulation.mjs";
-import { DEFAULT_ORGANISM_POLICY } from "../../core/src/organism-policy.mjs";
-import { ASKED_IN_FULL, standInsFor } from "../../integrations/ai/reasoning/stand-ins.mjs";
+import { openLivedNowInspectionStore } from "#services/world-kernel/src/lived-now-store.mjs";
+import { openLivedExperienceInspectionStore } from "#services/world-kernel/src/lived-experience-store.mjs";
+import { repeatedGround } from "#services/world-kernel/src/repeated-ground.mjs";
+import { closeness, decodeMeaning } from "#services/world-kernel/src/meaning-vectors.mjs";
+import { unboundContext } from "#services/world-kernel/src/live-world-place.mjs";
+import { evaluateIntrinsicRegulation } from "#core/src/intrinsic-regulation.mjs";
+import { DEFAULT_ORGANISM_POLICY } from "#core/src/organism-policy.mjs";
+import { ASKED_IN_FULL, standInsFor } from "#integrations/ai/reasoning/stand-ins.mjs";
 
 // The urges whose differences a rehearsal of place and company should show.
 const URGES = ["sensory_load", "social_contact", "social_energy"];

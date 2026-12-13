@@ -4,12 +4,12 @@ import {
   createEventStructure,
   normalizeEventStructure,
   sampleEventStructures,
-} from "./genesis-pass-a-domain.mjs";
+} from "./genesis-history-domain.mjs";
 import {
   GENESIS_EVENT_STRUCTURE_POOL_V2,
   EVENT_STRUCTURE_V2_ACCESS_MODES,
   EVENT_STRUCTURE_V2_CONTEXT_KINDS,
-} from "./genesis-event-structure-pool-v2.mjs";
+} from "./genesis-event-structure-catalog.mjs";
 import { canonicalJson, sha256 } from "./persistence-common.mjs";
 
 export const GENESIS_EVENT_STRUCTURE_POOL_V3_VERSION = "genesis-event-structure-pool-v3";

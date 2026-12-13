@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readSitting } from "../src/reading-sitting.mjs";
-import { readGutenbergPassage } from "../../../integrations/books/gutenberg-text.mjs";
+import { readGutenbergPassage } from "#integrations/books/gutenberg-text.mjs";
 
 const work = (paragraphs) => {
   const body = Array.from({ length: paragraphs }, (_, i) => `Line ${i}: the river was high that spring, and the ferry did not run.`).join("\n\n");

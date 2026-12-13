@@ -8,8 +8,8 @@ import { DatabaseSync } from "node:sqlite";
 import { constantTimeEqual, jsonNoStore } from "../src/http-common.mjs";
 import { localWorldStateStorage } from "./support/world-state-storage-fixture.mjs";
 import { installWorldSchemas } from "../src/world-schema-installation.mjs";
-import { PORTRAIT_THUMBNAIL_SPEC } from "../../thread-presentation/src/portrait-thumbnail.mjs";
-import { cloudflarePortraitThumbnail } from "../../../infra/providers/cloudflare/portrait-thumbnail.mjs";
+import { PORTRAIT_THUMBNAIL_SPEC } from "#services/thread-presentation/src/portrait-thumbnail.mjs";
+import { cloudflarePortraitThumbnail } from "#infra/providers/cloudflare/portrait-thumbnail";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 

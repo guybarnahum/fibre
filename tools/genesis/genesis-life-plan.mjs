@@ -7,8 +7,8 @@ import { normalizeGenesisWorldSpec } from "#services/world-kernel/src/genesis-do
 import {
   GENESIS_EVENT_STRUCTURE_POOL_V3,
   sampleEventStructuresV3,
-} from "#services/world-kernel/src/genesis-event-structure-pool-v3.mjs";
-import { buildHistoricalEnvelopePlan } from "#services/world-kernel/src/genesis-historical-envelope-v1.mjs";
+} from "#services/world-kernel/src/genesis-event-structure-pool.mjs";
+import { buildHistoricalEnvelopePlan } from "#services/world-kernel/src/genesis-historical-envelope.mjs";
 import { canonicalJson, sha256 } from "#services/world-kernel/src/persistence-common.mjs";
 import { symbolicGenomeDigest } from "#services/world-kernel/src/symbolic-genome-domain.mjs";
 

@@ -11,7 +11,7 @@ import {
   normalizeAssetGenerationBrief,
   normalizeAssetGenerationJob,
   normalizeStoredAssetReceipt,
-} from "#services/asset-generator/src/index.mjs";
+} from "fibre/asset-generator/contracts";
 import {
   assertJsonValue,
   assertNonEmpty,

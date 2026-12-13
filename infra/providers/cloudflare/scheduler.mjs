@@ -8,7 +8,7 @@ import {
   SCHEDULER_VERSION,
   assertScheduledTimeMs,
   assertSchedulerPort,
-} from "../../scheduler.mjs";
+} from "#infra/scheduler";
 
 function assertAlarmStorage(storage, scopeId) {
   if (!storage || typeof storage !== "object") {

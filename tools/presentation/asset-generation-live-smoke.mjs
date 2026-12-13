@@ -6,13 +6,13 @@ import { fileURLToPath } from "node:url";
 import {
   compileOpenAIImagePrompt,
   createOpenAIImageProvider,
-} from "../../integrations/ai/image/openai.mjs";
+} from "#integrations/ai/image/openai.mjs";
 import { createMemoryInfraDriver } from "#infra/providers/local";
 import {
   executeProvenancedAssetGenerationJob,
   verifyProvenancedAssetForPublication,
-} from "../../services/asset-generator/src/index.mjs";
-import { planThreadPresentationAssetGeneration } from "../../services/world-kernel/src/thread-presentation-asset-planner.mjs";
+} from "#services/asset-generator/src/index.mjs";
+import { planThreadPresentationAssetGeneration } from "#services/world-kernel/src/thread-presentation-asset-planner.mjs";
 import {
   DEFAULT_LIVE_FIXTURE,
   DEFAULT_LIVE_MEDIA_ID,

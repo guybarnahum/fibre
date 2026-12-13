@@ -1,8 +1,8 @@
-import { normalizeGenesisWorldSpec } from "../../src/genesis-domain.mjs";
+import { normalizeGenesisWorldSpec } from "#services/world-kernel/src/genesis-domain.mjs";
 import {
   GENESIS_EVENT_STRUCTURE_POOL_V2,
   sampleEventStructuresV2,
-} from "../../src/genesis-event-structure-pool-v2.mjs";
+} from "#services/world-kernel/src/genesis-event-structure-catalog.mjs";
 
 const EPISODE_COUNT = 10;
 const STRUCTURES_PER_WINDOW = 9;

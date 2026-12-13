@@ -4,7 +4,7 @@ import {
   physicalGenomeLoci,
   referencePopulationPrior,
   referencePopulationVariation,
-} from "../../../core/src/human-appearance/index.mjs";
+} from "#core/src/human-appearance/index.mjs";
 
 export const POPULATION_LAB_SHADOW_CALIBRATION_VERSION="fibre-population-lab-shadow-calibration-v0.1";
 

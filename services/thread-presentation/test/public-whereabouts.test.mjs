@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { publicPresentPayload, withinPublicKnowledge } from "../src/current-present-projector.mjs";
 import { normalizeThreadPresentationEventInput, THREAD_PRESENTATION_STREAM_VERSION }
-  from "../../world-kernel/src/thread-presentation-stream-domain.mjs";
+  from "#services/world-kernel/src/thread-presentation-stream-domain.mjs";
 
 const library = { kind:"place", place:{ displayName:"Abrehot Library", region:"Addis Ababa" } };
 const home = { kind:"place", place:{ displayName:"Addis Ababa, Ethiopia", region:null } };

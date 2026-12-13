@@ -5,7 +5,7 @@ import {
   GENESIS_PASS_C_POLICY,
   genesisMeaningId,
   genesisMeaningPartId,
-} from "../src/genesis-pass-c-domain.mjs";
+} from "../src/genesis-meaning-domain.mjs";
 import {
   buildScheduledReinterpretationPassCInput,
   evaluateReinterpretationOpportunity,
@@ -14,7 +14,7 @@ import {
   reinterpretationRelationFromFacts,
   scheduleReinterpretationOpportunities,
   summarizeReinterpretationSchedule,
-} from "../src/genesis-pass-c-reinterpretation.mjs";
+} from "../src/genesis-meaning-reinterpretation.mjs";
 
 function facts(overrides = {}) {
   return {

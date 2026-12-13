@@ -24,7 +24,7 @@ import { openAutobiographicalMemoryStore } from "../src/autobiographical-memory-
 import { placeEpisodeRevisionRef } from "../src/situated-life-evidence.mjs";
 import { openSituatedLifeStore } from "../src/situated-life-store.mjs";
 import { publicationValidatorSetWitness } from "../src/genesis-domain.mjs";
-import { deriveGenesisLifeContinuity } from "../src/genesis-life-continuity-v1.mjs";
+import { deriveGenesisLifeContinuity } from "../src/genesis-life-continuity.mjs";
 import { genesisLifeEpisodeEventId } from "../src/genesis-life-episode.mjs";
 import { attachTestCivilRegistration } from "./support/civil-registration-fixture.mjs";
 import { buildTestHistoricalEnvelopePlan } from "./support/historical-envelope-fixture.mjs";

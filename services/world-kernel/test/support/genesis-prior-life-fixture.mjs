@@ -1,7 +1,7 @@
 // fibre-test-support: test-only
 // Migrates narrow pre-B8 Genesis fixtures without weakening production birth authority.
 
-import { deriveGenesisLifeContinuity } from "../../src/genesis-life-continuity-v1.mjs";
+import { deriveGenesisLifeContinuity } from "#services/world-kernel/src/genesis-life-continuity.mjs";
 import { attachTestCivilRegistration } from "./civil-registration-fixture.mjs";
 import { buildTestHistoricalEnvelopePlan } from "./historical-envelope-fixture.mjs";
 

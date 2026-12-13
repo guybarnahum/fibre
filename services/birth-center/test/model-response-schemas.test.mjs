@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   assertOpenAIStrictResponseSchema,projectOpenAIStructuredOutputSchema,
-} from "../../../integrations/ai/reasoning/openai.mjs";
+} from "#integrations/ai/reasoning/openai.mjs";
 import {
   BIRTH_RESPONSE_SCHEMAS,assertBirthResponseSchemaPatterns,
 } from "../src/model-response-schemas.mjs";

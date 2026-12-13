@@ -6,7 +6,7 @@ import {
   TELEMETRY_VERSION,
   normalizeActivityQuery,
   normalizeActivityRecord,
-} from "../../telemetry.mjs";
+} from "#infra/telemetry";
 
 const QUERY_COLUMN = Object.freeze({
   requestId: "request_id",

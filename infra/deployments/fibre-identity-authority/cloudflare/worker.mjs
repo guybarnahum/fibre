@@ -22,19 +22,19 @@ import {
   fidRenderPhotoDigest,
   verifyFidCardProof,
 } from "#services/fibre-identity-authority/src/index.mjs";
-import { createCloudflareDurableObjectServiceRouter } from "../../cloudflare-do-service-router.mjs";
+import { createCloudflareDurableObjectServiceRouter } from "#infra/deployments/cloudflare-do-service-router.mjs";
 import cloudflareDeploymentYaml from "../../environments/cloudflare.yaml";
-import { selectImageProviderProfile } from "../../integration-selection.mjs";
-import { parseDeploymentManifest, resolveServiceDeployment } from "../../manifest.mjs";
+import { selectImageProviderProfile } from "#infra/deployments/integration-selection.mjs";
+import { parseDeploymentManifest, resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
 import { createFidCredentialCrypto } from "#integrations/fid-credentials/webcrypto.mjs";
 import { fidPhotoSourceMatchesCanonicalReference } from "#services/fibre-identity-authority/src/fid-photo-source-policy.mjs";
 
-import oceanFrontBase from "../../../../services/fibre-identity-authority/assets/fid-card/v0.3-ocean/front-base.png";
-import oceanFrontForeground from "../../../../services/fibre-identity-authority/assets/fid-card/v0.3-ocean/front-foreground.png";
-import oceanBackBase from "../../../../services/fibre-identity-authority/assets/fid-card/v0.3-ocean/back-base.png";
-import oceanRegularFont from "../../../../services/fibre-identity-authority/assets/fid-card/v0.3-ocean/NotoSans-SemiCondensed.ttf";
-import oceanMediumFont from "../../../../services/fibre-identity-authority/assets/fid-card/v0.3-ocean/NotoSans-SemiCondensedMedium.ttf";
-import oceanLayout from "../../../../services/fibre-identity-authority/assets/fid-card/v0.3-ocean/layout.json" with { type:"json" };
+import oceanFrontBase from "#services/fibre-identity-authority/assets/fid-card/v0.3-ocean/front-base.png";
+import oceanFrontForeground from "#services/fibre-identity-authority/assets/fid-card/v0.3-ocean/front-foreground.png";
+import oceanBackBase from "#services/fibre-identity-authority/assets/fid-card/v0.3-ocean/back-base.png";
+import oceanRegularFont from "#services/fibre-identity-authority/assets/fid-card/v0.3-ocean/NotoSans-SemiCondensed.ttf";
+import oceanMediumFont from "#services/fibre-identity-authority/assets/fid-card/v0.3-ocean/NotoSans-SemiCondensedMedium.ttf";
+import oceanLayout from "#services/fibre-identity-authority/assets/fid-card/v0.3-ocean/layout.json" with { type:"json" };
 
 const FID_SCOPE_ID = "fid";
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/u;

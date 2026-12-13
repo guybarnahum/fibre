@@ -6,9 +6,9 @@ export {
   parseDeploymentManifest,
   parseDeploymentYaml,
   resolveServiceDeployment,
-} from "../../infra/deployments/manifest.mjs";
+} from "#infra/deployments/manifest.mjs";
 
-import { parseDeploymentManifest } from "../../infra/deployments/manifest.mjs";
+import { parseDeploymentManifest } from "#infra/deployments/manifest.mjs";
 
 export async function loadDeploymentManifest(path) {
   if (typeof path !== "string" || path.trim() === "") throw new TypeError("deployment manifest path must be a non-empty string");

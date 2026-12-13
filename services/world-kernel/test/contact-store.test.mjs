@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { createSqliteStateInfraDriver } from "../../../infra/providers/local/sqlite-state.mjs";
+import { createSqliteStateInfraDriver } from "#infra/providers/local/sqlite-state";
 import { openContactStore } from "../src/contact-store.mjs";
 
 test("Person contact capability is explicit, revocable, and re-grantable", () => {

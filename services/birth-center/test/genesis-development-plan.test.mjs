@@ -1,12 +1,12 @@
-import {URGE_FAMILIES,selectedUrgesForBirth} from "../../../core/src/inherited-urges.mjs";
+import {URGE_FAMILIES,selectedUrgesForBirth} from "#core/src/inherited-urges.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { GENESIS_EVENT_STRUCTURE_POOL_V3 } from "../src/genesis-development-contracts.mjs";
 import {buildGenesisPassBInput} from "../src/genesis-memory-input.mjs";
-import {selectSymbolicBirthLoci} from "../../../tools/genesis/symbolic-locus-library.mjs";
-import {selectBirthChronology} from "../../../tools/genesis/birth-material.mjs";
+import {selectSymbolicBirthLoci} from "#tools/genesis/symbolic-locus-library.mjs";
+import {selectBirthChronology} from "#tools/genesis/birth-material.mjs";
 import {
   GENESIS_DEVELOPMENT_REQUEST_VERSION,
   buildGenesisDevelopmentPlan,

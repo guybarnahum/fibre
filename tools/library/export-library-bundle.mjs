@@ -7,7 +7,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { openLibraryStore } from "../../integrations/library/library-store.mjs";
+import { openLibraryStore } from "#integrations/library/library-store.mjs";
 
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
 const DEFAULT_DB = join(ROOT, ".fibre", "library", "library.sqlite");

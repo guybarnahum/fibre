@@ -34,14 +34,14 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { loadDeploymentManifest, resolveServiceDeployment } from "../deployment/deployment-manifest.mjs";
-import { reasoningIntegrationFor, selectReasoningIntegration } from "../../infra/deployments/integration-selection.mjs";
-import { parseModelSpec } from "../../infra/deployments/model-certifications.mjs";
-import { promptFor } from "../../services/world-kernel/src/cognition-prompts.mjs";
+import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
+import { parseModelSpec } from "#infra/deployments/model-certifications.mjs";
+import { promptFor } from "#services/world-kernel/src/cognition-prompts.mjs";
 import { pool } from "./model-recorded-requests.mjs";
-import { withStandIns } from "../../integrations/ai/reasoning/stand-ins.mjs";
+import { withStandIns } from "#integrations/ai/reasoning/stand-ins.mjs";
 import { pairedChange } from "./model-felt-probe.mjs";
 import { meaningOf } from "../ops/thread-chain.mjs";
-import { createCloudflareEmbeddingAdapter } from "../../integrations/ai/embedding/cloudflare.mjs";
+import { createCloudflareEmbeddingAdapter } from "#integrations/ai/embedding/cloudflare.mjs";
 
 const PROMPT = "social.live-turn";
 // The Body's tiredness of talk in the World's own words (interoceptive-cognition.mjs).

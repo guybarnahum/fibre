@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { closes, leaner, onlyWorn, quiet, tiredAt, turnOf, withLeave } from "./model-talk-probe.mjs";
-import { promptFor } from "../../services/world-kernel/src/cognition-prompts.mjs";
+import { promptFor } from "#services/world-kernel/src/cognition-prompts.mjs";
 
 const input = { thread: { threadId: "thr_a" },
   developedSelfEvidence: [{ kind: "interest", text: "Weighing claims" }, { kind: "semantic_state", text: "warm toward Bontu" },

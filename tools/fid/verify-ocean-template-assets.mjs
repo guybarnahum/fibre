@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
-import { createFidCardTemplateFromPngAssets } from "../../services/fibre-identity-authority/src/fid-card-template-assets.mjs";
+import { createFidCardTemplateFromPngAssets } from "#services/fibre-identity-authority/src/fid-card-template-assets.mjs";
 
 const ROOT = new URL("../../services/fibre-identity-authority/assets/fid-card/v0.3-ocean/", import.meta.url);
 const manifest = JSON.parse(await readFile(new URL("asset-manifest.json", ROOT), "utf8"));

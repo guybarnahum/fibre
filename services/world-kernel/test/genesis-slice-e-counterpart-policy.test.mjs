@@ -7,7 +7,7 @@ import {
   richCounterpartMode,
   richCounterpartPolicyWitness,
 } from "../src/genesis-rich-participation-policy.mjs";
-import { GENESIS_EVENT_STRUCTURE_POOL_V2 } from "../src/genesis-event-structure-pool-v2.mjs";
+import { GENESIS_EVENT_STRUCTURE_POOL_V2 } from "../src/genesis-event-structure-catalog.mjs";
 import {
   RICH_LIFE_TEST_SEEDS,
   RICH_LIFE_TEST_WORLD_FIXTURE,

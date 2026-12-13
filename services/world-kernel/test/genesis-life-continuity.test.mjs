@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { deriveGenesisLifeContinuity } from "../src/genesis-life-continuity-v1.mjs";
+import { deriveGenesisLifeContinuity } from "../src/genesis-life-continuity.mjs";
 
 const world = {
   worldSpecId: "world_test_continuity",

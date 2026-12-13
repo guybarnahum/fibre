@@ -1,6 +1,6 @@
 // Role in Fibre: Cloudflare infrastructure provider adapter for capacity (cloudflareCapacityError).
 // Implements Fibre storage, queue, schedule, or channel ports on Cloudflare Workers/DO/D1/R2.
-import {InfraCapacityExhaustedError} from "../../infra-driver.mjs";
+import {InfraCapacityExhaustedError} from "#infra";
 
 export function cloudflareCapacityError(error,capability){
   if(error instanceof InfraCapacityExhaustedError)return error;

@@ -6,14 +6,14 @@ import {
   GENESIS_PASS_B_POLICY,
   normalizePassBInput,
   normalizePassBModelOutput,
-} from "../src/genesis-pass-b-domain.mjs";
+} from "../src/genesis-memory-domain.mjs";
 import {
   GENESIS_PASS_C_INPUT_VERSION,
   GENESIS_PASS_C_POLICY,
   genesisMeaningPartId,
   normalizePassCInput,
   normalizeReinterpretationPassCModelOutput,
-} from "../src/genesis-pass-c-domain.mjs";
+} from "../src/genesis-meaning-domain.mjs";
 
 function passBWorld() {
   return {

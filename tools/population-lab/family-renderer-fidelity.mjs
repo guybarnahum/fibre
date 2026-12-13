@@ -2,19 +2,19 @@ import {execFileSync} from "node:child_process";
 import {createHash} from "node:crypto";
 import {resolve} from "node:path";
 import {createLocalArtifactInfraDriver} from "#infra/providers/local";
-import {createPopulationLabExperimentStore} from "../../services/population-lab/src/experiment-artifacts.mjs";
+import {createPopulationLabExperimentStore} from "#services/population-lab/src/experiment-artifacts.mjs";
 import {
   expressInheritedAppearance,
   referencePhysicalState,
-} from "../../core/src/human-appearance/index.mjs";
+} from "#core/src/human-appearance/index.mjs";
 import {
   populationGeometryAnchorPrompt,
   populationSurfacePortraitPrompt,
-} from "../../services/population-lab/src/portrait-prompt.mjs";
+} from "#services/population-lab/src/portrait-prompt.mjs";
 import {
   OPENAI_IMAGE_DEFAULT_MODEL,
   createOpenAIImageProvider,
-} from "../../integrations/ai/image/openai.mjs";
+} from "#integrations/ai/image/openai.mjs";
 
 const arg=(name,fallback)=>process.argv.find(x=>x.startsWith("--"+name+"="))?.slice(name.length+3)??fallback;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

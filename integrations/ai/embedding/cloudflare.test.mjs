@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createCloudflareEmbeddingAdapter } from "./cloudflare.mjs";
-import { selectMeaningIntegration } from "../../../infra/deployments/integration-selection.mjs";
+import { selectMeaningIntegration } from "#infra/deployments/integration-selection.mjs";
 
 test("World's meaning port embeds through its binding, and a failure reaches the caller for its fallback", async () => {
   const sent = [];

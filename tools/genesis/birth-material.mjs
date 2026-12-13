@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { resolveHumanPhysicalInheritance } from "../../core/src/human-appearance/index.mjs";
+import { resolveHumanPhysicalInheritance } from "#core/src/human-appearance/index.mjs";
 
 function positiveOrdinal(requestId) {
   const suffix = /(\d+)$/u.exec(requestId)?.[1];

@@ -1,6 +1,6 @@
 // Role in Fibre: World Kernel presentation boundary module for thread presentation asset publisher (createThreadPresentationAssetPublisher).
 // Projects privacy-bounded Thread records and asset demand to Presentation.
-import { verifyProvenancedAssetForPublication } from "#services/asset-generator/src/index.mjs";
+import { verifyProvenancedAssetForPublication } from "fibre/asset-generator/contracts";
 import { requireInfraCapabilities } from "#infra";
 import { assertId, canonicalJson, sha256 } from "./persistence-common.mjs";
 import { THREAD_PRESENTATION_STREAM_VERSION } from "./thread-presentation-stream-domain.mjs";

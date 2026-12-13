@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { evaluateIntrinsicRegulation } from "../../../core/src/intrinsic-regulation.mjs";
+import { evaluateIntrinsicRegulation } from "#core/src/intrinsic-regulation.mjs";
 import {
   assessCareConstrainedPresence,
   assessFlightPlanPresence,

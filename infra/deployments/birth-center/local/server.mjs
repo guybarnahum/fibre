@@ -16,8 +16,8 @@ import {
   BIRTH_CENTER_RUNTIME_VERSION,
   createBirthCenterRuntime,
 } from "#services/birth-center/src/runtime.mjs";
-import { selectReasoningIntegration } from "../../integration-selection.mjs";
-import { parseDeploymentManifest, resolveServiceDeployment } from "../../manifest.mjs";
+import { selectReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
+import { parseDeploymentManifest, resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
 import { createWorldKernelBirthPublisher } from "./world-kernel-birth-publisher.mjs";
 
 const LOCAL_MANIFEST = parseDeploymentManifest(

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { modelProviderChecks, withModelProviders } from "../model-provider-health.mjs";
-import { criticalInfrastructureState } from "../../../apps/admin-dashboard/infra-critical-state.mjs";
+import { criticalInfrastructureState } from "#apps/admin-dashboard/infra-critical-state.mjs";
 
 const reasoning = (provider, model) => ({ kind:"ai.reasoning", provider, config:{ model }, secrets:{ apiKey:"KEY" } });
 const failing = (code) => () => ({ invoke:async () => { throw Object.assign(new Error(code), { code }); } });

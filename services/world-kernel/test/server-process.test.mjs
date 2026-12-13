@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
-import { startWorldKernelFromEnvironment } from "../../../infra/deployments/world-kernel/local/server.mjs";
+import { startWorldKernelFromEnvironment } from "#infra/deployments/world-kernel/local/server.mjs";
 
 const fixture = JSON.parse(
   readFileSync(new URL("../../../fixtures/threads/mina.thread.json", import.meta.url), "utf8"),

@@ -5,8 +5,8 @@ import { readFile } from "node:fs/promises";
 import { createMemoryInfraDriver } from "#infra/providers/local";
 import { createThreadPresentationServer } from "#services/world-kernel/src/thread-presentation-server.mjs";
 import { THREAD_PRESENTATION_STREAM_VERSION } from "#services/world-kernel/src/thread-presentation-stream-domain.mjs";
-import { createPresentationReadApi, channelIdForThread } from "../../src/http/read-api.mjs";
-import { publicBirthPlaceFromPresentation } from "../../src/thread-directory.mjs";
+import { createPresentationReadApi, channelIdForThread } from "#services/thread-presentation/src/http/read-api.mjs";
+import { publicBirthPlaceFromPresentation } from "#services/thread-presentation/src/thread-directory.mjs";
 
 async function presentationBundle() {
   const base = new URL("../../../../fixtures/thread-presentation/can-tho/", import.meta.url);

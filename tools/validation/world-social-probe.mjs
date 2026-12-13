@@ -5,7 +5,7 @@ import { fileURLToPath,pathToFileURL } from "node:url";
 
 import { normalizeCloudflareEnvironment } from "../deployment/cloudflare-operator.mjs";
 import { shortSha } from "../shared/repo-root.mjs";
-import { placeEpisodeRevisionRef } from "../../services/world-kernel/src/situated-life-evidence.mjs";
+import { placeEpisodeRevisionRef } from "#services/world-kernel/src/situated-life-evidence.mjs";
 import {
   privateGet,publicThreads,requireRuntimeAncestor,topology,validatorGitSha,
 } from "./encounter-autonomy-probe.mjs";

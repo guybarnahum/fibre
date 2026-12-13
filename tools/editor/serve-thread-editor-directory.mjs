@@ -2,7 +2,7 @@ import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { attachThreadDirectoryBoundary } from "../../infra/deployments/thread-editor/thread-directory-boundary.mjs";
+import { attachThreadDirectoryBoundary } from "#infra/deployments/thread-editor/thread-directory-boundary.mjs";
 import {
   closeThreadEditorServer,
   createThreadEditorServer,

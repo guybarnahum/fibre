@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { applySocialFriction, buildGoalScorePayload, buildRehearsalAbReport } from "./cockpit-export.mjs";
-import { normalizeGoalScorecard } from "../../apps/admin-dashboard/goal-scorecard-model.mjs";
-import { normalizeRehearsalReport } from "../../apps/admin-dashboard/rehearsal-lab-model.mjs";
-import { normalizeSocietyBundle } from "../../apps/admin-dashboard/society-model.mjs";
+import { normalizeGoalScorecard } from "#apps/admin-dashboard/goal-scorecard-model.mjs";
+import { normalizeRehearsalReport } from "#apps/admin-dashboard/rehearsal-lab-model.mjs";
+import { normalizeSocietyBundle } from "#apps/admin-dashboard/society-model.mjs";
 
 test("Cockpit exporter payloads round-trip cleanly into /goals and /lab/rehearsals models", () => {
   const controlRun = {

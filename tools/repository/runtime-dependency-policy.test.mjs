@@ -18,17 +18,8 @@ test("runtime composition crosses ownership only through explicit public seams",
   assert.equal(violations.length, 0, violations.join("\n"));
 });
 
-test("current private sibling-service dependencies are exact migration debt", () => {
-  assert.deepEqual(PRIVATE_SERVICE_MIGRATION_EDGES, [
-    "services/thread-presentation/src/civil-identity-projection.mjs::#services/world-kernel/src/thread-presentation-identity-domain.mjs",
-    "services/thread-presentation/src/index.mjs::../../world-kernel/src/thread-presentation-domain.mjs",
-    "services/thread-presentation/src/index.mjs::../../world-kernel/src/thread-presentation-identity-domain.mjs",
-    "services/world-kernel/src/presentation-asset-completion-service.mjs::#services/asset-generator/src/index.mjs",
-    "services/world-kernel/src/presentation-asset-demand-service.mjs::#services/asset-generator/src/index.mjs",
-    "services/world-kernel/src/presentation-asset-demand.mjs::#services/asset-generator/src/index.mjs",
-    "services/world-kernel/src/thread-presentation-asset-planner.mjs::#services/asset-generator/src/index.mjs",
-    "services/world-kernel/src/thread-presentation-asset-publisher.mjs::#services/asset-generator/src/index.mjs",
-  ]);
+test("zero private sibling-service migration edges remain", () => {
+  assert.deepEqual(PRIVATE_SERVICE_MIGRATION_EDGES, []);
 });
 
 test("new relative imports cannot reach into another service private source tree", () => {
@@ -110,10 +101,10 @@ test("runtime tests are not production dependency-policy targets", () => {
   assert.deepEqual(runtimeDependencyViolationsForSource("infra/deployments/example/cloudflare/test/worker.test.mjs", fakeImport(infraSpecifier)), []);
 });
 
-test("registered migration debt is allowed only at its exact source edge", () => {
-  const registeredSpecifier = ["..", "..", "world-kernel", "src", "thread-presentation-domain.mjs"].join("/");
-  assert.deepEqual(runtimeDependencyViolationsForSource("services/thread-presentation/src/index.mjs", fakeExport(registeredSpecifier)), []);
-  assert.equal(runtimeDependencyViolationsForSource("services/thread-presentation/src/civil-identity-projection.mjs", fakeImport(registeredSpecifier)).length, 1);
+test("retired Thread Presentation reach-through cannot be reintroduced", () => {
+  const retiredSpecifier = ["..", "..", "world-kernel", "src", "thread-presentation-domain.mjs"].join("/");
+  assert.equal(runtimeDependencyViolationsForSource("services/thread-presentation/src/index.mjs", fakeExport(retiredSpecifier)).length, 1);
+  assert.equal(runtimeDependencyViolationsForSource("services/thread-presentation/src/civil-identity-projection.mjs", fakeImport(retiredSpecifier)).length, 1);
 });
 
 test("removed Birth Center HTTP reach-through cannot be reintroduced", () => {

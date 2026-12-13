@@ -4,7 +4,7 @@ import {mkdtempSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {createLocalInfraDriver} from "#infra/providers/local";
-import {WorldKernelBirthPublicationError} from "../../../infra/deployments/birth-center/world-kernel-boundary.mjs";
+import {WorldKernelBirthPublicationError} from "#infra/deployments/birth-center/world-kernel-boundary.mjs";
 import {migrateBirthState} from "../src/birth-state-migrations.mjs";
 import {createBirthCenterRuntime} from "../src/runtime.mjs";
 

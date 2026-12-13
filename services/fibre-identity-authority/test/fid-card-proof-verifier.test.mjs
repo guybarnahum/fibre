@@ -3,7 +3,7 @@ import { createHash, generateKeyPairSync } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-import { createFidCredentialCrypto } from "../../../integrations/fid-credentials/webcrypto.mjs";
+import { createFidCredentialCrypto } from "#integrations/fid-credentials/webcrypto.mjs";
 import {
   embedFidCardProofInPng,
   normalizeFidCardProofAssertion,

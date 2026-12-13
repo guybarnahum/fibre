@@ -4,7 +4,7 @@ import {
   INFRA_DRIVER_VERSION,
   InfraServiceCallError,
   assertInfraDriver,
-} from "../../infra-driver.mjs";
+} from "#infra";
 import {
   assertInfraId,
   assertInfraJsonValue,

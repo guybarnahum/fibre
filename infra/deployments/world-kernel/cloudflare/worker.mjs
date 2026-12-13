@@ -37,11 +37,11 @@ import { createThreadDirectoryService } from "#services/world-kernel/src/thread-
 import { ThreadHealthProjectionStore } from "#services/world-kernel/src/thread-health-projection-store.mjs";
 import { createThreadHealthProjectionService } from "#services/world-kernel/src/thread-health-projection-service.mjs";
 import { THREAD_REPAIR_CONTRACT } from "#services/world-kernel/src/thread-genesis-repair-api.mjs";
-import { createCloudflareDurableObjectServiceRouter } from "../../cloudflare-do-service-router.mjs";
+import { createCloudflareDurableObjectServiceRouter } from "#infra/deployments/cloudflare-do-service-router.mjs";
 import { createWorldCloudflareRuntime } from "./runtime.mjs";
 import cloudflareDeploymentYaml from "../../environments/cloudflare.yaml";
-import { parseDeploymentManifest, resolveServiceDeployment } from "../../manifest.mjs";
-import { modelProviderChecks, withModelProviders } from "../../model-provider-health.mjs";
+import { parseDeploymentManifest, resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
+import { modelProviderChecks, withModelProviders } from "#infra/deployments/model-provider-health.mjs";
 import {installWorldSchemas} from "#services/world-kernel/src/world-schema-installation.mjs";
 import {openWorldStateDatabase} from "#services/world-kernel/src/world-state-storage.mjs";
 import {auditWorldIntegrityBatch} from "#services/world-kernel/src/world-integrity-audit.mjs";

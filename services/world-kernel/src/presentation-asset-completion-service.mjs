@@ -4,7 +4,7 @@ import {
   normalizeAssetGenerationCompletion,
   normalizeStoredAssetReceipt,
   verifyProvenancedAssetForPublication,
-} from "#services/asset-generator/src/index.mjs";
+} from "fibre/asset-generator/contracts";
 import { requireInfraCapabilities } from "#infra";
 import {
   normalizePresentationAssetDemandProjection,

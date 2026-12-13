@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import {URGE_FAMILIES,URGE_LIBRARIES,URGE_LIBRARY_V2_DIGEST,URGE_LIBRARY_VERSION,selectedUrgesForBirth,urgeVariantsFromGenome} from "../src/inherited-urges.mjs";
 import {normalizeOrganismPolicy,DEFAULT_ORGANISM_POLICY} from "../src/organism-policy.mjs";
 import {evaluateIntrinsicRegulation,THREAD_SPECIES_PROFILE} from "../src/intrinsic-regulation.mjs";
-import {projectInteroception} from "../../services/world-kernel/src/interoceptive-cognition.mjs";
-import {assertAtomicGenomeLocus,buildDeNovoSymbolicGenome} from "../../services/world-kernel/src/symbolic-genome-domain.mjs";
+import {projectInteroception} from "#services/world-kernel/src/interoceptive-cognition.mjs";
+import {assertAtomicGenomeLocus,buildDeNovoSymbolicGenome} from "#services/world-kernel/src/symbolic-genome-domain.mjs";
 
 const policy=(changes={})=>({...DEFAULT_ORGANISM_POLICY,...changes});
 const frame=(availability={})=>({

@@ -10,7 +10,7 @@ import {
   referencePopulationPrior,
   referencePopulationVariation,
   sampleFounderPhysicalGenome,
-} from "../../../core/src/human-appearance/index.mjs";
+} from "#core/src/human-appearance/index.mjs";
 import {populationLabShadowCalibrationResolvers} from "./shadow-calibration.mjs";
 
 export const PHYSICAL_CALIBRATION_LOCI=Object.freeze([

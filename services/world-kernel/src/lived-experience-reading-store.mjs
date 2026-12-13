@@ -12,6 +12,7 @@ import {
   sha256,
 } from "./persistence-common.mjs";
 import { translateStorageError } from "./persistence-sqlite.mjs";
+import { worldTableExists } from "./world-state-storage.mjs";
 import {
   recordAppointmentOutcomeActs,
   recordAppointmentRelationalActs,
@@ -344,6 +345,7 @@ export function createReadingStoreMethods(database) {
     assertId("figure links threadId",threadId);
     assertNonEmpty("figure links work",workRef);
     assertIsoTimestamp("figure links before",before);
+    if(!worldTableExists(database,"thread_figure_links"))return Object.freeze([]);
     return Object.freeze(database.prepare(`SELECT target_entity,MAX(at) AS confirmed_at
       FROM thread_figure_links WHERE thread_id=? AND alias_work_ref=? AND alias_who_key=? AND at<?
       GROUP BY target_entity ORDER BY confirmed_at DESC LIMIT ?`)
@@ -356,6 +358,7 @@ export function createReadingStoreMethods(database) {
     assertId("figure links threadId",threadId);
     assertNonEmpty("figure links target",targetEntity);
     assertIsoTimestamp("figure links before",before);
+    if(!worldTableExists(database,"thread_figure_links"))return Object.freeze([]);
     return Object.freeze(database.prepare(`SELECT alias_work_ref,alias_who_key,MAX(at) AS confirmed_at
       FROM thread_figure_links WHERE thread_id=? AND target_entity=? AND at<?
       GROUP BY alias_work_ref,alias_who_key ORDER BY confirmed_at DESC LIMIT ?`)
@@ -405,6 +408,7 @@ export function createReadingStoreMethods(database) {
     assertIsoTimestamp("heard until",until);
     if(since!==null)assertIsoTimestamp("heard since",since);
     if(!Number.isSafeInteger(limit)||limit<1||limit>120)throw new TypeError("heard encounters must be bounded");
+    if(!worldTableExists(database,"thread_heard_encounters"))return Object.freeze([]);
     const clauses=["thread_id=?","at<?"];
     const params=[threadId,until];
     if(entity!==null){clauses.push("entity=?");params.push(String(entity).trim());}
@@ -441,6 +445,7 @@ export function createReadingStoreMethods(database) {
       throw new TypeError("visitorPrincipal must be a valid person_<id>");
     if(before!==null)assertIsoTimestamp("human encounters before",before);
     if(!Number.isSafeInteger(limit)||limit<1||limit>64)throw new TypeError("human encounters must be bounded");
+    if(!worldTableExists(database,"thread_human_encounters"))return Object.freeze([]);
     return Object.freeze(database.prepare(`SELECT human_encounter_id,encounter_ref,experience_ref,situation_id,occurred_at
       FROM thread_human_encounters WHERE thread_id=? AND visitor_principal=? ${before===null?"":"AND occurred_at<?"}
       ORDER BY occurred_at DESC LIMIT ?`)

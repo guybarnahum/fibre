@@ -1,10 +1,10 @@
-import { promptFor } from "../../src/cognition-prompts.mjs";
+import { promptFor } from "#services/world-kernel/src/cognition-prompts.mjs";
 import {
   assertId,
   assertPlainObject,
   canonicalJson,
   sha256,
-} from "../../src/persistence-common.mjs";
+} from "#services/world-kernel/src/persistence-common.mjs";
 import { formEncounterStoryMemory } from "./lived-encounter-memory.mjs";
 
 const SYSTEM_PROMPT = promptFor("encounter.aftermath-journal").text;

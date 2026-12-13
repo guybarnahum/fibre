@@ -11,7 +11,7 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 
 import { publicationValidatorSetWitness } from "../src/genesis-domain.mjs";
-import { deriveGenesisLifeContinuity } from "../src/genesis-life-continuity-v1.mjs";
+import { deriveGenesisLifeContinuity } from "../src/genesis-life-continuity.mjs";
 import { GenesisStore } from "../src/genesis-store.mjs";
 import { attachTestCivilRegistration } from "./support/civil-registration-fixture.mjs";
 import { buildTestHistoricalEnvelopePlan } from "./support/historical-envelope-fixture.mjs";

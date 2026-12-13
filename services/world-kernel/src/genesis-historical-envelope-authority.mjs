@@ -9,7 +9,7 @@ import {
   GENESIS_HISTORICAL_ENVELOPE_VERSION,
   GENESIS_SPARSE_HISTORY_NOTICE,
   assertHistoricalEnvelopeRealized,
-} from "./genesis-historical-envelope-v1.mjs";
+} from "./genesis-historical-envelope.mjs";
 import { assertGenesisEpisodePlaceConsistency } from "./genesis-publication-place-consistency.mjs";
 
 const PLAN_KEYS = Object.freeze([

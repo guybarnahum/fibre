@@ -12,7 +12,7 @@ import { normalizeCloudflareEnvironment } from "../deployment/cloudflare-operato
 import { readWorldSchemaDigest } from "../deployment/world-schema-digest.mjs";
 import { topology } from "../validation/encounter-autonomy-probe.mjs";
 import { localWorldStateStorage } from "../shared/local-world-state.mjs";
-import { installWorldSchemas } from "../../services/world-kernel/src/world-schema-installation.mjs";
+import { installWorldSchemas } from "#services/world-kernel/src/world-schema-installation.mjs";
 
 const REPO_ROOT = resolve(new URL("../..", import.meta.url).pathname);
 const USAGE = "usage: world:snapshot -- --env staging";

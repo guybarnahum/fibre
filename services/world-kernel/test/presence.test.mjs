@@ -6,7 +6,7 @@ import test from "node:test";
 
 import { URGE_FAMILY_BY_NAME } from "#core/src/inherited-urges.mjs";
 import { DEFAULT_ORGANISM_POLICY } from "#core/src/organism-policy.mjs";
-import { createSqliteStateInfraDriver } from "../../../infra/providers/local/sqlite-state.mjs";
+import { createSqliteStateInfraDriver } from "#infra/providers/local/sqlite-state";
 import { openAutobiographicalMemoryStore } from "../src/autobiographical-memory-store.mjs";
 import { openContactStore } from "../src/contact-store.mjs";
 import { createEncounterVisualization } from "../src/lived-encounter-visualization.mjs";

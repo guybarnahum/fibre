@@ -1,4 +1,4 @@
-import { assertPlainObject } from "../../src/persistence-common.mjs";
+import { assertPlainObject } from "#services/world-kernel/src/persistence-common.mjs";
 
 function unresolved() {
   return { effect: "unresolved", evidenceRefs: [] };

@@ -7,7 +7,7 @@ import {
   assertHistoricalEnvelopeRealized,
   buildHistoricalEnvelopePlan,
   constrainPassAContextToHistoricalEnvelope,
-} from "../src/genesis-historical-envelope-v1.mjs";
+} from "../src/genesis-historical-envelope.mjs";
 
 function world() {
   return {

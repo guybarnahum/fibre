@@ -7,10 +7,10 @@ import {
 } from "#core/src/fibre-civil-identity.mjs";
 import { createMemoryInfraDriver } from "#infra/providers/local";
 import { createThreadPresentationServer } from "#services/world-kernel/src/thread-presentation-server.mjs";
-import { projectNewbornThreadPresentation } from "../../src/newborn-presentation-projector.mjs";
-import { createGenesisPresentationWriteApi } from "../../src/http/genesis-write-api.mjs";
-import { createIdentityProjectionWriteApi } from "../../src/http/identity-projection-write-api.mjs";
-import { threadPresentationChannelId } from "../../src/public-asset-resolver.mjs";
+import { projectNewbornThreadPresentation } from "#services/thread-presentation/src/newborn-presentation-projector.mjs";
+import { createGenesisPresentationWriteApi } from "#services/thread-presentation/src/http/genesis-write-api.mjs";
+import { createIdentityProjectionWriteApi } from "#services/thread-presentation/src/http/identity-projection-write-api.mjs";
+import { threadPresentationChannelId } from "#services/thread-presentation/src/public-asset-resolver.mjs";
 
 const TOKEN = "private-test-token";
 

@@ -8,10 +8,10 @@ import {
 import {
   THREAD_PRESENTATION_STREAM_VERSION,
   normalizeThreadPresentationEventInput,
-} from "../../world-kernel/src/thread-presentation-stream-domain.mjs";
+} from "#services/world-kernel/src/thread-presentation-stream-domain.mjs";
 import {
   placeEpisodeRevisionRef,
-} from "../../world-kernel/src/situated-life-evidence.mjs";
+} from "#services/world-kernel/src/situated-life-evidence.mjs";
 
 const THREAD_ID = "thr_public_present_privacy_001";
 

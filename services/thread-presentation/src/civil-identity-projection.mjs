@@ -1,7 +1,7 @@
 // Role in Fibre: Thread Presentation service module for civil identity projection (civilRegistrationToPresentationCivilIdentity, readPresentationCivilIdentity).
 // Projects privacy-bounded public Thread profiles, media, and visitor seams.
 import { normalizeFibreCivilRegistration } from "#core/src/fibre-civil-identity.mjs";
-import { normalizePresentationCivilIdentity } from "#services/world-kernel/src/thread-presentation-identity-domain.mjs";
+import { normalizePresentationCivilIdentity } from "fibre/world-kernel/thread-presentation-contracts";
 
 function assertRegistryReader(civilRegistry) {
   if (civilRegistry === null || typeof civilRegistry !== "object") {

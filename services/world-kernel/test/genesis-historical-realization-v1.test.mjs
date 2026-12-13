@@ -6,7 +6,7 @@ import {
   historicalEnvelopeEpisodeId,
   materializeHistoricalEnvelopeEpisode,
   normalizeHistoricalRealizationModelOutput,
-} from "../src/genesis-historical-realization-v1.mjs";
+} from "../src/genesis-historical-realization.mjs";
 
 function passAInput() {
   const offeredStructures = Array.from({ length: 8 }, (_, index) => ({

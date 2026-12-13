@@ -15,7 +15,7 @@ import {
   createEventStructure,
   normalizeEventStructure,
   sampleEventStructures,
-} from "./genesis-pass-a-domain.mjs";
+} from "./genesis-history-domain.mjs";
 
 export const GENESIS_EVENT_STRUCTURE_POOL_V2_VERSION = "genesis-event-structure-pool-v2";
 export const GENESIS_PASS_A_RICH_POLICY_VERSION = "genesis-pass-a-policy-v1+event-structure-pool-v2";

@@ -14,12 +14,12 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { loadDeploymentManifest, resolveServiceDeployment } from "../deployment/deployment-manifest.mjs";
-import { reasoningIntegrationFor, selectReasoningIntegration } from "../../infra/deployments/integration-selection.mjs";
-import { parseModelSpec } from "../../infra/deployments/model-certifications.mjs";
-import { promptFor } from "../../services/world-kernel/src/cognition-prompts.mjs";
+import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
+import { parseModelSpec } from "#infra/deployments/model-certifications.mjs";
+import { promptFor } from "#services/world-kernel/src/cognition-prompts.mjs";
 import { pool } from "./model-recorded-requests.mjs";
 import { pairedChange } from "./model-felt-probe.mjs";
-import { withStandIns } from "../../integrations/ai/reasoning/stand-ins.mjs";
+import { withStandIns } from "#integrations/ai/reasoning/stand-ins.mjs";
 
 const PROMPT = "interior.social-initiation";
 const WORN = 0.9;

@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createLocalInfraDriver } from "#infra/providers/local";
-import { createStateModelInvocationJournal } from "../../src/model-runtime/durable-invocation-journal.mjs";
-import { migrateBirthState } from "../../src/birth-state-migrations.mjs";
+import { createStateModelInvocationJournal } from "#services/birth-center/src/model-runtime/durable-invocation-journal.mjs";
+import { migrateBirthState } from "#services/birth-center/src/birth-state-migrations.mjs";
 
 export function tempBirthState(t) {
   const root = mkdtempSync(join(tmpdir(), "fibre-birth-state-"));

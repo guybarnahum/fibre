@@ -19,10 +19,10 @@ import {
   BASELINE_GOAL_SCORECARD,
   compareScorecards,
   normalizeGoalScorecard,
-} from "../../apps/admin-dashboard/goal-scorecard-model.mjs";
-import { normalizeRehearsalReport } from "../../apps/admin-dashboard/rehearsal-lab-model.mjs";
-import { openLivedNowInspectionStore } from "../../services/world-kernel/src/lived-now-store.mjs";
-import { openLivedExperienceInspectionStore } from "../../services/world-kernel/src/lived-experience-store.mjs";
+} from "#apps/admin-dashboard/goal-scorecard-model.mjs";
+import { normalizeRehearsalReport } from "#apps/admin-dashboard/rehearsal-lab-model.mjs";
+import { openLivedNowInspectionStore } from "#services/world-kernel/src/lived-now-store.mjs";
+import { openLivedExperienceInspectionStore } from "#services/world-kernel/src/lived-experience-store.mjs";
 import { localWorldStateStorage } from "../shared/local-world-state.mjs";
 import { shortSha } from "../shared/repo-root.mjs";
 import { buildRehearsalAbReport } from "../world/cockpit-export.mjs";

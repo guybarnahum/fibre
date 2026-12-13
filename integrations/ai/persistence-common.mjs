@@ -6,4 +6,4 @@ export {
   assertPlainObject,
   canonicalJson,
   sha256,
-} from "../../services/world-kernel/src/persistence-common.mjs";
+} from "#services/world-kernel/src/persistence-common.mjs";

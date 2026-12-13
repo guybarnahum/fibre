@@ -6,7 +6,7 @@ import {
   InfraServiceCallError,
   InfraWorkflowConflictError,
   assertInfraDriver,
-} from "../../infra-driver.mjs";
+} from "#infra";
 import {
   assertInfraId,
   assertInfraJsonValue,

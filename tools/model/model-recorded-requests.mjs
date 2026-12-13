@@ -4,7 +4,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { promptFor } from "../../services/world-kernel/src/cognition-prompts.mjs";
+import { promptFor } from "#services/world-kernel/src/cognition-prompts.mjs";
 
 // List prices per million tokens (input, cached input, output), standard tier,
 // checked November 7, 2026 (OpenAI announcement of July 30, 2026; Google list

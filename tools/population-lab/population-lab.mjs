@@ -2,31 +2,31 @@ import {createHash} from "node:crypto";
 import {resolve} from "node:path";
 
 import {createLocalArtifactInfraDriver} from "#infra/providers/local";
-import {createPopulationLabExperimentStore} from "../../services/population-lab/src/experiment-artifacts.mjs";
+import {createPopulationLabExperimentStore} from "#services/population-lab/src/experiment-artifacts.mjs";
 
 import {
   expressInheritedAppearance,
   referencePhysicalState,
-} from "../../core/src/human-appearance/index.mjs";
+} from "#core/src/human-appearance/index.mjs";
 import {composeBirthSubjectIdentity,selectBirthNameParts} from "../genesis/birth-material.mjs";
 import {
   populationGeometryAnchorPrompt,
   populationSurfacePortraitPrompt,
-} from "../../services/population-lab/src/portrait-prompt.mjs";
+} from "#services/population-lab/src/portrait-prompt.mjs";
 import {
   generatePhysicalCalibrationCohort,
   physicalCalibrationDiagnostics,
-} from "../../services/population-lab/src/physical-cohort.mjs";
+} from "#services/population-lab/src/physical-cohort.mjs";
 import {
   FAMILY_PROFILES_SCHEMA,
   normalizeFamilyProfiles,
   sampleFamilyProfile,
   validateFamilyProfiles,
-} from "../../core/src/population-context/index.mjs";
+} from "#core/src/population-context/index.mjs";
 import {
   OPENAI_IMAGE_DEFAULT_MODEL,
   createOpenAIImageProvider,
-} from "../../integrations/ai/image/openai.mjs";
+} from "#integrations/ai/image/openai.mjs";
 
 const MODEL="gpt-5.1-2025-11-13";
 const MORPH=["faceWidth","faceLength","midfaceProminence","zygomaticProjection","jawWidth","chinProjection","eyeSpacing","eyeShape","epicanthicFold","upperEyelidExposure","orbitalDepth","foreheadProportion","browProminence","noseWidth","noseProjection","nasalBridgeHeight","lipFullness"];

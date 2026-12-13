@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { createSqliteStateInfraDriver } from "../../../infra/providers/local/sqlite-state.mjs";
+import { createSqliteStateInfraDriver } from "#infra/providers/local/sqlite-state";
 import { createEnvironmentalEncounterService } from "../src/lived-environmental-encounter.mjs";
 import { createEncounterVisualization } from "../src/lived-encounter-visualization.mjs";
 import { createLiveEncounter } from "../src/live-encounter.mjs";

@@ -7,8 +7,8 @@ import {
 } from "#core/src/fibre-civil-identity.mjs";
 import { createMemoryInfraDriver } from "#infra/providers/local";
 import { createThreadPresentationServer } from "#services/world-kernel/src/thread-presentation-server.mjs";
-import { projectNewbornThreadPresentation } from "../../src/newborn-presentation-projector.mjs";
-import { createGenesisPresentationWriteApi } from "../../src/http/genesis-write-api.mjs";
+import { projectNewbornThreadPresentation } from "#services/thread-presentation/src/newborn-presentation-projector.mjs";
+import { createGenesisPresentationWriteApi } from "#services/thread-presentation/src/http/genesis-write-api.mjs";
 
 const TOKEN = "private-test-token";
 

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { PHYSICAL_GENOME_VERSION } from "../../core/src/human-appearance/index.mjs";
-import { analyzeAppearanceCoverage } from "../../core/src/population-context/appearance-coverage.mjs";
+import { PHYSICAL_GENOME_VERSION } from "#core/src/human-appearance/index.mjs";
+import { analyzeAppearanceCoverage } from "#core/src/population-context/appearance-coverage.mjs";
 
 const thread=(threadId,name,referencePopulation)=>({
   threadId,

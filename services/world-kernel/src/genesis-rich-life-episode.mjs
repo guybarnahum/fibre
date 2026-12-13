@@ -11,7 +11,7 @@ import {
   assertPassAInputBoundary,
   normalizePassAEpisode,
   validatePassAEpisode,
-} from "./genesis-pass-a-domain.mjs";
+} from "./genesis-history-domain.mjs";
 import {
   GENESIS_INTELLECTUAL_ENCOUNTER_RESPONSE_SCHEMA,
   normalizeGenesisIntellectualEncounter,

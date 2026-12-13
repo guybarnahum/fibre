@@ -8,7 +8,7 @@ import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { openLibraryStore } from "../../integrations/library/library-store.mjs";
+import { openLibraryStore } from "#integrations/library/library-store.mjs";
 import {
   normalizeCloudflareEnvironment,
   parseOperatorEnv,

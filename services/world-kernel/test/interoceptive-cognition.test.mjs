@@ -1,9 +1,9 @@
-import {URGE_FAMILIES} from "../../../core/src/inherited-urges.mjs";
-import {DEFAULT_ORGANISM_POLICY} from "../../../core/src/organism-policy.mjs";
+import {URGE_FAMILIES} from "#core/src/inherited-urges.mjs";
+import {DEFAULT_ORGANISM_POLICY} from "#core/src/organism-policy.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { evaluateIntrinsicRegulation } from "../../../core/src/intrinsic-regulation.mjs";
+import { evaluateIntrinsicRegulation } from "#core/src/intrinsic-regulation.mjs";
 import {
   interpretIntrinsicRegulation,
   projectInteroception,

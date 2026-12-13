@@ -3,9 +3,9 @@ import {createHash} from "node:crypto";
 import assert from "node:assert/strict";
 
 import { createGenesisBirthPublicationService } from "../src/genesis-birth-publication-service.mjs";
-import { URGE_LIBRARIES, selectedUrgesForBirth, urgeVariantsFromGenome } from "../../../core/src/inherited-urges.mjs";
+import { URGE_LIBRARIES, selectedUrgesForBirth, urgeVariantsFromGenome } from "#core/src/inherited-urges.mjs";
 import { buildDeNovoSymbolicGenome } from "../src/symbolic-genome-domain.mjs";
-import { canonicalJson as birthCenterCanonicalJson } from "../../birth-center/src/state-codec.mjs";
+import { canonicalJson as birthCenterCanonicalJson } from "#services/birth-center/src/state-codec.mjs";
 
 test("Genesis birth publication attaches Birth Center civil registration before authoritative publish", async () => {
   let published = null;

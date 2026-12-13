@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 
 import { createMemoryInfraDriver } from "#infra/providers/local";
 import { createThreadPresentationServer } from "#services/world-kernel/src/thread-presentation-server.mjs";
-import { createPresentationReadApi, channelIdForThread } from "../../src/http/read-api.mjs";
+import { createPresentationReadApi, channelIdForThread } from "#services/thread-presentation/src/http/read-api.mjs";
 
 async function p2Bundle() {
   const base = new URL("../../../../fixtures/thread-presentation/can-tho/", import.meta.url);

@@ -3,9 +3,9 @@ import {mkdir,readFile,writeFile} from "node:fs/promises";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import {dirname,resolve} from "node:path";
 import {birthDeployment,birthEnvironment,birthRequest} from "../genesis/birth-remote.mjs";
-import {rehearseBirthSnapshot} from "../../services/birth-center/src/birth-preflight.mjs";
-import {probeBirthModelSchemas} from "../../infra/deployments/birth-center/cloudflare/birth-schema-probe.mjs";
-import {BIRTH_RESPONSE_SCHEMAS} from "../../services/birth-center/src/model-response-schemas.mjs";
+import {rehearseBirthSnapshot} from "#services/birth-center/src/birth-preflight.mjs";
+import {probeBirthModelSchemas} from "#infra/deployments/birth-center/cloudflare/birth-schema-probe.mjs";
+import {BIRTH_RESPONSE_SCHEMAS} from "#services/birth-center/src/model-response-schemas.mjs";
 import {loadDeploymentManifest,resolveServiceDeployment} from "./deployment-manifest.mjs";
 
 // What the provider probe proves: these exact response schemas, sent with

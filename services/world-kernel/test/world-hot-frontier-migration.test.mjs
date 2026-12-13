@@ -1,4 +1,4 @@
-import {reportTestEvidence} from "../../../tools/test-infra/test-evidence.mjs";
+import {reportTestEvidence} from "#tools/test-infra/test-evidence.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {mkdtempSync,rmSync} from "node:fs";

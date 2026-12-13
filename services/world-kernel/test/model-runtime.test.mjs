@@ -5,12 +5,12 @@ import test from "node:test";
 import {
   createLocalReasoningAdapter,
   localReasoningSelection,
-} from "../../../infra/deployments/local-reasoning.mjs";
+} from "#infra/deployments/local-reasoning.mjs";
 import {
   parseDeploymentManifest,
   resolveServiceDeployment,
-} from "../../../infra/deployments/manifest.mjs";
-import { selectReasoningIntegration } from "../../../infra/deployments/integration-selection.mjs";
+} from "#infra/deployments/manifest.mjs";
+import { selectReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
 
 const LOCAL_MANIFEST_URL = new URL("../../../infra/deployments/environments/local.yaml", import.meta.url);
 

@@ -1,7 +1,7 @@
 // Role in Fibre: Deployment composition (admin-dashboard / cloudflare) for activity page (parseAdminActivityPage, buildAdminActivityPageSql, queryAdminActivityPage).
 // Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { normalizeActivityRecord } from "#infra/telemetry";
-import { logD1Cost } from "../../cloudflare-d1-cost.mjs";
+import { logD1Cost } from "#infra/deployments/cloudflare-d1-cost.mjs";
 
 const MODES = new Set(["raw", "causal"]);
 const PAGE_SIZE = 25;

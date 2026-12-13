@@ -19,7 +19,7 @@ import {
   openAutobiographicalMemoryInspectionStore,
   openAutobiographicalMemoryStore,
 } from "../src/autobiographical-memory-store.mjs";
-import { genesisMeaningPartId } from "../src/genesis-pass-c-domain.mjs";
+import { genesisMeaningPartId } from "../src/genesis-meaning-domain.mjs";
 
 const fixture = JSON.parse(readFileSync(new URL("../../../fixtures/threads/mina.thread.json", import.meta.url), "utf8"));
 

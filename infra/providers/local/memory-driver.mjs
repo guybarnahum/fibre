@@ -9,7 +9,7 @@ import {
   InfraSnapshotConflictError,
   InfraWorkflowConflictError,
   assertInfraDriver,
-} from "../../infra-driver.mjs";
+} from "#infra";
 import {
   assertInfraFiniteNumber,
   assertInfraId,
@@ -26,7 +26,7 @@ export {
   InfraServiceCallError,
   InfraSnapshotConflictError,
   InfraWorkflowConflictError,
-} from "../../infra-driver.mjs";
+} from "#infra";
 
 function clone(value) { return structuredClone(value); }
 function cloneBytes(value) {

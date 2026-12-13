@@ -5,9 +5,9 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 
-import { installedWorldStateStorage } from "../../services/world-kernel/test/support/world-state-storage-fixture.mjs";
-import { openLivedNowStore } from "../../services/world-kernel/src/lived-now-store.mjs";
-import { openLivedExperienceStore } from "../../services/world-kernel/src/lived-experience-store.mjs";
+import { installedWorldStateStorage } from "#services/world-kernel/test/support/world-state-storage-fixture.mjs";
+import { openLivedNowStore } from "#services/world-kernel/src/lived-now-store.mjs";
+import { openLivedExperienceStore } from "#services/world-kernel/src/lived-experience-store.mjs";
 import { formatReadingClosureLines, formatScorecardReport, measureReadingLife, scoreWorldRun } from "./goal-score.mjs";
 
 test("goal:score computes G3-G5 leaves from World records and enforces the (R) 50% positive rehearsal cap", () => {

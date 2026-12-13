@@ -1,6 +1,6 @@
 // Role in Fibre: Symbolic genome domain rules: de novo birth, parental
 // recombination, bounded mutation, and late urge-locus expression.
-import { URGE_LIBRARIES, urgeVariantsFromGenome } from "../../../core/src/inherited-urges.mjs";
+import { URGE_LIBRARIES, urgeVariantsFromGenome } from "#core/src/inherited-urges.mjs";
 import {
   assertExactKeys,
   assertFiniteNumber,

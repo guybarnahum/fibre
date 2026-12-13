@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createVisualAgeAnchorLifecycle} from "../src/visual-age-anchor-lifecycle.mjs";
-import {createAssetGenerationJobFromIdentity} from "../../asset-generator/src/asset-generation-identity.mjs";
+import {createAssetGenerationJobFromIdentity} from "#services/asset-generator/src/asset-generation-identity.mjs";
 import {VISUAL_AGE_ANCHOR_ADMISSION_VERSION} from "fibre/world-kernel/thread-presentation-contracts";
 import {createPhysicalGenome,physicalGenomeLoci} from "#core/src/human-appearance/index.mjs";
 

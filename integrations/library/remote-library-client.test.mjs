@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 
-import libraryWorker from "../../infra/deployments/library/cloudflare/worker.mjs";
+import libraryWorker from "#infra/deployments/library/cloudflare/worker.mjs";
 import { libraryCatalogue, openLibraryStore } from "./library-store.mjs";
 import { composeWorldCatalogue, createRemoteLibraryCatalogue } from "./remote-library-client.mjs";
 

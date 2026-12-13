@@ -31,11 +31,11 @@ import { evaluateIntrinsicRegulation } from "#core/src/intrinsic-regulation.mjs"
 import { localWorldStateStorage } from "../shared/local-world-state.mjs";
 import { parseJsonc } from "../deployment/cloudflare-operator.mjs";
 import { readWorldSchemaDigest } from "../deployment/world-schema-digest.mjs";
-import { installWorldSchemas } from "../../services/world-kernel/src/world-schema-installation.mjs";
-import { openWorldStore } from "../../services/world-kernel/src/persistence.mjs";
-import { openLivedExperienceStore } from "../../services/world-kernel/src/lived-experience-store.mjs";
-import { exposureCost, regardOf, socialDepletion } from "../../services/world-kernel/src/social-body.mjs";
-import { feltSocialBody } from "../../services/world-kernel/src/interoceptive-cognition.mjs";
+import { installWorldSchemas } from "#services/world-kernel/src/world-schema-installation.mjs";
+import { openWorldStore } from "#services/world-kernel/src/persistence.mjs";
+import { openLivedExperienceStore } from "#services/world-kernel/src/lived-experience-store.mjs";
+import { exposureCost, regardOf, socialDepletion } from "#services/world-kernel/src/social-body.mjs";
+import { feltSocialBody } from "#services/world-kernel/src/interoceptive-cognition.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const USAGE = "usage: dry-run:social-battery -- --run <fast-forward dir> [--effort 0.5] [--leave 0.3] [--seeds 20]";

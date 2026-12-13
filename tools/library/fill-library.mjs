@@ -14,17 +14,17 @@
 //     [--no-plays] [--no-abstracts]
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { openLibraryStore } from "../../integrations/library/library-store.mjs";
-import { fillWikipediaFromSeeds } from "../../integrations/library/wikipedia.mjs";
-import { fillGlobalVoicesNewsstand } from "../../integrations/library/global-voices.mjs";
-import { fillStackExchange } from "../../integrations/library/stack-exchange.mjs";
-import { fillWikisourcePlays } from "../../integrations/library/wikisource-plays.mjs";
-import { fillWikisourceStories } from "../../integrations/library/wikisource-stories.mjs";
-import { fillPublicDomainReviewEssays } from "../../integrations/library/public-domain-review.mjs";
-import { fillArxivAbstracts } from "../../integrations/library/arxiv.mjs";
-import { FIXED_ART_WORKS } from "../../integrations/library/art-seeds.mjs";
-import { fillGroundedScreenings } from "../../integrations/library/art-screening.mjs";
-import { reasoningIntegrationFor, selectReasoningIntegration } from "../../infra/deployments/integration-selection.mjs";
+import { openLibraryStore } from "#integrations/library/library-store.mjs";
+import { fillWikipediaFromSeeds } from "#integrations/library/wikipedia.mjs";
+import { fillGlobalVoicesNewsstand } from "#integrations/library/global-voices.mjs";
+import { fillStackExchange } from "#integrations/library/stack-exchange.mjs";
+import { fillWikisourcePlays } from "#integrations/library/wikisource-plays.mjs";
+import { fillWikisourceStories } from "#integrations/library/wikisource-stories.mjs";
+import { fillPublicDomainReviewEssays } from "#integrations/library/public-domain-review.mjs";
+import { fillArxivAbstracts } from "#integrations/library/arxiv.mjs";
+import { FIXED_ART_WORKS } from "#integrations/library/art-seeds.mjs";
+import { fillGroundedScreenings } from "#integrations/library/art-screening.mjs";
+import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
 
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
 const DEFAULT_DB = join(ROOT, ".fibre", "library", "library.sqlite");

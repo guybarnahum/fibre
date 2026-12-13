@@ -5,8 +5,8 @@ import {
   buildFibreCivilRegistration,
   fibreIdentityNumberFromPayload,
 } from "#core/src/fibre-civil-identity.mjs";
-import { normalizeSeedSnapshot } from "../../src/persistence-domain.mjs";
-import { sha256 } from "../../src/persistence-common.mjs";
+import { normalizeSeedSnapshot } from "#services/world-kernel/src/persistence-domain.mjs";
+import { sha256 } from "#services/world-kernel/src/persistence-common.mjs";
 
 function payloadForThread(threadId) {
   const hex = sha256(`test-fin:${threadId}`);

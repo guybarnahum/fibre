@@ -1,5 +1,5 @@
-import {installWorldSchemas} from "../../src/world-schema-installation.mjs";
-import { createSqliteStateInfraDriver } from "../../../../infra/providers/local/sqlite-state.mjs";
+import {installWorldSchemas} from "#services/world-kernel/src/world-schema-installation.mjs";
+import { createSqliteStateInfraDriver } from "#infra/providers/local/sqlite-state";
 
 export function localWorldStateStorage(databasePath, {
   stateScopeId = "world",

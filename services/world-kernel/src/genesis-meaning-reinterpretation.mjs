@@ -15,7 +15,7 @@ import {
   GENESIS_PASS_C_POLICY,
   PASS_C_REINTERPRETATION_RELATIONS,
   normalizePassCInput,
-} from "./genesis-pass-c-domain.mjs";
+} from "./genesis-meaning-domain.mjs";
 
 const RELATION_PRECEDENCE = Object.freeze([...PASS_C_REINTERPRETATION_RELATIONS]);
 

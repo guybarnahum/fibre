@@ -3,4 +3,4 @@ export {
   AssetGenerationError,
   parseRetryAfterMs,
   toAssetGenerationError,
-} from "../../services/asset-generator/src/asset-generation-error.mjs";
+} from "#services/asset-generator/src/asset-generation-error.mjs";

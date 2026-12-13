@@ -12,7 +12,7 @@ import {
   parseActivityInspectArgs,
   renderActivityChain,
 } from "./inspect-runtime-activity.mjs";
-import { ACTIVITY_RECORD_VERSION } from "../../infra/telemetry.mjs";
+import { ACTIVITY_RECORD_VERSION } from "#infra/telemetry";
 
 const SHA = "1234567890abcdef1234567890abcdef12345678";
 

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createCloudflareInfraDriver } from "../../../infra/providers/cloudflare/index.mjs";
-import { createLocalInfraDriver } from "../../../infra/providers/local/driver.mjs";
+import { createCloudflareInfraDriver } from "#infra/providers/cloudflare";
+import { createLocalInfraDriver } from "#infra/providers/local";
 import {
   createWorldReconciliationRuntime,
 } from "../src/world-reconciliation-process.mjs";

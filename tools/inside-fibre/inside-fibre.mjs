@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { projectDailyRhythm } from "../../services/world-kernel/src/daily-rhythm.mjs";
-import { INSIDE_FIBRE_VISITOR_WORK } from "../../services/world-kernel/src/inside-fibre-work.mjs";
+import { projectDailyRhythm } from "#services/world-kernel/src/daily-rhythm.mjs";
+import { INSIDE_FIBRE_VISITOR_WORK } from "#services/world-kernel/src/inside-fibre-work.mjs";
 import { normalizeCloudflareEnvironment } from "../deployment/cloudflare-operator.mjs";
 import { shortSha } from "../shared/repo-root.mjs";
 

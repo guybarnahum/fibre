@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {planThreadLocation} from "../../services/world-kernel/src/thread-home-location.mjs";
+import {planThreadLocation} from "#services/world-kernel/src/thread-home-location.mjs";
 import {planThreadLocation as operatorPlanThreadLocation} from "./thread-locations.mjs";
-import { resolveLocalityGeography } from "../../core/src/locality-geography.mjs";
+import { resolveLocalityGeography } from "#core/src/locality-geography.mjs";
 
 const thread={
   threadId:"thr_person",displayName:"Someone",

@@ -24,13 +24,13 @@ import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { loadDeploymentManifest, resolveServiceDeployment } from "../deployment/deployment-manifest.mjs";
-import { reasoningIntegrationFor, selectReasoningIntegration } from "../../infra/deployments/integration-selection.mjs";
-import { parseModelSpec } from "../../infra/deployments/model-certifications.mjs";
-import { promptFor } from "../../services/world-kernel/src/cognition-prompts.mjs";
+import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
+import { parseModelSpec } from "#infra/deployments/model-certifications.mjs";
+import { promptFor } from "#services/world-kernel/src/cognition-prompts.mjs";
 import { pool } from "./model-recorded-requests.mjs";
 import { pairedChange } from "./model-felt-probe.mjs";
-import { withStandIns } from "../../integrations/ai/reasoning/stand-ins.mjs";
-import { ENGAGEMENT_READINGS } from "../../services/world-kernel/src/engagement.mjs";
+import { withStandIns } from "#integrations/ai/reasoning/stand-ins.mjs";
+import { ENGAGEMENT_READINGS } from "#services/world-kernel/src/engagement.mjs";
 
 const PROMPT = "encounter.reading";
 const PAGE_BYTES = 2_000;

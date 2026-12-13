@@ -6,10 +6,10 @@ import {
   GENESIS_PASS_B_POLICY,
   normalizePassBInput,
   normalizePassBModelOutput,
-} from "../src/genesis-pass-b-domain.mjs";
+} from "../src/genesis-memory-domain.mjs";
 import {
   projectPassBInputForCognition,
-} from "../src/genesis-pass-b-cognition.mjs";
+} from "../src/genesis-memory-cognition.mjs";
 import {
   GENESIS_PASS_C_INPUT_VERSION,
   GENESIS_PASS_C_POLICY,
@@ -17,10 +17,10 @@ import {
   normalizeInitialPassCModelOutput,
   normalizePassCInput,
   normalizeReinterpretationPassCModelOutput,
-} from "../src/genesis-pass-c-domain.mjs";
+} from "../src/genesis-meaning-domain.mjs";
 import {
   projectPassCInputForCognition,
-} from "../src/genesis-pass-c-cognition.mjs";
+} from "../src/genesis-meaning-cognition.mjs";
 
 const digest = (char) => `sha256:${char.repeat(64)}`;
 

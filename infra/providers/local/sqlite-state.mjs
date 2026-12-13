@@ -8,7 +8,7 @@ import {checkPortableSchemaSql,checkRuntimeSchemaSql,runtimeSchemaGuardMode} fro
 import {
   INFRA_DRIVER_VERSION,
   assertInfraDriver,
-} from "../../infra-driver.mjs";
+} from "#infra";
 import {
   assertInfraId,
   assertInfraPlainObject,

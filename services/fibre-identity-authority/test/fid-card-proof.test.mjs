@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync } from "node:crypto";
 import test from "node:test";
 
-import { createFidCredentialCrypto } from "../../../integrations/fid-credentials/webcrypto.mjs";
+import { createFidCredentialCrypto } from "#integrations/fid-credentials/webcrypto.mjs";
 import {
   FID_CARD_PROOF_ENVELOPE_VERSION,
   FID_CARD_PROOF_SCHEMA,

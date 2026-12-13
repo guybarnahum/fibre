@@ -11,7 +11,7 @@ import { openLivedExperienceStore } from "../src/lived-experience-store.mjs";
 import { openRelationshipInspectionStore } from "../src/relationship-inspection.mjs";
 import { createEncounterVisualization } from "../src/lived-encounter-visualization.mjs";
 import { runThreadLiveSocialEncounter } from "../src/lived-social-live-encounter.mjs";
-import { socialScorecard } from "../../../tools/ops/world-social-quality.mjs";
+import { socialScorecard } from "#tools/ops/world-social-quality.mjs";
 
 const seed=JSON.parse(readFileSync(
   new URL("../../../fixtures/threads/mina.thread.json",import.meta.url),"utf8",

@@ -4,8 +4,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {runGenesisBirthWave} from "./birth-wave.mjs";
-import {createBirthLifecycleStore} from "../../services/birth-center/src/birth-lifecycle-store.mjs";
-import {tempBirthState} from "../../services/birth-center/test/support/birth-state-fixture.mjs";
+import {createBirthLifecycleStore} from "#services/birth-center/src/birth-lifecycle-store.mjs";
+import {tempBirthState} from "#services/birth-center/test/support/birth-state-fixture.mjs";
 
 test("a wave creates distinct lifecycle births and monitors via one indexed page read per interval",async t=>{
   const state=tempBirthState(t);

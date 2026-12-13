@@ -4,7 +4,7 @@ import { canonicalJson } from "./persistence-common.mjs";
 import { normalizeGenesisWorldSpec } from "./genesis-domain.mjs";
 import {genesisEpisodePlaceName} from "./genesis-place-presentation.mjs";
 import { genesisLifeEpisodeEventId } from "./genesis-life-episode.mjs";
-import { deriveGenesisLifeContinuity } from "./genesis-life-continuity-v1.mjs";
+import { deriveGenesisLifeContinuity } from "./genesis-life-continuity.mjs";
 import {
   lifeRelationId,
   normalizeLifeRelation,

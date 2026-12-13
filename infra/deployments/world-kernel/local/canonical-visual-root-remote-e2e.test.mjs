@@ -8,7 +8,7 @@ import {
   createAssetGenerationControlService,
 } from "#services/asset-generator/src/index.mjs";
 import { createAssetGenerationControlApi } from "#services/asset-generator/src/http/asset-generation-control-api.mjs";
-import { createLocalAssetGenerationWorker } from "../../asset-generator/local/worker-harness.mjs";
+import { createLocalAssetGenerationWorker } from "#infra/deployments/asset-generator/local/worker-harness.mjs";
 import { createCanonicalVisualRootHttpBoundary } from "./canonical-visual-root-http-boundary.mjs";
 
 const encoder = new TextEncoder();
