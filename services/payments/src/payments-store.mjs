@@ -20,6 +20,7 @@ import {
 
 export const PAYMENT_RAILS = Object.freeze(["card", "bank_transfer", "sandbox_rail"]);
 export const WEBHOOK_STATUSES = Object.freeze(["succeeded", "failed", "refunded", "disputed"]);
+export const PAYOUT_TRANSITION_STATUSES = Object.freeze(["submitted", "paid", "failed_reversed"]);
 
 function openPaymentsDatabase(storage, { readOnly = false } = {}) {
   assertPlainObject("Payments storage", storage);
@@ -89,6 +90,19 @@ export class PaymentsStore {
             record_digest TEXT NOT NULL CHECK (record_digest LIKE 'sha256:%')
           ) STRICT;
 
+          CREATE TABLE IF NOT EXISTS payment_payout_transitions (
+            transition_id TEXT PRIMARY KEY,
+            payout_id TEXT NOT NULL,
+            status TEXT NOT NULL CHECK (status IN ('submitted','paid','failed_reversed')),
+            provider_payout_id TEXT,
+            refund_bank_journal_id TEXT,
+            occurred_at TEXT NOT NULL,
+            record_json TEXT NOT NULL CHECK (json_valid(record_json)),
+            record_digest TEXT NOT NULL CHECK (record_digest LIKE 'sha256:%'),
+            UNIQUE (payout_id, status),
+            FOREIGN KEY (payout_id) REFERENCES payment_payouts(payout_id)
+          ) STRICT;
+
           CREATE TRIGGER IF NOT EXISTS payment_intents_no_update BEFORE UPDATE ON payment_intents BEGIN SELECT RAISE(ABORT, 'payment_intents is append-only'); END;
           CREATE TRIGGER IF NOT EXISTS payment_intents_no_delete BEFORE DELETE ON payment_intents BEGIN SELECT RAISE(ABORT, 'payment_intents is append-only'); END;
           CREATE TRIGGER IF NOT EXISTS payment_webhook_events_no_update BEFORE UPDATE ON payment_webhook_events BEGIN SELECT RAISE(ABORT, 'payment_webhook_events is append-only'); END;
@@ -97,6 +111,8 @@ export class PaymentsStore {
           CREATE TRIGGER IF NOT EXISTS payment_settlements_no_delete BEFORE DELETE ON payment_settlements BEGIN SELECT RAISE(ABORT, 'payment_settlements is append-only'); END;
           CREATE TRIGGER IF NOT EXISTS payment_payouts_no_update BEFORE UPDATE ON payment_payouts BEGIN SELECT RAISE(ABORT, 'payment_payouts is append-only'); END;
           CREATE TRIGGER IF NOT EXISTS payment_payouts_no_delete BEFORE DELETE ON payment_payouts BEGIN SELECT RAISE(ABORT, 'payment_payouts is append-only'); END;
+          CREATE TRIGGER IF NOT EXISTS payment_payout_transitions_no_update BEFORE UPDATE ON payment_payout_transitions BEGIN SELECT RAISE(ABORT, 'payment_payout_transitions is append-only'); END;
+          CREATE TRIGGER IF NOT EXISTS payment_payout_transitions_no_delete BEFORE DELETE ON payment_payout_transitions BEGIN SELECT RAISE(ABORT, 'payment_payout_transitions is append-only'); END;
         `);
       }
     } catch (error) {
@@ -107,7 +123,16 @@ export class PaymentsStore {
 
   close() { this.#database.close(); }
 
-  createDepositIntent({ accountRef, amountMinor, currency, creditsToMint, rail, idempotencyKey, createdAt }) {
+  createDepositIntent({
+    accountRef,
+    amountMinor,
+    currency,
+    creditsToMint,
+    rail,
+    idempotencyKey,
+    createdAt,
+    fxSnapshot = null,
+  }) {
     const account = assertActorRef("intent accountRef", accountRef);
     assertPositiveInt("intent amountMinor", amountMinor);
     const cleanCurrency = assertNonEmptyString("intent currency", currency).toUpperCase();
@@ -117,6 +142,7 @@ export class PaymentsStore {
     }
     const idem = assertNonEmptyString("intent idempotencyKey", idempotencyKey);
     assertIsoTimestamp("intent createdAt", createdAt);
+    if (fxSnapshot !== null) assertPlainObject("intent fxSnapshot", fxSnapshot);
 
     const prior = this.#database.prepare(
       "SELECT record_json,record_digest FROM payment_intents WHERE idempotency_key=?",
@@ -137,6 +163,7 @@ export class PaymentsStore {
       creditsToMint,
       rail,
       createdAt,
+      ...(fxSnapshot === null ? {} : { fxSnapshot: Object.freeze({ ...fxSnapshot }) }),
     });
     this.#database.prepare(`
       INSERT INTO payment_intents(
@@ -300,6 +327,135 @@ export class PaymentsStore {
       sha256Digest(record),
     );
     return Object.freeze({ payout: record, created: true });
+  }
+
+  getPayout(payoutId) {
+    assertNonEmptyString("payoutId", payoutId);
+    const row = this.#database.prepare(
+      "SELECT record_json,record_digest FROM payment_payouts WHERE payout_id=?",
+    ).get(payoutId);
+    if (row === undefined) return null;
+    const parsed = JSON.parse(row.record_json);
+    if (sha256Digest(parsed) !== row.record_digest) throw new Error("payout digest mismatch");
+    return Object.freeze(parsed);
+  }
+
+  getPayoutTransition(payoutId, status) {
+    assertNonEmptyString("payoutId", payoutId);
+    if (!PAYOUT_TRANSITION_STATUSES.includes(status)) {
+      throw new TypeError(`payout transition status is invalid: ${status}`);
+    }
+    const row = this.#database.prepare(
+      "SELECT record_json,record_digest FROM payment_payout_transitions WHERE payout_id=? AND status=?",
+    ).get(payoutId, status);
+    if (row === undefined) return null;
+    const parsed = JSON.parse(row.record_json);
+    if (sha256Digest(parsed) !== row.record_digest) throw new Error("payout transition digest mismatch");
+    return Object.freeze(parsed);
+  }
+
+  latestPayoutTransition(payoutId) {
+    assertNonEmptyString("payoutId", payoutId);
+    const row = this.#database.prepare(
+      "SELECT record_json,record_digest FROM payment_payout_transitions WHERE payout_id=? ORDER BY occurred_at DESC, transition_id DESC LIMIT 1",
+    ).get(payoutId);
+    if (row === undefined) return null;
+    const parsed = JSON.parse(row.record_json);
+    if (sha256Digest(parsed) !== row.record_digest) throw new Error("payout transition digest mismatch");
+    return Object.freeze(parsed);
+  }
+
+  recordPayoutTransition({
+    payoutId,
+    status,
+    providerPayoutId = null,
+    refundBankJournalId = null,
+    reason = null,
+    occurredAt,
+  }) {
+    assertNonEmptyString("payout transition payoutId", payoutId);
+    if (!PAYOUT_TRANSITION_STATUSES.includes(status)) {
+      throw new TypeError(`payout transition status is invalid: ${status}`);
+    }
+    assertIsoTimestamp("payout transition occurredAt", occurredAt);
+    const payout = this.getPayout(payoutId);
+    if (payout === null) throw new TypeError(`payout ${payoutId} was not found`);
+
+    const existing = this.getPayoutTransition(payoutId, status);
+    if (existing !== null) return Object.freeze({ transition: existing, created: false });
+
+    const terminalPaid = this.getPayoutTransition(payoutId, "paid");
+    const terminalFailed = this.getPayoutTransition(payoutId, "failed_reversed");
+    if ((status === "paid" && terminalFailed !== null) || (status === "failed_reversed" && terminalPaid !== null)) {
+      throw new Error(`payout ${payoutId} already reached conflicting terminal state`);
+    }
+
+    const transitionId = `pay_ptr_${sha256Hex(canonicalJson({ payoutId, status, occurredAt })).slice(0, 48)}`;
+    const record = Object.freeze({
+      transitionId,
+      payoutId,
+      status,
+      providerPayoutId: providerPayoutId === null ? null : assertNonEmptyString("providerPayoutId", providerPayoutId),
+      refundBankJournalId: refundBankJournalId === null ? null : assertNonEmptyString("refundBankJournalId", refundBankJournalId),
+      reason: reason === null || reason === undefined ? null : String(reason).trim() || null,
+      occurredAt,
+    });
+    this.#database.prepare(`
+      INSERT INTO payment_payout_transitions(
+        transition_id,payout_id,status,provider_payout_id,refund_bank_journal_id,occurred_at,record_json,record_digest
+      ) VALUES (?,?,?,?,?,?,?,?)
+    `).run(
+      record.transitionId,
+      record.payoutId,
+      record.status,
+      record.providerPayoutId,
+      record.refundBankJournalId,
+      record.occurredAt,
+      canonicalJson(record),
+      sha256Digest(record),
+    );
+    return Object.freeze({ transition: record, created: true });
+  }
+
+  reconciliationSnapshot() {
+    const settled = this.#database.prepare(
+      "SELECT COUNT(*) AS count, COALESCE(SUM(credits_minted), 0) AS total FROM payment_settlements",
+    ).get();
+    const payouts = this.#database.prepare(
+      "SELECT COUNT(*) AS count, COALESCE(SUM(amount_credits), 0) AS total FROM payment_payouts",
+    ).get();
+    const reversed = this.#database.prepare(`
+      SELECT COUNT(*) AS count, COALESCE(SUM(p.amount_credits), 0) AS total
+      FROM payment_payout_transitions t
+      JOIN payment_payouts p ON p.payout_id = t.payout_id
+      WHERE t.status = 'failed_reversed'
+    `).get();
+    const paidOut = this.#database.prepare(`
+      SELECT COUNT(*) AS count, COALESCE(SUM(p.amount_credits), 0) AS total
+      FROM payment_payout_transitions t
+      JOIN payment_payouts p ON p.payout_id = t.payout_id
+      WHERE t.status = 'paid'
+    `).get();
+    const disputes = this.#database.prepare(
+      "SELECT COUNT(DISTINCT intent_id) AS count FROM payment_webhook_events WHERE status = 'disputed'",
+    ).get();
+    const creditsMinted = Number(settled.total);
+    const creditsPayoutRequested = Number(payouts.total);
+    const creditsPayoutReversed = Number(reversed.total);
+    const creditsPaidOut = Number(paidOut.total);
+    const netExpectedClearingCredits = creditsMinted - creditsPayoutRequested + creditsPayoutReversed;
+    return Object.freeze({
+      settlementCount: Number(settled.count),
+      creditsMinted,
+      payoutCount: Number(payouts.count),
+      creditsPayoutRequested,
+      paidOutCount: Number(paidOut.count),
+      creditsPaidOut,
+      reversedPayoutCount: Number(reversed.count),
+      creditsPayoutReversed,
+      disputedIntentCount: Number(disputes.count),
+      netExpectedClearingCredits,
+    });
   }
 }
 

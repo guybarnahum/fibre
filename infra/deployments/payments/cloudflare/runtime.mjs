@@ -51,6 +51,7 @@ export function createPaymentsCloudflareRuntime({ storage, env = {}, bankingClie
   const service = createPaymentsService({
     store,
     bankingClient: bankingClient ?? bankingClientFromEnv(env),
+    webhookSecret: env?.FIBRE_PAYMENTS_WEBHOOK_SECRET ?? null,
   });
   const handler = createPaymentsHandler({ service });
 
@@ -72,6 +73,9 @@ export function createPaymentsCloudflareRuntime({ storage, env = {}, bankingClie
         }, { status: state.level === "normal" ? 200 : 503 });
       }
       if (request.method === "GET" && url.pathname === "/health") {
+        return handler(request);
+      }
+      if (request.method === "POST" && url.pathname === "/webhooks/signed" && env?.FIBRE_PAYMENTS_WEBHOOK_SECRET) {
         return handler(request);
       }
       if (!authorized(request, env)) {

@@ -1,5 +1,7 @@
 // Role in Fibre: Runtime-agnostic HTTP boundary (fibre-payments-v1) and client port
 // for the standalone Payments service (ADR-0047).
+import { WEBHOOK_SIGNATURE_HEADER, WebhookSignatureError } from "./webhook-signature.mjs";
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -28,10 +30,21 @@ export function createPaymentsHandler({ service }) {
         const result = service.createDepositIntent(await readJsonBody(request));
         return json(result, result.created ? 201 : 200);
       }
-      const match = /^\/deposits\/intents\/([^/]+)$/u.exec(path);
-      if (method === "GET" && match) {
-        const intent = service.getIntent(decodeURIComponent(match[1]));
+      const intentMatch = /^\/deposits\/intents\/([^/]+)$/u.exec(path);
+      if (method === "GET" && intentMatch) {
+        const intent = service.getIntent(decodeURIComponent(intentMatch[1]));
         return intent === null ? json({ error: "intent_not_found" }, 404) : json({ intent });
+      }
+      if (method === "POST" && path === "/webhooks/signed") {
+        const rawBody = await request.text();
+        const signatureHeader = request.headers.get(WEBHOOK_SIGNATURE_HEADER) ?? "";
+        const nowHeader = request.headers.get("x-fibre-test-now-ms");
+        const result = await service.verifyAndHandleSignedWebhook({
+          rawBody,
+          signatureHeader,
+          ...(nowHeader !== null && Number.isFinite(Number(nowHeader)) ? { nowMs: Number(nowHeader) } : {}),
+        });
+        return json(result, result.duplicate ? 200 : 201);
       }
       if (method === "POST" && path === "/webhooks") {
         const result = await service.confirmProviderWebhook(await readJsonBody(request));
@@ -41,8 +54,32 @@ export function createPaymentsHandler({ service }) {
         const result = await service.requestPayout(await readJsonBody(request));
         return json(result, result.created ? 201 : 200);
       }
+      const payoutMatch = /^\/payouts\/([^/]+)$/u.exec(path);
+      if (method === "GET" && payoutMatch) {
+        const payout = service.getPayout(decodeURIComponent(payoutMatch[1]));
+        return payout === null ? json({ error: "payout_not_found" }, 404) : json({ payout });
+      }
+      const payoutOutcomeMatch = /^\/payouts\/([^/]+)\/outcomes$/u.exec(path);
+      if (method === "POST" && payoutOutcomeMatch) {
+        const body = await readJsonBody(request);
+        const result = await service.confirmPayoutOutcome({
+          ...body,
+          payoutId: decodeURIComponent(payoutOutcomeMatch[1]),
+        });
+        return json(result, result.duplicate ? 200 : 201);
+      }
+      if (method === "GET" && path === "/reconciliation") {
+        const procParam = url.searchParams.get("processorNetBackingCredits");
+        const report = await service.reconcileWithBanking({
+          processorNetBackingCredits: procParam === null ? null : Number(procParam),
+        });
+        return json(report, report.ok ? 200 : 409);
+      }
       return json({ error: "not_found" }, 404);
     } catch (error) {
+      if (error instanceof WebhookSignatureError) {
+        return json({ error: error.message }, 401);
+      }
       const status = error instanceof TypeError ? 400 : error instanceof RangeError ? 422 : 409;
       return json({ error: error.message }, status);
     }
@@ -54,8 +91,14 @@ export function createPaymentsClient({ service = null, baseUrl = "https://paymen
     return Object.freeze({
       async createDepositIntent(input) { return service.createDepositIntent(input); },
       async getIntent(intentId) { return service.getIntent(intentId); },
+      async getPayout(payoutId) { return service.getPayout(payoutId); },
       async confirmProviderWebhook(input) { return service.confirmProviderWebhook(input); },
+      async confirmPayoutOutcome(input) { return service.confirmPayoutOutcome(input); },
+      async deliverSignedWebhook({ rawBody, signatureHeader, nowMs }) {
+        return service.verifyAndHandleSignedWebhook({ rawBody, signatureHeader, nowMs });
+      },
       async requestPayout(input) { return service.requestPayout(input); },
+      async reconcileWithBanking(input) { return service.reconcileWithBanking(input); },
     });
   }
   if (typeof fetchFn !== "function") {
@@ -80,7 +123,41 @@ export function createPaymentsClient({ service = null, baseUrl = "https://paymen
       if (!res.ok) throw new Error(`Payments HTTP ${res.status}: ${payload.error ?? "request failed"}`);
       return payload.intent;
     },
+    async getPayout(payoutId) {
+      const res = await fetchFn(new Request(`${root}/payouts/${encodeURIComponent(payoutId)}`));
+      if (res.status === 404) return null;
+      const payload = await res.json();
+      if (!res.ok) throw new Error(`Payments HTTP ${res.status}: ${payload.error ?? "request failed"}`);
+      return payload.payout;
+    },
     async confirmProviderWebhook(input) { return call("/webhooks", { method: "POST", body: JSON.stringify(input) }); },
+    async confirmPayoutOutcome(input) {
+      return call(`/payouts/${encodeURIComponent(input.payoutId)}/outcomes`, {
+        method: "POST",
+        body: JSON.stringify(input),
+      });
+    },
+    async deliverSignedWebhook({ rawBody, signatureHeader, nowMs = null }) {
+      const headers = {
+        "content-type": "application/json",
+        [WEBHOOK_SIGNATURE_HEADER]: signatureHeader,
+      };
+      if (nowMs !== null) headers["x-fibre-test-now-ms"] = String(nowMs);
+      const res = await fetchFn(new Request(`${root}/webhooks/signed`, {
+        method: "POST",
+        headers,
+        body: rawBody,
+      }));
+      const payload = await res.json();
+      return Object.freeze({ status: res.status, ok: res.ok, payload });
+    },
     async requestPayout(input) { return call("/payouts", { method: "POST", body: JSON.stringify(input) }); },
+    async reconcileWithBanking({ processorNetBackingCredits = null } = {}) {
+      const qs = processorNetBackingCredits === null
+        ? ""
+        : `?processorNetBackingCredits=${encodeURIComponent(String(processorNetBackingCredits))}`;
+      const res = await fetchFn(new Request(`${root}/reconciliation${qs}`));
+      return res.json();
+    },
   });
 }
