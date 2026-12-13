@@ -23,6 +23,7 @@ export const SYSTEM_ACCOUNTS = Object.freeze({
   PAYMENT_CLEARING: "system:payment_clearing",
   ESCROW: "system:escrow",
   OPERATING_EXPENSES: "system:operating_expenses",
+  TAX_RESERVE: "system:tax_reserve",
   TREASURY: "system:treasury",
 });
 
@@ -298,6 +299,31 @@ export class BankingStore {
     return Object.freeze({ journal, created, balance: this.balance(target) });
   }
 
+  // Withholds corporate / civic tax from settled Thread earnings into
+  // system:tax_reserve so retained FCR savings stay 100% post-tax cash-backed
+  // (docs/architecture/thread-unit-economics-and-financial-services.md).
+  withholdCorporateTax({ accountRef, amount, refId, occurredAt, note = "Corporate / civic tax withholding" }) {
+    assertPositiveInt("tax withholding amount", amount);
+    const target = assertActorRef("tax withholding accountRef", accountRef);
+    const { journal, created } = this.#postJournal({
+      kind: "tax_withholding",
+      refId,
+      occurredAt,
+      note,
+      enforceSolventDebit: true,
+      legs: [
+        { accountRef: target, signedAmount: -amount },
+        { accountRef: SYSTEM_ACCOUNTS.TAX_RESERVE, signedAmount: amount },
+      ],
+    });
+    return Object.freeze({
+      journal,
+      created,
+      balance: this.balance(target),
+      taxReserveBalance: this.balance(SYSTEM_ACCOUNTS.TAX_RESERVE),
+    });
+  }
+
   holdEscrow({ contractRef, buyerRef, workerRef, amount, occurredAt, note = "Contract escrow hold" }) {
     const cleanContract = assertNonEmptyString("escrow contractRef", contractRef);
     const buyer = assertActorRef("escrow buyerRef", buyerRef);
@@ -494,6 +520,7 @@ export class BankingStore {
       paymentClearing: this.balance(SYSTEM_ACCOUNTS.PAYMENT_CLEARING),
       escrow: this.balance(SYSTEM_ACCOUNTS.ESCROW),
       operatingExpenses: this.balance(SYSTEM_ACCOUNTS.OPERATING_EXPENSES),
+      taxReserve: this.balance(SYSTEM_ACCOUNTS.TAX_RESERVE),
       treasury: this.balance(SYSTEM_ACCOUNTS.TREASURY),
     });
     return Object.freeze({

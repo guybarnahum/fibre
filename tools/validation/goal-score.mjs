@@ -689,6 +689,8 @@ export function measureEconomicLife({ runDir }) {
   try {
     const offers = tableExists(wm, "work_offers")
       ? wm.prepare("SELECT COUNT(*) AS n FROM work_offers").get().n : 0;
+    const bids = tableExists(wm, "work_bids")
+      ? wm.prepare("SELECT COUNT(*) AS n FROM work_bids").get().n : 0;
     const responseRows = tableExists(wm, "work_responses")
       ? wm.prepare("SELECT decision, COUNT(*) AS n FROM work_responses GROUP BY decision").all() : [];
     const contracts = tableExists(wm, "work_contracts")
@@ -732,6 +734,7 @@ export function measureEconomicLife({ runDir }) {
 
     return Object.freeze({
       offers,
+      bids,
       decisions,
       contracts: contracts.n,
       agreedCredits: contracts.total_credits,

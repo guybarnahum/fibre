@@ -20,6 +20,7 @@ import { openLivedExperienceStore } from "#services/world-kernel/src/lived-exper
 import { threadActorRef } from "#core/src/economic-contracts.mjs";
 
 const HOUR_MS = 3_600_000;
+const DAY_MS = 86_400_000;
 
 function matchThreadId(selector, livingThreads) {
   const needle = String(selector ?? "").trim();
@@ -97,15 +98,27 @@ export async function createFastForwardEconomy({
   }
 
   const startMs = Date.parse(startedAt);
+  const dailyLivingCostCredits = Math.max(0, Math.round(Number(schedule.dailyLivingCostCredits ?? 0)));
+  const corporateTaxRate = Number.isFinite(Number(schedule.corporateTaxRate))
+    ? Math.max(0, Math.min(0.9, Number(schedule.corporateTaxRate)))
+    : 0;
+  const chargedDays = new Set();
+
   const pendingOffers = [];
+  const pendingOpenBriefs = [];
   const pendingDeliveries = [];
   const stats = {
     presented: 0,
+    openBriefs: 0,
+    bids: 0,
+    subcontracts: 0,
     skippedInactive: 0,
     decisions: { accept: 0, counter: 0, clarify: 0, refuse: 0 },
     contracts: 0,
     deliverables: 0,
     verdicts: { accepted: 0, revision_requested: 0, rejected: 0, disputed: 0 },
+    livingCostDebits: 0,
+    taxWithheldCredits: 0,
     failures: 0,
   };
 
@@ -132,8 +145,105 @@ export async function createFastForwardEconomy({
     delete pendingOffers.at(-1).rawOffer.deadlineOffsetHours;
   }
 
+  for (const [index, entry] of (Array.isArray(schedule.openBriefs) ? schedule.openBriefs : []).entries()) {
+    const candidateSelectors = Array.isArray(entry.candidates) ? entry.candidates : livingThreads.map((t) => t.threadId);
+    const threadIds = [...new Set(candidateSelectors.map((sel) => matchThreadId(sel, livingThreads)).filter(Boolean))];
+    if (threadIds.length === 0) {
+      stats.skippedInactive += 1;
+      continue;
+    }
+    const deliverAtMs = startMs + Math.round(Number(entry.deliverAtOffsetHours ?? 2) * HOUR_MS);
+    const deadlineOffsetHours = Number(entry.offer?.deadlineOffsetHours ?? 36);
+    const rawOffer = {
+      ...entry.offer,
+      deadlineAt: entry.offer?.deadlineAt
+        ?? new Date(deliverAtMs + Math.round(deadlineOffsetHours * HOUR_MS)).toISOString(),
+    };
+    delete rawOffer.deadlineOffsetHours;
+    pendingOpenBriefs.push({
+      id: `brief_${index + 1}`,
+      deliverAtMs,
+      threadIds,
+      rawOffer,
+      autoDeliver: entry.autoDeliver ?? null,
+      done: false,
+    });
+  }
+
   async function tickAt(isoNow) {
     const nowMs = Date.parse(isoNow);
+
+    // 0. Daily living / operating cost debits (ADR-0047 E2).
+    if (dailyLivingCostCredits > 0) {
+      const elapsedDays = Math.floor((nowMs - startMs) / DAY_MS);
+      for (let day = 1; day <= elapsedDays; day += 1) {
+        if (chargedDays.has(day)) continue;
+        chargedDays.add(day);
+        for (const t of livingThreads) {
+          await bankingClient.chargeLivingCost({
+            accountRef: threadActorRef(t.threadId),
+            amount: dailyLivingCostCredits,
+            refId: `ff_living_day_${day}_${t.threadId}`,
+            occurredAt: isoNow,
+            note: `Day ${day} living & operating cost`,
+          });
+          stats.livingCostDebits += dailyLivingCostCredits;
+        }
+      }
+    }
+
+    // 1a. Solicit competitive multi-Thread bids on due open briefs and award best bid.
+    for (const item of pendingOpenBriefs) {
+      if (item.done || item.deliverAtMs > nowMs) continue;
+      item.done = true;
+      stats.openBriefs += 1;
+      try {
+        const round = await economicWork.solicitOpenBriefBids({
+          threadIds: item.threadIds,
+          offer: item.rawOffer,
+          at: isoNow,
+        });
+        stats.bids += round.bids.length;
+        for (const app of round.appraisals) {
+          stats.decisions[app.decision] = (stats.decisions[app.decision] ?? 0) + 1;
+        }
+        if (round.bids.length > 0) {
+          // Buyer awards lowest-priced valid bid (ties broken by submission order).
+          const winner = [...round.bids].sort((a, b) =>
+            a.proposedCredits - b.proposedCredits || a.submittedAt.localeCompare(b.submittedAt),
+          )[0];
+          const awarded = await economicWork.awardOpenBrief({
+            offerId: round.offer.offerId,
+            bidId: winner.bidId,
+            at: isoNow,
+            note: "Awarded lowest competitive bid in rehearsal",
+          });
+          stats.contracts += 1;
+          const winnerThreadId = winner.actorRef.replace(/^thread:/u, "");
+          if (item.autoDeliver) {
+            const delayMs = Math.round(Number(item.autoDeliver.delayHours ?? 2) * HOUR_MS);
+            pendingDeliveries.push({
+              dueMs: nowMs + delayMs,
+              contractId: awarded.contract.contractId,
+              threadId: winnerThreadId,
+              buyerRef: round.offer.buyerRef,
+              title: round.offer.title,
+              autoDeliver: item.autoDeliver,
+              done: false,
+            });
+          }
+        }
+      } catch (error) {
+        stats.failures += 1;
+        log(JSON.stringify({
+          event: "economic-work-failed",
+          at: isoNow,
+          stage: "openBrief",
+          briefId: item.id,
+          message: String(error?.message ?? error).slice(0, 240),
+        }));
+      }
+    }
 
     // 1. Present due offers to Threads through embodied appraisal.
     for (const item of pendingOffers) {
@@ -207,9 +317,11 @@ export async function createFastForwardEconomy({
           buyerRef: delivery.buyerRef,
           verdict,
           feedback: delivery.autoDeliver.feedback ?? `Rehearsal buyer verdict: ${verdict}.`,
+          taxRate: corporateTaxRate,
           at: isoNow,
         });
         stats.verdicts[verdict] = (stats.verdicts[verdict] ?? 0) + 1;
+        stats.taxWithheldCredits += outcome.taxWithheldCredits ?? 0;
         log(JSON.stringify({
           event: "economic-work-outcome",
           at: isoNow,

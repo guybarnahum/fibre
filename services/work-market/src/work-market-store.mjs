@@ -72,6 +72,21 @@ export class WorkMarketStore {
             FOREIGN KEY (offer_id) REFERENCES work_offers(offer_id)
           ) STRICT;
 
+          -- Append-only competitive bids on open-market briefs (ADR-0047 E2 / G1.2).
+          CREATE TABLE IF NOT EXISTS work_bids (
+            bid_id TEXT PRIMARY KEY,
+            offer_id TEXT NOT NULL,
+            offer_digest TEXT NOT NULL CHECK (offer_digest LIKE 'sha256:%'),
+            actor_ref TEXT NOT NULL,
+            proposed_credits INTEGER NOT NULL CHECK (proposed_credits > 0),
+            proposed_deadline_at TEXT NOT NULL,
+            submitted_at TEXT NOT NULL,
+            record_json TEXT NOT NULL CHECK (json_valid(record_json)),
+            record_digest TEXT NOT NULL CHECK (record_digest LIKE 'sha256:%'),
+            UNIQUE (actor_ref, offer_digest),
+            FOREIGN KEY (offer_id) REFERENCES work_offers(offer_id)
+          ) STRICT;
+
           CREATE TABLE IF NOT EXISTS work_contracts (
             contract_id TEXT PRIMARY KEY,
             offer_id TEXT NOT NULL,
@@ -81,6 +96,7 @@ export class WorkMarketStore {
             agreed_credits INTEGER NOT NULL CHECK (agreed_credits > 0),
             agreed_deadline_at TEXT NOT NULL,
             escrow_id TEXT,
+            parent_contract_id TEXT,
             accepted_at TEXT NOT NULL,
             record_json TEXT NOT NULL CHECK (json_valid(record_json)),
             record_digest TEXT NOT NULL CHECK (record_digest LIKE 'sha256:%'),
@@ -117,6 +133,7 @@ export class WorkMarketStore {
           ) STRICT;
 
           CREATE INDEX IF NOT EXISTS idx_wm_offers_craft_time ON work_offers(craft_kind, created_at);
+          CREATE INDEX IF NOT EXISTS idx_wm_bids_offer ON work_bids(offer_id, proposed_credits, submitted_at);
           CREATE INDEX IF NOT EXISTS idx_wm_contracts_actor ON work_contracts(actor_ref, accepted_at);
           CREATE INDEX IF NOT EXISTS idx_wm_outcomes_buyer ON work_outcomes(buyer_ref, recorded_at);
           CREATE INDEX IF NOT EXISTS idx_wm_outcomes_actor ON work_outcomes(actor_ref, recorded_at);
@@ -125,6 +142,8 @@ export class WorkMarketStore {
           CREATE TRIGGER IF NOT EXISTS work_offers_no_delete BEFORE DELETE ON work_offers BEGIN SELECT RAISE(ABORT, 'work_offers is append-only'); END;
           CREATE TRIGGER IF NOT EXISTS work_responses_no_update BEFORE UPDATE ON work_responses BEGIN SELECT RAISE(ABORT, 'work_responses is append-only'); END;
           CREATE TRIGGER IF NOT EXISTS work_responses_no_delete BEFORE DELETE ON work_responses BEGIN SELECT RAISE(ABORT, 'work_responses is append-only'); END;
+          CREATE TRIGGER IF NOT EXISTS work_bids_no_update BEFORE UPDATE ON work_bids BEGIN SELECT RAISE(ABORT, 'work_bids is append-only'); END;
+          CREATE TRIGGER IF NOT EXISTS work_bids_no_delete BEFORE DELETE ON work_bids BEGIN SELECT RAISE(ABORT, 'work_bids is append-only'); END;
           CREATE TRIGGER IF NOT EXISTS work_contracts_no_update BEFORE UPDATE ON work_contracts BEGIN SELECT RAISE(ABORT, 'work_contracts is append-only'); END;
           CREATE TRIGGER IF NOT EXISTS work_contracts_no_delete BEFORE DELETE ON work_contracts BEGIN SELECT RAISE(ABORT, 'work_contracts is append-only'); END;
           CREATE TRIGGER IF NOT EXISTS work_deliverables_no_update BEFORE UPDATE ON work_deliverables BEGIN SELECT RAISE(ABORT, 'work_deliverables is append-only'); END;
@@ -258,12 +277,156 @@ export class WorkMarketStore {
     return record;
   }
 
-  acceptOffer({ offerId, offerDigest, actorRef, outwardReply, escrowId = null, acceptedAt }) {
+  // Records a Thread's independent competitive bid on an open brief (ADR-0047 E2).
+  // Bound to the exact SHA-256 offerDigest; one idempotent bid per actor per digest.
+  recordBid({
+    offerId,
+    offerDigest,
+    actorRef,
+    proposedCredits,
+    proposedDeadlineAt,
+    outwardPitch,
+    submittedAt,
+  }) {
+    assertNonEmptyString("bid offerId", offerId);
+    assertNonEmptyString("bid offerDigest", offerDigest);
+    const normalizedActor = assertActorRef("bid actorRef", actorRef);
+    assertPositiveInt("bid proposedCredits", proposedCredits);
+    assertIsoTimestamp("bid proposedDeadlineAt", proposedDeadlineAt);
+    const pitch = assertNonEmptyString("bid outwardPitch", outwardPitch);
+    assertIsoTimestamp("bid submittedAt", submittedAt);
+    if (Date.parse(proposedDeadlineAt) <= Date.parse(submittedAt)) {
+      throw new TypeError("bid proposedDeadlineAt must be after submittedAt");
+    }
+
+    const storedOffer = this.#database.prepare(
+      "SELECT offer_digest FROM work_offers WHERE offer_id=?",
+    ).get(offerId);
+    if (storedOffer === undefined) throw new TypeError(`work offer ${offerId} was not found`);
+    if (storedOffer.offer_digest !== offerDigest) {
+      throw new Error(`work offer ${offerId} digest mismatch`);
+    }
+
+    const existing = this.#database.prepare(
+      "SELECT record_json,record_digest FROM work_bids WHERE actor_ref=? AND offer_digest=?",
+    ).get(normalizedActor, offerDigest);
+    if (existing !== undefined) {
+      return Object.freeze({ bid: parseVerifiedJson("bid", existing, existing.record_digest), created: false });
+    }
+
+    const bid = Object.freeze({
+      bidId: `wmb_${sha256Hex(canonicalJson({ offerDigest, actorRef: normalizedActor })).slice(0, 48)}`,
+      offerId,
+      offerDigest,
+      actorRef: normalizedActor,
+      proposedCredits,
+      proposedDeadlineAt,
+      outwardPitch: pitch,
+      submittedAt,
+    });
+    this.#database.prepare(`
+      INSERT INTO work_bids(
+        bid_id,offer_id,offer_digest,actor_ref,proposed_credits,proposed_deadline_at,submitted_at,record_json,record_digest
+      ) VALUES (?,?,?,?,?,?,?,?,?)
+    `).run(
+      bid.bidId,
+      bid.offerId,
+      bid.offerDigest,
+      bid.actorRef,
+      bid.proposedCredits,
+      bid.proposedDeadlineAt,
+      bid.submittedAt,
+      canonicalJson(bid),
+      sha256Digest(bid),
+    );
+    return Object.freeze({ bid, created: true });
+  }
+
+  getBid(bidId) {
+    assertNonEmptyString("bidId", bidId);
+    const row = this.#database.prepare(
+      "SELECT record_json,record_digest FROM work_bids WHERE bid_id=?",
+    ).get(bidId);
+    return row === undefined ? null : parseVerifiedJson(`bid ${bidId}`, row, row.record_digest);
+  }
+
+  listBids(offerId) {
+    assertNonEmptyString("offerId", offerId);
+    return this.#database.prepare(
+      "SELECT record_json,record_digest FROM work_bids WHERE offer_id=? ORDER BY proposed_credits ASC, submitted_at ASC",
+    ).all(offerId).map((row) => parseVerifiedJson("bid", row, row.record_digest));
+  }
+
+  // Buyer awards an open brief to one winning Thread bid, binding the winning
+  // bid's quoted credits, deadline, and Banking escrowId into work_contracts.
+  awardBid({ offerId, bidId, escrowId = null, awardedAt, note = null }) {
+    assertNonEmptyString("award offerId", offerId);
+    assertNonEmptyString("award bidId", bidId);
+    if (escrowId !== null) assertNonEmptyString("award escrowId", escrowId);
+    assertIsoTimestamp("award awardedAt", awardedAt);
+
+    return this.#database.transaction(() => {
+      const offer = this.getOffer(offerId);
+      if (offer === null) throw new TypeError(`work offer ${offerId} was not found`);
+      const bid = this.getBid(bidId);
+      if (bid === null || bid.offerId !== offerId) {
+        throw new TypeError(`bid ${bidId} does not belong to offer ${offerId}`);
+      }
+      if (bid.offerDigest !== offer.offerDigest) {
+        throw new Error(`bid ${bidId} offerDigest mismatch`);
+      }
+      const existing = this.getContractForOffer(bid.actorRef, offer.offerDigest);
+      if (existing !== null) {
+        return Object.freeze({ contract: existing, bid, created: false });
+      }
+      const contract = Object.freeze({
+        contractId: `wmc_${sha256Hex(canonicalJson({ offerDigest: offer.offerDigest, actorRef: bid.actorRef })).slice(0, 48)}`,
+        offerId: offer.offerId,
+        offerDigest: offer.offerDigest,
+        actorRef: bid.actorRef,
+        buyerRef: offer.buyerRef,
+        title: offer.title,
+        craftKind: offer.craftKind,
+        deliverableKind: offer.deliverableKind,
+        agreedCredits: bid.proposedCredits,
+        agreedDeadlineAt: bid.proposedDeadlineAt,
+        escrowId,
+        winningBidId: bid.bidId,
+        parentContractId: null,
+        outwardReply: bid.outwardPitch,
+        ...(note ? { awardNote: String(note).trim() } : {}),
+        acceptedAt: awardedAt,
+      });
+      this.#database.prepare(`
+        INSERT INTO work_contracts(
+          contract_id,offer_id,offer_digest,actor_ref,buyer_ref,
+          agreed_credits,agreed_deadline_at,escrow_id,parent_contract_id,accepted_at,record_json,record_digest
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+      `).run(
+        contract.contractId,
+        contract.offerId,
+        contract.offerDigest,
+        contract.actorRef,
+        contract.buyerRef,
+        contract.agreedCredits,
+        contract.agreedDeadlineAt,
+        contract.escrowId,
+        null,
+        contract.acceptedAt,
+        canonicalJson(contract),
+        sha256Digest(contract),
+      );
+      return Object.freeze({ contract, bid, created: true });
+    });
+  }
+
+  acceptOffer({ offerId, offerDigest, actorRef, outwardReply, escrowId = null, parentContractId = null, acceptedAt }) {
     assertNonEmptyString("accept offerId", offerId);
     assertNonEmptyString("accept offerDigest", offerDigest);
     const normalizedActor = assertActorRef("accept actorRef", actorRef);
     const reply = assertNonEmptyString("accept outwardReply", outwardReply);
     if (escrowId !== null) assertNonEmptyString("accept escrowId", escrowId);
+    if (parentContractId !== null) assertNonEmptyString("accept parentContractId", parentContractId);
     assertIsoTimestamp("accept acceptedAt", acceptedAt);
 
     return this.#database.transaction(() => {
@@ -291,14 +454,15 @@ export class WorkMarketStore {
         agreedCredits: offer.compensationCredits,
         agreedDeadlineAt: offer.deadlineAt,
         escrowId,
+        ...(parentContractId === null ? {} : { parentContractId }),
         outwardReply: reply,
         acceptedAt,
       });
       this.#database.prepare(`
         INSERT INTO work_contracts(
           contract_id,offer_id,offer_digest,actor_ref,buyer_ref,
-          agreed_credits,agreed_deadline_at,escrow_id,accepted_at,record_json,record_digest
-        ) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+          agreed_credits,agreed_deadline_at,escrow_id,parent_contract_id,accepted_at,record_json,record_digest
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
       `).run(
         contract.contractId,
         contract.offerId,
@@ -308,6 +472,7 @@ export class WorkMarketStore {
         contract.agreedCredits,
         contract.agreedDeadlineAt,
         contract.escrowId,
+        parentContractId,
         contract.acceptedAt,
         canonicalJson(contract),
         sha256Digest(contract),
@@ -519,11 +684,12 @@ export class WorkMarketStore {
   overview({ limit = 25 } = {}) {
     const bounded = Math.max(1, Math.min(50, Number(limit) || 25));
     const offersCount = Number(this.#database.prepare("SELECT COUNT(*) AS n FROM work_offers").get().n);
+    const bidsCount = Number(this.#database.prepare("SELECT COUNT(*) AS n FROM work_bids").get().n);
     const responseRows = this.#database.prepare(
       "SELECT decision, COUNT(*) AS n FROM work_responses GROUP BY decision",
     ).all();
     const contractAgg = this.#database.prepare(
-      "SELECT COUNT(*) AS n, COALESCE(SUM(agreed_credits), 0) AS agreed FROM work_contracts",
+      "SELECT COUNT(*) AS n, COALESCE(SUM(agreed_credits), 0) AS agreed, SUM(CASE WHEN parent_contract_id IS NOT NULL THEN 1 ELSE 0 END) AS subcontracts FROM work_contracts",
     ).get();
     const deliverablesCount = Number(this.#database.prepare("SELECT COUNT(*) AS n FROM work_deliverables").get().n);
     const outcomeRows = this.#database.prepare(
@@ -550,8 +716,10 @@ export class WorkMarketStore {
       contract: "fibre-work-market-overview-v0.1",
       totals: Object.freeze({
         offers: offersCount,
+        bids: bidsCount,
         decisions: Object.freeze(decisions),
         contracts: Number(contractAgg.n),
+        subcontracts: Number(contractAgg.subcontracts ?? 0),
         agreedCredits: Number(contractAgg.agreed),
         deliverables: deliverablesCount,
         verdicts: Object.freeze(verdicts),

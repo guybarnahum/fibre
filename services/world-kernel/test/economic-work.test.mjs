@@ -333,3 +333,183 @@ test("G1.1 separated World services: Payments -> Banking -> Work Market -> World
     env.close();
   }
 });
+
+test("G1.2 / ADR-0047 E2: multi-Thread open bidding, winning-bid escrow, peer subcontract delegation, 26% tax reserve & zero-sum ledger", async () => {
+  const env = setupFourServices();
+  try {
+    const minaId = THREAD_FIXTURE.threadId;
+    const sela = structuredClone(THREAD_FIXTURE);
+    sela.threadId = "thr_e2_sela_000000000000000000000000000001";
+    sela.identity.name = "Sela Bekele";
+    sela.provenance.lastEventId = "evt_e2_sela_01";
+    env.worldStore.seedThread(sela);
+    const selaId = sela.threadId;
+
+    // Fund buyer (500 FCR) and give Sela starter working capital (100 FCR) to fund peer subcontracts
+    await env.bankingClient.deposit({
+      accountRef: "org:civic_lab",
+      amount: 500,
+      refId: "e2_buyer_fund",
+      occurredAt: "2026-12-21T08:00:00.000Z",
+    });
+    await env.bankingClient.deposit({
+      accountRef: threadActorRef(selaId),
+      amount: 100,
+      refId: "e2_sela_starter",
+      occurredAt: "2026-12-21T08:00:00.000Z",
+    });
+
+    const modelAdapter = {
+      async invoke(req) {
+        const tid = req.input?.thread?.threadId;
+        const isSubcontract = Boolean(req.input?.concern?.externalContext?.subcontractOf);
+        let result;
+        if (isSubcontract) {
+          result = {
+            decision: "accept",
+            counterCredits: null,
+            counterDeadlineAt: null,
+            clarifyingQuestion: null,
+            outwardReply: "Happy to handle the bibliography slice for 50 FCR.",
+            privateReason: "Clear bounded peer collaboration.",
+          };
+        } else if (tid === selaId) {
+          result = {
+            decision: "counter",
+            counterCredits: 140,
+            counterDeadlineAt: "2026-12-25T18:00:00.000Z",
+            clarifyingQuestion: null,
+            outwardReply: "I can deliver this analysis cleanly for 140 FCR.",
+            privateReason: "Matches my craft; competitive bid.",
+          };
+        } else {
+          result = {
+            decision: "accept",
+            counterCredits: null,
+            counterDeadlineAt: null,
+            clarifyingQuestion: null,
+            outwardReply: "I can take this on at the posted 180 FCR rate.",
+            privateReason: "Reasonable posted terms.",
+          };
+        }
+        return {
+          output: { result, evidenceRefs: [], conflictingMotives: [], uncertainty: null },
+          provenance: { provider: "stub-e2", modelId: "stub-e2-v1" },
+        };
+      },
+    };
+
+    const service = createEconomicWorkService({
+      worldReader: env.worldStore,
+      livedNowStore: env.livedNowStore,
+      identityStore: env.identityStore,
+      semanticStateStore: env.semanticStateStore,
+      memoryStore: env.memoryStore,
+      situatedLifeStore: env.situatedLifeStore,
+      experienceStore: env.experienceStore,
+      workMarketClient: env.workMarketClient,
+      bankingClient: env.bankingClient,
+      modelAdapter,
+    });
+
+    // 1. Open brief solicited across Mina & Sela -> 2 competitive bids (180 vs 140)
+    const round = await service.solicitOpenBriefBids({
+      threadIds: [minaId, selaId],
+      offer: {
+        buyerRef: "org:civic_lab",
+        title: "Comparative urban transit & library study",
+        brief: "Analyze transit access to public reading spaces across two cities.",
+        craftKind: "research",
+        deliverableKind: "report",
+        acceptanceCriteria: "Structured comparison with primary bibliography.",
+        deadlineAt: "2026-12-26T18:00:00.000Z",
+        compensationCredits: 180,
+        permissions: ["read_public_library"],
+      },
+      at: "2026-12-21T09:00:00.000Z",
+    });
+    assert.equal(round.bids.length, 2);
+    const selaBid = round.bids.find((b) => b.actorRef === threadActorRef(selaId));
+    assert.equal(selaBid.proposedCredits, 140);
+    // Zero escrow locked until buyer awards a bid
+    assert.equal(await env.bankingClient.balance("org:civic_lab"), 500);
+
+    // 2. Buyer awards Sela's 140 FCR bid -> Banking locks exactly 140 FCR in escrow
+    const awarded = await service.awardOpenBrief({
+      offerId: round.offer.offerId,
+      bidId: selaBid.bidId,
+      at: "2026-12-21T10:00:00.000Z",
+      note: "Selected best craft-to-price bid.",
+    });
+    assert.equal(awarded.contract.agreedCredits, 140);
+    assert.equal(awarded.contract.winningBidId, selaBid.bidId);
+    assert.equal(await env.bankingClient.balance("org:civic_lab"), 360);
+
+    // 3. Peer Thread subcontract delegation: Sela hires Mina for 50 FCR out of Sela's own balance
+    const sub = await service.delegateSubcontract({
+      primeThreadId: selaId,
+      specialistThreadId: minaId,
+      parentContractId: awarded.contract.contractId,
+      title: "Primary bibliography verification",
+      brief: "Verify and annotate 8 primary source citations.",
+      craftKind: "research",
+      deliverableKind: "bibliography",
+      acceptanceCriteria: "Exact editions and page spans.",
+      deadlineAt: "2026-12-24T12:00:00.000Z",
+      compensationCredits: 50,
+      at: "2026-12-21T11:00:00.000Z",
+    });
+    assert.equal(sub.decision, "accept");
+    assert.equal(sub.contract.parentContractId, awarded.contract.contractId);
+    assert.equal(await env.bankingClient.balance(threadActorRef(selaId)), 50, "50 FCR escrowed from Sela");
+
+    // 4. Mina delivers subcontract -> Sela accepts -> Mina paid 50 FCR
+    const subDeliv = await service.submitDeliverable({
+      contractId: sub.contract.contractId,
+      threadId: minaId,
+      summary: "Verified 8 primary sources.",
+      contentText: "Annotated bibliography...",
+      at: "2026-12-22T10:00:00.000Z",
+    });
+    const subSettled = await service.recordBuyerOutcome({
+      contractId: sub.contract.contractId,
+      deliverableId: subDeliv.deliverableId,
+      buyerRef: threadActorRef(selaId),
+      verdict: "accepted",
+      feedback: "Accurate and prompt.",
+      at: "2026-12-22T12:00:00.000Z",
+    });
+    assert.equal(subSettled.workerBalance, 50);
+
+    // 5. Sela delivers prime contract -> buyer accepts with 26% corporate tax withholding into system:tax_reserve
+    const primeDeliv = await service.submitDeliverable({
+      contractId: awarded.contract.contractId,
+      threadId: selaId,
+      summary: "Completed transit & library report.",
+      contentText: "Full comparative study with Mina's bibliography...",
+      at: "2026-12-23T14:00:00.000Z",
+    });
+    const primeSettled = await service.recordBuyerOutcome({
+      contractId: awarded.contract.contractId,
+      deliverableId: primeDeliv.deliverableId,
+      buyerRef: "org:civic_lab",
+      verdict: "accepted",
+      feedback: "Rigorous synthesis.",
+      taxRate: 0.26,
+      at: "2026-12-23T16:00:00.000Z",
+    });
+    // 26% of 140 = 36 FCR withheld into system:tax_reserve; Sela: 50 + 140 - 36 = 154 FCR
+    assert.equal(primeSettled.taxWithheldCredits, 36);
+    assert.equal(primeSettled.workerBalance, 154);
+    assert.equal(await env.bankingClient.balance("system:tax_reserve"), 36);
+
+    // Work Market overview & Banking trial balance confirm zero-sum conservation
+    const wmOverview = env.workMarketStore.overview();
+    assert.equal(wmOverview.totals.bids, 2);
+    assert.equal(wmOverview.totals.contracts, 2);
+    assert.equal(wmOverview.totals.subcontracts, 1);
+    assert.equal((await env.bankingClient.verifyTrialBalance()).balanced, true);
+  } finally {
+    env.close();
+  }
+});

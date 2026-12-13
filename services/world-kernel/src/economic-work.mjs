@@ -103,7 +103,7 @@ export function createEconomicWorkService({
   });
 
   return Object.freeze({
-    async considerOffer({ threadId, offer: rawOffer, at }) {
+    async considerOffer({ threadId, offer: rawOffer, at, openBid = false, parentContractId = null }) {
       assertId("economic work threadId", threadId);
       assertIsoTimestamp("economic work at", at);
       const actorRef = threadActorRef(threadId);
@@ -119,6 +119,7 @@ export function createEconomicWorkService({
           offer,
           privateAppraisal: null,
           publicResponse: null,
+          bid: null,
           contract: existing,
           escrow: null,
           alreadyAccepted: true,
@@ -163,9 +164,13 @@ export function createEconomicWorkService({
         at,
         concern: {
           kind: "external_work_offer",
-          question: "How do I want to respond to this external paid work offer?",
+          question: openBid
+            ? "How do I want to bid on or respond to this open external work brief?"
+            : "How do I want to respond to this external paid work offer?",
           externalContext: {
             offer: structuredClone(offer),
+            ...(openBid ? { marketMode: "open_bid" } : {}),
+            ...(parentContractId ? { subcontractOf: parentContractId } : {}),
             buyerTrackRecord: {
               withMe: structuredClone(buyerHistoryForThread),
               overall: structuredClone(buyerGlobalRecord),
@@ -213,6 +218,32 @@ export function createEconomicWorkService({
         appraisedAt: at,
       });
 
+      // Open-brief bidding mode (ADR-0047 E2 / G1.2): accept or counter submits
+      // an immutable competitive bid; buyer awards one winner before escrow locks.
+      if (openBid && (cognition.result.decision === "accept" || cognition.result.decision === "counter")) {
+        const proposedCredits = cognition.result.counterCredits ?? offer.compensationCredits;
+        const proposedDeadlineAt = cognition.result.counterDeadlineAt ?? offer.deadlineAt;
+        const { bid } = await workMarketClient.recordBid({
+          offerId: offer.offerId,
+          offerDigest: offer.offerDigest,
+          actorRef,
+          proposedCredits,
+          proposedDeadlineAt,
+          outwardPitch: cognition.result.outwardReply,
+          submittedAt: at,
+        });
+        return Object.freeze({
+          decision: cognition.result.decision,
+          offer,
+          privateAppraisal,
+          publicResponse: null,
+          bid,
+          contract: null,
+          escrow: null,
+          alreadyAccepted: false,
+        });
+      }
+
       if (cognition.result.decision !== "accept") {
         const publicResponse = await workMarketClient.recordResponse({
           offerId: offer.offerId,
@@ -230,6 +261,7 @@ export function createEconomicWorkService({
           offer,
           privateAppraisal,
           publicResponse,
+          bid: null,
           contract: null,
           escrow: null,
           alreadyAccepted: false,
@@ -251,6 +283,7 @@ export function createEconomicWorkService({
         actorRef,
         outwardReply: cognition.result.outwardReply,
         escrowId: escrowHold.escrow.escrowId,
+        ...(parentContractId === null ? {} : { parentContractId }),
         acceptedAt: at,
       });
 
@@ -259,9 +292,116 @@ export function createEconomicWorkService({
         offer,
         privateAppraisal,
         publicResponse: null,
+        bid: null,
         contract,
         escrow: escrowHold.escrow,
         alreadyAccepted: false,
+      });
+    },
+
+    // Broadcasts one open market brief to multiple candidate Threads; each
+    // Thread independently decides whether to bid, counter-bid, clarify, or refuse.
+    async solicitOpenBriefBids({ threadIds, offer: rawOffer, at }) {
+      if (!Array.isArray(threadIds) || threadIds.length === 0) {
+        throw new TypeError("solicitOpenBriefBids requires at least one candidate threadId");
+      }
+      assertIsoTimestamp("open brief at", at);
+      const { offer } = await workMarketClient.admitOffer(rawOffer, { createdAt: at });
+      const bids = [];
+      const responses = [];
+      const appraisals = [];
+      for (const threadId of threadIds) {
+        const res = await this.considerOffer({ threadId, offer, at, openBid: true });
+        if (res.bid) bids.push(res.bid);
+        if (res.publicResponse) responses.push(res.publicResponse);
+        if (res.privateAppraisal) appraisals.push(res.privateAppraisal);
+      }
+      return Object.freeze({
+        offer,
+        bids: Object.freeze(bids),
+        responses: Object.freeze(responses),
+        appraisals: Object.freeze(appraisals),
+      });
+    },
+
+    // Buyer selects one winning Thread bid, locking the winning bid's quoted
+    // credits in Banking escrow before binding the contract in Work Market.
+    async awardOpenBrief({ offerId, bidId, at, note = null }) {
+      assertNonEmpty("award offerId", offerId);
+      assertNonEmpty("award bidId", bidId);
+      assertIsoTimestamp("award at", at);
+      const offer = await workMarketClient.getOffer(offerId);
+      if (offer === null) throw new TypeError(`work offer ${offerId} was not found`);
+      const bids = await workMarketClient.listBids(offerId);
+      const winningBid = bids.find((b) => b.bidId === bidId) ?? null;
+      if (winningBid === null) throw new TypeError(`bid ${bidId} was not found for offer ${offerId}`);
+      const escrowHold = await bankingClient.holdEscrow({
+        contractRef: `${offer.offerId}:${winningBid.actorRef}`,
+        buyerRef: offer.buyerRef,
+        workerRef: winningBid.actorRef,
+        amount: winningBid.proposedCredits,
+        occurredAt: at,
+        note: `Escrow for awarded bid ${winningBid.bidId}: ${offer.title}`,
+      });
+      const awarded = await workMarketClient.awardBid({
+        offerId: offer.offerId,
+        bidId: winningBid.bidId,
+        escrowId: escrowHold.escrow.escrowId,
+        awardedAt: at,
+        note,
+      });
+      return Object.freeze({
+        offer,
+        bid: awarded.bid,
+        contract: awarded.contract,
+        escrow: escrowHold.escrow,
+        created: awarded.created,
+      });
+    },
+
+    // Peer Thread subcontract delegation (ADR-0047 E2 / G1.2 + G4.2): a prime
+    // contracting Thread funds a bounded subcontract out of its own Banking balance;
+    // the specialist Thread consents independently through its own Body.
+    async delegateSubcontract({
+      primeThreadId,
+      specialistThreadId,
+      parentContractId,
+      title,
+      brief,
+      craftKind,
+      deliverableKind,
+      acceptanceCriteria,
+      deadlineAt,
+      compensationCredits,
+      permissions = [],
+      at,
+    }) {
+      assertId("subcontract primeThreadId", primeThreadId);
+      assertId("subcontract specialistThreadId", specialistThreadId);
+      if (primeThreadId === specialistThreadId) {
+        throw new TypeError("prime Thread cannot subcontract to itself");
+      }
+      assertNonEmpty("subcontract parentContractId", parentContractId);
+      const parent = await workMarketClient.getContract(parentContractId);
+      if (parent === null) throw new TypeError(`parent contract ${parentContractId} was not found`);
+      if (parent.actorRef !== threadActorRef(primeThreadId)) {
+        throw new TypeError(`parent contract ${parentContractId} does not belong to prime Thread ${primeThreadId}`);
+      }
+      return this.considerOffer({
+        threadId: specialistThreadId,
+        offer: {
+          buyerRef: threadActorRef(primeThreadId),
+          title,
+          brief,
+          craftKind,
+          deliverableKind,
+          acceptanceCriteria,
+          deadlineAt,
+          compensationCredits,
+          permissions,
+        },
+        at,
+        parentContractId,
       });
     },
 
@@ -277,7 +417,7 @@ export function createEconomicWorkService({
       });
     },
 
-    async recordBuyerOutcome({ contractId, deliverableId, buyerRef, verdict, feedback, at }) {
+    async recordBuyerOutcome({ contractId, deliverableId, buyerRef, verdict, feedback, taxRate = 0, at }) {
       assertIsoTimestamp("buyer outcome at", at);
       if (!BUYER_VERDICTS.includes(verdict)) {
         throw new TypeError(`buyer verdict is invalid: ${verdict}`);
@@ -296,6 +436,7 @@ export function createEconomicWorkService({
       });
 
       let escrowResolution = null;
+      let taxWithholding = null;
       if (contract.escrowId) {
         if (verdict === "accepted") {
           escrowResolution = await bankingClient.releaseEscrow({
@@ -303,6 +444,21 @@ export function createEconomicWorkService({
             occurredAt: at,
             note: `Settled accepted contract: ${contract.title}`,
           });
+          // Optional corporate / civic tax withholding into system:tax_reserve
+          // so Thread retained FCR stays post-tax cash-backed.
+          const rate = Number(taxRate);
+          if (Number.isFinite(rate) && rate > 0 && rate < 1 && typeof bankingClient.withholdCorporateTax === "function") {
+            const taxAmount = Math.round(settledCredits * rate);
+            if (taxAmount > 0) {
+              taxWithholding = await bankingClient.withholdCorporateTax({
+                accountRef: contract.actorRef,
+                amount: taxAmount,
+                refId: `tax:${contract.contractId}`,
+                occurredAt: at,
+                note: `Corporate / civic tax (${Math.round(rate * 100)}%) on ${contract.title}`,
+              });
+            }
+          }
         } else if (verdict === "rejected") {
           escrowResolution = await bankingClient.refundEscrow({
             escrowId: contract.escrowId,
@@ -315,6 +471,8 @@ export function createEconomicWorkService({
       return Object.freeze({
         outcome,
         escrowResolution,
+        taxWithholding,
+        taxWithheldCredits: taxWithholding ? Math.round(settledCredits * Number(taxRate)) : 0,
         workerBalance: await bankingClient.balance(contract.actorRef),
         buyerBalance: await bankingClient.balance(contract.buyerRef),
       });

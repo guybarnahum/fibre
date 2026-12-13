@@ -57,6 +57,21 @@ export function createWorkMarketHandler({ store }) {
         const response = store.recordResponse({ ...body, offerId: decodeURIComponent(match[1]) });
         return json({ response }, 201);
       }
+      match = /^\/offers\/([^/]+)\/bids$/u.exec(path);
+      if (method === "POST" && match) {
+        const body = await readJsonBody(request);
+        const result = store.recordBid({ ...body, offerId: decodeURIComponent(match[1]) });
+        return json(result, result.created ? 201 : 200);
+      }
+      if (method === "GET" && match) {
+        return json({ bids: store.listBids(decodeURIComponent(match[1])) });
+      }
+      match = /^\/offers\/([^/]+)\/award$/u.exec(path);
+      if (method === "POST" && match) {
+        const body = await readJsonBody(request);
+        const result = store.awardBid({ ...body, offerId: decodeURIComponent(match[1]) });
+        return json(result, result.created ? 201 : 200);
+      }
       match = /^\/offers\/([^/]+)\/accept$/u.exec(path);
       if (method === "POST" && match) {
         const body = await readJsonBody(request);
@@ -113,6 +128,10 @@ export function createWorkMarketClient({ store = null, baseUrl = "https://work-m
       async getOffer(offerId) { return store.getOffer(offerId); },
       async listOffers(options) { return store.listOffers(options); },
       async recordResponse(input) { return store.recordResponse(input); },
+      async recordBid(input) { return store.recordBid(input); },
+      async getBid(bidId) { return store.getBid(bidId); },
+      async listBids(offerId) { return store.listBids(offerId); },
+      async awardBid(input) { return store.awardBid(input); },
       async acceptOffer(input) { return store.acceptOffer(input); },
       async getContract(contractId) { return store.getContract(contractId); },
       async getContractForOffer(actorRef, offerDigest) { return store.getContractForOffer(actorRef, offerDigest); },
@@ -161,6 +180,22 @@ export function createWorkMarketClient({ store = null, baseUrl = "https://work-m
         body: JSON.stringify(input),
       });
       return response;
+    },
+    async recordBid(input) {
+      return call(`/offers/${encodeURIComponent(input.offerId)}/bids`, {
+        method: "POST",
+        body: JSON.stringify(input),
+      });
+    },
+    async listBids(offerId) {
+      const { bids } = await call(`/offers/${encodeURIComponent(offerId)}/bids`);
+      return bids;
+    },
+    async awardBid(input) {
+      return call(`/offers/${encodeURIComponent(input.offerId)}/award`, {
+        method: "POST",
+        body: JSON.stringify(input),
+      });
     },
     async acceptOffer(input) {
       return call(`/offers/${encodeURIComponent(input.offerId)}/accept`, {

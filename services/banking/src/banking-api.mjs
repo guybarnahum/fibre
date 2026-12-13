@@ -54,6 +54,10 @@ export function createBankingHandler({ store }) {
         const result = store.chargeLivingCost(await readJsonBody(request));
         return json(result, result.created ? 201 : 200);
       }
+      if (method === "POST" && path === "/charges/tax-reserve") {
+        const result = store.withholdCorporateTax(await readJsonBody(request));
+        return json(result, result.created ? 201 : 200);
+      }
       if (method === "POST" && path === "/escrows/hold") {
         const result = store.holdEscrow(await readJsonBody(request));
         return json(result, result.created ? 201 : 200);
@@ -91,6 +95,7 @@ export function createBankingClient({ store = null, baseUrl = "https://banking.i
       async deposit(input) { return store.deposit(input); },
       async transfer(input) { return store.transfer(input); },
       async chargeLivingCost(input) { return store.chargeLivingCost(input); },
+      async withholdCorporateTax(input) { return store.withholdCorporateTax(input); },
       async holdEscrow(input) { return store.holdEscrow(input); },
       async getEscrow(escrowId) { return store.getEscrow(escrowId); },
       async releaseEscrow(input) { return store.releaseEscrow(input); },
@@ -122,6 +127,7 @@ export function createBankingClient({ store = null, baseUrl = "https://banking.i
     async deposit(input) { return call("/deposits", { method: "POST", body: JSON.stringify(input) }); },
     async transfer(input) { return call("/transfers", { method: "POST", body: JSON.stringify(input) }); },
     async chargeLivingCost(input) { return call("/charges/living-cost", { method: "POST", body: JSON.stringify(input) }); },
+    async withholdCorporateTax(input) { return call("/charges/tax-reserve", { method: "POST", body: JSON.stringify(input) }); },
     async holdEscrow(input) { return call("/escrows/hold", { method: "POST", body: JSON.stringify(input) }); },
     async getEscrow(escrowId) {
       const res = await fetchFn(new Request(`${root}/escrows/${encodeURIComponent(escrowId)}`));
