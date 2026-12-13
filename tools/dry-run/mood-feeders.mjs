@@ -84,7 +84,51 @@ export const SPECIES = Object.freeze({
   // Optional Feeder 4: Reunion joy (ADR-0038 B5 deferred row)
   reunionsPerDay: 0.35,
   reunionScale: 0.5,
+  // Feeder 5 (Candidate): Lived engagement mood — talk peak-end tone into `people`
+  // and reading-sitting engagement tone into `doing`, reusing the exact same
+  // `talksOf` peak-end + engagement readings that already drive `warmthOf`.
+  talksPerDay: 2.2,
+  talkMoodScale: 0.45,
+  talkDullTone: -0.55,          // all-nothing_new talk feels flat/tedious (-0.55 * 0.45 = -0.25)
+  sittingsPerDay: 1.1,
+  sittingMoodScale: 0.30,
+  sittingDullTone: -0.45,       // dull reading sitting feels mildly flat (-0.45 * 0.30 = -0.14)
 });
+
+const ENGAGEMENT_TONE = Object.freeze({ new: 1, some_new: 0.5, nothing_new: -0.55 });
+const SITTING_TONE = Object.freeze({ new: 1, some_new: 0.4, nothing_new: -0.45 });
+const TALK_GAP_MS = 2 * HOUR_MS;
+
+function talkMomentsFromReadings(rows, scale) {
+  if (!scale || rows.length === 0) return [];
+  const talks = [];
+  for (const r of rows) {
+    const tone = ENGAGEMENT_TONE[r.reading];
+    if (tone === undefined) continue;
+    const t = Date.parse(r.at);
+    const last = talks.at(-1);
+    if (last && t - last.endMs <= TALK_GAP_MS) {
+      last.endMs = t;
+      last.at = r.at;
+      last.vals.push(tone);
+    } else {
+      talks.push({ endMs: t, at: r.at, vals: [tone] });
+    }
+  }
+  return talks.map((tk) => {
+    const peak = Math.max(...tk.vals);
+    const end = tk.vals.at(-1);
+    return { at: tk.at, value: r3(((peak + end) / 2) * scale) };
+  }).filter((m) => m.value !== 0);
+}
+
+function sittingMomentsFromReadings(rows, scale) {
+  if (!scale || rows.length === 0) return [];
+  return rows
+    .filter((r) => SITTING_TONE[r.reading] !== undefined)
+    .map((r) => ({ at: r.at, value: r3(SITTING_TONE[r.reading] * scale) }))
+    .filter((m) => m.value !== 0);
+}
 
 // Probe-calibrated story outcomes (their-shoes / reading-bundle-dec11 mix).
 const STORY_OUTCOMES = Object.freeze([
@@ -158,6 +202,9 @@ export function simulateArm({
   vicarious = true,
   closureJoy = true,
   reunionJoy = false,
+  talkMood = false,
+  sittingMood = false,
+  dullTalks = false,
   rough = false,
   genes = true,
   k = SPECIES,
@@ -241,6 +288,39 @@ export function simulateArm({
         if (reunionJoy && rand() < k.reunionsPerDay * dt) {
           const bond = k.bonds[Math.floor(rand() * k.bonds.length)];
           feel(ms, r3(k.reunionScale * bond * (0.5 + 0.5 * rand())), "people");
+        }
+
+        if (talkMood && rand() < k.talksPerDay * dt) {
+          // Mixed society: 25% new, 45% some_new, 30% nothing_new;
+          // Dull society (staging reading-bundle-dec11): 4% new, 16% some_new, 80% nothing_new.
+          const turns = 2 + Math.floor(rand() * 3);
+          const vals = [];
+          for (let ti = 0; ti < turns; ti += 1) {
+            const u = rand();
+            if (dullTalks) {
+              vals.push(u < 0.04 ? 1 : u < 0.20 ? 0.5 : k.talkDullTone);
+            } else {
+              vals.push(u < 0.25 ? 1 : u < 0.70 ? 0.5 : k.talkDullTone);
+            }
+          }
+          const peak = Math.max(...vals);
+          const end = vals.at(-1);
+          const val = r3(((peak + end) / 2) * k.talkMoodScale);
+          if (val !== 0) {
+            feel(ms, val, "people");
+            if (Math.abs(val) >= 0.2) bigShifts.push({ atMs: ms, sign: Math.sign(val) });
+          }
+        }
+
+        if (sittingMood && rand() < k.sittingsPerDay * dt) {
+          // Calibrated to reading probe (new 31%, some_new 55%, nothing_new 14%).
+          const u = rand();
+          const tone = u < 0.31 ? 1 : u < 0.86 ? 0.4 : k.sittingDullTone;
+          const val = r3(tone * k.sittingMoodScale);
+          if (val !== 0) {
+            feel(ms, val, "doing");
+            if (Math.abs(val) >= 0.2) bigShifts.push({ atMs: ms, sign: Math.sign(val) });
+          }
         }
 
         if (d >= 7 && (hour === 10 || hour === 15 || hour === 20)) {
@@ -342,8 +422,11 @@ function replayRun(dir, policy) {
   const db = new DatabaseSync(sqlitePath, { readOnly: true });
   const fromMs = Date.parse(report.from), toMs = Date.parse(report.to);
 
-  const summary = { asBuilt: { samples: 0, felt: 0, strong40: 0, strong60: 0, bright: 0, sour: 0, maxP: 0, sumP: 0 },
-    proposed: { samples: 0, felt: 0, strong40: 0, strong60: 0, bright: 0, sour: 0, maxP: 0, sumP: 0 } };
+  const summary = {
+    asBuilt: { samples: 0, felt: 0, strong40: 0, strong60: 0, bright: 0, sour: 0, maxP: 0, sumP: 0 },
+    proposed: { samples: 0, felt: 0, strong40: 0, strong60: 0, bright: 0, sour: 0, maxP: 0, sumP: 0 },
+    withEngagement: { samples: 0, felt: 0, strong40: 0, strong60: 0, bright: 0, sour: 0, maxP: 0, sumP: 0 },
+  };
   const perThread = [];
 
   for (const { threadId, name } of report.threads) {
@@ -352,6 +435,10 @@ function replayRun(dir, policy) {
     const loci = socialBodyLoci(thread);
     const storyRows = db.prepare("SELECT sitting_id, work_ref, read_at, who, who_key, happened, struck FROM thread_story_people WHERE thread_id = ? ORDER BY read_at").all(threadId);
     const answeredRows = db.prepare("SELECT question_id, work_ref, at, how FROM thread_reading_questions WHERE thread_id = ? AND event = 'answered' ORDER BY at").all(threadId);
+    const turnRows = db.prepare("SELECT at, reading FROM thread_engagement_readings WHERE thread_id = ? AND source_kind = 'turn' ORDER BY at").all(threadId);
+    const sitRows = db.prepare("SELECT at, reading FROM thread_engagement_readings WHERE thread_id = ? AND source_kind = 'sitting' ORDER BY at").all(threadId);
+    const talkMoments = talkMomentsFromReadings(turnRows, SPECIES.talkMoodScale);
+    const sitMoments = sittingMomentsFromReadings(sitRows, SPECIES.sittingMoodScale);
 
     // Precompute vicarious & closure mood moments from the run's actual records
     const seenDanger = new Set();
@@ -376,7 +463,7 @@ function replayRun(dir, policy) {
       return { at: row.at, value: r3(val) };
     });
 
-    let baseMax = 0, propMax = 0, baseFelt = 0, propFelt = 0, n = 0;
+    let baseMax = 0, propMax = 0, engMax = 0, baseFelt = 0, propFelt = 0, engFelt = 0, engSour = 0, n = 0;
     for (let ms = fromMs + HOUR_MS; ms <= toMs; ms += HOUR_MS) {
       const at = new Date(ms).toISOString();
       const self = selfStanding({ experienceStore: exp, threadId, at, standingLocus: loci.standing });
@@ -384,6 +471,12 @@ function replayRun(dir, policy) {
       const baseMood = moodOf({ people: self?.felt ?? [], doing: doingBase, at, moodLocus: loci.mood });
       const propMood = moodOf({
         people: [...(self?.felt ?? []), ...vicariousMoments.filter((m) => m.at <= at)],
+        doing: [...doingBase, ...closureMoments.filter((m) => m.at <= at)],
+        at,
+        moodLocus: loci.mood,
+      });
+      const engMood = moodOf({
+        people: [...(self?.felt ?? []), ...vicariousMoments.filter((m) => m.at <= at), ...talkMoments.filter((m) => m.at <= at)],
         doing: [...doingBase, ...closureMoments.filter((m) => m.at <= at)],
         at,
         moodLocus: loci.mood,
@@ -405,20 +498,28 @@ function replayRun(dir, policy) {
       };
       const db1 = evalOne(baseMood, summary.asBuilt);
       const dp1 = evalOne(propMood, summary.proposed);
+      const de1 = evalOne(engMood, summary.withEngagement);
       if (db1.pressure > baseMax) baseMax = db1.pressure;
       if (dp1.pressure > propMax) propMax = dp1.pressure;
+      if (de1.pressure > engMax) engMax = de1.pressure;
       if (db1.felt) baseFelt += 1;
       if (dp1.felt) propFelt += 1;
+      if (de1.felt) { engFelt += 1; if (de1.progressError < 0) engSour += 1; }
       n += 1;
     }
     perThread.push({
       name: name.split(" ")[0],
       vicarious: vicariousMoments.length,
       closure: closureMoments.length,
+      talks: talkMoments.length,
+      sittings: sitMoments.length,
       baseMax: r2(baseMax),
       propMax: r2(propMax),
+      engMax: r2(engMax),
       baseFeltPct: r2(100 * baseFelt / Math.max(1, n)),
       propFeltPct: r2(100 * propFelt / Math.max(1, n)),
+      engFeltPct: r2(100 * engFelt / Math.max(1, n)),
+      engSourPct: r2(100 * engSour / Math.max(1, n)),
     });
   }
   db.close(); exp.close(); world.close();
@@ -454,29 +555,30 @@ function main() {
     const rep = replayRun(o.run, policy);
     const fmt = (a) => `meanP=${(a.sumP / Math.max(1, a.samples)).toFixed(2)} maxP=${a.maxP.toFixed(2)} felt=${(100 * a.felt / Math.max(1, a.samples)).toFixed(1)}% (bright ${(100 * a.bright / Math.max(1, a.samples)).toFixed(1)}% / sour ${(100 * a.sour / Math.max(1, a.samples)).toFixed(1)}%) >=0.40=${(100 * a.strong40 / Math.max(1, a.samples)).toFixed(1)}% >=0.60=${(100 * a.strong60 / Math.max(1, a.samples)).toFixed(1)}%`;
     console.log(`Mood feeders replay · ${rep.label}`);
-    console.log(`  as built: ${fmt(rep.summary.asBuilt)}`);
-    console.log(`  proposed: ${fmt(rep.summary.proposed)}`);
+    console.log(`  pre-Dec11 : ${fmt(rep.summary.asBuilt)}`);
+    console.log(`  main      : ${fmt(rep.summary.proposed)}`);
+    console.log(`  +engaged  : ${fmt(rep.summary.withEngagement)}`);
     for (const t of rep.perThread) {
-      console.log(`    ${t.name.padEnd(10)} vicarious=${t.vicarious} closure=${t.closure} · maxP ${t.baseMax.toFixed(2)} -> ${t.propMax.toFixed(2)} · felt ${t.baseFeltPct.toFixed(0)}% -> ${t.propFeltPct.toFixed(0)}%`);
+      console.log(`    ${t.name.padEnd(10)} vic=${t.vicarious} clos=${t.closure} talks=${t.talks} sits=${t.sittings} · maxP ${t.propMax.toFixed(2)} -> ${t.engMax.toFixed(2)} · felt ${t.propFeltPct.toFixed(0)}% -> ${t.engFeltPct.toFixed(0)}% (sour ${t.engSourPct.toFixed(0)}%)`);
     }
     return;
   }
 
   console.log(`Mood feeders dry run · ${o.days} days · ${o.seeds} seeds · 8 living staging mood loci (core evaluateIntrinsicRegulation)\n`);
   const arms = [
-    study("as built (standing + learning only)", { days: o.days, memoryJoy: false, vicarious: false, closureJoy: false }, o.seeds, policy),
-    study("proposed (memory + vicarious + closure)", { days: o.days, memoryJoy: true, vicarious: true, closureJoy: true }, o.seeds, policy),
-    study("ablate: no memory joy", { days: o.days, memoryJoy: false, vicarious: true, closureJoy: true }, o.seeds, policy),
-    study("ablate: no vicarious (their shoes)", { days: o.days, memoryJoy: true, vicarious: false, closureJoy: true }, o.seeds, policy),
-    study("ablate: no closure joy", { days: o.days, memoryJoy: true, vicarious: true, closureJoy: false }, o.seeds, policy),
-    study("plus: + reunion joy", { days: o.days, memoryJoy: true, vicarious: true, closureJoy: true, reunionJoy: true }, o.seeds, policy),
-    study("safety: rough society (25% stings)", { days: o.days, memoryJoy: true, vicarious: true, closureJoy: true, rough: true }, o.seeds, policy),
-    study("ablate: no genes (neutral species)", { days: o.days, memoryJoy: true, vicarious: true, closureJoy: true, genes: false }, o.seeds, policy),
+    study("pre-Dec11 (standing + learning)", { days: o.days, memoryJoy: false, vicarious: false, closureJoy: false }, o.seeds, policy),
+    study("main (memory + vicarious + closure)", { days: o.days, memoryJoy: true, vicarious: true, closureJoy: true }, o.seeds, policy),
+    study("candidate (main + talk mood)", { days: o.days, memoryJoy: true, vicarious: true, closureJoy: true, talkMood: true, sittingMood: false }, o.seeds, policy),
+    study("plus: + sitting mood (ablate/cut)", { days: o.days, memoryJoy: true, vicarious: true, closureJoy: true, talkMood: true, sittingMood: true }, o.seeds, policy),
+    study("ablate: main - closure joy", { days: o.days, memoryJoy: true, vicarious: true, closureJoy: false }, o.seeds, policy),
+    study("safety: dull talks (80% nothing_new)", { days: o.days, memoryJoy: true, vicarious: true, closureJoy: true, talkMood: true, sittingMood: false, dullTalks: true }, o.seeds, policy),
+    study("safety: rough society (25% stings)", { days: o.days, memoryJoy: true, vicarious: true, closureJoy: true, talkMood: true, sittingMood: false, rough: true }, o.seeds, policy),
+    study("ablate: candidate - genes (neutral)", { days: o.days, memoryJoy: true, vicarious: true, closureJoy: true, talkMood: true, sittingMood: false, genes: false }, o.seeds, policy),
   ];
 
   for (const arm of arms) printArm(arm);
 
-  const prop = arms[1];
+  const prop = arms[2];
   const gains = NAMES.map((n) => LIVING_MOOD_LOCI[n][1]);
   const thresholds = NAMES.map((n) => LIVING_MOOD_LOCI[n][2]);
   const pers = NAMES.map((n) => LIVING_MOOD_LOCI[n][3]);
@@ -484,14 +586,14 @@ function main() {
   const rhoThreshFelt = r2(spearman(thresholds, prop.per.map((p) => p.feltPct)));
   const rhoPersLinger = r2(spearman(pers, prop.per.map((p) => p.linger12h)));
 
-  console.log("\nPer Thread (proposed):");
+  console.log("\nPer Thread (candidate: main + talk mood):");
   for (const p of prop.per) {
     console.log(
       `  ${p.name.padEnd(10)} (${p.orientation.padEnd(10)}) meanLvl=${p.meanLevel.toFixed(2)} meanP=${p.meanPressure.toFixed(2)} peak=${p.peak.toFixed(2)} · ` +
       `felt ${p.feltPct.toFixed(1)}% (bright ${p.brightPct.toFixed(1)}% / sour ${p.sourPct.toFixed(1)}%) · >=0.60 ${p.strong60Pct.toFixed(1)}% · linger12h=${p.linger12h.toFixed(2)}`
     );
   }
-  console.log(`\nGene rank correlations (proposed):`);
+  console.log(`\nGene rank correlations (candidate):`);
   console.log(`  mood gain (G) ~ peak pressure:       rho = ${rhoGainPeak}`);
   console.log(`  mood feltThreshold (T) ~ felt %:     rho = ${rhoThreshFelt}`);
   console.log(`  mood persistence (P) ~ 12h hold:     rho = ${rhoPersLinger}`);
@@ -501,10 +603,11 @@ function main() {
     console.log("\nReal-run replay (reading-bundle-dec11):");
     const rep = replayRun(defaultRun, policy);
     const fmt = (a) => `meanP=${(a.sumP / Math.max(1, a.samples)).toFixed(2)} maxP=${a.maxP.toFixed(2)} felt=${(100 * a.felt / Math.max(1, a.samples)).toFixed(1)}% (bright ${(100 * a.bright / Math.max(1, a.samples)).toFixed(1)}% / sour ${(100 * a.sour / Math.max(1, a.samples)).toFixed(1)}%)`;
-    console.log(`  as built: ${fmt(rep.summary.asBuilt)}`);
-    console.log(`  proposed: ${fmt(rep.summary.proposed)}`);
+    console.log(`  pre-Dec11 : ${fmt(rep.summary.asBuilt)}`);
+    console.log(`  main      : ${fmt(rep.summary.proposed)}`);
+    console.log(`  +engaged  : ${fmt(rep.summary.withEngagement)}`);
     for (const t of rep.perThread) {
-      console.log(`    ${t.name.padEnd(10)} vicarious=${t.vicarious} closure=${t.closure} · maxP ${t.baseMax.toFixed(2)} -> ${t.propMax.toFixed(2)} · felt ${t.baseFeltPct.toFixed(0)}% -> ${t.propFeltPct.toFixed(0)}%`);
+      console.log(`    ${t.name.padEnd(10)} vic=${t.vicarious} clos=${t.closure} talks=${t.talks} sits=${t.sittings} · maxP ${t.propMax.toFixed(2)} -> ${t.engMax.toFixed(2)} · felt ${t.propFeltPct.toFixed(0)}% -> ${t.engFeltPct.toFixed(0)}% (sour ${t.engSourPct.toFixed(0)}%)`);
     }
   }
 }
