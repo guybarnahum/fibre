@@ -63,9 +63,9 @@ function requireMethod(name,value,method){
 // Where a Thread could say its days are spent: places it knows, venues it
 // has been to, and the public venues of its city; never a Genesis context
 // with no venue (learning-place gap, Nov 29).
-function livelihoodPlaces(livedNowStore,threadId){
+function livelihoodPlaces(livedNowStore,threadId,recordedAt){
   const seen=new Set();
-  return livelihoodPlaceOffer([...(livedNowStore.ensureWorldPlaces?.(threadId)??[]),
+  return livelihoodPlaceOffer([...(livedNowStore.ensureWorldPlaces?.(threadId,recordedAt?{recordedAt}:{})??[]),
     ...(livedNowStore.listKnownPlaces?.(threadId)??[]),...(livedNowStore.listKnownPublicPlaces?.(threadId)??[]),
     ...(livedNowStore.listPublicPlacesNearCurrentLife?.(threadId,{limit:6})??[])])
     .filter(place=>!seen.has(place.ref)&&seen.add(place.ref)).slice(0,16);
@@ -595,7 +595,7 @@ export function createExperienceConsolidationProcess({
       if(typeof experienceStore.getCurrentLivelihood==="function"){
         const stranded=strandedLivelihood({experienceStore,livedNowStore,threadId:consolidation.threadId});
         if(stranded!==null)livedNowStore.learnVisitedPublicPlaces?.(consolidation.threadId);
-        const places=livelihoodPlaces(livedNowStore,consolidation.threadId);
+        const places=livelihoodPlaces(livedNowStore,consolidation.threadId,consolidation.startedAt);
         await formLivelihood({
           thread,memories:memoryStore.listCurrentMemories(consolidation.threadId),
           interests:interestsHeld?experienceStore.listCurrentInterests(consolidation.threadId):[],

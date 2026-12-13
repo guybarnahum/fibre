@@ -410,7 +410,8 @@ export async function runInteriorCognition({
     adapterId:normalizedAdapter.id,
     evidenceRefs,
   })).slice(0, 24)}`;
-  const startedAt = Date.now();
+  // Monotonic timer for LLM call latency telemetry — never touches wall-clock World time.
+  const startedAt = performance.now();
   let invocation;
   try {
     invocation = await modelAdapter.invoke({
@@ -450,7 +451,7 @@ export async function runInteriorCognition({
     }
     throw error;
   }
-  const latencyMs = Math.max(0, Date.now() - startedAt);
+  const latencyMs = Math.max(0, Math.round(performance.now() - startedAt));
   const output = invocation.output;
   assertPlainObject("Interior Cognition output", output);
 

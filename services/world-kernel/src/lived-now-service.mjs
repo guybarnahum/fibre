@@ -235,7 +235,7 @@ function knownPlaceRefsAt(livedNowStore, episodes, threadId, at) {
     .map(placeEpisodeRevisionRef);
   // Genesis contexts with no real venue are not new destinations: a Thread
   // in one may begin there (its starting place), never set out for one.
-  const shared = livedNowStore.ensureWorldPlaces(threadId)
+  const shared = livedNowStore.ensureWorldPlaces(threadId, { recordedAt: at })
     .filter((place) => !unboundContext(place)).map((place) => place.ref);
   const discovered=livedNowStore.listKnownPlaces?.(threadId).map(place=>place.ref)??[];
   const told=livedNowStore.listKnownPublicPlaces?.(threadId).map(place=>place.ref)??[];

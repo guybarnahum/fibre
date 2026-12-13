@@ -362,12 +362,16 @@ export class LivedNowStore {
   // World places, public/private venues, whereabouts & time zone
   // -------------------------------------------------------------------------
 
-  ensureWorldPlaces(threadId) {
+  ensureWorldPlaces(threadId, { recordedAt } = {}) {
     this.#requireThread(threadId);
     if (this.#readOnly) {
       throw new LivedNowConflictError("read-only LivedNow store cannot admit shared World places");
     }
-    return ensureLiveWorldPlaces(this.#database, threadId);
+    return ensureLiveWorldPlaces(
+      this.#database,
+      threadId,
+      recordedAt === undefined ? {} : { recordedAt },
+    );
   }
 
   getWorldContext(threadId, { required = false } = {}) {

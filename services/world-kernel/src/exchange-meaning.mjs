@@ -32,14 +32,16 @@ export function createExchangeMeaning({embedder=null,experienceStore,log=null}={
   // the raw closeness and where it came from, never the words.
   async function judged(threadId,work,fallback){
     if(!measured)return fallback();
-    const startedAt=Date.now();
+    // Monotonic timer for latency telemetry — avoids wall-clock reads during virtual-time replays.
+    const startedAt=performance.now();
     try{
       const {ground,cosine,kind}=await work();
       log?.(JSON.stringify({event:"meaning-call",threadId,outcome:"completed",kind,cosine,
-        elapsedMs:Date.now()-startedAt}));
+        elapsedMs:Math.max(0,Math.round(performance.now()-startedAt))}));
       return ground;
     }catch(error){
-      log?.(JSON.stringify({event:"meaning-call",threadId,outcome:"failed",elapsedMs:Date.now()-startedAt,
+      log?.(JSON.stringify({event:"meaning-call",threadId,outcome:"failed",
+        elapsedMs:Math.max(0,Math.round(performance.now()-startedAt)),
         error:String(error?.message??error).slice(0,200)}));
       return fallback();
     }
