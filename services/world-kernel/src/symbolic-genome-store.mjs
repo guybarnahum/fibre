@@ -1,10 +1,24 @@
 // Role in Fibre: Durable World store for Thread symbolic genomes, inherited
 // urge loci, and versioned baseline expression.
+//
+// Where this sits in Fibre:
+//   Layer 1 (Genesis, Identity & Inherited Body). Persists immutable Thread
+//   symbolic genomes (de_novo founders and recombined descendants), verifies
+//   recombined parent-source eligibility, and performs auditable v1->v2
+//   de_novo baseline upgrades without rewriting symbolic locus identity.
+//
+// Key invariants:
+//   - Genomes are immutable after admission (`symbolic_genomes_no_update`).
+//   - Recombined source verification, idempotency checks, and multi-table
+//     inserts execute atomically inside one SQLite transaction.
+//   - Historical v1->v2 migrations preserve original loci verbatim and guard
+//     every row update with a compare-and-swap on `genome_digest`.
 import { worldTableExists } from "./world-state-storage.mjs";
 
 import {
   IntegrityError,
   assertId,
+  assertPlainObject,
   canonicalJson,
   sha256,
 } from "./persistence-common.mjs";
@@ -60,6 +74,10 @@ function samePolicy(left, right) {
     && !Array.isArray(left)
     && canonicalJson(left) === canonicalJson({ id:right.id, version:right.version });
 }
+
+// ---------------------------------------------------------------------------
+// Legacy v1->v2 Migration Inspection & Upgrade Verification
+// ---------------------------------------------------------------------------
 
 function threadGenomeRows(database, threadId) {
   if (!tableExists(database, "symbolic_genomes")) return [];
@@ -310,6 +328,9 @@ export class SymbolicGenomeStore {
       ));
     const upgrades = rows.map((row) => legacyV1DeNovoUpgrade(this.#database, row, threadId));
 
+    // SQLite transactions roll back DDL as well as DML, so dropping and restoring
+    // the immutability trigger inside this transaction is rollback-safe if any
+    // compare-and-swap check or baseline insert throws.
     this.#database.transaction(() => {
       this.#database.exec("DROP TRIGGER IF EXISTS symbolic_genomes_no_update");
       for (const upgrade of upgrades) {
@@ -354,8 +375,19 @@ export class SymbolicGenomeStore {
     });
   }
 
+  // -------------------------------------------------------------------------
+  // Authoritative Genome Admission & Lineage Inspection
+  // -------------------------------------------------------------------------
+
   recordGenome(candidateBundle) {
     if (this.#readOnly) throw new SymbolicGenomeConflictError("read-only symbolic genome store cannot write");
+    assertPlainObject("symbolic genome bundle", candidateBundle);
+    if (!Array.isArray(candidateBundle.loci)) {
+      throw new TypeError("symbolic genome bundle.loci must be an array");
+    }
+    if (candidateBundle.mutations !== undefined && !Array.isArray(candidateBundle.mutations)) {
+      throw new TypeError("symbolic genome bundle.mutations must be an array");
+    }
     const header = normalizeSymbolicGenomeHeader(candidateBundle.header);
     const loci = candidateBundle.loci.map(normalizeSymbolicGenomeLocus).sort((a, b) => a.ordinal - b.ordinal);
     const runtimeBaselines = normalizeSymbolicRuntimeBaselines(candidateBundle.runtimeBaselines);
@@ -375,22 +407,24 @@ export class SymbolicGenomeStore {
       if (loci.some((locus) => locus.provenance.kind !== "de_novo") || mutations.length !== 0) {
         throw new SymbolicGenomeConflictError("de_novo genome may contain only de_novo loci");
       }
-    } else {
-      assertRecombinedSymbolicGenomeSourcesInTransaction(this.#database, bundle, {
-        ErrorType: SymbolicGenomeConflictError,
-      });
-    }
-
-    const existing = this.#readBundle(header.genomeId, { required: false });
-    if (existing !== null) {
-      if (canonicalBundle(existing) !== canonicalBundle(bundle)) {
-        throw new SymbolicGenomeConflictError(`symbolic genome ${header.genomeId} already exists with different content`);
-      }
-      return { ...structuredClone(existing), idempotent: true };
     }
 
     try {
-      this.#database.transaction(() => {
+      return this.#database.transaction(() => {
+        // Verify recombined parent sources and check idempotency inside the same
+        // transaction as the multi-table insert so concurrent writes cannot race.
+        if (header.originKind !== "de_novo") {
+          assertRecombinedSymbolicGenomeSourcesInTransaction(this.#database, bundle, {
+            ErrorType: SymbolicGenomeConflictError,
+          });
+        }
+        const existing = this.#readBundle(header.genomeId, { required: false });
+        if (existing !== null) {
+          if (canonicalBundle(existing) !== canonicalBundle(bundle)) {
+            throw new SymbolicGenomeConflictError(`symbolic genome ${header.genomeId} already exists with different content`);
+          }
+          return { ...structuredClone(existing), idempotent: true };
+        }
         this.#database.prepare(`
           INSERT INTO symbolic_genomes(
             genome_id,owner_kind,owner_id,genesis_id,origin_kind,header_json,genome_digest,created_at
@@ -451,11 +485,11 @@ export class SymbolicGenomeStore {
             mutation.createdAt,
           );
         }
+        return { ...structuredClone(bundle), idempotent: false };
       });
     } catch (error) {
       throw translateStorageError(error);
     }
-    return { ...structuredClone(bundle), idempotent: false };
   }
 
   inspectGenome(genomeId) {

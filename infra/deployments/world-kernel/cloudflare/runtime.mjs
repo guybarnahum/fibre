@@ -1,5 +1,18 @@
 // Role in Fibre: Deployment composition (world-kernel / cloudflare) for runtime (repairReconciliationDisposition, createWorldCloudflareRuntime).
 // Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
+//
+// Where this sits in Fibre:
+//   Cloudflare Durable Object runtime assembly for `world-kernel`. Composes
+//   World/Identity/Embodiment/Genesis/Genome/CivilRegistry stores over the
+//   single DO SQLite scope, wires service-binding HTTP boundaries (Presentation,
+//   Asset Generator, optional Work Market & Banking), and schedules durable
+//   reconciliation & visual publication wakes.
+//
+// Key invariants:
+//   - When `schemaManaged: true` (production/staging DO with pre-installed
+//     schema digest), runtime startup skips DDL bootstrap and avoids redundant
+//     store opens; schema installation stays strictly in the operator deploy step.
+//   - Any startup failure closes every already-opened store handle cleanly.
 import {configureWorldOrganismPolicy} from "#services/world-kernel/src/lived-now-regulation.mjs";
 import {DEFAULT_ORGANISM_POLICY} from "#core/src/organism-policy.mjs";
 import { createCloudflareInfraDriver } from "#infra/providers/cloudflare";
@@ -45,6 +58,10 @@ import {
 const WORLD_SCOPE_ID = "world";
 const DEFAULT_RECONCILIATION_MS = 5_000;
 
+// ---------------------------------------------------------------------------
+// Service Binding Helpers, Telemetry & Repair Disposition
+// ---------------------------------------------------------------------------
+
 function nonEmpty(name, value) {
   if (typeof value !== "string" || value.trim() === "") throw new TypeError(`${name} is required`);
   return value;
@@ -71,7 +88,12 @@ function createPresentationReader(presentationFetch) {
       );
       if (response.status === 404) return null;
       if (!response.ok) throw new Error(`Thread Presentation inspection failed with HTTP ${response.status}`);
-      const payload = await response.json();
+      let payload;
+      try {
+        payload = await response.json();
+      } catch (error) {
+        throw new Error(`Thread Presentation inspection returned invalid JSON: ${error.message}`);
+      }
       return payload?.snapshot ?? null;
     },
   });
@@ -136,6 +158,10 @@ export function repairReconciliationDisposition(result) {
   return "none";
 }
 
+// ---------------------------------------------------------------------------
+// World Durable Object Runtime Composition
+// ---------------------------------------------------------------------------
+
 export function createWorldCloudflareRuntime({
   storage,
   env,
@@ -181,12 +207,19 @@ export function createWorldCloudflareRuntime({
     schemaReady:schemaManaged,
   });
   const worldStore = openWorldStore(worldStorage);
-  // Ensure the current-situation frontier is available before any read-only
-  // Observatory or directory opens. The one-time migration preserves history.
-  try{
-    openLivedNowStore(worldStorage).close();
-    openLivedExperienceStore(worldStorage).close();
-  }catch(error){worldStore.close();throw error;}
+  // Ensure lived-now & lived-experience frontiers exist before any read-only
+  // Observatory or directory opens in unmanaged/test runtimes. When the DO
+  // schema is already installed (`schemaManaged === true`), both constructors
+  // are pure no-ops and we skip the redundant cold-start open/close pair.
+  if (!schemaManaged) {
+    try {
+      openLivedNowStore(worldStorage).close();
+      openLivedExperienceStore(worldStorage).close();
+    } catch (error) {
+      worldStore.close();
+      throw error;
+    }
+  }
   let identityStore;
   let embodimentStore;
   let genesisStore;

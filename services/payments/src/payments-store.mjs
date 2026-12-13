@@ -2,6 +2,23 @@
 // Owns external payment-rail deposit intents, idempotent provider webhooks,
 // immutable settlement receipts, and outbound payout requests. Isolates
 // external payment processor state from Banking and World Kernel.
+//
+// Where this sits in Fibre:
+//   Standalone Payments service persistence (separate SQLite/DO state scope
+//   from Banking and World Kernel). Holds the 5 append-only payment tables
+//   (`payment_intents`, `payment_webhook_events`, `payment_settlements`,
+//   `payment_payouts`, `payment_payout_transitions`) guarded by `no_update`
+//   and `no_delete` SQLite triggers.
+//
+// Key financial invariants:
+//   - Every write runs read-check-insert atomically inside `database.transaction`.
+//   - Replaying an existing idempotency key or provider event with identical
+//     material fields returns idempotently (`created: false` / `duplicate: true`);
+//     reusing a key with conflicting financial fields throws (HTTP 409 Conflict).
+//   - A payout can reach at most ONE terminal state (`paid` XOR `failed_reversed`),
+//     enforced transactionally to prevent paying out AND refunding the same funds.
+//   - `netExpectedClearingCredits = minted - payoutRequested + payoutReversed`
+//     reconciles against `-balance("system:payment_clearing")` in Banking.
 import {
   FIBRE_WORLD_STATE_REQUIREMENTS,
   requireInfraCapabilities,
@@ -123,6 +140,10 @@ export class PaymentsStore {
 
   close() { this.#database.close(); }
 
+  // -------------------------------------------------------------------------
+  // Deposit Intents, Provider Webhooks & Settlement Receipts
+  // -------------------------------------------------------------------------
+
   createDepositIntent({
     accountRef,
     amountMinor,
@@ -144,15 +165,6 @@ export class PaymentsStore {
     assertIsoTimestamp("intent createdAt", createdAt);
     if (fxSnapshot !== null) assertPlainObject("intent fxSnapshot", fxSnapshot);
 
-    const prior = this.#database.prepare(
-      "SELECT record_json,record_digest FROM payment_intents WHERE idempotency_key=?",
-    ).get(idem);
-    if (prior !== undefined) {
-      const existing = JSON.parse(prior.record_json);
-      if (sha256Digest(existing) !== prior.record_digest) throw new Error("payment intent digest mismatch");
-      return Object.freeze({ intent: Object.freeze(existing), created: false });
-    }
-
     const intentId = `pay_int_${sha256Hex(canonicalJson({ idem, account, amountMinor, cleanCurrency, creditsToMint })).slice(0, 48)}`;
     const record = Object.freeze({
       intentId,
@@ -165,23 +177,46 @@ export class PaymentsStore {
       createdAt,
       ...(fxSnapshot === null ? {} : { fxSnapshot: Object.freeze({ ...fxSnapshot }) }),
     });
-    this.#database.prepare(`
-      INSERT INTO payment_intents(
-        intent_id,idempotency_key,account_ref,amount_minor,currency,credits_to_mint,rail,created_at,record_json,record_digest
-      ) VALUES (?,?,?,?,?,?,?,?,?,?)
-    `).run(
-      record.intentId,
-      record.idempotencyKey,
-      record.accountRef,
-      record.amountMinor,
-      record.currency,
-      record.creditsToMint,
-      record.rail,
-      record.createdAt,
-      canonicalJson(record),
-      sha256Digest(record),
-    );
-    return Object.freeze({ intent: record, created: true });
+    const recordJson = canonicalJson(record);
+    const recordDigest = sha256Digest(record);
+
+    return this.#database.transaction(() => {
+      const prior = this.#database.prepare(
+        "SELECT record_json,record_digest FROM payment_intents WHERE idempotency_key=?",
+      ).get(idem);
+      if (prior !== undefined) {
+        const existing = JSON.parse(prior.record_json);
+        if (sha256Digest(existing) !== prior.record_digest) throw new Error("payment intent digest mismatch");
+        if (
+          existing.accountRef !== account
+          || existing.amountMinor !== amountMinor
+          || existing.currency !== cleanCurrency
+          || existing.creditsToMint !== creditsToMint
+          || existing.rail !== rail
+          || canonicalJson(existing.fxSnapshot ?? null) !== canonicalJson(fxSnapshot)
+        ) {
+          throw new Error(`deposit intent idempotencyKey ${idem} conflicts with existing intent`);
+        }
+        return Object.freeze({ intent: Object.freeze(existing), created: false });
+      }
+      this.#database.prepare(`
+        INSERT INTO payment_intents(
+          intent_id,idempotency_key,account_ref,amount_minor,currency,credits_to_mint,rail,created_at,record_json,record_digest
+        ) VALUES (?,?,?,?,?,?,?,?,?,?)
+      `).run(
+        record.intentId,
+        record.idempotencyKey,
+        record.accountRef,
+        record.amountMinor,
+        record.currency,
+        record.creditsToMint,
+        record.rail,
+        record.createdAt,
+        recordJson,
+        recordDigest,
+      );
+      return Object.freeze({ intent: record, created: true });
+    });
   }
 
   getIntent(intentId) {
@@ -213,12 +248,6 @@ export class PaymentsStore {
     if (!cleanDigest.startsWith("sha256:")) throw new TypeError("webhook payloadDigest must start with sha256:");
     assertIsoTimestamp("webhook receivedAt", receivedAt);
 
-    const prior = this.#database.prepare(
-      "SELECT record_json FROM payment_webhook_events WHERE provider=? AND provider_event_id=?",
-    ).get(cleanProvider, cleanEventId);
-    if (prior !== undefined) {
-      return Object.freeze({ event: Object.freeze(JSON.parse(prior.record_json)), duplicate: true });
-    }
     const eventId = `pay_evt_${sha256Hex(canonicalJson({ cleanProvider, cleanEventId })).slice(0, 48)}`;
     const record = Object.freeze({
       eventId,
@@ -229,21 +258,39 @@ export class PaymentsStore {
       payloadDigest: cleanDigest,
       receivedAt,
     });
-    this.#database.prepare(`
-      INSERT INTO payment_webhook_events(
-        event_id,provider,provider_event_id,intent_id,status,payload_digest,received_at,record_json
-      ) VALUES (?,?,?,?,?,?,?,?)
-    `).run(
-      record.eventId,
-      record.provider,
-      record.providerEventId,
-      record.intentId,
-      record.status,
-      record.payloadDigest,
-      record.receivedAt,
-      canonicalJson(record),
-    );
-    return Object.freeze({ event: record, duplicate: false });
+    const recordJson = canonicalJson(record);
+
+    return this.#database.transaction(() => {
+      const prior = this.#database.prepare(
+        "SELECT record_json FROM payment_webhook_events WHERE provider=? AND provider_event_id=?",
+      ).get(cleanProvider, cleanEventId);
+      if (prior !== undefined) {
+        const existing = JSON.parse(prior.record_json);
+        if (
+          existing.intentId !== intentId
+          || existing.status !== status
+          || existing.payloadDigest !== cleanDigest
+        ) {
+          throw new Error(`webhook event ${cleanProvider}/${cleanEventId} conflicts with previously recorded event`);
+        }
+        return Object.freeze({ event: Object.freeze(existing), duplicate: true });
+      }
+      this.#database.prepare(`
+        INSERT INTO payment_webhook_events(
+          event_id,provider,provider_event_id,intent_id,status,payload_digest,received_at,record_json
+        ) VALUES (?,?,?,?,?,?,?,?)
+      `).run(
+        record.eventId,
+        record.provider,
+        record.providerEventId,
+        record.intentId,
+        record.status,
+        record.payloadDigest,
+        record.receivedAt,
+        recordJson,
+      );
+      return Object.freeze({ event: record, duplicate: false });
+    });
   }
 
   recordSettlement({ intentId, providerEventId, bankJournalId, creditsMinted, settledAt }) {
@@ -252,9 +299,6 @@ export class PaymentsStore {
     assertNonEmptyString("settlement bankJournalId", bankJournalId);
     assertPositiveInt("settlement creditsMinted", creditsMinted);
     assertIsoTimestamp("settlement settledAt", settledAt);
-
-    const existing = this.getSettlementForIntent(intentId);
-    if (existing !== null) return Object.freeze({ settlement: existing, created: false });
 
     const settlementId = `pay_stl_${sha256Hex(canonicalJson({ intentId, bankJournalId })).slice(0, 48)}`;
     const record = Object.freeze({
@@ -265,22 +309,41 @@ export class PaymentsStore {
       creditsMinted,
       settledAt,
     });
-    this.#database.prepare(`
-      INSERT INTO payment_settlements(
-        settlement_id,intent_id,provider_event_id,bank_journal_id,credits_minted,settled_at,record_json,record_digest
-      ) VALUES (?,?,?,?,?,?,?,?)
-    `).run(
-      record.settlementId,
-      record.intentId,
-      record.providerEventId,
-      record.bankJournalId,
-      record.creditsMinted,
-      record.settledAt,
-      canonicalJson(record),
-      sha256Digest(record),
-    );
-    return Object.freeze({ settlement: record, created: true });
+    const recordJson = canonicalJson(record);
+    const recordDigest = sha256Digest(record);
+
+    return this.#database.transaction(() => {
+      const existing = this.getSettlementForIntent(intentId);
+      if (existing !== null) {
+        if (
+          existing.bankJournalId !== bankJournalId
+          || existing.creditsMinted !== creditsMinted
+        ) {
+          throw new Error(`settlement for intent ${intentId} conflicts with existing settlement`);
+        }
+        return Object.freeze({ settlement: existing, created: false });
+      }
+      this.#database.prepare(`
+        INSERT INTO payment_settlements(
+          settlement_id,intent_id,provider_event_id,bank_journal_id,credits_minted,settled_at,record_json,record_digest
+        ) VALUES (?,?,?,?,?,?,?,?)
+      `).run(
+        record.settlementId,
+        record.intentId,
+        record.providerEventId,
+        record.bankJournalId,
+        record.creditsMinted,
+        record.settledAt,
+        recordJson,
+        recordDigest,
+      );
+      return Object.freeze({ settlement: record, created: true });
+    });
   }
+
+  // -------------------------------------------------------------------------
+  // Outbound Payouts, Terminal State Transitions & Clearing Reconciliation
+  // -------------------------------------------------------------------------
 
   recordPayout({ idempotencyKey, accountRef, amountCredits, destinationRef, rail, bankJournalId, requestedAt }) {
     const idem = assertNonEmptyString("payout idempotencyKey", idempotencyKey);
@@ -291,14 +354,6 @@ export class PaymentsStore {
     assertNonEmptyString("payout bankJournalId", bankJournalId);
     assertIsoTimestamp("payout requestedAt", requestedAt);
 
-    const prior = this.#database.prepare(
-      "SELECT record_json,record_digest FROM payment_payouts WHERE idempotency_key=?",
-    ).get(idem);
-    if (prior !== undefined) {
-      const existing = JSON.parse(prior.record_json);
-      if (sha256Digest(existing) !== prior.record_digest) throw new Error("payout digest mismatch");
-      return Object.freeze({ payout: Object.freeze(existing), created: false });
-    }
     const payoutId = `pay_out_${sha256Hex(canonicalJson({ idem, account, amountCredits, dest })).slice(0, 48)}`;
     const record = Object.freeze({
       payoutId,
@@ -310,23 +365,45 @@ export class PaymentsStore {
       bankJournalId,
       requestedAt,
     });
-    this.#database.prepare(`
-      INSERT INTO payment_payouts(
-        payout_id,idempotency_key,account_ref,amount_credits,destination_ref,rail,bank_journal_id,requested_at,record_json,record_digest
-      ) VALUES (?,?,?,?,?,?,?,?,?,?)
-    `).run(
-      record.payoutId,
-      record.idempotencyKey,
-      record.accountRef,
-      record.amountCredits,
-      record.destinationRef,
-      record.rail,
-      record.bankJournalId,
-      record.requestedAt,
-      canonicalJson(record),
-      sha256Digest(record),
-    );
-    return Object.freeze({ payout: record, created: true });
+    const recordJson = canonicalJson(record);
+    const recordDigest = sha256Digest(record);
+
+    return this.#database.transaction(() => {
+      const prior = this.#database.prepare(
+        "SELECT record_json,record_digest FROM payment_payouts WHERE idempotency_key=?",
+      ).get(idem);
+      if (prior !== undefined) {
+        const existing = JSON.parse(prior.record_json);
+        if (sha256Digest(existing) !== prior.record_digest) throw new Error("payout digest mismatch");
+        if (
+          existing.accountRef !== account
+          || existing.amountCredits !== amountCredits
+          || existing.destinationRef !== dest
+          || existing.rail !== rail
+          || existing.bankJournalId !== bankJournalId
+        ) {
+          throw new Error(`payout idempotencyKey ${idem} conflicts with existing payout`);
+        }
+        return Object.freeze({ payout: Object.freeze(existing), created: false });
+      }
+      this.#database.prepare(`
+        INSERT INTO payment_payouts(
+          payout_id,idempotency_key,account_ref,amount_credits,destination_ref,rail,bank_journal_id,requested_at,record_json,record_digest
+        ) VALUES (?,?,?,?,?,?,?,?,?,?)
+      `).run(
+        record.payoutId,
+        record.idempotencyKey,
+        record.accountRef,
+        record.amountCredits,
+        record.destinationRef,
+        record.rail,
+        record.bankJournalId,
+        record.requestedAt,
+        recordJson,
+        recordDigest,
+      );
+      return Object.freeze({ payout: record, created: true });
+    });
   }
 
   getPayout(payoutId) {
@@ -378,43 +455,70 @@ export class PaymentsStore {
       throw new TypeError(`payout transition status is invalid: ${status}`);
     }
     assertIsoTimestamp("payout transition occurredAt", occurredAt);
-    const payout = this.getPayout(payoutId);
-    if (payout === null) throw new TypeError(`payout ${payoutId} was not found`);
-
-    const existing = this.getPayoutTransition(payoutId, status);
-    if (existing !== null) return Object.freeze({ transition: existing, created: false });
-
-    const terminalPaid = this.getPayoutTransition(payoutId, "paid");
-    const terminalFailed = this.getPayoutTransition(payoutId, "failed_reversed");
-    if ((status === "paid" && terminalFailed !== null) || (status === "failed_reversed" && terminalPaid !== null)) {
-      throw new Error(`payout ${payoutId} already reached conflicting terminal state`);
-    }
+    const normalizedProviderPayoutId = providerPayoutId === null
+      ? null
+      : assertNonEmptyString("providerPayoutId", providerPayoutId);
+    const normalizedRefundBankJournalId = refundBankJournalId === null
+      ? null
+      : assertNonEmptyString("refundBankJournalId", refundBankJournalId);
+    const normalizedReason = reason === null || reason === undefined ? null : String(reason).trim() || null;
 
     const transitionId = `pay_ptr_${sha256Hex(canonicalJson({ payoutId, status, occurredAt })).slice(0, 48)}`;
     const record = Object.freeze({
       transitionId,
       payoutId,
       status,
-      providerPayoutId: providerPayoutId === null ? null : assertNonEmptyString("providerPayoutId", providerPayoutId),
-      refundBankJournalId: refundBankJournalId === null ? null : assertNonEmptyString("refundBankJournalId", refundBankJournalId),
-      reason: reason === null || reason === undefined ? null : String(reason).trim() || null,
+      providerPayoutId: normalizedProviderPayoutId,
+      refundBankJournalId: normalizedRefundBankJournalId,
+      reason: normalizedReason,
       occurredAt,
     });
-    this.#database.prepare(`
-      INSERT INTO payment_payout_transitions(
-        transition_id,payout_id,status,provider_payout_id,refund_bank_journal_id,occurred_at,record_json,record_digest
-      ) VALUES (?,?,?,?,?,?,?,?)
-    `).run(
-      record.transitionId,
-      record.payoutId,
-      record.status,
-      record.providerPayoutId,
-      record.refundBankJournalId,
-      record.occurredAt,
-      canonicalJson(record),
-      sha256Digest(record),
-    );
-    return Object.freeze({ transition: record, created: true });
+    const recordJson = canonicalJson(record);
+    const recordDigest = sha256Digest(record);
+
+    // Transactionally enforce mutual exclusion between `paid` and `failed_reversed`
+    // so concurrent webhook/reconciler deliveries cannot both pay out and refund.
+    return this.#database.transaction(() => {
+      const payout = this.getPayout(payoutId);
+      if (payout === null) throw new TypeError(`payout ${payoutId} was not found`);
+
+      const existing = this.getPayoutTransition(payoutId, status);
+      if (existing !== null) {
+        if (
+          (normalizedRefundBankJournalId !== null
+            && existing.refundBankJournalId !== null
+            && existing.refundBankJournalId !== normalizedRefundBankJournalId)
+          || (normalizedProviderPayoutId !== null
+            && existing.providerPayoutId !== null
+            && existing.providerPayoutId !== normalizedProviderPayoutId)
+        ) {
+          throw new Error(`payout ${payoutId} transition ${status} conflicts with recorded transition`);
+        }
+        return Object.freeze({ transition: existing, created: false });
+      }
+
+      const terminalPaid = this.getPayoutTransition(payoutId, "paid");
+      const terminalFailed = this.getPayoutTransition(payoutId, "failed_reversed");
+      if ((status === "paid" && terminalFailed !== null) || (status === "failed_reversed" && terminalPaid !== null)) {
+        throw new Error(`payout ${payoutId} already reached conflicting terminal state`);
+      }
+
+      this.#database.prepare(`
+        INSERT INTO payment_payout_transitions(
+          transition_id,payout_id,status,provider_payout_id,refund_bank_journal_id,occurred_at,record_json,record_digest
+        ) VALUES (?,?,?,?,?,?,?,?)
+      `).run(
+        record.transitionId,
+        record.payoutId,
+        record.status,
+        record.providerPayoutId,
+        record.refundBankJournalId,
+        record.occurredAt,
+        recordJson,
+        recordDigest,
+      );
+      return Object.freeze({ transition: record, created: true });
+    });
   }
 
   reconciliationSnapshot() {

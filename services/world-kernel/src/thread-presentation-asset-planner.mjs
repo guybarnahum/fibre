@@ -1,10 +1,20 @@
 // Role in Fibre: World Kernel presentation boundary module for thread presentation asset planner (planThreadPresentationAssetSlots, planThreadPresentationAssetSlotsWithAdmittedAges, planThreadPresentationAssetGeneration, assetGenerationReceiptToPresentationEventInput).
 // Projects privacy-bounded Thread records and asset demand to Presentation.
+//
+// Key invariants:
+//   - Embodiment-before-likeness: self-depicting memories and official ID photos
+//     stay deferred until an admitted canonical visual-identity reference exists;
+//     remembered text never invents a Thread's face.
+//   - Canonical root authority: optional admitted age-anchor portraits only
+//     guide age-dependent appearance alongside the canonical root reference.
+//   - Deterministic provenance: identity-anchored assets use a snapshot-free
+//     `stableContext` so unchanged embodiments reuse generated media across
+//     unrelated presentation republishes.
 import { normalizeThreadPresentationBundle } from "./thread-presentation-domain.mjs";
 import {resolveVisualAgeReferences} from "./visual-age-anchors.mjs";
 import {readVisualAgeAnchorAdmissions} from "./visual-age-anchor-catalog.mjs";
 import { threadVisualIdentityProjectionDigest } from "./thread-presentation-identity-domain.mjs";
-import { canonicalJson, sha256 } from "./persistence-common.mjs";
+import { assertId, assertNonEmpty, canonicalJson, sha256 } from "./persistence-common.mjs";
 import {
   normalizeAssetGenerationReceipt,
 } from "fibre/asset-generator/contracts";
@@ -18,6 +28,10 @@ import {
 } from "./visual-identity-reference-domain.mjs";
 
 export const THREAD_PRESENTATION_ASSET_PLAN_VERSION = "thread-presentation-asset-plan-v0.1";
+
+// ---------------------------------------------------------------------------
+// Generation Brief Builders (Places, Memories & Official ID Photos)
+// ---------------------------------------------------------------------------
 
 function unique(values) { return [...new Set(values)]; }
 
@@ -142,6 +156,10 @@ function eventInputReferences(events) {
     ...event.sourceReferences,
   ]));
 }
+
+// ---------------------------------------------------------------------------
+// Slot Demand Planning, Admitted Age Resolution & Receipt Projection
+// ---------------------------------------------------------------------------
 
 export function planThreadPresentationAssetSlots({
   bundle,
@@ -368,11 +386,13 @@ export function planThreadPresentationAssetSlots({
 export async function planThreadPresentationAssetSlotsWithAdmittedAges({
   infra,bundle,snapshotObjectRef,snapshotDigest,
 }){
-  const {presentation,media}=bundle;
+  const presentation=bundle?.presentation;
+  const media=bundle?.media;
   const threadId=presentation?.manifest?.threadId;
   const canonicalRef=presentation?.visualIdentity?.referenceObjectRefs?.length===1
     ?presentation.visualIdentity.referenceObjectRefs[0]:null;
-  const needsAgeReferences=canonicalRef!==null
+  const needsAgeReferences=typeof threadId==="string"&&threadId.trim()!==""
+    &&canonicalRef!==null
     &&presentation.subject?.birthDate!=null
     &&media?.assets?.some(asset=>asset.role==="memory_reconstruction");
   let ageAnchorAdmissions=[];
@@ -398,11 +418,15 @@ export function planThreadPresentationAssetGeneration({
   providerProfile = "presentation-image-default-v1",
   existingDemands = [],
   regenerationKey = null,
+  ageAnchorAdmissions = [],
+  canonicalReferenceDigest = null,
 }) {
   const slotPlan = planThreadPresentationAssetSlots({
     bundle,
     snapshotObjectRef,
     snapshotDigest,
+    ageAnchorAdmissions,
+    canonicalReferenceDigest,
   });
   const reconciliation = reconcilePresentationAssets({
     slots: slotPlan.slots,
@@ -438,6 +462,9 @@ export function assetGenerationReceiptToPresentationEventInput(rawReceipt, {
   if (receipt.context?.kind !== "thread_presentation_media") {
     throw new TypeError("asset generation receipt is not for Thread presentation media");
   }
+  assertId("receipt.context.threadId", receipt.context.threadId);
+  assertId("receipt.context.mediaId", receipt.context.mediaId);
+  assertNonEmpty("receipt.context.provenanceRef", receipt.context.provenanceRef);
   const effectiveOccurredAt = occurredAt ?? receipt.completedAt;
   const effectiveEmittedAt = emittedAt ?? receipt.completedAt;
   const common = {

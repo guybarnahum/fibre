@@ -1,6 +1,19 @@
 // Role in Fibre: Experience consolidation & private journal persistence for
 // LivedExperienceStore. Owns pending consolidation queues, durable stage records,
 // consolidation journals, and completed afterthought listings.
+//
+// Where this sits in Fibre:
+//   Layer 4 (Interiority & Memory Consolidation). Persists the append-only
+//   pipeline from lived encounter experiences -> unclaimed queue -> claimed
+//   consolidation batch -> decision/complete stages -> private consolidation
+//   journal. Derived work-queue rows live in `thread_experience_pending_work`.
+//
+// Key invariants:
+//   - All write operations execute read-check-insert atomically inside SQLite
+//     transactions so concurrent retries resolve idempotently or raise conflicts.
+//   - Consolidation claims bind each experience to at most one consolidation and
+//     cannot predate their underlying encounter evidence.
+//   - A consolidation cannot enter `complete` before a `decision` stage exists.
 import {
   assertId,
   assertIsoTimestamp,
@@ -10,6 +23,10 @@ import {
   sha256,
 } from "./persistence-common.mjs";
 import { translateStorageError } from "./persistence-sqlite.mjs";
+
+// ---------------------------------------------------------------------------
+// Deterministic Content-Addressed Identifiers & Digests
+// ---------------------------------------------------------------------------
 
 function digest(value) {
   return `sha256:${sha256(canonicalJson(value))}`;
@@ -27,51 +44,72 @@ function consolidationJournalEntryId({ consolidationId, threadId, writtenAt, ent
   return `journal_${sha256(canonicalJson({ consolidationId, threadId, writtenAt, entryText })).slice(0, 48)}`;
 }
 
+// ---------------------------------------------------------------------------
+// Consolidation & Private Journal Persistence Methods
+// ---------------------------------------------------------------------------
+
 export function createConsolidationStoreMethods(database) {
   return {
   recordThreadExperienceJournalEntry(candidate) {
+    assertPlainObject("experience journal", candidate);
     assertId("experience journal.threadId", candidate.threadId);
     assertId("experience journal.aboutExperienceRef", candidate.aboutExperienceRef);
     assertIsoTimestamp("experience journal.writtenAt", candidate.writtenAt);
     assertNonEmpty("experience journal.entryText", candidate.entryText);
-    const journalEntryIdValue = experienceJournalEntryId(candidate);
-    const record = { journalEntryId:journalEntryIdValue, ...candidate };
+    const { threadId, aboutExperienceRef, writtenAt, entryText } = candidate;
+    const journalEntryIdValue = experienceJournalEntryId({
+      threadId,
+      aboutExperienceRef,
+      writtenAt,
+      entryText,
+    });
+    // Explicit field projection prevents extra caller properties from altering recordDigest.
+    const record = {
+      journalEntryId: journalEntryIdValue,
+      threadId,
+      aboutExperienceRef,
+      writtenAt,
+      entryText,
+    };
     const recordDigest = digest(record);
 
     try {
-      const experience = database.prepare(`
-        SELECT thread_id,occurred_at FROM thread_encounter_experiences
-        WHERE experience_id=?
-      `).get(candidate.aboutExperienceRef);
-      if (experience === undefined) throw new TypeError(`Thread experience ${candidate.aboutExperienceRef} was not found`);
-      if (experience.thread_id !== candidate.threadId) {
-        throw new TypeError("experience journal cannot cite another Thread's experience");
-      }
-      if (Date.parse(candidate.writtenAt) < Date.parse(experience.occurred_at)) {
-        throw new TypeError("experience journal cannot predate its experience");
-      }
-      const prior = database.prepare(`
-        SELECT journal_entry_id,entry_text,written_at
-        FROM thread_encounter_journal_entries
-        WHERE thread_id=? AND about_experience_ref=?
-      `).get(candidate.threadId,candidate.aboutExperienceRef);
-      if (prior !== undefined) {
-        if (prior.journal_entry_id !== journalEntryIdValue
-          || prior.entry_text !== candidate.entryText
-          || prior.written_at !== candidate.writtenAt) {
-          throw new TypeError(`Thread experience ${candidate.aboutExperienceRef} already has a different journal entry`);
+      return database.transaction(() => {
+        const experience = database.prepare(`
+          SELECT thread_id,occurred_at FROM thread_encounter_experiences
+          WHERE experience_id=?
+        `).get(aboutExperienceRef);
+        if (experience === undefined) throw new TypeError(`Thread experience ${aboutExperienceRef} was not found`);
+        if (experience.thread_id !== threadId) {
+          throw new TypeError("experience journal cannot cite another Thread's experience");
         }
+        if (Date.parse(writtenAt) < Date.parse(experience.occurred_at)) {
+          throw new TypeError("experience journal cannot predate its experience");
+        }
+        const prior = database.prepare(`
+          SELECT journal_entry_id,entry_text,written_at,record_digest
+          FROM thread_encounter_journal_entries
+          WHERE thread_id=? AND about_experience_ref=?
+        `).get(threadId, aboutExperienceRef);
+        if (prior !== undefined) {
+          if (prior.journal_entry_id !== journalEntryIdValue
+            || prior.entry_text !== entryText
+            || prior.written_at !== writtenAt
+            || prior.record_digest !== recordDigest) {
+            throw new TypeError(`Thread experience ${aboutExperienceRef} already has a different journal entry`);
+          }
+          return record;
+        }
+        database.prepare(`
+          INSERT INTO thread_encounter_journal_entries(
+            journal_entry_id,thread_id,about_experience_ref,written_at,entry_text,record_digest
+          ) VALUES (?,?,?,?,?,?)
+        `).run(
+          journalEntryIdValue, threadId, aboutExperienceRef,
+          writtenAt, entryText, recordDigest,
+        );
         return record;
-      }
-      database.prepare(`
-        INSERT INTO thread_encounter_journal_entries(
-          journal_entry_id,thread_id,about_experience_ref,written_at,entry_text,record_digest
-        ) VALUES (?,?,?,?,?,?)
-      `).run(
-        journalEntryIdValue,candidate.threadId,candidate.aboutExperienceRef,
-        candidate.writtenAt,candidate.entryText,recordDigest,
-      );
-      return record;
+      });
     } catch (error) { throw translateStorageError(error); }
   },
 
@@ -79,38 +117,40 @@ export function createConsolidationStoreMethods(database) {
     assertId("consolidation queue experienceId", experienceId);
     assertIsoTimestamp("consolidation queue queuedAt", queuedAt);
     try {
-      const experience=database.prepare(`
-        SELECT thread_id,occurred_at FROM thread_encounter_experiences WHERE experience_id=?
-      `).get(experienceId);
-      if(experience===undefined)throw new TypeError(`Thread experience ${experienceId} was not found`);
-      if(Date.parse(queuedAt)<Date.parse(experience.occurred_at)){
-        throw new TypeError("consolidation queue cannot predate its Thread experience");
-      }
-      const record={
-        experienceId,
-        threadId:experience.thread_id,
-        queuedAt,
-      };
-      const recordDigest=digest(record);
-      const prior=database.prepare(`
-        SELECT thread_id,queued_at,record_digest
-        FROM thread_experience_consolidation_queue
-        WHERE experience_id=?
-      `).get(experienceId);
-      if(prior!==undefined){
-        if(prior.thread_id!==record.threadId
-          ||prior.queued_at!==record.queuedAt
-          ||prior.record_digest!==recordDigest){
-          throw new TypeError(`consolidation queue ${experienceId} conflicts`);
+      return database.transaction(() => {
+        const experience=database.prepare(`
+          SELECT thread_id,occurred_at FROM thread_encounter_experiences WHERE experience_id=?
+        `).get(experienceId);
+        if(experience===undefined)throw new TypeError(`Thread experience ${experienceId} was not found`);
+        if(Date.parse(queuedAt)<Date.parse(experience.occurred_at)){
+          throw new TypeError("consolidation queue cannot predate its Thread experience");
         }
+        const record={
+          experienceId,
+          threadId:experience.thread_id,
+          queuedAt,
+        };
+        const recordDigest=digest(record);
+        const prior=database.prepare(`
+          SELECT thread_id,queued_at,record_digest
+          FROM thread_experience_consolidation_queue
+          WHERE experience_id=?
+        `).get(experienceId);
+        if(prior!==undefined){
+          if(prior.thread_id!==record.threadId
+            ||prior.queued_at!==record.queuedAt
+            ||prior.record_digest!==recordDigest){
+            throw new TypeError(`consolidation queue ${experienceId} conflicts`);
+          }
+          return record;
+        }
+        database.prepare(`
+          INSERT INTO thread_experience_consolidation_queue(
+            experience_id,thread_id,queued_at,record_digest
+          ) VALUES (?,?,?,?)
+        `).run(experienceId,record.threadId,queuedAt,recordDigest);
         return record;
-      }
-      database.prepare(`
-        INSERT INTO thread_experience_consolidation_queue(
-          experience_id,thread_id,queued_at,record_digest
-        ) VALUES (?,?,?,?)
-      `).run(experienceId,record.threadId,queuedAt,recordDigest);
-      return record;
+      });
     }catch(error){throw translateStorageError(error);}
   },
 
@@ -244,6 +284,10 @@ export function createConsolidationStoreMethods(database) {
     }));
   },
 
+  // -------------------------------------------------------------------------
+  // Consolidation Stages (`decision` -> `complete`) & Consolidation Journals
+  // -------------------------------------------------------------------------
+
   recordThreadExperienceConsolidationStage({
     consolidationId,
     stage,
@@ -261,36 +305,38 @@ export function createConsolidationStoreMethods(database) {
     const record={consolidationId,stage,recordedAt,payload:structuredClone(payload)};
     const recordDigest=digest(record);
     try{
-      const consolidation=this.getThreadExperienceConsolidation(consolidationId,{required:false});
-      if(consolidation===null){
-        throw new TypeError(`experience consolidation ${consolidationId} was not found`);
-      }
-      if(Date.parse(recordedAt)<Date.parse(consolidation.startedAt)){
-        throw new TypeError("experience consolidation stage cannot predate its claim");
-      }
-      if(stage==="complete"
-        &&this.getThreadExperienceConsolidationStage(consolidationId,"decision")===null){
-        throw new TypeError("experience consolidation cannot complete before its decision");
-      }
-      const prior=database.prepare(`
-        SELECT recorded_at,payload_json,record_digest
-        FROM thread_experience_consolidation_stages
-        WHERE consolidation_id=? AND stage=?
-      `).get(consolidationId,stage);
-      if(prior!==undefined){
-        if(prior.recorded_at!==recordedAt
-          ||prior.payload_json!==canonicalJson(record.payload)
-          ||prior.record_digest!==recordDigest){
-          throw new TypeError(`experience consolidation ${consolidationId} stage ${stage} conflicts`);
+      return database.transaction(()=>{
+        const consolidation=this.getThreadExperienceConsolidation(consolidationId,{required:false});
+        if(consolidation===null){
+          throw new TypeError(`experience consolidation ${consolidationId} was not found`);
         }
+        if(Date.parse(recordedAt)<Date.parse(consolidation.startedAt)){
+          throw new TypeError("experience consolidation stage cannot predate its claim");
+        }
+        if(stage==="complete"
+          &&this.getThreadExperienceConsolidationStage(consolidationId,"decision")===null){
+          throw new TypeError("experience consolidation cannot complete before its decision");
+        }
+        const prior=database.prepare(`
+          SELECT recorded_at,payload_json,record_digest
+          FROM thread_experience_consolidation_stages
+          WHERE consolidation_id=? AND stage=?
+        `).get(consolidationId,stage);
+        if(prior!==undefined){
+          if(prior.recorded_at!==recordedAt
+            ||prior.payload_json!==canonicalJson(record.payload)
+            ||prior.record_digest!==recordDigest){
+            throw new TypeError(`experience consolidation ${consolidationId} stage ${stage} conflicts`);
+          }
+          return record;
+        }
+        database.prepare(`
+          INSERT INTO thread_experience_consolidation_stages(
+            consolidation_id,stage,recorded_at,payload_json,record_digest
+          ) VALUES (?,?,?,?,?)
+        `).run(consolidationId,stage,recordedAt,canonicalJson(record.payload),recordDigest);
         return record;
-      }
-      database.prepare(`
-        INSERT INTO thread_experience_consolidation_stages(
-          consolidation_id,stage,recorded_at,payload_json,record_digest
-        ) VALUES (?,?,?,?,?)
-      `).run(consolidationId,stage,recordedAt,canonicalJson(record.payload),recordDigest);
-      return record;
+      });
     }catch(error){throw translateStorageError(error);}
   },
 
@@ -334,31 +380,37 @@ export function createConsolidationStoreMethods(database) {
     };
     const recordDigest=digest(record);
     try{
-      const consolidation=this.getThreadExperienceConsolidation(consolidationId);
-      if(consolidation.threadId!==threadId)throw new TypeError("consolidation journal belongs to another Thread");
-      if(Date.parse(writtenAt)<Date.parse(consolidation.startedAt)){
-        throw new TypeError("consolidation journal cannot predate its claim");
-      }
-      const prior=database.prepare(`
-        SELECT journal_entry_id,written_at,entry_text,record_digest
-        FROM thread_experience_consolidation_journal_entries
-        WHERE consolidation_id=?
-      `).get(consolidationId);
-      if(prior!==undefined){
-        if(prior.journal_entry_id!==journalEntryIdValue||prior.written_at!==writtenAt
-          ||prior.entry_text!==entryText||prior.record_digest!==recordDigest){
-          throw new TypeError(`experience consolidation ${consolidationId} already has a different journal entry`);
+      return database.transaction(()=>{
+        const consolidation=this.getThreadExperienceConsolidation(consolidationId);
+        if(consolidation.threadId!==threadId)throw new TypeError("consolidation journal belongs to another Thread");
+        if(Date.parse(writtenAt)<Date.parse(consolidation.startedAt)){
+          throw new TypeError("consolidation journal cannot predate its claim");
         }
+        const prior=database.prepare(`
+          SELECT journal_entry_id,written_at,entry_text,record_digest
+          FROM thread_experience_consolidation_journal_entries
+          WHERE consolidation_id=?
+        `).get(consolidationId);
+        if(prior!==undefined){
+          if(prior.journal_entry_id!==journalEntryIdValue||prior.written_at!==writtenAt
+            ||prior.entry_text!==entryText||prior.record_digest!==recordDigest){
+            throw new TypeError(`experience consolidation ${consolidationId} already has a different journal entry`);
+          }
+          return record;
+        }
+        database.prepare(`
+          INSERT INTO thread_experience_consolidation_journal_entries(
+            journal_entry_id,consolidation_id,thread_id,written_at,entry_text,record_digest
+          ) VALUES (?,?,?,?,?,?)
+        `).run(journalEntryIdValue,consolidationId,threadId,writtenAt,entryText,recordDigest);
         return record;
-      }
-      database.prepare(`
-        INSERT INTO thread_experience_consolidation_journal_entries(
-          journal_entry_id,consolidation_id,thread_id,written_at,entry_text,record_digest
-        ) VALUES (?,?,?,?,?,?)
-      `).run(journalEntryIdValue,consolidationId,threadId,writtenAt,entryText,recordDigest);
-      return record;
+      });
     }catch(error){throw translateStorageError(error);}
   },
+
+  // -------------------------------------------------------------------------
+  // Afterthought Inspection & Pending Work Frontier Scheduling
+  // -------------------------------------------------------------------------
 
   getThreadExperienceConsolidationJournal(consolidationId) {
     assertId("consolidation journal consolidationId",consolidationId);

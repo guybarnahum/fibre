@@ -133,4 +133,12 @@ test("ready asset receipt becomes a legal media.ready presentation event without
   assert.equal(event.kind, "media.ready");
   assert.equal(event.payload.objectRef, "asset_object_1");
   assert.equal(JSON.stringify(event).includes("r2://"), false);
+
+  // Missing identity fields in receipt context must fail loudly rather than emit undefined identifiers
+  const brokenReceipt = structuredClone(receipt);
+  delete brokenReceipt.context.mediaId;
+  assert.throws(
+    () => assetGenerationReceiptToPresentationEventInput(brokenReceipt, { channelId: "channel_thr_1" }),
+    /receipt\.context\.mediaId/,
+  );
 });

@@ -85,3 +85,110 @@ test("Payments service: deposit intent -> idempotent webhook -> Banking settleme
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("Payments store: rejects conflicting idempotency replays and mutually exclusive payout terminal states", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fibre-payments-conflict-"));
+  const payDriver = createSqliteStateInfraDriver({
+    driverId: "sqlite-pay-conflict-test",
+    scopes: { payments: path.join(dir, "payments.sqlite") },
+  });
+  const store = openPaymentsStore({ infraDriver: payDriver, stateScopeId: "payments" });
+  try {
+    // 1. Deposit intent idempotency: identical replay succeeds, conflicting amount rejects
+    const first = store.createDepositIntent({
+      accountRef: "org:addis_press",
+      amountMinor: 1000,
+      currency: "USD",
+      creditsToMint: 1000,
+      rail: "card",
+      idempotencyKey: "dep_key_1",
+      createdAt: "2026-12-21T08:00:00.000Z",
+    });
+    assert.equal(first.created, true);
+    const same = store.createDepositIntent({
+      accountRef: "org:addis_press",
+      amountMinor: 1000,
+      currency: "USD",
+      creditsToMint: 1000,
+      rail: "card",
+      idempotencyKey: "dep_key_1",
+      createdAt: "2026-12-21T08:00:05.000Z",
+    });
+    assert.equal(same.created, false);
+    assert.equal(same.intent.intentId, first.intent.intentId);
+    assert.throws(
+      () => store.createDepositIntent({
+        accountRef: "org:addis_press",
+        amountMinor: 5000,
+        currency: "USD",
+        creditsToMint: 5000,
+        rail: "card",
+        idempotencyKey: "dep_key_1",
+        createdAt: "2026-12-21T08:00:10.000Z",
+      }),
+      /conflicts with existing intent/i,
+    );
+
+    // 2. Webhook replay with tampered status/digest rejects
+    store.recordWebhookEvent({
+      provider: "sandbox_stripe",
+      providerEventId: "evt_conflict_1",
+      intentId: first.intent.intentId,
+      status: "succeeded",
+      payloadDigest: "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      receivedAt: "2026-12-21T08:01:00.000Z",
+    });
+    assert.throws(
+      () => store.recordWebhookEvent({
+        provider: "sandbox_stripe",
+        providerEventId: "evt_conflict_1",
+        intentId: first.intent.intentId,
+        status: "failed",
+        payloadDigest: "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+        receivedAt: "2026-12-21T08:01:05.000Z",
+      }),
+      /conflicts with previously recorded event/i,
+    );
+
+    // 3. Payout idempotency conflict & terminal-state mutual exclusion (`paid` XOR `failed_reversed`)
+    const { payout } = store.recordPayout({
+      idempotencyKey: "po_key_1",
+      accountRef: "org:addis_press",
+      amountCredits: 500,
+      destinationRef: "iban:ET001",
+      rail: "bank_transfer",
+      bankJournalId: "bnk_jrn_1",
+      requestedAt: "2026-12-21T09:00:00.000Z",
+    });
+    assert.throws(
+      () => store.recordPayout({
+        idempotencyKey: "po_key_1",
+        accountRef: "org:addis_press",
+        amountCredits: 900,
+        destinationRef: "iban:ET001",
+        rail: "bank_transfer",
+        bankJournalId: "bnk_jrn_1",
+        requestedAt: "2026-12-21T09:00:05.000Z",
+      }),
+      /conflicts with existing payout/i,
+    );
+    store.recordPayoutTransition({
+      payoutId: payout.payoutId,
+      status: "paid",
+      providerPayoutId: "prov_po_1",
+      occurredAt: "2026-12-21T09:05:00.000Z",
+    });
+    assert.throws(
+      () => store.recordPayoutTransition({
+        payoutId: payout.payoutId,
+        status: "failed_reversed",
+        refundBankJournalId: "bnk_jrn_refund",
+        occurredAt: "2026-12-21T09:06:00.000Z",
+      }),
+      /conflicting terminal state/i,
+    );
+  } finally {
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

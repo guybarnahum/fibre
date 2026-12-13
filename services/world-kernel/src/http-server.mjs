@@ -1,5 +1,17 @@
 // Role in Fibre: World Kernel runtime module for http server (assertLoopbackBindHost, createWorldKernelHttpServer, listenWorldKernelHttpServer, closeWorldKernelHttpServer).
 // Supports authoritative World state, continuity, or operator inspection.
+//
+// Where this sits in Fibre:
+//   Local loopback HTTP transport for `WorldKernelService` (seed/read Threads,
+//   preview & apply lifecycle commands, private dignity appraisals/stances,
+//   integrity checks, and projection repair).
+//
+// Security & boundary invariants:
+//   - Loopback-only binding (`127.0.0.1`, `::1`, `localhost`) plus strict Host
+//     header allowlist to defeat DNS-rebinding from browser contexts.
+//   - Separate constant-time tokens isolate private interiority routes
+//     (`x-fibre-private-token`) from operator admin routes (`x-fibre-admin-token`).
+//   - Strict JSON content-type, exact-key payload validation, and body-size cap.
 import { createServer } from "node:http";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { URL } from "node:url";
@@ -53,6 +65,10 @@ function safeTokenEqual(actual, expected) {
   return timingSafeEqual(actualBytes, expectedBytes);
 }
 
+// ---------------------------------------------------------------------------
+// Response Encoding, Body Parsing & Domain-to-HTTP Error Mapping
+// ---------------------------------------------------------------------------
+
 function writeJson(response, status, payload, requestId, headers = {}) {
   const body = JSON.stringify(payload);
   response.writeHead(status, {
@@ -61,6 +77,7 @@ function writeJson(response, status, payload, requestId, headers = {}) {
     "content-length": Buffer.byteLength(body),
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
+    "referrer-policy": "no-referrer",
     "content-security-policy": "default-src 'none'",
     "x-request-id": requestId,
   });
@@ -174,6 +191,10 @@ function mapError(error) {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Loopback Binding, Host Header & Token Access Guards
+// ---------------------------------------------------------------------------
+
 export function assertLoopbackBindHost(host) {
   if (typeof host !== "string" || !LOOPBACK_BIND_HOSTS.has(host)) {
     throw new TypeError("The M1 world-kernel server may bind only to a loopback host");
@@ -238,6 +259,10 @@ function requirePrivateAccess(request, privateToken) {
     );
   }
 }
+
+// ---------------------------------------------------------------------------
+// HTTP Server Factory & Lifecycle Helpers
+// ---------------------------------------------------------------------------
 
 export function createWorldKernelHttpServer({
   service,
