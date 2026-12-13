@@ -28,16 +28,21 @@ export class ThreadVisualPublicationWorksetStore {
 
   constructor(storage) {
     this.#database = openWorldStateDatabase(storage, { storeName:"ThreadVisualPublicationWorksetStore" });
-    if(!storage.schemaReady)this.#database.exec(`
-      CREATE TABLE IF NOT EXISTS ${TABLE} (
-        thread_id TEXT PRIMARY KEY,
-        state TEXT NOT NULL CHECK (state IN ('pending','complete','dead_letter')),
-        last_error_json TEXT CHECK (last_error_json IS NULL OR json_valid(last_error_json)),
-        updated_at TEXT NOT NULL
-      ) STRICT;
-      CREATE INDEX IF NOT EXISTS idx_thread_visual_publication_work_pending
-        ON ${TABLE}(state, updated_at, thread_id);
-    `);
+    try {
+      if(!storage.schemaReady)this.#database.exec(`
+        CREATE TABLE IF NOT EXISTS ${TABLE} (
+          thread_id TEXT PRIMARY KEY,
+          state TEXT NOT NULL CHECK (state IN ('pending','complete','dead_letter')),
+          last_error_json TEXT CHECK (last_error_json IS NULL OR json_valid(last_error_json)),
+          updated_at TEXT NOT NULL
+        ) STRICT;
+        CREATE INDEX IF NOT EXISTS idx_thread_visual_publication_work_pending
+          ON ${TABLE}(state, updated_at, thread_id);
+      `);
+    } catch (error) {
+      this.#database.close();
+      throw error;
+    }
   }
 
   close() { this.#database.close(); }

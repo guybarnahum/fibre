@@ -229,35 +229,37 @@ export class InsideFibreWorkStore {
       prepared.commitmentId = commitmentId(prepared);
     }
     const record = normalizeCommitment(prepared);
-    const existing = this.getForOffer(record.threadId, record.offerId);
-    if (existing !== null) {
-      if (canonicalJson(existing) !== canonicalJson(record)) {
-        throw new IntegrityError(`work offer ${record.offerId} already has a different accepted commitment`);
-      }
-      return { commitment:existing, created:false };
-    }
-
-    const thread = this.#database.prepare(
-      "SELECT 1 AS present FROM threads WHERE thread_id=?",
-    ).get(record.threadId);
-    if (thread === undefined) throw new TypeError(`Thread ${record.threadId} was not found`);
-
     try {
-      this.#database.prepare(`
-        INSERT INTO inside_fibre_work_commitments(
-          commitment_id,offer_id,thread_id,accepted_at,start_at,end_at,record_json,record_digest
-        ) VALUES (?,?,?,?,?,?,?,?)
-      `).run(
-        record.commitmentId,
-        record.offerId,
-        record.threadId,
-        record.acceptedAt,
-        record.startAt,
-        record.endAt,
-        canonicalJson(record),
-        digest(record),
-      );
-      return { commitment:this.getCommitment(record.commitmentId), created:true };
+      return this.#database.transaction(() => {
+        const existing = this.getForOffer(record.threadId, record.offerId);
+        if (existing !== null) {
+          if (canonicalJson(existing) !== canonicalJson(record)) {
+            throw new IntegrityError(`work offer ${record.offerId} already has a different accepted commitment`);
+          }
+          return { commitment:existing, created:false };
+        }
+
+        const thread = this.#database.prepare(
+          "SELECT 1 AS present FROM threads WHERE thread_id=?",
+        ).get(record.threadId);
+        if (thread === undefined) throw new TypeError(`Thread ${record.threadId} was not found`);
+
+        this.#database.prepare(`
+          INSERT INTO inside_fibre_work_commitments(
+            commitment_id,offer_id,thread_id,accepted_at,start_at,end_at,record_json,record_digest
+          ) VALUES (?,?,?,?,?,?,?,?)
+        `).run(
+          record.commitmentId,
+          record.offerId,
+          record.threadId,
+          record.acceptedAt,
+          record.startAt,
+          record.endAt,
+          canonicalJson(record),
+          digest(record),
+        );
+        return { commitment:this.getCommitment(record.commitmentId), created:true };
+      });
     } catch (error) {
       throw translateStorageError(error);
     }

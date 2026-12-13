@@ -186,8 +186,25 @@ export function openLibraryStore(path, { readOnly = false } = {}) {
     mkdirSync(dirname(path), { recursive: true });
   }
   const db = new DatabaseSync(path, { readOnly });
-  db.exec("PRAGMA foreign_keys = ON;");
-  if (!readOnly) db.exec(LIBRARY_SCHEMA_SQL);
+  try {
+    db.exec("PRAGMA foreign_keys = ON;");
+    if (!readOnly) db.exec(LIBRARY_SCHEMA_SQL);
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+
+  function inTransaction(fn) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = fn();
+      db.exec("COMMIT");
+      return result;
+    } catch (error) {
+      try { db.exec("ROLLBACK"); } catch { /* Best-effort rollback; preserve primary write error. */ }
+      throw error;
+    }
+  }
 
   const upsertWorkStmt = readOnly ? null : db.prepare(`
     INSERT INTO works (
@@ -253,43 +270,47 @@ export function openLibraryStore(path, { readOnly = false } = {}) {
     const topics = normalizeTopics(work.topics);
     const leads = normalizeLeads(work.leads);
 
-    upsertWorkStmt.run(
-      ref, source, sourceId, form, kind, title, work.byline ?? null, language,
-      work.publishedAt ?? null, fetchedAt, license, attribution, url,
-      JSON.stringify(topics), JSON.stringify(leads), null,
-    );
-    insertEditionStmt.run(editionId, ref, digest, bytes.length, bodyStart, bodyEnd, bytes);
-    updateWorkEditionStmt.run(editionId, ref);
-    return Object.freeze({ ref, editionId, digest, size: bytes.length });
+    return inTransaction(() => {
+      upsertWorkStmt.run(
+        ref, source, sourceId, form, kind, title, work.byline ?? null, language,
+        work.publishedAt ?? null, fetchedAt, license, attribution, url,
+        JSON.stringify(topics), JSON.stringify(leads), null,
+      );
+      insertEditionStmt.run(editionId, ref, digest, bytes.length, bodyStart, bodyEnd, bytes);
+      updateWorkEditionStmt.run(editionId, ref);
+      return Object.freeze({ ref, editionId, digest, size: bytes.length });
+    });
   }
 
   function resolveStoredLeads() {
     if (readOnly) throw new Error("Library store is open read-only");
-    const rows = db.prepare("SELECT ref, source, title, leads_json FROM works").all();
-    const bySourceTitle = new Map();
-    const byTitle = new Map();
-    const refs = new Set(rows.map((r) => r.ref));
-    for (const row of rows) {
-      bySourceTitle.set(`${row.source}:${row.title.toLowerCase()}`, row.ref);
-      if (!byTitle.has(row.title.toLowerCase())) byTitle.set(row.title.toLowerCase(), row.ref);
-    }
-    const updateLeads = db.prepare("UPDATE works SET leads_json = ? WHERE ref = ?");
-    let resolved = 0;
-    let unheld = 0;
-    for (const row of rows) {
-      const leads = JSON.parse(row.leads_json);
-      const next = leads.map((lead) => {
-        const key = String(lead.title ?? "").trim().toLowerCase();
-        const ref = lead.ref && refs.has(lead.ref)
-          ? lead.ref
-          : (bySourceTitle.get(`${row.source}:${key}`) ?? byTitle.get(key) ?? null);
-        if (ref !== null) resolved += 1;
-        else unheld += 1;
-        return { title: lead.title, ref };
-      });
-      updateLeads.run(JSON.stringify(next), row.ref);
-    }
-    return Object.freeze({ resolved, unheld });
+    return inTransaction(() => {
+      const rows = db.prepare("SELECT ref, source, title, leads_json FROM works").all();
+      const bySourceTitle = new Map();
+      const byTitle = new Map();
+      const refs = new Set(rows.map((r) => r.ref));
+      for (const row of rows) {
+        bySourceTitle.set(`${row.source}:${row.title.toLowerCase()}`, row.ref);
+        if (!byTitle.has(row.title.toLowerCase())) byTitle.set(row.title.toLowerCase(), row.ref);
+      }
+      const updateLeads = db.prepare("UPDATE works SET leads_json = ? WHERE ref = ?");
+      let resolved = 0;
+      let unheld = 0;
+      for (const row of rows) {
+        const leads = JSON.parse(row.leads_json);
+        const next = leads.map((lead) => {
+          const key = String(lead.title ?? "").trim().toLowerCase();
+          const ref = lead.ref && refs.has(lead.ref)
+            ? lead.ref
+            : (bySourceTitle.get(`${row.source}:${key}`) ?? byTitle.get(key) ?? null);
+          if (ref !== null) resolved += 1;
+          else unheld += 1;
+          return { title: lead.title, ref };
+        });
+        updateLeads.run(JSON.stringify(next), row.ref);
+      }
+      return Object.freeze({ resolved, unheld });
+    });
   }
 
   function recordFetchLog({ at, source, url, status, bytes = 0, note = null }) {

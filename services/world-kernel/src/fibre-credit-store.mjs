@@ -143,44 +143,46 @@ export class FibreCreditStore {
 
   recordWorkCompensation(candidate) {
     const record = normalizeEntry(candidate);
-    const prior = this.#database.prepare(`
-      SELECT entry_id,thread_id,commitment_id,encounter_story_id,occurred_at,amount,record_json,record_digest
-      FROM fibre_credit_entries WHERE commitment_id=?
-    `).get(record.commitmentId);
-    if (prior !== undefined) {
-      const existing = rowToEntry(prior);
-      if (
-        existing.threadId !== record.threadId
-        || existing.commitmentId !== record.commitmentId
-        || existing.amount !== record.amount
-      ) {
-        throw new IntegrityError(`work commitment ${record.commitmentId} already settled differently`);
-      }
-      return Object.freeze({ entry: existing, created: false });
-    }
-
-    const thread = this.#database.prepare(
-      "SELECT 1 AS present FROM threads WHERE thread_id=?",
-    ).get(record.threadId);
-    if (thread === undefined) throw new TypeError(`Thread ${record.threadId} was not found`);
-
     try {
-      this.#database.prepare(`
-        INSERT INTO fibre_credit_entries(
-          entry_id,thread_id,commitment_id,encounter_story_id,occurred_at,amount,
-          record_json,record_digest
-        ) VALUES (?,?,?,?,?,?,?,?)
-      `).run(
-        record.entryId,
-        record.threadId,
-        record.commitmentId,
-        record.encounterStoryId,
-        record.occurredAt,
-        record.amount,
-        canonicalJson(record),
-        digest(record),
-      );
-      return Object.freeze({ entry: record, created: true });
+      return this.#database.transaction(() => {
+        const prior = this.#database.prepare(`
+          SELECT entry_id,thread_id,commitment_id,encounter_story_id,occurred_at,amount,record_json,record_digest
+          FROM fibre_credit_entries WHERE commitment_id=?
+        `).get(record.commitmentId);
+        if (prior !== undefined) {
+          const existing = rowToEntry(prior);
+          if (
+            existing.threadId !== record.threadId
+            || existing.commitmentId !== record.commitmentId
+            || existing.amount !== record.amount
+          ) {
+            throw new IntegrityError(`work commitment ${record.commitmentId} already settled differently`);
+          }
+          return Object.freeze({ entry: existing, created: false });
+        }
+
+        const thread = this.#database.prepare(
+          "SELECT 1 AS present FROM threads WHERE thread_id=?",
+        ).get(record.threadId);
+        if (thread === undefined) throw new TypeError(`Thread ${record.threadId} was not found`);
+
+        this.#database.prepare(`
+          INSERT INTO fibre_credit_entries(
+            entry_id,thread_id,commitment_id,encounter_story_id,occurred_at,amount,
+            record_json,record_digest
+          ) VALUES (?,?,?,?,?,?,?,?)
+        `).run(
+          record.entryId,
+          record.threadId,
+          record.commitmentId,
+          record.encounterStoryId,
+          record.occurredAt,
+          record.amount,
+          canonicalJson(record),
+          digest(record),
+        );
+        return Object.freeze({ entry: record, created: true });
+      });
     } catch (error) {
       throw translateStorageError(error);
     }

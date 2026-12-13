@@ -800,3 +800,41 @@ test("Living Newsstand mixes general & lighter culture Global Voices feeds, ever
     store.close();
   }
 });
+
+test("Library store rolls back recordWorkAndEdition atomically if edition insert fails", () => {
+  const store = openLibraryStore(":memory:");
+  try {
+    // Inject a fault trigger on editions INSERT to prove the preceding works INSERT rolls back cleanly.
+    store.db.exec(`
+      CREATE TRIGGER fail_edition_insert
+      BEFORE INSERT ON editions
+      BEGIN
+        SELECT RAISE(ABORT, 'simulated disk fault on edition');
+      END;
+    `);
+    assert.throws(
+      () => store.recordWorkAndEdition({
+        ref: "wikisource:atomic-1",
+        source: "wikisource",
+        sourceId: "atomic-1",
+        form: "text",
+        kind: "story",
+        title: "Atomic Rollback Story",
+        byline: "Tester",
+        language: "en",
+        publishedAt: "2026-12-10T00:00:00Z",
+        fetchedAt: "2026-12-10T18:00:00Z",
+        license: "Public Domain",
+        attribution: "Public Domain",
+        url: "https://en.wikisource.org/wiki/Atomic",
+        topics: ["test"],
+        leads: [],
+      }, "A complete story that should never leave an unlinked work row on disk failure."),
+      /simulated disk fault on edition/u,
+    );
+    assert.equal(store.getWork("wikisource:atomic-1"), null, "works row must roll back when edition insert fails");
+    assert.equal(store.stats().totalWorks, 0);
+  } finally {
+    store.close();
+  }
+});

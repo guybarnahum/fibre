@@ -76,34 +76,40 @@ export class SemanticStateStore {
     const normalized = validateSemanticDimension(definition);
     assertNonEmpty("registeredBy", registeredBy);
     assertIsoTimestamp("registeredAt", registeredAt);
-    const existing = this.#database.prepare(`
-      SELECT domain,dimension,semantics,behavioral_relevance
-      FROM semantic_state_dimensions WHERE domain=? AND dimension=?
-    `).get(normalized.domain, normalized.dimension);
-    if (existing !== undefined) {
-      if (
-        existing.semantics !== normalized.semantics ||
-        existing.behavioral_relevance !== normalized.behavioralRelevance
-      ) {
-        throw new IntegrityError(
-          `semantic dimension ${normalized.domain}:${normalized.dimension} already exists with different semantics`,
+    try {
+      return this.#database.transaction(() => {
+        const existing = this.#database.prepare(`
+          SELECT domain,dimension,semantics,behavioral_relevance
+          FROM semantic_state_dimensions WHERE domain=? AND dimension=?
+        `).get(normalized.domain, normalized.dimension);
+        if (existing !== undefined) {
+          if (
+            existing.semantics !== normalized.semantics ||
+            existing.behavioral_relevance !== normalized.behavioralRelevance
+          ) {
+            throw new IntegrityError(
+              `semantic dimension ${normalized.domain}:${normalized.dimension} already exists with different semantics`,
+            );
+          }
+          return { definition: normalized, created: false };
+        }
+        this.#database.prepare(`
+          INSERT INTO semantic_state_dimensions(
+            domain,dimension,semantics,behavioral_relevance,registered_by,registered_at
+          ) VALUES (?,?,?,?,?,?)
+        `).run(
+          normalized.domain,
+          normalized.dimension,
+          normalized.semantics,
+          normalized.behavioralRelevance,
+          registeredBy,
+          registeredAt,
         );
-      }
-      return { definition: normalized, created: false };
+        return { definition: normalized, created: true };
+      });
+    } catch (error) {
+      throw translateStorageError(error);
     }
-    this.#database.prepare(`
-      INSERT INTO semantic_state_dimensions(
-        domain,dimension,semantics,behavioral_relevance,registered_by,registered_at
-      ) VALUES (?,?,?,?,?,?)
-    `).run(
-      normalized.domain,
-      normalized.dimension,
-      normalized.semantics,
-      normalized.behavioralRelevance,
-      registeredBy,
-      registeredAt,
-    );
-    return { definition: normalized, created: true };
   }
 
   listDimensions() {

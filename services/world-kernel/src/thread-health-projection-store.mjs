@@ -21,17 +21,22 @@ export class ThreadHealthProjectionStore {
 
   constructor(storage) {
     this.#database = openWorldStateDatabase(storage, { storeName:"ThreadHealthProjectionStore" });
-    if(!storage.schemaReady)this.#database.exec(`
-      CREATE TABLE IF NOT EXISTS ${TABLE} (
-        thread_id TEXT PRIMARY KEY,
-        witness_json TEXT NOT NULL CHECK (json_valid(witness_json)),
-        diagnosis_json TEXT NOT NULL CHECK (json_valid(diagnosis_json)),
-        updated_at TEXT NOT NULL,
-        FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
-      ) STRICT;
-    `);
-    this.#tables=new Set(HEALTH_SOURCE_TABLES.filter(name=>
-      worldTableExists(this.#database,name)));
+    try {
+      if(!storage.schemaReady)this.#database.exec(`
+        CREATE TABLE IF NOT EXISTS ${TABLE} (
+          thread_id TEXT PRIMARY KEY,
+          witness_json TEXT NOT NULL CHECK (json_valid(witness_json)),
+          diagnosis_json TEXT NOT NULL CHECK (json_valid(diagnosis_json)),
+          updated_at TEXT NOT NULL,
+          FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
+        ) STRICT;
+      `);
+      this.#tables=new Set(HEALTH_SOURCE_TABLES.filter(name=>
+        worldTableExists(this.#database,name)));
+    } catch (error) {
+      this.#database.close();
+      throw error;
+    }
   }
 
   close() { this.#database.close(); }
