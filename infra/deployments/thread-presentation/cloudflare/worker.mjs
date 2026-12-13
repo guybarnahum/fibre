@@ -1,5 +1,12 @@
-// Role in Fibre: Deployment composition (thread-presentation / cloudflare) for worker.
-// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
+// Role in Fibre: Cloudflare Worker deployment composition for Thread Presentation
+// (HTTP read/write APIs, Durable Object realtime channels, and Asset Completion Queue consumer).
+//
+// Operational invariants:
+// - Public reads (`createPresentationReadApi`) serve only published privacy-bounded bundles/assets.
+// - Internal write APIs (Genesis delivery, identity projection, FID reconcile, visual publication,
+//   and visual age-anchor reads) require `FIBRE_PRIVATE_TOKEN`.
+// - Queue consumers never let secondary telemetry failures abort `message.retry()` or drop later
+//   messages in a batch; terminal failures still call `message.retry()` so Cloudflare routes to DLQ.
 import { createCloudflareInfraDriver } from "#infra/providers/cloudflare";
 import { FibrePresentationChannelDurableObject } from "#infra/providers/cloudflare/presentation-channel-do";
 import { FibreAdminLiveDurableObject } from "./admin-live-do.mjs";
@@ -156,9 +163,11 @@ async function requestWorldReconciliationWake(env, threadId) {
   try {
     const world = env?.WORLD_KERNEL;
     if (!world || typeof world.fetch !== "function") throw new Error("WORLD_KERNEL binding is unavailable");
+    const token = typeof env?.FIBRE_PRIVATE_TOKEN === "string" ? env.FIBRE_PRIVATE_TOKEN.trim() : "";
+    if (token === "") throw new Error("FIBRE_PRIVATE_TOKEN is unavailable");
     const response = await world.fetch(new Request("https://world-kernel.internal/internal/reconciliation/wake", {
       method:"POST",
-      headers:{ "x-fibre-private-token":env.FIBRE_PRIVATE_TOKEN },
+      headers:{ "x-fibre-private-token":token },
     }));
     if (!response.ok) throw new Error(`World wake returned HTTP ${response.status}`);
   } catch (error) {
@@ -194,6 +203,10 @@ async function requestJson(request) {
     return null;
   }
 }
+
+// ---------------------------------------------------------------------------
+// Opt-In P3 Fixture Harness (Active Only When P3_FIXTURE_MODE === "1")
+// ---------------------------------------------------------------------------
 
 function fixtureBundleDigests(bundle) {
   const normalized = normalizeThreadPresentationBundle(bundle);
@@ -343,6 +356,10 @@ async function maybeHandleP3Fixture(request, env, infra, presentationServer) {
   return null;
 }
 
+// ---------------------------------------------------------------------------
+// Asset Completion Routing & Queue Consumer Helpers
+// ---------------------------------------------------------------------------
+
 function createCompletionConsumer(env, infra, presentationServer) {
   const publisher = createThreadPresentationAssetPublisher({ infra, presentationServer });
   return createPresentationAssetCompletionService({
@@ -429,6 +446,10 @@ async function readEncounterAgeReferences({infra,presentationServer,threadId}){
     }),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Cloudflare Worker Entry Points (HTTP Fetch & Asset Completion Queue)
+// ---------------------------------------------------------------------------
 
 export default {
   async fetch(request, env) {
@@ -595,25 +616,35 @@ export default {
           await bestEffortAdminInvalidation(adminRealtime, threadPresentationInvalidation(identity.threadId));
         }
         if (activityRecorder !== null) {
-          await activityRecorder.record({
-            threadId: identity.threadId,
-            stage: "presentation.asset_completion.consume",
-            status: disposition.status,
-            attempt: message.attempts,
-            message: detail,
-            error: {
-              category: "reconciliation",
-              code: disposition.code,
-              retryable: disposition.retryable,
-            },
-            evidence: {
+          // Best-effort telemetry: D1 outages must not abort message.retry() or remaining batch items.
+          try {
+            await activityRecorder.record({
+              threadId: identity.threadId,
+              stage: "presentation.asset_completion.consume",
+              status: disposition.status,
+              attempt: message.attempts,
+              message: detail,
+              error: {
+                category: "reconciliation",
+                code: disposition.code,
+                retryable: disposition.retryable,
+              },
+              evidence: {
+                queue: batch.queue,
+                messageId: message.id,
+                jobId: identity.jobId,
+                mediaId: identity.mediaId,
+                maxRetries: COMPLETION_QUEUE_MAX_RETRIES,
+              },
+            });
+          } catch (recordError) {
+            console.warn(JSON.stringify({
+              event: "presentation_asset_completion_activity_record_failed",
               queue: batch.queue,
               messageId: message.id,
-              jobId: identity.jobId,
-              mediaId: identity.mediaId,
-              maxRetries: COMPLETION_QUEUE_MAX_RETRIES,
-            },
-          });
+              error: recordError instanceof Error ? recordError.message : String(recordError),
+            }));
+          }
         }
         console.error(JSON.stringify({
           event: disposition.terminal ? "presentation_asset_completion_exhausted" : "presentation_asset_completion_retry",
@@ -626,6 +657,7 @@ export default {
           error: detail,
         }));
         const exponent = Math.min(Math.max(message.attempts - 1, 0), 6);
+        // Even on terminal attempts, call retry() so Cloudflare Queues routes the exhausted message to the DLQ.
         message.retry({ delaySeconds: Math.min(300, 5 * (2 ** exponent)) });
       }
     }

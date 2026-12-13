@@ -1,5 +1,11 @@
-// Role in Fibre: Deployment composition (world-kernel / local) for server (startWorldKernelFromEnvironment).
-// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
+// Role in Fibre: Local Node.js deployment composition for World Kernel (`startWorldKernelFromEnvironment`).
+// Wires provider-neutral World stores, LivedNow/Consolidation/Contact/Environment/Social
+// reconciliation processes, Birth publication, and loopback-only HTTP + write APIs to SQLite.
+//
+// Operational invariants:
+// - Loopback binding is enforced (`assertLoopbackBindHost`).
+// - All opened SQLite store handles, the reconciliation timer, and the HTTP server are released
+//   both on graceful shutdown (`close()`) and on any partial startup failure.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -81,6 +87,10 @@ if (DEPLOYMENT.runtime.provider !== "local-node") {
   throw new TypeError(`world-kernel local host requires local-node runtime, got ${DEPLOYMENT.runtime.provider}`);
 }
 
+// ---------------------------------------------------------------------------
+// Configuration Parsers & HTTP Route Composition Helpers
+// ---------------------------------------------------------------------------
+
 function parsePort(value) {
   const port = Number(value);
   if (!Number.isSafeInteger(port) || port < 0 || port > 65535) {
@@ -154,6 +164,10 @@ function attachOperationalService(server, kernelService, { repairEnabled }) {
   });
   return service;
 }
+
+// ---------------------------------------------------------------------------
+// Local World Kernel Bootstrap, Store Opening & Process Wiring
+// ---------------------------------------------------------------------------
 
 export async function startWorldKernelFromEnvironment(
   environment = process.env,
@@ -547,15 +561,40 @@ export async function startWorldKernelFromEnvironment(
   const relationshipsApi=privateToken===null?null:createRelationshipInspectionApi({
     inspectionStore:relationshipInspectionStore,privateToken,
   });
-  if(contactApi!==null||visitorApi!==null||threadLifeApi!==null){
+  if(contactApi!==null||visitorApi!==null||threadLifeApi!==null||relationshipsApi!==null){
     attachWorldWriteApis(server,{contactApi,visitorApi,threadLifeApi,relationshipsApi});
   }
   const operationalService = attachOperationalService(server, service, {
     repairEnabled: adminToken !== null,
   });
 
+  // -------------------------------------------------------------------------
+  // Server Startup, Initial Wake Scheduling & Leak-Free Teardown
+  // -------------------------------------------------------------------------
+  const closeAllStores = () => {
+    presentationOutboxStore.close();
+    civilRegistryStore.close();
+    genesisStore.close();
+    symbolicGenomeStore.close();
+    embodimentStore.close();
+    situatedLifeStore.close();
+    autobiographicalMemoryStore.close();
+    identityStore.close();
+    contactStore.close();
+    threadLifeRestStore.close();
+    relationshipInspectionStore.close();
+    journalBook.close();
+    livedExperienceStore.close();
+    firstLifeStore.close();
+    livedNowStore.close();
+    semanticStateStore.close();
+    store.close();
+  };
+
+  let listening = false;
   try {
     const address = await listenWorldKernelHttpServer(server, { host, port });
+    listening = true;
     await reconciliationRuntime.ensureScheduled();
     if (livedExperienceStore.hasPendingExperienceConsolidation()) {
       await experienceConsolidationWakeScheduler();
@@ -576,23 +615,7 @@ export async function startWorldKernelFromEnvironment(
       try {
         await closeWorldKernelHttpServer(server);
       } finally {
-        presentationOutboxStore.close();
-        civilRegistryStore.close();
-        genesisStore.close();
-        symbolicGenomeStore.close();
-        embodimentStore.close();
-        situatedLifeStore.close();
-        autobiographicalMemoryStore.close();
-        identityStore.close();
-        contactStore.close();
-        threadLifeRestStore.close();
-        relationshipInspectionStore.close();
-        journalBook.close();
-        livedExperienceStore.close();
-        firstLifeStore.close();
-        livedNowStore.close();
-        semanticStateStore.close();
-        store.close();
+        closeAllStores();
       }
     };
     return {
@@ -635,22 +658,11 @@ export async function startWorldKernelFromEnvironment(
       close,
     };
   } catch (error) {
-    presentationOutboxStore.close();
-    civilRegistryStore.close();
-    genesisStore.close();
-    symbolicGenomeStore.close();
-    embodimentStore.close();
-    situatedLifeStore.close();
-    autobiographicalMemoryStore.close();
-    identityStore.close();
-    contactStore.close();
-    threadLifeRestStore.close();
-    relationshipInspectionStore.close();
-    livedExperienceStore.close();
-    firstLifeStore.close();
-    livedNowStore.close();
-    semanticStateStore.close();
-    store.close();
+    await reconciliationRuntime.stop().catch(() => { /* Best-effort stop during startup rollback. */ });
+    if (listening) {
+      await closeWorldKernelHttpServer(server).catch(() => { /* Best-effort close during startup rollback. */ });
+    }
+    closeAllStores();
     throw error;
   }
 }

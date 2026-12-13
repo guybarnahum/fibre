@@ -290,4 +290,14 @@ test("cross-packet identities and references are bound", () => {
     () => normalizeThreadPresentationBundle(missingMedia),
     /references unknown id: media_missing/,
   );
+
+  const selfSupersede = bundle();
+  selfSupersede.presentation.meanings[0] = {
+    ...selfSupersede.presentation.meanings[0],
+    supersedesMeaningRef: selfSupersede.presentation.meanings[0].meaningRef,
+  };
+  assert.throws(
+    () => normalizeThreadPresentationBundle(selfSupersede),
+    /cannot reference itself/,
+  );
 });

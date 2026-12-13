@@ -1,5 +1,10 @@
-// Role in Fibre: Asset Generator service module for provenanced asset generation (normalizeProvenancedAssetReceipt, normalizeStoredAssetReceipt, verifyProvenancedAssetForPublication, executeProvenancedAssetGenerationJob).
-// Coordinates provenanced visual asset generation and completion receipts.
+// Role in Fibre: Asset Generator durable provenanced execution (`normalizeProvenancedAssetReceipt`,
+// `verifyProvenancedAssetForPublication`, `executeProvenancedAssetGenerationJob`).
+// Enforces a 4-stage crash-safe, content-addressed provenance chain across immutable object storage:
+// 1. Completed receipt reuse (short-circuits re-generation when exact receipt + proof verify).
+// 2. Staged provider output (`generation_attempt` + `staged_provider_output` durable before finalization).
+// 3. Generation record (binds semantic brief digest, provider request witness, and provider output digest).
+// 4. Final asset + stored asset receipt (verified end-to-end by `verifyProvenancedAssetForPublication`).
 import {
   InfraImmutableObjectConflictError,
   requireInfraCapabilities,
@@ -124,6 +129,10 @@ function positiveAttemptNumber(value) {
   return value;
 }
 
+// ---------------------------------------------------------------------------
+// Stored Asset Receipt Normalization
+// ---------------------------------------------------------------------------
+
 export function normalizeProvenancedAssetReceipt(value) {
   const name = "provenanced asset receipt";
   plain(name, value);
@@ -159,6 +168,10 @@ export function normalizeProvenancedAssetReceipt(value) {
 export function normalizeStoredAssetReceipt(value) {
   return normalizeProvenancedAssetReceipt(value);
 }
+
+// ---------------------------------------------------------------------------
+// Durable Provider Output Staging, Generation Records & Asset Finalization
+// ---------------------------------------------------------------------------
 
 function withGenerationAttemptObjects(infra) {
   if (!infra || typeof infra !== "object") throw new TypeError("infra is required");
@@ -416,6 +429,10 @@ async function finalizeProvenancedAsset({ objects, job, staged, generation, now 
   });
 }
 
+// ---------------------------------------------------------------------------
+// End-to-End Publication Provenance Proof Verification
+// ---------------------------------------------------------------------------
+
 async function loadGenerationProof(objects, receipt) {
   const generationStored = await objects.get(receipt.generationRecordObjectRef);
   if (generationStored === null) throw new Error("stored asset receipt references a missing generation record");
@@ -448,7 +465,14 @@ async function loadGenerationProof(objects, receipt) {
   if (providerOutput.digest !== loadedAttempt.attempt.providerOutputDigest || providerOutputDigest !== loadedAttempt.attempt.providerOutputDigest) {
     throw new Error("staged provider output digest does not match generation attempt");
   }
-  return Object.freeze({ generationStored, generationRecord, generationAttempt: loadedAttempt.attempt, providerOutput });
+  return Object.freeze({
+    generationStored,
+    generationRecord,
+    generationAttempt: loadedAttempt.attempt,
+    generationAttemptObjectRef: attemptObjectRef,
+    generationAttemptDigest: loadedAttempt.digest,
+    providerOutput,
+  });
 }
 
 export async function verifyProvenancedAssetForPublication({
@@ -469,12 +493,13 @@ export async function verifyProvenancedAssetForPublication({
   if (receipt.sha256 !== receipt.providerOutputDigest) {
     throw new Error("final asset digest must equal the durable provider output digest");
   }
+  // Verify the final asset's attempt linkage against the proven generation record, never against itself.
   assertFinalAssetMetadata(assetStored.metadata, {
     job: provenance.generationRecord.job,
     staged: {
       attempt: provenance.generationAttempt,
-      objectRef: assetStored.metadata.generationAttemptObjectRef,
-      digest: assetStored.metadata.generationAttemptDigest,
+      objectRef: provenance.generationAttemptObjectRef,
+      digest: provenance.generationAttemptDigest,
     },
     generationRecordObjectRef: receipt.generationRecordObjectRef,
     generationRecordDigest: receipt.generationRecordDigest,
@@ -487,6 +512,10 @@ export async function verifyProvenancedAssetForPublication({
     generationAttempt: provenance.generationAttempt,
   });
 }
+
+// ---------------------------------------------------------------------------
+// Resumable Job Execution Entry Point
+// ---------------------------------------------------------------------------
 
 async function completedProvenancedReuse({ infra, job, jobDigest }) {
   const receiptStored = await infra.objects.get(job.receiptObjectRef);

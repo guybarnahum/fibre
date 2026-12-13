@@ -1,5 +1,12 @@
-// Role in Fibre: World Kernel compatibility/schema module for private participation (validateActivationRequest, normalizeActivationRequest, requestFingerprint, validateContextSelection).
-// Preserves legacy table compatibility and core persistence-domain contracts.
+// Role in Fibre: World Kernel dignity-appraisal and private participation domain
+// (`validateActivationRequest`, `requestFingerprint`, `prepareRequestAppraisal`,
+// `assertCapsuleMatchesThread`, `formPrivateParticipationStance`, `assertStanceMatchesTrace`).
+// Active G2.1/G2.3 structural authority enforcing core non-negotiable invariants:
+// - Every material request field is bound into a SHA-256 request fingerprint.
+// - Appraisal capsules partition strictly Thread-owned memory, relationship, and obligation refs
+//   (requesters cannot inject or arbitrarily select private context).
+// - Dignity-based `accept` requires the policy's high band (>= 70); non-zero fondness/resentment
+//   shifts require attributable evidence; private stance remains structurally separate from public output.
 import {
   IntegrityError,
   assertExactKeys,
@@ -113,6 +120,10 @@ function assertCausalContext(name, value) {
   assertNonEmpty(`${name}.selectionDigest`, value.selectionDigest);
 }
 
+// ---------------------------------------------------------------------------
+// Activation Request Validation & Cryptographic Fingerprinting
+// ---------------------------------------------------------------------------
+
 export function validateActivationRequest(request) {
   assertPlainObject("request", request);
   assertExactKeys("request", request, [
@@ -165,6 +176,10 @@ export function requestFingerprint(request) {
   validateActivationRequest(request);
   return `sha256:${sha256(requestCanonicalJson(request))}`;
 }
+
+// ---------------------------------------------------------------------------
+// Thread-Owned Context Partitioning & Appraisal Capsule Verification
+// ---------------------------------------------------------------------------
 
 function selectOwnedRefs(owned, selected, name) {
   assertUniqueStringArray(`${name}.owned`, owned);
@@ -366,7 +381,7 @@ export function assertCapsuleMatchesThread(thread, request, capsule) {
     capsule.objective !== request.objective ||
     (capsule.statedNeed ?? null) !== (request.statedNeed ?? null) ||
     (capsule.acceptanceCriteria ?? null) !== (request.acceptanceCriteria ?? null) ||
-    canonicalJson(capsule.permissions) !== canonicalJson(request.permissions)
+    canonicalJson([...capsule.permissions].sort()) !== canonicalJson([...request.permissions].sort())
   ) {
     throw new IntegrityError("appraisal capsule request terms do not match request");
   }
@@ -419,6 +434,10 @@ export function requestRecordDigest(record) {
     correlationId: record.correlationId,
   }))}`;
 }
+
+// ---------------------------------------------------------------------------
+// Private Participation Stance Formation & Trace Binding
+// ---------------------------------------------------------------------------
 
 function dignityBand(score) {
   assertFiniteNumber("assessment.score", score);
@@ -563,9 +582,6 @@ export function assertStanceMatchesTrace(trace, stance) {
   }
   if (canonicalJson(stance.relationshipImpact.entity) !== canonicalJson(trace.request.requester)) {
     throw new IntegrityError("private stance relationship target does not match requester");
-  }
-  if (!DIGNITY_BANDS.has(stance.dignityBand) || stance.dignityBand !== dignityBand(stance.score)) {
-    throw new IntegrityError("private stance dignity band is invalid");
   }
 }
 

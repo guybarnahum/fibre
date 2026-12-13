@@ -184,3 +184,34 @@ test("explicit secondary provider can satisfy the same job after a durable prima
   assert.equal(recovered.generationAttempt.providerAdapterId, "fixture-secondary");
   assert.equal(recovered.receipt.status, "ready");
 });
+
+test("publication proof rejects final asset whose generationAttemptDigest disagrees with the proven attempt", async () => {
+  const infra = createMemoryInfraDriver();
+  const executed = await executeProvenancedAssetGenerationJob({
+    infra,
+    provider: provider([]),
+    job: job(),
+    now: () => "2026-09-01T02:55:00Z",
+  });
+  const forgedInfra = {
+    ...infra,
+    objects: {
+      ...infra.objects,
+      async get(ref) {
+        const stored = await infra.objects.get(ref);
+        if (stored === null || ref !== executed.receipt.objectRef) return stored;
+        return {
+          ...stored,
+          metadata: {
+            ...stored.metadata,
+            generationAttemptDigest: `sha256:${"0".repeat(64)}`,
+          },
+        };
+      },
+    },
+  };
+  await assert.rejects(
+    () => verifyProvenancedAssetForPublication({ infra: forgedInfra, receipt: executed.receipt }),
+    /does not match the staged generation attempt/,
+  );
+});

@@ -1,5 +1,12 @@
-// Role in Fibre: Deployment composition (fibre-identity-authority / cloudflare) for worker (FibreIdentityAuthorityDurableObject).
-// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
+// Role in Fibre: Deployment composition (fibre-identity-authority / cloudflare) for
+// `FibreIdentityAuthorityDurableObject` and its Worker router.
+// Owns official Fibre Identity (FID) credential issuance, card rendering & verification,
+// operator-approved ID photo corrections, and active FID presentation lookup on Cloudflare DO/R2.
+//
+// Security & operational invariants:
+// - All non-health endpoints fail closed behind `x-fibre-private-token`.
+// - Schema installation runs strictly on `/internal/migrate` matching `FIBRE_DEPLOYMENT_GIT_SHA`.
+// - Photo corrections require an admitted canonical portrait and explicit operator approval in R2.
 import { DurableObject } from "cloudflare:workers";
 import { createHash } from "node:crypto";
 
@@ -73,6 +80,13 @@ function fibreId(name, value) {
   return id;
 }
 
+function decodeFibreId(name, rawSegment) {
+  let decoded;
+  try { decoded = decodeURIComponent(rawSegment); }
+  catch { throw new TypeError(`${name} contains malformed percent-encoding`); }
+  return fibreId(name, decoded);
+}
+
 function binding(env, name) {
   const value = env?.[name];
   if (!value || typeof value.fetch !== "function") throw new TypeError(`${name} service binding is required`);
@@ -91,6 +105,10 @@ async function jsonFrom(response, label) {
   }
   return payload;
 }
+
+// ---------------------------------------------------------------------------
+// World Kernel & Thread Presentation Service-Binding Adapters
+// ---------------------------------------------------------------------------
 
 async function worldRequest(env, path) {
   return binding(env, "WORLD_KERNEL").fetch(new Request(`https://world.internal${path}`, {
@@ -141,6 +159,10 @@ async function presentationSnapshot(env, threadId) {
   const payload = await jsonFrom(response, "Thread Presentation lookup failed");
   return payload?.snapshot ?? null;
 }
+
+// ---------------------------------------------------------------------------
+// Official ID Photo Derivation, Correction Approval & Candidate Resolution
+// ---------------------------------------------------------------------------
 
 function photoCorrectionId(value) {
   const correctionId=fibreId("photo correction ID",value);
@@ -428,6 +450,10 @@ function publicCut(result) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Durable Object Runtime Composition, Schema Install & Internal HTTP Endpoints
+// ---------------------------------------------------------------------------
+
 function createRuntime(ctx, env) {
   if (!env?.FID_OBJECTS) throw new TypeError("FID_OBJECTS binding is required");
   if (!env?.ASSET_GENERATION) throw new TypeError("ASSET_GENERATION binding is required");
@@ -568,7 +594,10 @@ export class FibreIdentityAuthorityDurableObject extends DurableObject {
         health,
       }, { status:health.level === "normal" ? 200 : 503 });
     }
-    if (request.headers.get("x-fibre-private-token") !== privateToken(this.env)) {
+    const expectedToken = typeof this.env?.FIBRE_PRIVATE_TOKEN === "string"
+      ? this.env.FIBRE_PRIVATE_TOKEN.trim()
+      : "";
+    if (!expectedToken || request.headers.get("x-fibre-private-token") !== expectedToken) {
       return Response.json({ error:{ code:"PRIVATE_TOKEN_REQUIRED" } }, { status:403 });
     }
     if(url.pathname==="/internal/migrate" && request.method==="POST"){
@@ -628,14 +657,14 @@ export class FibreIdentityAuthorityDurableObject extends DurableObject {
 
     const correctionMatch=PHOTO_CORRECTION_ROUTE.exec(url.pathname);
     if(correctionMatch!==null){
-      const threadId=fibreId("threadId",decodeURIComponent(correctionMatch[1]));
-      const correctionId=photoCorrectionId(decodeURIComponent(correctionMatch[2]));
       const action=correctionMatch[3]??null;
       if(!((request.method==="GET" && (action===null || action==="/preview" || action==="/canonical"))
         || (request.method==="POST" && (action===null || action==="/approve")))){
         return Response.json({error:{code:"METHOD_NOT_ALLOWED"}},{status:405});
       }
       try {
+        const threadId=decodeFibreId("threadId",correctionMatch[1]);
+        const correctionId=photoCorrectionId(decodeFibreId("photo correction ID",correctionMatch[2]));
         const {source,job}=await fidPhotoCorrection({
           env:this.env,infra:runtime.infra,providerProfile:runtime.providerProfile,threadId,correctionId,
         });
@@ -657,14 +686,24 @@ export class FibreIdentityAuthorityDurableObject extends DurableObject {
             throw new Error("Canonical portrait is unavailable");
           }
           return new Response(canonical.bytes,{
-            headers:{"Content-Type":"image/png","Cache-Control":"no-store"},
+            headers:{
+              "Content-Type":"image/png",
+              "Cache-Control":"no-store",
+              "X-Content-Type-Options":"nosniff",
+              "Referrer-Policy":"no-referrer",
+            },
           });
         }
         const candidate=await fidPhotoCorrectionCandidate(runtime.infra,source,job);
         if(candidate===null)return Response.json({error:{code:"PHOTO_NOT_READY"}},{status:409});
         if(request.method==="GET" && action==="/preview"){
           return new Response(candidate.asset.bytes,{
-            headers:{"Content-Type":"image/png","Cache-Control":"no-store"},
+            headers:{
+              "Content-Type":"image/png",
+              "Cache-Control":"no-store",
+              "X-Content-Type-Options":"nosniff",
+              "Referrer-Policy":"no-referrer",
+            },
           });
         }
         if(request.method==="POST" && action==="/approve"){
@@ -685,18 +724,20 @@ export class FibreIdentityAuthorityDurableObject extends DurableObject {
           return Response.json({state:"approved",correctionId});
         }
       }catch(error){
-        return Response.json({error:{code:"FID_PHOTO_CORRECTION_FAILED",detail:error.message}},{status:503});
+        const status=error instanceof TypeError?400:503;
+        return Response.json({error:{code:status===400?"INVALID_FID_PHOTO_CORRECTION":"FID_PHOTO_CORRECTION_FAILED",detail:error.message}},{status});
       }
     }
 
     const activeMatch = ACTIVE_ROUTE.exec(url.pathname);
     if (request.method === "GET" && activeMatch !== null) {
       try {
-        const active = runtime.fidService.getActivePresentation(fibreId("threadId", decodeURIComponent(activeMatch[1])));
+        const active = runtime.fidService.getActivePresentation(decodeFibreId("threadId", activeMatch[1]));
         if (active === null) return Response.json({ error:{ code:"FID_NOT_ISSUED" } }, { status:404 });
         return Response.json({ active:Object.freeze({ ...active, photo:await activePhoto(runtime, active) }) });
       } catch (error) {
-        return Response.json({ error:{ code:"FID_LOOKUP_FAILED", detail:error.message } }, { status:503 });
+        const status = error instanceof TypeError ? 400 : 503;
+        return Response.json({ error:{ code:status === 400 ? "INVALID_THREAD_ID" : "FID_LOOKUP_FAILED", detail:error.message } }, { status });
       }
     }
     return Response.json({ error:{ code:"NOT_FOUND" } }, { status:404 });

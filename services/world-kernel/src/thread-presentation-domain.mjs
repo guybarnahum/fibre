@@ -1,5 +1,10 @@
-// Role in Fibre: World Kernel presentation boundary module for thread presentation domain (normalizeThreadPresentationPacket, normalizeThreadMediaPacket, normalizePresentationProvenance, normalizeThreadPresentationBundle).
-// Projects privacy-bounded Thread records and asset demand to Presentation.
+// Role in Fibre: World Kernel -> Thread Presentation boundary contract (`normalizeThreadPresentationPacket`,
+// `normalizeThreadMediaPacket`, `normalizePresentationProvenance`, `normalizeThreadPresentationBundle`).
+// Enforces strict privacy, provenance, media-dimension, and civil-identity invariants across the
+// 3-packet public presentation bundle:
+// - Every presented claim and media asset must cite a matching provenance entry covering all sourceRefs.
+// - `genesis_candidate` presentations remain explicit fixtures and cannot carry live civil/FID identity.
+// - Ready media must declare valid type-appropriate dimensions/digests; non-ready media cannot claim assets.
 import {
   assertExactKeys,
   assertId,
@@ -255,6 +260,10 @@ function normalizeMeaning(value, index) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Presentation Packet Normalization (Subject, Claims, Timeline, Memories)
+// ---------------------------------------------------------------------------
+
 export function normalizeThreadPresentationPacket(value) {
   assertPlainObject("presentation", value);
   if (!THREAD_PRESENTATION_PACKET_VERSIONS.includes(value.schemaVersion)) {
@@ -326,6 +335,10 @@ export function normalizeThreadPresentationPacket(value) {
   }
   return result;
 }
+
+// ---------------------------------------------------------------------------
+// Media Packet & Provenance Packet Normalization
+// ---------------------------------------------------------------------------
 
 function normalizeGeneration(value, name) {
   if (value === null) return null;
@@ -486,7 +499,11 @@ function requireKnown(label, values, known) {
   }
 }
 
-export function normalizeThreadPresentationBundle({ presentation, media, provenance }) {
+// ---------------------------------------------------------------------------
+// Cross-Packet Presentation Bundle Referential & Identity Verification
+// ---------------------------------------------------------------------------
+
+export function normalizeThreadPresentationBundle({ presentation, media, provenance } = {}) {
   const p = normalizeThreadPresentationPacket(presentation);
   const m = normalizeThreadMediaPacket(media);
   const v = normalizePresentationProvenance(provenance);
@@ -533,8 +550,13 @@ export function normalizeThreadPresentationBundle({ presentation, media, provena
     requireKnown(`presentation.memories[${index}].meaningRefs`, item.meaningRefs, meanings));
   p.meanings.forEach((item, index) => {
     requireKnown(`presentation.meanings[${index}].memoryRefs`, item.memoryRefs, memories);
-    if (item.supersedesMeaningRef !== null && !meanings.has(item.supersedesMeaningRef)) {
-      throw new TypeError(`presentation.meanings[${index}].supersedesMeaningRef must resolve`);
+    if (item.supersedesMeaningRef !== null) {
+      if (item.supersedesMeaningRef === item.meaningRef) {
+        throw new TypeError(`presentation.meanings[${index}].supersedesMeaningRef cannot reference itself`);
+      }
+      if (!meanings.has(item.supersedesMeaningRef)) {
+        throw new TypeError(`presentation.meanings[${index}].supersedesMeaningRef must resolve`);
+      }
     }
   });
 
