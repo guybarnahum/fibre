@@ -146,6 +146,7 @@ function unboundedThreadHistoryRead({path,sql}){
 function staticHotSql(tableNames=tables,scanAll=false){
   const paths=[
     "services/world-kernel/src/lived-now-store.mjs",
+    "services/world-kernel/src/lived-now-store-queries.mjs",
     "services/world-kernel/src/lived-experience-store.mjs",
     "services/world-kernel/src/autobiographical-memory-store.mjs",
     "services/world-kernel/src/semantic-state-store.mjs",
