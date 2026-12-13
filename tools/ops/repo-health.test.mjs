@@ -15,13 +15,14 @@ test("ops:health reports 100% headers and zero architectural, persistence, namin
   assert.equal(report.boundaries.runtimeNamingDebt, 0);
   assert.deepEqual(report.quality.unexplainedSilentCatches, []);
   assert.deepEqual(report.quality.lowCommentLargeModules, []);
+  assert.deepEqual(report.quality.unsafeMapCallbacks, []);
   if (report.k5 !== null) {
     assert.deepEqual(report.k5.unindexed, []);
   }
   assert.equal(report.ok, true);
 });
 
-test("runtime quality guardrails detect unexplained silent catches and uncommented large modules", () => {
+test("runtime quality guardrails detect unexplained silent catches, uncommented large modules, and unsafe .map(fn) callbacks", () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "fibre-quality-guard-"));
   try {
     mkdirSync(path.join(dir, "core/src"), { recursive: true });
@@ -29,10 +30,15 @@ test("runtime quality guardrails detect unexplained silent catches and uncomment
       path.join(dir, "core/src/bad-catches.mjs"),
       [
         "// Role in Fibre: fixture",
-        "export async function run(fn) {",
+        "function parseRow(row, trusted = false) { return trusted ? row : row; }",
+        "function normalizeItem(item, index, prefix = 'x') { return `${prefix}[${index}]`; }",
+        "function safeIndex(item, index) { return [item, index]; }",
+        "function safeDestructured({ a, b }) { return [a, b]; }",
+        "export async function run(fn, rows) {",
         "  try { await fn(); } catch {}",
         "  await fn().catch(() => {});",
         "  try { await fn(); } catch { /* intentional documented swallow */ }",
+        "  return [rows.map(parseRow), rows.map(normalizeItem), rows.map(safeIndex), rows.map(safeDestructured)];",
         "}",
       ].join("\n"),
     );
@@ -46,6 +52,11 @@ test("runtime quality guardrails detect unexplained silent catches and uncomment
     assert.equal(result.unexplainedSilentCatches.length, 2, "must flag both empty catch {} and .catch(() => {}) while allowing commented catches");
     assert.equal(result.lowCommentLargeModules.length, 1);
     assert.equal(result.lowCommentLargeModules[0].file, "core/src/big-sparse.mjs");
+    assert.deepEqual(
+      result.unsafeMapCallbacks.map((hit) => hit.fn),
+      ["parseRow", "normalizeItem"],
+      "must flag .map(fn) with non-index 2nd arg or non-array 3rd arg while allowing (item, index) and destructured 1-arg callbacks",
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

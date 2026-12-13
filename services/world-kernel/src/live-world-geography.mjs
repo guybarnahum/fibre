@@ -354,7 +354,7 @@ export function listDiscoverableWorldPublicPlaces(db,{locality,countryCode,limit
     WHERE country_code=? AND locality=? COLLATE NOCASE
       AND json_extract(discovery_json,'$.listed')=1
     ORDER BY place_ref LIMIT ?`
-  ).all(countryCode,locality,limit).map(publicPlaceFromRow));
+  ).all(countryCode,locality,limit).map((row)=>publicPlaceFromRow(row,db)));
 }
 
 export function listLocalWorldPublicPlaces(db,{locality,countryCode=null,limit=12}){
@@ -372,7 +372,7 @@ export function listLocalWorldPublicPlaces(db,{locality,countryCode=null,limit=1
   const rows=countryCode===null
     ?db.prepare(sql).all(locality,limit)
     :db.prepare(sql).all(countryCode,locality,limit);
-  return rows.map(publicPlaceFromRow);
+  return rows.map((row)=>publicPlaceFromRow(row,db));
 }
 
 // This is a current-life World attestation, never a rewriting of Genesis history.

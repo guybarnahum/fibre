@@ -294,3 +294,29 @@ test("current semantic head witnesses still detect corrupted projections",()=>{
     }finally{db.close();}
   });
 });
+
+test("semantic state history verifies cryptographic digests on row 2+", () => {
+  withStores(({ stateStore, databasePath }) => {
+    const first = stateStore.recordState(stateCandidate({
+      asOf: "2026-08-15T10:00:00Z",
+    })).state;
+    const second = stateStore.recordState(stateCandidate({
+      asOf: "2026-08-15T11:00:00Z",
+      supersedes: first.stateId,
+      state: "More settled after reading quietly.",
+    })).state;
+    const db = new DatabaseSync(databasePath);
+    try {
+      db.exec("DROP TRIGGER IF EXISTS semantic_state_records_no_update");
+      db.prepare("UPDATE semantic_state_records SET state_digest=? WHERE state_id=?")
+        .run("sha256:0000000000000000000000000000000000000000000000000000000000000000", second.stateId);
+      assert.throws(
+        () => stateStore.listStateHistory(mina.threadId),
+        /digest failed/u,
+        "listStateHistory must verify state_digest on row 2+ rather than passing array index as trusted",
+      );
+    } finally {
+      db.close();
+    }
+  });
+});

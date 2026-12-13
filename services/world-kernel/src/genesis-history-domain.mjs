@@ -489,7 +489,8 @@ export function assertPassAInputBoundary(candidate) {
     }
   }
   if (!Array.isArray(candidate.previouslyIntroducedParticipants)) throw new TypeError("passA.previouslyIntroducedParticipants must be an array");
-  const previouslyIntroducedParticipants = candidate.previouslyIntroducedParticipants.map(normalizeIntroducedParticipant);
+  const previouslyIntroducedParticipants = candidate.previouslyIntroducedParticipants
+    .map((participant, index) => normalizeIntroducedParticipant(participant, index));
   const previousIds = previouslyIntroducedParticipants.map(({ provisionalPersonId }) => provisionalPersonId);
   if (new Set(previousIds).size !== previousIds.length) throw new TypeError("passA.previouslyIntroducedParticipants contains duplicate IDs");
   if (previousIds.some((id) => rosterIds.includes(id))) throw new TypeError("passA previously introduced participant collides with initial roster");
@@ -701,7 +702,7 @@ export const GENESIS_PASS_A_RESPONSE_SCHEMA = Object.freeze({
 });
 
 export function passAFunnelMetrics(episodes, offeredStructures) {
-  const normalizedEpisodes = episodes.map(normalizePassAEpisode);
+  const normalizedEpisodes = episodes.map((episode) => normalizePassAEpisode(episode));
   const offeredIds = offeredStructures.map((item) => item.structureId);
   const instantiated = [...new Set(normalizedEpisodes.map((episode) => episode.structureRef).filter((value) => value !== null))];
   return {

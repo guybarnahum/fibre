@@ -98,6 +98,55 @@ const LARGE_MODULE_LINE_THRESHOLD = 400;
 const MIN_LARGE_MODULE_COMMENT_LINES = 6;
 const EMPTY_CATCH_RE = /\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}/g;
 const EMPTY_DOT_CATCH_RE = /\.catch\s*\(\s*(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>\s*\{\s*\}\s*\)/g;
+const DIRECT_MAP_CALL_RE = /\.map\(\s*([A-Za-z_$][\w$]*)\s*\)/g;
+const INDEX_PARAM_RE = /^(?:index|idx|i|ordinal|pos|position)\b/i;
+const ARRAY_PARAM_RE = /^(?:array|arr|items|list|all|values)\b/i;
+
+function splitTopLevelParams(paramList) {
+  const params = [];
+  let depth = 0;
+  let current = "";
+  for (const ch of paramList) {
+    if (ch === "{" || ch === "[" || ch === "(") depth += 1;
+    else if (ch === "}" || ch === "]" || ch === ")") depth = Math.max(0, depth - 1);
+    if (ch === "," && depth === 0) {
+      if (current.trim()) params.push(current.trim());
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  if (current.trim()) params.push(current.trim());
+  return params;
+}
+
+function findUnsafeMapCallbacks(text, relPath) {
+  const hits = [];
+  // Strip single-line comments while preserving newlines so line numbers stay exact
+  // and explanatory comments referencing `.map(fn)` are not treated as code.
+  const code = text.replace(/\/\/[^\n]*/g, "");
+  DIRECT_MAP_CALL_RE.lastIndex = 0;
+  let match;
+  while ((match = DIRECT_MAP_CALL_RE.exec(code)) !== null) {
+    const fnName = match[1];
+    const defMatch = code.match(new RegExp(`\\bfunction\\s+${fnName}\\s*\\(([^)]*)\\)`));
+    if (!defMatch) continue;
+    const params = splitTopLevelParams(defMatch[1]);
+    if (params.length < 2) continue;
+    const secondOk = INDEX_PARAM_RE.test(params[1]);
+    const thirdOk = params.length < 3 || ARRAY_PARAM_RE.test(params[2]);
+    if (!secondOk || !thirdOk) {
+      const line = code.slice(0, match.index).split("\n").length;
+      hits.push(Object.freeze({
+        file: relPath,
+        line,
+        fn: fnName,
+        params: params.join(", "),
+      }));
+    }
+  }
+  return hits;
+}
 
 function walkRuntimeFiles(dir, out = []) {
   if (!existsSync(dir)) return out;
@@ -122,6 +171,7 @@ export function checkRuntimeQualityGuardrails(rootDir = process.cwd()) {
 
   const unexplainedSilentCatches = [];
   const lowCommentLargeModules = [];
+  const unsafeMapCallbacks = [];
   for (const absPath of files) {
     const rel = path.relative(rootDir, absPath).replaceAll("\\", "/");
     const text = readFileSync(absPath, "utf8");
@@ -146,11 +196,13 @@ export function checkRuntimeQualityGuardrails(rootDir = process.cwd()) {
         }));
       }
     }
+    unsafeMapCallbacks.push(...findUnsafeMapCallbacks(text, rel));
   }
   return Object.freeze({
     scannedFiles: files.length,
     unexplainedSilentCatches: Object.freeze(unexplainedSilentCatches),
     lowCommentLargeModules: Object.freeze(lowCommentLargeModules),
+    unsafeMapCallbacks: Object.freeze(unsafeMapCallbacks),
   });
 }
 
@@ -188,6 +240,7 @@ export function buildRepoHealthReport(rootDir = process.cwd()) {
     && readmeScriptDrift.length === 0
     && quality.unexplainedSilentCatches.length === 0
     && quality.lowCommentLargeModules.length === 0
+    && quality.unsafeMapCallbacks.length === 0
     && (k5 === null || k5.unindexed.length === 0);
 
   return Object.freeze({
@@ -225,7 +278,7 @@ function formatReport(report) {
     `FIBRE REPO HEALTH · ${report.ok ? "GREEN" : "ATTENTION REQUIRED"}`,
     `  Modules    : ${report.modules.totalFiles} active runtime files (${report.modules.totalLines.toLocaleString("en-US")} lines) · headers ${report.modules.withHeaders}/${report.modules.totalFiles} (${report.modules.headerPct}%) · >=800L hotspots: ${report.modules.largeModules}`,
     `  Boundaries : dependency violations=${report.boundaries.dependencyViolations} · persistence violations=${report.boundaries.persistenceViolations} · cross-service debt=${report.boundaries.privateServiceDebt} · naming debt=${report.boundaries.runtimeNamingDebt}`,
-    `  Quality    : silent catches=${report.quality.unexplainedSilentCatches.length} · low-comment >=400L modules=${report.quality.lowCommentLargeModules.length}`,
+    `  Quality    : silent catches=${report.quality.unexplainedSilentCatches.length} · low-comment >=400L modules=${report.quality.lowCommentLargeModules.length} · unsafe .map(fn)=${report.quality.unsafeMapCallbacks.length}`,
     `  Docs       : stale README npm scripts=${report.docs.staleReadmeScripts.length}`,
   ];
   for (const hit of report.quality.unexplainedSilentCatches) {
@@ -233,6 +286,9 @@ function formatReport(report) {
   }
   for (const mod of report.quality.lowCommentLargeModules) {
     lines.push(`    [LOW COMMENTS] ${mod.file} (${mod.lines}L, ${mod.comments} comment lines)`);
+  }
+  for (const trap of report.quality.unsafeMapCallbacks) {
+    lines.push(`    [UNSAFE .map()] ${trap.file}:${trap.line} .map(${trap.fn}) -> (${trap.params})`);
   }
   for (const bad of report.docs.staleReadmeScripts) {
     lines.push(`    [STALE SCRIPT] ${bad.file}: npm run ${bad.script}`);

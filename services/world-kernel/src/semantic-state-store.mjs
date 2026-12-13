@@ -134,11 +134,13 @@ export class SemanticStateStore {
 
   listStateHistory(threadId) {
     assertId("threadId", threadId);
+    // Pass `trusted = false` explicitly: `.map(rowToState)` passes array index 1, 2, ...
+    // as truthy `trusted`, silently bypassing digest verification on row 2+.
     return this.#database.prepare(`
       SELECT state_id,thread_id,domain,dimension,target_json,state_text,evidence_refs_json,
         as_of,supersedes_state_id,provenance_json,visibility,staleness,state_digest
       FROM semantic_state_records WHERE thread_id=? ORDER BY as_of,state_id
-    `).all(threadId).map(rowToState);
+    `).all(threadId).map((row) => rowToState(row, false));
   }
 
   listCurrentState(threadId) {
