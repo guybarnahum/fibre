@@ -63,6 +63,7 @@ function checkReadmeNpmScripts(rootDir) {
   const scripts = new Set(Object.keys(JSON.parse(readFileSync(pkgPath, "utf8")).scripts ?? {}));
   const candidates = [
     "README.md",
+    "docs/operations/daily-operations.md",
     "services/README.md",
     "infra/README.md",
     "integrations/README.md",
