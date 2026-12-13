@@ -1,0 +1,44 @@
+{
+  "$schema": "../../../../node_modules/wrangler/config-schema.json",
+  "name": "fibre-payments",
+  "main": "./worker.mjs",
+  "compatibility_date": "2026-08-31",
+  "rules": [
+    {
+      "type": "Text",
+      "globs": ["**/*.yaml"],
+      "fallthrough": true
+    }
+  ],
+  "vars": {
+    "FIBRE_DEPLOYMENT_ENV": "cloudflare"
+  },
+  "secrets": {
+    "required": [
+      "FIBRE_PRIVATE_TOKEN"
+    ]
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PAYMENTS_STATE",
+        "class_name": "FibrePaymentsDurableObject"
+      }
+    ]
+  },
+  "services": [
+    {
+      "binding": "BANKING",
+      "service": "fibre-banking"
+    }
+  ],
+  "exports": {
+    "FibrePaymentsDurableObject": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    }
+  },
+  "observability": {
+    "enabled": true
+  }
+}

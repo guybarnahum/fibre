@@ -1,0 +1,38 @@
+{
+  "$schema": "../../../../node_modules/wrangler/config-schema.json",
+  "name": "fibre-work-market",
+  "main": "./worker.mjs",
+  "compatibility_date": "2026-08-31",
+  "rules": [
+    {
+      "type": "Text",
+      "globs": ["**/*.yaml"],
+      "fallthrough": true
+    }
+  ],
+  "vars": {
+    "FIBRE_DEPLOYMENT_ENV": "cloudflare"
+  },
+  "secrets": {
+    "required": [
+      "FIBRE_PRIVATE_TOKEN"
+    ]
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "WORK_MARKET_STATE",
+        "class_name": "FibreWorkMarketDurableObject"
+      }
+    ]
+  },
+  "exports": {
+    "FibreWorkMarketDurableObject": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    }
+  },
+  "observability": {
+    "enabled": true
+  }
+}

@@ -6,7 +6,9 @@ Architecture documents define technical authorities, boundaries, flows, storage/
 
 ## Current organism architecture
 
-- [`system-overview.md`](system-overview.md) — primary planes and responsibility boundaries.
+- [`system-overview.md`](system-overview.md) — primary planes, organism causal chain, and the **Runtime Services Map** (all 9 Fibre World services).
+- [`diagram.md`](diagram.md) — Mermaid topology diagram of World Kernel and orthogonal Fibre World services (`Library`, `Work Market`, `Banking`, `Payments`, `Birth Center`, `FIA`, `Presentation`, `Asset Generator`).
+- [`module-map.md`](module-map.md) — auto-generated census (`npm run ops:module-map -- --write`) of every active runtime module across all 8 organism layers.
 - [`intrinsic-regulation.md`](intrinsic-regulation.md) — private predictive drives, intrinsic affect, interoception, person/place presence targets, and the R1-R4 organismic substrate.
 - [`regulation-drive-extensions.md`](regulation-drive-extensions.md) — **accepted plan, implementation open** for adding small evidenced drive evaluators, bounded genetic tuning, social scarcity, and considerate local-time/weekend contact through existing Body/World/Interior Cognition ([ADR-0025](../decisions/ADR-0025-extensible-body-regulation.md)).
 - [`interior-cognition.md`](interior-cognition.md) — reusable private-thought pipeline from organismic pressure through developed-self deliberation to domain-specific stance, plan, reflection or meaning.

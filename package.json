@@ -37,6 +37,7 @@
     "#infra/providers/cloudflare/scheduler": "./infra/providers/cloudflare/scheduler.mjs",
     "#infra/providers/cloudflare/presentation-channel-do": "./infra/providers/cloudflare/presentation-channel-do.mjs",
     "#infra/providers/cloudflare/portrait-thumbnail": "./infra/providers/cloudflare/portrait-thumbnail.mjs",
+    "#infra/deployments/*": "./infra/deployments/*",
     "#fixtures/*": "./fixtures/*",
     "#tools/*": "./tools/*",
     "#repo-root": "./tools/shared/repo-root.mjs"
@@ -59,6 +60,9 @@
     "deploy:birth-center:cloudflare:dry": "npx --yes wrangler@4.151.0 deploy --dry-run --config infra/deployments/birth-center/cloudflare/wrangler.jsonc",
     "deploy:admin-dashboard:cloudflare:dry": "npx --yes wrangler@4.151.0 deploy --dry-run --config infra/deployments/admin-dashboard/cloudflare/wrangler.jsonc",
     "deploy:library:cloudflare:dry": "npx --yes wrangler@4.151.0 deploy --dry-run --config infra/deployments/library/cloudflare/wrangler.jsonc",
+    "deploy:work-market:cloudflare:dry": "npx --yes wrangler@4.151.0 deploy --dry-run --config infra/deployments/work-market/cloudflare/wrangler.jsonc",
+    "deploy:banking:cloudflare:dry": "npx --yes wrangler@4.151.0 deploy --dry-run --config infra/deployments/banking/cloudflare/wrangler.jsonc",
+    "deploy:payments:cloudflare:dry": "npx --yes wrangler@4.151.0 deploy --dry-run --config infra/deployments/payments/cloudflare/wrangler.jsonc",
     "deploy:status-page:cloudflare:dry": "npx --yes wrangler@4.151.0 deploy --dry-run --config infra/deployments/status-page/cloudflare/wrangler.jsonc",
     "cloud:provision": "node tools/deployment/run-with-progress.mjs cloud:provision node --env-file-if-exists=.env tools/deployment/provision-cloudflare.mjs",
     "cloud:d1:migrate": "node tools/deployment/run-with-progress.mjs cloud:d1:migrate node --env-file-if-exists=.env tools/deployment/migrate-cloudflare-d1.mjs",

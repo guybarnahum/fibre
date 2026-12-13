@@ -298,6 +298,15 @@ A useful architectural shorthand is:
 
 > **Transactional storage owns the life. Object storage owns the objects. Git owns the laws, current fixtures and intentionally retained evidence.**
 
+## Orthogonal Fibre World service stores
+
+To keep the World Kernel Durable Object lean (row-read budget, clear domain isolation, and independent scaling/compliance), external-world institutions own separate stores behind their own service contracts:
+
+- **Library (`fibre-library-v1`, [ADR-0042](../decisions/ADR-0042-library-service.md)):** D1 catalogue (`fibre-library-catalog`) + R2 immutable edition bytes (`fibre-library-objects`), mirrored to `.fibre/library/library.sqlite` for offline rehearsals. World Kernel stores only `editionId` references and the verbatim passages read.
+- **Work Market (`fibre-work-v1`, [ADR-0047](../decisions/ADR-0047-economic-participation.md)):** Dedicated `InfraDriver.state` (`work_market` DO SQLite) holding append-only SHA-256 bound `work_offers`, public `work_responses`, `work_contracts`, `work_deliverables`, and `work_outcomes`. Strictly blind to Thread private interiority.
+- **Banking (`fibre-banking-v1`, [ADR-0047](../decisions/ADR-0047-economic-participation.md)):** Dedicated `InfraDriver.state` (`banking` DO SQLite) holding append-only **double-entry** `bank_accounts`, `bank_journals`, `bank_postings` (`SUM(signed_amount) = 0`), `bank_escrow_holds`, and `bank_escrow_resolutions`.
+- **Payments (`fibre-payments-v1`, [ADR-0047](../decisions/ADR-0047-economic-participation.md)):** Dedicated `InfraDriver.state` (`payments` DO SQLite) holding append-only `payment_intents`, idempotent `payment_webhook_events`, `payment_settlements`, and `payment_payouts`, isolating external rail credentials and settlement receipts from Banking and World Kernel.
+
 ## Repository/world separation
 
 Live Thread data is not committed to Git. The repository may contain schemas/migrations, synthetic fixtures, deterministic examples, redacted/frozen experiment artifacts, retained proof/replay instruments and human-readable validation reports.

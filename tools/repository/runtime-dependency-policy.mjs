@@ -103,7 +103,7 @@ function serviceProviderSelectionViolationsForSource(path, text) {
   if (!isRuntimeServiceSource(normalizedPath)) return [];
   const errors = [];
   for (const specifier of moduleSpecifiers(text)) {
-    if (specifier.startsWith("#infra/providers/")) {
+    if (specifier.startsWith("#infra/providers/") || specifier.startsWith("#infra/deployments/")) {
       errors.push(`Runtime dependency boundary: ${normalizedPath} selects concrete infrastructure provider ${specifier}; provider selection belongs in infra/deployments`);
     }
     if (specifier.startsWith("#integrations/") && !SERVICE_ALLOWED_INTEGRATION_SPECIFIERS.has(specifier)) {

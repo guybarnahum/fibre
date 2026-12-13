@@ -20,6 +20,11 @@ infra:
     capabilities:
       - state
       - scheduler
+  economic-local:
+    provider: local
+    driver: local-v1
+    capabilities:
+      - state
   cloudflare-local:
     provider: cloudflare
     driver: cloudflare-v1
@@ -102,3 +107,12 @@ services:
     infra: cloudflare-local
     integrations:
       openai-gpt-image-2-medium-v1: asset-image-openai
+  work-market:
+    runtime: node-local
+    infra: economic-local
+  banking:
+    runtime: node-local
+    infra: economic-local
+  payments:
+    runtime: node-local
+    infra: economic-local

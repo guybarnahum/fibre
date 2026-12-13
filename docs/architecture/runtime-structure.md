@@ -1,7 +1,7 @@
 ---
 id: architecture-runtime-structure
 status: accepted
-last-reviewed: 2026-08-25
+last-reviewed: 2026-12-12
 canonical: true
 ---
 
@@ -37,42 +37,65 @@ Dependencies point downward. Provider adapters do not define Fibre meaning, and 
 
 ## Target repository shape
 
-The shape below is directional, not permission to create empty directories:
+The live repository follows this ownership structure:
 
 ```text
 apps/
-  thread-editor/
+  admin-dashboard/
+  insidefibre-viewer/
+  status-page/
 
-domain/
-  package.json              # @fibre/domain
-  src/
-    <only shared semantic contracts>
+core/
+  src/                      # Pure species/Body core + shared value contracts (economic-contracts.mjs, civil identity, urges)
 
 infra/
-  package.json              # @fibre/infra
-  src/
-  cloudflare/
-  test/
+  infra-driver.mjs          # Provider-neutral technical contracts (#infra)
+  providers/
+    local/                  # Local Node & SQLite InfraDriver provider
+    cloudflare/             # Cloudflare DO SQLite, D1, R2, Queue, Scheduler provider
+  deployments/
+    environments/           # local.yaml, cloudflare.yaml
+    world-kernel/           # local/ & cloudflare/
+    birth-center/           # local/ & cloudflare/
+    fibre-identity-authority/
+    thread-presentation/
+    asset-generator/
+    library/                # cloudflare/ (D1 + R2)
+    work-market/            # cloudflare/ (DO SQLite)
+    banking/                # cloudflare/ (DO SQLite)
+    payments/               # cloudflare/ (DO SQLite + env.BANKING)
+
+integrations/
+  ai/                       # Reasoning & image model provider adapters
+  library/                  # Open-licence media source adapters & remote client
 
 services/
-  world-kernel/
-  birth-center/
-  thread-presentation/
-  asset-generator/
+  world-kernel/             # Thread personhood, LivedNow, Body bridge, encounters, memory, Thread-side work appraisal
+  birth-center/             # Genesis childhood & birth authority
+  fibre-identity-authority/ # FIN / FID civil credentials & proof rendering
+  thread-presentation/      # Public projection & visitor meet seam
+  asset-generator/          # Provider-neutral visual generation
+  work-market/              # Standalone public work offers, bids, contracts, deliverables & track records (ADR-0047)
+  banking/                  # Standalone double-entry ledger, accounts, escrow & living costs (ADR-0047)
+  payments/                 # Standalone external payment rail boundary, webhooks & payouts (ADR-0047)
+  population-lab/           # Offline genetic & population experiments
 
-<deployment composition>/
-  cloudflare/
-    <only processes that actually exist>
-
-tools/
+tools/                      # Validation, dry-runs, world:fast-forward, ops, library sync & deployment CLIs
 fixtures/
-schemas/
-scenarios/
-experiments/
 docs/
 ```
 
 There is intentionally no generic `packages/` layer. A directory communicates architectural ownership, not npm mechanics.
+
+## Orthogonal Fibre World services (Library, Work Market, Banking, Payments)
+
+Not all durable state in the Fibre World belongs inside the World Kernel Durable Object:
+
+- **World Kernel** keeps Thread personhood, lived continuity, private interiority, and relationships.
+- **Library** ([ADR-0042](../decisions/ADR-0042-library-service.md)) owns world media catalogues, content-addressed editions, and passages.
+- **Work Market**, **Banking**, and **Payments** ([ADR-0047](../decisions/ADR-0047-economic-participation.md)) own public work contracts/reputation, double-entry accounts/escrow, and external payment rails respectively.
+
+Cross-service runtime communication uses injected client ports (Web Fetch / Cloudflare Service Bindings) and pure shared contracts in `core/src/` (such as `#core/src/economic-contracts.mjs`). No service under `services/<A>/src/` may import private source files from `services/<B>/src/` (enforced by `tools/repository/runtime-dependency-policy.mjs`).
 
 ## Import discipline
 

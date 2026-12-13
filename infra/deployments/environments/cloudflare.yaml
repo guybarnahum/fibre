@@ -26,6 +26,17 @@ infra:
       - state
       - objects
       - workflows
+  library-cloudflare:
+    provider: cloudflare
+    driver: cloudflare-v1
+    capabilities:
+      - catalog
+      - objects
+  economic-cloudflare:
+    provider: cloudflare
+    driver: cloudflare-v1
+    capabilities:
+      - state
   cloudflare:
     provider: cloudflare
     driver: cloudflare-v1
@@ -156,3 +167,15 @@ services:
     infra: cloudflare
     integrations:
       openai-gpt-image-2-medium-v1: asset-image-openai
+  library:
+    runtime: cloudflare
+    infra: library-cloudflare
+  work-market:
+    runtime: cloudflare
+    infra: economic-cloudflare
+  banking:
+    runtime: cloudflare
+    infra: economic-cloudflare
+  payments:
+    runtime: cloudflare
+    infra: economic-cloudflare
