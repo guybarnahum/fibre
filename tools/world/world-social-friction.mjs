@@ -92,66 +92,69 @@ async function main(argv) {
     .filter((line) => line.startsWith('{"event":"model-capture"') && line.includes('"prompt":"social.live-turn'))
     .map((line) => liveTurn(JSON.parse(line))).filter((turn) => turn.threadId && turn.since !== null && turn.since > from);
   const db = new DatabaseSync(join(dir, "world.sqlite"), { readOnly: true });
-  const names = new Map(db.prepare("SELECT thread_id, json_extract(state_json,'$.identity.name') AS name FROM threads").all()
-    .map((row) => [row.thread_id, String(row.name ?? row.thread_id).split(" ")[0]]));
+  try {
+    const names = new Map(db.prepare("SELECT thread_id, json_extract(state_json,'$.identity.name') AS name FROM threads").all()
+      .map((row) => [row.thread_id, String(row.name ?? row.thread_id).split(" ")[0]]));
 
-  // Each spoken turn judged once; verdicts kept in the run, so a rerun is free.
-  const cache = join(dir, "friction-judged");
-  await mkdir(cache, { recursive: true });
-  const judge = createClaudeAdapter({ model: o.judge, apiKey: process.env.ANTHROPIC_API_KEY });
-  let cost = 0;
-  const spoken = turns.filter((turn) => turn.spoke && turn.said && turn.before);
-  await pool(spoken, o.concurrency, async (turn) => {
-    const material = { theOtherJustSaidOrDid: turn.before, thisPersonSaid: turn.said };
-    const file = join(cache, `${createHash("sha256").update(JSON.stringify({ judge: o.judge, material })).digest("hex").slice(0, 32)}.json`);
-    try { turn.friction = JSON.parse(await readFile(file, "utf8")).friction; return; } catch {}
-    const { system, schema } = JUDGE_TASKS.friction;
-    const { output, provenance } = await judge.invoke({ systemPrompt: system, input: material, responseSchema: schema });
-    cost += costOf(o.judge, provenance.usage) ?? 0;
-    turn.friction = output.friction === true;
-    await writeFile(file, JSON.stringify(output));
-  });
+    // Each spoken turn judged once; verdicts kept in the run, so a rerun is free.
+    const cache = join(dir, "friction-judged");
+    await mkdir(cache, { recursive: true });
+    const judge = createClaudeAdapter({ model: o.judge, apiKey: process.env.ANTHROPIC_API_KEY });
+    let cost = 0;
+    const spoken = turns.filter((turn) => turn.spoke && turn.said && turn.before);
+    await pool(spoken, o.concurrency, async (turn) => {
+      const material = { theOtherJustSaidOrDid: turn.before, thisPersonSaid: turn.said };
+      const file = join(cache, `${createHash("sha256").update(JSON.stringify({ judge: o.judge, material })).digest("hex").slice(0, 32)}.json`);
+      try { turn.friction = JSON.parse(await readFile(file, "utf8")).friction; return; } catch {}
+      const { system, schema } = JUDGE_TASKS.friction;
+      const { output, provenance } = await judge.invoke({ systemPrompt: system, input: material, responseSchema: schema });
+      cost += costOf(o.judge, provenance.usage) ?? 0;
+      turn.friction = output.friction === true;
+      await writeFile(file, JSON.stringify(output));
+    });
 
-  // The cockpit's shape: by the World's own encounter (the first conversation
-  // of the two after the stay the turn was taken in began) and by pair.
-  const conversation = db.prepare(`SELECT t.encounter_ref AS id, s.story_json FROM thread_encounter_story_timeline t
-    JOIN encounter_story_records s ON s.encounter_id=t.encounter_ref
-    WHERE t.thread_id=? AND t.occurred_at>=? ORDER BY t.occurred_at LIMIT 8`);
-  const encounterOf = (turn) => conversation.all(turn.threadId, turn.since).find(({ story_json: json }) =>
-    (JSON.parse(json).beats ?? []).some((beat) => beat.actorThreadId === turn.otherId))?.id ?? null;
-  const pairs = {}, encounters = {};
-  for (const turn of spoken) {
-    pairs[turn.threadId] ??= {};
-    const pair = pairs[turn.threadId][turn.otherId] ??= { turns: 0, friction: 0 };
-    pair.turns += 1; pair.friction += turn.friction ? 1 : 0;
-    const id = encounterOf(turn);
-    if (id === null) continue;
-    const encounter = encounters[id] ??= { turns: 0, friction: 0 };
-    encounter.turns += 1; encounter.friction += turn.friction ? 1 : 0;
+    // The cockpit's shape: by the World's own encounter (the first conversation
+    // of the two after the stay the turn was taken in began) and by pair.
+    const conversation = db.prepare(`SELECT t.encounter_ref AS id, s.story_json FROM thread_encounter_story_timeline t
+      JOIN encounter_story_records s ON s.encounter_id=t.encounter_ref
+      WHERE t.thread_id=? AND t.occurred_at>=? ORDER BY t.occurred_at LIMIT 8`);
+    const encounterOf = (turn) => conversation.all(turn.threadId, turn.since).find(({ story_json: json }) =>
+      (JSON.parse(json).beats ?? []).some((beat) => beat.actorThreadId === turn.otherId))?.id ?? null;
+    const pairs = {}, encounters = {};
+    for (const turn of spoken) {
+      pairs[turn.threadId] ??= {};
+      const pair = pairs[turn.threadId][turn.otherId] ??= { turns: 0, friction: 0 };
+      pair.turns += 1; pair.friction += turn.friction ? 1 : 0;
+      const id = encounterOf(turn);
+      if (id === null) continue;
+      const encounter = encounters[id] ??= { turns: 0, friction: 0 };
+      encounter.turns += 1; encounter.friction += turn.friction ? 1 : 0;
+    }
+    await writeFile(join(dir, "social-friction.json"), JSON.stringify({ from, to: report.to, judge: o.judge, encounters, pairs }, null, 2));
+
+    const frictions = spoken.filter((turn) => turn.friction).length;
+    const silentWhen = (felt) => { const all = turns.filter((turn) => felt(turn.tired));
+      return { silent: all.filter((turn) => !turn.spoke).length, of: all.length }; };
+    const tired = silentWhen((level) => level > 0), calm = silentWhen((level) => level === 0);
+    const graded = TIREDNESS.map((name, level) => ({ name, ...silentWhen((felt) => felt === level) }));
+    const rate = ({ silent, of }) => of === 0 ? null : silent / of;
+    const shift = rate(tired) === null || rate(calm) === null ? null : rate(tired) - rate(calm);
+    const favourites = favouritesOf(approachesOf(db, from, report.to));
+    const pct = (x) => x === null ? "—" : `${Math.round(100 * x)}%`;
+    console.log(`G4.1 social friction · rehearsal ${report.label} · ${from.slice(0, 16)}Z → ${report.to.slice(0, 16)}Z · judge ${o.judge} ($${cost.toFixed(2)} new)`);
+    for (const [threadId, others] of Object.entries(pairs)) {
+      console.log(`  ${names.get(threadId)}: ${Object.entries(others).map(([otherId, p]) => `${names.get(otherId)} ${p.friction}/${p.turns}`).join(" · ")}`);
+    }
+    console.log(`G4.1 friction (R): spoken turns judged friction / spoken turns = ${frictions}/${spoken.length} = ${pct(spoken.length ? frictions / spoken.length : null)}; target 5–20% (−0.35 at 0% or ≥ 40%)`);
+    console.log(`G4.1 favourites (R): Threads seeking their most-sought person ≥ 2× the rest (of those who sought people ≥ 3 times) = ${pct(favourites.share)}`
+      + ` (${favourites.rows.map((row) => `${names.get(row.threadId)} ${row.ratio === Infinity ? "only one" : row.ratio.toFixed(1)}×`).join(", ") || "none"}); target ≥ 75%`);
+    console.log(`G4.1 leaving when tired (R): turns left silent when the Body felt tired of talk ${tired.silent}/${tired.of}`
+      + ` vs otherwise ${calm.silent}/${calm.of}; shift ${shift === null ? "—" : `${shift >= 0 ? "+" : ""}${shift.toFixed(2)}`}; target ≥ +0.20`);
+    console.log(`  silent by how tired of talk: ${graded.map((g) => `${g.name} ${g.silent}/${g.of}`).join(" · ")}`);
+    console.log(`evidence: ${join(o.run, "social-friction.json")}`);
+  } finally {
+    db.close();
   }
-  await writeFile(join(dir, "social-friction.json"), JSON.stringify({ from, to: report.to, judge: o.judge, encounters, pairs }, null, 2));
-
-  const frictions = spoken.filter((turn) => turn.friction).length;
-  const silentWhen = (felt) => { const all = turns.filter((turn) => felt(turn.tired));
-    return { silent: all.filter((turn) => !turn.spoke).length, of: all.length }; };
-  const tired = silentWhen((level) => level > 0), calm = silentWhen((level) => level === 0);
-  const graded = TIREDNESS.map((name, level) => ({ name, ...silentWhen((felt) => felt === level) }));
-  const rate = ({ silent, of }) => of === 0 ? null : silent / of;
-  const shift = rate(tired) === null || rate(calm) === null ? null : rate(tired) - rate(calm);
-  const favourites = favouritesOf(approachesOf(db, from, report.to));
-  const pct = (x) => x === null ? "—" : `${Math.round(100 * x)}%`;
-  console.log(`G4.1 social friction · rehearsal ${report.label} · ${from.slice(0, 16)}Z → ${report.to.slice(0, 16)}Z · judge ${o.judge} ($${cost.toFixed(2)} new)`);
-  for (const [threadId, others] of Object.entries(pairs)) {
-    console.log(`  ${names.get(threadId)}: ${Object.entries(others).map(([otherId, p]) => `${names.get(otherId)} ${p.friction}/${p.turns}`).join(" · ")}`);
-  }
-  console.log(`G4.1 friction (R): spoken turns judged friction / spoken turns = ${frictions}/${spoken.length} = ${pct(spoken.length ? frictions / spoken.length : null)}; target 5–20% (−0.35 at 0% or ≥ 40%)`);
-  console.log(`G4.1 favourites (R): Threads seeking their most-sought person ≥ 2× the rest (of those who sought people ≥ 3 times) = ${pct(favourites.share)}`
-    + ` (${favourites.rows.map((row) => `${names.get(row.threadId)} ${row.ratio === Infinity ? "only one" : row.ratio.toFixed(1)}×`).join(", ") || "none"}); target ≥ 75%`);
-  console.log(`G4.1 leaving when tired (R): turns left silent when the Body felt tired of talk ${tired.silent}/${tired.of}`
-    + ` vs otherwise ${calm.silent}/${calm.of}; shift ${shift === null ? "—" : `${shift >= 0 ? "+" : ""}${shift.toFixed(2)}`}; target ≥ +0.20`);
-  console.log(`  silent by how tired of talk: ${graded.map((g) => `${g.name} ${g.silent}/${g.of}`).join(" · ")}`);
-  console.log(`evidence: ${join(o.run, "social-friction.json")}`);
-  db.close();
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

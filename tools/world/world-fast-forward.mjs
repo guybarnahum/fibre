@@ -218,8 +218,9 @@ async function main(argv) {
   const runtime = createWorldReconciliationRuntime({ infraDriver: alarm, process: reconciliationProcess,
     now: clock.ms, storage, intervalMs: 5_000 });
   const worldStore = openWorldStore(storage);
-  const journal = createThreadJournalBook({ storage, experienceStore: openLivedExperienceStore(storage) });
-  createLivedWorldProcesses({
+  const journalExperienceStore = openLivedExperienceStore(storage);
+  const journal = createThreadJournalBook({ storage, experienceStore: journalExperienceStore });
+  const processes = createLivedWorldProcesses({
     worldStorage: storage, worldStore, reconciliationRuntime: runtime, reconciliationProcess,
     reasoningFor, meaningEmbedder: () => embedder,
     resolveDestinationGeography: username ? (destination) => resolveGeoNamesLocality({ ...destination, username }) : null,
@@ -237,71 +238,84 @@ async function main(argv) {
   }).all();
   let appliedRest = o.rest;
   let appliedWake = [];
-  if (o.only.length > 0 || o.rest.length > 0 || o.wakeAll) {
-    const db = new DatabaseSync(path, { readOnly: true });
-    let activeThreads;
-    try {
-      activeThreads = db.prepare("SELECT thread_id, state_json FROM threads WHERE status != 'retired'").all().map((row) => {
-        const st = JSON.parse(row.state_json);
-        return { threadId: row.thread_id, name: st.identity?.name ?? row.thread_id };
-      });
-    } finally { db.close(); }
-    const selection = resolveThreadSelection({ threads: activeThreads, only: o.only, rest: o.rest, wakeAll: o.wakeAll });
-    appliedRest = selection.toRest;
-    appliedWake = selection.toWake;
-    const rest = openThreadLifeRestStore(storage);
-    for (const threadId of appliedWake) rest.wake({ threadId, reason: "woken for rehearsal", actor: "operator:fast-forward", at: clock.iso() });
-    for (const threadId of appliedRest) rest.rest({ threadId, reason: "rested for a smaller rehearsal", actor: "operator:fast-forward", at: clock.iso() });
-    rest.close?.();
-  }
-
-  const before = readWorldRun({ path, from: startedAt, to: startedAt });
-  console.log(`World ${meta.env} at ${startedAt} (snapshot ${String(meta.gitSha).slice(0, 7)}) · ${o.days} day${o.days === 1 ? "" : "s"} · ${before.living.length} living Threads`);
-  for (const thread of before.living) console.log(`  ${thread.name} · ${thread.urges}`);
-  for (const { job, spec } of o.routes) console.log(`  ${job} thinks with ${spec}`);
-  if (o.policy !== null) console.log("  organism policy overridden");
-
-  // Optional G1 economic rehearsal harness (Work Market + Banking SQLite stores).
   let economy = null;
-  if (o.workOffers !== null) {
-    const { createFastForwardEconomy } = await import("./fast-forward-economy.mjs");
-    const schedule = JSON.parse(await readFile(resolve(o.workOffers), "utf8"));
-    economy = await createFastForwardEconomy({
-      runDir: dir,
-      schedule,
-      startedAt,
-      livingThreads: before.living,
-      worldStorage: storage,
-      worldStore,
-      modelAdapter: reasoningFor("interior.work-offer"),
-      log,
-    });
-    console.log(`  work-offers loaded: ${o.workOffers} (${schedule.offers?.length ?? 0} scheduled)`);
-  }
+  let result;
+  let economySummary = null;
+  let libraryStats = null;
+  try {
+    if (o.only.length > 0 || o.rest.length > 0 || o.wakeAll) {
+      const db = new DatabaseSync(path, { readOnly: true });
+      let activeThreads;
+      try {
+        activeThreads = db.prepare("SELECT thread_id, state_json FROM threads WHERE status != 'retired'").all().map((row) => {
+          const st = JSON.parse(row.state_json);
+          return { threadId: row.thread_id, name: st.identity?.name ?? row.thread_id };
+        });
+      } finally { db.close(); }
+      const selection = resolveThreadSelection({ threads: activeThreads, only: o.only, rest: o.rest, wakeAll: o.wakeAll });
+      appliedRest = selection.toRest;
+      appliedWake = selection.toWake;
+      const rest = openThreadLifeRestStore(storage);
+      try {
+        for (const threadId of appliedWake) rest.wake({ threadId, reason: "woken for rehearsal", actor: "operator:fast-forward", at: clock.iso() });
+        for (const threadId of appliedRest) rest.rest({ threadId, reason: "rested for a smaller rehearsal", actor: "operator:fast-forward", at: clock.iso() });
+      } finally { rest.close?.(); }
+    }
 
-  let lastHour = null;
-  const result = await fastForward({ runtime, alarm, clock, endMs,
-    shouldStop: () => cost >= o.maxCost ? `spending cap $${o.maxCost} reached` : null,
-    onPass: async ({ passes, at }) => {
-      if (economy !== null) await economy.tickAt(at);
-      const hour = at.slice(0, 13);
-      if (hour === lastHour) return;
-      lastHour = hour;
-      const day = Math.floor((Date.parse(at) - Date.parse(startedAt)) / 86_400_000) + 1;
-      console.log(JSON.stringify({ event: "world-fast-forward-progress",
-        progress: `day ${day} ${at.slice(11, 16)}Z · ${passes} passes · ${calls} model calls · $${cost.toFixed(2)}` }));
-    } });
-  const economySummary = economy === null ? null : await economy.summary();
-  economy?.close();
-  trace.restore();
-  await new Promise((done) => events.end(done));
+    const before = readWorldRun({ path, from: startedAt, to: startedAt });
+    console.log(`World ${meta.env} at ${startedAt} (snapshot ${String(meta.gitSha).slice(0, 7)}) · ${o.days} day${o.days === 1 ? "" : "s"} · ${before.living.length} living Threads`);
+    for (const thread of before.living) console.log(`  ${thread.name} · ${thread.urges}`);
+    for (const { job, spec } of o.routes) console.log(`  ${job} thinks with ${spec}`);
+    if (o.policy !== null) console.log("  organism policy overridden");
+
+    // Optional G1 economic rehearsal harness (Work Market + Banking SQLite stores).
+    if (o.workOffers !== null) {
+      const { createFastForwardEconomy } = await import("./fast-forward-economy.mjs");
+      const schedule = JSON.parse(await readFile(resolve(o.workOffers), "utf8"));
+      economy = await createFastForwardEconomy({
+        runDir: dir,
+        schedule,
+        startedAt,
+        livingThreads: before.living,
+        worldStorage: storage,
+        worldStore,
+        modelAdapter: reasoningFor("interior.work-offer"),
+        log,
+      });
+      console.log(`  work-offers loaded: ${o.workOffers} (${schedule.offers?.length ?? 0} scheduled)`);
+    }
+
+    let lastHour = null;
+    result = await fastForward({ runtime, alarm, clock, endMs,
+      shouldStop: () => cost >= o.maxCost ? `spending cap $${o.maxCost} reached` : null,
+      onPass: async ({ passes, at }) => {
+        if (economy !== null) await economy.tickAt(at);
+        const hour = at.slice(0, 13);
+        if (hour === lastHour) return;
+        lastHour = hour;
+        const day = Math.floor((Date.parse(at) - Date.parse(startedAt)) / 86_400_000) + 1;
+        console.log(JSON.stringify({ event: "world-fast-forward-progress",
+          progress: `day ${day} ${at.slice(11, 16)}Z · ${passes} passes · ${calls} model calls · $${cost.toFixed(2)}` }));
+      } });
+    economySummary = economy === null ? null : await economy.summary();
+    libraryStats = library === null ? null : library.stats();
+  } finally {
+    economy?.close();
+    processes.close();
+    journal.close();
+    journalExperienceStore.close();
+    worldStore.close();
+    library?.close?.();
+    trace.restore();
+    await new Promise((done) => events.end(done));
+  }
 
   const captures = (await readFile(join(dir, "events.jsonl"), "utf8")).split("\n")
     .filter((line) => line.startsWith('{"event":"model-capture"')).map((line) => JSON.parse(line));
   const run = readWorldRun({ path, from: startedAt, to: clock.iso(), captures });
   const days = (clock.ms() - Date.parse(startedAt)) / 86_400_000;
   const report = { snapshot: { at: meta.at, gitSha: meta.gitSha }, label: o.label, routes: o.routes, policy: o.policy,
-    library: library === null ? null : { path: o.library, ...library.stats() },
+    library: libraryStats === null ? null : { path: o.library, ...libraryStats },
     economy: economySummary,
     rested: appliedRest, woken: appliedWake, from: startedAt, to: clock.iso(), passes: result.passes, stopped: result.stopped,
     modelCalls: calls, cost, costPerThreadDay: run.living.length && days > 0 ? cost / (run.living.length * days) : null,

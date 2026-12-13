@@ -350,11 +350,12 @@ export class WorkMarketStore {
     return row === undefined ? null : parseVerifiedJson(`bid ${bidId}`, row, row.record_digest);
   }
 
-  listBids(offerId) {
+  listBids(offerId, { limit = 100 } = {}) {
     assertNonEmptyString("offerId", offerId);
+    const bounded = Math.max(1, Math.min(500, Math.trunc(Number(limit) || 100)));
     return this.#database.prepare(
-      "SELECT record_json,record_digest FROM work_bids WHERE offer_id=? ORDER BY proposed_credits ASC, submitted_at ASC",
-    ).all(offerId).map((row) => parseVerifiedJson("bid", row, row.record_digest));
+      "SELECT record_json,record_digest FROM work_bids WHERE offer_id=? ORDER BY proposed_credits ASC, submitted_at ASC LIMIT ?",
+    ).all(offerId, bounded).map((row) => parseVerifiedJson("bid", row, row.record_digest));
   }
 
   // Buyer awards an open brief to one winning Thread bid, binding the winning
@@ -498,11 +499,12 @@ export class WorkMarketStore {
     return row === undefined ? null : parseVerifiedJson(`contract ${contractId}`, row, row.record_digest);
   }
 
-  listContracts(actorRef) {
+  listContracts(actorRef, { limit = 100 } = {}) {
     const normalizedActor = assertActorRef("actorRef", actorRef);
+    const bounded = Math.max(1, Math.min(500, Math.trunc(Number(limit) || 100)));
     return this.#database.prepare(
-      "SELECT record_json,record_digest FROM work_contracts WHERE actor_ref=? ORDER BY accepted_at DESC",
-    ).all(normalizedActor).map((row) => parseVerifiedJson("contract", row, row.record_digest));
+      "SELECT record_json,record_digest FROM work_contracts WHERE actor_ref=? ORDER BY accepted_at DESC LIMIT ?",
+    ).all(normalizedActor, bounded).map((row) => parseVerifiedJson("contract", row, row.record_digest));
   }
 
   recordDeliverable({ contractId, actorRef, summary, contentText, submittedAt }) {
@@ -618,34 +620,45 @@ export class WorkMarketStore {
 
   buyerTrackRecord(buyerRef, { actorRef = null } = {}) {
     const normalizedBuyer = assertActorRef("buyerTrackRecord buyerRef", buyerRef);
-    const rows = actorRef === null
+    const normalizedActor = actorRef === null ? null : assertActorRef("buyerTrackRecord actorRef", actorRef);
+    const aggRows = normalizedActor === null
       ? this.#database.prepare(
-        "SELECT verdict,settled_credits,record_json FROM work_outcomes WHERE buyer_ref=? ORDER BY recorded_at DESC",
+        "SELECT verdict, COUNT(*) AS n, COALESCE(SUM(settled_credits), 0) AS settled FROM work_outcomes WHERE buyer_ref=? GROUP BY verdict",
       ).all(normalizedBuyer)
       : this.#database.prepare(
-        "SELECT verdict,settled_credits,record_json FROM work_outcomes WHERE buyer_ref=? AND actor_ref=? ORDER BY recorded_at DESC",
-      ).all(normalizedBuyer, assertActorRef("buyerTrackRecord actorRef", actorRef));
+        "SELECT verdict, COUNT(*) AS n, COALESCE(SUM(settled_credits), 0) AS settled FROM work_outcomes WHERE buyer_ref=? AND actor_ref=? GROUP BY verdict",
+      ).all(normalizedBuyer, normalizedActor);
+    let outcomes = 0;
     let accepted = 0;
     let revisions = 0;
     let rejected = 0;
     let disputed = 0;
     let totalSettledCredits = 0;
-    for (const row of rows) {
-      if (row.verdict === "accepted") accepted += 1;
-      else if (row.verdict === "revision_requested") revisions += 1;
-      else if (row.verdict === "rejected") rejected += 1;
-      else if (row.verdict === "disputed") disputed += 1;
-      totalSettledCredits += Number(row.settled_credits ?? 0);
+    for (const row of aggRows) {
+      const n = Number(row.n ?? 0);
+      outcomes += n;
+      if (row.verdict === "accepted") accepted += n;
+      else if (row.verdict === "revision_requested") revisions += n;
+      else if (row.verdict === "rejected") rejected += n;
+      else if (row.verdict === "disputed") disputed += n;
+      totalSettledCredits += Number(row.settled ?? 0);
     }
+    const recentRows = normalizedActor === null
+      ? this.#database.prepare(
+        "SELECT verdict, record_json FROM work_outcomes WHERE buyer_ref=? ORDER BY recorded_at DESC LIMIT 3",
+      ).all(normalizedBuyer)
+      : this.#database.prepare(
+        "SELECT verdict, record_json FROM work_outcomes WHERE buyer_ref=? AND actor_ref=? ORDER BY recorded_at DESC LIMIT 3",
+      ).all(normalizedBuyer, normalizedActor);
     return Object.freeze({
       buyerRef: normalizedBuyer,
-      outcomes: rows.length,
+      outcomes,
       accepted,
       revisions,
       rejected,
       disputed,
       totalSettledCredits,
-      recentFeedback: Object.freeze(rows.slice(0, 3).map((r) => {
+      recentFeedback: Object.freeze(recentRows.map((r) => {
         const parsed = JSON.parse(r.record_json);
         return Object.freeze({ verdict: r.verdict, feedback: parsed.feedback, recordedAt: parsed.recordedAt });
       })),
@@ -654,29 +667,38 @@ export class WorkMarketStore {
 
   workerTrackRecord(actorRef) {
     const normalizedActor = assertActorRef("workerTrackRecord actorRef", actorRef);
-    const rows = this.#database.prepare(
-      "SELECT verdict,settled_credits,record_json FROM work_outcomes WHERE actor_ref=? ORDER BY recorded_at DESC",
-    ).all(normalizedActor);
+    const aggRows = this.#database.prepare(`
+      SELECT
+        verdict,
+        COUNT(*) AS n,
+        COALESCE(SUM(settled_credits), 0) AS earned,
+        SUM(CASE WHEN json_extract(record_json, '$.onTime') = 1 THEN 1 ELSE 0 END) AS on_time
+      FROM work_outcomes
+      WHERE actor_ref=?
+      GROUP BY verdict
+    `).all(normalizedActor);
+    let outcomes = 0;
     let accepted = 0;
     let rejected = 0;
     let disputed = 0;
     let onTime = 0;
     let totalEarnedCredits = 0;
-    for (const row of rows) {
-      const parsed = JSON.parse(row.record_json);
-      if (row.verdict === "accepted") accepted += 1;
-      else if (row.verdict === "rejected") rejected += 1;
-      else if (row.verdict === "disputed") disputed += 1;
-      if (parsed.onTime === true) onTime += 1;
-      totalEarnedCredits += Number(row.settled_credits ?? 0);
+    for (const row of aggRows) {
+      const n = Number(row.n ?? 0);
+      outcomes += n;
+      if (row.verdict === "accepted") accepted += n;
+      else if (row.verdict === "rejected") rejected += n;
+      else if (row.verdict === "disputed") disputed += n;
+      onTime += Number(row.on_time ?? 0);
+      totalEarnedCredits += Number(row.earned ?? 0);
     }
     return Object.freeze({
       actorRef: normalizedActor,
-      outcomes: rows.length,
+      outcomes,
       accepted,
       rejected,
       disputed,
-      onTimeRate: rows.length > 0 ? onTime / rows.length : null,
+      onTimeRate: outcomes > 0 ? onTime / outcomes : null,
       totalEarnedCredits,
     });
   }

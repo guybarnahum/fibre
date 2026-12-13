@@ -420,7 +420,8 @@ function replayRun(dir, policy) {
   const world = openWorldStore(storage, { readOnly: true });
   const exp = openLivedExperienceStore(storage, { readOnly: true });
   const db = new DatabaseSync(sqlitePath, { readOnly: true });
-  const fromMs = Date.parse(report.from), toMs = Date.parse(report.to);
+  try {
+    const fromMs = Date.parse(report.from), toMs = Date.parse(report.to);
 
   const summary = {
     asBuilt: { samples: 0, felt: 0, strong40: 0, strong60: 0, bright: 0, sour: 0, maxP: 0, sumP: 0 },
@@ -522,8 +523,12 @@ function replayRun(dir, policy) {
       engSourPct: r2(100 * engSour / Math.max(1, n)),
     });
   }
-  db.close(); exp.close(); world.close();
-  return { label: report.label, summary, perThread };
+    return { label: report.label, summary, perThread };
+  } finally {
+    db.close();
+    exp.close();
+    world.close();
+  }
 }
 
 function parseArgs(argv) {

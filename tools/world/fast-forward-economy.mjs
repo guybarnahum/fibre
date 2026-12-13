@@ -70,80 +70,92 @@ export async function createFastForwardEconomy({
   const situatedLifeStore = openSituatedLifeStore(worldStorage);
   const experienceStore = openLivedExperienceStore(worldStorage);
 
-  const economicWork = createEconomicWorkService({
-    worldReader: worldStore,
-    livedNowStore,
-    identityStore,
-    semanticStateStore,
-    memoryStore,
-    situatedLifeStore,
-    experienceStore,
-    workMarketClient,
-    bankingClient,
-    modelAdapter,
-  });
-
-  // Seed buyer accounts in Banking via real double-entry deposits.
-  const buyers = Array.isArray(schedule.buyers) ? schedule.buyers : [];
-  for (const [index, buyer] of buyers.entries()) {
-    const credits = Number(buyer?.initialCredits ?? 0);
-    if (!buyer?.buyerRef || !(credits > 0)) continue;
-    await bankingClient.deposit({
-      accountRef: buyer.buyerRef,
-      amount: credits,
-      refId: `ff_seed_${index}_${buyer.buyerRef}`,
-      occurredAt: startedAt,
-      note: "Fast-forward rehearsal buyer funding",
-    });
+  function close() {
+    experienceStore.close?.();
+    situatedLifeStore.close?.();
+    memoryStore.close?.();
+    semanticStateStore.close?.();
+    identityStore.close?.();
+    livedNowStore.close?.();
+    workMarketStore.close?.();
+    bankingStore.close?.();
   }
 
-  const startMs = Date.parse(startedAt);
-  const dailyLivingCostCredits = Math.max(0, Math.round(Number(schedule.dailyLivingCostCredits ?? 0)));
-  const corporateTaxRate = Number.isFinite(Number(schedule.corporateTaxRate))
-    ? Math.max(0, Math.min(0.9, Number(schedule.corporateTaxRate)))
-    : 0;
-  const chargedDays = new Set();
+  try {
+    const economicWork = createEconomicWorkService({
+      worldReader: worldStore,
+      livedNowStore,
+      identityStore,
+      semanticStateStore,
+      memoryStore,
+      situatedLifeStore,
+      experienceStore,
+      workMarketClient,
+      bankingClient,
+      modelAdapter,
+    });
 
-  const pendingOffers = [];
-  const pendingOpenBriefs = [];
-  const pendingDeliveries = [];
-  const stats = {
-    presented: 0,
-    openBriefs: 0,
-    bids: 0,
-    subcontracts: 0,
-    skippedInactive: 0,
-    decisions: { accept: 0, counter: 0, clarify: 0, refuse: 0 },
-    contracts: 0,
-    deliverables: 0,
-    verdicts: { accepted: 0, revision_requested: 0, rejected: 0, disputed: 0 },
-    livingCostDebits: 0,
-    taxWithheldCredits: 0,
-    failures: 0,
-  };
-
-  for (const [index, entry] of (Array.isArray(schedule.offers) ? schedule.offers : []).entries()) {
-    const threadId = matchThreadId(entry.thread, livingThreads);
-    if (threadId === null) {
-      stats.skippedInactive += 1;
-      continue;
+    // Seed buyer accounts in Banking via real double-entry deposits.
+    const buyers = Array.isArray(schedule.buyers) ? schedule.buyers : [];
+    for (const [index, buyer] of buyers.entries()) {
+      const credits = Number(buyer?.initialCredits ?? 0);
+      if (!buyer?.buyerRef || !(credits > 0)) continue;
+      await bankingClient.deposit({
+        accountRef: buyer.buyerRef,
+        amount: credits,
+        refId: `ff_seed_${index}_${buyer.buyerRef}`,
+        occurredAt: startedAt,
+        note: "Fast-forward rehearsal buyer funding",
+      });
     }
-    const deliverAtMs = startMs + Math.round(Number(entry.deliverAtOffsetHours ?? 1) * HOUR_MS);
-    const deadlineOffsetHours = Number(entry.offer?.deadlineOffsetHours ?? 24);
-    pendingOffers.push({
-      id: `${entry.offer?.offerId ?? `offer_${index + 1}`}:${threadId}`,
-      deliverAtMs,
-      threadId,
-      rawOffer: {
-        ...entry.offer,
-        deadlineAt: entry.offer?.deadlineAt
-          ?? new Date(deliverAtMs + Math.round(deadlineOffsetHours * HOUR_MS)).toISOString(),
-      },
-      autoDeliver: entry.autoDeliver ?? null,
-      done: false,
-    });
-    delete pendingOffers.at(-1).rawOffer.deadlineOffsetHours;
-  }
+
+    const startMs = Date.parse(startedAt);
+    const dailyLivingCostCredits = Math.max(0, Math.round(Number(schedule.dailyLivingCostCredits ?? 0)));
+    const corporateTaxRate = Number.isFinite(Number(schedule.corporateTaxRate))
+      ? Math.max(0, Math.min(0.9, Number(schedule.corporateTaxRate)))
+      : 0;
+    const chargedDays = new Set();
+
+    const pendingOffers = [];
+    const pendingOpenBriefs = [];
+    const pendingDeliveries = [];
+    const stats = {
+      presented: 0,
+      openBriefs: 0,
+      bids: 0,
+      subcontracts: 0,
+      skippedInactive: 0,
+      decisions: { accept: 0, counter: 0, clarify: 0, refuse: 0 },
+      contracts: 0,
+      deliverables: 0,
+      verdicts: { accepted: 0, revision_requested: 0, rejected: 0, disputed: 0 },
+      livingCostDebits: 0,
+      taxWithheldCredits: 0,
+      failures: 0,
+    };
+
+    for (const [index, entry] of (Array.isArray(schedule.offers) ? schedule.offers : []).entries()) {
+      const threadId = matchThreadId(entry.thread, livingThreads);
+      if (threadId === null) {
+        stats.skippedInactive += 1;
+        continue;
+      }
+      const deliverAtMs = startMs + Math.round(Number(entry.deliverAtOffsetHours ?? 1) * HOUR_MS);
+      const deadlineOffsetHours = Number(entry.offer?.deadlineOffsetHours ?? 24);
+      pendingOffers.push({
+        id: `${entry.offer?.offerId ?? `offer_${index + 1}`}:${threadId}`,
+        deliverAtMs,
+        threadId,
+        rawOffer: {
+          ...entry.offer,
+          deadlineAt: entry.offer?.deadlineAt
+            ?? new Date(deliverAtMs + Math.round(deadlineOffsetHours * HOUR_MS)).toISOString(),
+        },
+        autoDeliver: entry.autoDeliver ?? null,
+        done: false,
+      });
+      delete pendingOffers.at(-1).rawOffer.deadlineOffsetHours;
+    }
 
   for (const [index, entry] of (Array.isArray(schedule.openBriefs) ? schedule.openBriefs : []).entries()) {
     const candidateSelectors = Array.isArray(entry.candidates) ? entry.candidates : livingThreads.map((t) => t.threadId);
@@ -361,16 +373,9 @@ export async function createFastForwardEconomy({
     });
   }
 
-  function close() {
-    experienceStore.close?.();
-    situatedLifeStore.close?.();
-    memoryStore.close?.();
-    semanticStateStore.close?.();
-    identityStore.close?.();
-    livedNowStore.close?.();
-    workMarketStore.close?.();
-    bankingStore.close?.();
+    return Object.freeze({ tickAt, summary, close });
+  } catch (error) {
+    close();
+    throw error;
   }
-
-  return Object.freeze({ tickAt, summary, close });
 }

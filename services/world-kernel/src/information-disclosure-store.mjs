@@ -13,7 +13,9 @@ const read = (rows) => rows.map((row) => Object.freeze(JSON.parse(row.record_jso
 export function publicWhereaboutsIn(database, threadIds) {
   if (!Array.isArray(threadIds) || threadIds.length > MAX_THREADS) throw new TypeError(`at most ${MAX_THREADS} Threads`);
   const rows = read(database.prepare(`SELECT record_json FROM information_disclosure_records
-    WHERE about_thread_id IN (SELECT value FROM json_each(?)) AND audience='public'`).all(JSON.stringify(threadIds)));
+    WHERE about_thread_id IN (SELECT value FROM json_each(?))
+      AND item_kind IN ('whereabouts.home','whereabouts.now')
+      AND audience='public'`).all(JSON.stringify(threadIds)));
   return new Map(threadIds.map((threadId) => [threadId,
     publicWhereaboutsOf(rows.filter((item) => item.aboutThreadId === threadId))]));
 }

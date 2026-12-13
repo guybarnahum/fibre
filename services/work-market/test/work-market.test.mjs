@@ -111,10 +111,15 @@ test("Work Market service: HTTP boundary, SHA-256 offer binding, public response
 
     const buyerRep = await client.buyerTrackRecord("org:addis_press", { actorRef: "thread:thr_kaleb_01" });
     const workerRep = await client.workerTrackRecord("thread:thr_kaleb_01");
+    assert.equal(buyerRep.outcomes, 1);
     assert.equal(buyerRep.accepted, 1);
     assert.equal(buyerRep.totalSettledCredits, 120);
+    assert.equal(buyerRep.recentFeedback.length, 1);
+    assert.equal(buyerRep.recentFeedback[0].feedback, "Crisp prose and strong notes.");
+    assert.equal(workerRep.outcomes, 1);
     assert.equal(workerRep.accepted, 1);
     assert.equal(workerRep.onTimeRate, 1);
+    assert.equal(workerRep.totalEarnedCredits, 120);
 
     // Append-only enforcement
     const raw = new DatabaseSync(env.dbPath);
