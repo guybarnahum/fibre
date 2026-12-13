@@ -1,7 +1,7 @@
 ---
 id: fibre-current-priorities
 status: accepted
-last-reviewed: 2026-12-06
+last-reviewed: 2026-12-12
 canonical: true
 ---
 
@@ -51,7 +51,7 @@ Sequencing attacks two coupled upstream root causes—*starved world stimuli (on
    - Certify **reflection** (`5–25%` churn band) via `npm run model:quality` on rehearsal captures; ship `npm run goal:score -- --run <dir> | --env staging`.
    - Complete Admin Dashboard Phase 2 (bounded cached `GET /internal/society/overview` for cheap stored facts lighting up live Social Matrix & Divergence tabs; heavy derived metrics remain offline in `world:cockpit-export`).
 3. **Dec 21 – mid-Jan · First Economic Vertical Slice & live Governance (`G1.1`–`G1.3`, `G2.1`–`G2.3`):**
-   - Ship a team-seeded bounded task board where Threads voluntarily bid or pass, execute under existing M1 request-bound participation authorization and contracts, deliver artifacts for buyer acceptance, and maintain an append-only balance sheet—tuned via a 14-day scripted-task rehearsal before live buyers.
+   - Deploy the separated **Work Market**, **Banking**, and **Payments** World services (`npm run economy:deploy -- --env staging --file .env`, [ADR-0047](../decisions/ADR-0047-economic-participation.md)) and bind them into World Kernel. Threads voluntarily appraise offers via embodied dignity ([ADR-0046](../decisions/ADR-0046-embodied-dignity.md)) and SHA-256 `offerDigest` binding, deliver artifacts for buyer acceptance, and settle into the double-entry Fibre Credit ledger—tuned via `$0` `dry-run:economic-work` and a multi-day scripted-task `world:fast-forward` rehearsal before live buyers.
    - Ship the public verification registry and graduated external capability tiers (`G2.1`–`G2.3` moving from `[structural]` to `[behavioral]`), plus `D2` Thread-owned public disclosure ([ADR-0040](../decisions/ADR-0040-disclosure.md)) and `K2` returning human witness continuity (`G4.3`).
 
 ## Cohort scaling

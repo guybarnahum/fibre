@@ -164,7 +164,7 @@ The `state` port is designed from current World Kernel guarantees—atomic multi
 ### Slice 1 — dependency truth
 
 - establish ADR-0018 and this architecture contract on current `main`;
-- collapse `packages/infra` into top-level `infra/` and consume it as `@fibre/infra`;
+- *(completed)* collapsed `packages/infra` into top-level `infra/` (consumed as `#infra` / `#infra/providers/*`);
 - collapse the real shared semantic contract into top-level `domain/` and consume it as `@fibre/domain/...`;
 - retire the generic `packages/` bucket after its legacy domain prototype is dispositioned;
 - make clean workspace installation part of CI;

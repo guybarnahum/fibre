@@ -57,6 +57,40 @@ function checkK5HotQueries(snapshotPath) {
   }
 }
 
+function checkReadmeNpmScripts(rootDir) {
+  const pkgPath = path.join(rootDir, "package.json");
+  if (!existsSync(pkgPath)) return [];
+  const scripts = new Set(Object.keys(JSON.parse(readFileSync(pkgPath, "utf8")).scripts ?? {}));
+  const candidates = [
+    "README.md",
+    "services/README.md",
+    "infra/README.md",
+    "integrations/README.md",
+    "tools/README.md",
+    "apps/README.md",
+    "core/README.md",
+  ];
+  for (const parent of ["services", "apps"]) {
+    const dir = path.join(rootDir, parent);
+    if (!existsSync(dir)) continue;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isDirectory()) candidates.push(`${parent}/${entry.name}/README.md`);
+    }
+  }
+  const stale = [];
+  for (const rel of candidates) {
+    const full = path.join(rootDir, rel);
+    if (!existsSync(full)) continue;
+    const text = readFileSync(full, "utf8");
+    const re = /\bnpm run ([a-zA-Z0-9:_-]+)/g;
+    let match;
+    while ((match = re.exec(text)) !== null) {
+      if (!scripts.has(match[1])) stale.push(Object.freeze({ file: rel, script: match[1] }));
+    }
+  }
+  return stale;
+}
+
 export function buildRepoHealthReport(rootDir = process.cwd()) {
   const census = buildModuleCensus(rootDir);
   const dependencyViolations = validateRuntimeDependencyPolicy({ root: rootDir });
@@ -64,6 +98,8 @@ export function buildRepoHealthReport(rootDir = process.cwd()) {
 
   const snapshot = latestSnapshotPath(rootDir);
   const k5 = checkK5HotQueries(snapshot);
+
+  const readmeScriptDrift = checkReadmeNpmScripts(rootDir);
 
   const latestRun = findLatestUsableRun(path.join(rootDir, ".fibre", "fast-forward"));
   const tokenAudit = latestRun ? auditRun(latestRun) : null;
@@ -85,6 +121,7 @@ export function buildRepoHealthReport(rootDir = process.cwd()) {
     && persistenceViolations.length === 0
     && PRIVATE_SERVICE_MIGRATION_EDGES.length === 0
     && RUNTIME_NAME_DEBT_PATHS.length === 0
+    && readmeScriptDrift.length === 0
     && (k5 === null || k5.unindexed.length === 0);
 
   return Object.freeze({
@@ -102,6 +139,9 @@ export function buildRepoHealthReport(rootDir = process.cwd()) {
       privateServiceDebt: PRIVATE_SERVICE_MIGRATION_EDGES.length,
       runtimeNamingDebt: RUNTIME_NAME_DEBT_PATHS.length,
     }),
+    docs: Object.freeze({
+      staleReadmeScripts: Object.freeze(readmeScriptDrift),
+    }),
     k5,
     tokenAudit: tokenAudit ? Object.freeze({
       run: path.basename(latestRun),
@@ -118,7 +158,11 @@ function formatReport(report) {
     `FIBRE REPO HEALTH · ${report.ok ? "GREEN" : "ATTENTION REQUIRED"}`,
     `  Modules    : ${report.modules.totalFiles} active runtime files (${report.modules.totalLines.toLocaleString("en-US")} lines) · headers ${report.modules.withHeaders}/${report.modules.totalFiles} (${report.modules.headerPct}%) · >=800L hotspots: ${report.modules.largeModules}`,
     `  Boundaries : dependency violations=${report.boundaries.dependencyViolations} · persistence violations=${report.boundaries.persistenceViolations} · cross-service debt=${report.boundaries.privateServiceDebt} · naming debt=${report.boundaries.runtimeNamingDebt}`,
+    `  Docs       : stale README npm scripts=${report.docs.staleReadmeScripts.length}`,
   ];
+  for (const bad of report.docs.staleReadmeScripts) {
+    lines.push(`    [STALE SCRIPT] ${bad.file}: npm run ${bad.script}`);
+  }
   if (report.k5) {
     lines.push(`  K5 Indexes : ${report.k5.checked - report.k5.unindexed.length}/${report.k5.checked} hot due-queue queries indexed (${report.k5.snapshot})`);
     for (const bad of report.k5.unindexed) lines.push(`    [UNINDEXED] ${bad.name}: ${bad.plan}`);

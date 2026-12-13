@@ -303,10 +303,11 @@ Malformed route identifiers are caller errors and remain `400 INVALID_REQUEST`. 
 
 The same verifier is available offline as:
 
-```bash
-npm run inspect:obligations -- <world.sqlite>
-npm run inspect:obligations -- <world.sqlite> --thread <thread-id>
-npm run inspect:obligations -- <world.sqlite> --json
+Historical M1 obligation inspection (retired alongside the standalone M1 CLI; current Worlds are inspected via `npm run world:integrity-audit` and `npm run world-observatory`):
+
+```text
+# Historical M1 commands (retired):
+# inspect:obligations -- <world.sqlite> [--thread <thread-id>] [--json]
 ```
 
 This is a companion administrative surface to the broader world-database inspector. It opens the source read-only and reports revision, applicability, and discharge integrity without repairing the source.

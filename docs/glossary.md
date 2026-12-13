@@ -107,7 +107,7 @@ canonical: true
 
 **Fibre Credit (FC)** — Internal accounting unit used for work, support, reproduction, inheritance, and other world transactions.
 
-**Goal Guardian** — Adversarial process that tests whether candidate cognition actually advances the Thread's intended goal and constraints.
+**Goal Guardian** — Historical M1–M3 adversarial process that tested whether candidate cognition advanced the Thread's intended goal and constraints. Retired as a standalone court under [ADR-0046](decisions/ADR-0046-embodied-dignity.md) in favor of embodied dignity on the living Body and SHA-256 bound Work Market contracts ([ADR-0047](decisions/ADR-0047-economic-participation.md)).
 
 **Self Examiner** — Evidence-based humility process that tests claims of accomplishment, attribution, and impact.
 

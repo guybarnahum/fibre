@@ -15,16 +15,31 @@ infra/
   infra-driver.mjs
   internal.mjs
   service.mjs
+  runtime-schema-guard.mjs
 
   providers/
     local/
     cloudflare/
     aws/
 
+  deployments/
+    environments/         # local.yaml, cloudflare.yaml
+    world-kernel/
+    birth-center/
+    fibre-identity-authority/
+    thread-presentation/
+    asset-generator/
+    library/
+    work-market/
+    banking/
+    payments/
+    admin-dashboard/
+    status-page/
+
   test/
 ```
 
-There is deliberately no package-style `src/` layer and no `packages/infra` package. Provider implementations live only below `infra/providers/`.
+There is deliberately no package-style `src/` layer. Provider implementations live only below `infra/providers/`, and concrete service compositions live under `infra/deployments/`.
 
 ## Dependency direction
 

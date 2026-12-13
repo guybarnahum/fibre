@@ -10,9 +10,23 @@ integrations/
     reasoning/
       openai.mjs
       google.mjs
+      workers-ai.mjs
     image/
       openai.mjs
       bfl.mjs
+  books/
+    gutenberg-text.mjs
+  embeddings/
+    openai.mjs
+  geography/
+    geonames.mjs
+  library/
+    remote-library-client.mjs
+    wikipedia.mjs
+    global-voices.mjs
+    arxiv.mjs
+    gutenberg-stories.mjs
+    ...
 ```
 
 `services/` owns Fibre semantics and inward-facing contracts. `infra/deployments/` owns provider/profile/secret selection and executable composition. `infra/providers/` owns reusable physical infrastructure adapters.

@@ -122,18 +122,6 @@ The existing bounded preview behavior remains simulation only, not consent, auth
 
 ## Run
 
-Historical M1 proof:
-
-```bash
-npm run demo:m1
-```
-
-Historical M1 editor:
-
-```bash
-npm run demo:m1:editor
-```
-
 Interactive local start:
 
 ```bash
@@ -142,6 +130,12 @@ FIBRE_ADMIN_TOKEN=local-admin-token-123456 \
 npm run world-kernel
 
 FIBRE_PRIVATE_TOKEN=local-private-token-1234 npm run editor
+```
+
+For full repository validation (including Thread Editor tests):
+
+```bash
+npm run slice:validate
 ```
 
 ## Boundary
