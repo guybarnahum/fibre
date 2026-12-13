@@ -7,6 +7,13 @@ const ITEM=/^\/births\/([A-Za-z0-9][A-Za-z0-9._:-]{0,127})(?:\/(resume|abandon|p
 function json(status,payload){
   return Response.json(payload,{status,headers:{"cache-control":"no-store"}});
 }
+async function readJsonBody(request){
+  try{
+    return await request.json();
+  }catch{
+    throw new TypeError("Request body must be valid JSON");
+  }
+}
 function cursor(value){
   if(value===null)return null;
   const split=value.indexOf("|");
@@ -45,7 +52,7 @@ export function createBirthLifecycleApi({lifecycle,privateToken}={}){
           }
           if(request.method!=="POST")return json(405,{error:"method_not_allowed"});
           if(url.search)return json(400,{error:"query_not_supported"});
-          const body=await request.json();
+          const body=await readJsonBody(request);
           const allowed=new Set(["requestId","requestedAt","place","sex","heritage","forceNewWorld"]);
           if(!body||typeof body!=="object"||Array.isArray(body) ||
             Object.keys(body).some(key=>!allowed.has(key)))
@@ -71,7 +78,7 @@ export function createBirthLifecycleApi({lifecycle,privateToken}={}){
         if(request.method!=="POST")return json(405,{error:"method_not_allowed"});
         if(!lifecycle.get(id))return json(404,{error:"birth_not_found"});
         if(action==="resume")return json(200,{ok:true,birth:lifecycle.resume(id)});
-        const body=await request.json();
+        const body=await readJsonBody(request);
         if(!body||typeof body!=="object"||Array.isArray(body) ||
           Object.keys(body).some(key=>key!=="reason") ||
           typeof body.reason!=="string"||!body.reason.trim())

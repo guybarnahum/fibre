@@ -146,14 +146,20 @@ export function createWorkMarketClient({ store = null, baseUrl = "https://work-m
     throw new TypeError("createWorkMarketClient requires either store or fetch");
   }
   const root = baseUrl.replace(/\/+$/u, "");
+  async function readPayload(res) {
+    const payload = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(`Work Market HTTP ${res.status}: ${payload?.error ?? "request failed"}`);
+    if (payload === null || typeof payload !== "object") {
+      throw new Error(`Work Market HTTP ${res.status}: invalid JSON response`);
+    }
+    return payload;
+  }
   async function call(path, init = {}) {
     const res = await fetchFn(new Request(`${root}${path}`, {
       ...init,
       headers: { "content-type": "application/json", ...(init.headers ?? {}) },
     }));
-    const payload = await res.json();
-    if (!res.ok) throw new Error(`Work Market HTTP ${res.status}: ${payload.error ?? "request failed"}`);
-    return payload;
+    return readPayload(res);
   }
   return Object.freeze({
     async admitOffer(offer, { createdAt }) {
@@ -162,8 +168,7 @@ export function createWorkMarketClient({ store = null, baseUrl = "https://work-m
     async getOffer(offerId) {
       const res = await fetchFn(new Request(`${root}/offers/${encodeURIComponent(offerId)}`));
       if (res.status === 404) return null;
-      const payload = await res.json();
-      if (!res.ok) throw new Error(`Work Market HTTP ${res.status}: ${payload.error ?? "request failed"}`);
+      const payload = await readPayload(res);
       return payload.offer;
     },
     async listOffers({ craftKind = null, before = null, limit = 50 } = {}) {
@@ -206,8 +211,7 @@ export function createWorkMarketClient({ store = null, baseUrl = "https://work-m
     async getContract(contractId) {
       const res = await fetchFn(new Request(`${root}/contracts/${encodeURIComponent(contractId)}`));
       if (res.status === 404) return null;
-      const payload = await res.json();
-      if (!res.ok) throw new Error(`Work Market HTTP ${res.status}: ${payload.error ?? "request failed"}`);
+      const payload = await readPayload(res);
       return payload.contract;
     },
     async getContractForOffer(actorRef, offerDigest) {

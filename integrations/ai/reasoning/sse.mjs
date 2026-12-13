@@ -20,7 +20,11 @@ function dataForFrame(frame) {
 
 function parseData(data) {
   if (data === null || data === "" || data === "[DONE]") return null;
-  return JSON.parse(data);
+  try {
+    return JSON.parse(data);
+  } catch (error) {
+    throw new Error(`Malformed SSE JSON frame: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+  }
 }
 
 export async function* streamSseJson(body) {

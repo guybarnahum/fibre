@@ -766,3 +766,18 @@ test("new births reuse one civic Place across heritage filters",async(t)=>{
     "Different heritage filters reauthored the same civic Place");
   assert.equal(calls,1,"Reused Place caused another model call");
 });
+
+test("Birth lifecycle API rejects malformed JSON with 400 invalid_birth_request instead of 500", async () => {
+  const api = createBirthLifecycleApi({
+    lifecycle: { enqueue: () => { throw new Error("should not run"); } },
+    privateToken: "secret-birth-token-1234",
+  });
+  const res = await api.fetch(new Request("https://birth.internal/births", {
+    method: "POST",
+    headers: { "x-fibre-private-token": "secret-birth-token-1234", "content-type": "application/json" },
+    body: "{not-json",
+  }));
+  assert.equal(res.status, 400);
+  const body = await res.json();
+  assert.equal(body.error, "invalid_birth_request");
+});

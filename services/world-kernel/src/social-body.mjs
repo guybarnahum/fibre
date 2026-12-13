@@ -318,6 +318,24 @@ export function moodOf({people=[],doing=[],at,moodLocus=null}){
 }
 const rounded=(value)=>Math.round(value*1e6)/1e6;
 
+// Lived talk engagement mood (ADR-0038 B5; dry-run:mood-feeders, Dec 13):
+// ordinary live conversations move the `people` mood channel by their
+// peak-end tone (new lifts, all-nothing_new leaves a mild flatness),
+// reusing `talksOf` so a multi-turn talk counts once.
+const TALK_MOOD_TONE=Object.freeze({new:1,some_new:0.5,nothing_new:-0.55});
+const TALK_MOOD_SCALE=0.45;
+export function talkMoodMoments({experienceStore,threadId,at}){
+  if(typeof experienceStore?.listEngagementReadings!=="function")return Object.freeze([]);
+  const since=new Date(Date.parse(at)-MOOD_DAYS*DAY_MS).toISOString();
+  const readings=(experienceStore.listEngagementReadings(threadId,{since,until:at,limit:96})??[])
+    .filter(item=>item.sourceKind==="turn"&&TALK_MOOD_TONE[item.reading]!==undefined);
+  return Object.freeze(talksOf(readings).map(({at:when,readings:turns})=>{
+    const peak=Math.max(...turns.map(item=>TALK_MOOD_TONE[item.reading]));
+    const end=TALK_MOOD_TONE[turns.at(-1).reading];
+    return Object.freeze({at:when,value:rounded(((peak+end)/2)*TALK_MOOD_SCALE)});
+  }).filter(item=>item.value!==0));
+}
+
 // Affective association (ADR-0041 W3): what this Body felt in someone's
 // company becomes part of how it takes them. A talk is felt as a whole, as
 // people remember one: by its best moment and how it ended (peak and end),

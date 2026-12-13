@@ -138,7 +138,7 @@ async function jwks(teamDomain, fetchImpl) {
   if (cached && cached.expiresAt > Date.now()) return cached.keys;
   const response = await fetchImpl(`${teamDomain}/cdn-cgi/access/certs`, { headers:{ Accept:"application/json" } });
   if (!response.ok) throw new Error("Cloudflare Access certificate fetch failed");
-  const payload = await response.json();
+  const payload = await response.json().catch(() => null);
   if (!Array.isArray(payload?.keys)) throw new Error("Cloudflare Access certificate response is invalid");
   ACCESS_CACHE.set(teamDomain, { keys:payload.keys, expiresAt:Date.now()+300000 });
   return payload.keys;
@@ -151,14 +151,14 @@ export async function authenticateAccessRequest(request, env, { fetchImpl = glob
   const token = accessToken(request);
   if (!token) return null;
   const parts = token.split("."); if (parts.length !== 3) return null;
-  let header, claims;
-  try { header = base64UrlJson(parts[0]); claims = base64UrlJson(parts[1]); } catch { return null; }
+  let header, claims, signature;
+  try { header = base64UrlJson(parts[0]); claims = base64UrlJson(parts[1]); signature = base64UrlBytes(parts[2]); } catch { return null; }
   if (header.alg !== "RS256" || typeof header.kid !== "string") return null;
   const keys = await jwks(teamDomain, fetchImpl);
   const jwk = keys.find((candidate) => candidate.kid === header.kid);
   if (!jwk) return null;
   const key = await crypto.subtle.importKey("jwk", jwk, { name:"RSASSA-PKCS1-v1_5", hash:"SHA-256" }, false, ["verify"]);
-  const valid = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, base64UrlBytes(parts[2]), new TextEncoder().encode(`${parts[0]}.${parts[1]}`));
+  const valid = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, signature, new TextEncoder().encode(`${parts[0]}.${parts[1]}`));
   if (!valid || !validateAccessClaims(claims, { audience, issuer:teamDomain })) return null;
   return claims;
 }

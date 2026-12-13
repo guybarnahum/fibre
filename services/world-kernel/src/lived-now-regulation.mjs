@@ -22,7 +22,7 @@ import { competenceLevel, latelyLearned, learningMoments, noveltyLevel, unfinish
 import { repeatedGroundName } from "./repeated-ground.mjs";
 import { bondOf, conversationDepletion, expectedRegard, longingOf, missingMoments, moodOf, READING_DOORS, regardOf, regardOfOther, regardShown, reunionJoy, selfStanding,
   SLIGHT_GAP, stingHalfLife,
-  socialEnergyEvidence } from "./social-body.mjs";
+  socialEnergyEvidence, talkMoodMoments } from "./social-body.mjs";
 
 let organismPolicy=DEFAULT_ORGANISM_POLICY;
 // How much of missing someone a bond keeps after long apart: the species'
@@ -392,14 +392,15 @@ const selfOf=({thread,experienceStore,at})=>selfStanding({experienceStore,thread
   standingLocus:standingLocus(thread)});
 
 // Mood (ADR-0038 B5): the share of what this Body felt lately, toward people
-// (standing, recalled memory joy B3, vicarious story & fate feelings ADR-0043)
-// and in what it did (learning, closure answer joy ADR-0044), that spilled into
-// a general tone (dry-run:mood-feeders).
+// (standing, recalled memory joy B3, lived talk engagement, vicarious story &
+// fate feelings ADR-0043) and in what it did (learning, closure answer joy
+// ADR-0044), that spilled into a general tone (dry-run:mood-feeders).
 const MEMORY_JOY=0.15;
 function moodFor({thread,experienceStore,at,self,memoryJoy=[],lately={}}){
   const attachmentLocus=locusOf(thread,"attachment_proximity");
   const mood=moodOf({
     people:[...(self?.felt??[]),...memoryJoy,
+      ...talkMoodMoments({experienceStore,threadId:thread.threadId,at}),
       ...vicariousMoodMoments({experienceStore,threadId:thread.threadId,at,attachmentLocus,lately})],
     doing:[...learningMoments({experienceStore,threadId:thread.threadId,at}),
       ...closureMoodMoments({experienceStore,threadId:thread.threadId,at,attachmentLocus})],

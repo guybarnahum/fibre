@@ -107,14 +107,20 @@ export function createBankingClient({ store = null, baseUrl = "https://banking.i
     throw new TypeError("createBankingClient requires either store or fetch");
   }
   const root = baseUrl.replace(/\/+$/u, "");
+  async function readPayload(res) {
+    const payload = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(`Banking HTTP ${res.status}: ${payload?.error ?? "request failed"}`);
+    if (payload === null || typeof payload !== "object") {
+      throw new Error(`Banking HTTP ${res.status}: invalid JSON response`);
+    }
+    return payload;
+  }
   async function call(path, init = {}) {
     const res = await fetchFn(new Request(`${root}${path}`, {
       ...init,
       headers: { "content-type": "application/json", ...(init.headers ?? {}) },
     }));
-    const payload = await res.json();
-    if (!res.ok) throw new Error(`Banking HTTP ${res.status}: ${payload.error ?? "request failed"}`);
-    return payload;
+    return readPayload(res);
   }
   return Object.freeze({
     async balance(accountRef) {
@@ -132,8 +138,7 @@ export function createBankingClient({ store = null, baseUrl = "https://banking.i
     async getEscrow(escrowId) {
       const res = await fetchFn(new Request(`${root}/escrows/${encodeURIComponent(escrowId)}`));
       if (res.status === 404) return null;
-      const payload = await res.json();
-      if (!res.ok) throw new Error(`Banking HTTP ${res.status}: ${payload.error ?? "request failed"}`);
+      const payload = await readPayload(res);
       return payload.escrow;
     },
     async releaseEscrow(input) {

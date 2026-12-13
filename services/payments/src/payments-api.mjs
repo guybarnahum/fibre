@@ -105,29 +105,33 @@ export function createPaymentsClient({ service = null, baseUrl = "https://paymen
     throw new TypeError("createPaymentsClient requires either service or fetch");
   }
   const root = baseUrl.replace(/\/+$/u, "");
+  async function readPayload(res) {
+    const payload = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(`Payments HTTP ${res.status}: ${payload?.error ?? "request failed"}`);
+    if (payload === null || typeof payload !== "object") {
+      throw new Error(`Payments HTTP ${res.status}: invalid JSON response`);
+    }
+    return payload;
+  }
   async function call(path, init = {}) {
     const res = await fetchFn(new Request(`${root}${path}`, {
       ...init,
       headers: { "content-type": "application/json", ...(init.headers ?? {}) },
     }));
-    const payload = await res.json();
-    if (!res.ok) throw new Error(`Payments HTTP ${res.status}: ${payload.error ?? "request failed"}`);
-    return payload;
+    return readPayload(res);
   }
   return Object.freeze({
     async createDepositIntent(input) { return call("/deposits/intents", { method: "POST", body: JSON.stringify(input) }); },
     async getIntent(intentId) {
       const res = await fetchFn(new Request(`${root}/deposits/intents/${encodeURIComponent(intentId)}`));
       if (res.status === 404) return null;
-      const payload = await res.json();
-      if (!res.ok) throw new Error(`Payments HTTP ${res.status}: ${payload.error ?? "request failed"}`);
+      const payload = await readPayload(res);
       return payload.intent;
     },
     async getPayout(payoutId) {
       const res = await fetchFn(new Request(`${root}/payouts/${encodeURIComponent(payoutId)}`));
       if (res.status === 404) return null;
-      const payload = await res.json();
-      if (!res.ok) throw new Error(`Payments HTTP ${res.status}: ${payload.error ?? "request failed"}`);
+      const payload = await readPayload(res);
       return payload.payout;
     },
     async confirmProviderWebhook(input) { return call("/webhooks", { method: "POST", body: JSON.stringify(input) }); },
@@ -148,7 +152,7 @@ export function createPaymentsClient({ service = null, baseUrl = "https://paymen
         headers,
         body: rawBody,
       }));
-      const payload = await res.json();
+      const payload = await res.json().catch(() => null);
       return Object.freeze({ status: res.status, ok: res.ok, payload });
     },
     async requestPayout(input) { return call("/payouts", { method: "POST", body: JSON.stringify(input) }); },
@@ -156,8 +160,7 @@ export function createPaymentsClient({ service = null, baseUrl = "https://paymen
       const qs = processorNetBackingCredits === null
         ? ""
         : `?processorNetBackingCredits=${encodeURIComponent(String(processorNetBackingCredits))}`;
-      const res = await fetchFn(new Request(`${root}/reconciliation${qs}`));
-      return res.json();
+      return call(`/reconciliation${qs}`);
     },
   });
 }

@@ -57,3 +57,11 @@ test("Durable Object row exhaustion makes infrastructure critical", async () => 
   assert.equal(result.level, "critical");
   assert.equal(result.checks.find((check) => check.kind === "durable_object_rows_read")?.level, "critical");
 });
+
+test("Cloudflare resource health surfaces HTTP status instead of SyntaxError on non-JSON gateway failure", async () => {
+  const fetchImpl = async () => new Response("<html>502 Bad Gateway</html>", { status: 502, headers: { "Content-Type": "text/html" } });
+  await assert.rejects(
+    () => sampleCloudflareResourceHealth({ accountId: "account", apiToken: "token", environment: "staging", fetchImpl }),
+    /Cloudflare analytics query failed: HTTP 502/,
+  );
+});

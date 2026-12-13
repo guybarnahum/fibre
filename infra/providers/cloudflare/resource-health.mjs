@@ -144,9 +144,9 @@ export async function sampleCloudflareResourceHealth({
     headers:{ Authorization:`Bearer ${token}`, Accept:"application/json", "Content-Type":"application/json" },
     body:JSON.stringify({ query:QUERY, variables:{ accountTag, date, start, end } }),
   });
-  const payload = await response.json();
-  if (!response.ok || payload.errors?.length) {
-    const detail = payload.errors?.map((error) => error.message).join("; ") ?? `HTTP ${response.status}`;
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !payload || payload.errors?.length) {
+    const detail = payload?.errors?.map((error) => error.message).join("; ") ?? `HTTP ${response.status}`;
     throw new Error(`Cloudflare analytics query failed: ${detail}`);
   }
   const account = payload?.data?.viewer?.accounts?.[0];

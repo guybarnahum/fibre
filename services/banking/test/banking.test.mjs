@@ -147,3 +147,10 @@ test("Banking service: double-entry zero-sum invariant, escrow hold/release/refu
     env.close();
   }
 });
+
+test("Banking HTTP client surfaces clean HTTP status on non-JSON 502 gateway errors", async () => {
+  const client = createBankingClient({
+    fetch: async () => new Response("<html>502 Bad Gateway</html>", { status: 502, headers: { "content-type": "text/html" } }),
+  });
+  await assert.rejects(() => client.balance("thread:thr_1"), /Banking HTTP 502: request failed/);
+});
