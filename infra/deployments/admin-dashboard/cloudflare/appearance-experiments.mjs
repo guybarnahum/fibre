@@ -1,5 +1,12 @@
 // Role in Fibre: Deployment composition (admin-dashboard / cloudflare) for appearance experiments (launchAdminPopulationLabExperiment, launchAdminPopulationLabShadowExperiment, runAdminPopulationLabExperimentWorkflow, launchAdminPopulationLabVisualExperiment).
 // Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
+//
+// Where this sits in Fibre:
+//   Admin Dashboard Cloudflare adapter for Population Lab physical/visual
+//   appearance calibration experiments. Coordinates R2 artifacts, D1 catalog
+//   records, Cloudflare Workflows, Asset Generator service calls, and Admin
+//   realtime invalidation hints across the full experiment -> visual review ->
+//   shadow comparison -> calibration candidate -> approval -> admission flow.
 import {createCloudflareInfraDriver} from "#infra/providers/cloudflare";
 import {
   withExperimentLifecycleHints,
@@ -34,6 +41,10 @@ import {
 } from "#services/population-lab/src/visual-experiment.mjs";
 
 const WORKFLOW_NAME="population_lab_experiment_v1";
+
+// ---------------------------------------------------------------------------
+// Cloudflare Infra Binding Wiring & Experiment Launch / Execution Workflows
+// ---------------------------------------------------------------------------
 
 function experimentInfra(env,{workflow=false,services=false,realtime=false}={}){
   return createCloudflareInfraDriver({
@@ -89,7 +100,14 @@ async function launchPopulationLabRequest(env,request){
       workflow,
     });
   }catch(error){
-    await store.fail(request.experimentId,error).catch(()=>{});
+    // Preserve the primary workflow-start failure if marking failed also errors.
+    await store.fail(request.experimentId,error).catch((cleanupError)=>{
+      console.warn(JSON.stringify({
+        event:"population-lab-fail-cleanup-error",
+        experimentId:request.experimentId,
+        message:cleanupError instanceof Error?cleanupError.message:String(cleanupError),
+      }));
+    });
     throw error;
   }
 }
@@ -147,7 +165,14 @@ export async function launchAdminPopulationLabVisualExperiment(env,experimentId)
       workflow,
     });
   }catch(error){
-    await store.failVisual(experimentId,error).catch(()=>{});
+    // Preserve the primary workflow-start failure if marking visual failed also errors.
+    await store.failVisual(experimentId,error).catch((cleanupError)=>{
+      console.warn(JSON.stringify({
+        event:"population-lab-visual-fail-cleanup-error",
+        experimentId,
+        message:cleanupError instanceof Error?cleanupError.message:String(cleanupError),
+      }));
+    });
     throw error;
   }
 }
@@ -174,6 +199,7 @@ export async function reconcileAdminPopulationLabAsset(env,job){
 }
 
 export async function recordAdminPopulationLabVisualAsset(env,{experimentId,sample,role,result}){
+  if(role!=="geometry"&&role!=="portrait")throw new TypeError("visual asset role is invalid");
   if(result?.state!=="ready")throw new TypeError("visual asset must be ready before recording");
   const receipt=result?.proof?.receipt;
   const job=role==="geometry"?sample.geometryJob:sample.portraitJob;
@@ -213,6 +239,10 @@ export async function failAdminPopulationLabVisualExperiment(env,experimentId,er
   await publishExperimentHint(env,experimentId,"failed");
   return failed;
 }
+
+// ---------------------------------------------------------------------------
+// Shadow Comparisons, Visual Alignment, Calibration Approval & Report Reading
+// ---------------------------------------------------------------------------
 
 export async function listAdminPopulationLabExperiments(env){
   const page=await experimentStore(env).list({limit:200});
@@ -279,7 +309,7 @@ export async function recordAdminPopulationLabComparisonAlignment(env,experiment
     throw new TypeError("comparison alignment requires completed visuals");
   }
   const sampleSize=Number(experiment.visual?.sampleSize??experiment.visual?.summary?.sampleSize);
-  if(!Number.isInteger(sampleSize)||ordinal>sampleSize){
+  if(!Number.isInteger(sampleSize)||!Number.isInteger(ordinal)||ordinal<1||ordinal>sampleSize){
     throw new TypeError("comparison alignment sample is outside the visual cohort");
   }
   const manifest=await readJsonArtifact(store,experiment.artifacts?.manifest?.objectRef);

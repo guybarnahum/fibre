@@ -253,3 +253,34 @@ test("cloudflare-v1 service port preserves terminal retryability", async () => {
     "terminal service failure lost retryability semantics",
   );
 });
+
+test("cloudflare-v1 workflow duplicate start catches instance.status() fault in structured error shape", async () => {
+  const bucket = fakeR2Bucket();
+  const baseWorkflow = fakeWorkflowBinding();
+  let failStatus = false;
+  const workflow = {
+    async create(args) { return baseWorkflow.create(args); },
+    async get(id) {
+      const handle = await baseWorkflow.get(id);
+      return {
+        id: handle.id,
+        async status() {
+          if (failStatus) throw new Error("workflow rpc timeout");
+          return handle.status();
+        },
+      };
+    },
+  };
+  const infra = createCloudflareInfraDriver({
+    objectBucket: bucket,
+    workflowBindings: { asset_generation_v1: workflow },
+  });
+  const input = { jobId: "job_status_fault", value: 1 };
+  await infra.workflows.start("asset_generation_v1", "job_status_fault", input);
+
+  failStatus = true;
+  const dup = await infra.workflows.start("asset_generation_v1", "job_status_fault", input);
+  assert.equal(dup.duplicate, true);
+  assert.equal(dup.status, "unknown");
+  assert.deepEqual(dup.error, { name: "Error", message: "workflow rpc timeout" });
+});

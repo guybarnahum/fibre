@@ -1,7 +1,26 @@
 // Role in Fibre: World Kernel Genesis authority module for genesis historical envelope v1 (buildHistoricalEnvelopePlan, constrainPassAContextToHistoricalEnvelope, assertHistoricalEnvelopeRealized).
 // Validates and admits provider-free childhood history, identity, and birth bundles.
+//
+// Where this sits in Fibre:
+//   Layer 1 (Genesis & Childhood History). Before Pass A narrates childhood
+//   episodes, this module deterministically locks a coverage-bounded envelope
+//   (civil time in the Thread's IANA timeZone, place diversity, structure caps,
+//   external counterpart roles, and world-emergent episodes), then verifies
+//   that every realized episode obeyed the frozen envelope without drift.
+//
+// Key invariants:
+//   - Selection is purely deterministic from `(seedDomain, provisionalThreadId, windowId)`.
+//   - Enforces minimum place variety, weekday/daypart spread, and at least 5
+//     external counterpart opportunities across >= 2 distinct external roles.
+//   - `assertHistoricalEnvelopeRealized` rejects any episode that alters frozen
+//     time, place, structure, counterpart introduction, or narrates a weekday or
+//     daypart inconsistent with local civil time.
 import { canonicalJson, sha256 } from "./persistence-common.mjs";
 import { richCounterpartMode } from "./genesis-rich-participation-policy.mjs";
+
+// ---------------------------------------------------------------------------
+// Policy Constants, Deterministic Ranking & Local Civil-Time Resolution
+// ---------------------------------------------------------------------------
 
 export const GENESIS_HISTORICAL_ENVELOPE_VERSION = "genesis-historical-envelope-v1";
 export const GENESIS_HISTORICAL_ENVELOPE_POLICY = Object.freeze({
@@ -117,10 +136,16 @@ function chooseInstant(window, { timeZone, seed, weekdayCounts, daypartCounts })
     const anchor = new Date(usableStart + dayOffset * DAY_MS);
     for (const daypart of dayparts) {
       if (count(daypartCounts, daypart.id) >= GENESIS_HISTORICAL_ENVELOPE_POLICY.maxEpisodesPerDaypart) continue;
-      const instantMs = zonedLocalToUtc({
-        year: anchor.getUTCFullYear(), month: anchor.getUTCMonth() + 1, day: anchor.getUTCDate(),
-        hour: daypart.hour, minute: daypart.minute,
-      }, timeZone);
+      let instantMs;
+      try {
+        instantMs = zonedLocalToUtc({
+          year: anchor.getUTCFullYear(), month: anchor.getUTCMonth() + 1, day: anchor.getUTCDate(),
+          hour: daypart.hour, minute: daypart.minute,
+        }, timeZone);
+      } catch {
+        // Rare civil-time gap (DST transition or skipped calendar day in zone); try next candidate.
+        continue;
+      }
       if (instantMs < startMs || instantMs > endMs) continue;
       const local = localParts(instantMs, timeZone);
       if (count(weekdayCounts, local.weekday) >= GENESIS_HISTORICAL_ENVELOPE_POLICY.maxEpisodesPerWeekday) continue;
@@ -131,6 +156,10 @@ function chooseInstant(window, { timeZone, seed, weekdayCounts, daypartCounts })
   }
   fail(`could not choose bounded local civil time for ${window.windowId}`);
 }
+
+// ---------------------------------------------------------------------------
+// Place Affordances, Structure/Counterpart Selection & Envelope Planning
+// ---------------------------------------------------------------------------
 
 function normalizePlaceAffordances(worldSpec, candidates) {
   if (!Array.isArray(candidates) || candidates.length !== worldSpec.places.length) fail(`place-affordance count drift for ${worldSpec.worldSpecId}`);
@@ -454,6 +483,10 @@ export function buildHistoricalEnvelopePlan({
   });
 }
 
+// ---------------------------------------------------------------------------
+// Pass A Context Constraining & Post-Generation Realization Enforcement
+// ---------------------------------------------------------------------------
+
 export function constrainPassAContextToHistoricalEnvelope({ worldSpec, envelope }) {
   const place = worldSpec.places.find((item) => item.placeId === envelope.placeRef);
   if (!place) fail(`historical envelope place ${envelope.placeRef} is not in WorldSpec`);
@@ -461,7 +494,7 @@ export function constrainPassAContextToHistoricalEnvelope({ worldSpec, envelope 
   const constrainedWorldSpec = structuredClone({
     ...worldSpec,
     places: [structuredClone(place)],
-    culturalContext: `${worldSpec.culturalContext} ${localAuthority}`,
+    culturalContext: [worldSpec.culturalContext, localAuthority].filter(Boolean).join(" "),
   });
   const developmentalWindow = Object.freeze({
     windowId: envelope.windowId,
@@ -504,9 +537,11 @@ export function assertHistoricalEnvelopeRealized(episode, envelope) {
   if (episode.placeRef !== envelope.placeRef) invariant("GENESIS_HISTORICAL_ENVELOPE_CONFLICT", `episode ${episode.episodeId} changed frozen historical-envelope place`);
   const expectedStructure = envelope.selectionKind === "world_emergent" ? null : envelope.structureRef;
   if (episode.structureRef !== expectedStructure) invariant("GENESIS_HISTORICAL_ENVELOPE_CONFLICT", `episode ${episode.episodeId} changed frozen historical-envelope structure`);
-  if (envelope.counterpart !== null && !episode.participantRefs.includes(envelope.counterpart.participantId)) invariant("GENESIS_HISTORICAL_ENVELOPE_CONFLICT", `episode ${episode.episodeId} omitted frozen historical-envelope counterpart`);
+  if (envelope.counterpart !== null && (!Array.isArray(episode.participantRefs) || !episode.participantRefs.includes(envelope.counterpart.participantId))) invariant("GENESIS_HISTORICAL_ENVELOPE_CONFLICT", `episode ${episode.episodeId} omitted frozen historical-envelope counterpart`);
   if (envelope.counterpart?.introducedHere === true) {
-    const introduction = episode.introducedParticipants.find((item) => item.provisionalPersonId === envelope.counterpart.participantId);
+    const introduction = Array.isArray(episode.introducedParticipants)
+      ? episode.introducedParticipants.find((item) => item.provisionalPersonId === envelope.counterpart.participantId)
+      : null;
     if (!introduction || introduction.roleRef !== envelope.counterpart.roleRef || introduction.introducedAt !== envelope.occurredAt) {
       invariant("GENESIS_HISTORICAL_ENVELOPE_CONFLICT", `episode ${episode.episodeId} did not materialize frozen historical-envelope counterpart introduction`);
     }

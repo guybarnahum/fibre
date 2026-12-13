@@ -1,5 +1,20 @@
 // Role in Fibre: Thread Presentation service module for fid presentation projector (createFidCardAssetDescriptor, materializeFidCardAsset, projectFidThreadPresentation, createFidPresentationProjectionService).
 // Projects privacy-bounded public Thread profiles, media, and visitor seams.
+//
+// Where this sits in Fibre:
+//   G2.2 / Thread Presentation boundary. Materializes an authoritative active
+//   Fibre Identity Card (front PNG, back PNG, admitted official photo PNG, and
+//   logical rich card JSON descriptor) into a Thread's presentation snapshot,
+//   event stream, and public media catalog without issuing or altering the
+//   underlying credential.
+//
+// Key invariants:
+//   - Only the Thread's own `status === "active"` FID matching `civilIdentity.registrationId`
+//     may be projected.
+//   - Every projected media object digest is verified against immutable object storage
+//     before publishing a new presentation snapshot.
+//   - Visibility changes on an already-published FID credential also refresh catalog
+//     `publiclyVisible` entries for existing FID media assets.
 import { requireInfraCapabilities } from "#infra";
 import {
   FIBRE_IDENTITY_CARD_CURRENT_VERSION,
@@ -31,6 +46,10 @@ async function sha256Digest(bytes) {
   const raw = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   return `sha256:${[...raw].map((value) => value.toString(16).padStart(2, "0")).join("")}`;
 }
+
+// ---------------------------------------------------------------------------
+// Rich Card Asset Descriptor & Authoritative Active-FID Validation
+// ---------------------------------------------------------------------------
 
 export function createFidCardAssetDescriptor(active) {
   return Object.freeze({
@@ -235,7 +254,9 @@ async function existingReadyEvent(presentationServer, channelId, media) {
     const found = page.find((event) => sameReadyEvent(event, media));
     if (found) return found;
     if (page.length < 100) return null;
-    after = page.at(-1).sequence;
+    const nextAfter = page.at(-1)?.sequence;
+    if (!Number.isSafeInteger(nextAfter) || nextAfter <= after) return null;
+    after = nextAfter;
   }
 }
 
@@ -264,6 +285,10 @@ function alreadyProjectsActiveFid(bundle, active, visibility) {
   }
   return true;
 }
+
+// ---------------------------------------------------------------------------
+// Pure Bundle Projection & Presentation/Catalog Reconciliation Service
+// ---------------------------------------------------------------------------
 
 export function projectFidThreadPresentation({ bundle: candidate, activeFid: candidateFid, projectedAt, visibility = "public" } = {}) {
   const current = normalizeThreadPresentationBundle(candidate);
@@ -362,6 +387,7 @@ async function requireStoredMedia(infra, active) {
 export function createFidPresentationProjectionService({ presentationServer, infra } = {}) {
   requireInfraCapabilities(infra, "objects", "catalog");
   if (!presentationServer || typeof presentationServer.getSnapshot !== "function"
+    || typeof presentationServer.getHead !== "function"
     || typeof presentationServer.publishSnapshot !== "function"
     || typeof presentationServer.appendEvent !== "function"
     || typeof presentationServer.readEvents !== "function") {
@@ -398,6 +424,10 @@ export function createFidPresentationProjectionService({ presentationServer, inf
             if (!samePublishedMedia(prior, media)) {
               throw new Error(`active FID ${part} media changed under the same credential`);
             }
+            // Media bytes are unchanged, but visibility may have changed; locate the
+            // original media.ready event so catalog `publiclyVisible` stays in sync.
+            const priorEvent = await existingReadyEvent(presentationServer, channelId, media);
+            if (priorEvent !== null) events.push({ media, event: priorEvent });
             continue;
           }
           const priorEvent = await existingReadyEvent(presentationServer, channelId, media);
@@ -422,9 +452,12 @@ export function createFidPresentationProjectionService({ presentationServer, inf
       }
 
       const head = await presentationServer.getHead(channelId);
+      // Include a content suffix so visibility or metadata transitions on the
+      // same credential & event sequence never collide on immutable snapshot storage.
+      const snapshotDigestSuffix = (await sha256Digest(utf8(JSON.stringify(projected)))).slice("sha256:".length, "sha256:".length + 16);
       const publication = await presentationServer.publishSnapshot({
         channelId,
-        objectRef: `snapshot_fid_${threadId}_${active?.credentialId ?? "none"}_${head.sequence}`,
+        objectRef: `snapshot_fid_${threadId}_${active?.credentialId ?? "none"}_${head.sequence}_${snapshotDigestSuffix}`,
         snapshotVersion: `fid-${active?.credentialId ?? "none"}`,
         bundle: projected,
         expectedSequence: head.sequence,

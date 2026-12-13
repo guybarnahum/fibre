@@ -1,6 +1,21 @@
 // Role in Fibre: Deployment composition (admin-dashboard / cloudflare) for thread population (readAdminThreadPopulationThread, readAdminThreadPopulation).
 // Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
+//
+// Where this sits in Fibre:
+//   Admin Dashboard population census view. World Thread Registry is the sole
+//   authority for admitted Threads; D1 Activity Log (`fibre_activity_thread_heads`
+//   with fallback to `fibre_activity_log`) provides observational timestamps only,
+//   and Birth Center stillborn records remain explicitly `admitted: false`.
+//
+// Key invariants:
+//   - Unadmitted / stillborn records never acquire projected personhood (`identity: null`).
+//   - Private home locations stay in `operatorCurrentPlace`, never `currentLocation`.
+//   - Each `threadId` appears at most once across admitted, stillborn, and activity-only rows.
 import { logD1Cost } from "#infra/deployments/cloudflare-d1-cost.mjs";
+
+// ---------------------------------------------------------------------------
+// Identity Health Findings, Population Summary & Record Projection
+// ---------------------------------------------------------------------------
 
 const MAX_ADMITTED_THREADS = 5000;
 const MAX_ACTIVITY_THREADS = 200;
@@ -231,7 +246,7 @@ function admittedThread(entry, lastActivityAt) {
         : structuredClone(entry.birthLocation),
       culture:Object.freeze([...(entry.culture ?? [])]),
       languages:Object.freeze([...(entry.languages ?? [])]),
-      raisedAs:entry.raisedAs === null ? null : structuredClone(entry.raisedAs),
+      raisedAs:entry.raisedAs == null ? null : structuredClone(entry.raisedAs),
       lifecycleStatus:clean(entry.status),
     }),
     registry:Object.freeze({
@@ -298,6 +313,10 @@ function activityOnly(row) {
     authority:"activity",
   });
 }
+
+// ---------------------------------------------------------------------------
+// D1 Activity Head Queries & Admin Population Assembly
+// ---------------------------------------------------------------------------
 
 function missingActivityHeads(error) {
   return /no such table:\s*fibre_activity_thread_heads/iu.test(error?.message ?? String(error));
@@ -383,7 +402,12 @@ async function readOptionalStillborn(readStillborn) {
   try {
     const births = await readStillborn();
     return Array.isArray(births) ? births : [];
-  } catch {
+  } catch (error) {
+    // Stillborn list is supplemental; surface degradation without blocking admitted Threads.
+    console.warn(JSON.stringify({
+      event:"admin-thread-population-stillborn-read-failed",
+      message:error instanceof Error ? error.message : String(error),
+    }));
     return [];
   }
 }
@@ -414,18 +438,22 @@ export async function readAdminThreadPopulation({
   });
   const activityRows = Array.isArray(activityResult?.results) ? activityResult.results : [];
   const activityByThread = new Map(activityRows.map((row) => [row.thread_id, row.last_activity_at ?? null]));
-  const admittedIds = new Set(registryEntries.map((entry) => entry.threadId));
-  const settledStillbornIds = new Set(settledBirths.map((entry) => entry.threadId));
-  const threads = registryEntries.map((entry) => admittedThread(entry, activityByThread.get(entry.threadId)));
+  const seenThreadIds = new Set();
+  const threads = [];
+  for (const entry of registryEntries) {
+    if (seenThreadIds.has(entry.threadId)) continue;
+    seenThreadIds.add(entry.threadId);
+    threads.push(admittedThread(entry, activityByThread.get(entry.threadId)));
+  }
   for (const birth of settledBirths) {
-    if (!admittedIds.has(birth.threadId)) {
-      threads.push(settledStillborn(birth, activityByThread.get(birth.threadId)));
-    }
+    if (!birth?.threadId || seenThreadIds.has(birth.threadId)) continue;
+    seenThreadIds.add(birth.threadId);
+    threads.push(settledStillborn(birth, activityByThread.get(birth.threadId)));
   }
   for (const row of activityRows.slice(0, MAX_ACTIVITY_THREADS)) {
-    if (!admittedIds.has(row.thread_id) && !settledStillbornIds.has(row.thread_id)) {
-      threads.push(activityOnly(row));
-    }
+    if (!row?.thread_id || seenThreadIds.has(row.thread_id)) continue;
+    seenThreadIds.add(row.thread_id);
+    threads.push(activityOnly(row));
   }
 
   const stillborn = threads.filter((thread) => thread.health === "unrecoverable");

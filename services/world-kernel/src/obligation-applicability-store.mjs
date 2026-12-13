@@ -1,5 +1,21 @@
-// Role in Fibre: World Kernel compatibility/schema module for obligation applicability store (ApplicabilityNotFoundError, ApplicabilityConflictError, ApplicabilityRequestNotFoundError, applicabilityInputDigest).
-// Preserves legacy table compatibility and core persistence-domain contracts.
+// Role in Fibre: Durable store for Structured Obligation Applicability v1
+// decisions (`obligation_applicability_decisions`), binding each activation
+// request snapshot to the current revision of an evaluated Thread obligation.
+//
+// Where this sits in Fibre:
+//   G2.3 / Governance & Dignity authority seam. Evaluates deterministic
+//   structured obligation applicability against verified activation requests
+//   and current `ObligationStore` revisions, backed by SQLite INSERT triggers
+//   (`obligation_applicability_match_request`, `*_match_current_obligation`,
+//   `*_policy_v1`).
+//
+// Key invariants:
+//   - Every read verifies canonical JSON, SHA-256 decision digest, and column
+//     projection parity (`#rowToDecision`).
+//   - `decideApplicability` runs idempotency check, request verification,
+//     current-obligation lookup, and append-only insert inside one transaction.
+//   - Never edit trigger SQL here outside a planned schema migration (affects
+//     `FIBRE_WORLD_SCHEMA_DIGEST`).
 
 import {
   IntegrityError,
@@ -24,7 +40,6 @@ import {
 } from "./obligation-domain.mjs";
 import { applicabilityDecisionDigest } from "./obligation-schema.mjs";
 import {
-  ObligationNotFoundError,
   openObligationStore,
 } from "./obligation-store.mjs";
 import {
@@ -32,6 +47,10 @@ import {
   translateStorageError,
 } from "./persistence-sqlite.mjs";
 import { openWorldStateDatabase } from "./world-state-storage.mjs";
+
+// ---------------------------------------------------------------------------
+// Input Validation, Content-Addressed IDs & SQLite Trigger Backstops
+// ---------------------------------------------------------------------------
 
 const APPLICABILITY_ID_PATTERN = /^oba_[0-9a-f]{64}$/;
 const OBLIGATION_ID_PATTERN = /^obl_[0-9a-f]{64}$/;
@@ -211,6 +230,10 @@ function obligationEvidenceReference(revision) {
 function tombstoneEvidenceReference(legacySourceDigest) {
   return `legacy_obligation_tombstone:${legacySourceDigest}`;
 }
+
+// ---------------------------------------------------------------------------
+// ObligationApplicabilityStore (Request Verification & Decision Persistence)
+// ---------------------------------------------------------------------------
 
 export class ObligationApplicabilityStore {
   #database;
@@ -434,13 +457,7 @@ export class ObligationApplicabilityStore {
           throw new TypeError("applicability decision cannot predate its activation request");
         }
 
-        let revision;
-        try {
-          revision = this.#obligations.getCurrentRevision(input.threadId, input.obligationId);
-        } catch (error) {
-          if (error instanceof ObligationNotFoundError) throw error;
-          throw error;
-        }
+        const revision = this.#obligations.getCurrentRevision(input.threadId, input.obligationId);
         if (Date.parse(input.decidedAt) < Date.parse(revision.recordedAt)) {
           throw new TypeError("applicability decision cannot predate the current obligation revision");
         }

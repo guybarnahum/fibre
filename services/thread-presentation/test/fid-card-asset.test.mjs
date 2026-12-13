@@ -313,3 +313,41 @@ test("FID ensure recovers a partially published admitted photo without replaying
   assert.equal(photos.length, 1);
   assert.equal(photos[0].locator, "asset_fid_photo_card_asset_2");
 });
+
+test("FID visibility change refreshes catalog publiclyVisible without duplicating media events", async () => {
+  const infra = createMemoryInfraDriver();
+  const server = createThreadPresentationServer({ infra });
+  const channelId = "presentation:thr_card_asset";
+  await server.publishSnapshot({
+    channelId,
+    objectRef:"snapshot_fid_vis_base",
+    snapshotVersion:"fid-vis-base",
+    bundle:presentationBundle(),
+  });
+
+  const active = await materializeFidCardAsset(infra, activeFid());
+  for (const media of [active.photo, active.front, active.back]) {
+    await infra.objects.putImmutable(media.objectRef, new Uint8Array([3]), media.digest, {});
+  }
+
+  const service = createFidPresentationProjectionService({ presentationServer:server, infra });
+  const first = await service.reconcile({
+    threadId:"thr_card_asset",
+    activeFid:active,
+    projectedAt:"2026-09-19T20:05:00.000Z",
+    visibility:"private",
+  });
+  assert.equal(first.changed, true);
+  assert.equal((await infra.catalog.get(`media:${active.front.objectRef}`)).publiclyVisible, false);
+  const seqAfterPrivate = (await server.getHead(channelId)).sequence;
+
+  const promoted = await service.reconcile({
+    threadId:"thr_card_asset",
+    activeFid:active,
+    projectedAt:"2026-09-19T20:06:00.000Z",
+    visibility:"public",
+  });
+  assert.equal(promoted.changed, true);
+  assert.equal((await server.getHead(channelId)).sequence, seqAfterPrivate, "visibility change must not duplicate media.ready events");
+  assert.equal((await infra.catalog.get(`media:${active.front.objectRef}`)).publiclyVisible, true, "catalog visibility must refresh on visibility change");
+});

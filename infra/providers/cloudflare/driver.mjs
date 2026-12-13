@@ -1,5 +1,17 @@
 // Role in Fibre: Cloudflare infrastructure provider adapter for driver (createCloudflareServicePort, createCloudflareObjectPort, createCloudflareWorkflowPort, createCloudflareInfraDriver).
 // Implements Fibre storage, queue, schedule, or channel ports on Cloudflare Workers/DO/D1/R2.
+//
+// Where this sits in Fibre:
+//   Provider-portable `InfraDriver` (`cloudflare-v1`) implementation. Translates
+//   Fibre's domain-neutral ports (`state`, `objects`, `workflows`, `services`,
+//   `streams`, `realtime`, `catalog`) onto Cloudflare Workers primitives while
+//   keeping cloud-native locators and retention limits out of domain logic.
+//
+// Key invariants:
+//   - R2 `putImmutable` uses conditional `onlyIf: { etagDoesNotMatch: "*" }`
+//     plus SHA-256 verification and full-byte/metadata parity on duplicate writes.
+//   - Workflow idempotency is anchored by immutable R2 input/started witnesses,
+//     so expired Cloudflare workflow retention never silently re-runs a Fibre job.
 import {
   INFRA_DRIVER_VERSION,
   InfraImmutableObjectConflictError,
@@ -48,6 +60,10 @@ function assertServiceBinding(binding, serviceName) {
   return binding;
 }
 
+// ---------------------------------------------------------------------------
+// Service Binding Port (Authenticated Internal RPC over Worker Bindings)
+// ---------------------------------------------------------------------------
+
 function serviceOperationPath(operation){
   assertInfraId("service operation",operation);
   return "/internal/"+operation.split(".").join("/");
@@ -90,6 +106,10 @@ export function createCloudflareServicePort({serviceBindings,privateToken}={}){
     },
   });
 }
+
+// ---------------------------------------------------------------------------
+// Immutable Object Port (Cloudflare R2 with Conditional Put & SHA-256)
+// ---------------------------------------------------------------------------
 
 function cloneBytes(value) {
   if (typeof value === "string") return new TextEncoder().encode(value);
@@ -207,6 +227,10 @@ export function createCloudflareObjectPort(bucketBinding) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Durable Workflow Port (R2 Input/Started Witnesses + Cloudflare Workflows)
+// ---------------------------------------------------------------------------
+
 async function sha256Text(value) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return `sha256:${Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
@@ -250,8 +274,11 @@ function observeWorkflowStatus(status) {
 function workflowLookupError(err) {
   const message = String(err?.message ?? err ?? "").trim();
   // Cloudflare deletes workflow instances after retention expiry (`not found`);
-  // treat retention expiry as unknown status with null error while surfacing real faults.
-  return /not\s*found/iu.test(message) ? null : (message.slice(0, 240) || "workflow lookup failed");
+  // treat retention expiry as unknown status with null error while surfacing real
+  // lookup faults in the same `{ name, message }` shape as `normalizeWorkflowError`.
+  if (/not\s*found/iu.test(message)) return null;
+  const name = typeof err?.name === "string" && err.name.length > 0 ? err.name : "WorkflowLookupError";
+  return Object.freeze({ name, message: message.slice(0, 240) || "workflow lookup failed" });
 }
 
 export function createCloudflareWorkflowPort({ workflowBindings, objects }) {
@@ -299,6 +326,12 @@ export function createCloudflareWorkflowPort({ workflowBindings, objects }) {
       if (duplicate && started !== null) {
         try {
           instance = await binding.get(physicalInstanceId);
+          return {
+            workflowName,
+            instanceId,
+            ...observeWorkflowStatus(await instance.status()),
+            duplicate: true,
+          };
         } catch (err) {
           return {
             workflowName,
@@ -308,12 +341,6 @@ export function createCloudflareWorkflowPort({ workflowBindings, objects }) {
             duplicate: true,
           };
         }
-        return {
-          workflowName,
-          instanceId,
-          ...observeWorkflowStatus(await instance.status()),
-          duplicate: true,
-        };
       }
 
       try {
@@ -362,6 +389,10 @@ export function createCloudflareWorkflowPort({ workflowBindings, objects }) {
     },
   });
 }
+
+// ---------------------------------------------------------------------------
+// Cloudflare InfraDriver Assembly (`cloudflare-v1`)
+// ---------------------------------------------------------------------------
 
 export function createCloudflareInfraDriver({
   stateScopes = {},
