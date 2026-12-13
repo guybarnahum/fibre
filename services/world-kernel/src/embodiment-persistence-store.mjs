@@ -1,6 +1,18 @@
 // Role in Fibre: Durable Thread Embodiment persistence & rights-authority store.
 // Verifies rights authorities and lineage chains on write and audit, with a
 // trusted-runtime fast path for listCurrent on installed Worlds (K5).
+//
+// Where this sits in Fibre:
+//   Layer 1 (Identity, Rights & Visual Embodiment). Owns append-only
+//   `embodiment_rights_authorities`, `embodiment_records`, and hash-chained
+//   `embodiment_lineage_heads`, plus the current-head projection table.
+//
+// Key invariants:
+//   - `history()` MUST verify every revision (`parseRow(row, false)`), never
+//     skipping revision 2+ integrity checks.
+//   - Human-derived embodiments cannot switch human source identity, drop prior
+//     evidence/permissions, or widen visibility without new rights authority.
+//   - Revision timestamps are monotonically non-decreasing (`recordedAt >= prior.recordedAt`).
 import { IntegrityError, canonicalJson, sha256 } from "./persistence-common.mjs";
 import { migrateDatabase, translateStorageError } from "./persistence-sqlite.mjs";
 import { openWorldStateDatabase,worldSchemaReady } from "./world-state-storage.mjs";
@@ -13,6 +25,10 @@ export class EmbodimentConflictError extends Error {}
 export class EmbodimentNotFoundError extends Error {}
 
 const VISIBILITY_RANK = Object.freeze({ private: 0, restricted: 1, public: 2 });
+
+// ---------------------------------------------------------------------------
+// Row Integrity Verification & Lineage Slot Helpers
+// ---------------------------------------------------------------------------
 
 function rightsDigest(record) {
   return `sha256:${sha256(canonicalJson({ kind: "embodiment_rights_authority", record }))}`;
@@ -64,6 +80,10 @@ function parseRow(row,trusted=false) {
   }
   return record;
 }
+
+// ---------------------------------------------------------------------------
+// EmbodimentStore (Rights Authorities, Lineage Verification & Current Heads)
+// ---------------------------------------------------------------------------
 
 export class EmbodimentStore {
   #db;
@@ -193,7 +213,9 @@ export class EmbodimentStore {
     if (rows.length === 0 && required) {
       throw new EmbodimentNotFoundError(`embodiment ${embodimentId} was not found`);
     }
-    const records = rows.map(parseRow);
+    // Explicitly pass `trusted = false`: `rows.map(parseRow)` would pass array
+    // indices 1, 2, ... as truthy `trusted`, silently skipping revision 2+ integrity checks.
+    const records = rows.map((row) => parseRow(row, false));
     const heads = this.#db.prepare(`
       SELECT revision,thread_id,head_digest,recorded_at
       FROM embodiment_lineage_heads WHERE embodiment_id=? ORDER BY revision
@@ -287,7 +309,7 @@ export class EmbodimentStore {
       throw new IntegrityError(`Thread ${threadId} embodiment current-head projection is stale`);
     }
     return rows.map((row) => {
-      const record = parseRow(row,worldSchemaReady(this.#db));
+      const record = parseRow(row, false);
       const previousHeadDigest = record.revision === 1 ? null : row.previous_head_digest;
       if (record.revision > 1 && typeof previousHeadDigest !== "string") {
         throw new IntegrityError(`embodiment ${record.embodimentId} current head has no predecessor witness`);
@@ -310,12 +332,12 @@ export class EmbodimentStore {
   record(candidate) {
     if (this.#readOnly) throw new EmbodimentConflictError("read-only embodiment store cannot write");
     const record = normalizeEmbodimentRepresentation(candidate);
-    const thread = this.#requireThread(record.threadId);
-    if (Date.parse(record.recordedAt) < Date.parse(thread.created_at)) {
-      throw new EmbodimentConflictError("embodiment cannot be recorded before Thread creation");
-    }
     try {
       const transactionResult = this.#db.transaction(() => {
+        const thread = this.#requireThread(record.threadId);
+        if (Date.parse(record.recordedAt) < Date.parse(thread.created_at)) {
+          throw new EmbodimentConflictError("embodiment cannot be recorded before Thread creation");
+        }
         this.#requireWorldEvidence(record.threadId, record.sourceReferences, "embodiment source");
         const authorities = this.#resolveAuthorities(record);
         this.#assertVisibilityAuthorized(record, authorities);
@@ -332,6 +354,9 @@ export class EmbodimentStore {
         }
         if (history.length > 0) {
           const prior = history.at(-1);
+          if (Date.parse(record.recordedAt) < Date.parse(prior.recordedAt)) {
+            throw new EmbodimentConflictError(`embodiment ${record.embodimentId} recordedAt cannot precede prior revision`);
+          }
           if (!sameSlot(history[0], record)) {
             throw new EmbodimentConflictError(`embodiment ${record.embodimentId} cannot switch source truth or rights basis`);
           }

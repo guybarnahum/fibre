@@ -1,5 +1,15 @@
 // Role in Fibre: World Kernel Genesis authority module for genesis origin source integrity (normalizeGenesisOriginIntegrityFixture, genesisOriginIntegrityFixtureDigest, projectOriginSourceForThreadLife, assertGenesisOriginAuthorityWitness).
 // Validates and admits provider-free childhood history, identity, and birth bundles.
+//
+// Where this sits in Fibre:
+//   Layer 1 (Genesis Origin Governance). Enforces strict boundary rules for
+//   the four non-original Thread origin kinds (`thread_parent`, `echo`,
+//   `homage`, `fork`):
+//   - `thread_parent`: forbids fabricating retrospective shared childhood history.
+//   - `echo` / `homage`: separates living-source consent from deceased/fictional
+//     status attestation and proves approved materials were genuinely encountered.
+//   - `fork`: verifies inherited history matches the exact canonical event prefix
+//     through the divergence boundary and blocks post-fork imports.
 import {
   assertExactKeys,
   assertFiniteNumber,
@@ -31,6 +41,10 @@ export const GENESIS_SOURCE_SUBJECT_STATUSES = Object.freeze([
   "deceased",
   "fictional",
 ]);
+
+// ---------------------------------------------------------------------------
+// Origin-Kind Normalizers (`thread_parent`, `echo`, `homage`, `fork`)
+// ---------------------------------------------------------------------------
 
 function assertEnum(name, value, allowed) {
   if (!allowed.includes(value)) throw new TypeError(`${name} is invalid`);
@@ -252,6 +266,10 @@ export function projectOriginSourceForThreadLife(candidate) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Authority Witnesses, Source-Material Encounters & Canonical Fork Proof
+// ---------------------------------------------------------------------------
+
 export function assertGenesisOriginAuthorityWitness({
   originFixture,
   resolvedAuthority,
@@ -383,6 +401,7 @@ export function assertForkBoundaryAgainstCanonicalEvents({
   }
   const canonicalPrefix = canonicalEvents
     .filter((event) => event.sequence <= fixture.fork.divergenceSequence)
+    .sort((left, right) => left.sequence - right.sequence)
     .map((event) => event.eventId);
   if (canonicalJson(canonicalPrefix) !== canonicalJson(fixture.fork.inheritedHistoryEventRefs)) {
     throw new ErrorType("fork inherited history is not the exact canonical source prefix through divergence");

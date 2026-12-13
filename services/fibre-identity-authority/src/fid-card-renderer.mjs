@@ -1,5 +1,11 @@
 // Role in Fibre: Fibre Identity Authority (FIN/FID) module for fid card renderer (fidRenderPhotoDigest, renderFidCard).
 // Issues, verifies, and manages cryptographic civil identity credentials.
+//
+// Where this sits in Fibre:
+//   G2.2 / Fibre Identity Authority deterministic renderer. Produces immutable
+//   856x540 front/back PNG credential images directly from an accepted photo
+//   admission, verified identity snapshot, and versioned card template — with
+//   embedded SHA-256 barcode and 16x16 grid fingerprints.
 import { createHash } from "node:crypto";
 import { deflateSync } from "node:zlib";
 
@@ -61,6 +67,10 @@ function identitySnapshotFor(workflow, authorizedIdentity) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// RGBA Compositing, Bounds-Safe Cover Blit & Deterministic PNG Encoder
+// ---------------------------------------------------------------------------
+
 function requireSurface(name, value) {
   if (!value || !Number.isSafeInteger(value.width) || !Number.isSafeInteger(value.height)
     || !(value.rgba instanceof Uint8Array) || value.rgba.length !== value.width * value.height * 4) {
@@ -100,17 +110,22 @@ function blend(dst, src, dx = 0, dy = 0, opacity = 1) {
 }
 
 function placeCover(dst, src, x, y, width, height, opacity = 1) {
+  if (src.width <= 0 || src.height <= 0 || width <= 0 || height <= 0) return;
   const scale = Math.max(width / src.width, height / src.height);
   const visibleWidth = width / scale;
   const visibleHeight = height / scale;
   const originX = (src.width - visibleWidth) / 2;
   const originY = (src.height - visibleHeight) / 2;
   for (let py = 0; py < height; py += 1) {
+    const dy = y + py;
+    if (dy < 0 || dy >= dst.height) continue;
     for (let px = 0; px < width; px += 1) {
+      const dx = x + px;
+      if (dx < 0 || dx >= dst.width) continue;
       const sx = Math.min(src.width - 1, Math.max(0, Math.floor(originX + px / scale)));
       const sy = Math.min(src.height - 1, Math.max(0, Math.floor(originY + py / scale)));
       const si = (sy * src.width + sx) * 4;
-      const di = ((y + py) * dst.width + (x + px)) * 4;
+      const di = (dy * dst.width + dx) * 4;
       const alpha = (src.rgba[si + 3] / 255) * opacity;
       for (let channel = 0; channel < 3; channel += 1) {
         dst.rgba[di + channel] = Math.round(src.rgba[si + channel] * alpha + dst.rgba[di + channel] * (1 - alpha));
@@ -235,6 +250,10 @@ function iso(name, value) {
   return new Date(value).toISOString();
 }
 
+// ---------------------------------------------------------------------------
+// Cryptographic Fingerprint Rendering & Public Card Renderer (`renderFidCard`)
+// ---------------------------------------------------------------------------
+
 export function fidRenderPhotoDigest(photo) {
   const value = requireSurface("FID render photo", photo);
   const dimensions = Buffer.alloc(8);
@@ -286,9 +305,10 @@ export function renderFidCard({
 
   const frontLayout = layout.front;
   const front = clone(template.frontBaseLayer);
+  const grayPhoto = grayscale(admittedPhoto);
   placeCover(
     front,
-    grayscale(admittedPhoto),
+    grayPhoto,
     frontLayout.portrait.x,
     frontLayout.portrait.y,
     frontLayout.portrait.width,
@@ -350,7 +370,7 @@ export function renderFidCard({
   );
   placeCover(
     front,
-    grayscale(admittedPhoto),
+    grayPhoto,
     frontLayout.watermark.x,
     frontLayout.watermark.y,
     frontLayout.watermark.width,

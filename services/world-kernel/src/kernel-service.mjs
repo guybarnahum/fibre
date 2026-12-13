@@ -1,5 +1,11 @@
 // Role in Fibre: World Kernel runtime module for kernel service (PreviewMismatchError, RouteThreadMismatchError, WorldKernelService, assertRouteThread).
 // Supports authoritative World state, continuity, or operator inspection.
+//
+// Where this sits in Fibre:
+//   Authoritative command & private-participation application facade over
+//   `WorldStore`. Enforces two-phase command preview -> apply (`previewId`
+//   content-hash receipt + post-commit parity verification) and validates
+//   private request appraisal / stance submissions before persisting them.
 import {
   IdempotencyConflictError,
   IntegrityError,
@@ -40,6 +46,10 @@ const PREVIEW_ID_PATTERN = /^prv_[0-9a-f]{64}$/;
 
 export class PreviewMismatchError extends Error {}
 export class RouteThreadMismatchError extends Error {}
+
+// ---------------------------------------------------------------------------
+// Two-Phase Command Preview Receipts & Idempotent Retry Matching
+// ---------------------------------------------------------------------------
 
 function assertPreviewId(previewId) {
   assertNonEmpty("previewId", previewId);
@@ -135,6 +145,10 @@ function retrySelectionMatches(selection, appraisal) {
     canonicalJson(normalized.knownAlternatives ?? []) === canonicalJson(appraisal.knownAlternatives)
   );
 }
+
+// ---------------------------------------------------------------------------
+// WorldKernelService (Thread Lifecycle, Private Participation & Preview/Apply)
+// ---------------------------------------------------------------------------
 
 export class WorldKernelService {
   #store;

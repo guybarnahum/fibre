@@ -1,5 +1,11 @@
 // Role in Fibre: Population Lab cohort & calibration module for experiment artifacts (populationLabExperimentRef, populationLabExperimentCatalogKey, createPopulationLabExperimentStore).
 // Supports population-level appearance, ancestry, and family-profile evaluation.
+//
+// Where this sits in Fibre:
+//   Provider-neutral Population Lab artifact & catalog store over `InfraDriver`
+//   (`objects` + `catalog`). Persists experiment manifests, generated cohorts,
+//   numerical results, visual reviews, calibration candidates, and approvals,
+//   rolling back newly written R2 objects if catalog indexing fails.
 import {requireInfraCapabilities} from "#infra";
 import {buildPopulationLabCalibrationCandidate} from "./calibration-candidate.mjs";
 import {buildPopulationLabCalibrationApproval} from "./calibration-approval.mjs";
@@ -23,6 +29,22 @@ function jsonBytes(value){
   return JSON.stringify(value,null,2);
 }
 
+// ---------------------------------------------------------------------------
+// Namespace Keys, Digest Helpers & Best-Effort Rollback Cleanup
+// ---------------------------------------------------------------------------
+
+function bestEffortRemoveObject(infra, objectRef, context) {
+  if (typeof infra.objects.remove !== "function") return Promise.resolve();
+  return infra.objects.remove(objectRef).catch((cleanupError) => {
+    console.warn(JSON.stringify({
+      event: "population-lab-object-cleanup-failed",
+      context,
+      objectRef,
+      message: cleanupError instanceof Error ? cleanupError.message : String(cleanupError),
+    }));
+  });
+}
+
 export function populationLabExperimentRef(experimentId,kind){
   const experiment=id(experimentId);
   if(typeof kind!=="string"||kind.trim()==="")throw new TypeError("experiment artifact kind is required");
@@ -32,6 +54,10 @@ export function populationLabExperimentRef(experimentId,kind){
 export function populationLabExperimentCatalogKey(experimentId){
   return `${PREFIX}${id(experimentId)}`;
 }
+
+// ---------------------------------------------------------------------------
+// Experiment Artifact Store (Queue, Artifacts, Visual Reviews & Approvals)
+// ---------------------------------------------------------------------------
 
 export function createPopulationLabExperimentStore(infra){
   requireInfraCapabilities(infra,"objects","catalog");
@@ -77,9 +103,7 @@ export function createPopulationLabExperimentStore(infra){
       await update(experimentId,patch);
       return write.artifact;
     }catch(error){
-      if(write.created&&typeof infra.objects.remove==="function"){
-        await infra.objects.remove(write.artifact.objectRef).catch(()=>{});
-      }
+      if(write.created)await bestEffortRemoveObject(infra,write.artifact.objectRef,"indexArtifact");
       throw error;
     }
   };
@@ -106,9 +130,7 @@ export function createPopulationLabExperimentStore(infra){
           artifacts:{manifest:write.artifact},
         });
       }catch(error){
-        if(write.created&&typeof infra.objects.remove==="function"){
-          await infra.objects.remove(write.artifact.objectRef).catch(()=>{});
-        }
+        if(write.created)await bestEffortRemoveObject(infra,write.artifact.objectRef,"queue");
         throw error;
       }
     },
@@ -129,9 +151,7 @@ export function createPopulationLabExperimentStore(infra){
           artifacts:{manifest:write.artifact},
         });
       }catch(error){
-        if(write.created&&typeof infra.objects.remove==="function"){
-          await infra.objects.remove(write.artifact.objectRef).catch(()=>{});
-        }
+        if(write.created)await bestEffortRemoveObject(infra,write.artifact.objectRef,"start");
         throw error;
       }
     },
@@ -180,9 +200,7 @@ export function createPopulationLabExperimentStore(infra){
           }),
         });
       }catch(error){
-        if(write.created&&typeof infra.objects.remove==="function"){
-          await infra.objects.remove(write.artifact.objectRef).catch(()=>{});
-        }
+        if(write.created)await bestEffortRemoveObject(infra,write.artifact.objectRef,"queueVisual");
         throw error;
       }
     },
@@ -244,6 +262,9 @@ export function createPopulationLabExperimentStore(infra){
       return indexArtifact(experimentId,write,{artifacts:{visualReport:write.artifact}});
     },
     async putComparisonAlignment(experimentId,{key:alignmentKey,points,updatedAt=new Date().toISOString()}={}){
+      if(typeof alignmentKey!=="string"||alignmentKey.trim()===""){
+        throw new TypeError("comparison alignment key is required");
+      }
       const key=populationLabExperimentCatalogKey(experimentId);
       const current=await infra.catalog.get(key);
       if(current===null)throw new Error("experiment not found");
@@ -288,13 +309,11 @@ export function createPopulationLabExperimentStore(infra){
           }),
         });
       }catch(error){
-        if(write.created&&typeof infra.objects.remove==="function"){
-          await infra.objects.remove(write.artifact.objectRef).catch(()=>{});
-        }
+        if(write.created)await bestEffortRemoveObject(infra,write.artifact.objectRef,"putVisualReview");
         throw error;
       }
-      if(previous&&previous!==write.artifact.objectRef&&typeof infra.objects.remove==="function"){
-        await infra.objects.remove(previous).catch(()=>{});
+      if(previous&&previous!==write.artifact.objectRef){
+        await bestEffortRemoveObject(infra,previous,"putVisualReview.supersede");
       }
       return review;
     },

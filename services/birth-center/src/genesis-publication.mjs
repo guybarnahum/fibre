@@ -1,5 +1,12 @@
 // Role in Fibre: Birth Center authority module for genesis publication (buildGenesisPublicationCognition, assertModernGenesisThreadIdentity, buildNeutralGenesisThreadSeed, materializeGenesisMemoryRecords).
 // Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
+//
+// Where this sits in Fibre:
+//   Layer 1 (Birth Center -> World Kernel Admission). Compiles a validated
+//   Genesis childhood candidate + slot plan into an atomic admission package
+//   (neutral frozen Thread seed, canonical visual identity, Pass-C memory
+//   revisions, synthetic lineage relations, civil registration FIN, and
+//   symbolic genomes).
 import {urgeVariantsFromGenome} from "#core/src/inherited-urges.mjs";
 import { resolveLocalityGeography } from "#core/src/locality-geography.mjs";
 import {
@@ -27,6 +34,10 @@ import { buildGenesisCanonicalVisualIdentity } from "./genesis-visual-phenotype.
 
 const digest = (value) => `sha256:${sha256(typeof value === "string" ? value : canonicalJson(value))}`;
 const fail = (message) => { throw new Error(message); };
+
+// ---------------------------------------------------------------------------
+// Cognition Provenance Witness & Modern Genesis Thread Identity Seed
+// ---------------------------------------------------------------------------
 
 function cognitionSurface(adapter, promptHash, schemaHash) {
   if (!adapter || typeof adapter.provider !== "string" || typeof adapter.modelId !== "string") {
@@ -175,11 +186,18 @@ export function buildNeutralGenesisThreadSeed({
   return thread;
 }
 
+// ---------------------------------------------------------------------------
+// Autobiographical Memory Materialization, Manifest & Admission Package
+// ---------------------------------------------------------------------------
+
 function durableMeaning(output) {
   return output.outcome === "durable_meaning" || output.outcome === "revised";
 }
 
 function memoryRevision({ candidate, memory, output, revision, asOf, publicationAt, supportingEvidenceRefs = [] }) {
+  if (!Array.isArray(memory.cited) || memory.cited.length === 0) {
+    fail(`candidate memory ${memory.memoryRef} lacks cited episodes`);
+  }
   const hasMeaning = durableMeaning(output);
   return normalizeAutobiographicalMemory({
     recordFormat: AUTOBIOGRAPHICAL_MEMORY_FORMAT_V2,
@@ -280,7 +298,7 @@ function buildSyntheticLineageRelations({ candidate, slotPlan, thread, publicati
 
 function buildManifest({ candidate, slotPlan, thread, memories, cognition, publicationAt }) {
   const parentOrAncestorRefs = candidate.originMode === "synthetic_lineage"
-    ? slotPlan.genome.header.sourceEligibility.sourceOwners.map((owner) => owner.ownerId)
+    ? (slotPlan.genome.header.sourceEligibility?.sourceOwners ?? []).map((owner) => owner.ownerId)
     : [];
   return normalizeGenesisManifest({
     genesisId: candidate.genesisId,

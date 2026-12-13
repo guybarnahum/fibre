@@ -1,5 +1,12 @@
 // Role in Fibre: Provider-neutral infrastructure contract for telemetry (ActivityTelemetryIdempotencyConflictError, sanitizeActivityMessage, normalizeActivityRecord, normalizeActivityQuery).
 // Keeps Fibre services decoupled from specific cloud or local runtime vendors.
+//
+// Where this sits in Fibre:
+//   Shared operational observability contract across all services and deployments.
+//   Enforces strict allowlists on record keys and evidence fields, redacts API
+//   keys / bearer tokens from messages, and provides `createActivityRecorder`
+//   with `runStage` so operational telemetry never suppresses or corrupts real
+//   domain results or errors.
 import {
   assertInfraFiniteNumber,
   assertInfraId,
@@ -144,6 +151,10 @@ const MAX_MESSAGE_LENGTH = 2_048;
 
 export class ActivityTelemetryIdempotencyConflictError extends Error {}
 
+// ---------------------------------------------------------------------------
+// Schema Normalization, Secret Redaction & Query Validation
+// ---------------------------------------------------------------------------
+
 function assertExactKeys(name, value, allowed) {
   for (const key of Object.keys(value)) {
     if (!allowed.has(key)) throw new TypeError(`${name}.${key} is not allowed`);
@@ -282,6 +293,10 @@ export function assertTelemetryPort(port) {
   return port;
 }
 
+// ---------------------------------------------------------------------------
+// Activity Recorder & Fault-Isolated `runStage` Wrapper
+// ---------------------------------------------------------------------------
+
 function defaultActivityIdFactory() {
   if (typeof globalThis.crypto?.randomUUID !== "function") {
     throw new Error("crypto.randomUUID is required to allocate activity IDs");
@@ -385,10 +400,15 @@ export function createActivityRecorder({
       await record({ ...common, status: "succeeded", error: null });
       return result;
     } catch (error) {
+      const rawMessage = error instanceof Error ? error.message : String(error);
+      // Bound caught error messages so telemetry validation can never mask or replace the real error.
+      const boundedMessage = rawMessage.length > MAX_MESSAGE_LENGTH
+        ? `${rawMessage.slice(0, MAX_MESSAGE_LENGTH - 1)}…`
+        : rawMessage;
       await record({
         ...common,
         status: "failed",
-        message: error instanceof Error ? error.message : String(error),
+        message: boundedMessage,
         error: classifyRunStageError(error),
       });
       throw error;

@@ -285,3 +285,35 @@ test("local InfraDriver exposes telemetry only when explicitly enabled", async (
   const stored = await withTelemetry.telemetry.record(activity({ activityId: "act_driver_001" }));
   assert.equal(stored.activityId, "act_driver_001");
 });
+
+test("runStage bounds oversized error messages so telemetry never masks the real failure", async () => {
+  const telemetry = createLocalActivityTelemetryPort();
+  let id = 0;
+  const recorder = createActivityRecorder({
+    telemetry,
+    environment: "test",
+    service: "world-kernel",
+    now: () => "2026-09-01T05:42:00.000Z",
+    activityIdFactory: () => `act_oversize_${++id}`,
+    operationIdFactory: () => "op_oversize_001",
+  });
+  const hugeError = new Error(`upstream payload failed: ${"x".repeat(3_500)}`);
+  hugeError.activityCategory = "provider";
+  hugeError.code = "UPSTREAM_DUMP";
+
+  await assert.rejects(
+    () => recorder.runStage({
+      requestId: "req_oversize_001",
+      stage: "world.cognition.call",
+      attempt: 1,
+    }, async () => { throw hugeError; }),
+    (err) => err === hugeError,
+    "runStage must rethrow the original error even when its message exceeds 2048 chars",
+  );
+
+  const records = await telemetry.query({ requestId: "req_oversize_001", status: "failed" });
+  assert.equal(records.length, 1);
+  assert.equal(records[0].message.length, 2_048);
+  assert.equal(records[0].message.endsWith("…"), true);
+  assert.equal(records[0].error.code, "UPSTREAM_DUMP");
+});
