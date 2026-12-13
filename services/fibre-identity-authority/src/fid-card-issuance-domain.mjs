@@ -1,11 +1,10 @@
 // Role in Fibre: Fibre Identity Authority (FIN/FID) module for fid card issuance domain (normalizeFidIssuanceReason, normalizeFidIssuanceRequest, fidIssuanceRequestDigest, fidIssuanceWorkflowId).
 // Issues, verifies, and manages cryptographic civil identity credentials.
-import { createHash } from "node:crypto";
-
 import {
   normalizeFibreCivilRegistration,
   normalizeFibreIdentityNumber,
 } from "#core/src/fibre-civil-identity.mjs";
+import { canonical as canonicalize, canonicalJson, sha256Hex as sha256 } from "./canonical-json.mjs";
 
 export const FID_ISSUANCE_WORKFLOW_VERSION = "fid-card-issuance-workflow-v0.1";
 export const FID_ISSUANCE_REASONS = Object.freeze([
@@ -46,20 +45,6 @@ function requiredIso(name, value) {
 function positiveInteger(name, value) {
   if (!Number.isSafeInteger(value) || value < 1) throw new TypeError(`${name} must be a positive integer`);
   return value;
-}
-
-function canonicalize(value) {
-  if (value === null || typeof value !== "object") return value;
-  if (Array.isArray(value)) return value.map(canonicalize);
-  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonicalize(value[key])]));
-}
-
-function canonicalJson(value) {
-  return JSON.stringify(canonicalize(value));
-}
-
-function sha256(value) {
-  return createHash("sha256").update(value, "utf8").digest("hex");
 }
 
 export function normalizeFidIssuanceReason(value) {

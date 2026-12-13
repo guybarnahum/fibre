@@ -1,41 +1,9 @@
 // Role in Fibre: Deployment composition (admin-dashboard / cloudflare) for infra monitor do (FibreAdminInfraMonitor).
 // Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
-import { sampleCloudflareResourceHealth, normalizeResourceHealthLimits } from "#infra/providers/cloudflare";
+import { sampleCloudflareResourceHealth } from "#infra/providers/cloudflare";
+import { monitorConfig } from "./infra-monitor.mjs";
 
 const SAMPLE_KEY = "sample";
-const DEFAULT_TTL_MS = 15 * 60_000;
-
-function nonEmpty(name, value) {
-  if (typeof value !== "string" || value.trim() === "") throw new TypeError(`${name} must be a non-empty string`);
-  return value.trim();
-}
-
-function numberSetting(name, value, fallback) {
-  if (value == null || value === "") return fallback;
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed) || parsed < 0) throw new TypeError(`${name} must be a non-negative number`);
-  return parsed;
-}
-
-function monitorConfig(env) {
-  const raw = nonEmpty("FIBRE_CLOUDFLARE_ANALYTICS_CONFIG", env.FIBRE_CLOUDFLARE_ANALYTICS_CONFIG);
-  let parsed;
-  try { parsed = JSON.parse(raw); }
-  catch (error) { throw new TypeError(`FIBRE_CLOUDFLARE_ANALYTICS_CONFIG must be JSON: ${error.message}`); }
-  const d1Resources = Array.isArray(parsed.d1Resources) ? parsed.d1Resources.map((resource) => Object.freeze({
-    name:nonEmpty("D1 resource name", resource?.name),
-    id:nonEmpty("D1 resource id", resource?.id),
-    binding:typeof resource?.binding === "string" ? resource.binding : null,
-  })) : [];
-  if (d1Resources.length === 0) throw new TypeError("FIBRE_CLOUDFLARE_ANALYTICS_CONFIG must include d1Resources");
-  return Object.freeze({
-    accountId:nonEmpty("Cloudflare account ID", parsed.accountId),
-    apiToken:nonEmpty("Cloudflare analytics token", parsed.apiToken),
-    ttlMs:numberSetting("ttlSeconds", parsed.ttlSeconds, DEFAULT_TTL_MS / 1000) * 1000,
-    limits:normalizeResourceHealthLimits(parsed.limits),
-    d1Resources:Object.freeze(d1Resources),
-  });
-}
 
 function json(status, payload) {
   return new Response(JSON.stringify(payload), {

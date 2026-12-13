@@ -7,14 +7,7 @@ import {
   requiresCanonicalVisualIdentityGeometryAnchor,
 } from "./canonical-visual-identity-generation.mjs";
 import { normalizeEmbodimentRepresentation } from "./embodiment-domain.mjs";
-import { assertId } from "./persistence-common.mjs";
-
-function assertIsoTimestamp(name, value) {
-  if (typeof value !== "string" || !Number.isFinite(Date.parse(value))) {
-    throw new TypeError(`${name} must be an ISO timestamp`);
-  }
-  return value;
-}
+import { assertId, assertIsoTimestamp } from "./persistence-common.mjs";
 
 function optionalRegenerationKey(value) {
   if (value === null || value === undefined) return null;

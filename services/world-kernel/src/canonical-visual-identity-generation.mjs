@@ -6,7 +6,7 @@ import {
   normalizeStoredAssetReceipt,
 } from "./presentation-asset-demand.mjs";
 import { normalizeEmbodimentRepresentation } from "./embodiment-domain.mjs";
-import { canonicalJson, sha256 } from "./persistence-common.mjs";
+import { assertIsoTimestamp, canonicalJson, sha256 } from "./persistence-common.mjs";
 import {
   CANONICAL_VISUAL_APPEARANCE_LAYER_VERSION,
   canonicalVisualAppearanceLayers,
@@ -18,13 +18,6 @@ export const CANONICAL_VISUAL_IDENTITY_GEOMETRY_ROLE = "canonical_visual_identit
 export const CANONICAL_VISUAL_IDENTITY_ROLE = "canonical_visual_identity_reference";
 const MIN_CANONICAL_IDENTITY_BRIEF_BYTES = 240;
 const UTF8 = new TextEncoder();
-
-function assertIsoTimestamp(name, value) {
-  if (typeof value !== "string" || !Number.isFinite(Date.parse(value))) {
-    throw new TypeError(`${name} must be an ISO timestamp`);
-  }
-  return value;
-}
 
 function unique(values) {
   return [...new Set(values)];

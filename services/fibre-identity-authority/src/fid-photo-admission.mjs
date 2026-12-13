@@ -1,8 +1,7 @@
 // Role in Fibre: Fibre Identity Authority (FIN/FID) module for fid photo admission (buildFidPhotoAdmission, fidPhotoAdmissionDigest, assertFidPhotoAdmissionReceipt).
 // Issues, verifies, and manages cryptographic civil identity credentials.
-import { createHash } from "node:crypto";
-
 import { normalizeFidIssuanceWorkflowRecord } from "./fid-card-issuance-domain.mjs";
+import { canonical, canonicalJson, sha256Digest } from "./canonical-json.mjs";
 
 export const FID_PHOTO_POLICY_VERSION = "fid-photo-policy-v0.1";
 
@@ -24,14 +23,8 @@ function requireIso(name, value) {
   return new Date(value).toISOString();
 }
 
-function canonical(value) {
-  if (value === null || typeof value !== "object") return value;
-  if (Array.isArray(value)) return value.map(canonical);
-  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])]));
-}
-
 function sha(value) {
-  return `sha256:${createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex")}`;
+  return sha256Digest(canonicalJson(value));
 }
 
 function normalizeSource(value) {

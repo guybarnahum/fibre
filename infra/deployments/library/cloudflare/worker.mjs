@@ -3,6 +3,7 @@
 // and R2 via InfraDriver's createCloudflareObjectPort (immutable edition bytes).
 // Zero Thread IDs, zero personalization, zero World DO reads.
 import { createCloudflareObjectPort } from "#infra/providers/cloudflare";
+import { constantTimeEqual } from "#infra/service";
 import {
   isAdmittedOpenLicense,
   LIBRARY_FORMS,
@@ -52,7 +53,7 @@ function authorizeSync(request, env) {
   const expected = typeof env?.FIBRE_PRIVATE_TOKEN === "string" ? env.FIBRE_PRIVATE_TOKEN.trim() : "";
   if (!expected) return json(503, { error: "library_sync_token_not_configured" });
   const supplied = bearerToken(request);
-  if (!supplied || supplied !== expected) return json(401, { error: "unauthorized" });
+  if (!supplied || !constantTimeEqual(supplied, expected)) return json(401, { error: "unauthorized" });
   return null;
 }
 

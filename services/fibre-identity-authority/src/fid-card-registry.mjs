@@ -8,7 +8,7 @@
 // - One Thread <-> one FIN <-> one Civil Registration across all historical revisions.
 // - At most one active FID credential per FIN/Thread at any time; reissue atomically supersedes
 //   the prior active credential inside one serialized SQLite transaction.
-import { createHash } from "node:crypto";
+import { canonical, canonicalJson, sha256Digest } from "./canonical-json.mjs";
 
 import { normalizeFibreIdentityNumber } from "#core/src/fibre-civil-identity.mjs";
 import {
@@ -54,13 +54,7 @@ function digest(name, value) {
   if (typeof value !== "string" || !DIGEST.test(value)) throw new TypeError(`${name} is invalid`);
   return value;
 }
-function canonical(value) {
-  if (value === null || typeof value !== "object") return value;
-  if (Array.isArray(value)) return value.map(canonical);
-  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])]));
-}
-function canonicalJson(value) { return JSON.stringify(canonical(value)); }
-function canonicalDigest(value) { return `sha256:${createHash("sha256").update(canonicalJson(value)).digest("hex")}`; }
+function canonicalDigest(value) { return sha256Digest(canonicalJson(value)); }
 
 function openState(storage) {
   if (storage === null || typeof storage !== "object" || Array.isArray(storage)) {

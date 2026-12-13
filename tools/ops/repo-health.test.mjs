@@ -16,6 +16,7 @@ test("ops:health reports 100% headers and zero architectural, persistence, namin
   assert.deepEqual(report.quality.unexplainedSilentCatches, []);
   assert.deepEqual(report.quality.lowCommentLargeModules, []);
   assert.deepEqual(report.quality.unsafeMapCallbacks, []);
+  assert.deepEqual(report.quality.unsafeTokenComparisons, []);
   if (report.k5 !== null) {
     assert.deepEqual(report.k5.unindexed, []);
   }
@@ -34,7 +35,8 @@ test("runtime quality guardrails detect unexplained silent catches, uncommented 
         "function normalizeItem(item, index, prefix = 'x') { return `${prefix}[${index}]`; }",
         "function safeIndex(item, index) { return [item, index]; }",
         "function safeDestructured({ a, b }) { return [a, b]; }",
-        "export async function run(fn, rows) {",
+        "export async function run(fn, rows, request, secret) {",
+        "  if (request.headers.get('x-fibre-private-token') !== secret) return [];",
         "  try { await fn(); } catch {}",
         "  await fn().catch(() => {});",
         "  try { await fn(); } catch { /* intentional documented swallow */ }",
@@ -56,6 +58,11 @@ test("runtime quality guardrails detect unexplained silent catches, uncommented 
       result.unsafeMapCallbacks.map((hit) => hit.fn),
       ["parseRow", "normalizeItem"],
       "must flag .map(fn) with non-index 2nd arg or non-array 3rd arg while allowing (item, index) and destructured 1-arg callbacks",
+    );
+    assert.equal(
+      result.unsafeTokenComparisons.length,
+      1,
+      "must flag non-constant-time === / !== comparisons against x-fibre-private-token",
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });

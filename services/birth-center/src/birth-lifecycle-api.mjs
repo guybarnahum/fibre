@@ -1,5 +1,7 @@
 // Role in Fibre: Birth Center authority module for birth lifecycle api (createBirthLifecycleApi).
 // Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
+import { privateTokenAuthorized } from "#infra/service";
+
 const ITEM=/^\/births\/([A-Za-z0-9][A-Za-z0-9._:-]{0,127})(?:\/(resume|abandon|place))?$/u;
 
 function json(status,payload){
@@ -23,7 +25,7 @@ export function createBirthLifecycleApi({lifecycle,privateToken}={}){
       const url=new URL(request.url);
       const match=ITEM.exec(url.pathname);
       if(url.pathname!=="/births"&&!match)return null;
-      if(request.headers.get("x-fibre-private-token")!==privateToken)
+      if(!privateTokenAuthorized(request,privateToken))
         return json(403,{error:"private_token_required"});
       try{
         if(url.pathname==="/births"){

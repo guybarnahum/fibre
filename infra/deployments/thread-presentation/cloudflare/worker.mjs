@@ -16,7 +16,7 @@ import {
   assetGenerationCompletionRoute,
   shouldWakeWorldAfterAssetCompletion,
 } from "#infra/deployments/asset-generator/completion-routing.mjs";
-import { createService } from "#infra/service";
+import { createService, privateTokenAuthorized } from "#infra/service";
 import {
   createAssetGenerationService,
   normalizeAssetGenerationCompletion,
@@ -466,8 +466,7 @@ export default {
     const presentationServer = createThreadPresentationServer({ infra });
     const ageRefsMatch=new RegExp("^/internal/threads/([A-Za-z0-9._:-]+)/visual-age-anchors$").exec(url.pathname);
     if(request.method==="GET" && ageRefsMatch){
-      if(!env.FIBRE_PRIVATE_TOKEN
-        ||request.headers.get("x-fibre-private-token")!==env.FIBRE_PRIVATE_TOKEN){
+      if(!privateTokenAuthorized(request, env.FIBRE_PRIVATE_TOKEN)){
         return Response.json({error:"unauthorized"},{status:401});
       }
       const threadId=ageRefsMatch[1];

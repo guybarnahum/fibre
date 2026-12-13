@@ -3,6 +3,7 @@
 import { requireInfraCapabilities } from "#infra";
 import { normalizeAssetGenerationJob } from "./asset-generation-domain.mjs";
 import { ASSET_GENERATION_COMPLETION_QUEUE } from "./asset-generation-completion.mjs";
+import { canonicalize as canonical, exact, plain, sha256Text } from "./domain-primitives.mjs";
 
 export const ASSET_GENERATION_FAILURE_VERSION = "asset-generation-failure-v0.1";
 export const ASSET_GENERATION_SETTLEMENT_VERSION = "asset-generation-settlement-v0.1";
@@ -10,31 +11,6 @@ export const ASSET_GENERATION_SETTLEMENT_VERSION = "asset-generation-settlement-
 function nonEmpty(name, value) {
   if (typeof value !== "string" || value.trim() === "") throw new TypeError(`${name} is required`);
   return value.trim();
-}
-
-function plain(name, value) {
-  if (!value || typeof value !== "object" || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) {
-    throw new TypeError(`${name} must be a plain object`);
-  }
-  return value;
-}
-
-function exact(name, value, allowed) {
-  const keys = new Set(allowed);
-  for (const key of Object.keys(value)) {
-    if (!keys.has(key)) throw new TypeError(`${name}.${key} is not allowed`);
-  }
-}
-
-function canonical(value) {
-  if (value === null || typeof value !== "object") return value;
-  if (Array.isArray(value)) return value.map(canonical);
-  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])]));
-}
-
-async function sha256Text(value) {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
-  return `sha256:${[...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 }
 
 function boundedDetail(error) {

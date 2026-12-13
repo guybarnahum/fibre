@@ -18,6 +18,7 @@
 //     the reconciliation loop so a subsequent `/wake` reliably restarts alarms.
 //   - Route fallback order at the bottom preserves exact precedence:
 //     `repairApi` → `visualRecoveryApi` → `inspectionApi` → `birthApi` → `404`.
+import { privateTokenAuthorized } from "#infra/service";
 import { openEmbodimentInspectionStore } from "#services/world-kernel/src/embodiment-store.mjs";
 import { openLivedExperienceStore } from "#services/world-kernel/src/lived-experience-store.mjs";
 import { keepLibraryBooks } from "#services/world-kernel/src/scene-glance.mjs";
@@ -47,7 +48,6 @@ import {
 export const WORLD_SCOPE_ID = "world";
 export const THREAD_OBSERVATORY_ROUTE = /^\/internal\/threads\/([A-Za-z0-9][A-Za-z0-9._:-]{0,255})\/observatory$/u;
 
-const TOKEN_ENCODER = new TextEncoder();
 const THREAD_IDENTITY_ROUTE = /^\/internal\/threads\/([A-Za-z0-9][A-Za-z0-9._:-]{0,255})\/identity$/u;
 const THREAD_REPAIR_ROUTE = /^\/internal\/threads\/([A-Za-z0-9][A-Za-z0-9._:-]{0,255})\/repair$/u;
 const THREAD_DIRECTORY_ROUTE = "/internal/thread-directory/search";
@@ -60,20 +60,8 @@ const APPEARANCE_CALIBRATIONS_ROUTE = "/internal/appearance/calibrations";
 const THREAD_MIGRATIONS_ROUTE = "/internal/thread-migrations";
 const THREAD_MIGRATION_ENTRY_ROUTE = /^\/internal\/thread-migrations\/([^/]+)$/u;
 
-function constantTimeEqual(left, right) {
-  if (typeof left !== "string" || typeof right !== "string") return false;
-  const leftBytes = TOKEN_ENCODER.encode(left);
-  const rightBytes = TOKEN_ENCODER.encode(right);
-  const length = Math.max(leftBytes.length, rightBytes.length);
-  let difference = leftBytes.length ^ rightBytes.length;
-  for (let index = 0; index < length; index += 1) {
-    difference |= (leftBytes[index] ?? 0) ^ (rightBytes[index] ?? 0);
-  }
-  return difference === 0;
-}
-
 export function privateOperatorAuthorized(request, env) {
-  return constantTimeEqual(request.headers.get("x-fibre-private-token"), env?.FIBRE_PRIVATE_TOKEN);
+  return privateTokenAuthorized(request, env?.FIBRE_PRIVATE_TOKEN);
 }
 
 function repairJson(status, payload, cacheHit) {

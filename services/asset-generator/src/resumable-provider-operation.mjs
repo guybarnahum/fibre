@@ -16,16 +16,7 @@ import {
   normalizeProviderOperationStart,
   providerOperationObjectRef,
 } from "./asset-generation-provider-operation.mjs";
-
-function canonicalize(value) {
-  if (value === null || typeof value !== "object") return value;
-  if (Array.isArray(value)) return value.map(canonicalize);
-  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonicalize(value[key])]));
-}
-
-function canonicalJson(value) {
-  return JSON.stringify(canonicalize(value));
-}
+import { canonicalJson } from "./domain-primitives.mjs";
 
 async function sha256(bytes) {
   const input = typeof bytes === "string" ? new TextEncoder().encode(bytes) : bytes;

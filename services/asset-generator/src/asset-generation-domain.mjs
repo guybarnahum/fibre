@@ -1,28 +1,23 @@
 // Role in Fibre: Asset Generator service module for asset generation domain (normalizeAssetGenerationBrief, normalizeAssetGenerationJob, assertMediaGenerationProvider, normalizeMediaGenerationResult).
 // Coordinates provenanced visual asset generation and completion receipts.
+import {
+  exact,
+  jsonValue,
+  nonEmpty,
+  plain,
+  positiveIntegerOrNull,
+  timestamp,
+} from "./domain-primitives.mjs";
+
 export const ASSET_GENERATION_JOB_VERSION = "asset-generation-job-v0.1";
 export const ASSET_GENERATION_RECEIPT_VERSION = "asset-generation-receipt-v0.1";
 export const MEDIA_GENERATION_PROVIDER_VERSION = "media-generation-provider-v0.1";
 export const ASSET_KINDS = Object.freeze(["image", "audio", "video"]);
 
 function fail(message) { throw new TypeError(message); }
-function plain(name, value) {
-  if (!value || typeof value !== "object" || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) {
-    fail(`${name} must be a plain object`);
-  }
-  return value;
-}
-function nonEmpty(name, value) {
-  if (typeof value !== "string" || value.trim() === "") fail(`${name} must be a non-empty string`);
-  return value;
-}
 function nullableText(name, value) {
   if (value === null) return null;
   return nonEmpty(name, value);
-}
-function exact(name, value, allowed) {
-  const set = new Set(allowed);
-  for (const key of Object.keys(value)) if (!set.has(key)) fail(`${name}.${key} is not allowed`);
 }
 function stringArray(name, value, { required = false } = {}) {
   if (!Array.isArray(value)) fail(`${name} must be an array`);
@@ -30,32 +25,6 @@ function stringArray(name, value, { required = false } = {}) {
   const result = value.map((item, index) => nonEmpty(`${name}[${index}]`, item));
   if (new Set(result).size !== result.length) fail(`${name} must be unique`);
   return result;
-}
-function timestamp(name, value) {
-  nonEmpty(name, value);
-  if (!Number.isFinite(Date.parse(value))) fail(`${name} must be an ISO timestamp`);
-  return value;
-}
-function jsonValue(name, value, seen = new Set()) {
-  if (value === null || typeof value === "string" || typeof value === "boolean") return;
-  if (typeof value === "number" && Number.isFinite(value)) return;
-  if (typeof value !== "object") fail(`${name} must be JSON-compatible`);
-  if (seen.has(value)) fail(`${name} contains a cycle`);
-  seen.add(value);
-  if (Array.isArray(value)) value.forEach((item, index) => jsonValue(`${name}[${index}]`, item, seen));
-  else {
-    plain(name, value);
-    for (const [key, item] of Object.entries(value)) {
-      if (item === undefined) fail(`${name}.${key} is undefined`);
-      jsonValue(`${name}.${key}`, item, seen);
-    }
-  }
-  seen.delete(value);
-}
-function positiveIntegerOrNull(name, value) {
-  if (value === null) return null;
-  if (!Number.isSafeInteger(value) || value < 1) fail(`${name} must be a positive integer or null`);
-  return value;
 }
 
 export function normalizeAssetGenerationBrief(value) {

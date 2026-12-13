@@ -1,5 +1,7 @@
 // Role in Fibre: Asset Generator service module for asset generation control api (createAssetGenerationControlApi).
 // Coordinates provenanced visual asset generation and completion receipts.
+import { privateTokenAuthorized } from "#infra/service";
+
 function nonEmpty(name, value) {
   if (typeof value !== "string" || value.trim() === "") throw new TypeError(`${name} is required`);
   return value;
@@ -27,7 +29,7 @@ export function createAssetGenerationControlApi({
       if (request.method !== "POST" || url.pathname !== "/internal/generation/reconcile") {
         return json(404, { ok: false, error: "not_found" });
       }
-      if (request.headers.get("x-fibre-private-token") !== token) {
+      if (!privateTokenAuthorized(request, token)) {
         return json(403, { ok: false, error: "private_token_required" });
       }
 

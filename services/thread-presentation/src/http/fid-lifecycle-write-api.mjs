@@ -1,20 +1,6 @@
 // Role in Fibre: Thread Presentation service module for fid lifecycle write api (createFidLifecycleWriteApi).
 // Projects privacy-bounded public Thread profiles, media, and visitor seams.
-function authorized(request, privateToken) {
-  return typeof privateToken === "string"
-    && privateToken.length > 0
-    && request.headers.get("x-fibre-private-token") === privateToken;
-}
-
-async function requestBody(request) {
-  try {
-    const value = await request.json();
-    if (!value || typeof value !== "object" || Array.isArray(value)) throw new TypeError();
-    return value;
-  } catch {
-    throw new TypeError("request body must be a JSON object");
-  }
-}
+import { authorized, jsonBody as requestBody } from "./write-api-common.mjs";
 
 export function createFidLifecycleWriteApi({ reconciler, privateToken } = {}) {
   if (!reconciler || typeof reconciler.reconcile !== "function") {

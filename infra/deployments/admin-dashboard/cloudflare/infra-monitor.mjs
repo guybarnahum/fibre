@@ -23,7 +23,7 @@ function numberSetting(name, value, fallback) {
   return parsed;
 }
 
-function monitorConfig(env) {
+export function monitorConfig(env) {
   const raw = nonEmpty("FIBRE_CLOUDFLARE_ANALYTICS_CONFIG", env.FIBRE_CLOUDFLARE_ANALYTICS_CONFIG);
   let parsed;
   try { parsed = JSON.parse(raw); }

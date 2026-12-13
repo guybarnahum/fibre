@@ -1,5 +1,7 @@
 // Role in Fibre: Asset Generator service module for generation attempt object port (createGenerationAttemptObjectPort).
 // Coordinates provenanced visual asset generation and completion receipts.
+import { canonicalize, plain } from "./domain-primitives.mjs";
+
 const ATTEMPT_KIND = "generation_attempt";
 const OUTPUT_KIND = "staged_provider_output";
 const BUNDLE_KIND = "generation_attempt_bundle";
@@ -8,13 +10,6 @@ const BUNDLE_PREFIX = "FIBRE-GENERATION-ATTEMPT-BUNDLE-V0.1\n";
 
 function nonEmpty(name, value) {
   if (typeof value !== "string" || value.length === 0) throw new TypeError(`${name} must be a non-empty string`);
-  return value;
-}
-
-function plain(name, value) {
-  if (!value || typeof value !== "object" || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) {
-    throw new TypeError(`${name} must be a plain object`);
-  }
   return value;
 }
 
@@ -38,12 +33,6 @@ function concatBytes(...parts) {
 async function sha256(value) {
   const digest = await crypto.subtle.digest("SHA-256", bytes(value));
   return `sha256:${Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
-}
-
-function canonicalize(value) {
-  if (value === null || typeof value !== "object") return value;
-  if (Array.isArray(value)) return value.map(canonicalize);
-  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonicalize(value[key])]));
 }
 
 function encodeBundle({ attemptRef, outputRef, attemptBytes, attemptDigest, attemptMetadata, outputBytes, outputDigest, outputMetadata }) {

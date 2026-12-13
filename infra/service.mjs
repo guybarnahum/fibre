@@ -1,4 +1,4 @@
-// Role in Fibre: Provider-neutral infrastructure contract for service (ServiceHttpError, bearerAuth, readJsonRequest, createService).
+// Role in Fibre: Provider-neutral infrastructure contract for service (ServiceHttpError, bearerAuth, constantTimeEqual, privateTokenAuthorized, readJsonRequest, createService).
 // Keeps Fibre services decoupled from specific cloud or local runtime vendors.
 const TOKEN_ENCODER = new TextEncoder();
 
@@ -23,7 +23,8 @@ function jsonResponse(status, payload, headers = {}) {
   return new Response(JSON.stringify(payload), { status, headers: responseHeaders });
 }
 
-function constantTimeEqual(left, right) {
+export function constantTimeEqual(left, right) {
+  if (typeof left !== "string" || typeof right !== "string") return false;
   const leftBytes = TOKEN_ENCODER.encode(left);
   const rightBytes = TOKEN_ENCODER.encode(right);
   const length = Math.max(leftBytes.length, rightBytes.length);
@@ -39,6 +40,17 @@ function requestBearerToken(request) {
   if (authorization === null || !authorization.startsWith("Bearer ")) return null;
   const token = authorization.slice("Bearer ".length);
   return token.length === 0 ? null : token;
+}
+
+export function privateTokenAuthorized(request, expectedToken, { acceptBearer = false } = {}) {
+  if (typeof expectedToken !== "string" || expectedToken.length === 0) return false;
+  const headerToken = request?.headers?.get?.("x-fibre-private-token");
+  if (typeof headerToken === "string" && headerToken.length > 0 && constantTimeEqual(headerToken, expectedToken)) {
+    return true;
+  }
+  if (!acceptBearer) return false;
+  const bearer = requestBearerToken(request);
+  return bearer !== null && constantTimeEqual(bearer, expectedToken);
 }
 
 function normalizedAuth(auth) {

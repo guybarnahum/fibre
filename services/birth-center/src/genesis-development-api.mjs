@@ -1,20 +1,9 @@
 // Role in Fibre: Birth Center authority module for genesis development api (createGenesisDevelopmentApi).
 // Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
-const TOKEN_ENCODER = new TextEncoder();
+import { constantTimeEqual } from "#infra/service";
+
 const INSPECTION_ROUTE = /^\/internal\/births\/develop\/([A-Za-z0-9][A-Za-z0-9._:-]{0,127})\/inspection$/u;
 export const DEFAULT_GENESIS_DEVELOPMENT_MAX_BODY_BYTES = 4 * 1024 * 1024;
-
-function constantTimeEqual(left, right) {
-  if (typeof left !== "string" || typeof right !== "string") return false;
-  const leftBytes = TOKEN_ENCODER.encode(left);
-  const rightBytes = TOKEN_ENCODER.encode(right);
-  const length = Math.max(leftBytes.length, rightBytes.length);
-  let difference = leftBytes.length ^ rightBytes.length;
-  for (let index = 0; index < length; index += 1) {
-    difference |= (leftBytes[index] ?? 0) ^ (rightBytes[index] ?? 0);
-  }
-  return difference === 0;
-}
 
 function json(status, payload) {
   return Response.json(payload, {

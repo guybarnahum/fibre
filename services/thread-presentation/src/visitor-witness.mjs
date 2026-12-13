@@ -4,6 +4,8 @@
 // routing identity strictly separate from autobiographical recognition: a
 // Thread remembers a returning visitor only if its own consolidation retained
 // a memory or stance — never forced or fabricated.
+import { constantTimeEqual } from "#infra/service";
+
 const ENCODER = new TextEncoder();
 const PRINCIPAL_PATTERN = /^person_[A-Za-z0-9_-]{8,120}$/u;
 const VERSION = "v1";
@@ -22,16 +24,6 @@ function randomHex(byteLength) {
   const bytes = new Uint8Array(byteLength);
   crypto.getRandomValues(bytes);
   return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-function constantTimeEqual(left, right) {
-  if (typeof left !== "string" || typeof right !== "string") return false;
-  const a = ENCODER.encode(left);
-  const b = ENCODER.encode(right);
-  let diff = a.length ^ b.length;
-  const max = Math.max(a.length, b.length);
-  for (let i = 0; i < max; i += 1) diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
-  return diff === 0;
 }
 
 async function signPayload(secret, payload) {

@@ -11,16 +11,11 @@ import {
   normalizeAssetGenerationReceipt,
   normalizeMediaGenerationResult,
 } from "./asset-generation-domain.mjs";
+import { canonicalize } from "./domain-primitives.mjs";
 
 async function sha256(bytes) {
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return `sha256:${Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
-}
-
-function canonicalize(value) {
-  if (value === null || typeof value !== "object") return value;
-  if (Array.isArray(value)) return value.map(canonicalize);
-  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonicalize(value[key])]));
 }
 
 function jobReplayIdentity(job) {

@@ -7,6 +7,7 @@ import {
   threadPresentationPacketDigest,
 } from "#services/thread-presentation/src/index.mjs";
 import { threadPresentationChannelId } from "../public-asset-resolver.mjs";
+import { authorized, jsonBody } from "./write-api-common.mjs";
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/;
 const DIGEST_PATTERN = /^sha256:[0-9a-f]{64}$/;
@@ -25,22 +26,6 @@ function sameBundle(snapshot, bundle) {
   return threadPresentationPacketDigest(snapshot.presentation) === threadPresentationPacketDigest(bundle.presentation)
     && threadMediaPacketDigest(snapshot.media) === threadMediaPacketDigest(bundle.media)
     && presentationProvenanceDigest(snapshot.provenance) === presentationProvenanceDigest(bundle.provenance);
-}
-
-function authorized(request, privateToken) {
-  return typeof privateToken === "string"
-    && privateToken.length > 0
-    && request.headers.get("x-fibre-private-token") === privateToken;
-}
-
-async function jsonBody(request) {
-  try {
-    const value = await request.json();
-    if (value === null || typeof value !== "object" || Array.isArray(value)) throw new TypeError();
-    return value;
-  } catch {
-    throw new TypeError("request body must be a JSON object");
-  }
 }
 
 export function createGenesisPresentationWriteApi({ presentationServer, privateToken } = {}) {

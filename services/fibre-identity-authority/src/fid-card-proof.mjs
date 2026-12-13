@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 
 import { normalizeFibreIdentityNumber } from "#core/src/fibre-civil-identity.mjs";
+import { canonical } from "./canonical-json.mjs";
 import {
   FIBRE_IDENTITY_AUTHORITY_ID,
   FID_MACHINE_CREDENTIAL_SCHEMA,
@@ -15,12 +16,6 @@ export const FID_CARD_PROOF_SIDES = Object.freeze(["front", "back"]);
 
 const DIGEST = /^sha256:[0-9a-f]{64}$/u;
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/u;
-
-function canonical(value) {
-  if (value === null || typeof value !== "object") return value;
-  if (Array.isArray(value)) return value.map(canonical);
-  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])]));
-}
 
 function exactKeys(name, value, keys) {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new TypeError(`${name} must be an object`);

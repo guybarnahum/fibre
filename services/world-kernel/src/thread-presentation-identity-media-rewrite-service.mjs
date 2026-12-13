@@ -5,16 +5,9 @@ import {
   threadVisualIdentityProjectionDigest,
 } from "./thread-presentation-identity-domain.mjs";
 import { normalizeThreadPresentationBundle } from "./thread-presentation-domain.mjs";
-import { assertId, canonicalJson, sha256 } from "./persistence-common.mjs";
+import { assertId, assertIsoTimestamp, canonicalJson, sha256 } from "./persistence-common.mjs";
 
 export class ThreadPresentationIdentityMediaConflictError extends Error {}
-
-function assertIsoTimestamp(name, value) {
-  if (typeof value !== "string" || !Number.isFinite(Date.parse(value))) {
-    throw new TypeError(`${name} must be an ISO timestamp`);
-  }
-  return value;
-}
 
 function unique(values) {
   return [...new Set(values)];

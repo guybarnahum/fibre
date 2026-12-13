@@ -2,6 +2,16 @@
 // Coordinates provenanced visual asset generation and completion receipts.
 import { normalizeAssetGenerationJob } from "./asset-generation-domain.mjs";
 import { normalizeProviderRequestWitness } from "./asset-provenance-domain.mjs";
+import {
+  canonicalize,
+  exact,
+  jsonValue,
+  nonEmpty,
+  plain,
+  positiveIntegerOrNull,
+  sha256Text,
+  timestamp,
+} from "./domain-primitives.mjs";
 
 export const GENERATION_ATTEMPT_VERSION = "generation-attempt-v0.1";
 export const GENERATION_ATTEMPT_STATUS_PROVIDER_SUCCEEDED = "provider_succeeded";
@@ -9,23 +19,9 @@ export const GENERATION_ATTEMPT_STATUS_PROVIDER_SUCCEEDED = "provider_succeeded"
 const SHA256_DIGEST = /^sha256:[0-9a-f]{64}$/;
 
 function fail(message) { throw new TypeError(message); }
-function plain(name, value) {
-  if (!value || typeof value !== "object" || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) {
-    fail(`${name} must be a plain object`);
-  }
-  return value;
-}
-function nonEmpty(name, value) {
-  if (typeof value !== "string" || value.trim() === "") fail(`${name} must be a non-empty string`);
-  return value;
-}
 function nullableText(name, value) {
   if (value === null) return null;
   return nonEmpty(name, value);
-}
-function exact(name, value, allowed) {
-  const set = new Set(allowed);
-  for (const key of Object.keys(value)) if (!set.has(key)) fail(`${name}.${key} is not allowed`);
 }
 function digest(name, value) {
   if (typeof value !== "string" || !SHA256_DIGEST.test(value)) fail(`${name} must be a sha256 digest`);
@@ -34,41 +30,6 @@ function digest(name, value) {
 function attemptNumber(value) {
   if (!Number.isSafeInteger(value) || value < 1) fail("generation attempt.attemptNumber must be a positive safe integer");
   return value;
-}
-function timestamp(name, value) {
-  nonEmpty(name, value);
-  if (!Number.isFinite(Date.parse(value))) fail(`${name} must be an ISO timestamp`);
-  return value;
-}
-function positiveIntegerOrNull(name, value) {
-  if (value === null) return null;
-  if (!Number.isSafeInteger(value) || value < 1) fail(`${name} must be a positive integer or null`);
-  return value;
-}
-function jsonValue(name, value, seen = new Set()) {
-  if (value === null || typeof value === "string" || typeof value === "boolean") return;
-  if (typeof value === "number" && Number.isFinite(value)) return;
-  if (typeof value !== "object") fail(`${name} must be JSON-compatible`);
-  if (seen.has(value)) fail(`${name} contains a cycle`);
-  seen.add(value);
-  if (Array.isArray(value)) value.forEach((item, index) => jsonValue(`${name}[${index}]`, item, seen));
-  else {
-    plain(name, value);
-    for (const [key, item] of Object.entries(value)) {
-      if (item === undefined) fail(`${name}.${key} is undefined`);
-      jsonValue(`${name}.${key}`, item, seen);
-    }
-  }
-  seen.delete(value);
-}
-function canonicalize(value) {
-  if (value === null || typeof value !== "object") return value;
-  if (Array.isArray(value)) return value.map(canonicalize);
-  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonicalize(value[key])]));
-}
-async function sha256Text(value) {
-  const digestBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return `sha256:${Array.from(new Uint8Array(digestBytes), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 }
 
 export async function assetGenerationJobDigest(rawJob) {

@@ -27,38 +27,23 @@ import {
 } from "./asset-provenance-domain.mjs";
 import { createAssetGenerationReuse } from "./asset-generation-reuse.mjs";
 import { prepareResumableProviderExecution } from "./resumable-provider-operation.mjs";
+import {
+  canonicalJson,
+  canonicalize,
+  jsonValue,
+  nonEmpty,
+  plain,
+  positiveIntegerOrNull,
+  timestamp,
+} from "./domain-primitives.mjs";
 
 export const PROVENANCED_ASSET_RECEIPT_VERSION = "stored-asset-receipt-v0.2";
 export const PROVENANCED_ASSET_PUBLICATION_PROOF_VERSION = "provenanced-asset-publication-proof-v0.1";
 
 const SHA256_DIGEST = /^sha256:[0-9a-f]{64}$/u;
 
-function plain(name, value) {
-  if (!value || typeof value !== "object" || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) {
-    throw new TypeError(`${name} must be a plain object`);
-  }
-  return value;
-}
-
-function nonEmpty(name, value) {
-  if (typeof value !== "string" || value.trim() === "") throw new TypeError(`${name} must be a non-empty string`);
-  return value;
-}
-
 function digest(name, value) {
   if (typeof value !== "string" || !SHA256_DIGEST.test(value)) throw new TypeError(`${name} must be a sha256 digest`);
-  return value;
-}
-
-function timestamp(name, value) {
-  nonEmpty(name, value);
-  if (!Number.isFinite(Date.parse(value))) throw new TypeError(`${name} must be an ISO timestamp`);
-  return value;
-}
-
-function positiveIntegerOrNull(name, value) {
-  if (value === null) return null;
-  if (!Number.isSafeInteger(value) || value < 1) throw new TypeError(`${name} must be a positive integer or null`);
   return value;
 }
 
@@ -68,33 +53,6 @@ function stringArray(name, value, { required = false } = {}) {
   if (required && result.length === 0) throw new TypeError(`${name} must not be empty`);
   if (new Set(result).size !== result.length) throw new TypeError(`${name} must be unique`);
   return result;
-}
-
-function jsonValue(name, value, seen = new Set()) {
-  if (value === null || typeof value === "string" || typeof value === "boolean") return;
-  if (typeof value === "number" && Number.isFinite(value)) return;
-  if (typeof value !== "object") throw new TypeError(`${name} must be JSON-compatible`);
-  if (seen.has(value)) throw new TypeError(`${name} contains a cycle`);
-  seen.add(value);
-  if (Array.isArray(value)) value.forEach((item, index) => jsonValue(`${name}[${index}]`, item, seen));
-  else {
-    plain(name, value);
-    for (const [key, item] of Object.entries(value)) {
-      if (item === undefined) throw new TypeError(`${name}.${key} is undefined`);
-      jsonValue(`${name}.${key}`, item, seen);
-    }
-  }
-  seen.delete(value);
-}
-
-function canonicalize(value) {
-  if (value === null || typeof value !== "object") return value;
-  if (Array.isArray(value)) return value.map(canonicalize);
-  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonicalize(value[key])]));
-}
-
-function canonicalJson(value) {
-  return JSON.stringify(canonicalize(value));
 }
 
 function bytes(value) {

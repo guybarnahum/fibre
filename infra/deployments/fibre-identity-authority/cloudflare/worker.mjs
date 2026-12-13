@@ -11,6 +11,7 @@ import { DurableObject } from "cloudflare:workers";
 import { createHash } from "node:crypto";
 
 import { createCloudflareInfraDriver } from "#infra/providers/cloudflare";
+import { privateTokenAuthorized } from "#infra/service";
 import {
   createAssetGenerationJobFromIdentity,
   createAssetGenerationService,
@@ -597,7 +598,7 @@ export class FibreIdentityAuthorityDurableObject extends DurableObject {
     const expectedToken = typeof this.env?.FIBRE_PRIVATE_TOKEN === "string"
       ? this.env.FIBRE_PRIVATE_TOKEN.trim()
       : "";
-    if (!expectedToken || request.headers.get("x-fibre-private-token") !== expectedToken) {
+    if (!privateTokenAuthorized(request, expectedToken)) {
       return Response.json({ error:{ code:"PRIVATE_TOKEN_REQUIRED" } }, { status:403 });
     }
     if(url.pathname==="/internal/migrate" && request.method==="POST"){

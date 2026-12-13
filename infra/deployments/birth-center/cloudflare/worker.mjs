@@ -3,6 +3,7 @@
 import { DurableObject } from "cloudflare:workers";
 
 import { createCloudflareInfraDriver } from "#infra/providers/cloudflare";
+import { privateTokenAuthorized } from "#infra/service";
 import { createOpenAIModelAdapter } from "#integrations/ai/reasoning/openai.mjs";
 import { migrateBirthState } from "#services/birth-center/src/birth-state-migrations.mjs";
 import {rehearseStoredBirth,snapshotStoredBirthMaterial} from "#services/birth-center/src/birth-preflight.mjs";
@@ -97,7 +98,7 @@ export class FibreBirthCenterDurableObject extends DurableObject {
       if (request.method !== "POST") {
         return Response.json({ error:{ code:"METHOD_NOT_ALLOWED" } }, { status:405 });
       }
-      if (request.headers.get("x-fibre-private-token") !== this.env.FIBRE_PRIVATE_TOKEN) {
+      if (!privateTokenAuthorized(request, this.env.FIBRE_PRIVATE_TOKEN)) {
         return Response.json({ error:{ code:"PRIVATE_TOKEN_REQUIRED" } }, { status:403 });
       }
       const infraDriver = createCloudflareInfraDriver({ stateScopes:{ [BIRTH_SCOPE_ID]:this.ctx.storage } });
@@ -127,7 +128,7 @@ export class FibreBirthCenterDurableObject extends DurableObject {
     }
     if(url.pathname==="/internal/births/preflight"){
       if(request.method!=="POST")return Response.json({error:"method_not_allowed"},{status:405});
-      if(request.headers.get("x-fibre-private-token")!==this.env.FIBRE_PRIVATE_TOKEN)
+      if(!privateTokenAuthorized(request,this.env.FIBRE_PRIVATE_TOKEN))
         return Response.json({error:"private_token_required"},{status:403});
       try{
         const body=await request.json();
@@ -153,7 +154,7 @@ export class FibreBirthCenterDurableObject extends DurableObject {
     }
     if(url.pathname==="/internal/births/preflight/material"){
       if(request.method!=="GET")return Response.json({error:"method_not_allowed"},{status:405});
-      if(request.headers.get("x-fibre-private-token")!==this.env.FIBRE_PRIVATE_TOKEN)
+      if(!privateTokenAuthorized(request,this.env.FIBRE_PRIVATE_TOKEN))
         return Response.json({error:"private_token_required"},{status:403});
       try{
         const keys=[...url.searchParams.keys()];

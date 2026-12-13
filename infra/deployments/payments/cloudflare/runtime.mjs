@@ -3,6 +3,7 @@
 // Wires the provider-neutral Payments service onto a Cloudflare Durable Object
 // and routes cleared settlements into Banking via the env.BANKING service binding.
 import { createCloudflareInfraDriver } from "#infra/providers/cloudflare";
+import { privateTokenAuthorized } from "#infra/service";
 import { createBankingClient } from "#services/banking/src/index.mjs";
 import {
   createPaymentsHandler,
@@ -13,20 +14,8 @@ import { createCloudflareDurableObjectServiceRouter } from "#infra/deployments/c
 
 export const PAYMENTS_SCOPE_ID = "payments";
 
-function constantTimeEqual(left, right) {
-  if (typeof left !== "string" || typeof right !== "string" || left.length !== right.length) return false;
-  let diff = 0;
-  for (let i = 0; i < left.length; i += 1) diff |= left.charCodeAt(i) ^ right.charCodeAt(i);
-  return diff === 0;
-}
-
 function authorized(request, env) {
-  const token = env?.FIBRE_PRIVATE_TOKEN ?? "";
-  if (!token) return false;
-  const header = request.headers.get("x-fibre-private-token") ?? "";
-  if (header && constantTimeEqual(header, token)) return true;
-  const auth = request.headers.get("authorization") ?? "";
-  return auth.startsWith("Bearer ") && constantTimeEqual(auth.slice("Bearer ".length), token);
+  return privateTokenAuthorized(request, env?.FIBRE_PRIVATE_TOKEN, { acceptBearer: true });
 }
 
 function bankingClientFromEnv(env) {

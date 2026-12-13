@@ -84,6 +84,7 @@ export function assertIsoTimestamp(name, value) {
   assertNonEmpty(name, value);
   const parsed = Date.parse(value);
   if (!Number.isFinite(parsed)) throw new TypeError(`${name} must be an ISO timestamp`);
+  return value;
 }
 
 export function assertJsonValue(name, value, seen = new Set()) {

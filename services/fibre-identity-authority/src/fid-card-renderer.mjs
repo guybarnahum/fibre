@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { deflateSync } from "node:zlib";
 
 import { normalizeFidIssuanceWorkflowRecord } from "./fid-card-issuance-domain.mjs";
+import { canonical, sha256Digest as sha256 } from "./canonical-json.mjs";
 import { assertFidPhotoAdmissionReceipt } from "./fid-photo-admission.mjs";
 import { drawFidText, measureFidText } from "./fid-card-typography.mjs";
 
@@ -19,16 +20,6 @@ const CARD_PALETTE = Object.freeze({
   ink:[24, 29, 29, 255],
   inkSoft:[75, 81, 78, 255],
 });
-
-function sha256(bytes) {
-  return `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
-}
-
-function canonical(value) {
-  if (value === null || typeof value !== "object") return value;
-  if (Array.isArray(value)) return value.map(canonical);
-  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])]));
-}
 
 function cleanIdentityText(value) {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : null;

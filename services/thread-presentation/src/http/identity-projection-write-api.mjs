@@ -5,6 +5,7 @@ import {
   normalizeThreadPresentationBundle,
 } from "#services/thread-presentation/src/index.mjs";
 import { threadPresentationChannelId } from "../public-asset-resolver.mjs";
+import { authorized, jsonBody } from "./write-api-common.mjs";
 
 const ROUTE = /^\/internal\/threads\/([A-Za-z0-9][A-Za-z0-9._:-]{0,255})\/identity-projection$/u;
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/u;
@@ -43,22 +44,6 @@ function iso(name, value) {
   const text = nonEmpty(name, value);
   if (!Number.isFinite(Date.parse(text))) throw new TypeError(`${name} must be an ISO timestamp`);
   return new Date(text).toISOString();
-}
-
-function authorized(request, privateToken) {
-  return typeof privateToken === "string"
-    && privateToken.length > 0
-    && request.headers.get("x-fibre-private-token") === privateToken;
-}
-
-async function jsonBody(request) {
-  try {
-    const value = await request.json();
-    if (value === null || typeof value !== "object" || Array.isArray(value)) throw new TypeError();
-    return value;
-  } catch {
-    throw new TypeError("request body must be a JSON object");
-  }
 }
 
 function projection(value, threadId) {

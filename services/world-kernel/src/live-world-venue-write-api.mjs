@@ -1,5 +1,6 @@
 // Role in Fibre: Internal HTTP API for admitting public real-world venues
 // and updating their discovery metadata.
+import { privateTokenAuthorized } from "#infra/service";
 import {
   assertExactKeys,assertId,assertPlainObject,
 } from "./persistence-common.mjs";
@@ -44,7 +45,7 @@ export function createWorldVenueWriteApi({livedNowStore,privateToken}={}){
         ||(route!=="list_public"&&request.method!=="POST")){
         return Response.json({error:"method_not_allowed"},{status:405});
       }
-      if(request.headers.get("x-fibre-private-token")!==privateToken){
+      if(!privateTokenAuthorized(request,privateToken)){
         return Response.json({error:"private_token_required"},{status:403});
       }
       try{

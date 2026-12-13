@@ -99,6 +99,7 @@ const MIN_LARGE_MODULE_COMMENT_LINES = 6;
 const EMPTY_CATCH_RE = /\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}/g;
 const EMPTY_DOT_CATCH_RE = /\.catch\s*\(\s*(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>\s*\{\s*\}\s*\)/g;
 const DIRECT_MAP_CALL_RE = /\.map\(\s*([A-Za-z_$][\w$]*)\s*\)/g;
+const UNSAFE_PRIVATE_TOKEN_COMPARE_RE = /headers\.get\(\s*["']x-fibre-private-token["']\s*\)\s*(?:===|!==)\s*(?!null\b|undefined\b|""|'')([A-Za-z_$][\w$.?]*)/g;
 const INDEX_PARAM_RE = /^(?:index|idx|i|ordinal|pos|position)\b/i;
 const ARRAY_PARAM_RE = /^(?:array|arr|items|list|all|values)\b/i;
 
@@ -172,6 +173,7 @@ export function checkRuntimeQualityGuardrails(rootDir = process.cwd()) {
   const unexplainedSilentCatches = [];
   const lowCommentLargeModules = [];
   const unsafeMapCallbacks = [];
+  const unsafeTokenComparisons = [];
   for (const absPath of files) {
     const rel = path.relative(rootDir, absPath).replaceAll("\\", "/");
     const text = readFileSync(absPath, "utf8");
@@ -197,12 +199,23 @@ export function checkRuntimeQualityGuardrails(rootDir = process.cwd()) {
       }
     }
     unsafeMapCallbacks.push(...findUnsafeMapCallbacks(text, rel));
+    UNSAFE_PRIVATE_TOKEN_COMPARE_RE.lastIndex = 0;
+    let tokenMatch;
+    while ((tokenMatch = UNSAFE_PRIVATE_TOKEN_COMPARE_RE.exec(text)) !== null) {
+      const line = text.slice(0, tokenMatch.index).split("\n").length;
+      unsafeTokenComparisons.push(Object.freeze({
+        file: rel,
+        line,
+        snippet: tokenMatch[0],
+      }));
+    }
   }
   return Object.freeze({
     scannedFiles: files.length,
     unexplainedSilentCatches: Object.freeze(unexplainedSilentCatches),
     lowCommentLargeModules: Object.freeze(lowCommentLargeModules),
     unsafeMapCallbacks: Object.freeze(unsafeMapCallbacks),
+    unsafeTokenComparisons: Object.freeze(unsafeTokenComparisons),
   });
 }
 
@@ -241,6 +254,7 @@ export function buildRepoHealthReport(rootDir = process.cwd()) {
     && quality.unexplainedSilentCatches.length === 0
     && quality.lowCommentLargeModules.length === 0
     && quality.unsafeMapCallbacks.length === 0
+    && quality.unsafeTokenComparisons.length === 0
     && (k5 === null || k5.unindexed.length === 0);
 
   return Object.freeze({
@@ -278,7 +292,7 @@ function formatReport(report) {
     `FIBRE REPO HEALTH · ${report.ok ? "GREEN" : "ATTENTION REQUIRED"}`,
     `  Modules    : ${report.modules.totalFiles} active runtime files (${report.modules.totalLines.toLocaleString("en-US")} lines) · headers ${report.modules.withHeaders}/${report.modules.totalFiles} (${report.modules.headerPct}%) · >=800L hotspots: ${report.modules.largeModules}`,
     `  Boundaries : dependency violations=${report.boundaries.dependencyViolations} · persistence violations=${report.boundaries.persistenceViolations} · cross-service debt=${report.boundaries.privateServiceDebt} · naming debt=${report.boundaries.runtimeNamingDebt}`,
-    `  Quality    : silent catches=${report.quality.unexplainedSilentCatches.length} · low-comment >=400L modules=${report.quality.lowCommentLargeModules.length} · unsafe .map(fn)=${report.quality.unsafeMapCallbacks.length}`,
+    `  Quality    : silent catches=${report.quality.unexplainedSilentCatches.length} · low-comment >=400L modules=${report.quality.lowCommentLargeModules.length} · unsafe .map(fn)=${report.quality.unsafeMapCallbacks.length} · unsafe token compare=${report.quality.unsafeTokenComparisons.length}`,
     `  Docs       : stale README npm scripts=${report.docs.staleReadmeScripts.length}`,
   ];
   for (const hit of report.quality.unexplainedSilentCatches) {
@@ -289,6 +303,9 @@ function formatReport(report) {
   }
   for (const trap of report.quality.unsafeMapCallbacks) {
     lines.push(`    [UNSAFE .map()] ${trap.file}:${trap.line} .map(${trap.fn}) -> (${trap.params})`);
+  }
+  for (const tok of report.quality.unsafeTokenComparisons) {
+    lines.push(`    [UNSAFE TOKEN] ${tok.file}:${tok.line} ${tok.snippet}`);
   }
   for (const bad of report.docs.staleReadmeScripts) {
     lines.push(`    [STALE SCRIPT] ${bad.file}: npm run ${bad.script}`);

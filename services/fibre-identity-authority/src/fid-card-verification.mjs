@@ -1,8 +1,7 @@
 // Role in Fibre: Fibre Identity Authority (FIN/FID) module for fid card verification (verifyFidCard, finalizeFidCardIssuance).
 // Issues, verifies, and manages cryptographic civil identity credentials.
-import { createHash } from "node:crypto";
-
 import { requireInfraCapabilities } from "#infra";
+import { canonical, sha256Digest as sha256 } from "./canonical-json.mjs";
 
 import { normalizeFidIssuanceWorkflowRecord } from "./fid-card-issuance-domain.mjs";
 import {
@@ -18,13 +17,6 @@ import {
 
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
 
-function canonical(value) {
-  if (value === null || typeof value !== "object") return value;
-  if (Array.isArray(value)) return value.map(canonical);
-  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])]));
-}
-
-function sha256(value) { return `sha256:${createHash("sha256").update(value).digest("hex")}`; }
 function canonicalDigest(value) { return sha256(Buffer.from(JSON.stringify(canonical(value)))); }
 function nonEmpty(name, value) {
   if (typeof value !== "string" || value.trim() === "") throw new TypeError(`${name} is required`);

@@ -6,41 +6,25 @@ import {
   normalizeMediaGenerationResult,
 } from "./asset-generation-domain.mjs";
 import { fibreShortIdCandidates, fibreShortRef } from "./fibre-short-id.mjs";
+import {
+  exact,
+  jsonValue,
+  nonEmpty,
+  plain,
+  positiveIntegerOrNull,
+  timestamp,
+} from "./domain-primitives.mjs";
 
 export const GENERATION_RECORD_VERSION = "generation-record-v0.1";
 export const WITNESSED_MEDIA_GENERATION_PROVIDER_VERSION = "media-generation-provider-v0.2";
 
 function fail(message) { throw new TypeError(message); }
-function plain(name, value) {
-  if (!value || typeof value !== "object" || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) {
-    fail(`${name} must be a plain object`);
-  }
-  return value;
-}
-function nonEmpty(name, value) {
-  if (typeof value !== "string" || value.trim() === "") fail(`${name} must be a non-empty string`);
-  return value;
-}
 function nullableText(name, value) {
   if (value === null) return null;
   return nonEmpty(name, value);
 }
-function exact(name, value, allowed) {
-  const set = new Set(allowed);
-  for (const key of Object.keys(value)) if (!set.has(key)) fail(`${name}.${key} is not allowed`);
-}
-function timestamp(name, value) {
-  nonEmpty(name, value);
-  if (!Number.isFinite(Date.parse(value))) fail(`${name} must be an ISO timestamp`);
-  return value;
-}
 function digest(name, value) {
   if (typeof value !== "string" || !/^sha256:[0-9a-f]{64}$/.test(value)) fail(`${name} must be a sha256 digest`);
-  return value;
-}
-function positiveIntegerOrNull(name, value) {
-  if (value === null) return null;
-  if (!Number.isSafeInteger(value) || value < 1) fail(`${name} must be a positive integer or null`);
   return value;
 }
 function stringArray(name, value, { required = false } = {}) {
@@ -49,22 +33,6 @@ function stringArray(name, value, { required = false } = {}) {
   const result = value.map((item, index) => nonEmpty(`${name}[${index}]`, item));
   if (new Set(result).size !== result.length) fail(`${name} must be unique`);
   return result;
-}
-function jsonValue(name, value, seen = new Set()) {
-  if (value === null || typeof value === "string" || typeof value === "boolean") return;
-  if (typeof value === "number" && Number.isFinite(value)) return;
-  if (typeof value !== "object") fail(`${name} must be JSON-compatible`);
-  if (seen.has(value)) fail(`${name} contains a cycle`);
-  seen.add(value);
-  if (Array.isArray(value)) value.forEach((item, index) => jsonValue(`${name}[${index}]`, item, seen));
-  else {
-    plain(name, value);
-    for (const [key, item] of Object.entries(value)) {
-      if (item === undefined) fail(`${name}.${key} is undefined`);
-      jsonValue(`${name}.${key}`, item, seen);
-    }
-  }
-  seen.delete(value);
 }
 function sameJson(left, right) {
   return JSON.stringify(left) === JSON.stringify(right);
