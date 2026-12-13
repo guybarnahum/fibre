@@ -1,5 +1,12 @@
-// Role in Fibre: World Kernel Thread identity module for identity schema (createIdentityTables, persistIdentityAssertionRow, persistLegacySeedIdentity, backfillLegacyThreadIdentity).
-// Owns durable identity assertions, provenance, and civil registration records.
+// Role in Fibre: Install-time DDL, append-only triggers, row persistence, and legacy backfill
+// helpers for the Thread identity ledger (`identity_assertion_records`) and memory visual
+// companions (`memory_visual_companion_records`).
+//
+// Invariants enforced here:
+// - Both tables are append-only via SQLite BEFORE UPDATE / BEFORE DELETE triggers.
+// - Revision > 1 identity assertions are pinned by trigger to the `registry_version` of revision 1.
+// - Legacy projection drift is recorded honestly as a disputed `fibre_derived` observation rather
+//   than silently rewriting seed history.
 import {
   IntegrityError,
   canonicalJson,
@@ -169,6 +176,10 @@ export function createIdentityTables(database) {
     );
   }
 }
+
+// ---------------------------------------------------------------------------
+// Identity Assertion Persistence & Legacy Projection Drift Backfill
+// ---------------------------------------------------------------------------
 
 export function persistIdentityAssertionRow(
   database,
@@ -371,6 +382,9 @@ export function backfillLegacyThreadIdentity(database) {
     if (seedThread === undefined) {
       throw new IntegrityError(`Thread ${row.thread_id} seed event has no snapshot`);
     }
+    if (seedThread.threadId !== row.thread_id) {
+      throw new IntegrityError(`Thread ${row.thread_id} seed snapshot identity mismatch (${seedThread.threadId})`);
+    }
     const currentThread = parseJson(`Thread ${row.thread_id}`, row.state_json);
     assertions += persistLegacySeedIdentity(database, seedThread, {
       sourceEventId: row.seed_event_id,
@@ -389,6 +403,10 @@ export function backfillLegacyThreadIdentity(database) {
     droppedPostSeedAdditions,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Memory Visual Companion Persistence, Backfill & Row Verification
+// ---------------------------------------------------------------------------
 
 function memoryRow(database, threadId, memoryRef) {
   return database.prepare(`

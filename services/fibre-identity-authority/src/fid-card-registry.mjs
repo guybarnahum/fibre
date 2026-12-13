@@ -1,5 +1,13 @@
-// Role in Fibre: Fibre Identity Authority (FIN/FID) module for fid card registry (FidActiveCredentialConflictError, FidCredentialIntegrityError, FidCardRegistry).
-// Issues, verifies, and manages cryptographic civil identity credentials.
+// Role in Fibre: Fibre Identity Authority (FIN/FID) transactional credential registry
+// (`FidCardRegistry`, `FidActiveCredentialConflictError`, `FidCredentialIntegrityError`).
+// Maintains immutable FID credential records (`fid_card_credentials`), append-only lifecycle
+// events (`fid_card_lifecycle_events`), verified issuance evidence (`fid_card_issuance_records`),
+// and the single-active-credential pointer per FIN/Thread (`fid_card_active_credentials`).
+//
+// Invariants enforced here:
+// - One Thread <-> one FIN <-> one Civil Registration across all historical revisions.
+// - At most one active FID credential per FIN/Thread at any time; reissue atomically supersedes
+//   the prior active credential inside one serialized SQLite transaction.
 import { createHash } from "node:crypto";
 
 import { normalizeFibreIdentityNumber } from "#core/src/fibre-civil-identity.mjs";
@@ -64,6 +72,10 @@ function openState(storage) {
   requireTransactionalStateGuarantees(infra.state, stateScopeId, FID_STATE_REQUIREMENTS);
   return infra.state.open(stateScopeId);
 }
+
+// ---------------------------------------------------------------------------
+// Schema Installation, Credential Parsing & Historical Linkage Guards
+// ---------------------------------------------------------------------------
 
 function createSchema(database) {
   database.exec(`
@@ -139,7 +151,11 @@ function parseCredential(row) {
   let record;
   try { record = JSON.parse(row.record_json); }
   catch { throw new FidCredentialIntegrityError(`FID credential ${row.credential_id} has invalid JSON`); }
-  if (fidRecordJson(record) !== row.record_json || fidRecordDigest(record) !== row.record_digest) {
+  if (
+    record?.credentialId !== row.credential_id
+    || fidRecordJson(record) !== row.record_json
+    || fidRecordDigest(record) !== row.record_digest
+  ) {
     throw new FidCredentialIntegrityError(`FID credential ${row.credential_id} failed digest verification`);
   }
   return Object.freeze({ credential: Object.freeze(record), status: row.status, recordDigest: row.record_digest });
@@ -234,6 +250,10 @@ function assertSupersedes(database, record) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Verified Issuance Evidence Normalizers
+// ---------------------------------------------------------------------------
+
 function normalizedSide(name, value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new TypeError(`FID issuance ${name} is required`);
   return Object.freeze({
@@ -304,6 +324,10 @@ const READ_SELECT = `
     ON e.credential_id=c.credential_id
    AND e.sequence=(SELECT MAX(sequence) FROM fid_card_lifecycle_events WHERE credential_id=c.credential_id)
 `;
+
+// ---------------------------------------------------------------------------
+// FidCardRegistry Transactional Lifecycle & Query API
+// ---------------------------------------------------------------------------
 
 export class FidCardRegistry {
   #database;

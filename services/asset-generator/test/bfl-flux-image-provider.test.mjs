@@ -300,3 +300,44 @@ test("BFL FLUX rejects provider-returned delivery URLs outside BFL before fetchi
   );
   assert.equal(deliveryFetched, false);
 });
+
+test("BFL FLUX retries mid-stream download failures and normalizes parameterized content-type headers", async () => {
+  let downloads = 0;
+  const provider = createBflFluxImageProvider({
+    apiKey: "bfl-fixture",
+    sleep: async () => {},
+    fetchImpl: async (url, init = {}) => {
+      if (init.method === "POST") {
+        return jsonResponse({
+          payload: {
+            id: "bfl_task_stream_retry",
+            polling_url: "https://api.bfl.ai/v1/get_result?id=bfl_task_stream_retry",
+          },
+        });
+      }
+      if (url.startsWith("https://api.bfl.ai/v1/get_result")) {
+        return jsonResponse({
+          payload: {
+            id: "bfl_task_stream_retry",
+            status: "Ready",
+            result: { sample: "https://delivery.eu.bfl.ai/fixture/stream.png" },
+          },
+        });
+      }
+      downloads += 1;
+      if (downloads === 1) {
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers({ "content-type": "image/png" }),
+          async arrayBuffer() { throw new Error("mid-stream connection reset"); },
+        };
+      }
+      return binaryResponse({ bytes: "clean-png", contentType: "image/png; charset=binary" });
+    },
+  });
+
+  const generated = await provider.generate(imageRequest());
+  assert.equal(downloads, 2);
+  assert.equal(generated.result.mediaType, "image/png");
+});

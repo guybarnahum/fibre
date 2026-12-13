@@ -1,5 +1,11 @@
-// Role in Fibre: World Kernel compatibility/schema module for freeze domain (FreezeNotFoundError, FreezeConflictError, FreezeRejectedError, AuthorizationConsumedError).
-// Preserves legacy table compatibility and core persistence-domain contracts.
+// Role in Fibre: World Kernel freeze & runtime-commit domain (`normalizeFreezeRequest`,
+// `buildFreezeOutcome`, `applyFreezeEventToThread`).
+// Active G2.1/G2.3 structural authority governing how an audited execution episode commits back
+// into persistent Thread history:
+// - Requires active session + unexpired lease, `accept` authorization, persisted Actor run with
+//   zero direct commands/tool calls, and a `pass` Goal Guardian audit.
+// - Every proposed memory life-change must cite Thread-owned or episode-bound evidence and receive
+//   an explicit accept/reject decision; replay re-verifies report and commit digests end-to-end.
 import {
   IntegrityError,
   assertExactKeys,
@@ -52,6 +58,10 @@ function normalizeDecision(decision) {
     rationale: decision.rationale,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Freeze Request Normalization & Deterministic Commit Digests
+// ---------------------------------------------------------------------------
 
 export function normalizeFreezeRequest(request) {
   assertPlainObject("freeze request", request);
@@ -174,6 +184,10 @@ export function freezeReportDigest(report) {
 export function authorizationConsumptionDigest(consumption) {
   return `sha256:${sha256(canonicalJson(consumption))}`;
 }
+
+// ---------------------------------------------------------------------------
+// Freeze Eligibility Guards & Outcome Construction
+// ---------------------------------------------------------------------------
 
 function assertRuntimeCanFreeze(thread, runtime, completedAt) {
   assertIsoTimestamp("freeze completedAt", completedAt);
@@ -403,6 +417,10 @@ export function buildFreezeOutcome(thread, runtime, request, metadata) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Deterministic Freeze Event Replay & Witness Verification
+// ---------------------------------------------------------------------------
+
 export function applyFreezeEventToThread(thread, event) {
   if (thread === null) {
     throw new IntegrityError(`freeze event ${event.eventId} appears before a seed event`);
@@ -450,14 +468,22 @@ export function applyFreezeEventToThread(thread, event) {
   if (!Array.isArray(payload.acceptedLifeChanges) || !Array.isArray(payload.rejectedLifeChanges)) {
     throw new IntegrityError(`freeze event ${event.eventId} life-change lists are invalid`);
   }
+  const existingMemoryRefs = new Set(thread.memoryRefs);
   const memoryIds = [];
   for (const change of payload.acceptedLifeChanges) {
     assertPlainObject("accepted freeze life change", change);
     assertExactKeys("accepted freeze life change", change, [
       "proposalIndex", "kind", "memoryId", "summary", "evidenceRefs",
     ]);
+    assertFiniteNumber("accepted freeze proposalIndex", change.proposalIndex, {
+      integer: true,
+      minimum: 0,
+    });
     if (change.kind !== "memory") throw new IntegrityError("accepted freeze change is not memory");
     assertId("accepted freeze memoryId", change.memoryId);
+    if (existingMemoryRefs.has(change.memoryId)) {
+      throw new IntegrityError(`freeze event ${event.eventId} duplicates existing memory ${change.memoryId}`);
+    }
     assertNonEmpty("accepted freeze summary", change.summary);
     assertUniqueStrings("accepted freeze evidenceRefs", change.evidenceRefs);
     memoryIds.push(change.memoryId);

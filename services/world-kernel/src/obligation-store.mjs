@@ -1,5 +1,13 @@
-// Role in Fibre: World Kernel compatibility/schema module for obligation store (ObligationNotFoundError, ObligationConflictError, StaleObligationRevisionError, ObligationStore).
-// Preserves legacy table compatibility and core persistence-domain contracts.
+// Role in Fibre: World Kernel Structured Obligation ledger (`ObligationStore`, `openObligationStore`).
+// Active G2.1/G2.3 authority storing append-only, revision-chained Thread obligations
+// (`obligation_records`) and spent legacy-obligation tombstones (`legacy_obligation_tombstones`).
+//
+// Invariants enforced here:
+// - Revisions for an obligation form a contiguous chain (1..N) pinned to one Thread, one issuer,
+//   one legacy source digest, and non-decreasing `recordedAt`.
+// - Terminal statuses cannot resurrect back to `active`; `discharged` status may only be authored
+//   by the atomic freeze/discharge path, never directly through `recordRevision`.
+// - Spent legacy tombstones permanently block reactivation of consumed legacy obligations.
 
 import {
   IntegrityError,
@@ -71,6 +79,10 @@ function sameNullable(left, right) {
 function sameEntityIdentity(left, right) {
   return left.entityId === right.entityId && left.kind === right.kind;
 }
+
+// ---------------------------------------------------------------------------
+// Stored Row Decoding & Column-Parity Verification
+// ---------------------------------------------------------------------------
 
 function rowToRevision(row) {
   const obligation = normalizeStructuredObligation(
@@ -144,7 +156,7 @@ export class ObligationStore {
   #database;
 
   constructor(storage) {
-        this.#database = openWorldStateDatabase(storage, { storeName: "ObligationStore" });
+    this.#database = openWorldStateDatabase(storage, { storeName: "ObligationStore" });
     try {
       if (!storage.schemaReady) {
         migrateDatabase(this.#database);
@@ -256,6 +268,10 @@ export class ObligationStore {
     }
     return history;
   }
+
+  // ---------------------------------------------------------------------------
+  // Revision Reads, Current-Head Resolution & Append-Only Mutations
+  // ---------------------------------------------------------------------------
 
   getRevision(threadId, obligationId, revision, { required = true } = {}) {
     assertId("threadId", threadId);

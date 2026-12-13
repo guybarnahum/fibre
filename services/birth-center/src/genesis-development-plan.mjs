@@ -1,5 +1,9 @@
-// Role in Fibre: Birth Center authority module for genesis development plan (normalizeGenesisDevelopmentRequest, buildGenesisDevelopmentPlan, serializeGenesisDevelopmentPlan, hydrateGenesisDevelopmentPlan).
-// Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
+// Role in Fibre: Birth Center deterministic Genesis development plan builder
+// (`normalizeGenesisDevelopmentRequest`, `buildGenesisDevelopmentPlan`,
+// `serializeGenesisDevelopmentPlan`, `hydrateGenesisDevelopmentPlan`).
+// Deterministically derives a newborn Thread's `threadId`, `genesisId`, symbolic genome,
+// 14 childhood developmental windows (ages 6..22), stratified EventStructure offers, and
+// historical envelope plan before any LLM generation begins.
 import {urgeVariantsFromGenome} from "#core/src/inherited-urges.mjs";
 import {
   GENESIS_EVENT_STRUCTURE_POOL_V3,
@@ -65,7 +69,12 @@ function validateTimeZone(value) {
   return timeZone;
 }
 
+// ---------------------------------------------------------------------------
+// Request Normalization (Subject Identity, Places, Participants & Chronology)
+// ---------------------------------------------------------------------------
+
 function normalizeSubjectPlace(candidate) {
+  plain("Genesis development request subjectIdentity.place", candidate);
   const keys = Object.keys(candidate);
   if (keys.some((key) => !["country","countryCode","city","lat","long"].includes(key))) {
     throw new TypeError("Genesis development request subjectIdentity.place contains an unsupported field");
@@ -268,6 +277,10 @@ export function normalizeGenesisDevelopmentRequest(candidate) {
   if (new Set(placeAffordances.map((item) => item.placeRef)).size !== placeAffordances.length) {
     throw new TypeError("Genesis development request placeAffordances must not repeat a place");
   }
+  const worldPlaceIds = new Set(worldSpec.places.map((place) => place.placeId));
+  if (placeAffordances.some((item) => !worldPlaceIds.has(item.placeRef))) {
+    throw new TypeError("Genesis development request placeAffordances must cover every WorldSpec place exactly once");
+  }
   return Object.freeze({
     requestVersion: GENESIS_DEVELOPMENT_REQUEST_VERSION,
     requestId,
@@ -283,6 +296,10 @@ export function normalizeGenesisDevelopmentRequest(candidate) {
     timeZone: validateTimeZone(candidate.timeZone),
   });
 }
+
+// ---------------------------------------------------------------------------
+// Deterministic Identity, 14-Window Childhood Timeline & Structure Offers
+// ---------------------------------------------------------------------------
 
 function identities(request) {
   const threadHash = sha256(canonicalJson({
@@ -391,10 +408,14 @@ function assertPlanShape(plan) {
     }
   }
   nonEmpty("Genesis development plan freshModelRequestDomain", plan.freshModelRequestDomain);
-  nonEmpty("Genesis development plan bornAt", plan.bornAt);
-  nonEmpty("Genesis development plan chronologyEndsAt", plan.chronologyEndsAt);
+  iso("Genesis development plan bornAt", plan.bornAt);
+  iso("Genesis development plan chronologyEndsAt", plan.chronologyEndsAt);
   return plan;
 }
+
+// ---------------------------------------------------------------------------
+// Plan Construction, Serialization & Hydration
+// ---------------------------------------------------------------------------
 
 export function buildGenesisDevelopmentPlan(candidate) {
   const request = normalizeGenesisDevelopmentRequest(candidate);

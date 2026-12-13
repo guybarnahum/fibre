@@ -1,5 +1,13 @@
-// Role in Fibre: Image generation model adapter for bfl (compileBflFluxImagePrompt, createBflFluxImageProvider).
-// Connects provenanced visual asset prompts to replaceable image providers.
+// Role in Fibre: Black Forest Labs (FLUX) image generation adapter (`compileBflFluxImagePrompt`,
+// `createBflFluxImageProvider`). Connects provenanced visual asset briefs + reference images to
+// BFL's two-phase async HTTP API (`startOperation` -> `resumeOperation` / `generate`).
+//
+// Security & reliability invariants:
+// - SSRF protection: polling URLs are restricted to `https://api*.bfl.ai/v1/get_result` and
+//   delivery URLs to `https://delivery.*.bfl.ai` before any outbound fetch is issued.
+// - Request witnesses strip API secrets (`secretsRemoved: true`) and record reference digests
+//   rather than raw base64 blobs.
+// - Mid-transfer download drops retry cleanly up to `maxDownloadAttempts` without re-submitting.
 import {
   AssetGenerationError,
   parseRetryAfterMs,
@@ -55,6 +63,10 @@ function payloadText(payload) {
   try { return JSON.stringify(payload); }
   catch { return String(payload); }
 }
+
+// ---------------------------------------------------------------------------
+// Error Classification, SSRF URL Allowlists & Reference Image Encoding
+// ---------------------------------------------------------------------------
 
 function bflCategory(status, payload) {
   const text = payloadText(payload).toLowerCase();
@@ -235,6 +247,10 @@ function referenceWitness(reference) {
     kind: reference.kind,
   });
 }
+
+// ---------------------------------------------------------------------------
+// Prompt Compilation & Two-Phase Resumable BFL FLUX Provider
+// ---------------------------------------------------------------------------
 
 export function compileBflFluxImagePrompt({ brief, role }) {
   plain("brief", brief);
@@ -483,17 +499,18 @@ export function createBflFluxImageProvider({
 
           for (let downloadAttempt = 1; downloadAttempt <= maxDownloadAttempts; downloadAttempt += 1) {
             let assetResponse;
+            let bytes;
             try {
               assetResponse = await fetchImpl(sampleUrl, { method: "GET" });
+              if (!assetResponse.ok) {
+                if (downloadAttempt < maxDownloadAttempts && pollIntervalMs > 0) await sleep(pollIntervalMs);
+                continue;
+              }
+              bytes = new Uint8Array(await assetResponse.arrayBuffer());
             } catch {
               if (downloadAttempt < maxDownloadAttempts && pollIntervalMs > 0) await sleep(pollIntervalMs);
               continue;
             }
-            if (!assetResponse.ok) {
-              if (downloadAttempt < maxDownloadAttempts && pollIntervalMs > 0) await sleep(pollIntervalMs);
-              continue;
-            }
-            const bytes = new Uint8Array(await assetResponse.arrayBuffer());
             if (bytes.length === 0) {
               throw new AssetGenerationError(`BFL FLUX task ${providerRequestId} returned empty image bytes`, {
                 phase: "provider_generation",
@@ -504,10 +521,12 @@ export function createBflFluxImageProvider({
                 providerRequestId,
               });
             }
+            const rawContentType = header(assetResponse, "content-type")?.split(";")[0]?.trim().toLowerCase() ?? "";
+            const mediaType = rawContentType.startsWith("image/") ? rawContentType : outputMediaType(outputFormat);
             return {
               assetKind: "image",
               bytes,
-              mediaType: header(assetResponse, "content-type") ?? outputMediaType(outputFormat),
+              mediaType,
               width,
               height,
               durationMs: null,

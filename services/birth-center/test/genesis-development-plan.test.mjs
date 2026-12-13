@@ -203,3 +203,14 @@ test("v2 modern Genesis admits immutable urges without exposing DNA to either me
   }
   assert.doesNotMatch(JSON.stringify(plan.envelopePlan),/originMaterial|variantIds/u);
 });
+
+test("Genesis development request rejects placeAffordances referencing places absent from WorldSpec", () => {
+  const request = developmentRequest();
+  request.placeAffordances = request.placeAffordances.map((item, index) => (
+    index === 0 ? { ...item, placeRef: "place_not_in_world_spec" } : item
+  ));
+  assert.throws(
+    () => buildGenesisDevelopmentPlan(request),
+    /must cover every WorldSpec place exactly once/u,
+  );
+});
