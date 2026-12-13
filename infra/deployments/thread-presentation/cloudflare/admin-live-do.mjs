@@ -27,7 +27,7 @@ export class FibreAdminLiveDurableObject extends DurableObject {
         ws.send(message);
         delivered += 1;
       } catch {
-        try { ws.close(1011, "Admin live send failed"); } catch {}
+        try { ws.close(1011, "Admin live send failed"); } catch { /* Socket already closed. */ }
       }
     }
     return { delivered };
@@ -45,7 +45,7 @@ export class FibreAdminLiveDurableObject extends DurableObject {
   }
 
   async webSocketMessage(ws) {
-    try { ws.close(1008, "Admin live is read-only"); } catch {}
+    try { ws.close(1008, "Admin live is read-only"); } catch { /* Socket already closed. */ }
   }
 
   async webSocketClose() {}

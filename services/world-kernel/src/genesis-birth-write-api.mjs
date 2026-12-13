@@ -97,7 +97,7 @@ export function createGenesisBirthWriteApi({
           ? "The world-kernel could not publish the Genesis birth"
           : error.message;
         if (status >= 500) {
-          try { onError(error, { requestId: id, method: request.method, url: request.url }); } catch {}
+          try { onError(error, { requestId: id, method: request.method, url: request.url }); } catch { /* Isolate observer failure from HTTP 500 response. */ }
         }
         return json(status, { error: { code, message, requestId: id } }, id, status === 405 ? { allow: "POST" } : {});
       }

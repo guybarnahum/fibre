@@ -109,7 +109,7 @@ async function main(argv) {
     const path = join(scratch, "world.sqlite");
     copyFileSync(join(dir, "world.sqlite"), path);
     installWorldSchemas(localWorldStateStorage(path, { driverId: "sqlite-dry-run-install" }),
-      { schemaDigest: await readWorldSchemaDigest({ repoRoot: ROOT }) });
+      { schemaDigest: await readWorldSchemaDigest({ repoRoot: ROOT }), installedAt: report.to ?? report.from });
     const storage = { ...localWorldStateStorage(path, { driverId: "sqlite-dry-run" }), schemaReady: true };
     const world = openWorldStore(storage), experience = openLivedExperienceStore(storage);
     const wrangler = parseJsonc(readFileSync(join(ROOT, "infra/deployments/world-kernel/cloudflare/wrangler.jsonc"), "utf8"));

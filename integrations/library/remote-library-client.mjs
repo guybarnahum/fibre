@@ -90,7 +90,7 @@ export function hydrateRemoteWork(row) {
 async function readJsonOrThrow(response, context) {
   if (!response.ok) {
     let detail = "";
-    try { detail = (await response.text()).slice(0, 200); } catch {}
+    try { detail = (await response.text()).slice(0, 200); } catch { /* Body unreadable; HTTP status thrown below. */ }
     throw new Error(`Library ${context} failed (${response.status})${detail ? `: ${detail}` : ""}`);
   }
   return response.json();

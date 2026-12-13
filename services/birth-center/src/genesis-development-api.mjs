@@ -94,7 +94,7 @@ export function createGenesisDevelopmentApi({
       } catch (error) {
         const status = error instanceof TypeError ? (error.httpStatus ?? 400) : 500;
         if (status >= 500) {
-          try { onError(error); } catch {}
+          try { onError(error); } catch { /* Isolate observer failure from HTTP 500 response. */ }
         }
         return json(status, {
           error: {

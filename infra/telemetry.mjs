@@ -363,7 +363,7 @@ export function createActivityRecorder({
     try {
       return await telemetry.record(activity);
     } catch (error) {
-      try { onTelemetryError(error, activity); } catch {}
+      try { onTelemetryError(error, activity); } catch { /* Isolate telemetry error observer from caller. */ }
       return activity;
     }
   }

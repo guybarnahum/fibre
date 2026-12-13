@@ -208,7 +208,7 @@ export class FibrePresentationChannelDurableObject extends DurableObject {
         ws.send(message);
         delivered += 1;
       } catch {
-        try { ws.close(1011, "presentation stream send failed"); } catch {}
+        try { ws.close(1011, "presentation stream send failed"); } catch { /* Socket already closed. */ }
       }
     }
     return { delivered };
@@ -270,7 +270,7 @@ export class FibrePresentationChannelDurableObject extends DurableObject {
   }
 
   async webSocketMessage(ws) {
-    try { ws.close(1008, "presentation stream is read-only"); } catch {}
+    try { ws.close(1008, "presentation stream is read-only"); } catch { /* Socket already closed. */ }
   }
 
   async webSocketClose() {}

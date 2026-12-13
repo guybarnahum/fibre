@@ -115,7 +115,7 @@ function id(name, value) {
 
 async function adminPrincipal(request, env) {
   let principal = null;
-  try { principal = await authenticateAccessRequest(request, env); } catch {}
+  try { principal = await authenticateAccessRequest(request, env); } catch { /* Fail closed: invalid/expired Access JWT maps to HTTP 403 below. */ }
   if (!principal) return { response: json(403, { error: "access_required" }) };
   try {
     if (!await authorizeAdminPrincipal(env, principal)) return { response: json(403, { error: "admin_required" }) };

@@ -35,7 +35,7 @@ async function callWorldCurrentPresent(env, threadId) {
     body:JSON.stringify({ threadId }),
   }));
   let body=null;
-  try{ body=await response.json(); }catch{}
+  try{ body=await response.json(); }catch{ /* Non-JSON upstream body; status check below handles error. */ }
   if(!response.ok){
     const error=new Error(body?.detail??body?.error??`World LivedNow failed with HTTP ${response.status}`);
     error.status=response.status;
@@ -72,7 +72,7 @@ async function callWorldVisitorEncounter(env, threadId, input, live=false) {
   }));
   if(live&&response.ok)return response;
   let body=null;
-  try{ body=await response.json(); }catch{}
+  try{ body=await response.json(); }catch{ /* Non-JSON upstream body; status check below handles error. */ }
   if(!response.ok){
     const error=new Error(body?.detail??body?.error??`World visitor encounter failed with HTTP ${response.status}`);
     error.status=response.status;

@@ -87,7 +87,7 @@ async function probeService(env, service) {
       headers:{ Accept:"application/json" },
     }));
     let payload = null;
-    try { payload = await response.json(); } catch {}
+    try { payload = await response.json(); } catch { /* Non-JSON health body; checksFromService flags unhealthy. */ }
     return checksFromService(service, payload, response.ok);
   } catch (error) {
     const classified=classifyCloudflareInfraError(error,"INFRA_HEALTH_UNAVAILABLE");

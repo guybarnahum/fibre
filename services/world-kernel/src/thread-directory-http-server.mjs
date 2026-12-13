@@ -86,7 +86,7 @@ export function attachThreadDirectoryHttpServer({
       const code = error instanceof TypeError ? "INVALID_REQUEST" : "THREAD_DIRECTORY_FAILED";
       const message = status === 400 ? error.message : "The world-kernel could not search the Thread directory";
       if (status >= 500) {
-        try { onError(error, { requestId, method: request.method, url: request.url }); } catch {}
+        try { onError(error, { requestId, method: request.method, url: request.url }); } catch { /* Isolate observer failure from HTTP 500 response. */ }
       }
       if (!response.headersSent) return writeJson(response, status, { error: { code, message, requestId } }, requestId);
       response.destroy();

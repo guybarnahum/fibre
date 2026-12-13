@@ -15,7 +15,7 @@ function optionalActivity(value) {
 
 async function record(activity, entry) {
   if (activity === null) return;
-  try { await activity.record(entry); } catch {}
+  try { await activity.record(entry); } catch { /* Best-effort telemetry; never block identity commands. */ }
 }
 
 function persistenceMismatch(threadId, detail) {

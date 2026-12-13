@@ -49,7 +49,7 @@ function optionalActivityRecorder(value) {
 
 async function bestEffortRecord(activity, record) {
   if (activity === null) return;
-  try { await activity.record(record); } catch {}
+  try { await activity.record(record); } catch { /* Best-effort telemetry; never block visual publication. */ }
 }
 
 async function runChangedStage(activity, metadata, operation, changed) {

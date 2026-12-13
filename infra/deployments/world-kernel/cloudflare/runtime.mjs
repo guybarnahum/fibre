@@ -87,7 +87,7 @@ function reconciliationIntervalMs(env) {
 
 function closeAll(stores) {
   for (const store of stores) {
-    try { store?.close?.(); } catch {}
+    try { store?.close?.(); } catch { /* Best-effort store cleanup during runtime teardown. */ }
   }
 }
 
@@ -124,7 +124,7 @@ async function recordIdentityProjectionFailure(activityRecorder, { threadId, ope
         retryable:error?.retryable !== false,
       },
     });
-  } catch {}
+  } catch { /* Best-effort telemetry; projection failure already surfaced. */ }
 }
 
 export function repairReconciliationDisposition(result) {

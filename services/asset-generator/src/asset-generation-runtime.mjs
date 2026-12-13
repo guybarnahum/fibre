@@ -50,7 +50,7 @@ function optionalActivityRecorder(value) {
 
 async function bestEffortRecord(activity, record) {
   if (activity === null) return;
-  try { await activity.record(record); } catch {}
+  try { await activity.record(record); } catch { /* Best-effort telemetry; never block asset generation. */ }
 }
 
 async function runActivityStage(activity, metadata, operation) {

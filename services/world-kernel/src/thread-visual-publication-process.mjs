@@ -57,7 +57,7 @@ async function recordOutcome(activity, entry) {
       retryable:entry.retryable,
     };
   }
-  try { await activity.record(record); } catch {}
+  try { await activity.record(record); } catch { /* Best-effort telemetry; never block visual publication. */ }
 }
 
 /**

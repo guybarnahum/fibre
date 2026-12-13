@@ -59,9 +59,9 @@ export function createBirthCenterRuntime({
     developmentRequestStore = createGenesisDevelopmentRequestStore(storage, { now });
     birthRequestStore = createBirthRequestStore(storage, { now });
   } catch (error) {
-    try { birthRequestStore?.close(); } catch {}
-    try { developmentRequestStore?.close(); } catch {}
-    try { provisionalBirthStore?.close(); } catch {}
+    try { birthRequestStore?.close(); } catch { /* Best-effort unwind close. */ }
+    try { developmentRequestStore?.close(); } catch { /* Best-effort unwind close. */ }
+    try { provisionalBirthStore?.close(); } catch { /* Best-effort unwind close. */ }
     invocationJournal.close();
     throw error;
   }

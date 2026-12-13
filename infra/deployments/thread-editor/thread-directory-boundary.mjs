@@ -133,7 +133,7 @@ export function attachThreadDirectoryBoundary(server, {
       }
       return writeJson(response, 200, payload);
     } catch (error) {
-      try { onError(error, { method: request.method, url: request.url }); } catch {}
+      try { onError(error, { method: request.method, url: request.url }); } catch { /* Isolate observer failure from HTTP 502 response. */ }
       return writeJson(response, 502, {
         error: { code: "THREAD_DIRECTORY_UNAVAILABLE", message: error.message ?? "Thread directory is unavailable" },
       });

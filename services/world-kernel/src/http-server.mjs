@@ -413,7 +413,7 @@ export function createWorldKernelHttpServer({
       if (problem.status >= 500) {
         try {
           onError(error, { requestId, method: request.method, url: request.url });
-        } catch {}
+        } catch { /* Isolate observer failure from HTTP 500 response. */ }
       }
       if (!response.headersSent) {
         writeJson(

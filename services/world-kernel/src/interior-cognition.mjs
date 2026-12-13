@@ -446,7 +446,7 @@ export async function runInteriorCognition({
             hasSelfModel:typeof currentState.selfModel === "string" && currentState.selfModel.trim() !== "",
           }),
         });
-      } catch {}
+      } catch { /* Frozen or non-extensible error object; rethrow original failure intact. */ }
     }
     throw error;
   }

@@ -83,7 +83,7 @@ export async function learnedFromTelling({experienceStore,meaning=null,hearerThr
         const vector=vectors.get(`known-of:${candidate.sourceRef}`);
         return vector&&closeness(spoken,vector)>=ABOUT;
       }).map(candidate=>candidate.sourceRef));
-    }catch{}
+    }catch{ /* Embedding unavailable; fall back cleanly to name/subject word overlap below. */ }
   }
   const told=candidates.filter(candidate=>near.has(candidate.sourceRef)||named(candidate))
     .flatMap(candidate=>candidate.subjects).slice(0,TOLD_AT_MOST);

@@ -75,7 +75,7 @@ async function publishExperimentHint(env,experimentId,aspect="progress"){
       id:experimentId,
       aspect,
     });
-  }catch{}
+  }catch{ /* Best-effort Admin live hint; workflow state remains authoritative. */ }
 }
 
 async function launchPopulationLabRequest(env,request){
@@ -482,7 +482,7 @@ export async function readAdminPopulationLabReport(env,experimentId,{kind="curre
           metadata:Object.freeze({mediaType:"text/html; charset=utf-8",derived:true}),
         });
       }
-    }catch{}
+    }catch{ /* Derived visual report failed; fall back to stored report artifact below. */ }
   }
 
   const objectRef=kind==="numerical"

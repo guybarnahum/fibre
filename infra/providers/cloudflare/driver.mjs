@@ -247,6 +247,13 @@ function observeWorkflowStatus(status) {
   });
 }
 
+function workflowLookupError(err) {
+  const message = String(err?.message ?? err ?? "").trim();
+  // Cloudflare deletes workflow instances after retention expiry (`not found`);
+  // treat retention expiry as unknown status with null error while surfacing real faults.
+  return /not\s*found/iu.test(message) ? null : (message.slice(0, 240) || "workflow lookup failed");
+}
+
 export function createCloudflareWorkflowPort({ workflowBindings, objects }) {
   assertInfraPlainObject("workflowBindings", workflowBindings);
   if (!objects || typeof objects.putImmutable !== "function" || typeof objects.get !== "function" || typeof objects.head !== "function") {
@@ -292,8 +299,14 @@ export function createCloudflareWorkflowPort({ workflowBindings, objects }) {
       if (duplicate && started !== null) {
         try {
           instance = await binding.get(physicalInstanceId);
-        } catch {
-          return { workflowName, instanceId, status: "unknown", error: null, duplicate: true };
+        } catch (err) {
+          return {
+            workflowName,
+            instanceId,
+            status: "unknown",
+            error: workflowLookupError(err),
+            duplicate: true,
+          };
         }
         return {
           workflowName,
@@ -342,7 +355,9 @@ export function createCloudflareWorkflowPort({ workflowBindings, objects }) {
       try {
         const instance = await binding.get(physicalInstanceId);
         observation = observeWorkflowStatus(await instance.status());
-      } catch {}
+      } catch (err) {
+        observation = { status: "unknown", error: workflowLookupError(err) };
+      }
       return { workflowName, instanceId, ...observation, input };
     },
   });

@@ -224,11 +224,12 @@ export function materializeLiveWorldPlacesForWorld(database,sourceWorldRef,{
   }
 }
 
-export function ensureLiveWorldPlaces(database,threadId){
+export function ensureLiveWorldPlaces(database,threadId,{recordedAt=undefined}={}){
   if(worldSchemaReady(database))return listLiveWorldPlaces(database,threadId);
   const sourceWorldRef=worldRefForThread(database,threadId);
   if(sourceWorldRef===null)return Object.freeze([]);
-  materializeLiveWorldPlacesForWorld(database,sourceWorldRef);
+  materializeLiveWorldPlacesForWorld(database,sourceWorldRef,
+    recordedAt===undefined?{}:{recordedAt});
   return listLiveWorldPlaces(database,threadId);
 }
 

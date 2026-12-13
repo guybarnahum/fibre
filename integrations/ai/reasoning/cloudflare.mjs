@@ -49,7 +49,7 @@ const wait = (ms) => ms <= 0 ? Promise.resolve() : new Promise((resolve) => setT
 
 function notify(observer, event) {
   if (typeof observer !== "function") return;
-  try { observer(structuredClone(event)); } catch {}
+  try { observer(structuredClone(event)); } catch { /* Isolate observer failure from model invocation. */ }
 }
 
 // Workers AI answers in the OpenAI chat shape for current models and as

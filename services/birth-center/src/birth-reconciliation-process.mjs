@@ -35,7 +35,7 @@ function optionalActivityRecorder(value) {
 
 async function bestEffortRecord(activity, record) {
   if (activity === null) return;
-  try { await activity.record(record); } catch {}
+  try { await activity.record(record); } catch { /* Best-effort telemetry; never block birth reconciliation. */ }
 }
 
 async function runActivityStage(activity, metadata, operation) {
@@ -165,7 +165,7 @@ export function createBirthReconciliationRuntime({
             message:"World rejected this birth; no retry scheduled",
             error:{category:"reconciliation",code:error.code??"WORLD_PUBLICATION_REJECTED",retryable:false},
           });
-          try{onError(error,birth);}catch{}
+          try{onError(error,birth);}catch{ /* Isolate observer failure from reconciliation loop. */ }
           continue;
         }
         await bestEffortRecord(activity, {
@@ -180,7 +180,7 @@ export function createBirthReconciliationRuntime({
             retryable: true,
           },
         });
-        try { onError(error, birth); } catch {}
+        try { onError(error, birth); } catch { /* Isolate observer failure from reconciliation backoff. */ }
         const backoffMs=Math.min(15*60_000,retryMs*2**Math.min(attempt-1,20));
         provisionalBirthStore.markRetryable(birth.genesisId,{
           nextAttemptAt:nowMs()+backoffMs,
