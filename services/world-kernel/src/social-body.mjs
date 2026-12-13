@@ -437,7 +437,15 @@ export function regardOfOther({experienceStore,livedNowStore=null,threadId,other
   const contacts=encounters.map(item=>({at:item.at,kind:"conversation",turns:item.depth}));
   if(contacts.length===0)return NO_ONE;
   const {knowing,current}=familiarityOf(contacts,at);
-  const lived=livedTrust({contacts,acts:[],at,weights:SPECIES_WEIGHTS,pace:1});
+  // Direct human visitors (ADR-0045 human: / G4.3 K2) engage the Thread's own
+  // inherited trust locus so returning visits shift trust genetically; non-met
+  // media entities remain on the neutral baseline.
+  const directContacts=target.kind==="human"
+    ?encounters.filter(item=>item.channel==="met").map(item=>({at:item.at,kind:"conversation",turns:item.depth}))
+    :contacts;
+  const weights=target.kind==="human"?(TRUST_WEIGHTS[trustLocus?.orientation]??SPECIES_WEIGHTS):SPECIES_WEIGHTS;
+  const pace=target.kind==="human"?2**(2*(trustLocus?.persistence??0)):1;
+  const lived=livedTrust({contacts:directContacts,acts:[],at,weights,pace});
   const apart=rounded(days(contacts.at(-1).at,at));
   const felt=target.kind==="work"?warmthOf({experienceStore,threadId,contacts,regard:[],at,attachmentLocus})
     :Object.freeze({warmth:rounded(warmthFrom({felt:encounters.filter(item=>item.tone!==undefined),at,attachmentLocus})),promise:0});

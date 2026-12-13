@@ -41,3 +41,14 @@ test("every World model call through its routed port sends stand-ins and answers
     .catch(() => null);
   assert.match(sent[1], new RegExp(OTHER.slice(4)), "a job whose choices stand-ins changed was not asked in full");
 });
+
+test("standInsFor also shortens sha256 digests and restores them losslessly", () => {
+  const digest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+  const seen = standInsFor({ offerDigest: digest, threadId: THREAD });
+  assert.doesNotMatch(JSON.stringify(seen.input), /[0-9a-f]{16,}/u);
+  assert.equal(seen.input.offerDigest, "sha256:0123");
+  assert.deepEqual(
+    seen.restore({ offerDigest: seen.input.offerDigest, threadId: seen.input.threadId }),
+    { offerDigest: digest, threadId: THREAD },
+  );
+});

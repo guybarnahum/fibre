@@ -147,7 +147,9 @@ test("R3 low-level regulation reaches cognition as evidence, then Thread cogniti
   assert.ok(result.states.every((state) => state.evidenceReferences.includes("lrr:caregiver:1")));
 
   const invocation = cognition.invocations[0].input;
-  assert.equal(invocation.currentSemanticState[0].stateId, "sst_existing_attachment");
+  assert.equal(invocation.currentSemanticState[0].dimension, "attachment");
+  assert.equal(invocation.currentSemanticState[0].stateId, undefined, "unreferenced opaque stateId stays out of body.interoception prompt");
+  assert.equal(invocation.interoception.evidenceRefs, undefined, "unreferenced evidenceRefs stay out of body.interoception prompt");
   assert.equal(invocation.interoception.drives.some((drive) => drive.family === "presence"), true);
   const rawInteroception = JSON.stringify(invocation.interoception);
   assert.equal(rawInteroception.includes("worry"), false);

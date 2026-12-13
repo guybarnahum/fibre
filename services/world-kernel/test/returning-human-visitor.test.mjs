@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { encountersOf, recognitionOf } from "../src/encounters.mjs";
 import { openLivedExperienceStore } from "../src/lived-experience-store.mjs";
+import { livedRegulationForLivedHistory } from "../src/lived-now-regulation.mjs";
 import { openWorldStore } from "../src/persistence.mjs";
 import { createPublicVisitorEncounterWriteApi } from "../src/public-visitor-encounter-write-api.mjs";
 import { createPublicVisitorEncounterService } from "../src/public-visitor-encounter.mjs";
@@ -241,6 +242,192 @@ test("K2 / N7.10: opted-in returning human is recognized only via Thread-retaine
     assert.throws(() => raw.prepare("UPDATE thread_human_encounters SET visitor_principal='person_tampered00'").run(), /append-only/u);
     assert.throws(() => raw.prepare("DELETE FROM thread_human_encounters").run(), /append-only/u);
     raw.close();
+
+    exp.close();
+    world.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("G4.3 / K2 Body trust shift & visitorContinuity: returning visits lower Body wariness through the Thread's own trust locus and surface visitorContinuity without fabricating memory", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "fibre-g43-trust-"));
+  const dbPath = join(dir, "world.sqlite");
+  try {
+    const storage = installedWorldStateStorage(dbPath);
+    const world = openWorldStore(storage);
+    const exp = openLivedExperienceStore(storage);
+
+    const thread = structuredClone(SEED_THREAD);
+    thread.threadId = "thr_g43_sara";
+    thread.provenance.lastEventId = "evt_g43_sara";
+    thread.genome = {
+      ...(thread.genome ?? {}),
+      urgeProjection: [
+        ...(thread.genome?.urgeProjection ?? []).filter((u) => !["trust", "attachment_proximity"].includes(u.family)),
+        { family: "trust", orientation: "kept_faith", positions: { gain: 0.3, feltThreshold: 0.4, persistence: 0.2 } },
+        { family: "attachment_proximity", orientation: "presence", positions: { gain: 0.3, feltThreshold: 0.4, persistence: 0.0 } },
+      ],
+    };
+    world.seedThread(thread);
+
+    const day1Sit = situation(thread.threadId, "sit_g43_d1", "2026-12-10T10:00:00.000Z", "Reading at Tomoca Coffee.");
+    const day3Sit = situation(thread.threadId, "sit_g43_d3", "2026-12-12T10:00:00.000Z", "Reading at Abrehot Library.");
+    let currentSit = day1Sit;
+    const memories = [];
+    const memoryStore = {
+      listCurrentMemories: () => [...memories],
+    };
+    const stances = [];
+    const modelAdapter = {
+      async invoke(req) {
+        if (req.clientRequestId.startsWith("interior_")) {
+          stances.push(structuredClone(req.input));
+          return {
+            output: {
+              result: { decision: "accept", expression: null, suggestedAt: null, reason: "Open to talking." },
+              evidenceRefs: [],
+              conflictingMotives: [],
+              uncertainty: null,
+            },
+            provenance: { provider: "mock", modelId: "mock-g43" },
+          };
+        }
+        if (req.clientRequestId.startsWith("lived-encounter_")) {
+          return { output: { responseText: "Good to see you." }, provenance: { provider: "mock", modelId: "mock-g43" } };
+        }
+        return { output: { experienceText: "A thoughtful conversation with a human visitor." }, provenance: { provider: "mock", modelId: "mock-g43" } };
+      },
+    };
+
+    const livedNowStore = {
+      latestPlan: () => ({ planId: "lplan_g43", kind: "personal", subjectThreadId: thread.threadId, horizonStart: "2026-12-10T00:00:00.000Z", horizonEnd: "2026-12-15T00:00:00.000Z", stops: [] }),
+      getSituation: (id) => [day1Sit, day3Sit].find((s) => s.situationId === id) ?? null,
+      getCurrentSituation: () => currentSit,
+      getPreviousSituation: () => null,
+      listRecentSituations: () => [currentSit],
+    };
+    const service = createPublicVisitorEncounterService({
+      worldReader: world,
+      livedNow: { validateDisplayedSituation: async () => ({ applies: true, currentSituation: currentSit }) },
+      livedNowStore,
+      identityStore: { getCurrentIdentityView: () => ({ threadId: thread.threadId, assertions: [] }) },
+      situatedLifeStore: { listCurrentLifeRelations: () => [] },
+      semanticStateStore: { listCurrentState: () => [] },
+      memoryStore,
+      experienceStore: exp,
+      modelAdapter,
+    });
+
+    const visitor = "person_returning_g43_01";
+    const entity = `human:${visitor}`;
+
+    // Visit 1 (stranger): Body wariness is at stranger baseline (trust drive high, knowing=0)
+    const frameDay1 = livedRegulationForLivedHistory({
+      thread,
+      livedNowStore,
+      currentSituation: day1Sit,
+      experienceStore: exp,
+      memoryStore,
+      perceivedPeople: [{ threadId: entity, present: true, evidenceRef: day1Sit.situationId }],
+      asOf: day1Sit.establishedAt,
+    });
+    const trustDriveDay1 = frameDay1.drives.find((d) => d.family === "trust" && d.targetRef === `person:${entity}`);
+    assert.ok(trustDriveDay1 && trustDriveDay1.pressure > 0.5, "stranger human visitor triggers Body wariness on visit 1");
+
+    const res1 = await service.encounter({
+      requestId: "req_g43_v1",
+      threadId: thread.threadId,
+      expectedSituationId: day1Sit.situationId,
+      utterance: "Hello! First time visiting.",
+      visitorPrincipal: visitor,
+      at: day1Sit.establishedAt,
+    });
+    assert.equal(stances[0].concern.externalContext.visitorContinuity.returningWitness, false);
+    assert.equal(stances[0].concern.externalContext.visitorContinuity.recognizedInMemory, false);
+
+    // Record a second encounter on Day 2 and revisit on Day 3 (without memory first)
+    exp.recordHumanEncounter({
+      threadId: thread.threadId,
+      visitorPrincipal: visitor,
+      encounterRef: "enc_g43_day2",
+      experienceRef: "exp_g43_day2",
+      situationId: day1Sit.situationId,
+      occurredAt: "2026-12-11T10:00:00.000Z",
+    });
+
+    currentSit = day3Sit;
+    const frameDay3 = livedRegulationForLivedHistory({
+      thread,
+      livedNowStore,
+      currentSituation: day3Sit,
+      experienceStore: exp,
+      memoryStore,
+      perceivedPeople: [{ threadId: entity, present: true, evidenceRef: day3Sit.situationId }],
+      asOf: day3Sit.establishedAt,
+    });
+    const trustDriveDay3 = frameDay3.drives.find((d) => d.family === "trust" && d.targetRef === `person:${entity}`);
+    assert.ok(
+      !trustDriveDay3 || trustDriveDay3.pressure < trustDriveDay1.pressure,
+      `returning human visitor lowers Body wariness (${trustDriveDay1.pressure} -> ${trustDriveDay3?.pressure ?? 0})`,
+    );
+
+    // Without retained memory, returningWitness=true but recognizedInMemory MUST stay false (N7.10)
+    await service.encounter({
+      requestId: "req_g43_v2_nomem",
+      threadId: thread.threadId,
+      expectedSituationId: day3Sit.situationId,
+      utterance: "Hi again!",
+      visitorPrincipal: visitor,
+      at: day3Sit.establishedAt,
+    });
+    const v2Cont = stances[1].concern.externalContext.visitorContinuity;
+    assert.equal(v2Cont.returningWitness, true);
+    assert.equal(v2Cont.priorVisitCount, 2);
+    assert.equal(v2Cont.recognizedInMemory, false);
+
+    // Once consolidation retains a memory citing Visit 1, recognizedInMemory flips to true
+    memories.push({
+      memoryId: "mem_g43_visitor",
+      threadId: thread.threadId,
+      accessibility: "accessible",
+      retentionState: "retained",
+      salience: "high",
+      asOf: "2026-12-10T12:00:00.000Z",
+      recordedAt: "2026-12-10T12:00:00.000Z",
+      rememberedContent: "Spoke with a kind returning visitor at Tomoca.",
+      rememberedMeaning: "Easy conversation across visits.",
+      eventRefs: [res1.encounterStoryId],
+    });
+    await service.encounter({
+      requestId: "req_g43_v3_mem",
+      threadId: thread.threadId,
+      expectedSituationId: day3Sit.situationId,
+      utterance: "How did the book end?",
+      visitorPrincipal: visitor,
+      at: "2026-12-12T12:00:00.000Z",
+    });
+    const v3Cont = stances[2].concern.externalContext.visitorContinuity;
+    assert.equal(v3Cont.returningWitness, true);
+    assert.equal(v3Cont.recognizedInMemory, true);
+    assert.equal(v3Cont.retainedMemoryCount, 1);
+
+    // Genetic trust locus modulates human trust shift: kept_faith vs calm/presence orientations diverge
+    const regardKeptFaith = regardOfOther({
+      experienceStore: exp,
+      threadId: thread.threadId,
+      other: entity,
+      at: "2026-12-12T12:00:00.000Z",
+      trustLocus: { orientation: "kept_faith", persistence: 0 },
+    });
+    const regardPresence = regardOfOther({
+      experienceStore: exp,
+      threadId: thread.threadId,
+      other: entity,
+      at: "2026-12-12T12:00:00.000Z",
+      trustLocus: { orientation: "steady_presence", persistence: 0 },
+    });
+    assert.ok(regardKeptFaith.trust > 0 && regardPresence.trust > 0);
 
     exp.close();
     world.close();

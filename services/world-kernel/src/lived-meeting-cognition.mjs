@@ -68,6 +68,30 @@ export function meetingPresenceCompatible(left, right, {
   return typeof leftVenue==="string"&&leftVenue===rightVenue;
 }
 
+// Strip unreferenced provenance arrays before sending to the model (G5.3 Token
+// Diet); World audit records keep full sourceReferences and evidenceRefs.
+function perceptForPrompt(situatedPercept) {
+  const copy = structuredClone(situatedPercept);
+  delete copy.sourceReferences;
+  if (Array.isArray(copy.opportunities)) {
+    for (const opp of copy.opportunities) delete opp.sourceReferences;
+  }
+  if (Array.isArray(copy.observed)) {
+    for (const person of copy.observed) {
+      if (Array.isArray(person?.familiarity?.experiences)) {
+        for (const exp of person.familiarity.experiences) delete exp.encounterRef;
+      }
+    }
+  }
+  return copy;
+}
+
+function interoceptionForPrompt(interoception) {
+  const copy = structuredClone(interoception);
+  delete copy.evidenceRefs;
+  return copy;
+}
+
 export async function formSocialEncounterRequest({
   threadId,
   at,
@@ -117,10 +141,10 @@ export async function formSocialEncounterRequest({
       question:company?"Whom here, if anyone, do I engage right now, and how?"
         :"How, if at all, do I engage this person right now?",
       externalContext:{
-        situatedPercept:structuredClone(situatedPercept),
+        situatedPercept:perceptForPrompt(situatedPercept),
         recentPersonalExperiences:structuredClone(recentPersonalExperiences),
         priorSocialChoicesThisVisit:structuredClone(priorSocialChoicesThisVisit),
-        ...(interoception===null?{}:{interoception:structuredClone(interoception)}),
+        ...(interoception===null?{}:{interoception:interoceptionForPrompt(interoception)}),
         remainingFlightPlan:remainingPlanForCognition(plan,at),
         // What it had on its mind when it chose to go over (presence).
         ...(cameOverToSay===null?{}:{cameOverToSay:structuredClone(cameOverToSay)}),
@@ -333,6 +357,7 @@ export async function formVisitorMeetingStance({
   requestText,
   recentEncounterStories = [],
   visitorPrincipal = null,
+  visitorContinuity = null,
   body = [],
   sourceStores,
   modelAdapter,
@@ -364,6 +389,7 @@ export async function formVisitorMeetingStance({
     observedContext:{
       currentSituation:structuredClone(situation),
       recentEncounterStories:structuredClone(recentEncounterStories),
+      ...(visitorContinuity === null ? {} : { visitorContinuity:structuredClone(visitorContinuity) }),
     },
     body,
     sourceStores,

@@ -441,7 +441,15 @@ function standingPercept({regards,bonds,self,at,standingLocus=null}){
 }
 
 // The regard, and the doors open between them, that the Body's bond reads.
+// Supports both Thread counterparties (`thr_...`) and opted-in returning human
+// visitors (`human:person_...`, ADR-0045 / G4.3 K2) on the one Body path.
 function regardWithDoors({thread,otherThreadId,experienceStore,at}){
+  if(typeof otherThreadId==="string"&&otherThreadId.startsWith("human:")){
+    const regard=regardOfOther({experienceStore,threadId:thread.threadId,other:otherThreadId,at,
+      trustLocus:trustLocus(thread),standingLocus:standingLocus(thread),
+      attachmentLocus:locusOf(thread,"attachment_proximity")});
+    return {...regard,doors:regard.knowing>0?READING_DOORS:[]};
+  }
   return {...regardOf({experienceStore,threadId:thread.threadId,otherThreadId,at,trustLocus:trustLocus(thread),
     standingLocus:standingLocus(thread),attachmentLocus:locusOf(thread,"attachment_proximity")}),
     doors:experienceStore.listOpenDoors?.(thread.threadId,otherThreadId,{before:at})??[]};

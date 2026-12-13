@@ -10,20 +10,20 @@
 // anyone reads it, so World checks every reference against what it offered,
 // exactly as before. Text, never meaning: nothing is dropped, reordered or
 // summarized.
-const OPAQUE = /\b([a-z][a-z0-9]{1,11})_([0-9a-f]{16,})\b/gu;
-const STAND_IN = /\b([a-z][a-z0-9]{1,11})_([0-9a-f]{4,15})\b/gu;
+const OPAQUE = /\b(sha256):([0-9a-f]{16,})\b|\b([a-z][a-z0-9]{1,11})_([0-9a-f]{16,})\b/gu;
+const STAND_IN = /\b(sha256):([0-9a-f]{4,15})\b|\b([a-z][a-z0-9]{1,11})_([0-9a-f]{4,15})\b/gu;
 const SHORTEST = 4;
 
 // The input as the model sees it, and how to read its answer back.
 export function standInsFor(input) {
   const original = JSON.stringify(input ?? null);
   const toStandIn = new Map(), toRef = new Map();
-  const nameFor = (ref, prefix, hex) => {
+  const nameFor = (ref, sep, prefix, hex) => {
     if (!toStandIn.has(ref)) {
       // Its own first hex characters; longer while another reference here,
       // or a name the input already uses, would read the same.
       let length = SHORTEST, standIn;
-      do { standIn = `${prefix}_${hex.slice(0, length)}`; length += 2; }
+      do { standIn = `${prefix}${sep}${hex.slice(0, length)}`; length += 2; }
       while (length <= 16 && (toRef.has(standIn) || new RegExp(`\\b${standIn}\\b`, "u").test(original)));
       if (toRef.has(standIn)) standIn = ref;
       toStandIn.set(ref, standIn);
@@ -31,7 +31,9 @@ export function standInsFor(input) {
     }
     return toStandIn.get(ref);
   };
-  const shown = (value) => typeof value === "string" ? value.replace(OPAQUE, (ref, prefix, hex) => nameFor(ref, prefix, hex))
+  const shown = (value) => typeof value === "string"
+    ? value.replace(OPAQUE, (ref, shaPrefix, shaHex, prefix, hex) =>
+      shaPrefix ? nameFor(ref, ":", shaPrefix, shaHex) : nameFor(ref, "_", prefix, hex))
     : Array.isArray(value) ? value.map(shown)
       : value !== null && typeof value === "object"
         ? Object.fromEntries(Object.entries(value).map(([key, item]) => [shown(key), shown(item)])) : value;

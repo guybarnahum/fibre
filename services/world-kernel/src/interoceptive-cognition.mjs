@@ -43,9 +43,8 @@ const RESPONSE_SCHEMA = Object.freeze({
 });
 
 
-function stateContext(record) {
+function stateContextForPrompt(record) {
   return {
-    stateId: record.stateId,
     domain: record.domain,
     dimension: record.dimension,
     target: record.target,
@@ -148,7 +147,9 @@ export async function interpretIntrinsicRegulation({
     throw new TypeError("semantic interpretation of regulation requires World or life evidence");
   }
 
-  const currentSemanticState = semanticStateStore.listCurrentState(thread.threadId).map(stateContext);
+  const rawCurrentStates = semanticStateStore.listCurrentState(thread.threadId);
+  const currentSemanticState = rawCurrentStates.map(stateContextForPrompt);
+  const { evidenceRefs: _omittedEvidenceRefs, ...interoceptionForPrompt } = interoception;
   const input = {
     thread: {
       threadId: thread.threadId,
@@ -157,7 +158,7 @@ export async function interpretIntrinsicRegulation({
       unresolvedIntentions: [...(thread.currentState?.unresolvedIntentions ?? [])],
     },
     currentSemanticState,
-    interoception,
+    interoception: interoceptionForPrompt,
   };
   const invocation = await modelAdapter.invoke({
     ...promptRequest("body.interoception", { threadId: thread.threadId }),
@@ -185,7 +186,7 @@ export async function interpretIntrinsicRegulation({
     if (seenSlots.has(slot)) throw new TypeError("interoceptive cognition cannot emit the same semantic-state slot twice");
     seenSlots.add(slot);
 
-    const previous = currentSemanticState.find((state) =>
+    const previous = rawCurrentStates.find((state) =>
       state.domain === proposal.domain && state.dimension === proposal.dimension && state.target === null);
     const result = semanticStateStore.recordState({
       threadId: thread.threadId,

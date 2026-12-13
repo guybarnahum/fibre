@@ -5,7 +5,8 @@
 import { formVisitorMeetingStance } from "./lived-meeting-cognition.mjs";
 import { respondToLivedEncounter, streamLivedEncounterResponse } from "./lived-encounter-cognition.mjs";
 import { livedRegulationForLivedHistory } from "./lived-now-regulation.mjs";
-import { feltSocialBody } from "./interoceptive-cognition.mjs";
+import { feltSocialBody, feltTowardPeople } from "./interoceptive-cognition.mjs";
+import { recognitionOf } from "./encounters.mjs";
 import { createLiveEncounter } from "./live-encounter.mjs";
 import { sameEnactedScene } from "./lived-now-service.mjs";
 import { createEncounterVisualization } from "./lived-encounter-visualization.mjs";
@@ -356,16 +357,48 @@ export function createPublicVisitorEncounterService({
         situatedLifeStore,
         experienceStore,
       };
-      const visitorBody = typeof livedNowStore.listRecentSituations === "function"
-        ? feltSocialBody(livedRegulationForLivedHistory({
+      const visitorEntity = input.visitorPrincipal ? `human:${input.visitorPrincipal}` : null;
+      const visitorFrame = typeof livedNowStore.listRecentSituations === "function"
+        ? livedRegulationForLivedHistory({
           thread:context.thread,
           livedNowStore,
           currentSituation:context.situation,
           experienceStore,
           memoryStore,
+          ...(visitorEntity === null ? {} : {
+            perceivedPeople:[{ threadId:visitorEntity, present:true, evidenceRef:context.situation.situationId }],
+          }),
           asOf:input.at,
-        }))
-        : [];
+        })
+        : null;
+      const feltTowardVisitor = visitorEntity === null || visitorFrame === null
+        ? []
+        : (feltTowardPeople(visitorFrame).get(visitorEntity) ?? []);
+      const visitorBody = [...new Set([
+        ...(visitorFrame === null ? [] : feltSocialBody(visitorFrame)),
+        ...feltTowardVisitor,
+      ])];
+      // N7.10 / G4.3: World routing witness (`person_<id>`) never fabricates
+      // autobiographical recognition; `recognizedInMemory` is true ONLY when
+      // the Thread's own consolidation retained an accessible shared memory.
+      const visitorRecognition = visitorEntity === null
+        ? null
+        : recognitionOf({
+          threadId:input.threadId,
+          entity:visitorEntity,
+          at:input.at,
+          experienceStore,
+          memoryStore,
+        });
+      const visitorContinuity = visitorRecognition === null
+        ? null
+        : Object.freeze({
+          returningWitness:visitorRecognition.encounterCount > 0,
+          priorVisitCount:visitorRecognition.encounterCount,
+          recognizedInMemory:visitorRecognition.recognized,
+          retainedMemoryCount:visitorRecognition.retainedMemoryIds.length,
+          ...(feltTowardVisitor.length > 0 ? { feltTowardVisitor:Object.freeze([...feltTowardVisitor]) } : {}),
+        });
       const stance = await formVisitorMeetingStance({
         threadId:input.threadId,
         at:input.at,
@@ -374,6 +407,7 @@ export function createPublicVisitorEncounterService({
         requestText:input.utterance,
         recentEncounterStories:immediateHistory,
         visitorPrincipal:input.visitorPrincipal ?? null,
+        visitorContinuity,
         body:visitorBody,
         sourceStores,
         modelAdapter,

@@ -32,6 +32,12 @@ function semanticContext(states){
   }));
 }
 
+const OPAQUE_PROVENANCE_REF = /^[a-z][a-z0-9]{1,11}_[0-9a-f]{16,}$/u;
+
+function semanticRoleLabels(refs) {
+  return (refs ?? []).filter((ref) => typeof ref === "string" && !OPAQUE_PROVENANCE_REF.test(ref));
+}
+
 function candidateContext(candidates){
   if(!Array.isArray(candidates)||candidates.length<1){
     throw new TypeError("contact cognition requires at least one routable candidate");
@@ -43,12 +49,13 @@ function candidateContext(candidates){
       throw new TypeError("contact candidate recipientKind is invalid");
     }
     assertNonEmpty("contact candidate.displayName",candidate.displayName);
+    const roles = semanticRoleLabels(candidate.factualRoleRefs);
     return {
       partyId:candidate.partyId,
       recipientKind:candidate.recipientKind,
       displayName:candidate.displayName,
       relationKind:candidate.relationKind,
-      factualRoleRefs:[...(candidate.factualRoleRefs??[])],
+      ...(roles.length > 0 ? { factualRoleRefs: roles } : {}),
       relationshipFacts:[...(candidate.relationshipFacts??[])],
       // How this Thread's Body takes them now, in words (ADR-0036).
       ...(typeof candidate.felt==="string"?{felt:candidate.felt}:{}),
