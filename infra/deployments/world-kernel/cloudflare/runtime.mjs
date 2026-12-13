@@ -3,6 +3,8 @@
 import {configureWorldOrganismPolicy} from "#services/world-kernel/src/lived-now-regulation.mjs";
 import {DEFAULT_ORGANISM_POLICY} from "#core/src/organism-policy.mjs";
 import { createCloudflareInfraDriver } from "#infra/providers/cloudflare";
+import { createWorkMarketClient } from "#services/work-market/src/index.mjs";
+import { createBankingClient } from "#services/banking/src/index.mjs";
 import { createGenesisPresentationDeliveryService } from "#services/thread-presentation/src/index.mjs";
 import { CivilRegistryStore } from "#services/world-kernel/src/civil-registry-store.mjs";
 import { openEmbodimentStore } from "#services/world-kernel/src/embodiment-store.mjs";
@@ -155,6 +157,17 @@ export function createWorldCloudflareRuntime({
   const assetGeneratorBinding = serviceBinding(env, "ASSET_GENERATOR");
   const presentationFetch = bindingFetch(presentationBinding);
   const assetGeneratorFetch = bindingFetch(assetGeneratorBinding);
+  const authedServiceFetch = (binding) => (request) => {
+    const headers = new Headers(request.headers);
+    headers.set("x-fibre-private-token", privateToken);
+    return binding.fetch(new Request(request, { headers }));
+  };
+  const workMarketClient = env?.WORK_MARKET && typeof env.WORK_MARKET.fetch === "function"
+    ? createWorkMarketClient({ fetch: authedServiceFetch(env.WORK_MARKET) })
+    : null;
+  const bankingClient = env?.BANKING && typeof env.BANKING.fetch === "function"
+    ? createBankingClient({ fetch: authedServiceFetch(env.BANKING) })
+    : null;
   const activityRecorder = createCloudflareActivityRecorder({ env, service: "world-kernel" });
 
   const infraDriver = createCloudflareInfraDriver({
@@ -427,6 +440,8 @@ export function createWorldCloudflareRuntime({
     birthPublisher,
     birthApi,
     inspectionApi,
+    workMarketClient,
+    bankingClient,
     async close({ cancelSchedule = false } = {}) {
       if (closed) return;
       closed = true;

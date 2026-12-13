@@ -59,7 +59,9 @@ jobs:
           fi
       - name: module map and $0 organism guards
         run: |
+          npm run contracts:check
           npm run ops:module-map -- --check
+          npm run ops:health
           npm run dry-run:economic-work -- --days 30 --seeds 3
           npm run dry-run:mood-feeders
       - name: dry-run cloudflare workers

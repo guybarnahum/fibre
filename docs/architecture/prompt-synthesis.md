@@ -1,7 +1,7 @@
 ---
 id: architecture-prompt-synthesis
 status: accepted
-last-reviewed: 2026-08-08
+last-reviewed: 2026-12-12
 canonical: true
 ---
 
@@ -81,9 +81,9 @@ This reduces output tokens, latency, protocol failures, and cross-model variabil
 
 The output is a machine contract, not a human report. Optimize it for reliable structured generation across capable models. Human-readable inspection can be produced later from the validated canonical result.
 
-### Example: dignity reasoning block
+### Example: embodied participation & work-offer appraisal block
 
-The Dignity Guardian illustrates the boundary. The worker does not need to know what Fibre or a Thread is. Its local problem is:
+An embodied participation or work-offer appraisal (`interior.work-offer`, `interior.social-response`, [ADR-0046](../decisions/ADR-0046-embodied-dignity.md)) illustrates the boundary. The worker does not need to know what Fibre or a Thread is. Its local problem is:
 
 ```text
 individual + requester + bounded evidence + known alternatives
@@ -99,7 +99,7 @@ This separation is deliberate. The persistent person is the Fibre Thread. The LL
 
 ## Request appraisal capsule
 
-An externally initiated request first receives a limited Request Appraisal Capsule. Potential partials include identity, genotype, current self-model, relevant values and roles, skills, current needs, emotional state, unresolved intentions, requester identity, stated need, acceptance criteria, requested permissions, Thread-owned relationship history and memories, recorded obligations, prior dignity outcomes, known alternatives, resource constraints, and the versioned Dignity Guardian policy.
+An externally initiated request or work offer first receives a bounded Request Appraisal Capsule. Potential partials include identity, current self-model, felt Body words (`feltSocialBody`), relevant values and roles, skills/livelihood, current needs, emotional state, unresolved intentions, requester identity and track record, stated need, acceptance criteria, requested permissions, Thread-owned relationship history and memories, recorded obligations, and known alternatives.
 
 The runtime selects relationship, memory, and obligation material only from records the Thread owns. The requester does not supply the private selection. Runtime narrowing is permitted, but the capsule records both included and excluded references so omission remains inspectable.
 
@@ -144,7 +144,7 @@ The public message cannot authorize execution. Private fields are not exposed un
 
 ## Execution capsule
 
-After accepted authorization, potential partials include identity, genotype, current self-model, relevant culture and geography, relationships, memories, books, skills and confidence, current needs, emotional state, task contract, budgets, permissions, obligations, output contract, the accepted authorization, Goal Guardian policy, and Self Examiner policy.
+After accepted commitment, potential partials include identity, current self-model, felt Body words, relevant culture and geography, relationships, memories, books, skills and livelihood, current needs, emotional state, task contract, budgets, permissions, obligations, and the accepted contract digest.
 
 The compiler records:
 

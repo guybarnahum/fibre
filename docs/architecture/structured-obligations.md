@@ -1,9 +1,11 @@
 ---
 id: architecture-structured-obligations-v1
 status: proposed
-last-reviewed: 2026-08-12
+last-reviewed: 2026-12-12
 canonical: true
 ---
+
+> **Lifecycle note (Dec 12, 2026):** The legacy M1–M3 standalone Goal Guardian / Dignity Guardian court was retired under [ADR-0046](../decisions/ADR-0046-embodied-dignity.md) in favor of embodied dignity on the living Body and SHA-256 bound Work Market contracts ([ADR-0047](../decisions/ADR-0047-economic-participation.md)). The Structured Obligation store (`obligation-store.mjs`) and its invariants remain retained for future formal obligation surfaces.
 
 # Structured Obligation v1
 

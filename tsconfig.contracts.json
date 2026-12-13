@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": true,
+    "declaration": false,
+    "sourceMap": false
+  },
+  "include": [
+    "core/types/*.d.ts",
+    "core/src/economic-contracts.mjs"
+  ]
+}

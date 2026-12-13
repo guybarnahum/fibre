@@ -1,7 +1,7 @@
 ---
 id: architecture-thread-lifecycle
 status: accepted
-last-reviewed: 2026-11-04
+last-reviewed: 2026-12-12
 canonical: true
 ---
 
@@ -102,7 +102,7 @@ They must not be disguised as one another merely to reuse a runtime path.
 
 ## Think, act, communicate
 
-The Thread may use Actor, Dignity Guardian, Goal Guardian, Self Examiner, memory retrieval, tools and other Threads. Private stance, semantic feeling, intention, authorization, external expression and performed action remain separate.
+The Thread acts through its living Body (`core/src/intrinsic-regulation.mjs`), interoception (`interoceptive-cognition.mjs`), Interior Cognition (`interior-cognition.mjs`), memory retrieval, orthogonal Fibre World services (`Library`, `Work Market`, `Banking`), and encounters with other Threads and humans ([ADR-0046](../decisions/ADR-0046-embodied-dignity.md), [ADR-0047](../decisions/ADR-0047-economic-participation.md)). Private stance, semantic feeling, intention, contract commitment, external expression, and performed action remain separate.
 
 For simpler non-verbal animals a bounded behavior controller may eventually consume intrinsic affect without semantic cognition for ordinary unprotected actions. That does not create a bypass for Thread authorization.
 

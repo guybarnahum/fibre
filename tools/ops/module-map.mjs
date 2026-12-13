@@ -75,7 +75,9 @@ function extractSummary(text) {
       continue;
     }
     if (trimmed.startsWith("//")) {
-      commentLines.push(trimmed.replace(/^\/\/\s*/, ""));
+      const stripped = trimmed.replace(/^\/\/\s*/, "");
+      if (/^@ts-(?:check|nocheck)\b/.test(stripped)) continue;
+      commentLines.push(stripped);
       if (commentLines.length >= 2) break;
     } else {
       break;

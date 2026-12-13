@@ -142,7 +142,7 @@ export function auditTokenEvents(events) {
   };
 }
 
-function findLatestUsableRun(root = FAST_FORWARD_ROOT) {
+export function findLatestUsableRun(root = FAST_FORWARD_ROOT) {
   let entries = [];
   try {
     entries = readdirSync(root)
@@ -164,6 +164,11 @@ function findLatestUsableRun(root = FAST_FORWARD_ROOT) {
     if (text.includes('"outcome":"completed"')) return dir;
   }
   return entries[0] ?? null;
+}
+
+export function auditRun(runDir) {
+  const eventsPath = runDir.endsWith(".jsonl") ? runDir : path.join(runDir, "events.jsonl");
+  return auditTokenEvents(parseEvents(eventsPath));
 }
 
 function parseEvents(filePath) {

@@ -45,6 +45,7 @@
   },
   "scripts": {
     "build": "tsc -b",
+    "contracts:check": "tsc -p tsconfig.contracts.json",
     "test": "npm run build && node tools/test-infra/run-test-suite.mjs active",
     "test:replay": "npm run build && node tools/test-infra/run-test-suite.mjs replay",
     "test:all": "npm run build && node tools/test-infra/run-test-suite.mjs all",
@@ -93,6 +94,7 @@
     "infra:state-usage": "node --env-file-if-exists=.env tools/ops/infra-state-usage.mjs",
     "ops:token-audit": "node tools/ops/token-audit.mjs",
     "ops:module-map": "node tools/ops/module-map.mjs",
+    "ops:health": "node --disable-warning=ExperimentalWarning tools/ops/repo-health.mjs",
     "world:integrity-audit": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/ops/world-integrity-audit.mjs",
     "world-genome:express": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/ops/world-genome-express.mjs",
     "world-life:rest": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/ops/world-life-rest.mjs rest",
@@ -160,6 +162,7 @@
     "library:export": "node --disable-warning=ExperimentalWarning tools/library/export-library-bundle.mjs",
     "library:deploy": "node --env-file-if-exists=.env tools/library/deploy-library.mjs",
     "library:sync": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/library/sync-library.mjs",
+    "economy:deploy": "node --env-file-if-exists=.env tools/economy/deploy-economic-services.mjs",
     "thread:chain": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/ops/thread-chain.mjs",
     "world:happening-replay": "node tools/deployment/run-with-progress.mjs world:happening-replay node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/model/world-happening-replay.mjs",
     "world:snapshot": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/ops/world-snapshot.mjs",
