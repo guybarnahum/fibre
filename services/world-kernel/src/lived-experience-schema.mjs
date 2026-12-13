@@ -1,5 +1,29 @@
-// Role in Fibre: World Kernel persistence & schema module for lived experience schema (createLivedExperienceTables).
-// Maintains append-only World state, migrations, and storage boundaries.
+// Role in Fibre: Install-time DDL and additive migrations for all Thread lived-experience tables
+// (`createLivedExperienceTables`). Never invoked during normal runtime ticks (`schemaReady: true`).
+//
+// Table clusters defined here:
+// 1. Encounter Stories, presence, derived participation counts, timeline index & public visitor seams
+//    (`encounter_story_records`, `encounter_story_thread_presence`, `encounter_story_participation`,
+//    `thread_encounter_story_timeline`, `public_encounter_*`, `social_interaction_records`).
+// 2. World opportunity, arrival-perception, social-opportunity, ambience & follow-up queues
+//    (`world_environment_*`, `world_ambient_scene_frontier`, `world_arrival_perception_work`,
+//    `world_social_opportunities`, `world_observed_social_opportunities`, `world_ambience_records`).
+// 3. Observer-owned attention, private Thread experiences, consolidation pipeline & mutable pending
+//    work frontier (`thread_encounter_attention`, `thread_encounter_experiences`,
+//    `thread_experience_consolidation*`, `thread_experience_pending_work`, `thread_journal_entries`).
+// 4. Thread self-development, regard, engagement & semantic ground (`thread_interests`,
+//    `thread_social_moments`, `thread_skills`, `thread_livelihood`, `thread_perceived_regard`,
+//    `thread_engagement_readings`, `exchange_meanings`, `thread_repeated_ground`).
+// 5. Reading, closure, their-shoes, appointments & ADR-0045 unified cross-channel encounters
+//    (`venue_holdings`, `library_book_texts*`, `thread_glances`, `thread_knowledge_events`,
+//    `thread_readings`, `thread_reading_sittings`, `thread_story_people`, `thread_reading_questions`,
+//    `thread_figure_links`, `thread_heard_encounters`, `thread_human_encounters`, `thread_appointments*`).
+// 6. Append-only triggers & one-time install migrations (`widenEngagementReadings`,
+//    `thread_perceived_regard` widening, additive columns, and one-time K5/pending-work backfills).
+//
+// Note for next scheduled schema deploy: `thread_reading_sittings`, `thread_story_people`, and
+// `thread_reading_questions` currently enforce `_no_update` triggers and should gain matching
+// `_no_delete` triggers when the next staging schema digest bump is planned.
 const regardTableSql=`
     CREATE TABLE IF NOT EXISTS thread_perceived_regard (
       regard_id TEXT PRIMARY KEY,

@@ -347,5 +347,9 @@ test("transaction-time identity views honor sub-second chronology and idempotent
   const replayedRev1 = identity.recordAssertion(rev1);
   assert.equal(replayedRev1.idempotent, true);
   assert.equal(replayedRev1.isCurrentRevision, false, "superseded revision falsely claimed to be current head");
+  assert.throws(
+    () => normalizeIdentityAssertion({ ...rev2, supersedesAssertionId: rev2.assertionId }, { registryVersion: "2" }),
+    /cannot supersede itself/,
+  );
   identity.close();
 }));

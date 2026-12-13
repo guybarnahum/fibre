@@ -1,5 +1,11 @@
-// Role in Fibre: World Kernel Thread identity module for identity provenance domain (IdentityConflictError, IdentityNotFoundError, IdentityHistoryIntegrityError, identityClaimId).
-// Owns durable identity assertions, provenance, and civil registration records.
+// Role in Fibre: World Kernel Thread identity assertion domain (`normalizeIdentityAssertion`,
+// `rehydrateIdentityAssertion`, `identityAssertionDigest`, `legacySeedIdentityAssertions`).
+// Enforces V1/V2 domain registry rules, atomic claim discipline, authorship provenance,
+// dispute/correction metadata, and non-inflationary behavioral status boundaries:
+// - Current admission (`normalizeIdentityAssertion`) refuses `accepted_causal` and `endogenous`
+//   evidence claims unless earned through standing behavioral/runtime paths.
+// - Historical rehydration (`rehydrateIdentityAssertion`) preserves read compatibility with
+//   admitted V1/pre-witness assertions without weakening current admission rules.
 import {
   assertExactKeys,
   assertFiniteNumber,
@@ -100,6 +106,10 @@ function normalizeEntity(name, entity) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Authorship, Admission & Dispute/Correction Metadata Normalizers
+// ---------------------------------------------------------------------------
+
 function normalizeAuthorship(assertion) {
   const authorship = assertion.authorship;
   assertPlainObject("identity assertion.authorship", authorship);
@@ -108,7 +118,6 @@ function normalizeAuthorship(assertion) {
     throw new TypeError("identity assertion.authorship.kind is invalid");
   }
   assertId("identity assertion.authorship.entityId", authorship.entityId);
-  if (authorship.policy !== undefined) normalizePolicy("identity assertion.authorship.policy", authorship.policy);
   if (authorship.kind === "thread_self_authored" && authorship.entityId !== assertion.threadId) {
     throw new TypeError("Thread-self-authored identity must be authored by the owning Thread");
   }
@@ -221,6 +230,10 @@ export function identityAssertionId(seed) {
   return `ias_${sha256(canonicalJson(seed))}`;
 }
 
+// ---------------------------------------------------------------------------
+// Identity Assertion Normalization, Historical Rehydration & Digesting
+// ---------------------------------------------------------------------------
+
 function normalizeIdentityAssertionInternal(
   candidate,
   {
@@ -330,6 +343,9 @@ function normalizeIdentityAssertionInternal(
       "identity assertion.supersedesAssertionId",
       candidate.supersedesAssertionId,
     );
+    if (candidate.supersedesAssertionId === candidate.assertionId) {
+      throw new TypeError("identity assertion cannot supersede itself");
+    }
   }
   const disputeCorrection = normalizeDisputeCorrection(
     candidate.disputeCorrection,
@@ -420,6 +436,10 @@ export function identityAssertionDigest(
     : { registryVersion, assertion };
   return `sha256:${sha256(canonicalJson(payload))}`;
 }
+
+// ---------------------------------------------------------------------------
+// Legacy Seed Snapshot -> Claim-Level Identity Bootstrap Assertions
+// ---------------------------------------------------------------------------
 
 function bootstrapAdmission() {
   return {

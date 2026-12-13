@@ -13,6 +13,7 @@ import {
   buildDeNovoSymbolicGenome,
   buildRecombinedSymbolicGenome,
   buildSyntheticAncestorSymbolicGenome,
+  replayRecombinationSelection,
   symbolicGenomeDigest,
 } from "../src/symbolic-genome-domain.mjs";
 import { SymbolicGenomeStore } from "../src/symbolic-genome-store.mjs";
@@ -416,4 +417,35 @@ test("new-born Body sensitivities are inherited; old genotypes keep their exact 
   });
   assert.equal(child.genomeDigest,replay.genomeDigest,
     "Body inheritance was not deterministic");
+});
+
+test("recombination replay normalizes locus ordering and rejects tampered parent digests", () => {
+  const sourceA = buildDeNovoSymbolicGenome({
+    threadId: "thr_replay_parent_a",
+    genesisId: "gen_replay_a",
+    values: parentAValues,
+    createdAt: "2026-08-15T18:00:00Z",
+  });
+  const sourceB = buildDeNovoSymbolicGenome({
+    threadId: "thr_replay_parent_b",
+    genesisId: "gen_replay_b",
+    values: parentBValues,
+    createdAt: "2026-08-15T18:00:00Z",
+  });
+  const child = buildRecombinedSymbolicGenome({
+    threadId: "thr_replay_child",
+    genesisId: "gen_replay_child",
+    sourceGenomes: [sourceA, sourceB],
+    selectionSeed: "replay-order-seed",
+    createdAt: "2026-08-15T19:00:00Z",
+  });
+  const reversedChild = { ...child, loci: [...child.loci].reverse() };
+  const reversedSourceA = { ...sourceA, loci: [...sourceA.loci].reverse() };
+  const replayed = replayRecombinationSelection(reversedChild, [reversedSourceA, sourceB]);
+  assert.equal(replayed.length, child.loci.length);
+  const tamperedSourceA = { ...sourceA, genomeDigest: `sha256:${"0".repeat(64)}` };
+  assert.throws(
+    () => replayRecombinationSelection(child, [tamperedSourceA, sourceB]),
+    /digest disagrees with recombination witness/,
+  );
 });

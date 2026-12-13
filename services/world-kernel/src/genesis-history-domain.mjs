@@ -1,5 +1,11 @@
-// Role in Fibre: World Kernel Genesis authority module for genesis pass a domain (GenesisPassAValidationError, eventStructureDigest, createEventStructure, normalizeEventStructure).
-// Validates and admits provider-free childhood history, identity, and birth bundles.
+// Role in Fibre: World Kernel Genesis Pass-A history domain (`GenesisPassAValidationError`,
+// `createEventStructure`, `sampleEventStructures`, `buildPassAInput`, `validatePassAEpisode`).
+// Enforces the strict isolation wall between objective childhood World history (Pass A) and
+// subjective Thread interpretation (Pass B):
+// - Pass A may NEVER see genome loci, remembered meanings, future professions, or desired adult outcomes.
+// - Offered event structures maintain >= 40% low-consequence ordinary life (preventing melodrama bias).
+// - Pass-A episodes must record strictly observable actions (rejecting "learned that", "from then on", etc.).
+// - Form repair may rewrite `observableAction` only; altering any event fact is rejected.
 import {
   assertExactKeys,
   assertFiniteNumber,
@@ -111,6 +117,10 @@ function normalizeInstantiationWitness(candidate, index) {
   assertNonEmpty(`${name}.instantiation`, candidate.instantiation);
   return structuredClone(candidate);
 }
+
+// ---------------------------------------------------------------------------
+// Event Structure Pool Normalization & Low-Consequence Stratified Sampling
+// ---------------------------------------------------------------------------
 
 function normalizeEventStructureCore(candidate) {
   assertPlainObject("eventStructure", candidate);
@@ -256,6 +266,10 @@ export function projectEventStructureForPassA(candidate) {
     consequenceClass: structure.consequenceClass,
   });
 }
+
+// ---------------------------------------------------------------------------
+// Pass-A Input Isolation Boundary & Projection Helpers
+// ---------------------------------------------------------------------------
 
 function normalizeProjectedWorld(candidate) {
   assertPlainObject("passA.world", candidate);
@@ -464,8 +478,15 @@ export function assertPassAInputBoundary(candidate) {
   if (!rosterIds.includes(subject.provisionalThreadId)) throw new TypeError("passA.initialRoster must contain the provisional Thread as a participant");
   if (!Array.isArray(candidate.priorEpisodes)) throw new TypeError("passA.priorEpisodes must be an array");
   const priorEpisodes = candidate.priorEpisodes.map((episode) => normalizePassAEpisode(episode));
-  for (let index = 1; index < priorEpisodes.length; index += 1) {
-    if (Date.parse(priorEpisodes[index].occurredAt) <= Date.parse(priorEpisodes[index - 1].occurredAt)) throw new TypeError("passA.priorEpisodes must be strictly chronological");
+  const priorIds = new Set();
+  for (let index = 0; index < priorEpisodes.length; index += 1) {
+    if (priorIds.has(priorEpisodes[index].episodeId)) {
+      throw new TypeError(`passA.priorEpisodes contains duplicate episodeId ${priorEpisodes[index].episodeId}`);
+    }
+    priorIds.add(priorEpisodes[index].episodeId);
+    if (index > 0 && Date.parse(priorEpisodes[index].occurredAt) <= Date.parse(priorEpisodes[index - 1].occurredAt)) {
+      throw new TypeError("passA.priorEpisodes must be strictly chronological");
+    }
   }
   if (!Array.isArray(candidate.previouslyIntroducedParticipants)) throw new TypeError("passA.previouslyIntroducedParticipants must be an array");
   const previouslyIntroducedParticipants = candidate.previouslyIntroducedParticipants.map(normalizeIntroducedParticipant);
@@ -511,12 +532,14 @@ export function buildPassAInput({
   offeredStructures,
 }) {
   const world = projectWorldSpecForPassA(worldSpec);
+  const normalizedWindow = normalizeDevelopmentalWindow(developmentalWindow);
+  if (!Array.isArray(offeredStructures)) throw new TypeError("passA.offeredStructures must be an array");
   const normalizedOffered = offeredStructures.map(normalizeEventStructure);
   const poolDigest = eventStructurePoolDigest(eventStructurePool);
   const poolIds = new Set(eventStructurePool.map((item) => normalizeEventStructure(item).structureId));
   for (const structure of normalizedOffered) {
     if (!poolIds.has(structure.structureId)) throw new TypeError(`offered structure ${structure.structureId} is not in the EventStructurePool`);
-    if (!overlapsRange(structure, developmentalWindow)) throw new TypeError(`offered structure ${structure.structureId} is outside the developmental window`);
+    if (!overlapsRange(structure, normalizedWindow)) throw new TypeError(`offered structure ${structure.structureId} is outside the developmental window`);
   }
   const offeredProjection = normalizedOffered.map(projectEventStructureForPassA);
   const input = {
@@ -546,9 +569,16 @@ function knownParticipantIds(input, episode) {
   ]);
 }
 
+// ---------------------------------------------------------------------------
+// Pass-A Episode Validation, Fact-Preserving Form Repair & Funnel Metrics
+// ---------------------------------------------------------------------------
+
 export function validatePassAEpisode(candidate, inputCandidate) {
   const input = assertPassAInputBoundary(inputCandidate);
   const episode = normalizePassAEpisode(candidate);
+  if (input.priorEpisodes.some((prior) => prior.episodeId === episode.episodeId)) {
+    throw new GenesisPassAValidationError("pass_a_chronology", `episode ID ${episode.episodeId} duplicates a prior episode`, { record: episode });
+  }
   const occurredMs = Date.parse(episode.occurredAt);
   const window = input.developmentalWindow;
   if (occurredMs < Date.parse(window.startAt) || occurredMs > Date.parse(window.endAt) || occurredMs > Date.parse(input.chronologyEndsAt)) {

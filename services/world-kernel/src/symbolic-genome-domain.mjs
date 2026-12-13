@@ -1,5 +1,12 @@
-// Role in Fibre: Symbolic genome domain rules: de novo birth, parental
-// recombination, bounded mutation, and late urge-locus expression.
+// Role in Fibre: Symbolic genome domain rules: de novo birth, deterministic two-parent
+// recombination, bounded locus mutation, runtime Body baseline inheritance, and replay audit.
+//
+// Invariants enforced here:
+// - Every genome locus is one atomic natural-language proposition (<= 320 UTF-8 bytes, single sentence).
+// - Recombination always inherits from two distinct source genomes/owners (ordinal 1 from source 0,
+//   final ordinal from source 1, interior ordinals by deterministic SHA-256 crossover).
+// - Bounded mutation allows at most 2 locus replacements per birth, each carrying a prior-value digest.
+// - Recombination selection and runtime-baseline inheritance are deterministically replayable.
 import { URGE_LIBRARIES, urgeVariantsFromGenome } from "#core/src/inherited-urges.mjs";
 import {
   assertExactKeys,
@@ -96,10 +103,15 @@ function runtimeBaselinesForGenome(genomeId) {
         return [key, Math.round((spec.minimum + unit * (spec.maximum - spec.minimum)) * 100) / 100];
       }
       const steps = Math.round((spec.maximum - spec.minimum) / spec.step);
-      return [key, spec.minimum + Math.floor(unit * (steps + 1)) * spec.step];
+      const stepIndex = Math.min(steps, Math.floor(unit * (steps + 1)));
+      return [key, spec.minimum + stepIndex * spec.step];
     }),
   ));
 }
+
+// ---------------------------------------------------------------------------
+// Identity, Policy, Owner & Atomic Locus Validation
+// ---------------------------------------------------------------------------
 
 export const SYMBOLIC_MUTATION_POLICY = Object.freeze({
   id: "bounded_textual_locus_replacement",
@@ -179,6 +191,8 @@ export function symbolicGenomeLocusId({ genomeId, ordinal }) {
 }
 
 export function symbolicGenomeMutationId({ genomeId, ordinal, replacementValue, policy = SYMBOLIC_MUTATION_POLICY }) {
+  assertId("genomeId", genomeId);
+  assertFiniteNumber("ordinal", ordinal, { integer: true, minimum: 1 });
   assertAtomicGenomeLocus(replacementValue);
   const normalizedPolicy = normalizePolicy("mutation identity policy", policyIdentity(policy));
   return `gmut_${sha256(canonicalJson({
@@ -422,6 +436,10 @@ function assertContiguousLoci(loci) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// De Novo Genome Construction
+// ---------------------------------------------------------------------------
+
 function buildDeNovoForOwner({ owner, genesisId, values, createdAt, originMaterial = null }) {
   if (!Array.isArray(values) || values.length < 2) throw new TypeError("de_novo genome values must contain at least two loci");
   const normalizedOwner = normalizeSymbolicGenomeOwner(owner);
@@ -525,6 +543,10 @@ function runtimeBaselineSelections({ selectionSeed, sourceGenomes }) {
   });
 }
 
+
+// ---------------------------------------------------------------------------
+// Deterministic Two-Parent Crossover, Bounded Mutation & Replay Audit
+// ---------------------------------------------------------------------------
 
 export function buildRecombinedSymbolicGenome({
   threadId,
@@ -704,16 +726,25 @@ export function replayRecombinationRuntimeBaselines(bundle, sourceGenomes) {
 export function replayRecombinationSelection(bundle, sourceGenomes) {
   const header = normalizeSymbolicGenomeHeader(bundle.header);
   if (header.originKind !== "recombined") throw new TypeError("replay requires a recombined genome");
-  const orderedSources = header.recombinationWitness.sourceGenomeRefs.map((sourceRef) => {
+  const sortedBundleLoci = bundle.loci.map(normalizeSymbolicGenomeLocus).sort((a, b) => a.ordinal - b.ordinal);
+  assertContiguousLoci(sortedBundleLoci);
+  const orderedSources = header.recombinationWitness.sourceGenomeRefs.map((sourceRef, index) => {
     const source = sourceGenomes.find((candidate) => candidate.header.genomeId === sourceRef);
     if (source === undefined) throw new TypeError(`source genome ${sourceRef} is missing for replay`);
-    return source;
+    if (source.genomeDigest !== header.recombinationWitness.sourceGenomeDigests[index]) {
+      throw new TypeError(`source genome ${sourceRef} digest disagrees with recombination witness`);
+    }
+    const sortedSourceLoci = source.loci.map(normalizeSymbolicGenomeLocus).sort((a, b) => a.ordinal - b.ordinal);
+    if (sortedSourceLoci.length !== sortedBundleLoci.length) {
+      throw new TypeError(`source genome ${sourceRef} locus count disagrees with recombined genome`);
+    }
+    return { ...source, loci: sortedSourceLoci };
   });
   const sourceGenomeDigests = orderedSources.map((source) => source.genomeDigest);
-  const selections = bundle.loci.map((locus) => {
+  const selections = sortedBundleLoci.map((locus) => {
     const sourceIndex = sourceIndexForOrdinal({
       ordinal: locus.ordinal,
-      locusCount: bundle.loci.length,
+      locusCount: sortedBundleLoci.length,
       selectionSeed: header.recombinationWitness.selectionSeed,
       sourceGenomeDigests,
     });

@@ -1,7 +1,16 @@
-// Role in Fibre: Primary facade for Thread lived-experience persistence in World
-// State. Owns encounter stories, social interactions, attention, experiences, and
-// journals directly, and composes focused domain sub-stores for opportunities,
-// consolidation, development/regard/knowledge, and reading/encounters/appointments.
+// Role in Fibre: Primary facade for Thread lived-experience persistence in World State.
+// Owns append-only Encounter Stories, public encounter admissions/checkpoints/receipts,
+// social interactions, observer attention, private Thread experiences, and legacy journals
+// directly, and composes focused domain sub-stores for:
+// - opportunities & ambience (`lived-experience-opportunities-store.mjs`)
+// - consolidation & reflection (`lived-experience-consolidation-store.mjs`)
+// - interests, skills, livelihood, regard & knowledge (`lived-experience-development-store.mjs`)
+// - reading, closure, their-shoes, appointments & unified encounters (`lived-experience-reading-store.mjs`)
+//
+// Invariants enforced here:
+// - Encounter Stories and social interactions are content-addressed, append-only, and idempotent.
+// - Name disclosures are admitted only when verified in spoken attributed text (`spokenNameDisclosure`).
+// - Private attention (`noticed` / `not_noticed`) and Thread experiences remain strictly observer-owned.
 import {
   assertId,
   assertIsoTimestamp,
@@ -21,6 +30,10 @@ import { createOpportunitiesStoreMethods } from "./lived-experience-opportunitie
 import { createConsolidationStoreMethods } from "./lived-experience-consolidation-store.mjs";
 import { createDevelopmentStoreMethods } from "./lived-experience-development-store.mjs";
 import { createReadingStoreMethods } from "./lived-experience-reading-store.mjs";
+
+// ---------------------------------------------------------------------------
+// Deterministic Content-Addressed IDs & Story / Visualization Normalizers
+// ---------------------------------------------------------------------------
 
 function digest(value) {
   return `sha256:${sha256(canonicalJson(value))}`;
@@ -212,6 +225,10 @@ export class LivedExperienceStore {
   }
 
   close() { this.#database.close(); }
+
+  // ---------------------------------------------------------------------------
+  // Encounter Stories & Public Visitor Admission / Checkpoint / Receipt Seams
+  // ---------------------------------------------------------------------------
 
   recordEncounterStory(candidate,{uniquePlaceOccurrenceRef=null,followupAfterMs=null,publicRequest=null,publicCheckpoint=null}={}) {
     if(publicRequest!==null){
@@ -516,35 +533,41 @@ export class LivedExperienceStore {
       recordedAt:candidate.recordedAt,
     };
     try {
-      const thread = this.#database.prepare(
-        "SELECT 1 AS present FROM threads WHERE thread_id=?",
-      ).get(record.threadId);
-      if (thread === undefined) throw new TypeError(`Thread ${record.threadId} was not found`);
+      return this.#database.transaction(() => {
+        const thread = this.#database.prepare(
+          "SELECT 1 AS present FROM threads WHERE thread_id=?",
+        ).get(record.threadId);
+        if (thread === undefined) throw new TypeError(`Thread ${record.threadId} was not found`);
 
-      const prior = this.getPublicEncounterReceipt(record.requestId);
-      if (prior !== null) {
-        if (prior.threadId !== record.threadId
-          || prior.requestDigest !== record.requestDigest
-          || canonicalJson(prior.result) !== canonicalJson(record.result)) {
-          throw new TypeError(`public encounter receipt ${record.requestId} conflicts`);
+        const prior = this.getPublicEncounterReceipt(record.requestId);
+        if (prior !== null) {
+          if (prior.threadId !== record.threadId
+            || prior.requestDigest !== record.requestDigest
+            || canonicalJson(prior.result) !== canonicalJson(record.result)) {
+            throw new TypeError(`public encounter receipt ${record.requestId} conflicts`);
+          }
+          return prior;
         }
-        return prior;
-      }
 
-      this.#database.prepare(`
-        INSERT INTO public_encounter_receipts(
-          request_id,thread_id,request_digest,result_json,recorded_at
-        ) VALUES (?,?,?,?,?)
-      `).run(
-        record.requestId,
-        record.threadId,
-        record.requestDigest,
-        canonicalJson(record.result),
-        record.recordedAt,
-      );
-      return record;
+        this.#database.prepare(`
+          INSERT INTO public_encounter_receipts(
+            request_id,thread_id,request_digest,result_json,recorded_at
+          ) VALUES (?,?,?,?,?)
+        `).run(
+          record.requestId,
+          record.threadId,
+          record.requestDigest,
+          canonicalJson(record.result),
+          record.recordedAt,
+        );
+        return record;
+      });
     } catch (error) { throw translateStorageError(error); }
   }
+
+  // ---------------------------------------------------------------------------
+  // Social Interactions, Co-Presence & Relationship Contact Queries
+  // ---------------------------------------------------------------------------
 
   recordSocialInteraction(candidate) {
     assertIsoTimestamp("social interaction.occurredAt", candidate.occurredAt);
@@ -840,6 +863,10 @@ export class LivedExperienceStore {
     `).all(threadId,since,until,limit);
   }
 
+  // ---------------------------------------------------------------------------
+  // Observer-Owned Attention & Private Thread Experience
+  // ---------------------------------------------------------------------------
+
   recordThreadExperience(candidate) {
     assertId("Thread experience.threadId", candidate.threadId);
     assertId("Thread experience.encounterRef", candidate.encounterRef);
@@ -848,44 +875,52 @@ export class LivedExperienceStore {
     if (candidate.experienceText !== null && candidate.experienceText !== undefined) {
       assertNonEmpty("Thread experience.experienceText", candidate.experienceText);
     }
-    const normalizedCandidate = { ...candidate, experienceText:candidate.experienceText ?? null };
+    const normalizedCandidate = {
+      threadId: candidate.threadId,
+      encounterRef: candidate.encounterRef,
+      situationId: candidate.situationId,
+      occurredAt: candidate.occurredAt,
+      experienceText: candidate.experienceText ?? null,
+    };
     const experienceId = threadExperienceId(normalizedCandidate);
     const record = { experienceId, ...normalizedCandidate };
     const recordDigest = digest(record);
 
     try {
-      const presence = this.#database.prepare(`
-        SELECT situation_id FROM encounter_story_thread_presence
-        WHERE encounter_ref=? AND thread_id=?
-      `).get(candidate.encounterRef,candidate.threadId);
-      if (presence === undefined) throw new TypeError("Thread experience requires admitted encounter presence");
-      if (presence.situation_id !== candidate.situationId) {
-        throw new TypeError("Thread experience situation does not match encounter presence");
-      }
-      const encounter = this.#database.prepare(
-        "SELECT occurred_at FROM encounter_story_records WHERE encounter_id=?",
-      ).get(candidate.encounterRef);
-      if (encounter === undefined) throw new TypeError(`encounter story ${candidate.encounterRef} was not found`);
-      if (encounter.occurred_at !== candidate.occurredAt) {
-        throw new TypeError("Thread experience time must match encounter story");
-      }
-      const prior = this.#database.prepare(
-        "SELECT record_digest FROM thread_encounter_experiences WHERE experience_id=?",
-      ).get(experienceId);
-      if (prior !== undefined) {
-        if (prior.record_digest !== recordDigest) throw new TypeError(`Thread experience ${experienceId} conflicts`);
+      return this.#database.transaction(() => {
+        const presence = this.#database.prepare(`
+          SELECT situation_id FROM encounter_story_thread_presence
+          WHERE encounter_ref=? AND thread_id=?
+        `).get(normalizedCandidate.encounterRef, normalizedCandidate.threadId);
+        if (presence === undefined) throw new TypeError("Thread experience requires admitted encounter presence");
+        if (presence.situation_id !== normalizedCandidate.situationId) {
+          throw new TypeError("Thread experience situation does not match encounter presence");
+        }
+        const encounter = this.#database.prepare(
+          "SELECT occurred_at FROM encounter_story_records WHERE encounter_id=?",
+        ).get(normalizedCandidate.encounterRef);
+        if (encounter === undefined) throw new TypeError(`encounter story ${normalizedCandidate.encounterRef} was not found`);
+        if (encounter.occurred_at !== normalizedCandidate.occurredAt) {
+          throw new TypeError("Thread experience time must match encounter story");
+        }
+        const prior = this.#database.prepare(
+          "SELECT record_digest FROM thread_encounter_experiences WHERE experience_id=?",
+        ).get(experienceId);
+        if (prior !== undefined) {
+          if (prior.record_digest !== recordDigest) throw new TypeError(`Thread experience ${experienceId} conflicts`);
+          return record;
+        }
+        this.#database.prepare(`
+          INSERT INTO thread_encounter_experiences(
+            experience_id,thread_id,encounter_ref,situation_id,occurred_at,experience_text,record_digest
+          ) VALUES (?,?,?,?,?,?,?)
+        `).run(
+          experienceId,normalizedCandidate.threadId,normalizedCandidate.encounterRef,
+          normalizedCandidate.situationId,normalizedCandidate.occurredAt,
+          normalizedCandidate.experienceText,recordDigest,
+        );
         return record;
-      }
-      this.#database.prepare(`
-        INSERT INTO thread_encounter_experiences(
-          experience_id,thread_id,encounter_ref,situation_id,occurred_at,experience_text,record_digest
-        ) VALUES (?,?,?,?,?,?,?)
-      `).run(
-        experienceId,normalizedCandidate.threadId,normalizedCandidate.encounterRef,
-        normalizedCandidate.situationId,normalizedCandidate.occurredAt,
-        normalizedCandidate.experienceText,recordDigest,
-      );
-      return record;
+      });
     } catch (error) { throw translateStorageError(error); }
   }
 
@@ -1041,6 +1076,10 @@ export class LivedExperienceStore {
   }
 
 
+  // ---------------------------------------------------------------------------
+  // Direct Lived Encounters, Journals & Bounded Observatory Inspections
+  // ---------------------------------------------------------------------------
+
   recordEncounter(candidate) {
     assertId("encounter.threadId", candidate.threadId);
     assertId("encounter.situationId", candidate.situationId);
@@ -1059,26 +1098,28 @@ export class LivedExperienceStore {
     const recordDigest = digest(record);
 
     try {
-      const thread = this.#database.prepare(
-        "SELECT 1 AS present FROM threads WHERE thread_id=?",
-      ).get(candidate.threadId);
-      if (thread === undefined) throw new TypeError(`Thread ${candidate.threadId} was not found`);
-      const prior = this.#database.prepare(
-        "SELECT record_digest FROM lived_encounter_records WHERE event_id=?",
-      ).get(eventId);
-      if (prior !== undefined) {
-        if (prior.record_digest !== recordDigest) throw new TypeError(`encounter ${eventId} conflicts with its existing record`);
+      return this.#database.transaction(() => {
+        const thread = this.#database.prepare(
+          "SELECT 1 AS present FROM threads WHERE thread_id=?",
+        ).get(core.threadId);
+        if (thread === undefined) throw new TypeError(`Thread ${core.threadId} was not found`);
+        const prior = this.#database.prepare(
+          "SELECT record_digest FROM lived_encounter_records WHERE event_id=?",
+        ).get(eventId);
+        if (prior !== undefined) {
+          if (prior.record_digest !== recordDigest) throw new TypeError(`encounter ${eventId} conflicts with its existing record`);
+          return record;
+        }
+        this.#database.prepare(`
+          INSERT INTO lived_encounter_records(
+            event_id,thread_id,situation_id,occurred_at,visitor_utterance,response_text,record_digest
+          ) VALUES (?,?,?,?,?,?,?)
+        `).run(
+          eventId,core.threadId,core.situationId,core.occurredAt,
+          core.visitorUtterance,core.responseText,recordDigest,
+        );
         return record;
-      }
-      this.#database.prepare(`
-        INSERT INTO lived_encounter_records(
-          event_id,thread_id,situation_id,occurred_at,visitor_utterance,response_text,record_digest
-        ) VALUES (?,?,?,?,?,?,?)
-      `).run(
-        eventId,core.threadId,core.situationId,core.occurredAt,
-        core.visitorUtterance,core.responseText,recordDigest,
-      );
-      return record;
+      });
     } catch (error) { throw translateStorageError(error); }
   }
 
@@ -1087,41 +1128,49 @@ export class LivedExperienceStore {
     assertId("journal.aboutEventRef", candidate.aboutEventRef);
     assertIsoTimestamp("journal.writtenAt", candidate.writtenAt);
     assertNonEmpty("journal.entryText", candidate.entryText);
-    const journalEntryIdValue = journalEntryId(candidate);
-    const record = { journalEntryId:journalEntryIdValue, ...candidate };
+    const core = {
+      threadId: candidate.threadId,
+      aboutEventRef: candidate.aboutEventRef,
+      writtenAt: candidate.writtenAt,
+      entryText: candidate.entryText,
+    };
+    const journalEntryIdValue = journalEntryId(core);
+    const record = { journalEntryId:journalEntryIdValue, ...core };
     const recordDigest = digest(record);
 
     try {
-      const encounter = this.#database.prepare(
-        "SELECT thread_id,occurred_at FROM lived_encounter_records WHERE event_id=?",
-      ).get(candidate.aboutEventRef);
-      if (encounter === undefined) throw new TypeError(`journal event ${candidate.aboutEventRef} was not found`);
-      if (encounter.thread_id !== candidate.threadId) {
-        throw new TypeError("journal entry cannot cite another Thread's encounter");
-      }
-      if (Date.parse(candidate.writtenAt) < Date.parse(encounter.occurred_at)) {
-        throw new TypeError("journal entry cannot predate its encounter");
-      }
-      const prior = this.#database.prepare(
-        "SELECT journal_entry_id,entry_text,written_at FROM thread_journal_entries WHERE thread_id=? AND about_event_ref=?",
-      ).get(candidate.threadId,candidate.aboutEventRef);
-      if (prior !== undefined) {
-        if (prior.journal_entry_id !== journalEntryIdValue
-          || prior.entry_text !== candidate.entryText
-          || prior.written_at !== candidate.writtenAt) {
-          throw new TypeError(`encounter ${candidate.aboutEventRef} already has a different journal entry`);
+      return this.#database.transaction(() => {
+        const encounter = this.#database.prepare(
+          "SELECT thread_id,occurred_at FROM lived_encounter_records WHERE event_id=?",
+        ).get(core.aboutEventRef);
+        if (encounter === undefined) throw new TypeError(`journal event ${core.aboutEventRef} was not found`);
+        if (encounter.thread_id !== core.threadId) {
+          throw new TypeError("journal entry cannot cite another Thread's encounter");
         }
+        if (Date.parse(core.writtenAt) < Date.parse(encounter.occurred_at)) {
+          throw new TypeError("journal entry cannot predate its encounter");
+        }
+        const prior = this.#database.prepare(
+          "SELECT journal_entry_id,entry_text,written_at FROM thread_journal_entries WHERE thread_id=? AND about_event_ref=?",
+        ).get(core.threadId, core.aboutEventRef);
+        if (prior !== undefined) {
+          if (prior.journal_entry_id !== journalEntryIdValue
+            || prior.entry_text !== core.entryText
+            || prior.written_at !== core.writtenAt) {
+            throw new TypeError(`encounter ${core.aboutEventRef} already has a different journal entry`);
+          }
+          return record;
+        }
+        this.#database.prepare(`
+          INSERT INTO thread_journal_entries(
+            journal_entry_id,thread_id,about_event_ref,written_at,entry_text,record_digest
+          ) VALUES (?,?,?,?,?,?)
+        `).run(
+          journalEntryIdValue,core.threadId,core.aboutEventRef,
+          core.writtenAt,core.entryText,recordDigest,
+        );
         return record;
-      }
-      this.#database.prepare(`
-        INSERT INTO thread_journal_entries(
-          journal_entry_id,thread_id,about_event_ref,written_at,entry_text,record_digest
-        ) VALUES (?,?,?,?,?,?)
-      `).run(
-        journalEntryIdValue,candidate.threadId,candidate.aboutEventRef,
-        candidate.writtenAt,candidate.entryText,recordDigest,
-      );
-      return record;
+      });
     } catch (error) { throw translateStorageError(error); }
   }
 

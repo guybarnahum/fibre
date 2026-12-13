@@ -1,6 +1,13 @@
 // Role in Fibre: World opportunity & ambience persistence for LivedExperienceStore.
-// Owns arrival perceptions, social-opportunity queues, environmental arrival/stay/
-// scene happenings, ambience snapshots, and environmental follow-up scheduling.
+// Owns arrival perceptions, social-opportunity queues (arrival + witnessed + reciprocity),
+// environmental arrival/stay/scene happenings, ambience snapshots, and environmental
+// follow-up continuation scheduling.
+//
+// Invariants enforced here:
+// - All due-queue queries exclude resting Threads (`thread_life_rest`) and unresolved
+//   `lived_now_next_boundaries` debt directly in SQL before applying row limits (K5).
+// - Claiming a social opportunity (`started_at`) is durable so interrupted cognition is
+//   never silently rerolled; completed opportunities preserve decision evidence idempotently.
 import {
   assertId,
   assertIsoTimestamp,
@@ -21,11 +28,15 @@ function environmentOpportunityTable(kind){
   if(kind==="arrival")return "world_environment_opportunities";
   if(kind==="stay")return "world_environment_stay_opportunities";
   if(kind==="scene")return "world_ambient_scene_frontier";
-  throw new TypeError("World opportunity kind must be arrival or stay");
+  throw new TypeError("World opportunity kind must be arrival, stay, or scene");
 }
 
 export function createOpportunitiesStoreMethods(database, store) {
   return {
+  // ---------------------------------------------------------------------------
+  // Arrival Perception Queue (Enacted Arrivals & Co-Present Witnesses)
+  // ---------------------------------------------------------------------------
+
   enqueueArrivalPerception({situationId,venueRef,dueAt,witnesses}){
     assertId("arrival situation",situationId);
     assertId("arrival venue",venueRef);
@@ -94,7 +105,7 @@ export function createOpportunitiesStoreMethods(database, store) {
       ORDER BY w.due_at,w.situation_id LIMIT 1
     `).get(at);
     return row===undefined?[]:[Object.freeze({
-      situationId:row.situation_id,venueRef:row.venue_ref,sourceKind:row.source_kind,dueAt:row.due_at,
+      situationId:row.situation_id,venueRef:row.venue_ref,dueAt:row.due_at,
       witnesses:Object.freeze(JSON.parse(row.witness_situations_json)),
     })];
   },
@@ -111,21 +122,27 @@ export function createOpportunitiesStoreMethods(database, store) {
     assertId("arrival perception situation",situationId);
     if(encounterRef!==null)assertId("arrival perception story",encounterRef);
     assertIsoTimestamp("arrival perception completed",at);
-    const prior=database.prepare(`
-      SELECT result_encounter_ref,completed_at FROM world_arrival_perception_work
-      WHERE situation_id=?
-    `).get(situationId);
-    if(prior===undefined)throw new TypeError("arrival perception work missing");
-    if(prior.completed_at!==null){
-      if(prior.result_encounter_ref!==encounterRef)throw new TypeError("arrival perception conflicts");
-      return;
-    }
-    database.prepare(`
-      UPDATE world_arrival_perception_work
-      SET result_encounter_ref=?,completed_at=?
-      WHERE situation_id=? AND completed_at IS NULL
-    `).run(encounterRef,at,situationId);
+    try{
+      const prior=database.prepare(`
+        SELECT result_encounter_ref,completed_at FROM world_arrival_perception_work
+        WHERE situation_id=?
+      `).get(situationId);
+      if(prior===undefined)throw new TypeError("arrival perception work missing");
+      if(prior.completed_at!==null){
+        if(prior.result_encounter_ref!==encounterRef)throw new TypeError("arrival perception conflicts");
+        return;
+      }
+      database.prepare(`
+        UPDATE world_arrival_perception_work
+        SET result_encounter_ref=?,completed_at=?
+        WHERE situation_id=? AND completed_at IS NULL
+      `).run(encounterRef,at,situationId);
+    }catch(error){throw translateStorageError(error);}
   },
+
+  // ---------------------------------------------------------------------------
+  // Social Opportunity Queue (Arrival, Need-Band, Witnessed & Reciprocity)
+  // ---------------------------------------------------------------------------
 
   enqueueSocialOpportunity({
     threadId,situationId,dueAt,trigger="arrival",needBand=null,visitSince=null,
@@ -204,6 +221,9 @@ export function createOpportunitiesStoreMethods(database, store) {
   },
 
   reconsiderationCountForPair({threadId,counterpartyThreadId,visitSince}){
+    assertId("reconsideration Thread",threadId);
+    assertId("reconsideration counterpart",counterpartyThreadId);
+    assertIsoTimestamp("reconsideration visit start",visitSince);
     return database.prepare(`
       SELECT COUNT(*) AS n FROM world_social_opportunities
       WHERE thread_id=? AND visit_since=? AND trigger_kind!='arrival'
@@ -337,6 +357,9 @@ export function createOpportunitiesStoreMethods(database, store) {
   },
 
   isClaimedSpokenSocialOpportunity({encounterRef,threadId,counterpartyThreadId}){
+    assertId("claimed social encounterRef",encounterRef);
+    assertId("claimed social Thread",threadId);
+    assertId("claimed social counterpart",counterpartyThreadId);
     return database.prepare(`
       SELECT 1 FROM world_observed_social_opportunities
       WHERE encounter_ref=? AND thread_id=? AND counterparty_thread_id=?
@@ -418,20 +441,22 @@ export function createOpportunitiesStoreMethods(database, store) {
       throw new TypeError("social decision witness must be structured evidence");
     }
     const decisionJson=decision===null?null:canonicalJson(decision);
-    const row=database.prepare(`
-      SELECT started_at,completed_at,outcome,decision_json FROM ${table} WHERE ${where}
-    `).get(...args);
-    if(!row?.started_at)throw new TypeError("social opportunity was not started");
-    if(row.completed_at!==null){
-      if(row.outcome!==outcome||row.decision_json!==decisionJson){
-        throw new TypeError("social opportunity outcome or evidence conflicts");
+    try{
+      const row=database.prepare(`
+        SELECT started_at,completed_at,outcome,decision_json FROM ${table} WHERE ${where}
+      `).get(...args);
+      if(!row?.started_at)throw new TypeError("social opportunity was not started");
+      if(row.completed_at!==null){
+        if(row.outcome!==outcome||row.decision_json!==decisionJson){
+          throw new TypeError("social opportunity outcome or evidence conflicts");
+        }
+        return;
       }
-      return;
-    }
-    database.prepare(`
-      UPDATE ${table} SET completed_at=?,outcome=?,decision_json=?
-      WHERE ${where} AND completed_at IS NULL
-    `).run(at,outcome,decisionJson,...args);
+      database.prepare(`
+        UPDATE ${table} SET completed_at=?,outcome=?,decision_json=?
+        WHERE ${where} AND completed_at IS NULL
+      `).run(at,outcome,decisionJson,...args);
+    }catch(error){throw translateStorageError(error);}
   },
 
   inspectSocialOpportunities(threadId,{limit=12}={}){
@@ -465,10 +490,17 @@ export function createOpportunitiesStoreMethods(database, store) {
     }));
   },
 
+  // ---------------------------------------------------------------------------
+  // Environmental Arrival / Stay / Ambient Scene Opportunities & Place Ambience
+  // ---------------------------------------------------------------------------
+
   enqueueEnvironmentalOpportunity({threadId,situationId,dueAt,kind="arrival"}){
     assertId("World opportunity threadId",threadId);
     assertId("World opportunity situationId",situationId);
     assertIsoTimestamp("World opportunity dueAt",dueAt);
+    if(kind!=="arrival"&&kind!=="stay"){
+      throw new TypeError("World environmental opportunity kind must be arrival or stay");
+    }
     const table=environmentOpportunityTable(kind);
     const inserted=database.prepare(`
       INSERT OR IGNORE INTO ${table}(situation_id,thread_id,due_at)
@@ -584,15 +616,17 @@ export function createOpportunitiesStoreMethods(database, store) {
       throw new TypeError("World initial observers must be distinct");
     }
     const body=canonicalJson(decision);
-    database.prepare(`
-      UPDATE ${table} SET decision_json=?
-      WHERE ${kind==="scene"?"scene_ref":"situation_id"}=? AND decision_json IS NULL AND completed_at IS NULL
-    `).run(body,key);
-    const recorded=database.prepare(`
-      SELECT decision_json FROM ${table} WHERE ${kind==="scene"?"scene_ref":"situation_id"}=?
-    `).get(key);
-    if(recorded?.decision_json!==body)throw new TypeError("World initial decision conflicts");
-    return Object.freeze(JSON.parse(body));
+    try{
+      database.prepare(`
+        UPDATE ${table} SET decision_json=?
+        WHERE ${kind==="scene"?"scene_ref":"situation_id"}=? AND decision_json IS NULL AND completed_at IS NULL
+      `).run(body,key);
+      const recorded=database.prepare(`
+        SELECT decision_json FROM ${table} WHERE ${kind==="scene"?"scene_ref":"situation_id"}=?
+      `).get(key);
+      if(recorded?.decision_json!==body)throw new TypeError("World initial decision conflicts");
+      return Object.freeze(JSON.parse(body));
+    }catch(error){throw translateStorageError(error);}
   },
 
   // The ambience the World described of a place, kept for each Thread
@@ -644,26 +678,32 @@ export function createOpportunitiesStoreMethods(database, store) {
     if(kind==="scene")assertId("World ambient scene",key);
     if(resultEncounterRef!==null)assertId("World initial result",resultEncounterRef);
     assertIsoTimestamp("World initial completedAt",completedAt);
-    const row=database.prepare(`
-      SELECT decision_json,result_encounter_ref,completed_at
-      FROM ${table} WHERE ${kind==="scene"?"scene_ref":"situation_id"}=?
-    `).get(key);
-    if(!row?.decision_json)throw new TypeError("World initial decision not recorded");
-    const decision=JSON.parse(row.decision_json);
-    if((decision.outcome==="changed")!==(resultEncounterRef!==null)){
-      throw new TypeError("World initial result conflicts with decision");
-    }
-    if(row.completed_at!==null){
-      if(row.result_encounter_ref!==resultEncounterRef){
-        throw new TypeError("World initial completion conflicts");
+    try{
+      const row=database.prepare(`
+        SELECT decision_json,result_encounter_ref,completed_at
+        FROM ${table} WHERE ${kind==="scene"?"scene_ref":"situation_id"}=?
+      `).get(key);
+      if(!row?.decision_json)throw new TypeError("World initial decision not recorded");
+      const decision=JSON.parse(row.decision_json);
+      if((decision.outcome==="changed")!==(resultEncounterRef!==null)){
+        throw new TypeError("World initial result conflicts with decision");
       }
-      return;
-    }
-    database.prepare(`
-      UPDATE ${table} SET result_encounter_ref=?,completed_at=?
-      WHERE ${kind==="scene"?"scene_ref":"situation_id"}=? AND completed_at IS NULL
-    `).run(resultEncounterRef,completedAt,key);
+      if(row.completed_at!==null){
+        if(row.result_encounter_ref!==resultEncounterRef){
+          throw new TypeError("World initial completion conflicts");
+        }
+        return;
+      }
+      database.prepare(`
+        UPDATE ${table} SET result_encounter_ref=?,completed_at=?
+        WHERE ${kind==="scene"?"scene_ref":"situation_id"}=? AND completed_at IS NULL
+      `).run(resultEncounterRef,completedAt,key);
+    }catch(error){throw translateStorageError(error);}
   },
+
+  // ---------------------------------------------------------------------------
+  // Environmental Story Lookup & Follow-Up Continuation Queue
+  // ---------------------------------------------------------------------------
 
   getThreadEnvironmentalStory({threadId,situationId,occurredAt}){
     assertId("environmental story Thread",threadId);
