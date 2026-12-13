@@ -9,6 +9,10 @@ import {
   matchesThreadDirectoryEntry,
   publicThreadDirectoryEntry,
 } from "#services/thread-presentation/src/thread-directory.mjs";
+import {
+  parseVerificationQuery,
+  verifyPublicThreads,
+} from "../public-verification-registry.mjs";
 import { normalizeThreadPresentationEvent } from "fibre/world-kernel/thread-presentation-contracts";
 import { normalizePublicWhereabouts, publicPresentPayload } from "../current-present-projector.mjs";
 
@@ -103,6 +107,7 @@ function publicIdentityCredentialAllowed(snapshot) {
 }
 
 function route(pathname) {
+  if (pathname === "/api/verify") return { kind: "verify" };
   if (pathname === "/api/threads/search") return { kind: "search" };
   if (pathname === "/api/threads") return { kind: "threads" };
   const asset = pathname.match(/^\/api\/assets\/([^/]+)$/);
@@ -319,6 +324,13 @@ export function createPresentationReadApi({
         return json({ error: "method_not_allowed" }, { status: 405, headers: cors });
       }
       try {
+        if (matched.kind === "verify") {
+          const query = parseVerificationQuery(url);
+          const entries = await scanPublicDirectory({ infra, presentationServer });
+          return json(verifyPublicThreads(entries, query), {
+            headers: { ...cors, "Cache-Control": "no-cache" },
+          });
+        }
         if (matched.kind === "threads") {
           return json(await discoverPublicThreads({ infra, presentationServer, url }), {
             headers: { ...cors, "Cache-Control": "no-cache" },

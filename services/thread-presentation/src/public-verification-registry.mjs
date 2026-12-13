@@ -1,0 +1,129 @@
+// Role in Fibre: Public AI-verification registry seam (G2.2) on Thread
+// Presentation (`GET /api/verify`). Allows any external party or verifier to
+// check whether a FIN, public display name, or Thread ID corresponds to an
+// authoritative Fibre Thread — an artificial person, never a human — without
+// exposing private World state, home locations, or unpublished Threads.
+//
+// Where this sits in Fibre:
+//   Layer 6 (Presentation, Media & Public Seam). Consumes only already-projected
+//   public directory entries from `infra.catalog` (zero World Kernel DO reads).
+//
+// Key invariants (for humans & AI):
+//   - Requires at least one explicit lookup key (`fin`, `name`, or `threadId`);
+//     refuses blank or unbounded scans to prevent arbitrary enumeration.
+//   - Only publicly visible Threads whose identity card is allowed to be public
+//     appear in verification results; unpublished or private Threads return
+//     `verified: false` identically to unknown identifiers.
+//   - Every verified record carries explicit AI disclosure (`isArtificialPerson: true`,
+//     `species: "fibre_thread"`) alongside immutable snapshot digest & FIN proof.
+const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/u;
+export const AI_VERIFICATION_REGISTRY_CONTRACT = "fibre-ai-verification-registry-v0.1";
+const ALLOWED_PARAMS = new Set(["fin", "name", "threadId", "limit"]);
+
+function assertId(name, value) {
+  if (typeof value !== "string" || !ID_PATTERN.test(value)) throw new TypeError(`${name} is invalid`);
+  return value;
+}
+
+function cleanParam(url, name, maxLength) {
+  const value = url.searchParams.get(name);
+  if (value === null || value.trim() === "") return null;
+  if (value.length > maxLength) throw new TypeError(`${name} is too long`);
+  return value.trim();
+}
+
+export function parseVerificationQuery(url) {
+  for (const key of url.searchParams.keys()) {
+    if (!ALLOWED_PARAMS.has(key)) throw new TypeError(`unsupported verification parameter ${key}`);
+  }
+  const fin = cleanParam(url, "fin", 64);
+  const name = cleanParam(url, "name", 160);
+  const threadId = cleanParam(url, "threadId", 128);
+  if (threadId !== null) assertId("verification threadId", threadId);
+  if (fin === null && name === null && threadId === null) {
+    throw new TypeError("verification query requires fin, name, or threadId");
+  }
+  const limitText = url.searchParams.get("limit") ?? "10";
+  if (!/^\d+$/u.test(limitText)) throw new TypeError("verification limit is invalid");
+  const limit = Number(limitText);
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 25) {
+    throw new TypeError("verification limit must be 1-25");
+  }
+  return Object.freeze({ fin, name, threadId, limit });
+}
+
+function norm(value) {
+  return typeof value === "string" && value.trim() !== ""
+    ? value.trim().toLocaleLowerCase("en-US")
+    : null;
+}
+
+function matchesVerificationQuery(entry, query) {
+  if (query.threadId !== null && entry.threadId !== query.threadId) return false;
+  if (query.fin !== null && norm(entry.fibreIdentityNumber) !== norm(query.fin)) return false;
+  if (query.name !== null) {
+    const entryName = norm(entry.displayName);
+    const wanted = norm(query.name);
+    if (entryName === null || wanted === null) return false;
+    const terms = wanted.split(/\s+/u).filter(Boolean);
+    if (!terms.every((term) => entryName.includes(term))) return false;
+  }
+  return true;
+}
+
+export function toPublicVerificationRecord(entry) {
+  return Object.freeze({
+    isArtificialPerson: true,
+    species: "fibre_thread",
+    disclosure: "This entity is a Fibre Thread — an artificial person, not a human.",
+    threadId: entry.threadId,
+    fibreIdentityNumber: entry.fibreIdentityNumber ?? null,
+    displayName: entry.displayName ?? null,
+    lifecycleStatus: entry.lifecycleStatus ?? null,
+    birthDate: entry.birthDate ?? null,
+    birthPlace: entry.birthPlace
+      ? Object.freeze({
+        displayName: entry.birthPlace.displayName,
+        ...(entry.birthPlace.country ? { country: entry.birthPlace.country } : {}),
+        ...(entry.birthPlace.countryCode ? { countryCode: entry.birthPlace.countryCode } : {}),
+      })
+      : null,
+    snapshotVersion: entry.snapshotVersion ?? null,
+    snapshotDigest: entry.snapshotDigest ?? null,
+    identityProof: Object.freeze({
+      signatureAlgorithm: "Ed25519",
+      snapshotPath: `/api/threads/${encodeURIComponent(entry.threadId)}/snapshot`,
+      ...(entry.portraitThumbnailObjectRef
+        ? { portraitThumbnailPath: `/api/threads/${encodeURIComponent(entry.threadId)}/media/${encodeURIComponent(entry.portraitThumbnailObjectRef)}` }
+        : {}),
+    }),
+  });
+}
+
+export function verifyPublicThreads(entries, query) {
+  const wantedName = norm(query.name);
+  const matching = entries
+    .filter((entry) => matchesVerificationQuery(entry, query))
+    .sort((left, right) => {
+      if (wantedName !== null) {
+        const leftExact = norm(left.displayName) === wantedName ? 0 : 1;
+        const rightExact = norm(right.displayName) === wantedName ? 0 : 1;
+        if (leftExact !== rightExact) return leftExact - rightExact;
+      }
+      return left.threadId.localeCompare(right.threadId);
+    })
+    .slice(0, query.limit)
+    .map(toPublicVerificationRecord);
+
+  return Object.freeze({
+    contract: AI_VERIFICATION_REGISTRY_CONTRACT,
+    query: Object.freeze({
+      fin: query.fin,
+      name: query.name,
+      threadId: query.threadId,
+    }),
+    verified: matching.length > 0,
+    matchCount: matching.length,
+    matches: Object.freeze(matching),
+  });
+}

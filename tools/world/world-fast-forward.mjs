@@ -19,10 +19,10 @@ import { traceWallClock } from "./wall-clock-trace.mjs";
 import { fastForward, virtualAlarmDriver, worldClock } from "./world-time.mjs";
 
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
-const USAGE = "usage: world:fast-forward -- [--days 1] [--snapshot <file>] [--label name] [--route job=provider:model] [--policy <json>] [--only Habiba,Kaleb | --rest thr_a,thr_b] [--wake-all] [--library <file>] [--max-cost 5]";
+const USAGE = "usage: world:fast-forward -- [--days 1] [--snapshot <file>] [--label name] [--route job=provider:model] [--policy <json>] [--only Habiba,Kaleb | --rest thr_a,thr_b] [--wake-all] [--library <file>] [--work-offers <file>] [--max-cost 5]";
 
 export function options(argv) {
-  const o = { days: 1, snapshot: null, label: "run", routes: [], policy: null, only: [], rest: [], wakeAll: false, library: null, maxCost: 5 };
+  const o = { days: 1, snapshot: null, label: "run", routes: [], policy: null, only: [], rest: [], wakeAll: false, library: null, workOffers: null, maxCost: 5 };
   for (let i = 0; i < argv.length; i += 1) {
     const raw = argv[i];
     if (raw === "--wake-all") { o.wakeAll = true; continue; }
@@ -35,6 +35,7 @@ export function options(argv) {
     else if (name === "--only") o.only = String(value).split(",").map((s) => s.trim()).filter(Boolean);
     else if (name === "--rest") o.rest = String(value).split(",").map((s) => s.trim()).filter(Boolean);
     else if (name === "--library") o.library = value;
+    else if (name === "--work-offers") o.workOffers = value;
     else if (name === "--max-cost") o.maxCost = Number(value);
     else throw new TypeError(USAGE);
   }
@@ -260,10 +261,29 @@ async function main(argv) {
   for (const { job, spec } of o.routes) console.log(`  ${job} thinks with ${spec}`);
   if (o.policy !== null) console.log("  organism policy overridden");
 
+  // Optional G1 economic rehearsal harness (Work Market + Banking SQLite stores).
+  let economy = null;
+  if (o.workOffers !== null) {
+    const { createFastForwardEconomy } = await import("./fast-forward-economy.mjs");
+    const schedule = JSON.parse(await readFile(resolve(o.workOffers), "utf8"));
+    economy = await createFastForwardEconomy({
+      runDir: dir,
+      schedule,
+      startedAt,
+      livingThreads: before.living,
+      worldStorage: storage,
+      worldStore,
+      modelAdapter: reasoningFor("interior.work-offer"),
+      log,
+    });
+    console.log(`  work-offers loaded: ${o.workOffers} (${schedule.offers?.length ?? 0} scheduled)`);
+  }
+
   let lastHour = null;
   const result = await fastForward({ runtime, alarm, clock, endMs,
     shouldStop: () => cost >= o.maxCost ? `spending cap $${o.maxCost} reached` : null,
-    onPass: ({ passes, at }) => {
+    onPass: async ({ passes, at }) => {
+      if (economy !== null) await economy.tickAt(at);
       const hour = at.slice(0, 13);
       if (hour === lastHour) return;
       lastHour = hour;
@@ -271,6 +291,8 @@ async function main(argv) {
       console.log(JSON.stringify({ event: "world-fast-forward-progress",
         progress: `day ${day} ${at.slice(11, 16)}Z · ${passes} passes · ${calls} model calls · $${cost.toFixed(2)}` }));
     } });
+  const economySummary = economy === null ? null : await economy.summary();
+  economy?.close();
   trace.restore();
   await new Promise((done) => events.end(done));
 
@@ -280,6 +302,7 @@ async function main(argv) {
   const days = (clock.ms() - Date.parse(startedAt)) / 86_400_000;
   const report = { snapshot: { at: meta.at, gitSha: meta.gitSha }, label: o.label, routes: o.routes, policy: o.policy,
     library: library === null ? null : { path: o.library, ...library.stats() },
+    economy: economySummary,
     rested: appliedRest, woken: appliedWake, from: startedAt, to: clock.iso(), passes: result.passes, stopped: result.stopped,
     modelCalls: calls, cost, costPerThreadDay: run.living.length && days > 0 ? cost / (run.living.length * days) : null,
     jobs, endings, socialChances: run.socialChances, failures, threads: run.living, wallClockReads: trace.sites() };
@@ -292,6 +315,10 @@ async function main(argv) {
     .map(([job, { calls: n, cost: c }]) => `${job} ${n} ($${c.toFixed(2)})`).join(" · ")}`);
   console.log(`  conversations ended: ${Object.entries(endings).map(([why, n]) => `${why} ${n}`).join(", ") || "none"}`
     + ` · social chances: ${Object.entries(run.socialChances).map(([outcome, n]) => `${outcome} ${n}`).join(", ") || "none"}`);
+  if (economySummary !== null) {
+    const d = economySummary.decisions;
+    console.log(`  economy (G1): offers=${economySummary.presented} (accept=${d.accept}, counter=${d.counter}, clarify=${d.clarify}, refuse=${d.refuse}) · contracts=${economySummary.contracts} · deliverables=${economySummary.deliverables} · verdicts accepted=${economySummary.verdicts.accepted}/rejected=${economySummary.verdicts.rejected} · ledger balanced=${economySummary.trialBalance.balanced}`);
+  }
   printWorldRun(run, { rehearsal: true });
   if (report.wallClockReads.length > 0) {
     console.log("World code read the wall clock (a timing is harmless; World time from it is a leak):");

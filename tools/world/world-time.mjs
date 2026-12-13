@@ -46,7 +46,7 @@ export async function fastForward({ runtime, alarm, clock, endMs, scopeId = "wor
   };
   await pass();
   passes += 1;
-  onPass({ passes, at: clock.iso() });
+  await onPass({ passes, at: clock.iso() });
   for (;;) {
     stopped = shouldStop();
     if (stopped) break;
@@ -61,7 +61,7 @@ export async function fastForward({ runtime, alarm, clock, endMs, scopeId = "wor
     if (sameMoment >= maxPassesAtOneMoment) { clock.advanceTo(clock.ms() + 60_000); sameMoment = 0; }
     await pass();
     passes += 1;
-    onPass({ passes, at: clock.iso() });
+    await onPass({ passes, at: clock.iso() });
   }
   return { passes, endedAt: clock.iso(), stopped };
 }

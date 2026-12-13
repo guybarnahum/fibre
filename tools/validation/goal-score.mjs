@@ -10,6 +10,7 @@
 //   npm run goal:score -- --snapshot <sqlite-file> [--hours 48] [--out <file>] [--json]
 //   npm run goal:score -- --latest-run [--hours 48] [--out <file>] [--json]
 //   npm run goal:score -- --latest-snapshot [--hours 48] [--out <file>] [--json]
+import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -531,7 +532,64 @@ export function scoreWorldRun({
     const g53Fidelity = clockLeaks === 0 ? 0.35 : -0.35;
     const g53Score = round2(clamp(g53Fidelity + 0.10 - 0.15, -1, 1));
 
+    // G1.1–G1.3: real standalone Work Market & Banking rehearsal evidence (when present)
+    const economy = measureEconomicLife({ runDir: dirname(sqlitePath) });
+    const g1Leaves = [];
+    if (economy && economy.offers > 0) {
+      const totalDecisions = economy.decisions.accept + economy.decisions.counter
+        + economy.decisions.clarify + economy.decisions.refuse;
+      const distinctDecisions = Object.values(economy.decisions).filter((n) => n > 0).length;
+      const g11Score = round2(clamp(
+        (totalDecisions > 0 ? 0.30 : 0)
+        + (distinctDecisions >= 2 ? 0.25 : 0)
+        + (economy.deliverables > 0 ? 0.20 : 0)
+        + (economy.verdicts.accepted > 0 ? 0.25 : 0),
+        -1, 1,
+      ));
+      const g12Score = !economy.ledgerBalanced
+        ? -1.00
+        : round2(clamp(
+          (economy.contracts > 0 ? 0.30 : 0)
+          + (economy.escrows.held > 0 ? 0.25 : 0)
+          + ((economy.escrows.released + economy.escrows.refunded) > 0 ? 0.25 : 0)
+          + (economy.positiveThreads > 0 ? 0.20 : 0),
+          -1, 1,
+        ));
+      const totalVerdicts = economy.verdicts.accepted + economy.verdicts.rejected
+        + economy.verdicts.revision_requested + economy.verdicts.disputed;
+      const g13Score = round2(clamp(
+        (totalVerdicts > 0 ? 0.30 : 0)
+        + (economy.settledCredits > 0 ? 0.30 : 0)
+        + (economy.verdicts.rejected > 0 && economy.escrows.refunded > 0 ? 0.40 : 0),
+        -1, 1,
+      ));
+      g1Leaves.push(
+        {
+          id: "G1.1",
+          score: g11Score,
+          evidenceKind: "behavioral",
+          rehearsal,
+          gap: `${economy.offers} offers appraised (accept=${economy.decisions.accept}, counter=${economy.decisions.counter}, clarify=${economy.decisions.clarify}, refuse=${economy.decisions.refuse}), ${economy.deliverables} deliverables, ${economy.verdicts.accepted} accepted.`,
+        },
+        {
+          id: "G1.2",
+          score: g12Score,
+          evidenceKind: "behavioral",
+          rehearsal,
+          gap: `${economy.contracts} SHA-256 bound contract(s), escrows held=${economy.escrows.held} released=${economy.escrows.released} refunded=${economy.escrows.refunded}, double-entry balanced=${economy.ledgerBalanced} (${economy.postingCount} postings), ${economy.positiveThreads} Thread(s) with positive FC balance.`,
+        },
+        {
+          id: "G1.3",
+          score: g13Score,
+          evidenceKind: "behavioral",
+          rehearsal,
+          gap: `${totalVerdicts} buyer verdict(s) (accepted=${economy.verdicts.accepted}, rejected=${economy.verdicts.rejected}), ${economy.settledCredits} FC settled.`,
+        },
+      );
+    }
+
     const leaves = [
+      ...g1Leaves,
       {
         id: "G3.1",
         score: g31Score,
@@ -609,12 +667,86 @@ export function scoreWorldRun({
         coping,
         abSummary,
         reading,
+        economy,
       },
     };
   } finally {
     experience.close?.();
     lived.close?.();
     db.close();
+  }
+}
+
+// Measure G1 economic participation directly from standalone work-market.sqlite
+// and banking.sqlite stores written alongside world.sqlite during rehearsals.
+export function measureEconomicLife({ runDir }) {
+  const wmPath = join(runDir, "work-market.sqlite");
+  const bkPath = join(runDir, "banking.sqlite");
+  if (!existsSync(wmPath) || !existsSync(bkPath)) return null;
+
+  const wm = new DatabaseSync(wmPath, { readOnly: true });
+  const bk = new DatabaseSync(bkPath, { readOnly: true });
+  try {
+    const offers = tableExists(wm, "work_offers")
+      ? wm.prepare("SELECT COUNT(*) AS n FROM work_offers").get().n : 0;
+    const responseRows = tableExists(wm, "work_responses")
+      ? wm.prepare("SELECT decision, COUNT(*) AS n FROM work_responses GROUP BY decision").all() : [];
+    const contracts = tableExists(wm, "work_contracts")
+      ? wm.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(agreed_credits), 0) AS total_credits FROM work_contracts").get()
+      : { n: 0, total_credits: 0 };
+    const deliverables = tableExists(wm, "work_deliverables")
+      ? wm.prepare("SELECT COUNT(*) AS n FROM work_deliverables").get().n : 0;
+    const outcomeRows = tableExists(wm, "work_outcomes")
+      ? wm.prepare("SELECT verdict, COUNT(*) AS n, COALESCE(SUM(settled_credits), 0) AS credits FROM work_outcomes GROUP BY verdict").all()
+      : [];
+
+    const decisions = { accept: contracts.n, counter: 0, clarify: 0, refuse: 0 };
+    for (const r of responseRows) decisions[r.decision] = r.n;
+    const verdicts = { accepted: 0, revision_requested: 0, rejected: 0, disputed: 0 };
+    let settledCredits = 0;
+    for (const r of outcomeRows) {
+      verdicts[r.verdict] = r.n;
+      settledCredits += Number(r.credits ?? 0);
+    }
+
+    const postingSum = tableExists(bk, "bank_postings")
+      ? bk.prepare("SELECT COALESCE(SUM(signed_amount), 0) AS net, COUNT(*) AS n FROM bank_postings").get()
+      : { net: 0, n: 0 };
+    const escrowHolds = tableExists(bk, "bank_escrow_holds")
+      ? bk.prepare("SELECT COUNT(*) AS n FROM bank_escrow_holds").get().n : 0;
+    const escrowResRows = tableExists(bk, "bank_escrow_resolutions")
+      ? bk.prepare("SELECT action, COUNT(*) AS n FROM bank_escrow_resolutions GROUP BY action").all() : [];
+    const escrows = { held: escrowHolds, released: 0, refunded: 0 };
+    for (const r of escrowResRows) escrows[r.action] = r.n;
+
+    const threadBalanceRows = tableExists(bk, "bank_postings") && tableExists(bk, "bank_accounts")
+      ? bk.prepare(`
+          SELECT a.account_ref, COALESCE(SUM(p.signed_amount), 0) AS balance
+          FROM bank_accounts a
+          LEFT JOIN bank_postings p ON p.account_ref = a.account_ref
+          WHERE a.owner_kind = 'thread'
+          GROUP BY a.account_ref
+        `).all()
+      : [];
+    const positiveThreads = threadBalanceRows.filter((r) => r.balance > 0).length;
+
+    return Object.freeze({
+      offers,
+      decisions,
+      contracts: contracts.n,
+      agreedCredits: contracts.total_credits,
+      deliverables,
+      verdicts,
+      settledCredits,
+      escrows,
+      ledgerBalanced: postingSum.net === 0,
+      postingCount: postingSum.n,
+      threadAccounts: threadBalanceRows.length,
+      positiveThreads,
+    });
+  } finally {
+    wm.close();
+    bk.close();
   }
 }
 
@@ -700,6 +832,13 @@ export function formatScorecardReport({
     if (readingLines.length > 0) {
       lines.push("");
       for (const line of readingLines) lines.push(line);
+    }
+    if (diagnostics.economy) {
+      const e = diagnostics.economy;
+      lines.push(
+        "",
+        `Economy (G1 · ADR-0047): offers=${e.offers} (accept=${e.decisions.accept}, counter=${e.decisions.counter}, clarify=${e.decisions.clarify}, refuse=${e.decisions.refuse}) · contracts=${e.contracts} · deliverables=${e.deliverables} · verdicts accepted=${e.verdicts.accepted}/rejected=${e.verdicts.rejected} · escrows held=${e.escrows.held}/rel=${e.escrows.released}/ref=${e.escrows.refunded} · settled=${e.settledCredits} FC · balanced=${e.ledgerBalanced}`,
+      );
     }
   }
   if (chainAudit) {
