@@ -18,6 +18,11 @@ import {
   spearmanRho,
 } from "#apps/admin-dashboard/rehearsal-lab-model.mjs";
 import {
+  formatCredits,
+  formatUsdFromCredits,
+  normalizeEconomyOverview,
+} from "#apps/admin-dashboard/economy-model.mjs";
+import {
   AMBIENCE_STATES,
   LEARNING_STATES,
   PERSON_STATES,
@@ -296,4 +301,74 @@ test("Library exporter and /library UI model round-trip multi-kind catalogs, gro
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("Economy inspector model normalizes live service overview and offline rehearsal JSON exports cleanly", () => {
+  assert.equal(formatCredits(12500), "12,500 FCR");
+  assert.equal(formatUsdFromCredits(12500), "$125.00");
+  assert.equal(formatUsdFromCredits(-350), "-$3.50");
+
+  const empty = normalizeEconomyOverview(null);
+  assert.equal(empty.source, "empty");
+  assert.equal(empty.banking.balanced, null);
+
+  const live = normalizeEconomyOverview({
+    contract: "fibre-admin-economy-overview-v0.1",
+    environment: "staging",
+    asOf: "2026-12-21T15:00:00.000Z",
+    bound: { workMarket: true, banking: true, payments: true },
+    workMarket: {
+      totals: {
+        offers: 4,
+        decisions: { accept: 3, counter: 0, clarify: 0, refuse: 1 },
+        contracts: 3,
+        agreedCredits: 365,
+        deliverables: 3,
+        verdicts: { accepted: 2, revision_requested: 0, rejected: 1, disputed: 0 },
+        settledCredits: 270,
+      },
+      recentContracts: [{ contractId: "wmc_1", title: "Civic Memo", actorRef: "thread:thr_1", buyerRef: "org:addis", agreedCredits: 120, offerDigest: "sha256:abcd" }],
+      recentOutcomes: [],
+    },
+    banking: {
+      trialBalance: { balanced: true, net: 0, postings: 18 },
+      escrows: { held: 3, released: 2, refunded: 1 },
+      systemBalances: { paymentClearing: -2700, escrow: 0, operatingExpenses: 0, treasury: 0 },
+      accounts: [{ accountRef: "thread:thr_1", ownerKind: "thread", currency: "FCR", balance: 270 }],
+    },
+    payments: {
+      ok: true,
+      bankDriftCredits: 0,
+      processorDriftCredits: 0,
+      payments: { creditsMinted: 2700, creditsPaidOut: 0, reversedPayoutCount: 1, disputedIntentCount: 0 },
+    },
+  });
+  assert.equal(live.source, "live");
+  assert.equal(live.totals.settledCredits, 270);
+  assert.equal(live.totals.decisions.refuse, 1);
+  assert.equal(live.banking.balanced, true);
+  assert.equal(live.payments.reconciled, true);
+  assert.equal(live.payments.reversedPayoutCount, 1);
+  assert.equal(live.banking.accounts[0].balance, 270);
+
+  const rehearsal = normalizeEconomyOverview({
+    label: "g1-economy-probe",
+    diagnostics: {
+      economy: {
+        offers: 4,
+        decisions: { accept: 3, counter: 0, clarify: 0, refuse: 1 },
+        contracts: 3,
+        deliverables: 3,
+        verdicts: { accepted: 2, rejected: 1 },
+        settledCredits: 270,
+        escrows: { held: 3, released: 2, refunded: 1 },
+        ledgerBalanced: true,
+        postingCount: 14,
+      },
+    },
+  });
+  assert.equal(rehearsal.source, "rehearsal");
+  assert.equal(rehearsal.banking.balanced, true);
+  assert.equal(rehearsal.totals.contracts, 3);
+  assert.equal(rehearsal.totals.settledCredits, 270);
 });

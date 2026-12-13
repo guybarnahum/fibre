@@ -25,6 +25,10 @@ export function createWorkMarketHandler({ store }) {
       if (method === "GET" && path === "/health") {
         return json({ service: "work-market", protocol: "fibre-work-v1", ok: true });
       }
+      if (method === "GET" && path === "/overview") {
+        const limit = url.searchParams.get("limit");
+        return json(store.overview({ limit: limit ? Number(limit) : 25 }));
+      }
       if (method === "GET" && path === "/offers") {
         const craftKind = url.searchParams.get("craftKind");
         const before = url.searchParams.get("before");

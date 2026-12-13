@@ -13,6 +13,9 @@ if (threadMatch) {
 } else if (cleanPath === "/society") {
   document.title = "Fibre Admin · Society View";
   import("/society-ui.js").then(({ renderSocietyPage }) => renderSocietyPage());
+} else if (cleanPath === "/economy") {
+  document.title = "Fibre Admin · Economy & Banking";
+  import("/economy-ui.js").then(({ renderEconomyPage }) => renderEconomyPage());
 } else if (cleanPath === "/lab/rehearsals") {
   document.title = "Fibre Admin · Rehearsal Lab";
   import("/rehearsal-lab-ui.js").then(({ renderRehearsalLabPage }) => renderRehearsalLabPage());

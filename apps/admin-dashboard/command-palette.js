@@ -5,6 +5,7 @@ const NAV_COMMANDS = Object.freeze([
   { group: "Cockpit", title: "Overview · Mission Cockpit", subtitle: "G0–G5 North Star & Live World Pulse", href: "/" },
   { group: "Cockpit", title: "Goal Scorecard (G0–G5)", subtitle: "Interactive -1.00..+1.00 KPI tree & goal:score loader", href: "/goals" },
   { group: "Cockpit", title: "Society View · Day in the City", subtitle: "Cohort Swimlane, N×N Social Matrix, Divergence Radar", href: "/society" },
+  { group: "Cockpit", title: "Economy & Banking Inspector", subtitle: "Work Market contracts, Banking ledger & 3-way Payments reconciliation", href: "/economy" },
   { group: "Cockpit", title: "Geography · World Events", subtitle: "OSM venue map, shared presence & venue timelines", href: "/world-events" },
   { group: "Threads", title: "Population Directory", subtitle: "All admitted Threads, locations & continuity", href: "/activity?mode=threads" },
   { group: "Threads", title: "Life & Causes", subtitle: "Individual recorded history, choices & origins", href: "/life" },

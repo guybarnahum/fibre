@@ -515,6 +515,52 @@ export class WorkMarketStore {
       totalEarnedCredits,
     });
   }
+
+  overview({ limit = 25 } = {}) {
+    const bounded = Math.max(1, Math.min(50, Number(limit) || 25));
+    const offersCount = Number(this.#database.prepare("SELECT COUNT(*) AS n FROM work_offers").get().n);
+    const responseRows = this.#database.prepare(
+      "SELECT decision, COUNT(*) AS n FROM work_responses GROUP BY decision",
+    ).all();
+    const contractAgg = this.#database.prepare(
+      "SELECT COUNT(*) AS n, COALESCE(SUM(agreed_credits), 0) AS agreed FROM work_contracts",
+    ).get();
+    const deliverablesCount = Number(this.#database.prepare("SELECT COUNT(*) AS n FROM work_deliverables").get().n);
+    const outcomeRows = this.#database.prepare(
+      "SELECT verdict, COUNT(*) AS n, COALESCE(SUM(settled_credits), 0) AS settled FROM work_outcomes GROUP BY verdict",
+    ).all();
+
+    const decisions = { accept: Number(contractAgg.n), counter: 0, clarify: 0, refuse: 0 };
+    for (const r of responseRows) decisions[r.decision] = Number(r.n);
+    const verdicts = { accepted: 0, revision_requested: 0, rejected: 0, disputed: 0 };
+    let settledCredits = 0;
+    for (const r of outcomeRows) {
+      verdicts[r.verdict] = Number(r.n);
+      settledCredits += Number(r.settled ?? 0);
+    }
+
+    const recentContracts = this.#database.prepare(
+      "SELECT record_json, record_digest FROM work_contracts ORDER BY accepted_at DESC LIMIT ?",
+    ).all(bounded).map((row) => parseVerifiedJson("contract", row, row.record_digest));
+    const recentOutcomes = this.#database.prepare(
+      "SELECT record_json, record_digest FROM work_outcomes ORDER BY recorded_at DESC LIMIT ?",
+    ).all(bounded).map((row) => parseVerifiedJson("outcome", row, row.record_digest));
+
+    return Object.freeze({
+      contract: "fibre-work-market-overview-v0.1",
+      totals: Object.freeze({
+        offers: offersCount,
+        decisions: Object.freeze(decisions),
+        contracts: Number(contractAgg.n),
+        agreedCredits: Number(contractAgg.agreed),
+        deliverables: deliverablesCount,
+        verdicts: Object.freeze(verdicts),
+        settledCredits,
+      }),
+      recentContracts: Object.freeze(recentContracts),
+      recentOutcomes: Object.freeze(recentOutcomes),
+    });
+  }
 }
 
 export function openWorkMarketStore(storage) {

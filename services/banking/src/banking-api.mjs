@@ -28,6 +28,10 @@ export function createBankingHandler({ store }) {
       if (method === "GET" && path === "/trial-balance") {
         return json(store.verifyTrialBalance());
       }
+      if (method === "GET" && path === "/overview") {
+        const limit = url.searchParams.get("limit");
+        return json(store.overview({ limit: limit ? Number(limit) : 50 }));
+      }
       let match = /^\/accounts\/([^/]+)\/balance$/u.exec(path);
       if (method === "GET" && match) {
         const accountRef = decodeURIComponent(match[1]);

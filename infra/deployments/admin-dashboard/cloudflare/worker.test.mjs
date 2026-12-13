@@ -350,7 +350,7 @@ test("Admin serves real pages and gives missing documents HTTP 404 instead of Ac
     }
     return new Response(text,{headers:{"Content-Type":path.endsWith(".html")||path==="/"?"text/html":"text/css"}});
   }}};
-  for(const path of ["/", "/goals", "/society", "/library", "/libraries", "/lab/rehearsals", "/threads", "/activity", "/appearance", "/thread/thr_123"]){
+  for(const path of ["/", "/goals", "/society", "/economy", "/library", "/libraries", "/lab/rehearsals", "/threads", "/activity", "/appearance", "/thread/thr_123"]){
     const response=await worker.fetch(new Request("https://admin.insidefibre.com"+path,
       {headers:{Accept:"text/html"}}),env);
     assert.equal(response.status,200,"Known Admin page "+path+" became unavailable");
@@ -394,4 +394,97 @@ test("Visual identity reviewer loads its image comparison styles under Admin CSP
     "Inline CSS is blocked by Admin CSP");
   assert.match(styles,/grid-template-columns:repeat\(3,/u,
     "Canonical, FID, and thumbnail must share one row");
+});
+
+test("GET /api/economy/overview aggregates live Work Market, Banking, and Payments bindings and degrades gracefully when unbound", async () => {
+  const { mkdtempSync, rmSync } = await import("node:fs");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const { createSqliteStateInfraDriver } = await import("#infra/providers/local/sqlite-state");
+  const { createBankingClient, createBankingHandler, openBankingStore } = await import("#services/banking/src/index.mjs");
+  const { createWorkMarketHandler, openWorkMarketStore } = await import("#services/work-market/src/index.mjs");
+  const { createPaymentsHandler, createPaymentsService, openPaymentsStore } = await import("#services/payments/src/index.mjs");
+  const { readAdminEconomyOverview } = await import("./admin-worker.mjs");
+
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fibre-admin-econ-"));
+  const wmStore = openWorkMarketStore({
+    infraDriver: createSqliteStateInfraDriver({ driverId: "adm-wm", scopes: { wm: path.join(dir, "wm.sqlite") } }),
+    stateScopeId: "wm",
+  });
+  const bkStore = openBankingStore({
+    infraDriver: createSqliteStateInfraDriver({ driverId: "adm-bk", scopes: { bk: path.join(dir, "bk.sqlite") } }),
+    stateScopeId: "bk",
+  });
+  const payStore = openPaymentsStore({
+    infraDriver: createSqliteStateInfraDriver({ driverId: "adm-pay", scopes: { pay: path.join(dir, "pay.sqlite") } }),
+    stateScopeId: "pay",
+  });
+
+  try {
+    const bkHandler = createBankingHandler({ store: bkStore });
+    const wmHandler = createWorkMarketHandler({ store: wmStore });
+    const bkClient = createBankingClient({ store: bkStore });
+    const payService = createPaymentsService({ store: payStore, bankingClient: bkClient });
+    const payHandler = createPaymentsHandler({ service: payService });
+
+    // Seed one cleared deposit and one work offer so overview returns non-empty live state
+    const { intent } = payService.createDepositIntent({
+      accountRef: "org:addis_review",
+      amountMinor: 5000,
+      currency: "USD",
+      creditsToMint: 5000,
+      rail: "sandbox_rail",
+      idempotencyKey: "adm_econ_seed",
+      createdAt: "2026-12-21T08:00:00.000Z",
+    });
+    await payService.confirmProviderWebhook({
+      provider: "simulated_processor",
+      providerEventId: "evt_adm_1",
+      intentId: intent.intentId,
+      status: "succeeded",
+      settledAt: "2026-12-21T08:01:00.000Z",
+    });
+    wmStore.admitOffer({
+      buyerRef: "org:addis_review",
+      title: "Draft civic synthesis",
+      brief: "Compare two library essays.",
+      craftKind: "writing",
+      deliverableKind: "memo",
+      acceptanceCriteria: "Clear comparison.",
+      deadlineAt: "2026-12-24T00:00:00.000Z",
+      compensationCredits: 200,
+      permissions: [],
+    }, { createdAt: "2026-12-21T08:02:00.000Z" });
+
+    const baseEnv = {
+      FIBRE_ENVIRONMENT: "staging",
+      FIBRE_PRIVATE_TOKEN: "tok_admin_econ",
+    };
+
+    // 1. Bound to all 3 standalone economic services
+    const boundJson = await readAdminEconomyOverview({
+      ...baseEnv,
+      WORK_MARKET: { fetch: (u, init) => wmHandler(new Request(u, init)) },
+      BANKING: { fetch: (u, init) => bkHandler(new Request(u, init)) },
+      PAYMENTS: { fetch: (u, init) => payHandler(new Request(u, init)) },
+    });
+    assert.equal(boundJson.contract, "fibre-admin-economy-overview-v0.1");
+    assert.deepEqual(boundJson.bound, { workMarket: true, banking: true, payments: true });
+    assert.equal(boundJson.workMarket.totals.offers, 1);
+    assert.equal(boundJson.banking.trialBalance.balanced, true);
+    assert.equal(boundJson.payments.ok, true);
+    assert.equal(boundJson.payments.bankDriftCredits, 0);
+
+    // 2. Graceful unbound response (before staging economy:deploy)
+    const unboundJson = await readAdminEconomyOverview(baseEnv);
+    assert.deepEqual(unboundJson.bound, { workMarket: false, banking: false, payments: false });
+    assert.equal(unboundJson.workMarket, null);
+    assert.equal(unboundJson.banking, null);
+    assert.equal(unboundJson.payments, null);
+  } finally {
+    payStore.close();
+    bkStore.close();
+    wmStore.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

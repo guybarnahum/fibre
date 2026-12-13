@@ -92,6 +92,7 @@ const THREAD_BIRTH_PLACE_SEARCH_ROUTE = "/api/threads/births/place-search";
 const INFRA_MONITOR_ROUTE = "/api/infra-monitor";
 const LIBRARY_CATALOG_ROUTE = "/api/library/catalog";
 const LIBRARY_EDITION_TEXT_ROUTE = /^\/api\/library\/editions\/([A-Za-z0-9_-]{8,128})\/text$/u;
+const ECONOMY_OVERVIEW_ROUTE = "/api/economy/overview";
 const ADMIN_LIVE_ROUTE = "/api/live";
 const INFRA_HEALTH_ROUTE = "/internal/infra-health";
 
@@ -544,6 +545,45 @@ async function threadRegistryEntry(env, threadId) {
   return payload.thread;
 }
 
+export async function readAdminEconomyOverview(env) {
+  const readBound = async (binding, urlPath) => {
+    if (typeof binding?.fetch !== "function") return { bound: false, data: null, error: null };
+    try {
+      const headers = { Accept: "application/json" };
+      if (env.FIBRE_PRIVATE_TOKEN) headers["x-fibre-private-token"] = env.FIBRE_PRIVATE_TOKEN;
+      const upstream = await binding.fetch(urlPath, { headers });
+      const payload = await upstream.json();
+      if (!upstream.ok) return { bound: true, data: null, error: payload?.error ?? `HTTP ${upstream.status}` };
+      return { bound: true, data: payload, error: null };
+    } catch (error) {
+      return { bound: true, data: null, error: String(error?.message ?? error) };
+    }
+  };
+  const [workMarket, banking, payments] = await Promise.all([
+    readBound(env.WORK_MARKET, "https://work-market.internal/overview?limit=25"),
+    readBound(env.BANKING, "https://banking.internal/overview?limit=50"),
+    readBound(env.PAYMENTS, "https://payments.internal/reconciliation"),
+  ]);
+  return {
+    contract: "fibre-admin-economy-overview-v0.1",
+    environment: env.FIBRE_ENVIRONMENT ?? "staging",
+    asOf: new Date().toISOString(),
+    bound: {
+      workMarket: workMarket.bound,
+      banking: banking.bound,
+      payments: payments.bound,
+    },
+    workMarket: workMarket.data,
+    banking: banking.data,
+    payments: payments.data,
+    errors: {
+      ...(workMarket.error ? { workMarket: workMarket.error } : {}),
+      ...(banking.error ? { banking: banking.error } : {}),
+      ...(payments.error ? { payments: payments.error } : {}),
+    },
+  };
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -599,8 +639,9 @@ export default {
     const infraMonitor = url.pathname === INFRA_MONITOR_ROUTE;
     const libraryCatalog = url.pathname === LIBRARY_CATALOG_ROUTE;
     const libraryEditionTextMatch = LIBRARY_EDITION_TEXT_ROUTE.exec(url.pathname);
+    const economyOverview = url.pathname === ECONOMY_OVERVIEW_ROUTE;
     const adminLive = url.pathname === ADMIN_LIVE_ROUTE;
-    const adminGet = request.method === "GET" && (ageAnchorsMatch || ageAnchorCanonicalMatch || ageAnchorCandidateMatch || ageAnchorPortraitMatch || worldEvents || identityMatch || canonicalPhotoMatch || observatoryMatch || journalMatch || repairMatch || fidPhotoCorrectionMatch || assetMatch || threadPopulation || threadPopulationEntryMatch || appearanceCoverageRequest || appearanceExperimentsRequest || appearanceExperimentMatch || appearanceExperimentReportMatch || appearanceExperimentCompareMatch || appearanceExperimentImageMatch || appearanceExperimentReviewMatch || appearanceExperimentApprovalMatch || threadBirth || birthItem || stillbornBirthsRequest || birthInspectionMatch || birthplaces || birthPlaceSearch || infraMonitor || libraryCatalog || libraryEditionTextMatch || adminLive);
+    const adminGet = request.method === "GET" && (ageAnchorsMatch || ageAnchorCanonicalMatch || ageAnchorCandidateMatch || ageAnchorPortraitMatch || worldEvents || identityMatch || canonicalPhotoMatch || observatoryMatch || journalMatch || repairMatch || fidPhotoCorrectionMatch || assetMatch || threadPopulation || threadPopulationEntryMatch || appearanceCoverageRequest || appearanceExperimentsRequest || appearanceExperimentMatch || appearanceExperimentReportMatch || appearanceExperimentCompareMatch || appearanceExperimentImageMatch || appearanceExperimentReviewMatch || appearanceExperimentApprovalMatch || threadBirth || birthItem || stillbornBirthsRequest || birthInspectionMatch || birthplaces || birthPlaceSearch || infraMonitor || libraryCatalog || libraryEditionTextMatch || economyOverview || adminLive);
     const finVerify = url.pathname === FIN_VERIFY_ROUTE;
     const adminPost = request.method === "POST" && (ageAnchorCleanupMatch || ageAnchorCandidateMatch || repairMatch || fidReissueMatch || fidPhotoCorrectionMatch || meetingMatch || finVerify || threadBirth || birthItem || infraMonitor || threadLabels || appearanceExperimentsRequest || appearanceExperimentVisualMatch || appearanceExperimentReviewMatch || appearanceExperimentReviewDecisionMatch || appearanceExperimentReviewReopenMatch || appearanceExperimentAlignmentMatch || appearanceExperimentRerunMatch || appearanceExperimentShadowMatch || appearanceExperimentCandidateMatch || appearanceExperimentApprovalMatch || appearanceExperimentAdmissionMatch);
     const adminDelete = request.method === "DELETE" && (appearanceExperimentMatch || appearanceExperimentAlignmentMatch);
@@ -618,6 +659,9 @@ export default {
           const environment = id("FIBRE_ENVIRONMENT", env.FIBRE_ENVIRONMENT);
           const force = request.method === "POST" || url.searchParams.get("force") === "1";
           return json(200, await readAdminInfraMonitor({ env, environment, force }));
+        }
+        if (economyOverview) {
+          return json(200, await readAdminEconomyOverview(env));
         }
         if (libraryCatalog) {
           if (typeof env.LIBRARY?.fetch !== "function") {

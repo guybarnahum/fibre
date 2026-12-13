@@ -465,6 +465,45 @@ export class BankingStore {
       postings: Number(row.postings),
     });
   }
+
+  overview({ limit = 50 } = {}) {
+    const bounded = Math.max(1, Math.min(100, Number(limit) || 50));
+    const trialBalance = this.verifyTrialBalance();
+    const accounts = this.#database.prepare(`
+      SELECT a.account_ref, a.owner_kind, a.currency, a.opened_at,
+             COALESCE(SUM(p.signed_amount), 0) AS balance
+      FROM bank_accounts a
+      LEFT JOIN bank_postings p ON p.account_ref = a.account_ref
+      GROUP BY a.account_ref
+      ORDER BY ABS(COALESCE(SUM(p.signed_amount), 0)) DESC, a.account_ref ASC
+      LIMIT ?
+    `).all(bounded).map((r) => Object.freeze({
+      accountRef: r.account_ref,
+      ownerKind: r.owner_kind,
+      currency: r.currency,
+      balance: Number(r.balance),
+      openedAt: r.opened_at,
+    }));
+    const holds = Number(this.#database.prepare("SELECT COUNT(*) AS n FROM bank_escrow_holds").get().n);
+    const resRows = this.#database.prepare(
+      "SELECT action, COUNT(*) AS n FROM bank_escrow_resolutions GROUP BY action",
+    ).all();
+    const escrows = { held: holds, released: 0, refunded: 0 };
+    for (const r of resRows) escrows[r.action] = Number(r.n);
+    const systemBalances = Object.freeze({
+      paymentClearing: this.balance(SYSTEM_ACCOUNTS.PAYMENT_CLEARING),
+      escrow: this.balance(SYSTEM_ACCOUNTS.ESCROW),
+      operatingExpenses: this.balance(SYSTEM_ACCOUNTS.OPERATING_EXPENSES),
+      treasury: this.balance(SYSTEM_ACCOUNTS.TREASURY),
+    });
+    return Object.freeze({
+      contract: "fibre-banking-overview-v0.1",
+      trialBalance,
+      escrows: Object.freeze(escrows),
+      systemBalances,
+      accounts: Object.freeze(accounts),
+    });
+  }
 }
 
 export function openBankingStore(storage) {
