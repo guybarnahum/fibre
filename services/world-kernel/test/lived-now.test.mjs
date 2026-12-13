@@ -771,3 +771,33 @@ test("a grounded World venue is a shared possibility, not an invented visit",asy
         "a library was presented as an already-enacted Thread place");
     }finally{lived.close();}
   }));
+
+test("plannedPositionAt does not ghost an earlier stop at horizonEnd and carePlan requires kind care", () =>
+  withDatabase((databasePath) => {
+    const life = seedLife(databasePath);
+    const plan = personalPlanFixture({
+      threadId: life.thread.threadId,
+      sourceEvent: life.sourceEvent,
+      homeRef: life.homeRef,
+    });
+    const earlyEndPlan = {
+      ...plan,
+      horizonEnd: "2026-09-10T07:00:00Z",
+      stops: [{ ...plan.stops[0], endAt: "2026-09-10T06:00:00Z" }],
+    };
+    assert.equal(
+      plannedPositionAt(earlyEndPlan, "2026-09-10T07:00:00Z"),
+      null,
+      "an ended stop reappeared at horizonEnd despite ending an hour earlier",
+    );
+    assert.throws(
+      () => resolveCurrentSituation({
+        situationId: "sit_invalid_care_kind",
+        establishedAt: "2026-09-10T05:05:00Z",
+        personalPlan: plan,
+        carePlan: plan,
+        observation: homeObservation(life),
+      }),
+      /carePlan must have kind care/,
+    );
+  }));

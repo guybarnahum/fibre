@@ -325,3 +325,27 @@ test("read-only identity inspection detects coherent JSON tampering", () => with
   assert.throws(() => inspector.verifyThreadIdentityIntegrity(fixture.threadId), /digest\/canonical JSON verification/);
   inspector.close();
 }));
+
+test("transaction-time identity views honor sub-second chronology and idempotent replay reports truthful head status", () => withDatabase((databasePath) => {
+  seed(databasePath);
+  const identity = openIdentityStore(localWorldStateStorage(databasePath));
+  const rev1 = currentClaim(identity, "chronology-head");
+  identity.recordAssertion(rev1);
+  // Query 500ms after a whole-second Z timestamp; SQL string order would wrongly reject "." < "Z".
+  const subSecondAsOf = rev1.recordedAt.replace(/Z$/u, ".500Z");
+  const asOfView = identity.getIdentityViewAsOf(fixture.threadId, subSecondAsOf);
+  assert.equal(
+    asOfView.assertions.some((item) => item.assertionId === rev1.assertionId),
+    true,
+    "whole-second assertion vanished from a later sub-second asOf identity view",
+  );
+  const rev2 = revisionOf(rev1, {
+    meaning: "I revise my craft habits after noticing what actually helps me concentrate.",
+    recordedAt: "2026-09-10T06:00:00Z",
+  });
+  identity.recordAssertion(rev2);
+  const replayedRev1 = identity.recordAssertion(rev1);
+  assert.equal(replayedRev1.idempotent, true);
+  assert.equal(replayedRev1.isCurrentRevision, false, "superseded revision falsely claimed to be current head");
+  identity.close();
+}));

@@ -1,5 +1,13 @@
 // Role in Fibre: Core LivedNow domain rules: Flight Plan normalization,
-// care constraints, wakefulness states, and travel feasibility checks.
+// care constraints, wakefulness states, World observation shapes, and situation resolution.
+//
+// Invariants enforced here:
+// - Personal flight plans belong strictly to their subject Thread and carry cognition provenance;
+//   caregiver plans belong to a distinct party and carry explicit relation authority.
+// - A required caregiver constraint governs the enacted moment without erasing or overwriting
+//   the Thread's own personal flight plan; a preferred constraint leaves the personal plan governing.
+// - Observed life may diverge from the governing plan; divergence is recorded honestly rather
+//   than silently rewriting either the plan or the observation.
 import {
   assertExactKeys,
   assertId,
@@ -293,6 +301,10 @@ export function developmentalContextForThread(thread, at) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Flight Plan Normalization & Point-in-Time Position Lookup
+// ---------------------------------------------------------------------------
+
 export function normalizeLivedPlan(value) {
   assertPlainObject("lived plan", value);
   assertExactKeys("lived plan", value, [
@@ -398,12 +410,16 @@ export function plannedPositionAt(planCandidate, at) {
   const plan = normalizeLivedPlan(planCandidate);
   assertIsoTimestamp("planned position at", at);
   const instant = Date.parse(at);
-  if (instant < Date.parse(plan.horizonStart) || instant > Date.parse(plan.horizonEnd)) return null;
+  const horizonEndMs = Date.parse(plan.horizonEnd);
+  if (instant < Date.parse(plan.horizonStart) || instant > horizonEndMs) return null;
 
   for (let index = 0; index < plan.stops.length; index += 1) {
     const stop = plan.stops[index];
-    const isLastAtHorizonEnd = index === plan.stops.length - 1 && instant === Date.parse(plan.horizonEnd);
-    if (instant >= Date.parse(stop.startAt) && (instant < Date.parse(stop.endAt) || isLastAtHorizonEnd)) {
+    const stopEndMs = Date.parse(stop.endAt);
+    // Treat the horizon end instant as inclusive only when the final stop actually reaches horizonEnd.
+    const isLastAtHorizonEnd =
+      index === plan.stops.length - 1 && stopEndMs === horizonEndMs && instant === horizonEndMs;
+    if (instant >= Date.parse(stop.startAt) && (instant < stopEndMs || isLastAtHorizonEnd)) {
       return {
         kind: "at_place",
         location: { kind: "place", placeRef: stop.physicalPlaceRef },
@@ -455,6 +471,10 @@ export function plannedPositionAt(planCandidate, at) {
     participantRefs: [],
   };
 }
+
+// ---------------------------------------------------------------------------
+// World Observation & Current Situation Resolution
+// ---------------------------------------------------------------------------
 
 export function normalizeWorldObservation(value) {
   assertPlainObject("World observation", value);
@@ -630,6 +650,9 @@ export function resolveCurrentSituation(input) {
   if (personalPosition === null) throw new TypeError("personal flight plan has no position at enactment time");
 
   const care = input.carePlan === null ? null : normalizeLivedPlan(input.carePlan);
+  if (care !== null && care.kind !== "care") {
+    throw new TypeError("current situation carePlan must have kind care");
+  }
   if (care !== null && care.subjectThreadId !== personal.subjectThreadId) {
     throw new TypeError("personal and care plans must have the same subject Thread");
   }

@@ -1,5 +1,13 @@
-// Role in Fibre: World Kernel persistence & schema module for persistence (WorldStore, openWorldStore).
-// Maintains append-only World state, migrations, and storage boundaries.
+// Role in Fibre: World Kernel core event-sourced store (WorldStore, openWorldStore).
+// Owns the append-only Thread event log (`thread_events`), the materialized head projection
+// (`threads`), idempotent command witnesses (`commands`), and M1-M3 private participation traces
+// (`activation_requests`, `request_appraisals`, `private_participation_stances`).
+//
+// Storage & audit contract:
+// - Runtime reads on `schemaReady` databases trust admitted projections (`getThread` skips
+//   per-read hashing/replay per docs/architecture/storage-model.md).
+// - Explicit integrity audits (`verifyThreadIntegrity`, `replayThread`, `repairThreadProjection`)
+//   always re-verify projection columns, command witnesses, and full event-log replay hashes.
 import { randomBytes } from "node:crypto";
 
 import {
@@ -108,6 +116,10 @@ export class WorldStore {
   close() {
     this.#database.close();
   }
+
+  // ---------------------------------------------------------------------------
+  // Thread Seeding & Head Projection Reads
+  // ---------------------------------------------------------------------------
 
   seedThread(thread, { occurredAt = thread?.provenance?.createdAt } = {}) {
     validateThreadSnapshot(thread);
@@ -245,6 +257,10 @@ export class WorldStore {
     }
     return thread;
   }
+
+  // ---------------------------------------------------------------------------
+  // Append-Only Event Replay & Idempotent Command Application
+  // ---------------------------------------------------------------------------
 
   listEvents(threadId) {
     assertId("threadId", threadId);
@@ -469,6 +485,10 @@ export class WorldStore {
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Private Participation Traces (M1-M3 Request Appraisal & Private Stance)
+  // ---------------------------------------------------------------------------
+
   #privateRequestRow(threadId, requestId) {
     return this.#database
       .prepare(`
@@ -639,6 +659,28 @@ export class WorldStore {
     return rows.map((row) => this.getPrivateRequestTrace(threadId, row.request_id));
   }
 
+  #idempotentAppraisalResult(record, existing) {
+    const candidateRequestDigest = requestRecordDigest({
+      threadId: record.threadId,
+      snapshotVersion: record.appraisal.snapshotVersion,
+      threadStateHash: existing.threadStateHash,
+      request: record.request,
+      requestFingerprint: requestFingerprint(record.request),
+      occurredAt: record.occurredAt,
+      causationId: record.causationId,
+      correlationId: record.correlationId,
+    });
+    if (
+      candidateRequestDigest === existing.requestRecordDigest &&
+      appraisalDigest(record.appraisal) === existing.appraisalDigest
+    ) {
+      return { trace: existing, idempotent: true };
+    }
+    throw new PrivateRequestConflictError(
+      `Private request ${record.request.requestId} already exists with different content`,
+    );
+  }
+
   recordRequestAppraisal(record) {
     assertPlainObject("private request record", record);
     assertExactKeys("private request record", record, [
@@ -646,6 +688,7 @@ export class WorldStore {
     ]);
     assertId("private request threadId", record.threadId);
     validateActivationRequest(record.request);
+    assertPlainObject("private request appraisal", record.appraisal);
     assertIsoTimestamp("private request occurredAt", record.occurredAt);
     assertId("private request causationId", record.causationId);
     assertId("private request correlationId", record.correlationId);
@@ -659,32 +702,14 @@ export class WorldStore {
       { required: false },
     );
     if (existing !== null) {
-      const candidateRequestDigest = requestRecordDigest({
-        threadId: record.threadId,
-        snapshotVersion: record.appraisal.snapshotVersion,
-        threadStateHash: existing.threadStateHash,
-        request: record.request,
-        requestFingerprint: requestFingerprint(record.request),
-        occurredAt: record.occurredAt,
-        causationId: record.causationId,
-        correlationId: record.correlationId,
-      });
-      if (
-        candidateRequestDigest === existing.requestRecordDigest &&
-        appraisalDigest(record.appraisal) === existing.appraisalDigest
-      ) {
-        return { trace: existing, idempotent: true };
-      }
-      throw new PrivateRequestConflictError(
-        `Private request ${record.request.requestId} already exists with different content`,
-      );
+      return this.#idempotentAppraisalResult(record, existing);
     }
 
     try {
       const transactionResult = this.#database.transaction(() => {
         const raced = this.#privateRequestRow(record.threadId, record.request.requestId);
         if (raced !== undefined) {
-          return this.recordRequestAppraisal(record);
+          return this.#idempotentAppraisalResult(record, this.#privateTraceFromRow(raced));
         }
         const thread = this.getThread(record.threadId);
         if (thread.version !== record.appraisal.snapshotVersion) {
@@ -758,6 +783,20 @@ export class WorldStore {
     };
   }
 
+  #idempotentStanceResult(record, trace, stanceDigestValue) {
+    if (
+      trace.privateStanceDigest === stanceDigestValue &&
+      trace.privateStanceRecordedAt === record.recordedAt &&
+      trace.privateStanceCausationId === record.causationId &&
+      trace.privateStanceCorrelationId === record.correlationId
+    ) {
+      return { trace, idempotent: true };
+    }
+    throw new PrivateStanceConflictError(
+      `Private stance for request ${record.requestId} was already recorded with different content`,
+    );
+  }
+
   recordPrivateStance(record) {
     assertPlainObject("private stance record", record);
     assertExactKeys("private stance record", record, [
@@ -773,24 +812,14 @@ export class WorldStore {
     assertStanceMatchesTrace(trace, record.stance);
     const stanceDigestValue = stanceDigest(record.stance);
     if (trace.privateStance !== null) {
-      if (
-        trace.privateStanceDigest === stanceDigestValue &&
-        trace.privateStanceRecordedAt === record.recordedAt &&
-        trace.privateStanceCausationId === record.causationId &&
-        trace.privateStanceCorrelationId === record.correlationId
-      ) {
-        return { trace, idempotent: true };
-      }
-      throw new PrivateStanceConflictError(
-        `Private stance for request ${record.requestId} was already recorded with different content`,
-      );
+      return this.#idempotentStanceResult(record, trace, stanceDigestValue);
     }
 
     try {
       const transactionResult = this.#database.transaction(() => {
         trace = this.getPrivateRequestTrace(record.threadId, record.requestId);
         if (trace.privateStance !== null) {
-          return this.recordPrivateStance(record);
+          return this.#idempotentStanceResult(record, trace, stanceDigestValue);
         }
         assertStanceMatchesTrace(trace, record.stance);
         const stanceIdValue = newPrivateRecordId("pst");
@@ -845,6 +874,10 @@ export class WorldStore {
     };
   }
 
+  // ---------------------------------------------------------------------------
+  // Full Replay, Integrity Audit & Projection Repair
+  // ---------------------------------------------------------------------------
+
   replayThread(threadId) {
     assertId("threadId", threadId);
     const replayed = this.#replayThrough(threadId).thread;
@@ -856,15 +889,28 @@ export class WorldStore {
     return replayed;
   }
 
+  // Explicit operator/audit check: verifies BOTH the canonical event log replay AND
+  // all materialized columns in `threads` (even on `schemaReady` databases where
+  // `getThread` intentionally takes the unverified runtime fast path).
   verifyThreadIntegrity(threadId) {
+    assertId("threadId", threadId);
+    const row = this.#projectionRow(threadId, true);
     const projected = this.getThread(threadId);
     const replay = this.#replayThrough(threadId);
     const replayed = replay.thread;
-    if (projected.threadId !== threadId || replayed.threadId !== threadId) {
+    if (projected.threadId !== threadId || row.thread_id !== threadId || replayed.threadId !== threadId) {
       throw new IntegrityError(`Thread ${threadId} identity changed during verification`);
     }
     const projectedHash = threadStateHash(projected);
     const replayedHash = threadStateHash(replayed);
+    if (
+      row.state_hash !== projectedHash ||
+      Number(row.version) !== projected.version ||
+      row.status !== projected.status ||
+      row.last_event_id !== projected.provenance.lastEventId
+    ) {
+      throw new IntegrityError(`Thread ${threadId} projection columns disagree with projection state`);
+    }
     if (canonicalJson(projected) !== canonicalJson(replayed)) {
       throw new IntegrityError(`Thread ${threadId} projection differs from replay`);
     }

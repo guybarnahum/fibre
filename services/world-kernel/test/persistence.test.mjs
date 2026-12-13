@@ -607,3 +607,23 @@ test("Thread snapshots reject unknown top-level obligation-shaped fields", () =>
     store.close();
   });
 });
+
+test("integrity audit catches projection-column tampering even on schemaReady runtime databases", () =>
+  withDatabase((databasePath) => {
+    const store = openWorldStore(localWorldStateStorage(databasePath));
+    normalizedSeed(store);
+    store.close();
+    const database = rawDatabase(databasePath);
+    database.prepare("UPDATE threads SET state_hash = ? WHERE thread_id = ?")
+      .run(`sha256:${"0".repeat(64)}`, fixture.threadId);
+    database.close();
+    const audited = openWorldStore({ ...localWorldStateStorage(databasePath), schemaReady: true });
+    try {
+      assert.throws(
+        () => audited.verifyThreadIntegrity(fixture.threadId),
+        (error) => error instanceof IntegrityError && /projection columns disagree/.test(error.message),
+      );
+    } finally {
+      audited.close();
+    }
+  }));

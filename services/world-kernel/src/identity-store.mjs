@@ -1,5 +1,13 @@
-// Role in Fibre: World Kernel Thread identity module for identity store (IdentityStore, openIdentityStore, openIdentityInspectionStore).
-// Owns durable identity assertions, provenance, and civil registration records.
+// Role in Fibre: World Kernel Thread identity ledger (IdentityStore, openIdentityStore, openIdentityInspectionStore).
+// Owns append-only, revision-chained identity assertions (`identity_assertion_records`),
+// transaction-time identity views (`getIdentityViewAsOf`, `getCurrentIdentityView`), derived
+// civil Passports (`getPassport`), and memory visual companions (`memory_visual_companion_records`).
+//
+// Invariants enforced here:
+// - Every claim is a contiguous revision chain (1..N) pinned to a single registry version,
+//   identity slot (threadId/claimId/domain/kind), and non-decreasing recordedAt chronology.
+// - Escalating an assertion to `candidate_causal` requires both changed meaning and new evidence.
+// - Memory visual companions preserve lineage (`captured` vs `synthetic` cannot swap mid-chain).
 
 import {
   IntegrityError,
@@ -279,6 +287,10 @@ export class IdentityStore {
     ).get(threadId, memoryRef) !== undefined;
   }
 
+  // ---------------------------------------------------------------------------
+  // Claim History Queries, Transaction-Time Views & Passport Derivation
+  // ---------------------------------------------------------------------------
+
   getAssertion(threadId, assertionId, { required = true } = {}) {
     this.#requireThread(threadId);
     const row = this.#database.prepare(`
@@ -323,16 +335,20 @@ export class IdentityStore {
   getIdentityViewAsOf(threadId, asOf) {
     assertIsoTimestamp("asOf", asOf);
     this.#requireThread(threadId);
+    // Do not filter `recorded_at <= asOf` lexicographically in SQL: ISO timestamps with and
+    // without fractional milliseconds ("...Z" vs "...500Z") compare incorrectly in ASCII order
+    // ('.' < 'Z'). Filter strictly by parsed epoch milliseconds below.
+    const asOfMs = Date.parse(asOf);
     const claimRows = this.#database.prepare(`
       SELECT DISTINCT claim_id
       FROM identity_assertion_records
-      WHERE thread_id=? AND recorded_at<=?
+      WHERE thread_id=?
       ORDER BY claim_id
-    `).all(threadId, asOf);
+    `).all(threadId);
     const assertions = [];
     for (const { claim_id: claimId } of claimRows) {
       const history = this.#validatedHistory(threadId, claimId);
-      const eligible = history.filter(({ assertion }) => Date.parse(assertion.recordedAt) <= Date.parse(asOf));
+      const eligible = history.filter(({ assertion }) => Date.parse(assertion.recordedAt) <= asOfMs);
       if (eligible.length !== 0) assertions.push(eligible.at(-1));
     }
     return this.#buildView(threadId, assertions, asOf);
@@ -449,7 +465,7 @@ export class IdentityStore {
       throw new IntegrityError(`Thread ${threadId} identity ledger has no current origin_orientation assertion`);
     }
     const priorNames = names
-      .filter((assertion) => canonical === null || assertion.assertionId !== canonical.assertionId)
+      .filter((assertion) => assertion.assertionId !== canonical.assertionId)
       .map((assertion) => ({
         meaning: assertion.meaning,
         assertionId: assertion.assertionId,
@@ -486,6 +502,10 @@ export class IdentityStore {
       passportDigest: `sha256:${sha256(canonicalJson(passport))}`,
     };
   }
+
+  // ---------------------------------------------------------------------------
+  // Memory Visual Companions & Append-Only Authoring Mutations
+  // ---------------------------------------------------------------------------
 
   getMemoryVisualCompanionHistory(threadId, memoryRef, { required = true } = {}) {
     assertId("memoryRef", memoryRef);
@@ -564,8 +584,13 @@ export class IdentityStore {
               `identity assertion ${assertion.assertionId} already exists with different content or registry semantics`,
             );
           }
-
-          return { ...prior, isCurrentRevision: true, idempotent: true };
+          // Report truthful head status on idempotent retries of superseded revisions.
+          const headRow = this.#database.prepare(`
+            SELECT MAX(revision) AS max_revision FROM identity_assertion_records
+            WHERE thread_id=? AND claim_id=?
+          `).get(prior.assertion.threadId, prior.assertion.claimId);
+          const isCurrentRevision = Number(headRow?.max_revision ?? prior.assertion.revision) === prior.assertion.revision;
+          return { ...prior, isCurrentRevision, idempotent: true };
         }
 
         const history = this.#validatedHistory(assertion.threadId, assertion.claimId, {
@@ -705,6 +730,10 @@ export class IdentityStore {
       throw translateStorageError(error);
     }
   }
+
+  // ---------------------------------------------------------------------------
+  // Full Identity Ledger Integrity Verification
+  // ---------------------------------------------------------------------------
 
   verifyThreadIdentityIntegrity(threadId) {
     const { thread } = this.#requireThread(threadId);

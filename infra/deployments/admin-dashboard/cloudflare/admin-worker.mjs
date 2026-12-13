@@ -1,5 +1,12 @@
-// Role in Fibre: Deployment composition (admin-dashboard / cloudflare) for admin worker (readAdminCanonicalPhoto, proxyAdminLive, proxyFinCardVerify, proxyFidReissue).
-// Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
+// Role in Fibre: Deployment composition (admin-dashboard / cloudflare) for admin worker (readAdminCanonicalPhoto, proxyAdminLive, proxyFinCardVerify, proxyFidReissue, readAdminEconomyOverview).
+// Authenticated operator edge gateway: validates Cloudflare Access + admin entitlement, then routes
+// admin dashboard API calls across WORLD_KERNEL, THREAD_PRESENTATION, FIBRE_IDENTITY_AUTHORITY,
+// BIRTH_CENTER, LIBRARY, WORK_MARKET, BANKING, PAYMENTS, and ADMIN_LIVE Durable Objects.
+//
+// Security & HTTP invariants:
+// - Every `/api/*` route fails closed through `adminPrincipal` (Access JWT + D1 entitlement).
+// - Only `/internal/infra-health` bypasses interactive Access auth (for service-to-service health).
+// - All API and proxied asset responses disable MIME sniffing (`nosniff`) and referrers (`no-referrer`).
 import { reverseGeoNamesPlace, searchGeoNamesPlaces } from "#integrations/geography/geonames.mjs";
 import { createCloudflareObjectPort } from "#infra/providers/cloudflare";
 
@@ -46,6 +53,10 @@ import {
 } from "./thread-identity.mjs";
 
 export { FibreAdminInfraMonitor } from "./infra-monitor-do.mjs";
+
+// ---------------------------------------------------------------------------
+// Route Patterns
+// ---------------------------------------------------------------------------
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/u;
 const THREAD_IDENTITY_ROUTE = /^\/api\/threads\/([^/]+)\/identity$/u;
@@ -96,6 +107,10 @@ const ECONOMY_OVERVIEW_ROUTE = "/api/economy/overview";
 const ADMIN_LIVE_ROUTE = "/api/live";
 const INFRA_HEALTH_ROUTE = "/internal/infra-health";
 
+// ---------------------------------------------------------------------------
+// Response Helpers, Path Validation, Auth Gate & Service Bindings
+// ---------------------------------------------------------------------------
+
 function json(status, payload, cacheControl = "no-store") {
   return new Response(JSON.stringify(payload), {
     status,
@@ -111,6 +126,13 @@ function json(status, payload, cacheControl = "no-store") {
 function id(name, value) {
   if (typeof value !== "string" || !ID_PATTERN.test(value)) throw new TypeError(`${name} must be a Fibre identifier`);
   return value;
+}
+
+function decodeId(name, rawSegment) {
+  let decoded;
+  try { decoded = decodeURIComponent(rawSegment); }
+  catch { throw new TypeError(`${name} contains malformed percent-encoding`); }
+  return id(name, decoded);
 }
 
 async function adminPrincipal(request, env) {
@@ -145,6 +167,10 @@ function privateToken(env) {
   if (value.length < 16) throw new Error("Fibre private service token is unavailable");
   return value;
 }
+
+// ---------------------------------------------------------------------------
+// Downstream Service Proxies (World, Presentation, Identity, Birth, Economy)
+// ---------------------------------------------------------------------------
 
 function adminIdentity(identity) {
   return Object.freeze({
@@ -277,6 +303,7 @@ async function proxyWorldEvents(env,hours){
       "Content-Type":"application/json; charset=utf-8",
       "Cache-Control":"no-store",
       "X-Content-Type-Options":"nosniff",
+      "Referrer-Policy":"no-referrer",
     },
   });
 }
@@ -398,12 +425,22 @@ export async function proxyFidPhotoCorrection(request,env,threadId,correctionId,
   if((action==="/preview"||action==="/canonical") && upstream.ok){
     return new Response(await upstream.arrayBuffer(),{
       status:upstream.status,
-      headers:{"Content-Type":"image/png","Cache-Control":"no-store"},
+      headers:{
+        "Content-Type":"image/png",
+        "Cache-Control":"no-store",
+        "X-Content-Type-Options":"nosniff",
+        "Referrer-Policy":"no-referrer",
+      },
     });
   }
   return new Response(await upstream.text(),{
     status:upstream.status,
-    headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"},
+    headers:{
+      "Content-Type":"application/json; charset=utf-8",
+      "Cache-Control":"no-store",
+      "X-Content-Type-Options":"nosniff",
+      "Referrer-Policy":"no-referrer",
+    },
   });
 }
 
@@ -458,8 +495,12 @@ async function proxyBirthCenter(request,env,path){
     }));
   return new Response(await upstream.text(),{
     status:upstream.status,
-    headers:{"Content-Type":"application/json; charset=utf-8",
-      "Cache-Control":"no-store"},
+    headers:{
+      "Content-Type":"application/json; charset=utf-8",
+      "Cache-Control":"no-store",
+      "X-Content-Type-Options":"nosniff",
+      "Referrer-Policy":"no-referrer",
+    },
   });
 }
 
@@ -583,6 +624,10 @@ export async function readAdminEconomyOverview(env) {
     },
   };
 }
+
+// ---------------------------------------------------------------------------
+// Edge Request Router & Error Mapping
+// ---------------------------------------------------------------------------
 
 export default {
   async fetch(request, env, ctx) {
@@ -748,7 +793,7 @@ export default {
           });
         }
         if(appearanceExperimentVisualMatch){
-          const experimentId=id("experimentId",decodeURIComponent(appearanceExperimentVisualMatch[1]));
+          const experimentId=decodeId("experimentId",appearanceExperimentVisualMatch[1]);
           const launched=await launchAdminPopulationLabVisualExperiment(env,experimentId);
           return json(202,{
             contract:"fibre-admin-population-lab-visual-launch-v0.1",
@@ -756,7 +801,7 @@ export default {
           });
         }
         if(appearanceExperimentAlignmentMatch){
-          const experimentId=id("experimentId",decodeURIComponent(appearanceExperimentAlignmentMatch[1]));
+          const experimentId=decodeId("experimentId",appearanceExperimentAlignmentMatch[1]);
           const role=appearanceExperimentAlignmentMatch[2];
           const ordinal=Number(appearanceExperimentAlignmentMatch[3]);
           if(request.method==="DELETE"){
@@ -775,7 +820,7 @@ export default {
           });
         }
         if(appearanceExperimentReviewDecisionMatch){
-          const experimentId=id("experimentId",decodeURIComponent(appearanceExperimentReviewDecisionMatch[1]));
+          const experimentId=decodeId("experimentId",appearanceExperimentReviewDecisionMatch[1]);
           let input;
           try{input=await request.json()}
           catch{return json(400,{error:"invalid_visual_review_decision",detail:"decision must be JSON"})}
@@ -786,7 +831,7 @@ export default {
           });
         }
         if(appearanceExperimentReviewReopenMatch){
-          const experimentId=id("experimentId",decodeURIComponent(appearanceExperimentReviewReopenMatch[1]));
+          const experimentId=decodeId("experimentId",appearanceExperimentReviewReopenMatch[1]);
           const review=await reopenAdminPopulationLabVisualReview(env,experimentId);
           return json(200,{
             contract:"fibre-admin-population-lab-visual-review-v0.2",
@@ -794,9 +839,12 @@ export default {
           });
         }
         if(appearanceExperimentReviewMatch){
-          const experimentId=id("experimentId",decodeURIComponent(appearanceExperimentReviewMatch[1]));
+          const experimentId=decodeId("experimentId",appearanceExperimentReviewMatch[1]);
           if(request.method==="POST"){
-            const review=await recordAdminPopulationLabVisualReview(env,experimentId,await request.json());
+            let input;
+            try{input=await request.json()}
+            catch{return json(400,{error:"invalid_visual_review",detail:"visual review must be JSON"})}
+            const review=await recordAdminPopulationLabVisualReview(env,experimentId,input);
             return json(201,{
               contract:"fibre-admin-population-lab-visual-review-v0.1",
               review,
@@ -808,7 +856,7 @@ export default {
             : json(200,{contract:"fibre-admin-population-lab-visual-review-v0.1",review});
         }
         if(appearanceExperimentRerunMatch){
-          const experimentId=id("experimentId",decodeURIComponent(appearanceExperimentRerunMatch[1]));
+          const experimentId=decodeId("experimentId",appearanceExperimentRerunMatch[1]);
           const launched=await rerunAdminPopulationLabExperiment(env,experimentId);
           return json(202,{
             contract:"fibre-admin-population-lab-rerun-v0.1",
@@ -816,7 +864,7 @@ export default {
           });
         }
         if(appearanceExperimentShadowMatch){
-          const experimentId=id("experimentId",decodeURIComponent(appearanceExperimentShadowMatch[1]));
+          const experimentId=decodeId("experimentId",appearanceExperimentShadowMatch[1]);
           let proposal;
           try{proposal=await request.json()}
           catch{return json(400,{error:"invalid_shadow_proposal",detail:"shadow calibration proposal must be JSON"})}
@@ -827,7 +875,7 @@ export default {
           });
         }
         if(appearanceExperimentCandidateMatch){
-          const experimentId=id("experimentId",decodeURIComponent(appearanceExperimentCandidateMatch[1]));
+          const experimentId=decodeId("experimentId",appearanceExperimentCandidateMatch[1]);
           const candidate=await createAdminPopulationLabCalibrationCandidate(env,experimentId);
           return json(201,{
             contract:"fibre-admin-population-lab-candidate-v0.1",
@@ -835,7 +883,7 @@ export default {
           });
         }
         if(appearanceExperimentApprovalMatch){
-          const experimentId=id("experimentId",decodeURIComponent(appearanceExperimentApprovalMatch[1]));
+          const experimentId=decodeId("experimentId",appearanceExperimentApprovalMatch[1]);
           if(request.method==="GET"){
             let state=await readAdminPopulationLabCalibrationApproval(env,experimentId);
             if(state.approval===null){
@@ -865,7 +913,7 @@ export default {
           });
         }
         if(appearanceExperimentAdmissionMatch){
-          const experimentId=id("experimentId",decodeURIComponent(appearanceExperimentAdmissionMatch[1]));
+          const experimentId=decodeId("experimentId",appearanceExperimentAdmissionMatch[1]);
           const result=await admitAdminPopulationLabCalibration(env,experimentId);
           return json(result.duplicate?200:201,{
             contract:"fibre-admin-population-lab-admission-v0.1",
@@ -873,7 +921,7 @@ export default {
           });
         }
         if(appearanceExperimentCompareMatch){
-          const experimentId=id("experimentId",decodeURIComponent(appearanceExperimentCompareMatch[1]));
+          const experimentId=decodeId("experimentId",appearanceExperimentCompareMatch[1]);
           const comparison=await readAdminPopulationLabComparison(env,experimentId);
           return json(200,{
             contract:"fibre-admin-population-lab-comparison-v0.1",
@@ -881,7 +929,7 @@ export default {
           });
         }
         if(appearanceExperimentReportMatch){
-          const experimentId=id("experimentId",decodeURIComponent(appearanceExperimentReportMatch[1]));
+          const experimentId=decodeId("experimentId",appearanceExperimentReportMatch[1]);
           const kind=url.searchParams.get("kind")==="numerical"?"numerical":"current";
           const artifact=await readAdminPopulationLabReport(env,experimentId,{kind});
           if(artifact===null)return json(404,{error:"experiment_report_not_found"});
@@ -889,11 +937,13 @@ export default {
             headers:{
               "Content-Type":artifact.metadata?.mediaType??"text/html; charset=utf-8",
               "Cache-Control":"no-store",
+              "X-Content-Type-Options":"nosniff",
+              "Referrer-Policy":"no-referrer",
             },
           });
         }
         if(appearanceExperimentImageMatch){
-          const experimentId=id("experimentId",decodeURIComponent(appearanceExperimentImageMatch[1]));
+          const experimentId=decodeId("experimentId",appearanceExperimentImageMatch[1]);
           const artifact=await readAdminPopulationLabImage(
             env,
             experimentId,
@@ -905,11 +955,13 @@ export default {
             headers:{
               "Content-Type":artifact.metadata?.mediaType??"image/png",
               "Cache-Control":"private, max-age=3600",
+              "X-Content-Type-Options":"nosniff",
+              "Referrer-Policy":"no-referrer",
             },
           });
         }
         if(appearanceExperimentMatch){
-          const experimentId=id("experimentId",decodeURIComponent(appearanceExperimentMatch[1]));
+          const experimentId=decodeId("experimentId",appearanceExperimentMatch[1]);
           if(request.method==="DELETE"){
             const result=await deleteAdminPopulationLabExperiment(env,experimentId);
             return json(200,{contract:"fibre-admin-population-lab-delete-v0.1",...result});
@@ -968,7 +1020,7 @@ export default {
         }
         if (threadPopulationEntryMatch) {
           const environment = id("FIBRE_ENVIRONMENT", env.FIBRE_ENVIRONMENT);
-          const threadId = id("threadId", decodeURIComponent(threadPopulationEntryMatch[1]));
+          const threadId = decodeId("threadId", threadPopulationEntryMatch[1]);
           const worldKernel=serviceBinding(env,"WORLD_KERNEL");
           const [thread,migration] = await Promise.all([
             readAdminThreadPopulationThread({
@@ -995,36 +1047,40 @@ export default {
           });
         }
         if(ageAnchorCleanupMatch && request.method==="POST"){
-          const threadId=id("threadId",decodeURIComponent(ageAnchorCleanupMatch[1]));
-          const input=await request.json();
+          const threadId=decodeId("threadId",ageAnchorCleanupMatch[1]);
+          let input;
+          try{input=await request.json();}
+          catch{return json(400,{error:"invalid_anchor_cleanup",detail:"cleanup request must be JSON"});}
           return json(200,await createCloudflareAgeAnchorAdapter({env}).cleanup(threadId,{
             dryRun:input?.execute!==true,
           }));
         }
         if(ageAnchorsMatch || ageAnchorCanonicalMatch || ageAnchorCandidateMatch || ageAnchorPortraitMatch){
-          const threadId=id("threadId",decodeURIComponent((
+          const threadId=decodeId("threadId",(
             ageAnchorsMatch??ageAnchorCanonicalMatch??ageAnchorCandidateMatch??ageAnchorPortraitMatch
-          )[1]));
+          )[1]);
           const anchors=createCloudflareAgeAnchorAdapter({env});
+          const pngHeaders={
+            "Content-Type":"image/png",
+            "Cache-Control":"no-store",
+            "X-Content-Type-Options":"nosniff",
+            "Referrer-Policy":"no-referrer",
+          };
           if(ageAnchorsMatch && request.method==="GET")return json(200,await anchors.list(threadId));
           if(ageAnchorCanonicalMatch && request.method==="GET"){
-            return new Response(await anchors.canonical(threadId),{
-              headers:{"Content-Type":"image/png","Cache-Control":"no-store"},
-            });
+            return new Response(await anchors.canonical(threadId),{ headers:pngHeaders });
           }
           if(ageAnchorPortraitMatch && request.method==="GET"){
-            return new Response(await anchors.admittedImage(threadId,id("admissionId",decodeURIComponent(ageAnchorPortraitMatch[2]))),{
-              headers:{"Content-Type":"image/png","Cache-Control":"no-store"},
+            return new Response(await anchors.admittedImage(threadId,decodeId("admissionId",ageAnchorPortraitMatch[2])),{
+              headers:pngHeaders,
             });
           }
           if(ageAnchorCandidateMatch){
-            const candidateId=id("candidateId",decodeURIComponent(ageAnchorCandidateMatch[2]));
+            const candidateId=decodeId("candidateId",ageAnchorCandidateMatch[2]);
             const action=ageAnchorCandidateMatch[3]??null;
             if(request.method==="GET" && action===null)return json(200,await anchors.status(threadId,candidateId));
             if(request.method==="GET" && action==="/portrait"){
-              return new Response(await anchors.image(threadId,candidateId),{
-                headers:{"Content-Type":"image/png","Cache-Control":"no-store"},
-              });
+              return new Response(await anchors.image(threadId,candidateId),{ headers:pngHeaders });
             }
             if(request.method==="POST" && action===null){
               let input;
@@ -1044,28 +1100,28 @@ export default {
         }
         if (finVerify) return proxyFinCardVerify(request, env);
         if (fidReissueMatch) {
-          const threadId = id("threadId", decodeURIComponent(fidReissueMatch[1]));
+          const threadId = decodeId("threadId", fidReissueMatch[1]);
           return proxyFidReissue(request, env, threadId);
         }
         if (fidPhotoCorrectionMatch) {
-          const threadId=id("threadId",decodeURIComponent(fidPhotoCorrectionMatch[1]));
-          const correctionId=id("photo correction ID",decodeURIComponent(fidPhotoCorrectionMatch[2]));
+          const threadId=decodeId("threadId",fidPhotoCorrectionMatch[1]);
+          const correctionId=decodeId("photo correction ID",fidPhotoCorrectionMatch[2]);
           return proxyFidPhotoCorrection(request,env,threadId,correctionId,fidPhotoCorrectionMatch[3]??null);
         }
         if (repairMatch) {
-          const threadId = id("threadId", decodeURIComponent(repairMatch[1]));
+          const threadId = decodeId("threadId", repairMatch[1]);
           return proxyThreadRepair(request, env, threadId);
         }
         if (meetingMatch) {
-          const threadId = id("threadId", decodeURIComponent(meetingMatch[1]));
+          const threadId = decodeId("threadId", meetingMatch[1]);
           return proxyThreadMeeting(request, env, threadId);
         }
         if (journalMatch) {
-          const threadId = id("threadId", decodeURIComponent(journalMatch[1]));
+          const threadId = decodeId("threadId", journalMatch[1]);
           return proxyThreadJournal(env, threadId);
         }
         if (observatoryMatch) {
-          const threadId = id("threadId", decodeURIComponent(observatoryMatch[1]));
+          const threadId = decodeId("threadId", observatoryMatch[1]);
           const view=url.searchParams.get("view");
           if((view!==null&&!["current","origins","body"].includes(view))
             ||[...url.searchParams.keys()].some(key=>key!=="view")){
@@ -1074,13 +1130,13 @@ export default {
           return proxyThreadObservatory(env, threadId, view);
         }
         if (canonicalPhotoMatch) {
-          const threadId = id("threadId", decodeURIComponent(canonicalPhotoMatch[1]));
-          const objectRef = id("objectRef", decodeURIComponent(canonicalPhotoMatch[2]));
+          const threadId = decodeId("threadId", canonicalPhotoMatch[1]);
+          const objectRef = decodeId("objectRef", canonicalPhotoMatch[2]);
           return readAdminCanonicalPhoto(env, threadId, objectRef);
         }
         if (identityMatch) {
           const environment = id("FIBRE_ENVIRONMENT", env.FIBRE_ENVIRONMENT);
-          const threadId = id("threadId", decodeURIComponent(identityMatch[1]));
+          const threadId = decodeId("threadId", identityMatch[1]);
           const world = await resolveAdminWorldThreadIdentity({
             threadId,
             fetchImpl: bindingFetch(env, "WORLD_KERNEL"),
@@ -1105,23 +1161,23 @@ export default {
             identity: adminIdentity(identity),
           });
         }
-        return proxyAsset(request, env, id("objectRef", decodeURIComponent(assetMatch[1])));
+        return proxyAsset(request, env, decodeId("objectRef", assetMatch[1]));
       } catch (error) {
         if (adminLive) return json(503, { error:"admin_live_unavailable", detail:error.message });
         if (infraMonitor) return json(503, { error:"infra_monitor_unavailable", detail:error.message });
         if (threadLabels) return json(error instanceof TypeError ? 400 : 503, { error:"thread_labels_unavailable", detail:error.message });
         if (threadBirth) return json(error instanceof TypeError ? 400 : 503, { error:"thread_birth_unavailable", detail:error.message });
-        if (threadBirth || birthItem || stillbornBirthsRequest || birthInspectionMatch || birthplaces) {
+        if (birthItem || stillbornBirthsRequest || birthInspectionMatch || birthplaces) {
           return json(503, {error:"thread_birth_data_unavailable",detail:error.message});
         }
         if (threadPopulation || threadPopulationEntryMatch) return json(503, { error:"thread_population_unavailable", detail:error.message });
         if (appearanceCoverageRequest) return json(503, { error:"appearance_coverage_unavailable", detail:error.message });
-        if (appearanceExperimentsRequest || appearanceExperimentMatch || appearanceExperimentReportMatch || appearanceExperimentCompareMatch || appearanceExperimentImageMatch || appearanceExperimentVisualMatch || appearanceExperimentReviewMatch || appearanceExperimentRerunMatch || appearanceExperimentShadowMatch || appearanceExperimentCandidateMatch || appearanceExperimentApprovalMatch || appearanceExperimentAdmissionMatch) {
+        if (appearanceExperimentsRequest || appearanceExperimentMatch || appearanceExperimentReportMatch || appearanceExperimentCompareMatch || appearanceExperimentImageMatch || appearanceExperimentAlignmentMatch || appearanceExperimentVisualMatch || appearanceExperimentReviewMatch || appearanceExperimentReviewDecisionMatch || appearanceExperimentReviewReopenMatch || appearanceExperimentRerunMatch || appearanceExperimentShadowMatch || appearanceExperimentCandidateMatch || appearanceExperimentApprovalMatch || appearanceExperimentAdmissionMatch) {
           return json(error instanceof TypeError ? 400 : 503, { error:"appearance_experiments_unavailable", detail:error.message });
         }
         if (finVerify) return json(error instanceof TypeError ? 400 : 503, { error:"fid_verify_unavailable", detail:error.message });
         if (fidReissueMatch) return json(error instanceof TypeError ? 400 : 503, { error:"fid_reissue_unavailable", detail:error.message });
-        if(ageAnchorsMatch || ageAnchorCanonicalMatch || ageAnchorCandidateMatch || ageAnchorPortraitMatch){
+        if(ageAnchorsMatch || ageAnchorCleanupMatch || ageAnchorCanonicalMatch || ageAnchorCandidateMatch || ageAnchorPortraitMatch){
           return json(error instanceof TypeError ? 400 : 409,{
             error:"visual_age_anchor_unavailable",detail:error.message,
           });

@@ -1,10 +1,20 @@
-// Role in Fibre: World Kernel Genesis authority module for genesis store (GenesisConflictError, GenesisNotFoundError, GenesisStore).
-// Validates and admits provider-free childhood history, identity, and birth bundles.
+// Role in Fibre: World Kernel Genesis authority store (GenesisConflictError, GenesisNotFoundError, GenesisStore).
+// Atomically validates and publishes a Thread's birth bundle into canonical World storage:
+// WorldSpec -> seed snapshot -> Pass-A life episodes -> situated continuity -> genome/lineage ->
+// autobiographical memories -> historical envelope -> manifest -> live world places -> birth receipt.
+//
+// Invariants enforced here:
+// - Birth admission is all-or-nothing inside one SQLite transaction with exact-payload idempotency
+//   (`genesis_birth_publications`); partial births roll back completely.
+// - Source-derived origins (`thread_parent`, `echo`, `homage`, `fork`) must verify live parent
+//   history or signed origin authority witnesses inside the admission transaction.
+// - Failed generation attempts and failed manifests remain visible as append-only evidence.
 import {
   IntegrityError,
   ThreadAlreadyExistsError,
   UNCOMMANDED_EVENT_TYPES,
   assertId,
+  assertIsoTimestamp,
   boundedThreadScopedId,
   canonicalJson,
   sha256,
@@ -134,6 +144,10 @@ function assertExactReferenceList(name, actual, expected) {
 function birthPublicationRequestDigest(request) {
   return `sha256:${sha256(canonicalJson(request))}`;
 }
+
+// ---------------------------------------------------------------------------
+// Birth Publication Replay & Origin Witness Verification Helpers
+// ---------------------------------------------------------------------------
 
 function exactBirthPublicationReplay(database, { genesisId, threadId, requestDigest }) {
   if (!tableExists(database, "genesis_birth_publications")) return null;
@@ -434,30 +448,35 @@ export class GenesisStore {
     `).all(threadId,THREAD_LIFE_EPISODE_RECORDED,limit).map(rowToEvent);
   }
 
+  // ---------------------------------------------------------------------------
+  // WorldSpec, Raised Languages & Generation Attempt Ledger
+  // ---------------------------------------------------------------------------
+
   recordWorldSpec(candidate) {
     if (this.#readOnly) throw new GenesisConflictError("read-only Genesis store cannot write");
     const record = normalizeGenesisWorldSpec(candidate);
     const digest = genesisRecordDigest("world_spec", record);
-    const existing = this.#database.prepare(
-      "SELECT record_json,record_digest FROM genesis_world_specs WHERE world_spec_id=?",
-    ).get(record.worldSpecId);
-    if (existing !== undefined) {
-      if (existing.record_json !== canonicalJson(record) || existing.record_digest !== digest) {
-        throw new GenesisConflictError(`WorldSpec ${record.worldSpecId} already exists with different content`);
-      }
-      return { record: structuredClone(record), recordDigest: digest, idempotent: true };
-    }
+    const recordJson = canonicalJson(record);
     try {
-      this.#database.transaction(() => {
+      return this.#database.transaction(() => {
+        const existing = this.#database.prepare(
+          "SELECT record_json,record_digest FROM genesis_world_specs WHERE world_spec_id=?",
+        ).get(record.worldSpecId);
+        if (existing !== undefined) {
+          if (existing.record_json !== recordJson || existing.record_digest !== digest) {
+            throw new GenesisConflictError(`WorldSpec ${record.worldSpecId} already exists with different content`);
+          }
+          return { record: structuredClone(record), recordDigest: digest, idempotent: true };
+        }
         this.#database.prepare(`
           INSERT INTO genesis_world_specs(world_spec_id,record_json,record_digest,created_at)
           VALUES (?,?,?,?)
-        `).run(record.worldSpecId, canonicalJson(record), digest, record.createdAt);
+        `).run(record.worldSpecId, recordJson, digest, record.createdAt);
+        return { record: structuredClone(record), recordDigest: digest, idempotent: false };
       });
     } catch (error) {
       throw translateStorageError(error);
     }
-    return { record: structuredClone(record), recordDigest: digest, idempotent: false };
   }
 
   getRaisedLanguagesForThread(threadId, { required = true } = {}) {
@@ -508,6 +527,7 @@ export class GenesisStore {
     if (this.#readOnly) throw new GenesisConflictError("read-only Genesis store cannot correct raised languages");
     assertId("threadId", threadId);
     assertId("operationKey", operationKey);
+    assertIsoTimestamp("recordedAt", recordedAt);
     const nextLanguages = normalizeRaisedLanguages(languages);
     const current = this.getRaisedLanguagesForThread(threadId);
     const correctionId = raisedLanguageCorrectionId(threadId, operationKey);
@@ -545,13 +565,17 @@ export class GenesisStore {
         previousLanguages:Object.freeze([...current.languages]),
       });
     }
-    this.#database.transaction(() => {
-      this.#database.prepare(`
-        INSERT INTO genesis_raised_language_corrections(
-          correction_id,thread_id,world_spec_id,operation_key,languages_json,previous_languages_json,recorded_at
-        ) VALUES (?,?,?,?,?,?,?)
-      `).run(correctionId,threadId,current.worldSpecId,operationKey,canonicalJson(nextLanguages),canonicalJson(current.languages),recordedAt);
-    });
+    try {
+      this.#database.transaction(() => {
+        this.#database.prepare(`
+          INSERT INTO genesis_raised_language_corrections(
+            correction_id,thread_id,world_spec_id,operation_key,languages_json,previous_languages_json,recorded_at
+          ) VALUES (?,?,?,?,?,?,?)
+        `).run(correctionId,threadId,current.worldSpecId,operationKey,canonicalJson(nextLanguages),canonicalJson(current.languages),recordedAt);
+      });
+    } catch (error) {
+      throw translateStorageError(error);
+    }
     return Object.freeze({
       changed:true,
       reused:false,
@@ -591,17 +615,18 @@ export class GenesisStore {
     if (this.#readOnly) throw new GenesisConflictError("read-only Genesis store cannot write");
     const record = normalizeGenerationAttempt(candidate);
     const digest = genesisRecordDigest("generation_attempt", record);
-    const existing = this.#database.prepare(
-      "SELECT record_json,record_digest FROM genesis_generation_attempts WHERE attempt_id=?",
-    ).get(record.attemptId);
-    if (existing !== undefined) {
-      if (existing.record_json !== canonicalJson(record) || existing.record_digest !== digest) {
-        throw new GenesisConflictError(`generation attempt ${record.attemptId} already exists with different content`);
-      }
-      return { record: structuredClone(record), recordDigest: digest, idempotent: true };
-    }
+    const recordJson = canonicalJson(record);
     try {
-      this.#database.transaction(() => {
+      return this.#database.transaction(() => {
+        const existing = this.#database.prepare(
+          "SELECT record_json,record_digest FROM genesis_generation_attempts WHERE attempt_id=?",
+        ).get(record.attemptId);
+        if (existing !== undefined) {
+          if (existing.record_json !== recordJson || existing.record_digest !== digest) {
+            throw new GenesisConflictError(`generation attempt ${record.attemptId} already exists with different content`);
+          }
+          return { record: structuredClone(record), recordDigest: digest, idempotent: true };
+        }
         this.#database.prepare(`
           INSERT INTO genesis_generation_attempts(
             attempt_id,genesis_id,provisional_thread_id,candidate_attempt_number,
@@ -615,15 +640,15 @@ export class GenesisStore {
           record.scope,
           record.failedPass,
           record.failedGate,
-          canonicalJson(record),
+          recordJson,
           digest,
           record.recordedAt,
         );
+        return { record: structuredClone(record), recordDigest: digest, idempotent: false };
       });
     } catch (error) {
       throw translateStorageError(error);
     }
-    return { record: structuredClone(record), recordDigest: digest, idempotent: false };
   }
 
   listGenerationAttempts(genesisId) {
@@ -678,6 +703,10 @@ export class GenesisStore {
     );
     return recordDigest;
   }
+
+  // ---------------------------------------------------------------------------
+  // Atomic Birth Publication & Failed Manifest Recording
+  // ---------------------------------------------------------------------------
 
   recordFailedManifest(candidate) {
     if (this.#readOnly) throw new GenesisConflictError("read-only Genesis store cannot write");
@@ -856,6 +885,13 @@ export class GenesisStore {
 
     try {
       const transactionResult = this.#database.transaction(() => {
+        // Re-check inside the transaction so concurrent identical retries return idempotently.
+        const racedReplay = exactBirthPublicationReplay(this.#database, {
+          genesisId: manifest.genesisId,
+          threadId: seedSnapshot.threadId,
+          requestDigest: publicationRequestDigest,
+        });
+        if (racedReplay !== null) return racedReplay;
         assertBirthOriginWitnessesInTransaction(this.#database, manifest, originFixtureCandidate);
         this.#database.prepare(`
           INSERT INTO threads(
@@ -1008,13 +1044,17 @@ export class GenesisStore {
           canonicalJson(result),
           publishedAt,
         );
-        return result;
+        return Object.freeze({ ...result, idempotent: false });
       });
-      return Object.freeze({ ...transactionResult, idempotent: false });
+      return transactionResult;
     } catch (error) {
       throw translateStorageError(error);
     }
   }
+
+  // ---------------------------------------------------------------------------
+  // Genesis Manifest, Envelope & Inspection Reads
+  // ---------------------------------------------------------------------------
 
   getHistoricalEnvelopePlan(genesisId, { required = true } = {}) {
     assertId("genesisId", genesisId);
@@ -1074,6 +1114,7 @@ export class GenesisStore {
   }
 
   inspectGenesis(genesisId) {
+    assertId("genesisId", genesisId);
     if (!genesisSchemaPresent(this.#database)) {
       return {
         genesisId,
