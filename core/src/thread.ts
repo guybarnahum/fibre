@@ -1,5 +1,19 @@
 // Role in Fibre: Core portable Thread domain validation, SHA-256 request
 // fingerprinting (reused by G1 economic contracts), and snapshot integrity.
+//
+// Where this sits in Fibre:
+//   G2.3 / Core Dignity & Participation Authority (runtime-neutral TypeScript,
+//   zero Node/browser crypto dependencies). Implements the canonical separation
+//   between private stance (`PrivateParticipationStance`), binding authorization
+//   (`ParticipationAuthorization`), disclosure strategy (`DisclosureStrategy`),
+//   and public expression (`ExternalParticipationResponse`).
+//
+// Key invariants:
+//   - Dignity acceptance requires the policy's high band (`score >= 70`).
+//   - Authorization that diverges from private desire requires a non-empty
+//     Thread-owned obligation reference (`unresolvedIntentions`).
+//   - Disclosure strategy cannot silently expand authorization or leak private
+//     rationale into audience-visible output.
 import type {
   ActivationRequest,
   AuthorizationDecision,
@@ -52,6 +66,10 @@ const ENTITY_KINDS = new Set([
   "institution",
   "other",
 ]);
+
+// ---------------------------------------------------------------------------
+// Portable SHA-256 Digest & Canonical Serialization
+// ---------------------------------------------------------------------------
 
 function rotateRight(value: number, bits: number): number {
   return (value >>> bits) | (value << (32 - bits));
@@ -385,6 +403,10 @@ function validateAssessment(assessment: DignityAssessment): DignityBand {
   }
   return band;
 }
+
+// ---------------------------------------------------------------------------
+// Private Participation Stance & Binding Authorization
+// ---------------------------------------------------------------------------
 
 export function formPrivateParticipationStance(
   assessment: DignityAssessment,

@@ -76,7 +76,7 @@ async function take(response, skip, length) {
       held += chunk.length;
     }
   } finally {
-    await reader.cancel().catch(() => {});
+    await reader.cancel().catch(() => { /* Best-effort stream cancel after reading requested byte slice. */ });
   }
   const bytes = new Uint8Array(Math.min(held, length));
   let offset = 0;

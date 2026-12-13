@@ -92,10 +92,73 @@ function checkReadmeNpmScripts(rootDir) {
   return stale;
 }
 
+const QUALITY_SCAN_ROOTS = Object.freeze(["core/src", "services", "infra", "integrations"]);
+const QUALITY_SKIP_DIRS = new Set(["test", "tests", "node_modules", "generated", "public", "dist", "build"]);
+const LARGE_MODULE_LINE_THRESHOLD = 400;
+const MIN_LARGE_MODULE_COMMENT_LINES = 6;
+const EMPTY_CATCH_RE = /\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}/g;
+const EMPTY_DOT_CATCH_RE = /\.catch\s*\(\s*(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>\s*\{\s*\}\s*\)/g;
+
+function walkRuntimeFiles(dir, out = []) {
+  if (!existsSync(dir)) return out;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (QUALITY_SKIP_DIRS.has(entry.name)) continue;
+      walkRuntimeFiles(full, out);
+    } else if (entry.isFile() && /\.(mjs|ts)$/.test(entry.name) && !entry.name.endsWith(".test.mjs")) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+export function checkRuntimeQualityGuardrails(rootDir = process.cwd()) {
+  const files = [];
+  for (const rel of QUALITY_SCAN_ROOTS) {
+    walkRuntimeFiles(path.join(rootDir, rel), files);
+  }
+  files.sort();
+
+  const unexplainedSilentCatches = [];
+  const lowCommentLargeModules = [];
+  for (const absPath of files) {
+    const rel = path.relative(rootDir, absPath).replaceAll("\\", "/");
+    const text = readFileSync(absPath, "utf8");
+    const lines = text.split("\n");
+    const commentLines = lines.filter((line) => /^\s*(?:\/\/|\/\*|\*)/.test(line)).length;
+    if (lines.length >= LARGE_MODULE_LINE_THRESHOLD && commentLines < MIN_LARGE_MODULE_COMMENT_LINES) {
+      lowCommentLargeModules.push(Object.freeze({
+        file: rel,
+        lines: lines.length,
+        comments: commentLines,
+      }));
+    }
+    for (const pattern of [EMPTY_CATCH_RE, EMPTY_DOT_CATCH_RE]) {
+      pattern.lastIndex = 0;
+      let match;
+      while ((match = pattern.exec(text)) !== null) {
+        const line = text.slice(0, match.index).split("\n").length;
+        unexplainedSilentCatches.push(Object.freeze({
+          file: rel,
+          line,
+          snippet: match[0],
+        }));
+      }
+    }
+  }
+  return Object.freeze({
+    scannedFiles: files.length,
+    unexplainedSilentCatches: Object.freeze(unexplainedSilentCatches),
+    lowCommentLargeModules: Object.freeze(lowCommentLargeModules),
+  });
+}
+
 export function buildRepoHealthReport(rootDir = process.cwd()) {
   const census = buildModuleCensus(rootDir);
   const dependencyViolations = validateRuntimeDependencyPolicy({ root: rootDir });
   const persistenceViolations = validateProductionPersistencePolicy({ root: rootDir });
+  const quality = checkRuntimeQualityGuardrails(rootDir);
 
   const snapshot = latestSnapshotPath(rootDir);
   const k5 = checkK5HotQueries(snapshot);
@@ -114,7 +177,7 @@ export function buildRepoHealthReport(rootDir = process.cwd()) {
         label: parsed.label ?? parsed.environment ?? "baseline",
         updatedAt: parsed.updatedAt ?? parsed.asOf ?? null,
       };
-    } catch {}
+    } catch { /* Baseline JSON is optional informational metadata. */ }
   }
 
   const ok = census.withHeaders === census.totalFiles
@@ -123,6 +186,8 @@ export function buildRepoHealthReport(rootDir = process.cwd()) {
     && PRIVATE_SERVICE_MIGRATION_EDGES.length === 0
     && RUNTIME_NAME_DEBT_PATHS.length === 0
     && readmeScriptDrift.length === 0
+    && quality.unexplainedSilentCatches.length === 0
+    && quality.lowCommentLargeModules.length === 0
     && (k5 === null || k5.unindexed.length === 0);
 
   return Object.freeze({
@@ -140,6 +205,7 @@ export function buildRepoHealthReport(rootDir = process.cwd()) {
       privateServiceDebt: PRIVATE_SERVICE_MIGRATION_EDGES.length,
       runtimeNamingDebt: RUNTIME_NAME_DEBT_PATHS.length,
     }),
+    quality,
     docs: Object.freeze({
       staleReadmeScripts: Object.freeze(readmeScriptDrift),
     }),
@@ -159,8 +225,15 @@ function formatReport(report) {
     `FIBRE REPO HEALTH · ${report.ok ? "GREEN" : "ATTENTION REQUIRED"}`,
     `  Modules    : ${report.modules.totalFiles} active runtime files (${report.modules.totalLines.toLocaleString("en-US")} lines) · headers ${report.modules.withHeaders}/${report.modules.totalFiles} (${report.modules.headerPct}%) · >=800L hotspots: ${report.modules.largeModules}`,
     `  Boundaries : dependency violations=${report.boundaries.dependencyViolations} · persistence violations=${report.boundaries.persistenceViolations} · cross-service debt=${report.boundaries.privateServiceDebt} · naming debt=${report.boundaries.runtimeNamingDebt}`,
+    `  Quality    : silent catches=${report.quality.unexplainedSilentCatches.length} · low-comment >=400L modules=${report.quality.lowCommentLargeModules.length}`,
     `  Docs       : stale README npm scripts=${report.docs.staleReadmeScripts.length}`,
   ];
+  for (const hit of report.quality.unexplainedSilentCatches) {
+    lines.push(`    [SILENT CATCH] ${hit.file}:${hit.line} ${hit.snippet}`);
+  }
+  for (const mod of report.quality.lowCommentLargeModules) {
+    lines.push(`    [LOW COMMENTS] ${mod.file} (${mod.lines}L, ${mod.comments} comment lines)`);
+  }
   for (const bad of report.docs.staleReadmeScripts) {
     lines.push(`    [STALE SCRIPT] ${bad.file}: npm run ${bad.script}`);
   }

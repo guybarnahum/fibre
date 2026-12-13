@@ -136,7 +136,13 @@ async function runVisualWorkflow(workflow,event,step){
       await step.do(
         "record visual experiment failure",
         ()=>failAdminPopulationLabVisualExperiment(workflow.env,experimentId,error),
-      ).catch(()=>{});
+      ).catch((cleanupError)=>{
+        console.warn(JSON.stringify({
+          event:"population-lab-visual-fail-step-error",
+          experimentId,
+          message:cleanupError instanceof Error?cleanupError.message:String(cleanupError),
+        }));
+      });
     }
     throw error;
   }

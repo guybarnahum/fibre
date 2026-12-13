@@ -160,7 +160,13 @@ export async function runPersistedPhysicalExperiment({request:rawRequest,artifac
     await artifacts.complete(request.experimentId,summary);
     return Object.freeze({request,summary});
   }catch(error){
-    await artifacts.fail(request.experimentId,error).catch(()=>{});
+    await artifacts.fail(request.experimentId,error).catch((cleanupError)=>{
+      console.warn(JSON.stringify({
+        event:"population-lab-physical-fail-record-error",
+        experimentId:request.experimentId,
+        message:cleanupError instanceof Error?cleanupError.message:String(cleanupError),
+      }));
+    });
     throw error;
   }
 }
