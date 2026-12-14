@@ -62,7 +62,30 @@ export async function issueVisitorWitness({
   });
 }
 
-export async function verifyVisitorWitness({ secret, token } = {}) {
+export function createVisitorRevocationStore({ maxEntries = 10_000 } = {}) {
+  const revoked = new Set();
+  return Object.freeze({
+    revoke(principal) {
+      if (!isValidVisitorPrincipal(principal)) {
+        throw new TypeError("visitorPrincipal must match person_<id>");
+      }
+      if (revoked.size >= maxEntries) {
+        const oldest = revoked.values().next().value;
+        if (oldest !== undefined) revoked.delete(oldest);
+      }
+      revoked.add(principal);
+      return true;
+    },
+    isRevoked(principal) {
+      return typeof principal === "string" && revoked.has(principal);
+    },
+    size() {
+      return revoked.size;
+    },
+  });
+}
+
+export async function verifyVisitorWitness({ secret, token, isRevoked = null } = {}) {
   if (typeof token !== "string" || token.trim() === "") return null;
   const parts = token.trim().split(".");
   if (parts.length !== 4) return null;
@@ -73,6 +96,7 @@ export async function verifyVisitorWitness({ secret, token } = {}) {
   if (!Number.isSafeInteger(issuedMs)) return null;
   const expected = await signPayload(secret, `${version}.${principal}.${issuedMsRaw}`);
   if (!constantTimeEqual(signature, expected)) return null;
+  if (typeof isRevoked === "function" && await isRevoked(principal) === true) return null;
   return Object.freeze({
     visitorPrincipal: principal,
     issuedAt: new Date(issuedMs).toISOString(),

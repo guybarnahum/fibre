@@ -44,6 +44,7 @@ export function createPublicCurrentLifeApi({
   interruptEncounter = null,
   issueVisitorWitness = null,
   verifyVisitorWitness = null,
+  revokeVisitorWitness = null,
   viewerOrigin = null,
 } = {}) {
   if (typeof isPublicThread !== "function") throw new TypeError("public current-life API requires isPublicThread");
@@ -64,6 +65,38 @@ export function createPublicCurrentLifeApi({
         }
         try{
           return json(await issueVisitorWitness(request),request,viewerOrigin);
+        }catch(error){
+          return json({ error:"visitor_witness_unavailable",detail:safeDetail(error) },request,viewerOrigin,503);
+        }
+      }
+      if(url.pathname==="/api/visitor/revoke"){
+        if(request.headers.get("Origin")!==null&&allowedOrigin(request,viewerOrigin)===false){
+          return json({ error:"origin_not_allowed" },request,viewerOrigin,403);
+        }
+        if(request.method==="OPTIONS")return new Response(null,{ status:204,headers:cors(request,viewerOrigin) });
+        if(request.method!=="POST")return json({ error:"method_not_allowed" },request,viewerOrigin,405);
+        if(typeof revokeVisitorWitness!=="function"||typeof verifyVisitorWitness!=="function"){
+          return json({ error:"visitor_witness_unavailable" },request,viewerOrigin,503);
+        }
+        let token=request.headers.get("x-fibre-visitor-witness");
+        if(!token||token.trim()===""){
+          try{
+            const body=await request.json();
+            if(typeof body?.visitorWitness==="string"&&body.visitorWitness.trim()!==""){
+              token=body.visitorWitness.trim();
+            }
+          }catch{ /* Empty or non-JSON body handled below as missing token. */ }
+        }
+        if(!token||token.trim()===""){
+          return json({ error:"invalid_visitor_witness",detail:"visitor witness token is required" },request,viewerOrigin,400);
+        }
+        const verified=await verifyVisitorWitness(token.trim(),request);
+        if(verified===null||typeof verified?.visitorPrincipal!=="string"){
+          return json({ error:"invalid_visitor_witness",detail:"visitor witness signature could not be verified" },request,viewerOrigin,400);
+        }
+        try{
+          await revokeVisitorWitness(verified,request);
+          return new Response(null,{ status:204,headers:{ ...cors(request,viewerOrigin),"Cache-Control":"no-store" } });
         }catch(error){
           return json({ error:"visitor_witness_unavailable",detail:safeDetail(error) },request,viewerOrigin,503);
         }

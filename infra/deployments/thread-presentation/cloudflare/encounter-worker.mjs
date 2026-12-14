@@ -5,9 +5,16 @@ import baseWorker, { FibreAdminLiveDurableObject, FibrePresentationChannelDurabl
 import { createCloudflareActivityRecorder } from "#infra/deployments/cloudflare-activity.mjs";
 import { createPublicCurrentLifeApi } from "#services/thread-presentation/src/http/current-life-api.mjs";
 import { createPublicSocietyApi } from "#services/thread-presentation/src/public-society.mjs";
-import { issueVisitorWitness, verifyVisitorWitness } from "#services/thread-presentation/src/visitor-witness.mjs";
+import {
+  createVisitorRevocationStore,
+  issueVisitorWitness,
+  verifyVisitorWitness,
+} from "#services/thread-presentation/src/visitor-witness.mjs";
 
 export { FibreAdminLiveDurableObject, FibrePresentationChannelDurableObject };
+
+// Isolate-scoped K2 revocation set until durable D1/KV revocation storage is scheduled.
+const visitorRevocations = createVisitorRevocationStore();
 
 function binding(env, name) {
   const value = env?.[name];
@@ -217,7 +224,14 @@ export default {
         return issueVisitorWitness({ secret:env.FIBRE_VISITOR_WITNESS_SECRET??env.FIBRE_PRIVATE_TOKEN });
       },
       verifyVisitorWitness(token){
-        return verifyVisitorWitness({ secret:env.FIBRE_VISITOR_WITNESS_SECRET??env.FIBRE_PRIVATE_TOKEN, token });
+        return verifyVisitorWitness({
+          secret:env.FIBRE_VISITOR_WITNESS_SECRET??env.FIBRE_PRIVATE_TOKEN,
+          token,
+          isRevoked:(principal)=>visitorRevocations.isRevoked(principal),
+        });
+      },
+      revokeVisitorWitness({ visitorPrincipal }){
+        visitorRevocations.revoke(visitorPrincipal);
       },
     });
     const currentLifeResponse=await currentLifeApi.fetch(request);

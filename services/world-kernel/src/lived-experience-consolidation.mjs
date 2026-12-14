@@ -71,6 +71,9 @@ function livelihoodPlaces(livedNowStore,threadId,recordedAt){
 function peopleIn({threadId,experiences,encounterStories,situation,at,
   worldReader,situatedLifeStore,embodimentStore,experienceStore}){
   const evidence=new Map();
+  const humanEvidence=new Map();
+  const humanPrincipals=experienceStore?.humanPrincipalsForEncounters?.(
+    threadId,experiences.map((experience)=>experience.encounterRef))??new Map();
   experiences.forEach((experience,index)=>{
     for(const beat of encounterStories[index]?.story?.beats??[]){
       const other=beat.actorThreadId??beat.authorThreadId;
@@ -78,17 +81,27 @@ function peopleIn({threadId,experiences,encounterStories,situation,at,
       if(!evidence.has(other))evidence.set(other,new Set());
       evidence.get(other).add(experience.experienceId);
     }
+    const visitorPrincipal=humanPrincipals.get(experience.encounterRef);
+    if(typeof visitorPrincipal==="string"){
+      if(!humanEvidence.has(visitorPrincipal))humanEvidence.set(visitorPrincipal,new Set());
+      humanEvidence.get(visitorPrincipal).add(experience.experienceId);
+    }
   });
-  return [...evidence].map(([personRef,refs])=>{
+  const threadPeople=[...evidence].map(([personRef,refs])=>{
     const identity=worldReader.getThread(personRef,{required:false})?.identity??{};
     const person=observablePerson({
       threadId:personRef,situation,observerThreadId:threadId,at,
       name:identity.name??null,birthDate:identity.birthDate??null,sex:identity.sex??null,
       embodimentStore,situatedLifeStore,experienceStore,
     });
-    return Object.freeze({personRef,name:person.name,
+    return Object.freeze({personRef,kind:"thread",name:person.name,
       appearance:person.observableDescription,evidenceRefs:Object.freeze([...refs])});
   });
+  const humanPeople=[...humanEvidence].map(([personRef,refs])=>Object.freeze({
+    personRef,kind:"human",name:null,appearance:"A human visitor",
+    evidenceRefs:Object.freeze([...refs]),
+  }));
+  return [...threadPeople,...humanPeople];
 }
 
 // A stance is the Thread's own regard for a person, admitted as a private
@@ -120,7 +133,7 @@ function admitStances({semanticStateStore,threadId,stances,people,asOf}){
     }
     admitted.push(semanticStateStore.recordState({
       threadId,domain:"relationship_attitude",dimension:stance.aspect,
-      target:{kind:"thread",targetId:person.personRef,
+      target:{kind:person.kind??"thread",targetId:person.personRef,
         displayName:person.name??person.appearance},
       state:stance.regard,
       evidenceReferences:[...person.evidenceRefs],

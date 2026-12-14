@@ -466,6 +466,20 @@ export function createReadingStoreMethods(database) {
     return Object.freeze([...new Set(refs)]);
   },
 
+  // Map encounter refs back to their verified returning-visitor principal for
+  // reflection/consolidation (K2 / G4.3) without reading outside the cluster.
+  humanPrincipalsForEncounters(threadId,encounterRefs){
+    assertId("human encounters threadId",threadId);
+    const refs=[...new Set((encounterRefs??[]).filter((ref)=>typeof ref==="string"&&ref.trim()!==""))].slice(0,32);
+    const map=new Map();
+    if(refs.length===0||!worldTableExists(database,"thread_human_encounters"))return map;
+    const placeholders=refs.map(()=>"?").join(",");
+    const rows=database.prepare(`SELECT encounter_ref,visitor_principal FROM thread_human_encounters
+      WHERE thread_id=? AND encounter_ref IN (${placeholders})`).all(threadId,...refs);
+    for(const row of rows)map.set(row.encounter_ref,row.visitor_principal);
+    return map;
+  },
+
   listReadingSittings(threadId,workRef,{limit=12}={}){
     assertId("sittings threadId",threadId);
     assertNonEmpty("sittings work",workRef);

@@ -5,11 +5,15 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { encountersOf, recognitionOf } from "../src/encounters.mjs";
+import { openAutobiographicalMemoryStore } from "../src/autobiographical-memory-store.mjs";
+import { createExperienceConsolidationProcess } from "../src/lived-experience-consolidation.mjs";
 import { openLivedExperienceStore } from "../src/lived-experience-store.mjs";
 import { livedRegulationForLivedHistory } from "../src/lived-now-regulation.mjs";
+import { reviewMemoryAvailability } from "../src/memory-availability.mjs";
 import { openWorldStore } from "../src/persistence.mjs";
 import { createPublicVisitorEncounterWriteApi } from "../src/public-visitor-encounter-write-api.mjs";
 import { createPublicVisitorEncounterService } from "../src/public-visitor-encounter.mjs";
+import { openSemanticStateStore } from "../src/semantic-state-store.mjs";
 import { regardOfOther } from "../src/social-body.mjs";
 import { installedWorldStateStorage } from "./support/world-state-storage-fixture.mjs";
 
@@ -428,6 +432,321 @@ test("returning human Body trust shift & visitorContinuity: returning visits low
       trustLocus: { orientation: "steady_presence", persistence: 0 },
     });
     assert.ok(regardKeptFaith.trust > 0 && regardPresence.trust > 0);
+
+    exp.close();
+    world.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("real consolidation loop retains returning-human memory, admits private human stance and perceived regard, resurfaces faded memory on return, and diverges kind vs slighting visitors", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "fibre-g43-live-loop-"));
+  const dbPath = join(dir, "world.sqlite");
+  try {
+    const storage = installedWorldStateStorage(dbPath);
+    const world = openWorldStore(storage);
+    const exp = openLivedExperienceStore(storage);
+    const memory = openAutobiographicalMemoryStore(storage);
+    const semantic = openSemanticStateStore(storage);
+
+    const thread = structuredClone(SEED_THREAD);
+    thread.threadId = "thr_g43_live";
+    thread.provenance.lastEventId = "evt_g43_live";
+    thread.genome = {
+      ...(thread.genome ?? {}),
+      urgeProjection: [
+        ...(thread.genome?.urgeProjection ?? []).filter((u) => !["trust", "attachment_proximity", "standing"].includes(u.family)),
+        { family: "trust", orientation: "kept_faith", positions: { gain: 0.4, feltThreshold: 0.35, persistence: 0.2 } },
+        { family: "attachment_proximity", orientation: "presence", positions: { gain: 0.3, feltThreshold: 0.4, persistence: 0.1 } },
+        { family: "standing", orientation: "esteem", positions: { gain: 0.3, feltThreshold: 0.4, persistence: 0.2 } },
+      ],
+    };
+    world.seedThread(thread);
+
+    const day1Sit = situation(thread.threadId, "sit_loop_d1", "2026-12-10T10:00:00.000Z", "Reading at Tomoca Coffee.");
+    const day2Sit = situation(thread.threadId, "sit_loop_d2", "2026-12-11T10:00:00.000Z", "Walking in Unity Park.");
+    const day12Sit = situation(thread.threadId, "sit_loop_d12", "2026-12-22T10:00:00.000Z", "Studying at Abrehot Library.");
+    let currentSit = day1Sit;
+    const livedNowStore = {
+      latestPlan: () => ({ planId: "lplan_loop", kind: "personal", subjectThreadId: thread.threadId, horizonStart: "2026-12-10T00:00:00.000Z", horizonEnd: "2026-12-25T00:00:00.000Z", stops: [] }),
+      getSituation: (id) => [day1Sit, day2Sit, day12Sit].find((s) => s.situationId === id) ?? null,
+      getCurrentSituation: () => currentSit,
+      getPreviousSituation: () => null,
+      listRecentSituations: () => [currentSit],
+    };
+
+    const kindVisitor = "person_kind_visitor01";
+    const rudeVisitor = "person_rude_visitor02";
+    const strangerVisitor = "person_stranger_vis03";
+
+    const capturedStances = [];
+    const consolidationOutputs = [];
+    let clockMs = Date.parse("2026-12-10T10:00:00.000Z");
+
+    const modelAdapter = {
+      async invoke(req) {
+        if (req.clientRequestId.startsWith("interior_")) {
+          capturedStances.push(structuredClone(req.input));
+          return {
+            output: {
+              result: { decision: "accept", expression: null, suggestedAt: null, reason: "Open to talking." },
+              evidenceRefs: [],
+              conflictingMotives: [],
+              uncertainty: null,
+            },
+            provenance: { provider: "mock", modelId: "mock-loop" },
+          };
+        }
+        if (req.clientRequestId.startsWith("lived-encounter_")) {
+          return { output: { responseText: "I hear you." }, provenance: { provider: "mock", modelId: "mock-loop" } };
+        }
+        if (req.clientRequestId.startsWith("experience-consolidation_")) {
+          const next = consolidationOutputs.shift();
+          assert.ok(next, "expected scripted consolidation output");
+          // Verify reflection actually saw the returning human visitor in `people`.
+          assert.ok(
+            (req.input.people ?? []).some((p) => p.personRef === next.expectedPersonRef),
+            `consolidation must expose human visitor ${next.expectedPersonRef} in people`,
+          );
+          return { output: next.output, provenance: { provider: "mock", modelId: "mock-loop" } };
+        }
+        if (req.clientRequestId.startsWith("experience-interest-") || req.clientRequestId.startsWith("experience-livelihood-")) {
+          return { output: { interests: [], skipped: true }, provenance: { provider: "mock", modelId: "mock-loop" } };
+        }
+        return {
+          output: { experienceText: "A visitor spoke with me at the coffee house." },
+          provenance: { provider: "mock", modelId: "mock-loop" },
+        };
+      },
+    };
+
+    const service = createPublicVisitorEncounterService({
+      worldReader: world,
+      livedNow: { validateDisplayedSituation: async () => ({ applies: true, currentSituation: currentSit }) },
+      livedNowStore,
+      identityStore: { getCurrentIdentityView: () => ({ threadId: thread.threadId, assertions: [] }) },
+      situatedLifeStore: { listCurrentLifeRelations: () => [] },
+      semanticStateStore: semantic,
+      memoryStore: memory,
+      experienceStore: exp,
+      modelAdapter,
+    });
+
+    const consolidator = createExperienceConsolidationProcess({
+      worldReader: world,
+      livedNowStore,
+      semanticStateStore: semantic,
+      memoryStore: memory,
+      experienceStore: exp,
+      modelAdapter,
+      now: () => new Date(clockMs).toISOString(),
+      clock: () => clockMs,
+      groupWindowMs: 60_000,
+    });
+
+    // Visit 1a: Kind visitor meets the Thread on Day 1 -> real consolidation runs.
+    await service.encounter({
+      requestId: "req_loop_kind_1",
+      threadId: thread.threadId,
+      expectedSituationId: day1Sit.situationId,
+      utterance: "Your notes on Teff harvests were remarkably clear — could I ask your advice?",
+      visitorPrincipal: kindVisitor,
+      at: "2026-12-10T10:05:00.000Z",
+    });
+    consolidationOutputs.push({
+      expectedPersonRef: kindVisitor,
+      output: {
+        journalEntry: null,
+        afterthoughts: [],
+        memory: {
+          outcome: "retained",
+          rememberedContent: "A thoughtful visitor at Tomoca credited my Teff notes and asked for advice.",
+          rememberedMeaning: "They listened carefully and treated my work seriously.",
+          gist: "Thoughtful visitor at Tomoca credited my Teff notes.",
+          confidence: 0.85,
+          salience: 0.45,
+          uncertainty: [],
+        },
+        stances: [{
+          personRef: kindVisitor,
+          aspect: "trust",
+          regard: "I feel comfortable speaking openly with this visitor because they listened carefully.",
+        }],
+        interests: [],
+        moments: [],
+        regard: [{
+          personRef: kindVisitor,
+          act: "credited",
+          by: "them",
+          account: "They credited my Teff notes and asked for my advice.",
+        }],
+        engagement: "new",
+        newToIt: "Their careful questions about Teff harvests.",
+      },
+    });
+    clockMs = Date.parse("2026-12-10T10:15:00.000Z");
+    const runKind = await consolidator.runOnce();
+    assert.equal(runKind.failed, 0);
+    assert.equal(runKind.completed, 1);
+
+    // Visit 1b: Rude visitor meets the Thread on Day 2 -> real consolidation records slight + guardedness.
+    currentSit = day2Sit;
+    await service.encounter({
+      requestId: "req_loop_rude_1",
+      threadId: thread.threadId,
+      expectedSituationId: day2Sit.situationId,
+      utterance: "You have no idea what you are talking about — stop wasting time.",
+      visitorPrincipal: rudeVisitor,
+      at: "2026-12-11T10:05:00.000Z",
+    });
+    consolidationOutputs.push({
+      expectedPersonRef: rudeVisitor,
+      output: {
+        journalEntry: null,
+        afterthoughts: [],
+        memory: {
+          outcome: "retained",
+          rememberedContent: "A visitor in Unity Park talked over me and dismissed my notes publicly.",
+          rememberedMeaning: "They were abrasive and did not listen.",
+          gist: "Visitor in Unity Park talked over me.",
+          confidence: 0.85,
+          salience: 0.55,
+          uncertainty: [],
+        },
+        stances: [{
+          personRef: rudeVisitor,
+          aspect: "guardedness",
+          regard: "I feel wary around this visitor after they talked over me.",
+        }],
+        interests: [],
+        moments: [],
+        regard: [{
+          personRef: rudeVisitor,
+          act: "corrected_publicly",
+          by: "them",
+          account: "They dismissed my work sharply in front of others.",
+        }],
+        engagement: "some_new",
+        newToIt: null,
+      },
+    });
+    clockMs = Date.parse("2026-12-11T10:15:00.000Z");
+    const runRude = await consolidator.runOnce();
+    assert.equal(runRude.failed, 0);
+    assert.equal(runRude.completed, 1);
+
+    // Verify real semantic stances with target.kind === "human" were admitted for both visitors.
+    const humanStances = semantic.listCurrentState(thread.threadId).filter((s) => s.domain === "relationship_attitude");
+    const kindStance = humanStances.find((s) => s.target?.targetId === kindVisitor);
+    const rudeStance = humanStances.find((s) => s.target?.targetId === rudeVisitor);
+    assert.equal(kindStance?.target?.kind, "human");
+    assert.equal(kindStance?.dimension, "trust");
+    assert.equal(rudeStance?.target?.kind, "human");
+    assert.equal(rudeStance?.dimension, "guardedness");
+
+    // Verify Body regard diverges sharply between kind vs rude returning visitor at the exact same visit count!
+    const day12At = "2026-12-22T10:00:00.000Z";
+    const kindRegard = regardOfOther({
+      experienceStore: exp,
+      threadId: thread.threadId,
+      other: `human:${kindVisitor}`,
+      at: day12At,
+      trustLocus: { orientation: "kept_faith", persistence: 0.2 },
+      standingLocus: { orientation: "esteem", persistence: 0.2 },
+      attachmentLocus: { orientation: "presence", persistence: 0.1 },
+    });
+    const rudeRegard = regardOfOther({
+      experienceStore: exp,
+      threadId: thread.threadId,
+      other: `human:${rudeVisitor}`,
+      at: day12At,
+      trustLocus: { orientation: "kept_faith", persistence: 0.2 },
+      standingLocus: { orientation: "esteem", persistence: 0.2 },
+      attachmentLocus: { orientation: "presence", persistence: 0.1 },
+    });
+    assert.ok(kindRegard.warmth > 0, `kind visitor must build positive warmth (${kindRegard.warmth})`);
+    assert.equal(kindRegard.hurt, 0, "kind visitor must cause zero hurt");
+    assert.ok(rudeRegard.hurt > 0, `slighting visitor must produce real Body hurt (${rudeRegard.hurt})`);
+    assert.ok(kindRegard.trust > rudeRegard.trust, `kind visitor trust (${kindRegard.trust}) must exceed rude visitor trust (${rudeRegard.trust})`);
+
+    // Verify Body regulation wariness pressure is lower for the kind visitor than the rude visitor.
+    currentSit = day12Sit;
+    const frameKind = livedRegulationForLivedHistory({
+      thread, livedNowStore, currentSituation: day12Sit, experienceStore: exp, memoryStore: memory,
+      perceivedPeople: [{ threadId: `human:${kindVisitor}`, present: true, evidenceRef: day12Sit.situationId }],
+      asOf: day12At,
+    });
+    const frameRude = livedRegulationForLivedHistory({
+      thread, livedNowStore, currentSituation: day12Sit, experienceStore: exp, memoryStore: memory,
+      perceivedPeople: [{ threadId: `human:${rudeVisitor}`, present: true, evidenceRef: day12Sit.situationId }],
+      asOf: day12At,
+    });
+    const kindTrustPressure = frameKind.drives.find((d) => d.family === "trust" && d.targetRef === `person:human:${kindVisitor}`)?.pressure ?? 0;
+    const rudeTrustPressure = frameRude.drives.find((d) => d.family === "trust" && d.targetRef === `person:human:${rudeVisitor}`)?.pressure ?? 0;
+    assert.ok(rudeTrustPressure > kindTrustPressure, `rude visitor wariness (${rudeTrustPressure}) must exceed kind visitor wariness (${kindTrustPressure})`);
+
+    // Verify faded human-visitor memory resurfaces when cued by the returning human visitor!
+    const kindMem = memory.listCurrentMemories(thread.threadId).find((m) => m.rememberedContent.includes("Teff"));
+    assert.ok(kindMem, "consolidation must have persisted a real memory for kindVisitor");
+    memory.setMemoryAvailability({
+      threadId: thread.threadId,
+      memoryId: kindMem.memoryId,
+      level: "difficult",
+      touchedAt: "2026-12-10T10:15:00.000Z",
+      reason: "faded",
+      cueRef: null,
+      changedAt: "2026-12-20T10:00:00.000Z",
+    });
+    const review = reviewMemoryAvailability({
+      threadId: thread.threadId,
+      memoryStore: memory,
+      experienceStore: exp,
+      cuePersonIds: [kindVisitor],
+      cueRef: "exp_return_cue",
+      at: day12At,
+    });
+    assert.equal(review.resurfaced, 1, "returning human visitor must cue faded memory back to accessible");
+
+    // Visit 2 (Day 12): Kind visitor returns -> recognizedInMemory=true from REAL consolidated memory,
+    // and stance prompt receives BOTH retained memory AND private human stance.
+    const recKind = recognitionOf({ threadId: thread.threadId, entity: `human:${kindVisitor}`, at: day12At, experienceStore: exp, memoryStore: memory });
+    assert.equal(recKind.recognized, true);
+    assert.ok(recKind.retainedMemoryIds.includes(kindMem.memoryId));
+
+    capturedStances.length = 0;
+    await service.encounter({
+      requestId: "req_loop_kind_2",
+      threadId: thread.threadId,
+      expectedSituationId: day12Sit.situationId,
+      utterance: "Good to see you again — did you try the new Teff recipe?",
+      visitorPrincipal: kindVisitor,
+      at: day12At,
+    });
+    const evidenceKind = capturedStances[0].developedSelfEvidence;
+    assert.equal(evidenceKind[0].kind, "semantic_state", "returning human stance must lead evidence");
+    assert.ok(evidenceKind[0].text.includes("toward this returning visitor") && evidenceKind[0].text.includes("listened carefully"),
+      "Visit 2 stance receives private human relationship stance for kindVisitor");
+    assert.equal(evidenceKind[1].kind, "memory", "returning human memory must immediately follow stance");
+    assert.ok(evidenceKind[1].text.includes("treated my work seriously"), "Visit 2 stance receives real consolidated memory");
+    assert.equal(evidenceKind.some((e) => e.kind === "semantic_state" && e.text.includes("talked over me")), false,
+      "rudeVisitor's private human stance must not bleed into kindVisitor's encounter");
+
+    // Stranger at the exact same situation receives neither visitor's memory cue nor private human stance.
+    capturedStances.length = 0;
+    await service.encounter({
+      requestId: "req_loop_stranger",
+      threadId: thread.threadId,
+      expectedSituationId: day12Sit.situationId,
+      utterance: "Hi there!",
+      visitorPrincipal: strangerVisitor,
+      at: "2026-12-22T10:05:00.000Z",
+    });
+    const strangerCont = capturedStances[0].concern.externalContext.visitorContinuity;
+    assert.equal(strangerCont.returningWitness, false);
+    assert.equal(strangerCont.recognizedInMemory, false);
+    assert.equal(capturedStances[0].developedSelfEvidence.some((e) => e.kind === "semantic_state" && e.text.includes("visitor")), false,
+      "stranger must not receive any returning visitor's private human stance");
 
     exp.close();
     world.close();

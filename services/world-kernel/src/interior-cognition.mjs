@@ -123,15 +123,22 @@ function selectEvidence(threadId, sourceStores, policy, at, focus=null) {
   ));
 
   // This Thread's own regard for the person in focus comes before newer states.
+  // Private stances toward unnamed human visitors are scoped strictly to that
+  // returning visitor so two visitors never bleed into each other's context.
   const regardsFocus=(item)=>item.domain==="relationship_attitude"
     &&focusIds.has(item.target?.targetId);
   const states=[...(semanticStateStore.listCurrentState(threadId) ?? [])]
     .map((item) => owned(threadId, "semantic state", item.stateId, item))
+    .filter((item) => !(item.domain === "relationship_attitude"
+      && item.target?.kind === "human"
+      && !focusIds.has(item.target?.targetId)))
     .sort((left, right) => Number(regardsFocus(right)) - Number(regardsFocus(left))
       || String(right.asOf ?? "").localeCompare(String(left.asOf ?? "")))
     .slice(0, policy.maximumSemanticStates);
   const stateCandidate=item=>{
-    const target = item.target?.displayName ? ` toward ${item.target.displayName}` : "";
+    const target = item.target?.kind === "human" && regardsFocus(item)
+      ? " toward this returning visitor"
+      : item.target?.displayName ? ` toward ${item.target.displayName}` : "";
     return evidenceCandidate(
       item.stateId,
       "semantic_state",

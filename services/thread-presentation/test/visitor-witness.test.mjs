@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createPublicCurrentLifeApi } from "../src/http/current-life-api.mjs";
-import { issueVisitorWitness, verifyVisitorWitness } from "../src/visitor-witness.mjs";
+import { createVisitorRevocationStore, issueVisitorWitness, verifyVisitorWitness } from "../src/visitor-witness.mjs";
 
 const SECRET = "test-k2-visitor-witness-secret";
 
 function apiFixture() {
   const submitted = [];
+  const revocations = createVisitorRevocationStore();
   const api = createPublicCurrentLifeApi({
     viewerOrigin: "https://insidefibre.com",
     isPublicThread: async (id) => id === "thr_live",
@@ -21,9 +22,14 @@ function apiFixture() {
       };
     },
     issueVisitorWitness: () => issueVisitorWitness({ secret: SECRET, issuedAt: "2026-12-12T09:00:00.000Z" }),
-    verifyVisitorWitness: (token) => verifyVisitorWitness({ secret: SECRET, token }),
+    verifyVisitorWitness: (token) => verifyVisitorWitness({
+      secret: SECRET,
+      token,
+      isRevoked: (principal) => revocations.isRevoked(principal),
+    }),
+    revokeVisitorWitness: ({ visitorPrincipal }) => revocations.revoke(visitorPrincipal),
   });
-  return { api, submitted };
+  return { api, submitted, revocations };
 }
 
 test("visitor witness issues signed opt-in tokens, verifies them on /encounter, rejects forged tokens, and keeps anonymous visits working", async () => {
@@ -99,4 +105,25 @@ test("visitor witness issues signed opt-in tokens, verifies them on /encounter, 
   }));
   assert.equal(anon.status, 200);
   assert.equal(submitted[2].input.visitorPrincipal, undefined);
+
+  // Revoking a witness returns 204 and blocks future linking cleanly.
+  const revoked = await api.fetch(new Request("https://presentation.test/api/visitor/revoke", {
+    method: "POST",
+    headers: {
+      Origin: "https://insidefibre.com",
+      "X-Fibre-Visitor-Witness": issued.visitorWitness,
+    },
+  }));
+  assert.equal(revoked.status, 204);
+
+  const afterRevoke = await api.fetch(new Request("https://presentation.test/api/threads/thr_live/encounter", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Fibre-Visitor-Witness": issued.visitorWitness,
+    },
+    body: JSON.stringify({ requestId: "req_6", situationId: "sit_1", utterance: "Back after revoke." }),
+  }));
+  assert.equal(afterRevoke.status, 400);
+  assert.equal((await afterRevoke.json()).error, "invalid_visitor_witness");
 });

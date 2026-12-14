@@ -52,7 +52,9 @@ export function reviewMemoryAvailability({threadId,memoryStore,experienceStore=n
     identityAssertions:identityStore?.getCurrentIdentityView?.(threadId)?.assertions??[],
   });
   const cued=new Set(cueRef===null?[]:cuePersonIds.flatMap(personId=>
-    experienceStore?.listSharedExperienceRefs?.(threadId,personId,{before:at,limit:64})??[]));
+    String(personId).startsWith("person_")
+      ?(experienceStore?.listHumanExperienceRefs?.(threadId,personId,{before:at,limit:64})??[])
+      :(experienceStore?.listSharedExperienceRefs?.(threadId,personId,{before:at,limit:64})??[])));
   let faded=0,resurfaced=0;
   for(const memory of memories){
     const held=levels.get(memory.memoryId)??null;

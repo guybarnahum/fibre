@@ -125,7 +125,11 @@ function livedContext({
     thread:structuredClone(thread),
     situation:structuredClone(situation),
     semanticStates:Object.freeze(
-      semanticStateStore.listCurrentState(threadId).map((state) => structuredClone(state)),
+      semanticStateStore.listCurrentState(threadId)
+        .filter((state) => !(state.domain === "relationship_attitude"
+          && state.target?.kind === "human"
+          && state.target?.targetId !== visitorPrincipal))
+        .map((state) => structuredClone(state)),
     ),
     memories:Object.freeze(selected.map((memory) => structuredClone(memory))),
   });

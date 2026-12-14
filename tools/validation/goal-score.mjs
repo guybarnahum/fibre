@@ -493,6 +493,72 @@ export function scoreWorldRun({
     const teachPerThreadWeek = round2((peerTeachings / nLiving) * (7 / windowDays));
     const g42Score = peerTeachings === 0 ? -0.30 : round2(clamp((teachPerThreadWeek * 0.80) - 0.30, -0.30, 0.50));
 
+    // G4.3: returning human-Thread working continuity (measured only when human visits exist in World DB)
+    let g43Leaf = null;
+    if (tableExists(db, "thread_human_encounters")) {
+      const hRows = db.prepare(`
+        SELECT thread_id, visitor_principal, encounter_ref, experience_ref, occurred_at
+        FROM thread_human_encounters
+        WHERE occurred_at <= ?
+      `).all(to);
+      if (hRows.length > 0) {
+        const pairCounts = new Map();
+        const visitorPrincipals = new Set();
+        const refsByPair = new Map();
+        for (const r of hRows) {
+          visitorPrincipals.add(r.visitor_principal);
+          const key = `${r.thread_id}::${r.visitor_principal}`;
+          pairCounts.set(key, (pairCounts.get(key) ?? 0) + 1);
+          const set = refsByPair.get(key) ?? new Set();
+          set.add(r.encounter_ref);
+          if (r.experience_ref) set.add(r.experience_ref);
+          refsByPair.set(key, set);
+        }
+        const returningPairs = [...pairCounts.entries()].filter(([, n]) => n >= 2);
+        let rememberedPairs = 0;
+        if (tableExists(db, "autobiographical_memory_records")) {
+          const mRows = db.prepare(`
+            SELECT thread_id, json_extract(record_json, '$.eventRefs') AS event_refs
+            FROM autobiographical_memory_records
+            WHERE status = 'current'
+          `).all();
+          const memRefsByThread = new Map();
+          for (const m of mRows) {
+            const list = memRefsByThread.get(m.thread_id) ?? new Set();
+            for (const ref of JSON.parse(m.event_refs ?? "[]")) list.add(ref);
+            memRefsByThread.set(m.thread_id, list);
+          }
+          for (const [key] of returningPairs) {
+            const [tid] = key.split("::");
+            const mRefs = memRefsByThread.get(tid);
+            const pRefs = refsByPair.get(key);
+            if (mRefs && pRefs && [...pRefs].some((ref) => mRefs.has(ref))) rememberedPairs += 1;
+          }
+        }
+        let humanRegardCount = 0;
+        if (tableExists(db, "thread_perceived_regard")) {
+          humanRegardCount = db.prepare(`
+            SELECT COUNT(*) AS n FROM thread_perceived_regard
+            WHERE person_thread_id LIKE 'person_%' AND as_of <= ?
+          `).get(to).n;
+        }
+        // 1 structural (+0.30 witness live) + 2 behavioral (+0.40 recall + +0.30 trust/regard shift)
+        const g43Raw = round2(clamp(
+          0.30
+          + (rememberedPairs > 0 ? 0.40 : 0.00)
+          + (returningPairs.length > 0 && humanRegardCount > 0 ? 0.30 : 0.00),
+          -1, 1,
+        ));
+        g43Leaf = {
+          id: "G4.3",
+          score: g43Raw,
+          evidenceKind: "behavioral",
+          rehearsal,
+          gap: `${hRows.length} opted-in human visit(s) across ${visitorPrincipals.size} visitor(s), ${returningPairs.length} returning pair(s), ${rememberedPairs} with Thread-retained memory, ${humanRegardCount} perceived-regard act(s).`,
+        };
+      }
+    }
+
     // G5.1: ambience A/B only when explicitly requested via --ambience
     let g51Leaf = null;
     let abSummary = null;
@@ -625,6 +691,7 @@ export function scoreWorldRun({
         rehearsal,
         gap: `${peerTeachings} verified conversation-sourced knowledge events (${teachPerThreadWeek}/Thread-week).`,
       },
+      ...(g43Leaf ? [g43Leaf] : []),
       ...(g51Leaf ? [g51Leaf] : []),
       ...(g52Leaf ? [g52Leaf] : []),
       {
