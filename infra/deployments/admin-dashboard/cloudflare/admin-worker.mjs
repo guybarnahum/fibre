@@ -73,6 +73,7 @@ import {
   proxyWorldEvents,
   readAdminCanonicalPhoto,
   readAdminEconomyOverview,
+  readAdminThreadWorkCv,
   searchBirthPlaces,
   serviceBinding,
   threadRegistry,
@@ -88,6 +89,7 @@ export {
   proxyFinCardVerify,
   readAdminCanonicalPhoto,
   readAdminEconomyOverview,
+  readAdminThreadWorkCv,
 } from "./admin-service-proxies.mjs";
 
 // ---------------------------------------------------------------------------
@@ -98,6 +100,7 @@ const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/u;
 const THREAD_IDENTITY_ROUTE = /^\/api\/threads\/([^/]+)\/identity$/u;
 const THREAD_CANONICAL_PHOTO_ROUTE = /^\/api\/threads\/([^/]+)\/canonical-photo\/([^/]+)$/u;
 const THREAD_OBSERVATORY_ROUTE = /^\/api\/threads\/([^/]+)\/observatory$/u;
+const THREAD_WORK_CV_ROUTE = /^\/api\/threads\/([^/]+)\/cv$/u;
 const THREAD_JOURNAL_ROUTE = /^\/api\/threads\/([^/]+)\/journal$/u;
 const THREAD_MEETING_ROUTE = /^\/api\/threads\/([^/]+)\/meet-threads$/u;
 const THREAD_REPAIR_ROUTE = /^\/api\/threads\/([^/]+)\/repair$/u;
@@ -179,6 +182,7 @@ export default {
     const identityMatch = THREAD_IDENTITY_ROUTE.exec(url.pathname);
     const canonicalPhotoMatch = THREAD_CANONICAL_PHOTO_ROUTE.exec(url.pathname);
     const observatoryMatch = THREAD_OBSERVATORY_ROUTE.exec(url.pathname);
+    const threadWorkCvMatch = THREAD_WORK_CV_ROUTE.exec(url.pathname);
     const journalMatch = THREAD_JOURNAL_ROUTE.exec(url.pathname);
     const meetingMatch = THREAD_MEETING_ROUTE.exec(url.pathname);
     const repairMatch = THREAD_REPAIR_ROUTE.exec(url.pathname);
@@ -222,7 +226,7 @@ export default {
     const economyOverview = url.pathname === ECONOMY_OVERVIEW_ROUTE;
     const societyOverview = url.pathname === SOCIETY_OVERVIEW_ROUTE;
     const adminLive = url.pathname === ADMIN_LIVE_ROUTE;
-    const adminGet = request.method === "GET" && (ageAnchorsMatch || ageAnchorCanonicalMatch || ageAnchorCandidateMatch || ageAnchorPortraitMatch || worldEvents || societyOverview || identityMatch || canonicalPhotoMatch || observatoryMatch || journalMatch || repairMatch || fidPhotoCorrectionMatch || assetMatch || threadPopulation || threadPopulationEntryMatch || appearanceCoverageRequest || appearanceExperimentsRequest || appearanceExperimentMatch || appearanceExperimentReportMatch || appearanceExperimentCompareMatch || appearanceExperimentImageMatch || appearanceExperimentReviewMatch || appearanceExperimentApprovalMatch || threadBirth || birthItem || stillbornBirthsRequest || birthInspectionMatch || birthplaces || birthPlaceSearch || infraMonitor || libraryCatalog || libraryEditionTextMatch || economyOverview || adminLive);
+    const adminGet = request.method === "GET" && (ageAnchorsMatch || ageAnchorCanonicalMatch || ageAnchorCandidateMatch || ageAnchorPortraitMatch || worldEvents || societyOverview || identityMatch || canonicalPhotoMatch || observatoryMatch || threadWorkCvMatch || journalMatch || repairMatch || fidPhotoCorrectionMatch || assetMatch || threadPopulation || threadPopulationEntryMatch || appearanceCoverageRequest || appearanceExperimentsRequest || appearanceExperimentMatch || appearanceExperimentReportMatch || appearanceExperimentCompareMatch || appearanceExperimentImageMatch || appearanceExperimentReviewMatch || appearanceExperimentApprovalMatch || threadBirth || birthItem || stillbornBirthsRequest || birthInspectionMatch || birthplaces || birthPlaceSearch || infraMonitor || libraryCatalog || libraryEditionTextMatch || economyOverview || adminLive);
     const finVerify = url.pathname === FIN_VERIFY_ROUTE;
     const adminPost = request.method === "POST" && (ageAnchorCleanupMatch || ageAnchorCandidateMatch || repairMatch || fidReissueMatch || fidPhotoCorrectionMatch || meetingMatch || finVerify || threadBirth || birthItem || infraMonitor || threadLabels || appearanceExperimentsRequest || appearanceExperimentVisualMatch || appearanceExperimentReviewMatch || appearanceExperimentReviewDecisionMatch || appearanceExperimentReviewReopenMatch || appearanceExperimentAlignmentMatch || appearanceExperimentRerunMatch || appearanceExperimentShadowMatch || appearanceExperimentCandidateMatch || appearanceExperimentApprovalMatch || appearanceExperimentAdmissionMatch);
     const adminDelete = request.method === "DELETE" && (appearanceExperimentMatch || appearanceExperimentAlignmentMatch);
@@ -672,6 +676,10 @@ export default {
             return json(400,{error:"unsupported_observatory_view"});
           }
           return proxyThreadObservatory(env, threadId, view);
+        }
+        if (threadWorkCvMatch) {
+          const threadId = decodeId("threadId", threadWorkCvMatch[1]);
+          return json(200, await readAdminThreadWorkCv(env, threadId));
         }
         if (canonicalPhotoMatch) {
           const threadId = decodeId("threadId", canonicalPhotoMatch[1]);

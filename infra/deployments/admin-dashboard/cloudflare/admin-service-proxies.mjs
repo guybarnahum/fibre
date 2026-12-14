@@ -186,6 +186,53 @@ export async function proxySocietyOverview(env,hours){
   return new Response(upstream.body,{ status:upstream.status, headers:noStoreJsonHeaders() });
 }
 
+export async function readAdminThreadWorkCv(env, threadId) {
+  if (typeof env?.WORK_MARKET?.fetch !== "function") {
+    return Object.freeze({
+      contract: "fibre-admin-thread-cv-v1",
+      threadId,
+      bound: false,
+      cv: null,
+      error: null,
+    });
+  }
+  const actorRef = `thread:${threadId}`;
+  try {
+    const headers = { Accept: "application/json" };
+    const token = env.FIBRE_PRIVATE_TOKEN || env.FIBRE_WORLD_PRIVATE_TOKEN;
+    if (token) headers["x-fibre-private-token"] = token;
+    const response = await env.WORK_MARKET.fetch(new Request(
+      `https://work-market.internal/cv/${encodeURIComponent(actorRef)}`,
+      { headers },
+    ));
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || payload === null) {
+      return Object.freeze({
+        contract: "fibre-admin-thread-cv-v1",
+        threadId,
+        bound: true,
+        cv: null,
+        error: `Work Market HTTP ${response.status}`,
+      });
+    }
+    return Object.freeze({
+      contract: "fibre-admin-thread-cv-v1",
+      threadId,
+      bound: true,
+      cv: payload,
+      error: null,
+    });
+  } catch (error) {
+    return Object.freeze({
+      contract: "fibre-admin-thread-cv-v1",
+      threadId,
+      bound: true,
+      cv: null,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
 export async function proxyThreadObservatory(env, threadId, view=null) {
   const suffix=["current","origins","body"].includes(view)?"?view="+view:"";
   const upstream = await serviceBinding(env, "WORLD_KERNEL").fetch(new Request(

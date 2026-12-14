@@ -519,3 +519,77 @@ test("GET /api/society/overview proxies bounded stored-facts society overview fr
   assert.equal(body.contract, "fibre-society-overview-v1");
   assert.equal(body.mode, "live");
 });
+
+test("GET /api/threads/:threadId/cv returns live Work Market verifiable CV when bound and degrades gracefully when unbound", async () => {
+  const { mkdtempSync, rmSync } = await import("node:fs");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const { createSqliteStateInfraDriver } = await import("#infra/providers/local/sqlite-state");
+  const { createWorkMarketHandler, openWorkMarketStore } = await import("#services/work-market/src/index.mjs");
+  const { readAdminThreadWorkCv } = await import("./admin-worker.mjs");
+
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fibre-admin-cv-"));
+  const wmStore = openWorkMarketStore({
+    infraDriver: createSqliteStateInfraDriver({ driverId: "adm-cv", scopes: { wm: path.join(dir, "wm.sqlite") } }),
+    stateScopeId: "wm",
+  });
+  try {
+    const wmHandler = createWorkMarketHandler({ store: wmStore });
+    const { offer } = wmStore.admitOffer({
+      buyerRef: "org:addis_press",
+      title: "Historical synthesis",
+      brief: "Compare two readings.",
+      craftKind: "writing",
+      deliverableKind: "memo",
+      acceptanceCriteria: "Grounded.",
+      deadlineAt: "2026-12-30T18:00:00.000Z",
+      compensationCredits: 120,
+      permissions: ["read_public_library"],
+    }, { createdAt: "2026-12-21T08:00:00.000Z" });
+    const { contract } = wmStore.acceptOffer({
+      offerId: offer.offerId,
+      offerDigest: offer.offerDigest,
+      actorRef: "thread:thr_habiba_001",
+      outwardReply: "Accepted.",
+      agreedCredits: 120,
+      agreedDeadlineAt: offer.deadlineAt,
+      acceptedAt: "2026-12-21T09:00:00.000Z",
+    });
+    const deliverable = wmStore.recordDeliverable({
+      contractId: contract.contractId,
+      actorRef: "thread:thr_habiba_001",
+      summary: "Delivered synthesis.",
+      contentText: "Full essay.",
+      submittedAt: "2026-12-22T10:00:00.000Z",
+    });
+    wmStore.recordOutcome({
+      contractId: contract.contractId,
+      deliverableId: deliverable.deliverableId,
+      buyerRef: "org:addis_press",
+      verdict: "accepted",
+      feedback: "Strong synthesis.",
+      settledCredits: 120,
+      recordedAt: "2026-12-22T12:00:00.000Z",
+    });
+
+    const baseEnv = { FIBRE_ENVIRONMENT: "staging", FIBRE_PRIVATE_TOKEN: "tok_admin_cv" };
+    const bound = await readAdminThreadWorkCv({
+      ...baseEnv,
+      WORK_MARKET: { fetch: (req) => wmHandler(req) },
+    }, "thr_habiba_001");
+    assert.equal(bound.contract, "fibre-admin-thread-cv-v1");
+    assert.equal(bound.bound, true);
+    assert.equal(bound.error, null);
+    assert.equal(bound.cv.experienceSummary.completedDeliveries, 1);
+    assert.equal(bound.cv.domains[0].craftKind, "writing");
+    assert.match(bound.cv.cvDigest, /^sha256:/u);
+
+    const unbound = await readAdminThreadWorkCv(baseEnv, "thr_habiba_001");
+    assert.equal(unbound.bound, false);
+    assert.equal(unbound.cv, null);
+    assert.equal(unbound.error, null);
+  } finally {
+    wmStore.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

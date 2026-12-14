@@ -52,6 +52,20 @@ function statusPill(label, tone) {
   return el("span", `pill pill-${tone}`, label);
 }
 
+function threadCvLinkCell(actorRef) {
+  const td = el("td");
+  const text = String(actorRef ?? "—");
+  if (text.startsWith("thread:")) {
+    const threadId = text.slice("thread:".length);
+    const link = el("a", null, text);
+    link.href = `/thread/${encodeURIComponent(threadId)}#work-cv`;
+    td.append(link);
+  } else {
+    td.textContent = text;
+  }
+  return td;
+}
+
 function renderServiceStrip(model) {
   const strip = el("section", "panel");
   const head = el("div", "panel-head");
@@ -146,7 +160,7 @@ function renderFunnelPanel(model) {
       const tr = el("tr");
       tr.append(
         el("td", null, c.title ?? c.contractId),
-        el("td", null, c.actorRef ?? "—"),
+        threadCvLinkCell(c.actorRef),
         el("td", null, c.buyerRef ?? "—"),
         el("td", null, `${formatCredits(c.agreedCredits)} (${formatUsdFromCredits(c.agreedCredits)})`),
         el("td", null, String(c.offerDigest ?? "").slice(0, 18)),
@@ -183,7 +197,7 @@ function renderAccountsPanel(model) {
   for (const acct of model.banking.accounts) {
     const tr = el("tr");
     tr.append(
-      el("td", null, acct.accountRef),
+      acct.ownerKind === "thread" ? threadCvLinkCell(acct.accountRef) : el("td", null, acct.accountRef),
       el("td", null, acct.ownerKind),
       el("td", null, formatCredits(acct.balance)),
       el("td", null, formatUsdFromCredits(acct.balance)),

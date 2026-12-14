@@ -7,6 +7,7 @@ import { threadAppearanceSection } from "./thread-appearance-ui.js";
 import { renderThreadHealth } from "./thread-repair-ui.js";
 import { createThreadEditButton } from "./thread-edit-menu.js";
 import { createLifeBodyScrubberPanel } from "./thread-scrubber-ui.js";
+import { createThreadWorkCvPanel } from "./thread-cv-ui.js";
 import { shortHandle } from "./ref-display.mjs";
 import {
   fetchThreadObservatory,
@@ -75,7 +76,7 @@ function compactThreadTabs(view,{threadId,name,livedNow}){
   const hero=view.querySelector(":scope > .thread-person-hero");
   const tabs=node("nav","thread-detail-tabs");
   tabs.setAttribute("aria-label","Thread detail sections");
-  const panels=new Map(["overview","scrubber","identity","maintenance"].map(key=>{
+  const panels=new Map(["overview","scrubber","work-cv","identity","maintenance"].map(key=>{
     const panel=node("section","thread-detail-panel");
     panel.dataset.threadTab=key;
     panel.id="thread-tab-"+key;
@@ -83,6 +84,8 @@ function compactThreadTabs(view,{threadId,name,livedNow}){
   }));
   const scrubber=createLifeBodyScrubberPanel(threadId);
   panels.get("scrubber").append(scrubber.element);
+  const workCv=createThreadWorkCvPanel(threadId);
+  panels.get("work-cv").append(workCv.element);
   for(const section of [...view.children]){
     if(section===hero)continue;
     const title=section.querySelector(":scope > .thread-person-section-head h3")?.textContent;
@@ -121,10 +124,11 @@ function compactThreadTabs(view,{threadId,name,livedNow}){
       button.tabIndex=active?0:-1;
     }
     if(key==="scrubber")void scrubber.loadOnce();
+    if(key==="work-cv")void workCv.loadOnce();
   };
   for(const [key,label] of [
     ["overview","Overview"],["scrubber","Life & Body Scrubber"],
-    ["identity","Identity & Body"],["maintenance","Maintenance"],
+    ["work-cv","Work CV"],["identity","Identity & Body"],["maintenance","Maintenance"],
   ]){
     const button=node("button","thread-detail-tab",label);
     button.type="button";
@@ -136,7 +140,10 @@ function compactThreadTabs(view,{threadId,name,livedNow}){
   }
   tabs.setAttribute("role","tablist");
   view.replaceChildren(hero,tabs,...panels.values());
-  activate(location.hash==="#correct-official-id-photo"?"identity":"overview");
+  const initialTab=location.hash==="#correct-official-id-photo"
+    ?"identity"
+    :location.hash==="#work-cv"?"work-cv":"overview";
+  activate(initialTab);
   return view;
 }
 
