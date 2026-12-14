@@ -3,6 +3,7 @@
 import { situationInMind } from "./situation-in-mind.mjs";
 import { memoryInMind } from "./memory-in-mind.mjs";
 import { promptRequest } from "./cognition-prompts.mjs";
+import { stableSemanticStatesForPrompt } from "./semantic-state.mjs";
 import {
   assertExactKeys,
   assertId,
@@ -24,12 +25,7 @@ function boundedMemories(memories){
 }
 
 function semanticContext(states){
-  return (Array.isArray(states)?states:[]).map((state)=>({
-    domain:state.domain,
-    dimension:state.dimension,
-    target:state.target??null,
-    state:state.state,
-  }));
+  return stableSemanticStatesForPrompt(states);
 }
 
 const OPAQUE_PROVENANCE_REF = /^[a-z][a-z0-9]{1,11}_[0-9a-f]{16,}$/u;

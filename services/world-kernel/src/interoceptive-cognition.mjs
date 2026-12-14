@@ -10,7 +10,7 @@ import {
   canonicalJson,
   sha256,
 } from "./persistence-common.mjs";
-import { BUILTIN_SEMANTIC_DIMENSIONS } from "./semantic-state.mjs";
+import { BUILTIN_SEMANTIC_DIMENSIONS, stableSemanticStatesForPrompt } from "./semantic-state.mjs";
 
 const INTERPRETABLE_DIMENSIONS = BUILTIN_SEMANTIC_DIMENSIONS
   .filter(({ domain }) => domain === "emotion" || domain === "need");
@@ -42,15 +42,6 @@ const RESPONSE_SCHEMA = Object.freeze({
   },
 });
 
-
-function stateContextForPrompt(record) {
-  return {
-    domain: record.domain,
-    dimension: record.dimension,
-    target: record.target,
-    state: record.state,
-  };
-}
 
 function driveContext(drive) {
   return {
@@ -148,7 +139,7 @@ export async function interpretIntrinsicRegulation({
   }
 
   const rawCurrentStates = semanticStateStore.listCurrentState(thread.threadId);
-  const currentSemanticState = rawCurrentStates.map(stateContextForPrompt);
+  const currentSemanticState = stableSemanticStatesForPrompt(rawCurrentStates);
   const { evidenceRefs: _omittedEvidenceRefs, ...interoceptionForPrompt } = interoception;
   const input = {
     thread: {

@@ -227,8 +227,36 @@ function selectEvidence(threadId, sourceStores, policy, at, focus=null) {
     evidenceBytes += bytes;
   }
 
+  // After priority & byte-budget admission, keep focus-person regard and shared
+  // moments leading when facing someone (attention salience), while ordering
+  // non-focus Thread evidence stable-first for provider prompt-cache reuse.
+  const focusLeadRefs = new Set([
+    ...states.filter(regardsFocus).map((item) => item.stateId),
+    ...candidates.filter((item) => item.kind === "moment").map((item) => item.ref),
+  ]);
+  const EVIDENCE_STABILITY = {
+    identity: 0,
+    livelihood: 1,
+    interest: 2,
+    skill: 3,
+    memory: 4,
+    relationship: 5,
+    semantic_state: 6,
+    moment: 7,
+  };
+  const lead = focusIds.size > 0
+    ? evidence.filter((item) => focusLeadRefs.has(item.ref))
+    : [];
+  const rest = (focusIds.size > 0
+    ? evidence.filter((item) => !focusLeadRefs.has(item.ref))
+    : evidence
+  ).sort((left, right) =>
+    (EVIDENCE_STABILITY[left.kind] ?? 6) - (EVIDENCE_STABILITY[right.kind] ?? 6)
+    || String(left.ref).localeCompare(String(right.ref)));
+  const ordered = [...lead, ...rest];
+
   return Object.freeze({
-    evidence:Object.freeze(evidence),
+    evidence:Object.freeze(ordered),
     evidenceBytes,
   });
 }

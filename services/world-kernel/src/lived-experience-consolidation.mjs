@@ -3,24 +3,26 @@
 // journals, perceived regard (ADR-0037), interests/livelihood updates, heard
 // knowledge (ADR-0041), and delayed contact afterthoughts.
 import {EXPERIENCE_CONSOLIDATION_DELAY_MS} from "./lived-experience-consolidation-scheduler.mjs";
-import {promptRequest} from "./cognition-prompts.mjs";
 import {observablePerson} from "./world-observable-person.mjs";
 import {assertDescriptiveSemanticState} from "./semantic-state.mjs";
-import {GIST_SCHEMA,keptGist,writeMissingGists} from "./memory-gists.mjs";
+import {writeMissingGists} from "./memory-gists.mjs";
 import {reviewMemoryAvailability} from "./memory-availability.mjs";
 import {
-  INTEREST_CHANGE_LIMIT,INTEREST_CHANGE_SCHEMA,admitInterestChanges,
-  formFormativeInterests,interestsInReflection,
+  admitInterestChanges,
+  formFormativeInterests,
 } from "./thread-interests.mjs";
-import {MOMENT_SCHEMA,admitMoments,momentsInReflection,normalizeMoments} from "./felt-expertise.mjs";
+import {admitMoments,momentsInReflection} from "./felt-expertise.mjs";
 import {formLivelihood,livelihoodPlaceOffer,strandedLivelihood} from "./thread-livelihood.mjs";
-import {REGARD_SCHEMA,admitRegard,normalizeRegard} from "./perceived-regard.mjs";
-import {ENGAGEMENT_READINGS,RECORDED_READINGS} from "./engagement.mjs";
+import {admitRegard} from "./perceived-regard.mjs";
 import {learnedFromTelling} from "./knowledge.mjs";
 import {createExchangeMeaning} from "./exchange-meaning.mjs";
 import {createRepeatedGroundNaming} from "./repeated-ground.mjs";
 import {livedRegulationForLivedHistory} from "./lived-now-regulation.mjs";
 import {feltSocialBody} from "./interoceptive-cognition.mjs";
+import {
+  formConsolidationDecision as formDecision,
+  normalizeConsolidationDecision as normalizeDecision,
+} from "./lived-experience-consolidation-cognition.mjs";
 import {
   AUTOBIOGRAPHICAL_MEMORY_FORMAT_V2,
   AUTOBIOGRAPHICAL_MEMORY_POLICY,
@@ -28,12 +30,8 @@ import {
   autobiographicalMemoryId,
 } from "./autobiographical-memory-domain.mjs";
 import {
-  assertFiniteNumber,
   assertId,
   assertIsoTimestamp,
-  assertNonEmpty,
-  assertPlainObject,
-  assertStringArray,
   canonicalJson,
   sha256,
 } from "./persistence-common.mjs";
@@ -47,10 +45,6 @@ const MEMORY_LIMIT=6;
 // every few minutes, and the reflection is never dropped.
 const RETRY_MIN_MS=30*60_000;
 const RETRY_MAX_MS=24*60*60_000;
-// The ways one Thread may regard another (registered relationship_attitude
-// dimensions). The first-person description, not the aspect, carries meaning.
-const STANCE_ASPECTS=Object.freeze(["fondness","trust","respect","attachment","resentment","guardedness"]);
-const STANCE_LIMIT=2;
 
 function requireMethod(name,value,method){
   if(!value||typeof value!=="object"||typeof value[method]!=="function"){
@@ -69,261 +63,6 @@ function livelihoodPlaces(livedNowStore,threadId,recordedAt){
     ...(livedNowStore.listKnownPlaces?.(threadId)??[]),...(livedNowStore.listKnownPublicPlaces?.(threadId)??[]),
     ...(livedNowStore.listPublicPlacesNearCurrentLife?.(threadId,{limit:6})??[])])
     .filter(place=>!seen.has(place.ref)&&seen.add(place.ref)).slice(0,16);
-}
-
-function boundedMemories(memories){
-  return [...memories]
-    .sort((left,right)=>Date.parse(right.asOf)-Date.parse(left.asOf))
-    .slice(0,MEMORY_LIMIT)
-    .map((memory)=>({
-      memoryId:memory.memoryId,
-      rememberedContent:memory.rememberedContent??null,
-      rememberedMeaning:memory.rememberedMeaning??null,
-      salience:memory.salience,
-      accessibility:memory.accessibility,
-      asOf:memory.asOf,
-    }));
-}
-
-function semanticContext(states){
-  return states.map((state)=>({
-    domain:state.domain,
-    dimension:state.dimension,
-    target:state.target??null,
-    state:state.state,
-  }));
-}
-
-function normalizeStances(stances){
-  if(!Array.isArray(stances)||stances.length>STANCE_LIMIT){
-    throw new TypeError(`experience consolidation stances must contain at most ${STANCE_LIMIT} items`);
-  }
-  return Object.freeze(stances.map((item,index)=>{
-    assertPlainObject(`experience consolidation stances[${index}]`,item);
-    assertNonEmpty(`experience consolidation stances[${index}].personRef`,item.personRef);
-    if(!STANCE_ASPECTS.includes(item.aspect)){
-      throw new TypeError("experience consolidation stance aspect is invalid");
-    }
-    assertNonEmpty(`experience consolidation stances[${index}].regard`,item.regard);
-    return Object.freeze({personRef:item.personRef,aspect:item.aspect,regard:item.regard.trim()});
-  }));
-}
-
-function normalizeDecision(output){
-  assertPlainObject("experience consolidation decision",output);
-  const journalEntry=output.journalEntry??null;
-  if(journalEntry!==null)assertNonEmpty("experience consolidation journalEntry",journalEntry);
-  if(!Array.isArray(output.afterthoughts)||output.afterthoughts.length>3){
-    throw new TypeError("experience consolidation afterthoughts must contain at most 3 items");
-  }
-  const afterthoughts=output.afterthoughts.map((item,index)=>{
-    assertPlainObject(`experience consolidation afterthoughts[${index}]`,item);
-    if(!["insight","question","intention"].includes(item.kind)){
-      throw new TypeError("experience consolidation afterthought kind is invalid");
-    }
-    assertNonEmpty(`experience consolidation afterthoughts[${index}].text`,item.text);
-    return Object.freeze({kind:item.kind,text:item.text.trim()});
-  });
-
-  const stances=normalizeStances(output.stances??[]);
-  // Decisions recorded before interests existed have none.
-  const interests=Object.freeze((Array.isArray(output.interests)?output.interests:[])
-    .slice(0,INTEREST_CHANGE_LIMIT)
-    .filter(item=>item!==null&&typeof item==="object"
-      &&["form","deepen","revise","let_go"].includes(item.change)
-      &&(item.interestRef===null||typeof item.interestRef==="string"))
-    .map(item=>Object.freeze({change:item.change,interestRef:item.interestRef,
-      subject:item.subject,draw:item.draw,selfImage:item.selfImage,
-      openQuestions:Object.freeze(Array.isArray(item.openQuestions)?[...item.openQuestions]:[]),
-      standing:item.standing??null})));
-  const moments=normalizeMoments(output.moments);
-  const regard=normalizeRegard(output.regard);
-  // How these experiences held this Thread, in its own reading (S5b);
-  // decisions recorded before readings existed have none.
-  const engagement=RECORDED_READINGS.includes(output.engagement)?output.engagement:null;
-  // What in them was new to it, in its own words (S5b repair).
-  const newToIt=typeof output.newToIt==="string"&&output.newToIt.trim()!==""?output.newToIt.trim().slice(0,200):null;
-
-  assertPlainObject("experience consolidation memory",output.memory);
-  const memory=output.memory;
-  if(!["not_remembered","retained"].includes(memory.outcome)){
-    throw new TypeError("experience consolidation memory outcome is invalid");
-  }
-  assertStringArray("experience consolidation memory uncertainty",memory.uncertainty);
-  if(memory.outcome==="not_remembered"){
-    return Object.freeze({
-      journalEntry,
-      afterthoughts:Object.freeze(afterthoughts),
-      stances,
-      interests,
-      moments,
-      regard,
-      engagement,
-      newToIt,
-      memory:Object.freeze({
-        outcome:"not_remembered",
-        rememberedContent:null,
-        rememberedMeaning:null,
-        gist:null,
-        confidence:null,
-        salience:null,
-        uncertainty:Object.freeze([...memory.uncertainty]),
-      }),
-    });
-  }
-  // A gist is optional (decisions recorded before gists have none); one too
-  // slight to carry the memory, or cut off, is not kept, and the memory is held in full.
-  const gist=keptGist(memory.gist);
-  assertNonEmpty("experience consolidation rememberedContent",memory.rememberedContent);
-  if(memory.rememberedMeaning!==null)assertNonEmpty(
-    "experience consolidation rememberedMeaning",
-    memory.rememberedMeaning,
-  );
-  assertFiniteNumber("experience consolidation confidence",memory.confidence,{minimum:0});
-  assertFiniteNumber("experience consolidation salience",memory.salience,{minimum:0});
-  if(memory.confidence>1||memory.salience>1){
-    throw new TypeError("experience consolidation memory scores must be at most 1");
-  }
-  return Object.freeze({
-    journalEntry,
-    afterthoughts:Object.freeze(afterthoughts),
-    stances,
-    interests,
-    moments,
-    regard,
-    engagement,
-    newToIt,
-    memory:Object.freeze({
-      outcome:"retained",
-      rememberedContent:memory.rememberedContent,
-      rememberedMeaning:memory.rememberedMeaning,
-      gist,
-      confidence:memory.confidence,
-      salience:memory.salience,
-      uncertainty:Object.freeze([...memory.uncertainty]),
-    }),
-  });
-}
-
-function decisionRequestId(input){
-  return `experience-consolidation_${sha256(canonicalJson(input))}`;
-}
-
-async function formDecision({
-  consolidation,
-  thread,
-  situation,
-  experiences,
-  encounterStories,
-  semanticStates,
-  memories,
-  people,
-  interests,
-  moments,
-  sameGround=null,
-  body=[],
-  modelAdapter,
-}){
-  const storyById=new Map(encounterStories.map((story)=>[story.encounterId,story]));
-  // Stable self first, this cluster's evidence and identity last, so one
-  // Thread's successive consolidations share a prompt prefix.
-  const input={
-    thread:{
-      threadId:thread.threadId,
-      name:thread.identity?.name??null,
-      selfDescription:thread.identity?.selfDescription??"",
-      selfModel:thread.currentState?.selfModel??"",
-      stableTendencies:structuredClone(thread.genome?.textualTraits??{}),
-      unresolvedIntentions:[...(thread.currentState?.unresolvedIntentions??[])],
-    },
-    semanticStates:semanticContext(semanticStates),
-    interests:interestsInReflection(interests),
-    recentMoments:moments,
-    priorMemories:boundedMemories(memories),
-    experiencedSituation:structuredClone(situation),
-    experiences:experiences.map((experience)=>({
-      experienceId:experience.experienceId,
-      occurredAt:experience.occurredAt,
-      experiencedAs:experience.experienceText??null,
-      encounterStory:structuredClone(storyById.get(experience.encounterRef)?.story??null),
-    })),
-    people:people.map(person=>({personRef:person.personRef,name:person.name,
-      appearance:person.appearance})),
-    // A fact for this Thread's own reading: whether these experiences went
-    // over ground it has covered lately.
-    ...(sameGround===null?{}:{sameGround}),
-    // How its own Body feels as it looks back (Body-drives plan C3).
-    ...(body.length===0?{}:{body:[...body]}),
-    consolidation:{
-      consolidationId:consolidation.consolidationId,
-      startedAt:consolidation.startedAt,
-    },
-  };
-
-  const invocation=await modelAdapter.invoke({
-    ...promptRequest("experience.consolidation",{threadId:thread.threadId}),
-    cacheThrough:"interests",
-    input,
-    responseSchema:{
-      type:"object",
-      additionalProperties:false,
-      required:["journalEntry","memory","afterthoughts","stances","interests","moments","regard","engagement","newToIt"],
-      properties:{
-        journalEntry:{anyOf:[{type:"string",minLength:1},{type:"null"}]},
-        afterthoughts:{
-          type:"array",
-          maxItems:3,
-          items:{
-            type:"object",
-            additionalProperties:false,
-            required:["kind","text"],
-            properties:{
-              kind:{type:"string",enum:["insight","question","intention"]},
-              text:{type:"string",minLength:1,maxLength:500},
-            },
-          },
-        },
-        interests:INTEREST_CHANGE_SCHEMA,
-        moments:MOMENT_SCHEMA,
-        regard:REGARD_SCHEMA,
-        engagement:{anyOf:[{type:"string",enum:[...ENGAGEMENT_READINGS]},{type:"null"}]},
-        newToIt:{anyOf:[{type:"string",minLength:1,maxLength:200},{type:"null"}]},
-        stances:{
-          type:"array",
-          maxItems:STANCE_LIMIT,
-          items:{
-            type:"object",
-            additionalProperties:false,
-            required:["personRef","aspect","regard"],
-            properties:{
-              personRef:{type:"string",minLength:1},
-              aspect:{type:"string",enum:[...STANCE_ASPECTS]},
-              regard:{type:"string",minLength:1,maxLength:400},
-            },
-          },
-        },
-        memory:{
-          type:"object",
-          additionalProperties:false,
-          required:[
-            "outcome","rememberedContent","rememberedMeaning","gist",
-            "confidence","salience","uncertainty",
-          ],
-          properties:{
-            outcome:{type:"string",enum:["not_remembered","retained"]},
-            rememberedContent:{anyOf:[{type:"string",minLength:1},{type:"null"}]},
-            rememberedMeaning:{anyOf:[{type:"string",minLength:1},{type:"null"}]},
-            gist:{anyOf:[GIST_SCHEMA,{type:"null"}]},
-            confidence:{anyOf:[{type:"number",minimum:0,maximum:1},{type:"null"}]},
-            salience:{anyOf:[{type:"number",minimum:0,maximum:1},{type:"null"}]},
-            uncertainty:{type:"array",items:{type:"string",minLength:1}},
-          },
-        },
-      },
-    },
-    clientRequestId:decisionRequestId(input),
-  });
-  return normalizeDecision(invocation.output);
 }
 
 // The others who acted in these experiences, or wrote what reached it (a

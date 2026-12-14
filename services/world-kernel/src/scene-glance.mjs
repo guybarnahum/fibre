@@ -7,6 +7,7 @@
 import { situationInMind } from "./situation-in-mind.mjs";
 import { memoryInMind } from "./memory-in-mind.mjs";
 import { promptRequest } from "./cognition-prompts.mjs";
+import { stableSemanticStatesForPrompt } from "./semantic-state.mjs";
 import { queueThreadExperienceConsolidation } from "./lived-experience-consolidation-queue.mjs";
 import { createEncounterVisualization } from "./lived-encounter-visualization.mjs";
 import { assertPlainObject, canonicalJson, sha256 } from "./persistence-common.mjs";
@@ -245,8 +246,7 @@ export async function appraiseGlance({thread,situation,venueName,items,semanticS
       stableTendencies:structuredClone(thread.genome?.textualTraits??{}),
       unresolvedIntentions:[...(thread.currentState?.unresolvedIntentions??[])],
     },
-    semanticStates:semanticStates.map(state=>({domain:state.domain,dimension:state.dimension,
-      target:state.target??null,state:state.state})),
+    semanticStates:stableSemanticStatesForPrompt(semanticStates),
     autobiographicalMemories:[...memories].slice(0,6).map(memory=>({memoryId:memory.memoryId,
       ...memoryInMind(memory)})),
     currentSituation:situationInMind(situation,{placeName:venueName}),
@@ -447,8 +447,7 @@ export async function readHolding({thread,situation,holdingRef,describeSelf,cata
     thread:{threadId:thread.threadId,name:thread.identity?.name??null,
       selfDescription:thread.identity?.selfDescription??"",selfModel:thread.currentState?.selfModel??"",
       stableTendencies:structuredClone(thread.genome?.textualTraits??{})},
-    semanticStates:semanticStates.map(state=>({domain:state.domain,dimension:state.dimension,
-      target:state.target??null,state:state.state})),
+    semanticStates:stableSemanticStatesForPrompt(semanticStates),
     autobiographicalMemories:[...memories].slice(0,6).map(memory=>({memoryId:memory.memoryId,...memoryInMind(memory)})),
     currentSituation:situationInMind(situation),
     // How its own Body feels as it reads, and the book in its hands (C3).

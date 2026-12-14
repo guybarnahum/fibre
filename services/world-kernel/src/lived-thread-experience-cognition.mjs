@@ -3,6 +3,7 @@
 import { situationInMind } from "./situation-in-mind.mjs";
 import { memoryInMind } from "./memory-in-mind.mjs";
 import { promptRequest } from "./cognition-prompts.mjs";
+import { stableSemanticStatesForPrompt } from "./semantic-state.mjs";
 import {
   assertId,
   assertNonEmpty,
@@ -55,12 +56,7 @@ export async function formThreadEncounterExperience({
       unresolvedIntentions:[...(thread.currentState?.unresolvedIntentions ?? [])],
     },
     // Stable self first and the event last, so successive experiences share a prefix.
-    semanticStates:semanticStates.map((state) => ({
-      domain:state.domain,
-      dimension:state.dimension,
-      target:state.target ?? null,
-      state:state.state,
-    })),
+    semanticStates:stableSemanticStatesForPrompt(semanticStates),
     autobiographicalMemories:boundedMemories(memories),
     currentSituation:situationInMind(situation),
     encounterStory:{

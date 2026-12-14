@@ -246,3 +246,29 @@ export function selectSemanticStateForAppraisal(records, request, { maximum = 16
     selectionPolicy: { ...SEMANTIC_STATE_SELECTION_POLICY },
   };
 }
+
+const PROMPT_DOMAIN_STABILITY = Object.freeze({
+  relationship_attitude: 0,
+  situation_attitude: 1,
+  need: 2,
+  emotion: 3,
+});
+
+// Order semantic states stable-first (durable attitudes before transient moods)
+// so consecutive prompts for one Thread share a maximal cacheable prefix
+// without dropping any meaning-bearing state.
+export function stableSemanticStatesForPrompt(states) {
+  return [...(Array.isArray(states) ? states : [])]
+    .sort((left, right) =>
+      (PROMPT_DOMAIN_STABILITY[left?.domain] ?? 2) - (PROMPT_DOMAIN_STABILITY[right?.domain] ?? 2)
+      || String(left?.dimension ?? "").localeCompare(String(right?.dimension ?? ""))
+      || String(left?.target?.targetId ?? left?.target?.displayName ?? "").localeCompare(
+        String(right?.target?.targetId ?? right?.target?.displayName ?? ""),
+      ))
+    .map((state) => ({
+      domain: state.domain,
+      dimension: state.dimension,
+      target: state.target ?? null,
+      state: state.state,
+    }));
+}

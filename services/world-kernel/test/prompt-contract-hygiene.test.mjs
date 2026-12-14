@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { PROMPTS } from "../src/generated/prompts.mjs";
+import { stableSemanticStatesForPrompt } from "../src/semantic-state.mjs";
 import {
   assertOpenAIStrictResponseSchema,
   projectOpenAIStructuredOutputSchema,
@@ -97,4 +98,27 @@ test("key world-kernel structured output schemas satisfy strict OpenAI schema pr
       `${name} failed strict OpenAI schema projection`,
     );
   }
+});
+
+test("stableSemanticStatesForPrompt orders durable attitudes before volatile moods for prompt-cache reuse", () => {
+  const volatileFirst = [
+    { domain: "emotion", dimension: "contentment", target: null, state: "Settled right now." },
+    { domain: "need", dimension: "connection", target: null, state: "Would welcome company." },
+    { domain: "relationship_attitude", dimension: "respect", target: { targetId: "thr_b", displayName: "B" }, state: "Respects B." },
+    { domain: "relationship_attitude", dimension: "attachment", target: { targetId: "thr_a", displayName: "A" }, state: "Cares for A." },
+  ];
+  const mutatedEmotion = [
+    { domain: "emotion", dimension: "contentment", target: null, state: "Restless after waiting." },
+    ...volatileFirst.slice(1),
+  ];
+  const left = stableSemanticStatesForPrompt(volatileFirst);
+  const right = stableSemanticStatesForPrompt(mutatedEmotion);
+  assert.deepEqual(left.map((s) => `${s.domain}:${s.dimension}`), [
+    "relationship_attitude:attachment",
+    "relationship_attitude:respect",
+    "need:connection",
+    "emotion:contentment",
+  ]);
+  // Durable prefix (first 3 entries) remains byte-identical when transient emotion updates.
+  assert.equal(JSON.stringify(left.slice(0, 3)), JSON.stringify(right.slice(0, 3)));
 });
