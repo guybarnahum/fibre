@@ -20,6 +20,8 @@ test("ops:health reports 100% headers and zero architectural, persistence, namin
   assert.equal(report.boundaries.runtimeNamingDebt, 0);
   assert.deepEqual(report.docs.brokenNpmScripts, []);
   assert.deepEqual(report.tests.skippedOrFocused, []);
+  assert.deepEqual(report.tests.nonThematicNames, []);
+  assert.deepEqual(report.tests.milestoneTitles, []);
   assert.deepEqual(report.quality.unexplainedSilentCatches, []);
   assert.deepEqual(report.quality.lowCommentLargeModules, []);
   assert.deepEqual(report.quality.unsafeMapCallbacks, []);
@@ -80,8 +82,29 @@ test("runtime quality guardrails detect unexplained silent catches, uncommented 
         `test('focused', { ${"only"}: true }, () => {});`,
       ].join("\n"),
     );
+    writeFileSync(
+      path.join(dir, "tools/sample/feature-slice-e.test.mjs"),
+      [
+        `test('${"Slice"} E legacy title', () => {});`,
+        `test('Cloudflare D1 and R2 storage remain allowed', () => {});`,
+      ].join("\n"),
+    );
+    writeFileSync(
+      path.join(dir, "tools/sample/flow-e2e.test.mjs"),
+      `test('end-to-end flow stays thematic', () => {});\n`,
+    );
     const hygiene = checkTestSuiteHygiene(dir);
     assert.equal(hygiene.skippedOrFocused.length, 2, "must flag skipped/focused tests outside comments");
+    assert.deepEqual(
+      hygiene.nonThematicNames,
+      ["tools/sample/feature-slice-e.test.mjs"],
+      "must flag slice/stage/pass test filenames while allowing -e2e.test.mjs",
+    );
+    assert.equal(
+      hygiene.milestoneTitles.length,
+      1,
+      "must flag milestone/slice test titles while allowing Cloudflare D1/R2 titles",
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

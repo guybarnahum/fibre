@@ -24,7 +24,7 @@ function bundle() {
   });
 }
 
-test("P2 Can Tho golden fixture validates as an unpublished candidate presentation", () => {
+test("Can Tho golden fixture validates as an unpublished candidate presentation", () => {
   const normalized = bundle();
   assert.equal(normalized.presentation.manifest.threadId, "thr_pr39_g2_04");
   assert.equal(normalized.presentation.manifest.lifecycleStatus, "genesis_candidate");
@@ -39,7 +39,7 @@ test("P2 Can Tho golden fixture validates as an unpublished candidate presentati
   assert.equal(normalized.media.assets.length, 14);
 });
 
-test("P2 Can Tho fixture is self-contained presentation material, not retained Genesis evidence", () => {
+test("Can Tho fixture is self-contained presentation material, not retained Genesis evidence", () => {
   const manifest = load("fixture-manifest.json");
   assert.equal(manifest.source.kind, "historical_fixture_derivation");
   assert.equal(Object.hasOwn(manifest.source, "path"), false);
@@ -48,7 +48,7 @@ test("P2 Can Tho fixture is self-contained presentation material, not retained G
   assert.ok(manifest.scientificIsolation.some((line) => /not #39 quality evidence/.test(line)));
 });
 
-test("P2 preserves historical excess instead of turning every event into memory", () => {
+test("Can Tho fixture preserves historical excess instead of turning every event into memory", () => {
   const normalized = bundle();
   const rememberedEventRefs = new Set(
     normalized.presentation.memories.flatMap((memory) =>
@@ -65,7 +65,7 @@ test("P2 preserves historical excess instead of turning every event into memory"
   }
 });
 
-test("P2 remembered meanings use Fibre stable meaning identity and remain separate from history", () => {
+test("Can Tho fixture remembered meanings use Fibre stable meaning identity and remain separate from history", () => {
   const normalized = bundle();
   const provenance = new Map(normalized.provenance.entries.map((entry) => [entry.provenanceId, entry]));
   for (const memory of normalized.presentation.memories) {
@@ -84,7 +84,7 @@ test("P2 remembered meanings use Fibre stable meaning identity and remain separa
   assert.ok(sandalMeaning.sourceReferences.includes("epi_thr_pr39_g2_04_0010"));
 });
 
-test("P2 media remains empty reconstruction slots rather than evidence", () => {
+test("Can Tho fixture media remains empty reconstruction slots rather than evidence", () => {
   const normalized = bundle();
   const provenance = new Map(normalized.provenance.entries.map((entry) => [entry.provenanceId, entry]));
   for (const asset of normalized.media.assets) {
@@ -95,14 +95,14 @@ test("P2 media remains empty reconstruction slots rather than evidence", () => {
   }
 });
 
-test("P2 contains no synthetic live encounter ontology", () => {
+test("Can Tho fixture contains no synthetic live encounter ontology", () => {
   const raw = JSON.stringify(load("presentation.json"));
   for (const forbidden of ["encounter", "dailyPlan", "recentLivedContext", "onMyMind", "currentActivity", "currentLocation"]) {
     assert.equal(raw.includes(`\"${forbidden}\"`), false, `${forbidden} must not enter the Fibre golden packet`);
   }
 });
 
-test("P2 fixture manifest pins scientific isolation without retaining development archaeology", () => {
+test("Can Tho fixture manifest pins scientific isolation without retaining development archaeology", () => {
   const manifest = load("fixture-manifest.json");
   assert.equal(manifest.threadId, "thr_pr39_g2_04");
   assert.match(manifest.source.note, /superseded development artifact is intentionally not retained/iu);
@@ -110,7 +110,7 @@ test("P2 fixture manifest pins scientific isolation without retaining developmen
   assert.ok(manifest.scientificIsolation.some((line) => /not #39 quality evidence/.test(line)));
 });
 
-test("P2 golden packet digests are stable", () => {
+test("Can Tho golden packet digests are stable", () => {
   const normalized = bundle();
   assert.equal(threadPresentationPacketDigest(normalized.presentation), "sha256:a00a3fb8600edc40965135f821609bb0882ed7dac27550ad2ffc76b464522cf7");
   assert.equal(threadMediaPacketDigest(normalized.media), "sha256:39d6516da0c73b2f66ab8533d68b648578d6bd73d003a0becdf836da2252521d");

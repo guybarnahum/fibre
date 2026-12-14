@@ -105,7 +105,7 @@ test("goal:score computes G3-G5 leaves from World records and enforces the (R) 5
   }
 });
 
-test("goal:score reads Step 3 closure questions, rereads, set_aside, and their-shoes people per Thread and formats A/B deltas", () => {
+test("goal:score reads reading closure questions, rereads, set_aside, and their-shoes people per Thread and formats A/B deltas", () => {
   const dir = mkdtempSync(join(tmpdir(), "fibre-goal-score-closure-test-"));
   const dbPath = join(dir, "world.sqlite");
   try {

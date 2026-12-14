@@ -205,7 +205,7 @@ test("scheduler facts cannot carry condition, salience or semantic ranking field
   }), /not allowed/);
 });
 
-test("Pass C receives only the bounded trigger and typed relation, never scheduler witness facts", () => {
+test("meaning reinterpretation receives only the bounded trigger and typed relation, never scheduler witness facts", () => {
   const [scheduled] = scheduleReinterpretationOpportunities([candidate({
     relationFacts: facts({
       sharedPersonRefs: ["person_cousin"],
@@ -219,7 +219,7 @@ test("Pass C receives only the bounded trigger and typed relation, never schedul
   assert.throws(() => passCTriggerFromScheduledOpportunity({ ...scheduled, run: false, disposition: "skipped_by_cap" }), /scheduled run/);
 });
 
-test("the normal Pass-C reinterpretation constructor accepts only a scheduled run opportunity", () => {
+test("the normal meaning-reinterpretation constructor accepts only a scheduled run opportunity", () => {
   const scheduled = scheduleReinterpretationOpportunities([
     candidate({ episodeRef: "ep_run_1", occurredAt: "2015-01-01T00:00:00Z" }),
     candidate({ episodeRef: "ep_run_2", occurredAt: "2016-01-01T00:00:00Z", memoryRef: "mem_d4_002" }),

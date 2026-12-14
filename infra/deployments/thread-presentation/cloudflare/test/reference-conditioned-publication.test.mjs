@@ -127,7 +127,7 @@ function createOpenAiFixtureFetch({expectedReferenceBytes}) {
   return {calls,providerBytes,fetchImpl};
 }
 
-test("Slice F reference-capable generation converges through Fibre provenance into one admitted media.ready publication", async () => {
+test("reference-capable generation converges through Fibre provenance into one admitted media.ready publication", async () => {
   const infra = createMemoryInfraDriver();
   const presentationServer = createThreadPresentationServer({ infra });
   await presentationServer.publishSnapshot({

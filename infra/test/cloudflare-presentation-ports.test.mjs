@@ -216,7 +216,7 @@ test("Cloudflare D1 catalog port is a replaceable JSON mirror", async () => {
   assert.equal(await catalog.remove("channel_1"), false);
 });
 
-test("cloudflare-v1 composes presentation ports without changing driver identity", () => {
+test("Cloudflare driver composes presentation ports without changing driver identity", () => {
   const namespace = fakePresentationNamespace();
   const database = fakeD1();
   const driver = createCloudflareInfraDriver({ presentationChannels: namespace, catalogDatabase: database });
@@ -228,7 +228,7 @@ test("cloudflare-v1 composes presentation ports without changing driver identity
 });
 
 
-test("cloudflare-v1 can bind realtime independently from stream storage", async () => {
+test("Cloudflare driver can bind realtime independently from stream storage", async () => {
   const presentation = fakePresentationNamespace();
   const live = fakePresentationNamespace();
   const driver = createCloudflareInfraDriver({

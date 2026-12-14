@@ -155,7 +155,7 @@ function bundle() {
   return { presentation, media, provenance };
 }
 
-test("P1 accepts an unnamed Unicode Genesis candidate with placeholder media", () => {
+test("presentation packet accepts an unnamed Unicode Genesis candidate with placeholder media", () => {
   const normalized = normalizeThreadPresentationBundle(bundle());
   assert.equal(normalized.presentation.subject.displayName, null);
   assert.equal(normalized.presentation.subject.birthDate, "2004-08-20");
@@ -174,7 +174,7 @@ test("presentation subject cannot invent a pronouns primitive", () => {
   );
 });
 
-test("P1 rejects encounter ontology from ThreadPresentationPacket", () => {
+test("presentation packet rejects encounter ontology from ThreadPresentationPacket", () => {
   for (const forbidden of ["encounter", "dailyPlan", "recentLivedContext", "onMyMind"]) {
     const value = bundle().presentation;
     value[forbidden] = {};

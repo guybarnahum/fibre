@@ -680,7 +680,7 @@ test("partial ambient failure reports through World reconciliation's shared erro
     "unsettled ambient work must remain retryable");
 });
 
-test("E7.5 World alarm follows the earliest lived boundary and then returns to quiescence",async()=>{
+test("World alarm follows the earliest lived boundary and then returns to quiescence",async()=>{
   let clock=10_000;
   let pending=true;
   const dueAt=new Date(30_000).toISOString();

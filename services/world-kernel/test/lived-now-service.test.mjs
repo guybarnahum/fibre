@@ -200,7 +200,7 @@ function requiredCarePlan(life) {
   };
 }
 
-test("N1 ensure-LivedNow advances the Thread from its own plans and preserves care authority", async () =>
+test("ensure-LivedNow advances the Thread from its own plans and preserves care authority", async () =>
   withDatabase(async (databasePath) => {
     const life = seedLife(databasePath);
     const lived = openLivedNowStore({...localWorldStateStorage(databasePath),schemaReady:true});
@@ -318,7 +318,7 @@ test("World enacts sleep and waking from Thread-owned plan facts, not activity w
     lived.close();
   }));
 
-test("N6.3b keeps the displayed scene valid when enacted life frustrates the Flight Plan", async () =>
+test("scene reconciliation keeps the displayed scene valid when enacted life frustrates the Flight Plan", async () =>
   withDatabase(async (databasePath) => {
     const life = seedLife(databasePath);
     const lived = openLivedNowStore({...localWorldStateStorage(databasePath),schemaReady:true});
@@ -367,7 +367,7 @@ test("N6.3b keeps the displayed scene valid when enacted life frustrates the Fli
     lived.close();
   }));
 
-test("N6.3b rejects the displayed scene after World enacts materially different life", async () =>
+test("scene reconciliation rejects the displayed scene after World enacts materially different life", async () =>
   withDatabase(async (databasePath) => {
     const life = seedLife(databasePath);
     const lived = openLivedNowStore({...localWorldStateStorage(databasePath),schemaReady:true});
@@ -614,7 +614,7 @@ test("precise travel rejection lets a Thread choose to stay without invented tra
     }
   }));
 
-test("N1 refuses to present a stale scene when elapsed life has no plan coverage", async () =>
+test("ensure-LivedNow refuses to present a stale scene when elapsed life has no plan coverage", async () =>
   withDatabase(async (databasePath) => {
     const life = seedLife(databasePath);
     const lived = openLivedNowStore({...localWorldStateStorage(databasePath),schemaReady:true});
@@ -986,7 +986,7 @@ test("a slightly delayed horizon alarm renews forward life without inventing ret
     }
   }));
 
-test("E7.5 admitted Flight Plan boundaries advance life without polling",async()=>
+test("admitted Flight Plan boundaries advance life without polling",async()=>
   withDatabase(async(databasePath)=>{
     const life=seedLife(databasePath);
     const lived=openLivedNowStore({...localWorldStateStorage(databasePath),schemaReady:true});

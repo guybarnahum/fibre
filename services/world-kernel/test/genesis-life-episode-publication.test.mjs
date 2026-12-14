@@ -251,7 +251,7 @@ function createPreEpisodeSchema(databasePath) {
   database.close();
 }
 
-test("Genesis publishes Pass-A episodes as uncommanded authoritative history with derived versions and replay", () =>
+test("Genesis publishes prior-life episodes as uncommanded authoritative history with derived versions and replay", () =>
   withDatabase((databasePath) => {
     const publishedEpisodes = episodes();
     const { thread, result } = publish(databasePath, { publishedEpisodes });
@@ -305,7 +305,7 @@ test("Genesis publishes Pass-A episodes as uncommanded authoritative history wit
     world.close();
   }));
 
-test("#38 memory can cite a Genesis life episode while THREAD_SEEDED remains an invalid childhood anchor", () =>
+test("autobiographical memory can cite a Genesis life episode while THREAD_SEEDED remains an invalid childhood anchor", () =>
   withDatabase((databasePath) => {
     const publishedEpisodes = [episodes()[0]];
     const { thread } = publish(databasePath, { publishedEpisodes });

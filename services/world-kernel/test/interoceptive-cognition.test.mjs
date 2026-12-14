@@ -105,7 +105,7 @@ function separatedFromCaregiver() {
   });
 }
 
-test("R3 low-level regulation reaches cognition as evidence, then Thread cognition authors semantic state", async () => {
+test("low-level regulation reaches cognition as evidence, then Thread cognition authors semantic state", async () => {
   const maya = thread(
     "thr_r3_maya",
     "When a demanding day unsettles me, familiar company helps me settle, though I still want room to decide what happens next.",
@@ -157,7 +157,7 @@ test("R3 low-level regulation reaches cognition as evidence, then Thread cogniti
   assert.equal(rawInteroception.includes("love"), false);
 });
 
-test("R3 the same regulation can become different semantic experience for different Threads", async () => {
+test("the same regulation can become different semantic experience for different Threads", async () => {
   const frame = separatedFromCaregiver();
   const interpreter = model((input) => {
     if (input.thread.selfModel.includes("separation becomes uncertainty")) {

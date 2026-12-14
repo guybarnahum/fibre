@@ -134,7 +134,7 @@ test("recognitionOf unifies thread, work, figure, and place recognition while pr
   assert.equal(place.name, "Tomoca Coffee");
 });
 
-test("ADR-0045 U2b: subjective figure links carry cross-work knowing/warmth with 30-day fading, never name matching, and hearsay respects ADR-0029 & safety trust", () => {
+test("unified encounters: subjective figure links carry cross-work knowing/warmth with 30-day fading, never name matching, and hearsay respects disclosure & safety trust", () => {
   const dir = mkdtempSync(join(tmpdir(), "fibre-u2b-"));
   const dbPath = join(dir, "world.sqlite");
   try {

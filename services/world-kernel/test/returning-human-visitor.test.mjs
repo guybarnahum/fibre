@@ -42,7 +42,7 @@ function situation(threadId, situationId, establishedAt, activity) {
   };
 }
 
-test("K2 / N7.10: opted-in returning human is recognized only via Thread-retained memory across situations, isolated from other visitors, and append-only", async () => {
+test("opted-in returning human is recognized only via Thread-retained memory across situations, isolated from other visitors, and append-only", async () => {
   const dir = mkdtempSync(join(tmpdir(), "fibre-k2-human-"));
   const dbPath = join(dir, "world.sqlite");
   try {
@@ -250,7 +250,7 @@ test("K2 / N7.10: opted-in returning human is recognized only via Thread-retaine
   }
 });
 
-test("G4.3 / K2 Body trust shift & visitorContinuity: returning visits lower Body wariness through the Thread's own trust locus and surface visitorContinuity without fabricating memory", async () => {
+test("returning human Body trust shift & visitorContinuity: returning visits lower Body wariness through the Thread's own trust locus and surface visitorContinuity without fabricating memory", async () => {
   const dir = mkdtempSync(join(tmpdir(), "fibre-g43-trust-"));
   const dbPath = join(dir, "world.sqlite");
   try {

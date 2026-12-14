@@ -40,7 +40,7 @@ function request(body) {
   });
 }
 
-test("A5 private encounter bridge requires the public scene to still be the World-owned scene", async () => {
+test("private encounter bridge requires the public scene to still be the World-owned scene", async () => {
   const modelCalls = [];
   const response = await api({ modelCalls }).fetch(request({
     threadId: thread.threadId,
@@ -53,7 +53,7 @@ test("A5 private encounter bridge requires the public scene to still be the Worl
   assert.equal(modelCalls.length, 0, "stale public reality must be rejected before cognition");
 });
 
-test("A5 private encounter bridge exposes speech but keeps cognition grounded in World-owned life", async () => {
+test("private encounter bridge exposes speech but keeps cognition grounded in World-owned life", async () => {
   const modelCalls = [];
   const response = await api({ modelCalls }).fetch(request({
     threadId: thread.threadId,
@@ -68,7 +68,7 @@ test("A5 private encounter bridge exposes speech but keeps cognition grounded in
   assert.equal(modelCalls.length, 1);
 });
 
-test("A5 Activity Log exposes encounter causality without copying private speech", async () => {
+test("Activity Log exposes encounter causality without copying private speech", async () => {
   const stages = [];
   const activityRecorder = {
     async runStage(metadata, operation) {

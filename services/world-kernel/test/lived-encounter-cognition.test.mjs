@@ -87,7 +87,7 @@ function harness(output = { responseText: "Hi. I'm finishing this fox — give m
   };
 }
 
-test("A5 hello enters cognition inside the World-owned life already underway", async () => {
+test("visitor greeting enters cognition inside the World-owned life already underway", async () => {
   const context = harness();
   const response = await respondToLivedEncounter({
     thread,
@@ -113,7 +113,7 @@ test("A5 hello enters cognition inside the World-owned life already underway", a
   assert.deepEqual(context.canonicalSituation, currentSituation);
 });
 
-test("A5 visitor cannot author or override the Thread's current situation", async () => {
+test("visitor cannot author or override the Thread's current situation", async () => {
   const context = harness();
 
   await assert.rejects(
@@ -138,7 +138,7 @@ test("A5 visitor cannot author or override the Thread's current situation", asyn
   assert.deepEqual(context.canonicalSituation, currentSituation);
 });
 
-test("A5 cognition output cannot smuggle World state through the response seam", async () => {
+test("cognition output cannot smuggle World state through the response seam", async () => {
   const context = harness({
     responseText: "Hi.",
     currentSituation: {

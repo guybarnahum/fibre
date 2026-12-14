@@ -18,7 +18,7 @@ function request(body) {
   });
 }
 
-test("N4 meeting entry asks World for now and publishes exactly that reconciled situation", async () => {
+test("meeting entry asks World for now and publishes exactly that reconciled situation", async () => {
   const calls = [];
   const situation = {
     threadId: THREAD_ID,
@@ -65,7 +65,7 @@ test("N4 meeting entry asks World for now and publishes exactly that reconciled 
   });
 });
 
-test("N4 meeting entry cannot choose the Thread's time or scene", async () => {
+test("meeting entry cannot choose the Thread's time or scene", async () => {
   let ensureCalls = 0;
   const api = createLivedNowWriteApi({
     privateToken: TOKEN,

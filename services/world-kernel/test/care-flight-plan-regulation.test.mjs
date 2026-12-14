@@ -115,7 +115,7 @@ function situationAt({ situationId, at, observation }) {
   });
 }
 
-test("A2 care can move a child through the World while the child's own presence drive remains hers", () => {
+test("care can move a child through the World while the child's own presence drive remains hers", () => {
   const personal = personalPlan();
   const care = carePlan();
   const personalBefore = structuredClone(personal);

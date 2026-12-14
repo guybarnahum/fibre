@@ -118,7 +118,7 @@ test("InfraDriver object port preserves immutable Fibre object identity", async 
   );
 });
 
-test("PresentationServer publishes and reloads the validated P2 snapshot without cloud-native identifiers", async () => {
+test("PresentationServer publishes and reloads the validated presentation snapshot without cloud-native identifiers", async () => {
   const infra = createMemoryInfraDriver();
   const server = createThreadPresentationServer({ infra });
   const bundle = await p2Bundle();

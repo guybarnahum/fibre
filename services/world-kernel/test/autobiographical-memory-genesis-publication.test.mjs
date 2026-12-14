@@ -225,7 +225,7 @@ function publish(databasePath, {
   return { thread, lifeEpisode, memories: memoryRecords, result };
 }
 
-test("Genesis atomically publishes v2 memory through #38 authority and counts its anchor in first-live version", () =>
+test("Genesis atomically publishes autobiographical memory through World authority and counts its anchor in first-live version", () =>
   withDatabase((databasePath) => {
     const { thread, memories, result } = publish(databasePath);
     const memory = memories[0];
@@ -268,7 +268,7 @@ test("Genesis atomically publishes v2 memory through #38 authority and counts it
     assert.equal(companion.status, "pending_generation");
   }));
 
-test("Genesis publishes multiple meaning revisions through one memory lineage without rewriting Pass-B content", () =>
+test("Genesis publishes multiple meaning revisions through one memory lineage without rewriting original recollection content", () =>
   withDatabase((databasePath) => {
     const thread = genesisThread("thr_slice_d_revisions_001");
     const lifeEpisode = episode();
@@ -298,7 +298,7 @@ test("Genesis publishes multiple meaning revisions through one memory lineage wi
     assert.equal(companionCount, 1);
   }));
 
-test("Genesis refuses to redefine the Pass-B recollection during a meaning revision", () =>
+test("Genesis refuses to redefine the original recollection during a meaning revision", () =>
   withDatabase((databasePath) => {
     const thread = genesisThread("thr_slice_d_rewrite_001");
     const lifeEpisode = episode();
@@ -326,7 +326,7 @@ test("Genesis refuses to redefine the Pass-B recollection during a meaning revis
     genesis.close();
   }));
 
-test("Genesis memory subject must be an admitted Pass-A life event, never THREAD_SEEDED", () =>
+test("Genesis memory subject must be an admitted prior-life event, never THREAD_SEEDED", () =>
   withDatabase((databasePath) => {
     const thread = genesisThread("thr_slice_d_seed_memory_001");
     const lifeEpisode = episode();
@@ -399,7 +399,7 @@ test("failure after the first memory append rolls back Thread, events, memory, a
     genesis.close();
   }));
 
-test("ordinary #38 v2 writes use the same lineage rule that forbids Pass-C from rewriting Pass-B recollection", () =>
+test("ordinary autobiographical memory writes use the same lineage rule that forbids meaning reinterpretation from rewriting original recollection", () =>
   withDatabase((databasePath) => {
     const world = openWorldStore(localWorldStateStorage(databasePath));
     world.seedThread(structuredClone(mina));

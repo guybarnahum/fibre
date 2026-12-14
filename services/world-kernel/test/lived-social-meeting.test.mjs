@@ -964,7 +964,7 @@ test("a departure before a chosen gesture prevents a fictitious act",async()=>{
     "an interrupted shared scene manufactured a reply");
 });
 
-test("E2 accepted meeting is one Encounter Story with distinct Thread Experiences", async () => {
+test("accepted meeting is one Encounter Story with distinct Thread Experiences", async () => {
   const f = fixture();
   const result = await f.meeting.meet({
     initiatorThreadId:mina.threadId,
@@ -1035,7 +1035,7 @@ test("E2 accepted meeting is one Encounter Story with distinct Thread Experience
   assert.equal(f.socialInteractions[0].responseDecision, "accept");
 });
 
-test("E2 incompatible presence or decline creates no Encounter Story", async () => {
+test("incompatible presence or decline creates no Encounter Story", async () => {
   const apart = fixture({ compatible:false });
   const incompatible = await apart.meeting.meet({
     initiatorThreadId:mina.threadId,
@@ -1331,7 +1331,7 @@ test("one lived scene can produce multiple independent actor encounters", async 
     "each actual outward request/response should have its own reciprocal history");
 });
 
-test("E6b one social story discovers a silent co-present witness", async () => {
+test("one social story discovers a silent co-present witness", async () => {
   const f = fixture({
     rude:true,
     selaPresent:true,

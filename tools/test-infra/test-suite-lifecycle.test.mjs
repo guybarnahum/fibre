@@ -21,21 +21,21 @@ test("retired proof and experiment tests are explicit reproducibility evidence",
   for (const path of replay) assert.equal(active.has(path), false);
 
   for (const path of [
-    "infra/test/cloudflare-v1.test.mjs",
+    "infra/test/cloudflare-driver-ports.test.mjs",
     "infra/test/cloudflare-presentation-ports.test.mjs",
     "services/asset-generator/test/asset-generation-service.test.mjs",
     "services/asset-generator/test/provider-adapters.test.mjs",
+    "services/birth-center/test/genesis-birth.test.mjs",
     "services/birth-center/test/genesis-development-plan.test.mjs",
     "services/birth-center/test/genesis-development-world-admission.test.mjs",
     "services/birth-center/test/genesis-history-generation.test.mjs",
     "services/birth-center/test/genesis-memory-generation.test.mjs",
-    "services/birth-center/test/genesis-ownership-refactor.test.mjs",
     "services/fibre-identity-authority/test/fid-card-registry.test.mjs",
     "services/thread-presentation/test/deployment/presentation-read-api.test.mjs",
     "services/world-kernel/test/thread-presentation-asset-publisher.test.mjs",
     "tools/genesis/genesis-life-publication.test.mjs",
     "tools/ops/token-audit.test.mjs",
-    "tools/genesis/genesis-pass-c-semantics-audit.test.mjs",
+    "tools/genesis/genesis-meaning-reinterpretation-semantics.test.mjs",
     "tools/test-infra/test-suite-lifecycle.test.mjs",
   ]) {
     assert.equal(active.has(path), true, `${path} must remain active`);
@@ -57,7 +57,7 @@ test("new tests default active and the runner exposes only active, replay, or al
     "active",
   );
   assert.equal(
-    testLifecycleForPath("infra/test/cloudflare-v1.test.mjs"),
+    testLifecycleForPath("infra/test/cloudflare-driver-ports.test.mjs"),
     "active",
   );
   assert.equal(

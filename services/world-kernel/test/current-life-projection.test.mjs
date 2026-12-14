@@ -76,7 +76,7 @@ function carePlan() {
   };
 }
 
-test("A3 one projection keeps now, personal will, care requirement, semantic interior, and provenance causally distinct", () => {
+test("current-life projection keeps now, personal will, care requirement, semantic interior, and provenance causally distinct", () => {
   const personal = personalPlan();
   const care = carePlan();
   const now = resolveCurrentSituation({

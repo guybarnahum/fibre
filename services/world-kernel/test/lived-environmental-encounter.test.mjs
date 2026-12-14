@@ -56,7 +56,7 @@ function parkEpisode() {
   };
 }
 
-test("E6a World authors a bounded occurrence once and attention remains selective", async () => {
+test("World authors a bounded environmental occurrence once and attention remains selective", async () => {
   const directory = mkdtempSync(join(tmpdir(), "fibre-e1-environment-"));
   const storage = {
     infraDriver:createSqliteStateInfraDriver({ scopes:{ world:join(directory, "world.sqlite") } }),

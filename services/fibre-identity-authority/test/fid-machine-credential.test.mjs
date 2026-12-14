@@ -118,7 +118,7 @@ async function fixture(issuer) {
   return { admission, payload, photo, template };
 }
 
-test("D1 canonical credential bytes are stable and issuer signature rejects payload or issuer-profile tampering", async () => {
+test("canonical machine credential bytes are stable and issuer signature rejects payload or issuer-profile tampering", async () => {
   const issuer = signer();
   const { payload, template } = await fixture(issuer);
   assert.equal(payload.templateVersion, template.version);
@@ -142,7 +142,7 @@ test("D1 canonical credential bytes are stable and issuer signature rejects payl
   );
 });
 
-test("D1 envelope hides private identity and authenticates its public routing", async () => {
+test("machine credential envelope hides private identity and authenticates its public routing", async () => {
   const issuer = signer();
   const reader = protector();
   const { admission, payload, photo } = await fixture(issuer);

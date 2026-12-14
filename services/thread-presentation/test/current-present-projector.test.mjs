@@ -56,7 +56,7 @@ function relation({ relationId, partyId, displayName, visibility }) {
   };
 }
 
-test("A4 public present is a lossy scene, not a serialization of private current life", () => {
+test("public present is a lossy scene, not a serialization of private current life", () => {
   const publicPlace = placeEpisode();
   const publicFriend = relation({
     relationId: "lrel_public_friend_001",

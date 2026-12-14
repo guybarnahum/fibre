@@ -45,7 +45,7 @@ function initialInput() {
   });
 }
 
-test("canonical Pass C prompts are constitutive and preserve no-meaning outcomes", () => {
+test("canonical meaning-reinterpretation prompts are constitutive and preserve no-meaning outcomes", () => {
   assert.match(GENESIS_PASS_C_INITIAL_PROMPT, /Form what the one supplied remembered experience comes to mean durably/i);
   assert.match(GENESIS_PASS_C_INITIAL_PROMPT, /not a request to detect, prove, or recover a meaning/i);
   assert.match(GENESIS_PASS_C_INITIAL_PROMPT, /no_durable_meaning is fully legal/i);
@@ -68,7 +68,7 @@ test("canonical Pass C prompts are constitutive and preserve no-meaning outcomes
   }
 });
 
-test("no_durable_meaning remains a complete legal canonical Pass C outcome", () => {
+test("no_durable_meaning remains a complete legal canonical meaning-reinterpretation outcome", () => {
   assert.deepEqual(normalizeInitialPassCModelOutput({
     outcome: "no_durable_meaning",
     summary: null,

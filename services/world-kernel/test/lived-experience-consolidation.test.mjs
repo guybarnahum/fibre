@@ -72,7 +72,7 @@ function experience(experienceStore,{threadId,situationId,occurredAt,encounterRe
   return attention.experience;
 }
 
-test("N7.5 clusters nearby experience and forms memory at consolidation time",async()=>{
+test("consolidation clusters nearby experience and forms memory at consolidation time",async()=>{
   const directory=mkdtempSync(join(tmpdir(),"fibre-n75-consolidation-"));
   const storage={
     infraDriver:createSqliteStateInfraDriver({scopes:{world:join(directory,"world.sqlite")}}),

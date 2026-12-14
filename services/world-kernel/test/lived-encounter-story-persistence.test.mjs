@@ -30,7 +30,7 @@ function seedThread(storage, threadId, name) {
   finally { world.close(); }
 }
 
-test("E0 persists one Encounter Story with separate Thread Experiences", () => {
+test("encounter persistence records one Encounter Story with separate Thread Experiences", () => {
   const directory = mkdtempSync(join(tmpdir(), "fibre-e0-story-"));
   const storage = {
     infraDriver:createSqliteStateInfraDriver({ scopes:{ world:join(directory, "world.sqlite") } }),

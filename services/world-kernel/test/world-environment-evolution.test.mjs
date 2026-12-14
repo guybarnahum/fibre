@@ -91,7 +91,7 @@ function fixture(){
   };
 }
 
-test("E7.2 makes a distant but perceivable World change and lets no_change stay quiet",async()=>{
+test("World evolution makes a distant but perceivable World change and lets no_change stay quiet",async()=>{
   const f=fixture();
   try{
     const flash=f.source("wpl_flash_source","A towering storm cloud forms above the valley.");
@@ -176,7 +176,7 @@ test("E7.2 makes a distant but perceivable World change and lets no_change stay 
   }finally{f.close();}
 });
 
-test("E7.2 consumes zero model calls when nobody could notice the change",async()=>{
+test("World evolution consumes zero model calls when nobody could notice the change",async()=>{
   const f=fixture();
   try{
     f.source("wpl_unobserved","A passing cloud casts a shadow.");
@@ -201,7 +201,7 @@ test("E7.2 consumes zero model calls when nobody could notice the change",async(
   }finally{f.close();}
 });
 
-test("E7.2 retries a persisted perceptible change without rerolling cognition",async()=>{
+test("World evolution retries a persisted perceptible change without rerolling cognition",async()=>{
   const f=fixture();
   try{
     const source=f.source("wpl_retry","Clouds gather across the horizon.");
@@ -258,7 +258,7 @@ test("E7.2 retries a persisted perceptible change without rerolling cognition",a
   }finally{f.close();}
 });
 
-test("E7.2 with present but unexposed Threads admits no change",async()=>{
+test("World evolution with present but unexposed Threads admits no change",async()=>{
   const f=fixture();
   try{
     f.source("wpl_behind_wall","A small animal moves behind a closed courtyard wall.");
@@ -291,7 +291,7 @@ test("E7.2 with present but unexposed Threads admits no change",async()=>{
   }finally{f.close();}
 });
 
-test("E7.3 one observable World event yields distinct lives without coerced memory",async()=>{
+test("one observable World event yields distinct lives without coerced memory",async()=>{
   const f=fixture();
   try{
     const source=f.source("wpl_horizon","Storm clouds approach the northern horizon.");
@@ -369,7 +369,7 @@ test("E7.3 one observable World event yields distinct lives without coerced memo
   }finally{f.close();}
 });
 
-test("E7.3 resumes admitted attention after interrupted consolidation scheduling",async()=>{
+test("World evolution resumes admitted attention after interrupted consolidation scheduling",async()=>{
   const f=fixture();
   try{
     f.source("wpl_retry_notice","An approaching storm darkens the sky.");

@@ -74,7 +74,7 @@ test("Cloudflare E2E fetch wrapper accepts native URL inputs", async () => {
   assert.ok(calls[1].init.signal instanceof AbortSignal);
 });
 
-test("Cloudflare E2E dispatches to staging and carries fail-fast probe into Slice G public closure", async () => {
+test("Cloudflare E2E dispatches to staging and carries fail-fast probe into public presentation closure", async () => {
   let stagingCalls = 0;
   let verifyCalls = 0;
   let terminalProbeCalls = 0;

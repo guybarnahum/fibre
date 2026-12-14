@@ -127,7 +127,7 @@ test("model output recovery normalizes uniqueItems mechanically and idempotently
   assert.deepEqual(second.recoveries, []);
 });
 
-test("World Pass-B domain independently rejects duplicate episodeRefs after provider projection", () => {
+test("World autobiographical-memory domain independently rejects duplicate episodeRefs after provider projection", () => {
   assert.throws(
     () => assertUniquePassBEpisodeRefs(["ep_1", "ep_1"]),
     /must contain unique references/,

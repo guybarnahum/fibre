@@ -76,7 +76,7 @@ function fakeWorkflowBinding({ failCreateOnce = false } = {}) {
 const digestA = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const digestB = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
-test("cloudflare-v1 R2 object port enforces Fibre immutable-object semantics", async () => {
+test("Cloudflare R2 object port enforces Fibre immutable-object semantics", async () => {
   const bucket = fakeR2Bucket();
   const infra = createCloudflareInfraDriver({ objectBucket: bucket });
   const first = await infra.objects.putImmutable("object_1", new TextEncoder().encode("hello"), digestA, { kind: "fixture" });
@@ -93,7 +93,7 @@ test("cloudflare-v1 R2 object port enforces Fibre immutable-object semantics", a
   );
 });
 
-test("cloudflare-v1 workflow port uses durable input witness for idempotency and conflict detection", async () => {
+test("Cloudflare workflow port uses durable input witness for idempotency and conflict detection", async () => {
   const bucket = fakeR2Bucket();
   const workflow = fakeWorkflowBinding();
   const infra = createCloudflareInfraDriver({
@@ -113,7 +113,7 @@ test("cloudflare-v1 workflow port uses durable input witness for idempotency and
   );
 });
 
-test("cloudflare-v1 workflow status preserves safe Cloudflare failure details", async () => {
+test("Cloudflare workflow status preserves safe Cloudflare failure details", async () => {
   const bucket = fakeR2Bucket();
   const workflow = fakeWorkflowBinding();
   const infra = createCloudflareInfraDriver({
@@ -139,7 +139,7 @@ test("cloudflare-v1 workflow status preserves safe Cloudflare failure details", 
   assert.deepEqual(status.input, input);
 });
 
-test("cloudflare-v1 workflow status preserves Fibre input witness after Cloudflare instance retention expires", async () => {
+test("Cloudflare workflow status preserves Fibre input witness after Cloudflare instance retention expires", async () => {
   const bucket = fakeR2Bucket();
   const workflow = fakeWorkflowBinding();
   const infra = createCloudflareInfraDriver({
@@ -158,7 +158,7 @@ test("cloudflare-v1 workflow status preserves Fibre input witness after Cloudfla
   assert.equal(workflow.createCount, 1, "expired operational status must not silently re-run a durable Fibre job");
 });
 
-test("cloudflare-v1 workflow retry remains possible until a start marker is committed", async () => {
+test("Cloudflare workflow retry remains possible until a start marker is committed", async () => {
   const bucket = fakeR2Bucket();
   const workflow = fakeWorkflowBinding({ failCreateOnce: true });
   const infra = createCloudflareInfraDriver({
@@ -181,7 +181,7 @@ test("cloudflare-v1 workflow retry remains possible until a start marker is comm
 });
 
 
-test("cloudflare-v1 workflow port maps provider-incompatible logical IDs without changing Fibre identity", async () => {
+test("Cloudflare workflow port maps provider-incompatible logical IDs without changing Fibre identity", async () => {
   const bucket = fakeR2Bucket();
   const workflow = fakeWorkflowBinding();
   const infra = createCloudflareInfraDriver({
@@ -202,7 +202,7 @@ test("cloudflare-v1 workflow port maps provider-incompatible logical IDs without
   assert.deepEqual(observed.input, input, "workflow read lost logical input witness");
 });
 
-test("cloudflare-v1 service port hides Worker binding transport behind InfraDriver", async () => {
+test("Cloudflare service port hides Worker binding transport behind InfraDriver", async () => {
   let observed=null;
   const infra=createCloudflareInfraDriver({
     serviceBindings:{
@@ -230,7 +230,7 @@ test("cloudflare-v1 service port hides Worker binding transport behind InfraDriv
 });
 
 
-test("cloudflare-v1 service port preserves terminal retryability", async () => {
+test("Cloudflare service port preserves terminal retryability", async () => {
   const infra=createCloudflareInfraDriver({
     serviceBindings:{
       asset_generator:{
@@ -254,7 +254,7 @@ test("cloudflare-v1 service port preserves terminal retryability", async () => {
   );
 });
 
-test("cloudflare-v1 workflow duplicate start catches instance.status() fault in structured error shape", async () => {
+test("Cloudflare workflow duplicate start catches instance.status() fault in structured error shape", async () => {
   const bucket = fakeR2Bucket();
   const baseWorkflow = fakeWorkflowBinding();
   let failStatus = false;

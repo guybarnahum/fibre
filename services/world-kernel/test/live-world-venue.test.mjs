@@ -16,7 +16,7 @@ import {
 } from "../src/live-world-geography.mjs";
 import { canonicalJson,sha256 } from "../src/persistence-common.mjs";
 
-test("E7.4 Genesis learning contexts cannot impersonate a common physical venue",()=>{
+test("Genesis learning contexts cannot impersonate a common physical venue",()=>{
   const db=new DatabaseSync(":memory:",{enableForeignKeyConstraints:true});
   try{
     db.exec(`CREATE TABLE fibre_civil_registrations(

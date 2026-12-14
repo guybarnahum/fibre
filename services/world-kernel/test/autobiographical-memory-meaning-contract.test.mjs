@@ -132,7 +132,7 @@ function durableMeaning(memoryId) {
   };
 }
 
-test("legacy #38 autobiographical-memory records retain their admitted v1 shape", () => {
+test("legacy autobiographical-memory records retain their admitted shape", () => {
   const event = { event_id: "evt_legacy_memory_shape", occurred_at: "2026-08-18T19:00:00Z" };
   const candidate = legacyRecord(event);
   const normalized = normalizeAutobiographicalMemory(candidate);
@@ -184,7 +184,7 @@ test("v2 meaning outcome and independently citable part identity are mechanicall
   );
 });
 
-test("Pass C and the memory ledger derive exactly the same MeaningPart identity", () => {
+test("meaning reinterpretation and the memory ledger derive exactly the same MeaningPart identity", () => {
   const memoryId = `mem_${"a".repeat(64)}`;
   assert.equal(
     genesisMeaningPartId({ memoryRef: memoryId, ordinal: 3 }),
@@ -208,7 +208,7 @@ test("v2 digest binds remembered content and durable meaning independently", () 
   assert.notEqual(autobiographicalMemoryRecordDigest(durable), baseDigest);
 });
 
-test("the existing #38 store persists and reopens v2 memory without a parallel Genesis memory authority", () =>
+test("the autobiographical-memory store persists and reopens revised memory without a parallel Genesis memory authority", () =>
   withDatabase((databasePath) => {
     const event = seed(databasePath);
     const first = genesisRecord(event);

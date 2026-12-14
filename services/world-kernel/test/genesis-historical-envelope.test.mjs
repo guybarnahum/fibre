@@ -145,7 +145,7 @@ test("historical envelope binds counterpart identity and only introduces it once
   }
 });
 
-test("historical envelope constrains Pass A to one exact place and instant", () => {
+test("historical envelope constrains prior-life generation to one exact place and instant", () => {
   const plan = buildHistoricalEnvelopePlan(args());
   const envelope = plan.envelopes[0];
   const constrained = constrainPassAContextToHistoricalEnvelope({ worldSpec: world(), envelope });

@@ -47,7 +47,7 @@ function presenceTarget(overrides = {}) {
   };
 }
 
-test("R1 basal regulation responds to body and ambient sensory conditions without naming emotions", () => {
+test("basal regulation responds to body and ambient sensory conditions without naming emotions", () => {
   const settled = evaluateIntrinsicRegulation({ perceptFrame: percept() });
   assert.equal(drive(settled, "thermal_comfort").pressure, 0);
   assert.equal(drive(settled, "energy").pressure, 0);
@@ -77,7 +77,7 @@ test("R1 basal regulation responds to body and ambient sensory conditions withou
   assert.equal(JSON.stringify(stressed).includes("afraid"), false);
 });
 
-test("R1 presence pressure is predictive, worsens when progress falls behind, and collapses on attainment", () => {
+test("presence pressure is predictive, worsens when progress falls behind, and collapses on attainment", () => {
   const early = evaluateIntrinsicRegulation({
     perceptFrame: percept(),
     targets: [presenceTarget()],
@@ -114,7 +114,7 @@ test("R1 presence pressure is predictive, worsens when progress falls behind, an
   assert.equal(arrived.intrinsicAffect.attainment, 1);
 });
 
-test("R1 Thread-species baselines allow only small inherited modulation and regulation is replay-deterministic", () => {
+test("Thread-species baselines allow only small inherited modulation and regulation is replay-deterministic", () => {
   const target = presenceTarget({
     targetId: "presence_station",
     targetKind: "place",
@@ -159,7 +159,7 @@ test("R1 Thread-species baselines allow only small inherited modulation and regu
   );
 });
 
-test("R2 a person can be a sensed place of desired proximity or desired distance", () => {
+test("a person can be a sensed place of desired proximity or desired distance", () => {
   const caregiver = "human:maya-mother";
   const far = evaluateIntrinsicRegulation({
     perceptFrame: percept({
@@ -234,7 +234,7 @@ test("R2 a person can be a sensed place of desired proximity or desired distance
   assert.ok(wantsDistance.intrinsicAffect.avoidancePush > 0);
 });
 
-test("R2 observable social cues create resonance without copying named emotions", () => {
+test("observable social cues create resonance without copying named emotions", () => {
   const laughter = evaluateIntrinsicRegulation({
     perceptFrame: percept({
       social: [{
@@ -271,7 +271,7 @@ test("R2 observable social cues create resonance without copying named emotions"
 });
 
 
-test("R1 sparse live evidence regulates only what Fibre actually knows", () => {
+test("sparse live evidence regulates only what Fibre actually knows", () => {
   const target = presenceTarget({
     targetId:"presence_live_commons",
     targetKind:"mediated",

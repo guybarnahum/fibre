@@ -75,7 +75,7 @@ async function proveScheduler(infraDriver){
   await infraDriver.scheduler.cancel("world");
 }
 
-test("N7.5 consolidation scheduling is provider-neutral across Local and Cloudflare InfraDrivers",async()=>{
+test("consolidation scheduling is provider-neutral across Local and Cloudflare InfraDrivers",async()=>{
   const local=createLocalInfraDriver({
     schedulerScopes:{world:{onWake(){}}},
   });

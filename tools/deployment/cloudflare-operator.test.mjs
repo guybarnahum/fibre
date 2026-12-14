@@ -75,7 +75,7 @@ function fakeClient() {
   };
 }
 
-test("Slice E resource plan derives isolated staging names while deploy-managed resources remain explicit", async () => {
+test("Cloudflare resource plan derives isolated staging names while deploy-managed resources remain explicit", async () => {
   const configs = await loadCloudflareWranglerConfigs(sourceRoot);
   const plan = createCloudflareResourcePlan(configs, { environment: "staging" });
   assert.deepEqual(plan.create.d1, [
@@ -112,7 +112,7 @@ test("Slice E resource plan derives isolated staging names while deploy-managed 
   );
 });
 
-test("Slice E provision is idempotent and writes resolved D1/resource configuration outside Git", async () => {
+test("Cloudflare provision is idempotent and writes resolved D1/resource configuration outside Git", async () => {
   const repoRoot = await fixtureRepo();
   const client = fakeClient();
   const first = await provisionCloudflareResources({ repoRoot, environment: "staging", client, sourceGitSha: SOURCE_SHA, now: () => "2026-08-31T20:20:00.000Z" });
@@ -213,7 +213,7 @@ test("explicit operator file parser does not infer or import any implicit enviro
   assert.throws(() => parseOperatorEnv("not valid"), /KEY=value/);
 });
 
-test("Slice E secret configuration uploads only each service subset and persists only non-secret runtime configuration", async () => {
+test("Cloudflare secret configuration uploads only each service subset and persists only non-secret runtime configuration", async () => {
   const repoRoot = await fixtureRepo();
   const client = fakeClient();
   const state = await provisionCloudflareResources({ repoRoot, environment: "staging", client });
@@ -283,7 +283,7 @@ test("Wrangler secret writer keeps secret values off command arguments and does 
   assert.ok(!calls[0].args.join(" ").includes("super-secret-value"));
 });
 
-test("Slice E secret configuration fails before any upload when a mandatory value is missing", async () => {
+test("Cloudflare secret configuration fails before any upload when a mandatory value is missing", async () => {
   const repoRoot = await fixtureRepo();
   const client = fakeClient();
   await provisionCloudflareResources({ repoRoot, environment: "staging", client });

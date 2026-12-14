@@ -123,7 +123,7 @@ function presence(frame) {
   return frame.drives.find((drive) => drive.family === "presence");
 }
 
-test("R4 a consequential drive transition earns attention and changes the Thread's next ordinary presence choice", async () => {
+test("a consequential drive transition earns attention and changes the Thread's next ordinary presence choice", async () => {
   const before = evaluateIntrinsicRegulation({
     perceptFrame: percept({ asOf: "2026-09-10T18:20:00Z" }),
   });
@@ -191,7 +191,7 @@ test("R4 a consequential drive transition earns attention and changes the Thread
   assert.equal(presence(motherPresent).attained, true);
 });
 
-test("R4 ordinary regulation that does not cross a meaningful boundary does not wake cognition", async () => {
+test("ordinary regulation that does not cross a meaningful boundary does not wake cognition", async () => {
   const frame = evaluateIntrinsicRegulation({
     perceptFrame: percept({ asOf: "2026-09-10T18:20:00Z" }),
   });

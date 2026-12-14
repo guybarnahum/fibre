@@ -168,7 +168,7 @@ test("EventStructurePool v2 includes ordinary social, caregiver-mediated and inc
   assert.equal(has((entry) => entry.contextKinds.includes("intellectual_encounter") && entry.accessModes.includes("self_directed") && entry.structure.developmentalRange.maxAge >= 16), true);
 });
 
-test("de_novo and synthetic_lineage use the same Pass-A cognition boundary and the genome witness never enters it", () => {
+test("de_novo and synthetic_lineage use the same prior-life cognition boundary and the genome witness never enters it", () => {
   const deNovo = buildInput();
   const synthetic = buildInput({
     originMode: "synthetic_lineage",
@@ -187,7 +187,7 @@ test("de_novo and synthetic_lineage use the same Pass-A cognition boundary and t
   }
 });
 
-test("prior intellectual source identity stays out of later Pass-A cognition while the observable history remains", () => {
+test("prior intellectual source identity stays out of later prior-life cognition while the observable history remains", () => {
   const prior = richEpisode({
     episodeId: "ep_slice_e_prior_source",
     occurredAt: "2008-06-01T16:00:00Z",
@@ -203,7 +203,7 @@ test("prior intellectual source identity stays out of later Pass-A cognition whi
   assert.equal(serialized.includes("isrc_"), false);
 });
 
-test("Slice E compiler modes are narrow and synthetic lineage requires its policy-side inheritance witness", () => {
+test("rich life-episode compiler modes are narrow and synthetic lineage requires its policy-side inheritance witness", () => {
   assert.deepEqual(assertRichLifeCompilerMode({ originMode: "de_novo" }), { originMode: "de_novo", syntheticLineageWitness: null });
   assert.throws(() => assertRichLifeCompilerMode({ originMode: "synthetic_lineage" }), /requires a policy-side lineage witness/);
   assert.throws(() => assertRichLifeCompilerMode({ originMode: "echo" }), /supports only de_novo or synthetic_lineage/);
@@ -353,7 +353,7 @@ test("rich encounter metadata is bound into the authoritative life-event payload
   assert.throws(() => applyGenesisLifeEpisodeEventToThread(thread, tampered), /does not match its Genesis episode content/);
 });
 
-test("Slice E additions do not change the live publication-validator witness or claim causal standing", () => {
+test("synthetic-lineage additions do not change the live publication-validator witness or claim causal standing", () => {
   const witness = publicationValidatorSetWitness();
   assert.equal(typeof witness.digest, "string");
   assert.equal(Object.hasOwn(witness, "richLifeCausalStanding"), false);

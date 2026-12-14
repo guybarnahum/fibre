@@ -93,7 +93,7 @@ function presence(frame) {
   return frame.drives.find((drive) => drive.family === "presence");
 }
 
-test("A1 planned physical movement can be preparing, delayed, moving, or arrived without rewriting intention", () => {
+test("planned physical movement can be preparing, delayed, moving, or arrived without rewriting intention", () => {
   const flightPlan = plan();
   const original = structuredClone(flightPlan);
 
@@ -141,7 +141,7 @@ test("A1 planned physical movement can be preparing, delayed, moving, or arrived
   assert.deepEqual(flightPlan, original);
 });
 
-test("A1 mediated presence is a real destination even when physical place does not change", () => {
+test("mediated presence is a real destination even when physical place does not change", () => {
   const flightPlan = plan();
   const disconnected = assessFlightPlanPresence({
     plan: flightPlan,
@@ -163,7 +163,7 @@ test("A1 mediated presence is a real destination even when physical place does n
   assert.equal(presence(regulate(connected)).attained, true);
 });
 
-test("A1 a persisted CurrentSituation can become the regulator's World observation", () => {
+test("a persisted CurrentSituation can become the regulator's World observation", () => {
   const flightPlan = plan();
   const currentSituation = {
     situationId: "sit_flight_persisted_1015",

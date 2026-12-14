@@ -9,7 +9,7 @@ const MINA = JSON.parse(readFileSync(
   new URL("../../../fixtures/threads/mina.thread.json", import.meta.url), "utf8",
 ));
 
-test("G5.3 Token Diet: contact.decision strips opaque story/venue hex provenance refs while keeping semantic roles", async () => {
+test("token diet: contact.decision strips opaque story/venue hex provenance refs while keeping semantic roles", async () => {
   const seenInputs = [];
   const modelAdapter = {
     async invoke(req) {
@@ -57,7 +57,7 @@ test("G5.3 Token Diet: contact.decision strips opaque story/venue hex provenance
   assert.equal(habiba.factualRoleRefs, undefined, "empty factualRoleRefs omitted entirely after stripping opaque refs");
 });
 
-test("G5.3 Token Diet: interior.social-initiation strips unreferenced provenance arrays from model input while keeping World audit intact", async () => {
+test("token diet: interior.social-initiation strips unreferenced provenance arrays from model input while keeping World audit intact", async () => {
   const seenInputs = [];
   const modelAdapter = {
     async invoke(req) {

@@ -109,7 +109,7 @@ function setupFourServices() {
   };
 }
 
-test("G1.1 separated World services: Payments -> Banking -> Work Market -> World Kernel Body appraisal, escrow release/refund & zero marketplace tables in World", async () => {
+test("separated World services: Payments -> Banking -> Work Market -> World Kernel Body appraisal, escrow release/refund & zero marketplace tables in World", async () => {
   const env = setupFourServices();
   try {
     const threadId = THREAD_FIXTURE.threadId;
@@ -334,7 +334,7 @@ test("G1.1 separated World services: Payments -> Banking -> Work Market -> World
   }
 });
 
-test("G1.2 / ADR-0047 E2: multi-Thread open bidding, winning-bid escrow, peer subcontract delegation, 26% tax reserve & zero-sum ledger", async () => {
+test("multi-Thread open bidding, winning-bid escrow, peer subcontract delegation, 26% tax reserve & zero-sum ledger", async () => {
   const env = setupFourServices();
   try {
     const minaId = THREAD_FIXTURE.threadId;

@@ -110,7 +110,7 @@ function asBundle(snapshot) {
   };
 }
 
-test("Slice E issues a bounded public Fibre Identity Card and official-photo placeholder from admitted authority", async () => {
+test("identity media rewrite issues a bounded public Fibre Identity Card and official-photo placeholder from admitted authority", async () => {
   const current = await fixture();
   const before = await current.server.getSnapshot(CHANNEL_ID);
   const result = await current.rewrite.ensureOfficialIdentityMedia({

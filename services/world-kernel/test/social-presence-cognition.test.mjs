@@ -116,7 +116,7 @@ function presence(frame) {
   return frame.drives.find((drive) => drive.family === "presence");
 }
 
-test("R2 Thread cognition chooses person-as-place from Fibre-owned current relationship and semantic context", async () => {
+test("Thread cognition chooses person-as-place from Fibre-owned current relationship and semantic context", async () => {
   const states = [
     semanticState({
       stateId: "sst_maya_connection",
@@ -177,7 +177,7 @@ test("R2 Thread cognition chooses person-as-place from Fibre-owned current relat
   assert.equal(presence(together).attained, true);
 });
 
-test("R2 relationship role does not dictate proximity: the same cognition seam can author distance", async () => {
+test("relationship role does not dictate proximity: the same cognition seam can author distance", async () => {
   const states = [
     semanticState({
       stateId: "sst_maya_mother_guarded",

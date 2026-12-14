@@ -26,7 +26,7 @@ function apiFixture() {
   return { api, submitted };
 }
 
-test("K2 visitor witness issues signed opt-in tokens, verifies them on /encounter, rejects forged tokens, and keeps anonymous visits working", async () => {
+test("visitor witness issues signed opt-in tokens, verifies them on /encounter, rejects forged tokens, and keeps anonymous visits working", async () => {
   const { api, submitted } = apiFixture();
 
   // Opt-in issues a signed person_<id> witness token with plain-English disclosure.

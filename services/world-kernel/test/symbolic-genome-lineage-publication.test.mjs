@@ -223,7 +223,7 @@ function assertNoPublishedChild(databasePath) {
   database.close();
 }
 
-test("Stage 8 atomically binds persisted child genome to admitted #38 synthetic-parent lineage", () =>
+test("genome lineage publication atomically binds persisted child genome to admitted synthetic-parent lineage", () =>
   withDatabase((databasePath) => {
     const set = genomeSet();
     recordGenomes(databasePath, set);
@@ -256,7 +256,7 @@ test("Stage 8 atomically binds persisted child genome to admitted #38 synthetic-
     situated.close();
   }));
 
-test("Stage 8 rejects a manifest genomeRef that does not resolve and leaves no live child", () =>
+test("genome lineage publication rejects a manifest genomeRef that does not resolve and leaves no live child", () =>
   withDatabase((databasePath) => {
     const set = genomeSet();
     recordGenomes(databasePath, set, { includeChild: false });
@@ -274,7 +274,7 @@ test("Stage 8 rejects a manifest genomeRef that does not resolve and leaves no l
     assertNoPublishedChild(databasePath);
   }));
 
-test("Stage 8 rejects a genome owned by another Thread and leaves no live child", () =>
+test("genome lineage publication rejects a genome owned by another Thread and leaves no live child", () =>
   withDatabase((databasePath) => {
     const set = genomeSet({ childId: "thr_pre_g_stage8_other_child" });
     recordGenomes(databasePath, set);
@@ -292,7 +292,7 @@ test("Stage 8 rejects a genome owned by another Thread and leaves no live child"
     assertNoPublishedChild(databasePath);
   }));
 
-test("Stage 8 rejects a genome from another Genesis and leaves no live child", () =>
+test("genome lineage publication rejects a genome from another Genesis and leaves no live child", () =>
   withDatabase((databasePath) => {
     const set = genomeSet({ genesisId: "gen_pre_g_stage8_other_genesis" });
     recordGenomes(databasePath, set);
@@ -310,7 +310,7 @@ test("Stage 8 rejects a genome from another Genesis and leaves no live child", (
     assertNoPublishedChild(databasePath);
   }));
 
-test("Stage 8 rejects manifest or #38 relation source-owner substitution", () =>
+test("genome lineage publication rejects manifest or relation source-owner substitution", () =>
   withDatabase((databasePath) => {
     const set = genomeSet();
     recordGenomes(databasePath, set);
@@ -342,7 +342,7 @@ test("Stage 8 rejects manifest or #38 relation source-owner substitution", () =>
     assertNoPublishedChild(databasePath);
   }));
 
-test("Stage 8 requires both parent-genome-source relations and rolls them back with the birth", () =>
+test("genome lineage publication requires both parent-genome-source relations and rolls them back with the birth", () =>
   withDatabase((databasePath) => {
     const set = genomeSet();
     recordGenomes(databasePath, set);

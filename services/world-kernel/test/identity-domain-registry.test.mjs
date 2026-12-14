@@ -27,7 +27,7 @@ function disciplinedAssertion() {
   };
 }
 
-test("one current identity registry exposes the structured Slice B domains", () => {
+test("one current identity registry exposes the structured identity domains", () => {
   assert.equal(IDENTITY_DOMAIN_REGISTRY_VERSION, "1");
   assert.ok(IDENTITY_DOMAIN_REGISTRY_DIGEST.startsWith("sha256:"));
   for (const domainId of [

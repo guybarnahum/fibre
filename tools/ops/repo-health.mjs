@@ -96,6 +96,9 @@ const SCRIPT_TARGET_RE = /\b((?:tools|services|infra|core|integrations)\/[^\s"']
 const TEST_HYGIENE_ROOTS = Object.freeze(["core", "services", "infra", "integrations", "apps", "tools"]);
 const TEST_SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", ".fibre"]);
 const TEST_ONLY_OR_SKIP_RE = /\b(?:test|it)\.(?:only|skip)\b|\b(?:only|skip)\s*:\s*true\b/g;
+const TEST_NON_THEMATIC_FILE_RE = /(?:^|[-_/])(?:slice[-_]?[a-z0-9]*|stage[-_]?\d+|pass[-_][a-z]|pre[-_]g|phase[-_]?\d+|step[-_]?\d+|v\d+|e(?!2e(?:[-_.]|$))\d+(?:\.\d+)?[a-z]?|[mnsrakug]\d+(?:\.\d+)?[a-z]?)(?:[-_.]|$)/i;
+const TEST_CALL_TITLE_RE = /\b(?:test|it)\s*\(\s*(["'`])((?:\\.|(?!\1)[\s\S])*?)\1/g;
+const TEST_MILESTONE_TITLE_RE = /\b(?:Slice\s+[A-Z0-9]+|Stage\s+\d+|Phase\s+\d+|Step\s+\d+|Pass[-\s]+[A-D]\b|pre-G\b|M\d+(?:\.\d+)?|N\d+(?:\.\d+)?[a-z]?|E\d+(?:\.\d+)?[a-z]?|A\d+(?:\/A\d+)?|R[134]|K\d+|S\d+[a-z]?|U\d+[a-z]?|P\d+|cloudflare-v\d+)\b|(?:^|:\s*)R2\b|#\d+\b/;
 
 function checkPackageScriptTargets(rootDir) {
   const pkgPath = path.join(rootDir, "package.json");
@@ -133,19 +136,37 @@ export function checkTestSuiteHygiene(rootDir = process.cwd()) {
   for (const rel of TEST_HYGIENE_ROOTS) walkTestFiles(path.join(rootDir, rel), files);
   files.sort();
   const flagged = [];
+  const nonThematicNames = [];
+  const milestoneTitles = [];
   for (const absPath of files) {
     const rel = path.relative(rootDir, absPath).replaceAll("\\", "/");
-    const code = readFileSync(absPath, "utf8").replace(/\/\/[^\n]*/g, "");
+    if (TEST_NON_THEMATIC_FILE_RE.test(path.basename(rel))) {
+      nonThematicNames.push(rel);
+    }
+    const raw = readFileSync(absPath, "utf8");
+    const code = raw.replace(/\/\/[^\n]*/g, "");
     TEST_ONLY_OR_SKIP_RE.lastIndex = 0;
     let match;
     while ((match = TEST_ONLY_OR_SKIP_RE.exec(code)) !== null) {
       const line = code.slice(0, match.index).split("\n").length;
       flagged.push(Object.freeze({ file: rel, line, snippet: match[0] }));
     }
+    TEST_CALL_TITLE_RE.lastIndex = 0;
+    let titleMatch;
+    while ((titleMatch = TEST_CALL_TITLE_RE.exec(code)) !== null) {
+      const title = titleMatch[2].replace(/\s+/g, " ");
+      const hit = title.match(TEST_MILESTONE_TITLE_RE);
+      if (hit) {
+        const line = code.slice(0, titleMatch.index).split("\n").length;
+        milestoneTitles.push(Object.freeze({ file: rel, line, label: hit[0], title }));
+      }
+    }
   }
   return Object.freeze({
     totalTestFiles: files.length,
     skippedOrFocused: Object.freeze(flagged),
+    nonThematicNames: Object.freeze(nonThematicNames),
+    milestoneTitles: Object.freeze(milestoneTitles),
   });
 }
 
@@ -314,6 +335,8 @@ export function buildRepoHealthReport(rootDir = process.cwd()) {
     && readmeScriptDrift.length === 0
     && brokenNpmScripts.length === 0
     && testHygiene.skippedOrFocused.length === 0
+    && testHygiene.nonThematicNames.length === 0
+    && testHygiene.milestoneTitles.length === 0
     && quality.unexplainedSilentCatches.length === 0
     && quality.lowCommentLargeModules.length === 0
     && quality.unsafeMapCallbacks.length === 0
@@ -359,7 +382,7 @@ function formatReport(report) {
     `  Modules    : ${report.modules.totalFiles} active runtime files (${report.modules.totalLines.toLocaleString("en-US")} lines) · headers ${report.modules.withHeaders}/${report.modules.totalFiles} (${report.modules.headerPct}%) · >=800L hotspots: ${report.modules.nonSchemaLargeModules} logic / ${report.modules.largeModules} total`,
     `  Boundaries : dependency violations=${report.boundaries.dependencyViolations} · persistence violations=${report.boundaries.persistenceViolations} · cross-service debt=${report.boundaries.privateServiceDebt} · naming debt=${report.boundaries.runtimeNamingDebt}`,
     `  Quality    : silent catches=${report.quality.unexplainedSilentCatches.length} · low-comment >=400L modules=${report.quality.lowCommentLargeModules.length} · unsafe .map(fn)=${report.quality.unsafeMapCallbacks.length} · unsafe token compare=${report.quality.unsafeTokenComparisons.length}`,
-    `  Docs/Tests : stale README scripts=${report.docs.staleReadmeScripts.length} · broken npm scripts=${report.docs.brokenNpmScripts.length} · test files=${report.tests.totalTestFiles} (skipped/only=${report.tests.skippedOrFocused.length})`,
+    `  Docs/Tests : stale README scripts=${report.docs.staleReadmeScripts.length} · broken npm scripts=${report.docs.brokenNpmScripts.length} · test files=${report.tests.totalTestFiles} (skipped/only=${report.tests.skippedOrFocused.length}, non-thematic=${report.tests.nonThematicNames.length}, milestone-titles=${report.tests.milestoneTitles.length})`,
   ];
   for (const hit of report.quality.unexplainedSilentCatches) {
     lines.push(`    [SILENT CATCH] ${hit.file}:${hit.line} ${hit.snippet}`);
@@ -381,6 +404,12 @@ function formatReport(report) {
   }
   for (const bad of report.tests.skippedOrFocused) {
     lines.push(`    [SKIP/ONLY TEST] ${bad.file}:${bad.line} ${bad.snippet}`);
+  }
+  for (const bad of report.tests.nonThematicNames) {
+    lines.push(`    [NON-THEMATIC TEST FILE] ${bad}`);
+  }
+  for (const bad of report.tests.milestoneTitles) {
+    lines.push(`    [MILESTONE TEST TITLE] ${bad.file}:${bad.line} [${bad.label}] ${bad.title}`);
   }
   if (report.k5) {
     lines.push(`  K5 Indexes : ${report.k5.checked - report.k5.unindexed.length}/${report.k5.checked} hot due-queue queries indexed (${report.k5.snapshot})`);

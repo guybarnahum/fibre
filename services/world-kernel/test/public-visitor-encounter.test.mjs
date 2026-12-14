@@ -309,7 +309,7 @@ function request(expectedSituationId="sit_displayed",{
   };
 }
 
-test("N6.3d stale or declined visitor requests cannot become Encounter Stories",async()=>{
+test("stale or declined visitor requests cannot become Encounter Stories",async()=>{
   const stale=fixture({ applies:false });
   const staleResult=await stale.service.encounter(request());
   assert.equal(staleResult.outcome,"scene_changed");
@@ -360,7 +360,7 @@ test("an enacted sleeping Thread does not answer a live approach without waking"
   assert.equal(legacy.modelCalls.length,1,"unknown wakefulness must retain ordinary judgment");
 });
 
-test("N6.3d accepted visitor request becomes one Encounter Story in revalidated actual life",async()=>{
+test("accepted visitor request becomes one Encounter Story in revalidated actual life",async()=>{
   const actual=situation("sit_revalidated_actual");
   const f=fixture({ decision:"accept",actualSituation:actual });
   const result=await f.service.encounter(request("sit_displayed_witness"));
@@ -421,7 +421,7 @@ test("World situation advances during cognition without inventing a stale encoun
   }
 });
 
-test("N6.3e later accepted turns use admitted Encounter Story history instead of session state",async()=>{
+test("later accepted turns use admitted Encounter Story history instead of session state",async()=>{
   const actual=situation("sit_n6_continuing_actual");
   const f=fixture({ decision:"accept",actualSituation:actual });
 
@@ -482,7 +482,7 @@ test("an enacted scene change retains admitted visitor dialogue while the Thread
     "World movement bypassed the Thread's choice to keep participating");
 });
 
-test("an interrupted N7 public reply admits only spoken text and a retry cannot invent another life",async()=>{
+test("an interrupted public reply admits only spoken text and a retry cannot invent another life",async()=>{
   const f=fixture({decision:"accept"});
   const abort=new AbortController();
   let delivered="";
@@ -655,7 +655,7 @@ test("an unfinished stream retains its stable World sentence after restart-style
   assert.equal(f.streamCalls.length,1,"recovery repeated abandoned live inference");
 });
 
-test("N6.4 completed retry replays one admitted outcome without repeating private consequence",async()=>{
+test("completed retry replays one admitted outcome without repeating private consequence",async()=>{
   const actual=situation("sit_n6_retry_actual");
   const f=fixture({ decision:"accept",actualSituation:actual });
   const firstInput=request("sit_retry_displayed",{
@@ -719,7 +719,7 @@ test("a retry after Story admission resumes the original encounter without repea
     "recovery repeated outward expression");
 });
 
-test("N6.4 request identity cannot be reused for a different encounter",async()=>{
+test("request identity cannot be reused for a different encounter",async()=>{
   const f=fixture({ decision:"decline" });
   await f.service.encounter(request("sit_retry_binding",{
     requestId:"req_n6_retry_conflict",

@@ -52,7 +52,7 @@ function encounter() {
   };
 }
 
-test("E4 objective Encounter Story can feed replaceable image or video generation with distinct identity references", () => {
+test("objective Encounter Story can feed replaceable image or video generation with distinct identity references", () => {
   const shared = encounter();
   const visualIdentities=[
     visualIdentity("thr_e4_mina", "asset_identity_mina"),
@@ -104,7 +104,7 @@ test("E4 objective Encounter Story can feed replaceable image or video generatio
   assert.equal(generated.jobs[0].role, "encounter_scene");
 });
 
-test("E4 encounter rendering defers rather than inventing a missing Thread likeness", () => {
+test("encounter rendering defers rather than inventing a missing Thread likeness", () => {
   const slot = planEncounterPresentationAssetSlot({
     encounterStory:encounter(),
     visualIdentities:[visualIdentity("thr_e4_mina", "asset_identity_mina")],

@@ -185,7 +185,7 @@ test("one Thread's repeated private judgments share a cacheable prefix and cite 
   assert.equal(judgment.metrics.ungroundedCitationsDropped, 1);
 });
 
-test("N6.3c visitor participation is the Thread's existing social-response cognition in actual current life", async () => {
+test("visitor participation is the Thread's existing social-response cognition in actual current life", async () => {
   const threadId = "thr_person_a";
   const situation = {
     situationId:"sit_n6_public_current",

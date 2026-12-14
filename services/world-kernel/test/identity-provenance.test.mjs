@@ -279,7 +279,7 @@ test("natural-language identity may use ordinary conjunctions without being trea
   identity.close();
 }));
 
-test("#38 refuses causal inflation, endogenous credit, and cross-slot revisions", () => withDatabase((databasePath) => {
+test("identity provenance refuses causal inflation, endogenous credit, and cross-slot revisions", () => withDatabase((databasePath) => {
   seed(databasePath);
   const identity = openIdentityStore(localWorldStateStorage(databasePath));
   const base = currentClaim(identity);

@@ -476,7 +476,7 @@ function homeObservation(life, {
   };
 }
 
-test("A1/A2: Thread cognition forms personal will; care can govern without fabricating observed life", async () =>
+test("Thread cognition forms personal will; care can govern without fabricating observed life", async () =>
   withDatabase(async (databasePath) => {
     const life = seedLife(databasePath);
     const witnesses = new DatabaseSync(databasePath, { enableForeignKeyConstraints:true });
@@ -704,7 +704,7 @@ test("A1/A2: Thread cognition forms personal will; care can govern without fabri
     lived.close();
   }));
 
-test("A1/A2 authority boundaries reject unauthored will, visitor-authored now, and unrelated caregiver authority", async () =>
+test("lived-now authority boundaries reject unauthored will, visitor-authored now, and unrelated caregiver authority", async () =>
   withDatabase(async (databasePath) => {
     const life = seedLife(databasePath);
     const lived = openLivedNowStore(localWorldStateStorage(databasePath));

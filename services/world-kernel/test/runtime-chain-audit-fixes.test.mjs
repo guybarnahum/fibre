@@ -129,7 +129,7 @@ test("burning closure question on an older book outside top-8 readings still rea
   assert.ok(lines.some((line) => line.includes("Alice in Wonderland") && line.includes("clock stop at six")));
 });
 
-test("K5 hot live-tick due-queue queries use partial/composite indexes without full-table SCANs", () => {
+test("hot live-tick due-queue queries use partial/composite indexes without full-table SCANs", () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "fibre-k5-index-"));
   const dbPath = path.join(dir, "world.sqlite");
   try {
