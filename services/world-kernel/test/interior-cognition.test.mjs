@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { runInteriorCognition } from "../src/interior-cognition.mjs";
+import { runInteriorCognition, selectDevelopedSelfEvidence } from "../src/interior-cognition.mjs";
 import { formVisitorMeetingStance } from "../src/lived-meeting-cognition.mjs";
 
 const AT = "2026-09-22T16:10:00.000Z";
@@ -301,4 +301,143 @@ test("a later-admitted memory cannot advise an earlier decision",async()=>{
   });
   assert.deepEqual(prior.evidenceRefs,[],
     "future recollection was cited as an earlier cause");
+});
+
+test("mature Thread evidence selection guarantees retained lived memories and focus-person history inside the 16-item cap", () => {
+  const mkState = (i, targetId = null) => ({
+    stateId: `st_${i}`,
+    threadId: "thr_habiba",
+    domain: targetId ? "relationship_attitude" : "general_attitude",
+    dimension: `dim_${i}`,
+    state: `Attitude summary ${i}`,
+    asOf: `2026-09-20T1${i}:00:00.000Z`,
+    ...(targetId ? { target: { targetId, displayName: "Kaleb" } } : {}),
+  });
+  const mkMem = (i, eventRefs = []) => ({
+    memoryId: `mem_${i}`,
+    threadId: "thr_habiba",
+    status: "current",
+    accessibility: "accessible",
+    retentionState: "available",
+    salience: 0.9 - i * 0.05,
+    asOf: `2026-09-20T0${i}:00:00.000Z`,
+    recordedAt: `2026-09-20T0${i}:00:00.000Z`,
+    rememberedMeaning: `Retained lived memory ${i} with concrete history.`,
+    eventRefs,
+  });
+  const stores = {
+    identityStore: {
+      getCurrentIdentityView: () => ({
+        threadId: "thr_habiba",
+        assertions: [1, 2, 3].map((i) => ({
+          assertionId: `id_${i}`,
+          threadId: "thr_habiba",
+          status: "current",
+          behavioralStatus: "accepted_causal",
+          visibility: "public",
+          meaning: `Core identity ${i}`,
+        })),
+      }),
+    },
+    semanticStateStore: {
+      listCurrentState: () => [
+        mkState(1, "thr_kaleb"),
+        mkState(2, "thr_kaleb"),
+        mkState(3, "thr_kaleb"),
+        mkState(4),
+        mkState(5),
+        mkState(6),
+      ],
+    },
+    memoryStore: {
+      listCurrentMemories: () => [
+        mkMem(1, ["exp_shared_kaleb"]),
+        mkMem(2),
+        mkMem(3),
+        mkMem(4),
+      ],
+    },
+    situatedLifeStore: {
+      listCurrentLifeRelations: () => [
+        {
+          relationId: "rel_kaleb",
+          threadId: "thr_habiba",
+          relationKind: "friend",
+          relatedParty: { partyId: "thr_kaleb", displayName: "Kaleb" },
+          relationshipFacts: ["Often compares books at Abrehot Library."],
+        },
+        {
+          relationId: "rel_surafel",
+          threadId: "thr_habiba",
+          relationKind: "acquaintance",
+          relatedParty: { partyId: "thr_surafel", displayName: "Surafel" },
+          relationshipFacts: ["Met at a cafe."],
+        },
+      ],
+    },
+    experienceStore: {
+      listSharedExperienceRefs: () => ["exp_shared_kaleb"],
+      listSocialMoments: () => [
+        { momentId: "mom_1", asOf: "2026-09-21T09:00:00.000Z", kind: "useful", person: "Kaleb", moment: "Compared Josephus headings.", reaction: "Felt steady." },
+        { momentId: "mom_2", asOf: "2026-09-21T10:00:00.000Z", kind: "learned", person: "Kaleb", moment: "Debated ancient chronicles.", reaction: "Curious." },
+      ],
+      listCurrentInterests: () => [1, 2, 3, 4, 5].map((i) => ({
+        interestId: `int_${i}`,
+        subject: `Interest ${i}`,
+        draw: `Deep ongoing draw ${i}.`,
+        view: `Working view ${i}.`,
+        openQuestions: [],
+        standing: "",
+      })),
+      getCurrentLivelihood: () => ({
+        revision: 2,
+        asOf: "2026-09-20T00:00:00.000Z",
+        now: "Cataloguing manuscripts at Abrehot Library.",
+        rhythm: "Mornings at the stacks.",
+        hope: "Steadier craft.",
+        openQuestions: [],
+      }),
+      listCurrentSkills: () => [1, 2, 3].map((i) => ({
+        skillId: `sk_${i}`,
+        asOf: "2026-09-20T00:00:00.000Z",
+        skill: `Skill ${i}`,
+        how: `Practiced craft skill ${i}.`,
+      })),
+    },
+  };
+
+  // Live-turn view facing Kaleb: must admit all 4 memories (with shared Kaleb memory leading) + Kaleb relationship.
+  const facingKaleb = selectDevelopedSelfEvidence({
+    threadId: "thr_habiba",
+    sourceStores: stores,
+    at: AT,
+    focusPartyId: "thr_kaleb",
+  });
+  const liveMemories = facingKaleb.filter((item) => item.kind === "memory");
+  assert.equal(facingKaleb.length, 16);
+  assert.equal(liveMemories.length, 4, "all 4 retained memories must survive crowded live-turn evidence");
+  assert.equal(
+    facingKaleb.slice(0, 6).some((item) => item.ref === "mem_1"),
+    true,
+    "shared memory with the person in focus must lead developedSelfEvidence",
+  );
+  assert.equal(
+    facingKaleb.some((item) => item.ref === "rel_kaleb"),
+    true,
+    "life relationship with the person in focus must not be starved out",
+  );
+
+  // Flight-plan view (no focus person): must admit all 4 retained memories alongside livelihood, interests, and skills.
+  const flightPlan = selectDevelopedSelfEvidence({
+    threadId: "thr_habiba",
+    sourceStores: stores,
+    at: AT,
+    focusPartyId: null,
+  });
+  assert.equal(flightPlan.length, 16);
+  assert.equal(
+    flightPlan.filter((item) => item.kind === "memory").length,
+    4,
+    "all 4 retained memories must reach flight-plan cognition even when interests and states crowd the cap",
+  );
 });

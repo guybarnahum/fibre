@@ -112,7 +112,6 @@ function selectEvidence(threadId, sourceStores, policy, at, focus=null) {
   const identityView = identityStore.getCurrentIdentityView(threadId);
   if (identityView?.threadId !== threadId) throw new TypeError("Interior Cognition identity view Thread mismatch");
 
-  const candidates = [];
   const sharedExperienceRefs=focusIds.size===0?null:new Set([...focusIds].flatMap(
     partyId=>partyId.startsWith("person_")
       ?(sourceStores.experienceStore?.listHumanExperienceRefs?.(
@@ -139,28 +138,41 @@ function selectEvidence(threadId, sourceStores, policy, at, focus=null) {
       `${item.domain}/${item.dimension}${target}: ${item.state}`,
     );
   };
-  for(const item of states.filter(regardsFocus))candidates.push(stateCandidate(item));
+  const focusStates = states.filter(regardsFocus).map(stateCandidate);
+  const otherStates = states.filter((item) => !regardsFocus(item)).map(stateCandidate);
+
   // What it was to them, or they to it: the latest times it was useful to, or
   // learned from, the people it faces.
-  for(const moment of sourceStores.experienceStore?.listSocialMoments?.(
-    threadId,{limit:2,personIds:[...focusIds]})??[]){
-    if(Date.parse(moment.asOf)<=Date.parse(at))
-      candidates.push(evidenceCandidate(moment.momentId,"moment",momentText(moment)));
+  const momentCandidates = [];
+  for (const moment of sourceStores.experienceStore?.listSocialMoments?.(
+    threadId, { limit: 2, personIds: [...focusIds] }) ?? []) {
+    if (Date.parse(moment.asOf) <= Date.parse(at)) {
+      momentCandidates.push(evidenceCandidate(moment.momentId, "moment", momentText(moment)));
+    }
   }
-  // Then what this Thread itself cares about: its own subjects and questions.
-  for(const interest of sourceStores.experienceStore?.listCurrentInterests?.(threadId)??[]){
-    candidates.push(evidenceCandidate(interest.interestId,"interest",compactEvidenceProse(interestText(interest))));
-  }
-  // What it is doing with its life now, and what it can do (livelihood L1).
-  const livelihood=sourceStores.experienceStore?.getCurrentLivelihood?.(threadId)??null;
-  if(livelihood!==null&&Date.parse(livelihood.asOf)<=Date.parse(at)){
-    candidates.push(evidenceCandidate(livelihoodRef(threadId,livelihood.revision),"livelihood",compactEvidenceProse(livelihoodText(livelihood))));
-  }
-  for(const skill of sourceStores.experienceStore?.listCurrentSkills?.(threadId,{limit:3})??[]){
-    if(Date.parse(skill.asOf)<=Date.parse(at))candidates.push(evidenceCandidate(skill.skillId,"skill",skillText(skill)));
-  }
-  for(const item of states.filter(item=>!regardsFocus(item)))candidates.push(stateCandidate(item));
 
+  // What this Thread itself cares about: its own subjects and questions.
+  const interestCandidates = [];
+  for (const interest of sourceStores.experienceStore?.listCurrentInterests?.(threadId) ?? []) {
+    interestCandidates.push(evidenceCandidate(interest.interestId, "interest", compactEvidenceProse(interestText(interest))));
+  }
+
+  // What it is doing with its life now, and what it can do (livelihood L1).
+  const livelihoodCandidates = [];
+  const livelihood = sourceStores.experienceStore?.getCurrentLivelihood?.(threadId) ?? null;
+  if (livelihood !== null && Date.parse(livelihood.asOf) <= Date.parse(at)) {
+    livelihoodCandidates.push(
+      evidenceCandidate(livelihoodRef(threadId, livelihood.revision), "livelihood", compactEvidenceProse(livelihoodText(livelihood))),
+    );
+  }
+  const skillCandidates = [];
+  for (const skill of sourceStores.experienceStore?.listCurrentSkills?.(threadId, { limit: 3 }) ?? []) {
+    if (Date.parse(skill.asOf) <= Date.parse(at)) {
+      skillCandidates.push(evidenceCandidate(skill.skillId, "skill", skillText(skill)));
+    }
+  }
+
+  const identityCandidates = [];
   for (const item of [...(identityView.assertions ?? [])]
     .filter((item) =>
       item.visibility !== "protected_source"
@@ -169,10 +181,12 @@ function selectEvidence(threadId, sourceStores, policy, at, focus=null) {
     .sort((left, right) => String(left.assertionId).localeCompare(String(right.assertionId)))
     .slice(0, policy.maximumIdentityAssertions)) {
     owned(threadId, "identity assertion", item.assertionId, item);
-    candidates.push(evidenceCandidate(item.assertionId, "identity", item.meaning));
+    identityCandidates.push(evidenceCandidate(item.assertionId, "identity", item.meaning));
   }
 
-  const memories = [...(memoryStore.listCurrentMemories(threadId,{inMind:"deliberate"}) ?? [])]
+  const isFocusMemory = (memory) => sharedExperienceRefs !== null
+    && (memory.eventRefs?.some((ref) => sharedExperienceRefs.has(ref)) ?? false);
+  const memories = [...(memoryStore.listCurrentMemories(threadId, { inMind: "deliberate" }) ?? [])]
     .map((item) => owned(threadId, "autobiographical memory", item.memoryId, item))
     .filter((item) =>
       USABLE_MEMORY_STATUS.has(item.status)
@@ -181,58 +195,97 @@ function selectEvidence(threadId, sourceStores, policy, at, focus=null) {
       && item.accessibility !== "inaccessible"
       && item.retentionState !== "unavailable"
       && memoryText(item) !== null)
-    .sort((left,right)=>{
-      if(sharedExperienceRefs!==null){
-        const focused=memory=>memory.eventRefs?.some(ref=>
-          sharedExperienceRefs.has(ref))??false;
-        if(focused(left)!==focused(right))return focused(left)?-1:1;
+    .sort((left, right) => {
+      if (sharedExperienceRefs !== null) {
+        if (isFocusMemory(left) !== isFocusMemory(right)) return isFocusMemory(left) ? -1 : 1;
       }
-      return compareMemories(left,right);
+      return compareMemories(left, right);
     })
     .slice(0, policy.maximumMemories);
-  for (const item of memories) {
-    candidates.push(evidenceCandidate(item.memoryId, "memory", memoryText(item)));
-  }
+  const focusMemoryCandidates = memories.filter(isFocusMemory)
+    .map((item) => evidenceCandidate(item.memoryId, "memory", memoryText(item)));
+  const generalMemoryCandidates = memories.filter((item) => !isFocusMemory(item))
+    .map((item) => evidenceCandidate(item.memoryId, "memory", memoryText(item)));
 
   const relationships = [...(situatedLifeStore.listCurrentLifeRelations(threadId) ?? [])]
     .map((item) => owned(threadId, "life relation", item.relationId, item))
     .filter((item) => Array.isArray(item.relationshipFacts) && item.relationshipFacts.some((fact) =>
       typeof fact === "string" && fact.trim() !== ""))
-    .sort((left, right) =>{
-      if(focusIds.size>0){
-        const a=focusIds.has(left.relatedParty?.partyId);
-        const b=focusIds.has(right.relatedParty?.partyId);
-        if(a!==b)return a?-1:1;
+    .sort((left, right) => {
+      if (focusIds.size > 0) {
+        const a = focusIds.has(left.relatedParty?.partyId);
+        const b = focusIds.has(right.relatedParty?.partyId);
+        if (a !== b) return a ? -1 : 1;
       }
       return String(left.relationId).localeCompare(String(right.relationId));
     })
     .slice(0, policy.maximumRelationships);
-  for (const item of relationships) {
+  const relationCandidate = (item) => {
     const name = item.relatedParty?.displayName ?? "known person";
     const facts = item.relationshipFacts.map((fact) => fact.trim()).filter(Boolean).join(" ");
-    candidates.push(evidenceCandidate(
+    return evidenceCandidate(
       item.relationId,
       "relationship",
       `${item.relationKind} with ${name}: ${facts}`,
-    ));
-  }
+    );
+  };
+  const focusRelationCandidates = relationships
+    .filter((item) => focusIds.has(item.relatedParty?.partyId))
+    .map(relationCandidate);
+  const otherRelationCandidates = relationships
+    .filter((item) => !focusIds.has(item.relatedParty?.partyId))
+    .map(relationCandidate);
+
+  // Two-pass admission so retained lived memories, focus-person shared memories,
+  // and focus relationships are never starved out of the 16-item cap by verbose
+  // general interests/skills/states (G5.2 memory reachability fix).
+  const coreCandidates = [
+    ...focusStates.slice(0, 2),
+    ...focusMemoryCandidates.slice(0, 2),
+    ...momentCandidates.slice(0, 2),
+    ...focusRelationCandidates.slice(0, 1),
+    ...livelihoodCandidates.slice(0, 1),
+    ...identityCandidates.slice(0, 2),
+    ...generalMemoryCandidates,
+    ...focusMemoryCandidates.slice(2),
+    ...interestCandidates.slice(0, 3),
+    ...skillCandidates.slice(0, 2),
+    ...otherStates.slice(0, 3),
+    ...otherRelationCandidates.slice(0, 2),
+  ];
+  const overflowCandidates = [
+    ...focusStates.slice(2),
+    ...momentCandidates.slice(2),
+    ...focusRelationCandidates.slice(1),
+    ...identityCandidates.slice(2),
+    ...interestCandidates.slice(3),
+    ...skillCandidates.slice(2),
+    ...otherStates.slice(3),
+    ...otherRelationCandidates.slice(2),
+  ];
 
   const evidence = [];
+  const admittedRefs = new Set();
   let evidenceBytes = 0;
-  for (const candidate of candidates) {
+  for (const candidate of [...coreCandidates, ...overflowCandidates]) {
     if (evidence.length >= policy.maximumEvidenceItems) break;
+    if (admittedRefs.has(candidate.ref)) continue;
     const bytes = textBytes(candidate.text);
     if (evidenceBytes + bytes > policy.maximumEvidenceBytes) continue;
     evidence.push(candidate);
+    admittedRefs.add(candidate.ref);
     evidenceBytes += bytes;
   }
 
-  // After priority & byte-budget admission, keep focus-person regard and shared
-  // moments leading when facing someone (attention salience), while ordering
-  // non-focus Thread evidence stable-first for provider prompt-cache reuse.
+  // After priority & byte-budget admission, keep focus-person regard, shared
+  // memories, shared moments, and focus relationships leading when facing
+  // someone (attention salience), while ordering non-focus Thread evidence
+  // stable-first for provider prompt-cache reuse.
   const focusLeadRefs = new Set([
-    ...states.filter(regardsFocus).map((item) => item.stateId),
-    ...candidates.filter((item) => item.kind === "moment").map((item) => item.ref),
+    ...focusStates.map((item) => item.ref),
+    ...focusMemoryCandidates.map((item) => item.ref),
+    ...momentCandidates.map((item) => item.ref),
+    ...focusRelationCandidates.map((item) => item.ref),
   ]);
   const EVIDENCE_STABILITY = {
     identity: 0,
