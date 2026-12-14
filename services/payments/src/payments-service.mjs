@@ -163,6 +163,9 @@ export function createPaymentsService({
   }
 
   async function reconcileWithBanking({ processorNetBackingCredits = null } = {}) {
+    if (processorNetBackingCredits !== null && !Number.isSafeInteger(processorNetBackingCredits)) {
+      throw new TypeError("processorNetBackingCredits must be a safe integer or null");
+    }
     const payments = store.reconciliationSnapshot();
     const [trialBalance, clearingBalance] = await Promise.all([
       bankingClient.verifyTrialBalance(),
@@ -173,7 +176,7 @@ export function createPaymentsService({
     const bankDriftCredits = bankNetExternalBackingCredits - payments.netExpectedClearingCredits;
     const processorDriftCredits = processorNetBackingCredits === null
       ? 0
-      : Number(processorNetBackingCredits) - bankNetExternalBackingCredits;
+      : processorNetBackingCredits - bankNetExternalBackingCredits;
     const ok = trialBalance.balanced === true && bankDriftCredits === 0 && processorDriftCredits === 0;
     return Object.freeze({
       ok,

@@ -115,7 +115,7 @@ export function createWorkMarketHandler({ store }) {
       }
       return json({ error: "not_found" }, 404);
     } catch (error) {
-      const status = error instanceof TypeError ? 400 : 409;
+      const status = error instanceof TypeError || error instanceof URIError ? 400 : 409;
       return json({ error: error.message }, status);
     }
   };

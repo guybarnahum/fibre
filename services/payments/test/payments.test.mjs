@@ -192,3 +192,33 @@ test("Payments store: rejects conflicting idempotency replays and mutually exclu
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("Payments HTTP API rejects non-integer reconciliation params and malformed URL encoding with 400 instead of 409", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fibre-payments-validation-"));
+  const bankDriver = createSqliteStateInfraDriver({
+    driverId: "sqlite-bank-pay-val",
+    scopes: { banking: path.join(dir, "banking.sqlite") },
+  });
+  const payDriver = createSqliteStateInfraDriver({
+    driverId: "sqlite-pay-val",
+    scopes: { payments: path.join(dir, "payments.sqlite") },
+  });
+  const bankingStore = openBankingStore({ infraDriver: bankDriver, stateScopeId: "banking" });
+  const paymentsStore = openPaymentsStore({ infraDriver: payDriver, stateScopeId: "payments" });
+  try {
+    const bankingClient = createBankingClient({ store: bankingStore });
+    const service = createPaymentsService({ store: paymentsStore, bankingClient, webhookSecret: "sec_test" });
+    const handler = createPaymentsHandler({ service });
+
+    for (const badQuery of ["?processorNetBackingCredits=abc", "?processorNetBackingCredits=", "?processorNetBackingCredits=12.5"]) {
+      const res = await handler(new Request(`https://payments.internal/reconciliation${badQuery}`));
+      assert.equal(res.status, 400, `expected 400 for ${badQuery}`);
+    }
+    const badUri = await handler(new Request("https://payments.internal/payouts/%E0%A4%A"));
+    assert.equal(badUri.status, 400, "malformed percent-encoding must return 400, not 409");
+  } finally {
+    paymentsStore.close();
+    bankingStore.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

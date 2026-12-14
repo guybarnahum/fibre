@@ -70,9 +70,17 @@ export function createPaymentsHandler({ service }) {
       }
       if (method === "GET" && path === "/reconciliation") {
         const procParam = url.searchParams.get("processorNetBackingCredits");
-        const report = await service.reconcileWithBanking({
-          processorNetBackingCredits: procParam === null ? null : Number(procParam),
-        });
+        let processorNetBackingCredits = null;
+        if (procParam !== null) {
+          if (procParam.trim() === "" || !/^-?\d+$/u.test(procParam.trim())) {
+            throw new TypeError("processorNetBackingCredits must be a safe integer");
+          }
+          processorNetBackingCredits = Number(procParam.trim());
+          if (!Number.isSafeInteger(processorNetBackingCredits)) {
+            throw new TypeError("processorNetBackingCredits must be a safe integer");
+          }
+        }
+        const report = await service.reconcileWithBanking({ processorNetBackingCredits });
         return json(report, report.ok ? 200 : 409);
       }
       return json({ error: "not_found" }, 404);
@@ -80,7 +88,8 @@ export function createPaymentsHandler({ service }) {
       if (error instanceof WebhookSignatureError) {
         return json({ error: error.message }, 401);
       }
-      const status = error instanceof TypeError ? 400 : error instanceof RangeError ? 422 : 409;
+      const status = error instanceof TypeError || error instanceof URIError ? 400
+        : error instanceof RangeError ? 422 : 409;
       return json({ error: error.message }, status);
     }
   };
