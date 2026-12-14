@@ -10,7 +10,11 @@ import {
   publicThreadDirectoryEntry,
 } from "#services/thread-presentation/src/thread-directory.mjs";
 import {
+  MAX_FIN_CARD_PNG_BYTES,
+  formatFinCardVerificationResult,
+  parseFinVerificationBody,
   parseVerificationQuery,
+  verifyExactFin,
   verifyPublicThreads,
 } from "../public-verification-registry.mjs";
 import { normalizeThreadPresentationEvent } from "fibre/world-kernel/thread-presentation-contracts";
@@ -52,8 +56,8 @@ function corsHeaders(request, viewerOrigin) {
   if (origin === false || origin === null) return {};
   return {
     "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Methods": "GET, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Accept",
     "Vary": "Origin",
   };
 }
@@ -108,6 +112,8 @@ function publicIdentityCredentialAllowed(snapshot) {
 
 function route(pathname) {
   if (pathname === "/api/verify") return { kind: "verify" };
+  if (pathname === "/api/verify/fin") return { kind: "verify_fin" };
+  if (pathname === "/api/verify/fin-card") return { kind: "verify_fin_card" };
   if (pathname === "/api/threads/search") return { kind: "search" };
   if (pathname === "/api/threads") return { kind: "threads" };
   const asset = pathname.match(/^\/api\/assets\/([^/]+)$/);
@@ -275,6 +281,7 @@ export function createPresentationReadApi({
   presentationServer,
   openStream,
   viewerOrigin = null,
+  finCardVerifier = null,
 }) {
   if (!infra?.catalog || !infra?.objects || typeof infra.catalog.list !== "function") {
     throw new TypeError("presentation read API requires infra catalog and objects ports");
@@ -313,17 +320,71 @@ export function createPresentationReadApi({
         return json({ error: "origin_not_allowed" }, { status: 403 });
       }
       if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
-      if (!["GET", "HEAD"].includes(request.method)) return json({ error: "method_not_allowed" }, { status: 405, headers: cors });
-      if (url.pathname === "/healthz") return request.method === "HEAD"
-        ? new Response(null, { status:200, headers:cors })
-        : json({ ok: true }, { headers: cors });
+      if (!["GET", "HEAD", "POST"].includes(request.method)) return json({ error: "method_not_allowed" }, { status: 405, headers: cors });
+      if (url.pathname === "/healthz") {
+        if (request.method === "POST") return json({ error: "method_not_allowed" }, { status: 405, headers: cors });
+        return request.method === "HEAD"
+          ? new Response(null, { status:200, headers:cors })
+          : json({ ok: true }, { headers: cors });
+      }
 
       const matched = route(url.pathname);
       if (matched === null) return json({ error: "not_found" }, { status: 404, headers: cors });
+      const isPostVerify = matched.kind === "verify_fin" || matched.kind === "verify_fin_card";
+      if (isPostVerify && request.method !== "POST") {
+        return json({ error: "method_not_allowed" }, { status: 405, headers: cors });
+      }
+      if (!isPostVerify && request.method === "POST") {
+        return json({ error: "method_not_allowed" }, { status: 405, headers: cors });
+      }
       if (request.method === "HEAD" && matched.kind !== "snapshot") {
         return json({ error: "method_not_allowed" }, { status: 405, headers: cors });
       }
       try {
+        if (matched.kind === "verify_fin") {
+          let body;
+          try { body = await request.json(); }
+          catch { return json({ error: "invalid_json" }, { status: 400, headers: { ...cors, "Cache-Control": "no-store" } }); }
+          const { fin } = parseFinVerificationBody(body);
+          const entries = await scanPublicDirectory({ infra, presentationServer });
+          return json(verifyExactFin(entries, fin), {
+            headers: { ...cors, "Cache-Control": "no-store" },
+          });
+        }
+        if (matched.kind === "verify_fin_card") {
+          if (typeof finCardVerifier !== "function") {
+            return json({ error: "fin_card_verifier_unavailable" }, { status: 503, headers: { ...cors, "Cache-Control": "no-store" } });
+          }
+          const contentType = String(request.headers.get("Content-Type") ?? "").split(";")[0].trim().toLowerCase();
+          if (contentType !== "image/png") {
+            return json({ error: "unsupported_media_type" }, { status: 415, headers: { ...cors, "Cache-Control": "no-store" } });
+          }
+          const declaredLen = Number(request.headers.get("Content-Length") ?? "0");
+          if (Number.isFinite(declaredLen) && declaredLen > MAX_FIN_CARD_PNG_BYTES) {
+            return json({ error: "payload_too_large" }, { status: 413, headers: { ...cors, "Cache-Control": "no-store" } });
+          }
+          const pngBytes = new Uint8Array(await request.arrayBuffer());
+          if (pngBytes.byteLength === 0) {
+            return json({ error: "empty_png_body" }, { status: 400, headers: { ...cors, "Cache-Control": "no-store" } });
+          }
+          if (pngBytes.byteLength > MAX_FIN_CARD_PNG_BYTES) {
+            return json({ error: "payload_too_large" }, { status: 413, headers: { ...cors, "Cache-Control": "no-store" } });
+          }
+          const sideParam = url.searchParams.get("side");
+          if (sideParam !== null && sideParam !== "" && sideParam !== "front" && sideParam !== "back") {
+            return json({ error: "invalid_side" }, { status: 400, headers: { ...cors, "Cache-Control": "no-store" } });
+          }
+          const fiaResult = await finCardVerifier({
+            pngBytes,
+            side: sideParam === "front" || sideParam === "back" ? sideParam : null,
+          });
+          const entries = fiaResult?.verified === true
+            ? await scanPublicDirectory({ infra, presentationServer })
+            : [];
+          return json(formatFinCardVerificationResult({ fiaResult, entries }), {
+            headers: { ...cors, "Cache-Control": "no-store" },
+          });
+        }
         if (matched.kind === "verify") {
           const query = parseVerificationQuery(url);
           const entries = await scanPublicDirectory({ infra, presentationServer });

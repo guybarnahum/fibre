@@ -18,7 +18,11 @@
 //     `species: "fibre_thread"`) alongside immutable snapshot digest & FIN proof.
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/u;
 export const AI_VERIFICATION_REGISTRY_CONTRACT = "fibre-ai-verification-registry-v0.1";
+export const PUBLIC_VERIFY_FIN_CONTRACT = "fibre-public-verify-fin-v1";
+export const PUBLIC_VERIFY_FIN_CARD_CONTRACT = "fibre-public-verify-fin-card-v1";
+export const MAX_FIN_CARD_PNG_BYTES = 2 * 1024 * 1024;
 const ALLOWED_PARAMS = new Set(["fin", "name", "threadId", "limit"]);
+const WILDCARD_PATTERN = /[*%?]/u;
 
 function assertId(name, value) {
   if (typeof value !== "string" || !ID_PATTERN.test(value)) throw new TypeError(`${name} is invalid`);
@@ -125,5 +129,92 @@ export function verifyPublicThreads(entries, query) {
     verified: matching.length > 0,
     matchCount: matching.length,
     matches: Object.freeze(matching),
+  });
+}
+
+function canonicalFin(value) {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (trimmed === "" || trimmed.length > 64 || WILDCARD_PATTERN.test(trimmed)) return null;
+  return trimmed.toUpperCase();
+}
+
+function lifeStateOf(lifecycleStatus) {
+  const value = norm(lifecycleStatus);
+  if (value === "resting" || value === "paused") return "resting";
+  if (value === "retired" || value === "frozen" || value === "archived") return "retired";
+  return "living";
+}
+
+// Phase V1 exact-FIN verification (`POST /api/verify/fin`): strict exact match,
+// never prefix search, wildcards, or bulk enumeration.
+export function parseFinVerificationBody(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new TypeError("FIN verification body must be a JSON object");
+  }
+  const keys = Object.keys(body);
+  if (keys.length !== 1 || keys[0] !== "fin") {
+    throw new TypeError("FIN verification body must contain only fin");
+  }
+  const fin = canonicalFin(body.fin);
+  if (fin === null) throw new TypeError("FIN is invalid");
+  return Object.freeze({ fin });
+}
+
+export function verifyExactFin(entries, fin) {
+  const wanted = canonicalFin(fin);
+  if (wanted === null) throw new TypeError("FIN is invalid");
+  const entry = entries.find((item) => canonicalFin(item.fibreIdentityNumber) === wanted) ?? null;
+  if (entry === null) {
+    return Object.freeze({
+      contract: PUBLIC_VERIFY_FIN_CONTRACT,
+      verified: false,
+    });
+  }
+  return Object.freeze({
+    contract: PUBLIC_VERIFY_FIN_CONTRACT,
+    verified: true,
+    isFibreAiIndividual: true,
+    fin: entry.fibreIdentityNumber,
+    civilStatus: "active",
+    lifeState: lifeStateOf(entry.lifecycleStatus),
+    displayName: entry.displayName ?? null,
+    publicProfilePath: `/threads/${encodeURIComponent(entry.threadId)}`,
+  });
+}
+
+// Phase V1 Ed25519 FIN Card PNG verification (`POST /api/verify/fin-card`):
+// fails closed on any tampered/stripped/untrusted PNG without ever echoing
+// unverified embedded assertion fields.
+export function formatFinCardVerificationResult({ fiaResult, entries = [] } = {}) {
+  if (!fiaResult || fiaResult.verified !== true || !fiaResult.assertion || typeof fiaResult.assertion !== "object") {
+    return Object.freeze({
+      contract: PUBLIC_VERIFY_FIN_CARD_CONTRACT,
+      verified: false,
+      reason: typeof fiaResult?.reason === "string" && fiaResult.reason.trim() !== ""
+        ? fiaResult.reason.trim()
+        : "missing_or_invalid_proof",
+    });
+  }
+  const assertion = fiaResult.assertion;
+  const fin = canonicalFin(assertion.identity?.fin ?? assertion.fin ?? null);
+  const matched = fin === null
+    ? null
+    : entries.find((item) => canonicalFin(item.fibreIdentityNumber) === fin) ?? null;
+  return Object.freeze({
+    contract: PUBLIC_VERIFY_FIN_CARD_CONTRACT,
+    verified: true,
+    isFibreAiIndividual: true,
+    credentialStatus: typeof fiaResult.credentialStatus === "string" ? fiaResult.credentialStatus : "unknown",
+    isLatestRevision: typeof fiaResult.isLatestRevision === "boolean" ? fiaResult.isLatestRevision : null,
+    card: Object.freeze({
+      fin: assertion.identity?.fin ?? assertion.fin ?? null,
+      displayName: assertion.identity?.displayName ?? assertion.displayName ?? matched?.displayName ?? null,
+      side: assertion.side ?? null,
+      revision: Number.isSafeInteger(assertion.revision) ? assertion.revision : null,
+      issuedAt: assertion.issuedAt ?? null,
+      issuerKeyId: assertion.issuer?.keyId ?? null,
+    }),
+    publicProfilePath: matched === null ? null : `/threads/${encodeURIComponent(matched.threadId)}`,
   });
 }

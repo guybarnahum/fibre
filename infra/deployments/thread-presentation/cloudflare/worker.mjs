@@ -509,10 +509,19 @@ export default {
     const visualWriteResponse = await visualWriteApi.fetch(request);
     if (visualWriteResponse !== null) return visualWriteResponse;
 
+    const finCardVerifier = env.FIBRE_IDENTITY_AUTHORITY && typeof env.FIBRE_PRIVATE_TOKEN === "string" && env.FIBRE_PRIVATE_TOKEN.trim() !== ""
+      ? createFidAuthorityBoundary({
+        baseUrl: "https://fibre-identity-authority.internal",
+        privateToken: env.FIBRE_PRIVATE_TOKEN,
+        fetchImpl: (target, init) => env.FIBRE_IDENTITY_AUTHORITY.fetch(target, init),
+      }).verifyCard
+      : null;
+
     const api = createPresentationReadApi({
       infra,
       presentationServer,
       viewerOrigin: env.VIEWER_ORIGIN ?? null,
+      finCardVerifier,
       openStream({ channelId, request: streamRequest }) { return env.PRESENTATION_CHANNELS.getByName(channelId).fetch(streamRequest); },
     });
     return api.fetch(request);

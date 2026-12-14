@@ -7,7 +7,7 @@ canonical: false
 
 # Public AI-Verification Registry
 
-> **Status:** `proposed` (forward architecture — not yet built).
+> **Status:** **Phase V1 built on source** (`GET /api/verify`, `POST /api/verify/fin`, `POST /api/verify/fin-card` in `services/thread-presentation/` wired to FIA's Ed25519 `fiDP` verifier via `FIBRE_IDENTITY_AUTHORITY`); Phase V2 (`POST /api/verify/handle`) deferred to external `L3c` communications.
 > **Purpose:** Let any human, business, or automated system verify whether a **FIN**, a **FIN Card PNG**, or a **Fibre-attested external handle** (email, phone number, or external work handle) belongs to a Fibre Thread — cleanly, quickly, with zero LLM calls, and without turning the registry into a surveillance or scraping surface.
 
 ---

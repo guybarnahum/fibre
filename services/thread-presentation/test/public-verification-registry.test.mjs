@@ -1,11 +1,31 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash, generateKeyPairSync } from "node:crypto";
 
 import { createMemoryInfraDriver } from "#infra/providers/local";
+import { createFidCredentialCrypto } from "#integrations/fid-credentials/webcrypto.mjs";
+import {
+  FID_MACHINE_CREDENTIAL_SCHEMA,
+  buildFidCardProofAssertion,
+  embedFidCardProofInPng,
+  signFidCardProofAssertion,
+  verifyFidCardProof,
+} from "#services/fibre-identity-authority/src/index.mjs";
 import { createPresentationReadApi } from "../src/http/read-api.mjs";
-import { AI_VERIFICATION_REGISTRY_CONTRACT } from "../src/public-verification-registry.mjs";
+import {
+  AI_VERIFICATION_REGISTRY_CONTRACT,
+  MAX_FIN_CARD_PNG_BYTES,
+  PUBLIC_VERIFY_FIN_CARD_CONTRACT,
+  PUBLIC_VERIFY_FIN_CONTRACT,
+} from "../src/public-verification-registry.mjs";
 
-async function seededReadApi() {
+// Minimal valid 1x1 RGBA PNG for real `fiDP` proof embedding and tamper checks.
+const MINIMAL_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+async function seededReadApi({ finCardVerifier = null } = {}) {
   const infra = createMemoryInfraDriver();
   await infra.catalog.upsert("presentation:thr_habiba_001", {
     channelId: "presentation:thr_habiba_001",
@@ -48,6 +68,21 @@ async function seededReadApi() {
     },
   });
 
+  await infra.catalog.upsert("presentation:thr_mikias_004", {
+    channelId: "presentation:thr_mikias_004",
+    threadId: "thr_mikias_004",
+    publiclyVisible: true,
+    lifecycleStatus: "active",
+    latestSnapshotVersion: "snap_001",
+    latestSnapshotDigest: `sha256:${"b".repeat(64)}`,
+    publicDirectory: {
+      displayName: "Mikias Kebede",
+      fibreIdentityNumber: "8PKH-A4-VH5R",
+      birthDate: "1999-03-10",
+      identityCardVisibility: "public",
+    },
+  });
+
   return createPresentationReadApi({
     infra,
     presentationServer: {
@@ -57,6 +92,7 @@ async function seededReadApi() {
     },
     openStream() { return new Response(null, { status: 426 }); },
     viewerOrigin: "https://insidefibre.com",
+    finCardVerifier,
   });
 }
 
@@ -102,4 +138,176 @@ test("GET /api/verify rejects empty or unknown query parameters cleanly", async 
 
   const unknown = await api.fetch(new Request("https://api.insidefibre.com/api/verify?email=foo@example.com"));
   assert.equal(unknown.status, 400);
+});
+
+test("POST /api/verify/fin enforces exact FIN matching, rejects wildcards/private Threads, and sets no-store", async () => {
+  const api = await seededReadApi();
+
+  const exact = await api.fetch(new Request("https://api.insidefibre.com/api/verify/fin", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fin: "fin-et-2026-000142" }),
+  }));
+  assert.equal(exact.status, 200);
+  assert.equal(exact.headers.get("Cache-Control"), "no-store");
+  assert.deepEqual(await exact.json(), {
+    contract: PUBLIC_VERIFY_FIN_CONTRACT,
+    verified: true,
+    isFibreAiIndividual: true,
+    fin: "FIN-ET-2026-000142",
+    civilStatus: "active",
+    lifeState: "living",
+    displayName: "Habiba Duguma",
+    publicProfilePath: "/threads/thr_habiba_001",
+  });
+
+  // Prefix/partial FINs, private Threads, and unknown FINs return uniform verified:false.
+  for (const fin of ["FIN-ET-2026", "FIN-ET-2026-000999", "FIN-ET-2026-000888", "FIN-UNKNOWN-1"]) {
+    const res = await api.fetch(new Request("https://api.insidefibre.com/api/verify/fin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fin }),
+    }));
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { contract: PUBLIC_VERIFY_FIN_CONTRACT, verified: false });
+  }
+
+  // Wildcards and extra keys fail closed with 400.
+  const wildcard = await api.fetch(new Request("https://api.insidefibre.com/api/verify/fin", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fin: "FIN-ET-*" }),
+  }));
+  assert.equal(wildcard.status, 400);
+});
+
+test("POST /api/verify/fin-card verifies real Ed25519 fiDP PNG proofs and fails closed on tampering or missing proof", async () => {
+  const { privateKey } = generateKeyPairSync("ed25519");
+  const { issuerSigner } = createFidCredentialCrypto({
+    FIA_ISSUER_JWK: JSON.stringify(privateKey.export({ format: "jwk" })),
+    FIA_ISSUER_KEY_ID: "fibre-fia-test-ed25519",
+    FIA_CREDENTIAL_KEY_BASE64: Buffer.alloc(32, 7).toString("base64"),
+  });
+
+  const rawRenderDigest = `sha256:${createHash("sha256").update(MINIMAL_PNG).digest("hex")}`;
+  const assertion = buildFidCardProofAssertion({
+    side: "front",
+    payload: {
+      schema: FID_MACHINE_CREDENTIAL_SCHEMA,
+      credentialId: "fidc_mikias_001",
+      revision: 1,
+      fin: "8PKH-A4-VH5R",
+      threadId: "thr_mikias_004",
+      registrationId: "reg_mikias_001",
+      civilRegistrationDigest: `sha256:${"b".repeat(64)}`,
+      templateVersion: "fid-card-template-v0.3-ocean",
+      identitySnapshot: {
+        credentialId: "fidc_mikias_001",
+        revision: 1,
+        threadId: "thr_mikias_004",
+        fibreIdentityNumber: "8PKH-A4-VH5R",
+        registrationId: "reg_mikias_001",
+        civilRegistrationDigest: `sha256:${"b".repeat(64)}`,
+        requestedAt: "2026-09-20T00:00:00.000Z",
+        displayName: "Mikias Kebede",
+        dateField: { kind: "birth_date", value: "1999-03-10" },
+      },
+      photo: {
+        encoding: "rgba8",
+        width: 1,
+        height: 1,
+        bytesBase64: "AAAAAA==",
+        digest: `sha256:${"c".repeat(64)}`,
+        canonicalVisualReferenceDigest: `sha256:${"d".repeat(64)}`,
+        provenanceDigest: `sha256:${"e".repeat(64)}`,
+        admissionReceiptDigest: `sha256:${"f".repeat(64)}`,
+        admissionId: "photo_adm_habiba_001",
+        derivationReceiptRef: "derivation_habiba_001",
+      },
+      issuedAt: "2026-09-20T00:01:00.000Z",
+      expiresAt: null,
+      issuer: issuerSigner.profile,
+      frontRenderDigest: rawRenderDigest,
+      backRenderDigest: rawRenderDigest,
+    },
+  });
+  const envelope = await signFidCardProofAssertion({ assertion, issuerSigner });
+  const signedPng = embedFidCardProofInPng({ pngBytes: MINIMAL_PNG, envelope });
+
+  const api = await seededReadApi({
+    async finCardVerifier({ pngBytes, side }) {
+      const checked = await verifyFidCardProof({ pngBytes, issuerSigner, expectedSide: side });
+      if (!checked.verified) return checked;
+      return { ...checked, credentialStatus: "active", isLatestRevision: true };
+    },
+  });
+
+  // 1. Authentic Ed25519-signed FIN Card PNG passes with full public contract and no-store.
+  const ok = await api.fetch(new Request("https://api.insidefibre.com/api/verify/fin-card", {
+    method: "POST",
+    headers: { "Content-Type": "image/png" },
+    body: signedPng,
+  }));
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get("Cache-Control"), "no-store");
+  assert.deepEqual(await ok.json(), {
+    contract: PUBLIC_VERIFY_FIN_CARD_CONTRACT,
+    verified: true,
+    isFibreAiIndividual: true,
+    credentialStatus: "active",
+    isLatestRevision: true,
+    card: {
+      fin: "8PKH-A4-VH5R",
+      displayName: "Mikias Kebede",
+      side: "front",
+      revision: 1,
+      issuedAt: "2026-09-20T00:01:00.000Z",
+      issuerKeyId: "fibre-fia-test-ed25519",
+    },
+    publicProfilePath: "/threads/thr_mikias_004",
+  });
+
+  // 2. Stripped PNG without fiDP chunk fails closed without echoing any assertion fields.
+  const stripped = await api.fetch(new Request("https://api.insidefibre.com/api/verify/fin-card", {
+    method: "POST",
+    headers: { "Content-Type": "image/png" },
+    body: MINIMAL_PNG,
+  }));
+  assert.equal(stripped.status, 200);
+  const strippedBody = await stripped.json();
+  assert.deepEqual(strippedBody, {
+    contract: PUBLIC_VERIFY_FIN_CARD_CONTRACT,
+    verified: false,
+    reason: "missing_proof",
+  });
+  assert.equal("card" in strippedBody, false);
+
+  // 3. Tampered PNG (1 byte modified in IDAT data) fails closed on render_digest_mismatch.
+  const tampered = new Uint8Array(signedPng);
+  const idatIndex = Buffer.from(tampered).indexOf("IDAT");
+  tampered[idatIndex + 6] ^= 0x01;
+  const tamperedRes = await api.fetch(new Request("https://api.insidefibre.com/api/verify/fin-card", {
+    method: "POST",
+    headers: { "Content-Type": "image/png" },
+    body: tampered,
+  }));
+  assert.equal(tamperedRes.status, 200);
+  const tamperedBody = await tamperedRes.json();
+  assert.equal(tamperedBody.verified, false);
+  assert.equal("card" in tamperedBody, false);
+
+  // 4. Non-PNG media type returns 415; oversized PNG returns 413.
+  const badType = await api.fetch(new Request("https://api.insidefibre.com/api/verify/fin-card", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  }));
+  assert.equal(badType.status, 415);
+
+  const tooBig = await api.fetch(new Request("https://api.insidefibre.com/api/verify/fin-card", {
+    method: "POST",
+    headers: { "Content-Type": "image/png", "Content-Length": String(MAX_FIN_CARD_PNG_BYTES + 1) },
+    body: new Uint8Array([1]),
+  }));
+  assert.equal(tooBig.status, 413);
 });

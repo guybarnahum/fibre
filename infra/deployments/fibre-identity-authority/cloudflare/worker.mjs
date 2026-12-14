@@ -624,15 +624,31 @@ export class FibreIdentityAuthorityDurableObject extends DurableObject {
     const runtime = this.runtimeForRequest();
     if (request.method === "POST" && url.pathname === VERIFY_ROUTE) {
       const side = url.searchParams.get("side");
-      if (side !== "front" && side !== "back") {
+      if (side !== null && side !== "" && side !== "front" && side !== "back") {
         return Response.json({ error:{ code:"INVALID_FID_SIDE" } }, { status:400 });
       }
       const result = await verifyFidCardProof({
         pngBytes:new Uint8Array(await request.arrayBuffer()),
         issuerSigner:runtime.issuerSigner,
-        expectedSide:side,
+        expectedSide:side === "front" || side === "back" ? side : null,
       });
-      return Response.json(result);
+      if (!result.verified) return Response.json(result);
+      // Authoritative FIA credential status lookup for verified cards (never on unverified inputs).
+      let credentialStatus = "unknown";
+      let isLatestRevision = null;
+      try {
+        const stored = runtime.fidService.inspectCredential?.(result.assertion.credentialId) ?? null;
+        if (stored !== null) {
+          credentialStatus = stored.status ?? "unknown";
+          const active = runtime.fidService.getActiveByThreadId?.(stored.credential?.threadId ?? "") ?? null;
+          isLatestRevision = active !== null && active.credentialId === result.assertion.credentialId;
+        }
+      } catch { /* Optional status enrichment falls back to unknown when credential lookup is unavailable. */ }
+      return Response.json({
+        ...result,
+        credentialStatus,
+        isLatestRevision,
+      });
     }
 
     if (request.method === "POST" && url.pathname === REISSUE_ROUTE) {

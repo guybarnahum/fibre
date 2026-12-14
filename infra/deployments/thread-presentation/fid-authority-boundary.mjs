@@ -77,5 +77,27 @@ export function createFidAuthorityBoundary({
       }
       return Object.freeze({ result, active });
     },
+    async verifyCard({ pngBytes, side = null } = {}) {
+      if (!(pngBytes instanceof Uint8Array) || pngBytes.byteLength === 0) {
+        throw new TypeError("FIN card PNG bytes are required");
+      }
+      if (side !== null && side !== "front" && side !== "back") {
+        throw new TypeError("FIN card verification side must be front, back, or null");
+      }
+      const target = serviceUrl(baseUrl, "/internal/fid/cards/verify");
+      if (side !== null) target.searchParams.set("side", side);
+      const response = await fetchImpl(target, {
+        method:"POST",
+        headers:{
+          Accept:"application/json",
+          "Content-Type":"image/png",
+          "x-fibre-private-token":token,
+        },
+        body:pngBytes,
+      });
+      const body = await responseJson(response, "FID card verification");
+      if (!response.ok) throw rejected(response, body, "FID_VERIFY_FAILED");
+      return body;
+    },
   });
 }
