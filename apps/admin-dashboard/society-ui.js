@@ -323,7 +323,7 @@ function renderSocialMatrixTab(model, { metric, onMetricChange }) {
     wrap.append(
       head,
       el("div", "cockpit-empty-card",
-        "Live N×N social matrix awaits the bounded GET /api/society/overview endpoint (Phase 2, after K5 DO read reduction). Right now, click \"Load Society / Rehearsal JSON…\" above to inspect a local world:fast-forward bundle with zero staging DO reads."),
+        "No directed social matrix data available in this view yet. Once World Kernel exposes /internal/society/overview (or when you click \"Load Society / Rehearsal JSON…\" above), the N×N warmth, trust, hurt, approach, and teaching matrix appears here."),
     );
     return wrap;
   }
@@ -438,7 +438,7 @@ function renderDivergenceTab(model) {
   if (!hasMetrics) {
     wrap.append(
       el("div", "cockpit-empty-card",
-        "Cohort divergence metrics (lens_share, bge-m3 livelihood clusters, interest Jaccard, reflection churn) load from a local society-overview or world:fast-forward JSON bundle today, and from bounded GET /api/society/overview in Phase 2."),
+        "Cohort divergence metrics (livelihood clusters, Interest Jaccard, modern domains) appear live via GET /api/society/overview; heavy embedding metrics (lens_share, reflection churn) load from a local society-overview or world:fast-forward JSON bundle."),
     );
     return wrap;
   }
@@ -612,6 +612,18 @@ export function renderSocietyPage() {
     liveModel = null;
     render();
     try {
+      const overviewRes = await fetch(`/api/society/overview?hours=${encodeURIComponent(hours)}`, {
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
+      if (overviewRes.ok) {
+        const overview = await overviewRes.json().catch(() => null);
+        if (overview && Array.isArray(overview.lanes)) {
+          liveModel = normalizeSocietyBundle({ ...overview, mode: "live" });
+          render();
+          return;
+        }
+      }
       const [popRes, evRes] = await Promise.all([
         fetch("/api/threads/population", { headers: { Accept: "application/json" }, cache: "no-store" }),
         fetch(`/api/world-events?hours=${encodeURIComponent(hours)}`, { headers: { Accept: "application/json" }, cache: "no-store" }),

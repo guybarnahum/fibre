@@ -25,6 +25,7 @@ import { keepLibraryBooks } from "#services/world-kernel/src/scene-glance.mjs";
 import { fetchGutenbergText } from "#integrations/books/gutenberg-text.mjs";
 import { composeWorldCatalogue, createRemoteLibraryCatalogue } from "#integrations/library/remote-library-client.mjs";
 import { readWorldEventOverview } from "#services/world-kernel/src/world-event-observatory.mjs";
+import { readSocietyOverview } from "#services/world-kernel/src/society-overview.mjs";
 import { readWorldSnapshotPage } from "#services/world-kernel/src/world-snapshot.mjs";
 import { readPublicSociety } from "#services/world-kernel/src/public-society.mjs";
 import { openLivedNowStore, openLivedNowInspectionStore } from "#services/world-kernel/src/lived-now-store.mjs";
@@ -217,6 +218,19 @@ export async function handleWorldInternalRequest(host, request, url) {
       return Response.json({ error: "INVALID_WORLD_EVENT_WINDOW" }, { status: 400 });
     }
     return Response.json(readWorldEventOverview(host.worldStorage, { hours: Number(raw) }));
+  }
+
+  if (url.pathname === "/internal/society/overview") {
+    if (request.method !== "GET") return Response.json({ error: "METHOD_NOT_ALLOWED" }, { status: 405 });
+    if (!privateOperatorAuthorized(request, host.env)) {
+      return Response.json({ error: "PRIVATE_TOKEN_REQUIRED" }, { status: 403 });
+    }
+    const raw = url.searchParams.get("hours") ?? "24";
+    if ([...url.searchParams.keys()].some((key) => key !== "hours")
+      || !/^\d{1,3}$/u.test(raw) || Number(raw) < 1 || Number(raw) > 168) {
+      return Response.json({ error: "INVALID_SOCIETY_OVERVIEW_WINDOW" }, { status: 400 });
+    }
+    return Response.json(readSocietyOverview(host.worldStorage, { hours: Number(raw) }));
   }
 
   if (url.pathname === "/internal/first-life/backlog") {

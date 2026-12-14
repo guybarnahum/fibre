@@ -177,6 +177,15 @@ export async function proxyWorldEvents(env,hours){
   return new Response(upstream.body,{ status:upstream.status, headers:noStoreJsonHeaders() });
 }
 
+export async function proxySocietyOverview(env,hours){
+  const upstream=await serviceBinding(env,"WORLD_KERNEL").fetch(new Request(
+    `https://world.internal/internal/society/overview?hours=${hours}`,{
+      headers:{Accept:"application/json","x-fibre-private-token":privateToken(env)},
+    },
+  ));
+  return new Response(upstream.body,{ status:upstream.status, headers:noStoreJsonHeaders() });
+}
+
 export async function proxyThreadObservatory(env, threadId, view=null) {
   const suffix=["current","origins","body"].includes(view)?"?view="+view:"";
   const upstream = await serviceBinding(env, "WORLD_KERNEL").fetch(new Request(

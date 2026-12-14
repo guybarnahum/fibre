@@ -268,8 +268,8 @@ export function normalizeSocietyBundle(raw) {
   }).sort((a, b) => a.atMs - b.atMs);
 
   return Object.freeze({
-    mode: raw.rehearsal ? "rehearsal" : "bundle",
-    label: raw.label ?? (raw.rehearsal ? `Rehearsal · ${raw.runId ?? "loaded"}` : "Loaded society bundle"),
+    mode: raw.mode === "live" ? "live" : raw.rehearsal ? "rehearsal" : "bundle",
+    label: raw.label ?? (raw.mode === "live" ? `Live Staging · last ${hours}h` : raw.rehearsal ? `Rehearsal · ${raw.runId ?? "loaded"}` : "Loaded society bundle"),
     asOf: new Date(asOfMs).toISOString(),
     fromMs,
     toMs: asOfMs,

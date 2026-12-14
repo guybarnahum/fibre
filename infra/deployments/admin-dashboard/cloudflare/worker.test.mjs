@@ -488,3 +488,34 @@ test("GET /api/economy/overview aggregates live Work Market, Banking, and Paymen
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("GET /api/society/overview proxies bounded stored-facts society overview from WORLD_KERNEL with window validation", async () => {
+  const { proxySocietyOverview } = await import("./admin-service-proxies.mjs");
+  let seenUrl = null;
+  let seenToken = null;
+  const response = await proxySocietyOverview({
+    FIBRE_PRIVATE_TOKEN: "tok_society_test",
+    WORLD_KERNEL: {
+      async fetch(request) {
+        seenUrl = request.url;
+        seenToken = request.headers.get("x-fibre-private-token");
+        return Response.json({
+          contract: "fibre-society-overview-v1",
+          mode: "live",
+          hours: 72,
+          lanes: [],
+          encounters: [],
+          venues: [],
+          socialMatrix: { cells: {} },
+          divergence: { livelihoodClusters: 0, modernDomainsAvg: 0 },
+        });
+      },
+    },
+  }, 72);
+  assert.equal(response.status, 200);
+  assert.equal(seenUrl, "https://world.internal/internal/society/overview?hours=72");
+  assert.equal(seenToken, "tok_society_test");
+  const body = await response.json();
+  assert.equal(body.contract, "fibre-society-overview-v1");
+  assert.equal(body.mode, "live");
+});
