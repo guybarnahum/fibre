@@ -507,3 +507,42 @@ export async function readAdminEconomyOverview(env) {
     },
   };
 }
+
+export async function proxyConductReports(env, requestUrl) {
+  const upstreamUrl = new URL("https://thread-presentation.internal/internal/conduct-reports");
+  for (const key of ["status", "threadId", "limit"]) {
+    const value = requestUrl.searchParams.get(key);
+    if (value !== null && value !== "") upstreamUrl.searchParams.set(key, value);
+  }
+  const upstream = await presentationBinding(env).fetch(new Request(upstreamUrl, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+      "x-fibre-private-token": privateToken(env),
+    },
+  }));
+  return new Response(await upstream.text(), { status: upstream.status, headers: noStoreJsonHeaders() });
+}
+
+export async function proxyConductReportReview(request, env, reportId, operatorEmail) {
+  let input;
+  try { input = await request.json(); }
+  catch { return json(400, { error: "invalid_conduct_review", detail: "review body must be JSON" }); }
+  const upstream = await presentationBinding(env).fetch(new Request(
+    `https://thread-presentation.internal/internal/conduct-reports/${encodeURIComponent(reportId)}/review`,
+    {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        "x-fibre-private-token": privateToken(env),
+      },
+      body: JSON.stringify({
+        status: input?.status,
+        reviewNote: input?.reviewNote ?? null,
+        reviewedBy: operatorEmail,
+      }),
+    },
+  ));
+  return new Response(await upstream.text(), { status: upstream.status, headers: noStoreJsonHeaders() });
+}

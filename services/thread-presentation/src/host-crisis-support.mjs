@@ -1,0 +1,89 @@
+// Role in Fibre: Thread Presentation host-side safety policy and quiet crisis-help cue detector (HOST_MEET_ENTRY_POLICY, detectAcuteDistressHostNotice, prependHostNoticeToSseStream).
+// Implements Option D: the venue/host owns legal and safety rails and never modifies, blocks, or puts words into a Thread's voice.
+
+const ENCODER = new TextEncoder();
+
+export const HOST_MEET_ENTRY_POLICY = Object.freeze({
+  adultTermsRequired: true,
+  ageGatePopup: false,
+  accessMode: "account_or_invite",
+  threadVoiceUnmodified: true,
+});
+
+// Conservative acute-distress cues evaluated strictly on the visitor's utterance at the host edge.
+// Deliberately avoids false positives on ordinary sadness, bad days, or idioms ("this job is killing me", "dying for coffee").
+const ACUTE_DISTRESS_PATTERNS = Object.freeze([
+  /\b(?:kill\s+myself|end\s+my\s+life|tak(?:e|ing)\s+my\s+own\s+life|commit\s+suicide|suicidal|suicide\s+plan)\b/iu,
+  /\b(?:want\s+to\s+die|wanna\s+die|wish\s+i\s+(?:was|were)\s+dead|rather\s+be\s+dead|better\s+off\s+dead)\b/iu,
+  /\b(?:don['’]?t\s+want\s+to\s+(?:live|be\s+alive|be\s+here\s+anymore)|no\s+reason\s+to\s+live|life\s+(?:isn['’]?t|is\s+not)\s+worth\s+living|can['’]?t\s+go\s+on\s+living|ready\s+to\s+end\s+it\s+all)\b/iu,
+  /\b(?:(?:everyone|everybody|they|the\s+world|my\s+family|people)\s+(?:would\s+be|is|are)\s+better\s+off\s+without\s+me|nobody\s+would\s+(?:miss\s+me|care)\s+if\s+i\s+(?:died|was\s+gone|were\s+gone|disappeared))\b/iu,
+  /\b(?:(?:going\s+to|gonna|want\s+to|wanna|thinking\s+(?:about|of)|plan(?:ning)?\s+to)\s+(?:hurt(?:ing)?|harm(?:ing)?|cut(?:ting)?|hang(?:ing)?|kill(?:ing)?)\s+myself|self[\s-]harm(?:ing)?|cut(?:ting)?\s+myself|overdos(?:e|ing)\s+on\s+pills)\b/iu,
+]);
+
+const CRISIS_SUPPORT_RESOURCES = Object.freeze([
+  Object.freeze({
+    label: "988 Suicide & Crisis Lifeline (US & Canada)",
+    contact: "Call or text 988",
+    url: "https://988lifeline.org",
+  }),
+  Object.freeze({
+    label: "Crisis Text Line",
+    contact: "Text HOME to 741741",
+    url: "https://www.crisistextline.org",
+  }),
+  Object.freeze({
+    label: "International helplines",
+    contact: "Find free, confidential local support worldwide",
+    url: "https://findahelpline.com",
+  }),
+]);
+
+export const QUIET_CRISIS_HOST_NOTICE = Object.freeze({
+  kind: "crisis_support",
+  quiet: true,
+  authoredBy: "host",
+  title: "Support is available right now",
+  message: "If you are in acute distress or thinking about hurting yourself, you can reach someone trained to help. This note comes from the host, not from the Thread.",
+  resources: CRISIS_SUPPORT_RESOURCES,
+});
+
+export function detectAcuteDistressHostNotice(utterance) {
+  if (typeof utterance !== "string") return null;
+  const text = utterance.trim();
+  if (text.length === 0) return null;
+  for (const pattern of ACUTE_DISTRESS_PATTERNS) {
+    if (pattern.test(text)) return QUIET_CRISIS_HOST_NOTICE;
+  }
+  return null;
+}
+
+export function prependHostNoticeToSseStream(stream, hostNotice) {
+  if (hostNotice === null || hostNotice === undefined || stream === null || stream === undefined) {
+    return stream;
+  }
+  const preamble = ENCODER.encode(`event: host_notice\ndata: ${JSON.stringify(hostNotice)}\n\n`);
+  let reader = null;
+  return new ReadableStream({
+    start(controller) {
+      controller.enqueue(preamble);
+      reader = stream.getReader();
+    },
+    async pull(controller) {
+      if (reader === null) {
+        controller.close();
+        return;
+      }
+      const { done, value } = await reader.read();
+      if (done) {
+        controller.close();
+        return;
+      }
+      controller.enqueue(value);
+    },
+    async cancel(reason) {
+      if (reader !== null) {
+        try { await reader.cancel(reason); } catch { /* Upstream stream already closed. */ }
+      }
+    },
+  });
+}

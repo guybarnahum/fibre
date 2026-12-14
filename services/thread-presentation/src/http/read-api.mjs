@@ -204,6 +204,7 @@ function publicDiscoveryEntry({ key, value, current = null, currentPresent = nul
     threadId: directory.threadId,
     lifecycleStatus: directory.lifecycleStatus,
     displayName: directory.displayName,
+    fibreIdentityNumber: directory.fibreIdentityNumber,
     birthPlace: directory.birthPlace,
     portraitThumbnailObjectRef: directory.portraitThumbnailObjectRef,
     snapshotVersion: directory.snapshotVersion,

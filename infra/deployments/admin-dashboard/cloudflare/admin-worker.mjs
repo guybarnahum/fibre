@@ -62,6 +62,8 @@ import {
   proxyAsset,
   proxyBirthCenter,
   proxyBirthCenterGet,
+  proxyConductReportReview,
+  proxyConductReports,
   proxyFidPhotoCorrection,
   proxyFidReissue,
   proxyFinCardVerify,
@@ -84,6 +86,8 @@ import {
 export { FibreAdminInfraMonitor } from "./infra-monitor-do.mjs";
 export {
   proxyAdminLive,
+  proxyConductReportReview,
+  proxyConductReports,
   proxyFidPhotoCorrection,
   proxyFidReissue,
   proxyFinCardVerify,
@@ -144,6 +148,8 @@ const INFRA_MONITOR_ROUTE = "/api/infra-monitor";
 const LIBRARY_CATALOG_ROUTE = "/api/library/catalog";
 const LIBRARY_EDITION_TEXT_ROUTE = /^\/api\/library\/editions\/([A-Za-z0-9_-]{8,128})\/text$/u;
 const ECONOMY_OVERVIEW_ROUTE = "/api/economy/overview";
+const CONDUCT_REPORTS_ROUTE = "/api/conduct-reports";
+const CONDUCT_REPORT_REVIEW_ROUTE = /^\/api\/conduct-reports\/([^/]+)\/review$/u;
 const ADMIN_LIVE_ROUTE = "/api/live";
 const INFRA_HEALTH_ROUTE = "/internal/infra-health";
 
@@ -224,11 +230,13 @@ export default {
     const libraryCatalog = url.pathname === LIBRARY_CATALOG_ROUTE;
     const libraryEditionTextMatch = LIBRARY_EDITION_TEXT_ROUTE.exec(url.pathname);
     const economyOverview = url.pathname === ECONOMY_OVERVIEW_ROUTE;
+    const conductReports = url.pathname === CONDUCT_REPORTS_ROUTE;
+    const conductReportReviewMatch = CONDUCT_REPORT_REVIEW_ROUTE.exec(url.pathname);
     const societyOverview = url.pathname === SOCIETY_OVERVIEW_ROUTE;
     const adminLive = url.pathname === ADMIN_LIVE_ROUTE;
-    const adminGet = request.method === "GET" && (ageAnchorsMatch || ageAnchorCanonicalMatch || ageAnchorCandidateMatch || ageAnchorPortraitMatch || worldEvents || societyOverview || identityMatch || canonicalPhotoMatch || observatoryMatch || threadWorkCvMatch || journalMatch || repairMatch || fidPhotoCorrectionMatch || assetMatch || threadPopulation || threadPopulationEntryMatch || appearanceCoverageRequest || appearanceExperimentsRequest || appearanceExperimentMatch || appearanceExperimentReportMatch || appearanceExperimentCompareMatch || appearanceExperimentImageMatch || appearanceExperimentReviewMatch || appearanceExperimentApprovalMatch || threadBirth || birthItem || stillbornBirthsRequest || birthInspectionMatch || birthplaces || birthPlaceSearch || infraMonitor || libraryCatalog || libraryEditionTextMatch || economyOverview || adminLive);
+    const adminGet = request.method === "GET" && (ageAnchorsMatch || ageAnchorCanonicalMatch || ageAnchorCandidateMatch || ageAnchorPortraitMatch || worldEvents || societyOverview || identityMatch || canonicalPhotoMatch || observatoryMatch || threadWorkCvMatch || journalMatch || repairMatch || fidPhotoCorrectionMatch || assetMatch || threadPopulation || threadPopulationEntryMatch || appearanceCoverageRequest || appearanceExperimentsRequest || appearanceExperimentMatch || appearanceExperimentReportMatch || appearanceExperimentCompareMatch || appearanceExperimentImageMatch || appearanceExperimentReviewMatch || appearanceExperimentApprovalMatch || threadBirth || birthItem || stillbornBirthsRequest || birthInspectionMatch || birthplaces || birthPlaceSearch || infraMonitor || libraryCatalog || libraryEditionTextMatch || economyOverview || conductReports || adminLive);
     const finVerify = url.pathname === FIN_VERIFY_ROUTE;
-    const adminPost = request.method === "POST" && (ageAnchorCleanupMatch || ageAnchorCandidateMatch || repairMatch || fidReissueMatch || fidPhotoCorrectionMatch || meetingMatch || finVerify || threadBirth || birthItem || infraMonitor || threadLabels || appearanceExperimentsRequest || appearanceExperimentVisualMatch || appearanceExperimentReviewMatch || appearanceExperimentReviewDecisionMatch || appearanceExperimentReviewReopenMatch || appearanceExperimentAlignmentMatch || appearanceExperimentRerunMatch || appearanceExperimentShadowMatch || appearanceExperimentCandidateMatch || appearanceExperimentApprovalMatch || appearanceExperimentAdmissionMatch);
+    const adminPost = request.method === "POST" && (ageAnchorCleanupMatch || ageAnchorCandidateMatch || repairMatch || fidReissueMatch || fidPhotoCorrectionMatch || meetingMatch || finVerify || threadBirth || birthItem || infraMonitor || threadLabels || appearanceExperimentsRequest || appearanceExperimentVisualMatch || appearanceExperimentReviewMatch || appearanceExperimentReviewDecisionMatch || appearanceExperimentReviewReopenMatch || appearanceExperimentAlignmentMatch || appearanceExperimentRerunMatch || appearanceExperimentShadowMatch || appearanceExperimentCandidateMatch || appearanceExperimentApprovalMatch || appearanceExperimentAdmissionMatch || conductReportReviewMatch);
     const adminDelete = request.method === "DELETE" && (appearanceExperimentMatch || appearanceExperimentAlignmentMatch);
     if (adminGet || adminPost || adminDelete) {
       const gate = await adminPrincipal(request, env);
@@ -247,6 +255,14 @@ export default {
         }
         if (economyOverview) {
           return json(200, await readAdminEconomyOverview(env));
+        }
+        if (conductReports) {
+          return proxyConductReports(env, url);
+        }
+        if (conductReportReviewMatch) {
+          const operator = normalizeAdminPrincipalEmail(gate.principal);
+          if (!operator) throw new Error("Authenticated operator identity is missing");
+          return proxyConductReportReview(request, env, decodeId("reportId", conductReportReviewMatch[1]), operator);
         }
         if (libraryCatalog) {
           if (typeof env.LIBRARY?.fetch !== "function") {
@@ -735,6 +751,7 @@ export default {
           });
         }
         if (fidPhotoCorrectionMatch) return json(error instanceof TypeError ? 400 : 503, { error:"fid_photo_correction_unavailable", detail:error.message });
+        if (conductReports || conductReportReviewMatch) return json(error instanceof TypeError ? 400 : 503, { error:"conduct_reports_unavailable", detail:error.message });
         return json(error instanceof TypeError ? 400 : 503, {
           error: error instanceof TypeError ? "invalid_thread_resource" : "thread_identity_unavailable",
           detail: error.message,

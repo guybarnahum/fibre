@@ -1,10 +1,16 @@
 // Role in Fibre: Deployment composition (thread-presentation / cloudflare) for encounter worker.
 // Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
-import { createCloudflareInfraDriver } from "#infra/providers/cloudflare";
+import { createCloudflareCatalogPort, createCloudflareInfraDriver } from "#infra/providers/cloudflare";
 import baseWorker, { FibreAdminLiveDurableObject, FibrePresentationChannelDurableObject } from "./worker.mjs";
 import { createCloudflareActivityRecorder } from "#infra/deployments/cloudflare-activity.mjs";
+import {
+  createConductReportStore,
+  createInternalConductReportsApi,
+} from "#services/thread-presentation/src/conduct-reports.mjs";
 import { createPublicCurrentLifeApi } from "#services/thread-presentation/src/http/current-life-api.mjs";
 import { createPublicSocietyApi } from "#services/thread-presentation/src/public-society.mjs";
+import { threadPresentationChannelId } from "#services/thread-presentation/src/index.mjs";
+import { publicThreadDirectoryEntry } from "#services/thread-presentation/src/thread-directory.mjs";
 import {
   createVisitorRevocationStore,
   issueVisitorWitness,
@@ -30,6 +36,38 @@ function publicThreadHeadRequest(request, threadId) {
     method:"HEAD",
     headers:request.headers.get("Origin")===null?{}:{ Origin:request.headers.get("Origin") },
   });
+}
+
+async function readPublicThreadIdentity(env, ctx, originalRequest, threadId) {
+  if (env.PRESENTATION_CATALOG) {
+    try {
+      const catalog = createCloudflareCatalogPort(env.PRESENTATION_CATALOG);
+      const record = await catalog.get(threadPresentationChannelId(threadId));
+      if (record?.publiclyVisible === true) {
+        const entry = publicThreadDirectoryEntry({ catalogRecord: record });
+        if (entry !== null && (entry.displayName !== null || entry.fibreIdentityNumber !== null)) {
+          return {
+            displayName: entry.displayName,
+            fibreIdentityNumber: entry.fibreIdentityNumber,
+          };
+        }
+      }
+    } catch { /* Fall back to public snapshot below if catalog lookup fails. */ }
+  }
+  const url = new URL(originalRequest.url);
+  url.pathname = `/api/threads/${encodeURIComponent(threadId)}/snapshot`;
+  url.search = "";
+  const response = await baseWorker.fetch(new Request(url, { method: "GET" }), env, ctx);
+  if (!response.ok) return null;
+  const body = await response.json().catch(() => null);
+  const presentation = body?.snapshot?.presentation ?? null;
+  if (!presentation) return null;
+  return {
+    displayName: typeof presentation.subject?.displayName === "string" ? presentation.subject.displayName : null,
+    fibreIdentityNumber: typeof presentation.civilIdentity?.fibreIdentityNumber === "string"
+      ? presentation.civilIdentity.fibreIdentityNumber
+      : null,
+  };
 }
 
 async function callWorldCurrentPresent(env, threadId) {
@@ -199,6 +237,17 @@ export default {
     if (request.method === "GET" && url.pathname === "/internal/health/infra") return infraHealth(env);
 
     const activityRecorder = createCloudflareActivityRecorder({ env, service: "thread-presentation" });
+    const conductStore = env.PRESENTATION_CATALOG
+      ? createConductReportStore(createCloudflareCatalogPort(env.PRESENTATION_CATALOG))
+      : null;
+
+    if (conductStore !== null) {
+      const internalConductResponse = await createInternalConductReportsApi({
+        store: conductStore,
+        privateToken: env.FIBRE_PRIVATE_TOKEN ?? null,
+      }).fetch(request);
+      if (internalConductResponse !== null) return internalConductResponse;
+    }
 
     const currentLifeApi=createPublicCurrentLifeApi({
       viewerOrigin:env.VIEWER_ORIGIN??null,
@@ -207,6 +256,28 @@ export default {
         if(response.status===200)return true;
         if(response.status===404)return false;
         throw new Error(`public Thread lookup failed with HTTP ${response.status}`);
+      },
+      readPublicThreadIdentity(threadId,originalRequest){
+        return readPublicThreadIdentity(env,ctx,originalRequest,threadId);
+      },
+      submitConductReport:conductStore===null?null:async(input)=>{
+        const created=await conductStore.create(input);
+        if(activityRecorder!==null){
+          try{
+            await activityRecorder.record({
+              threadId:created.threadId,
+              stage:"presentation.conduct.reported",
+              status:"succeeded",
+              attempt:1,
+              evidence:{
+                reportId:created.reportId,
+                category:created.category,
+                encounterStoryId:created.encounterStoryId,
+              },
+            });
+          }catch{ /* Best-effort telemetry; report is already persisted in PRESENTATION_CATALOG. */ }
+        }
+        return created;
       },
       ensureCurrentPresent(threadId){
         return worldCurrentPresent(env,activityRecorder,threadId);

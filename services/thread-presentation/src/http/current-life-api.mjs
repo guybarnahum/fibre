@@ -1,6 +1,22 @@
 // Role in Fibre: Thread Presentation service module for current life api (createPublicCurrentLifeApi).
 // Projects privacy-bounded public Thread profiles, media, and visitor seams.
+//
+// Option D Host/Thread separation:
+// - Host owns adult entry terms metadata, unmistakable Thread name + FIN projection,
+//   quiet host-authored crisis-help notices on acute distress cues, and conduct reporting.
+// - World/Thread owns the Thread's own voice; nothing here modifies or blocks Thread speech.
+import {
+  HOST_MEET_ENTRY_POLICY,
+  detectAcuteDistressHostNotice,
+  prependHostNoticeToSseStream,
+} from "../host-crisis-support.mjs";
+import { parseConductReportSubmission } from "../conduct-reports.mjs";
+
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/;
+
+// ---------------------------------------------------------------------------
+// Origin, CORS & JSON Response Helpers
+// ---------------------------------------------------------------------------
 
 function id(name, value) {
   if (typeof value !== "string" || !ID_PATTERN.test(value)) throw new TypeError(`${name} is invalid`);
@@ -45,6 +61,8 @@ export function createPublicCurrentLifeApi({
   issueVisitorWitness = null,
   verifyVisitorWitness = null,
   revokeVisitorWitness = null,
+  readPublicThreadIdentity = null,
+  submitConductReport = null,
   viewerOrigin = null,
 } = {}) {
   if (typeof isPublicThread !== "function") throw new TypeError("public current-life API requires isPublicThread");
@@ -54,6 +72,9 @@ export function createPublicCurrentLifeApi({
   return Object.freeze({
     async fetch(request) {
       const url=new URL(request.url);
+      // -------------------------------------------------------------------
+      // Opt-in Returning-Visitor Witness Issuance & Revocation (K2)
+      // -------------------------------------------------------------------
       if(url.pathname==="/api/visitor/witness"){
         if(request.headers.get("Origin")!==null&&allowedOrigin(request,viewerOrigin)===false){
           return json({ error:"origin_not_allowed" },request,viewerOrigin,403);
@@ -104,24 +125,30 @@ export function createPublicCurrentLifeApi({
       const presentMatch=/^\/api\/threads\/([^/]+)\/present$/.exec(url.pathname);
       const encounterMatch=/^\/api\/threads\/([^/]+)\/encounter$/.exec(url.pathname);
       const interruptMatch=/^\/api\/threads\/([^/]+)\/encounter\/([^/]+)\/interrupt$/.exec(url.pathname);
-      if(presentMatch===null&&encounterMatch===null&&interruptMatch===null)return null;
+      const conductReportMatch=/^\/api\/threads\/([^/]+)\/conduct-reports$/.exec(url.pathname);
+      if(presentMatch===null&&encounterMatch===null&&interruptMatch===null&&conductReportMatch===null)return null;
       const encounter=encounterMatch!==null;
       const interrupt=interruptMatch!==null;
-      const match=encounterMatch??interruptMatch??presentMatch;
+      const conductReport=conductReportMatch!==null;
+      const match=encounterMatch??interruptMatch??conductReportMatch??presentMatch;
 
       if(request.headers.get("Origin")!==null&&allowedOrigin(request,viewerOrigin)===false){
         return json({ error:"origin_not_allowed" },request,viewerOrigin,403);
       }
       if(request.method==="OPTIONS")return new Response(null,{ status:204,headers:cors(request,viewerOrigin) });
-      if(request.method!==((encounter||interrupt)?"POST":"GET")){
+      if(request.method!==((encounter||interrupt||conductReport)?"POST":"GET")){
         return json({ error:"method_not_allowed" },request,viewerOrigin,405);
       }
       if(url.search!==""){
         return json({
-          error:(encounter||interrupt)?"invalid_public_encounter":"invalid_public_visit",
-          detail:(encounter||interrupt)
-            ?"public encounter does not accept caller-authored time or scene parameters"
-            :"public visit does not accept caller-authored time or scene parameters",
+          error:conductReport
+            ?"invalid_conduct_report"
+            :(encounter||interrupt)?"invalid_public_encounter":"invalid_public_visit",
+          detail:conductReport
+            ?"conduct report does not accept query parameters"
+            :(encounter||interrupt)
+              ?"public encounter does not accept caller-authored time or scene parameters"
+              :"public visit does not accept caller-authored time or scene parameters",
         },request,viewerOrigin,400);
       }
 
@@ -130,7 +157,9 @@ export function createPublicCurrentLifeApi({
         threadId=id("threadId",decodeURIComponent(match[1]));
       }catch(error){
         return json({
-          error:(encounter||interrupt)?"invalid_public_encounter":"invalid_public_visit",
+          error:conductReport
+            ?"invalid_conduct_report"
+            :(encounter||interrupt)?"invalid_public_encounter":"invalid_public_visit",
           detail:error.message,
         },request,viewerOrigin,400);
       }
@@ -146,6 +175,61 @@ export function createPublicCurrentLifeApi({
       }
       if(visible!==true)return json({ error:"not_found" },request,viewerOrigin,404);
 
+      // -------------------------------------------------------------------
+      // Public Conduct Reports (Option D Host Rail -> Admin Monitoring)
+      // -------------------------------------------------------------------
+      if(conductReport){
+        if(typeof submitConductReport!=="function"){
+          return json({ error:"conduct_reports_unavailable" },request,viewerOrigin,503);
+        }
+        let parsed;
+        try{
+          parsed=parseConductReportSubmission(await request.json());
+        }catch(error){
+          return json({ error:"invalid_conduct_report",detail:error.message },request,viewerOrigin,400);
+        }
+        let witnessToken=parsed.visitorWitness??request.headers.get("x-fibre-visitor-witness");
+        let visitorPrincipal=null;
+        if(witnessToken!==null&&witnessToken.trim()!==""){
+          if(typeof verifyVisitorWitness!=="function"){
+            return json({ error:"visitor_witness_unavailable" },request,viewerOrigin,503);
+          }
+          const verified=await verifyVisitorWitness(witnessToken.trim(),request);
+          if(verified===null||typeof verified?.visitorPrincipal!=="string"){
+            return json({ error:"invalid_visitor_witness",detail:"visitor witness signature could not be verified" },request,viewerOrigin,400);
+          }
+          visitorPrincipal=verified.visitorPrincipal;
+        }
+        let identity=null;
+        if(typeof readPublicThreadIdentity==="function"){
+          try{ identity=await readPublicThreadIdentity(threadId,request); }catch{ identity=null; }
+        }
+        try{
+          const created=await submitConductReport({
+            threadId,
+            threadDisplayName:identity?.displayName??null,
+            fibreIdentityNumber:identity?.fibreIdentityNumber??null,
+            category:parsed.category,
+            note:parsed.note,
+            encounterStoryId:parsed.encounterStoryId,
+            situationId:parsed.situationId,
+            visitorPrincipal,
+          },request);
+          return json({
+            reportId:created.reportId,
+            reportedAt:created.reportedAt,
+            threadId:created.threadId,
+            category:created.category,
+            status:created.status,
+          },request,viewerOrigin,201);
+        }catch(error){
+          return json({
+            error:"conduct_reports_unavailable",
+            ...(safeDetail(error)===null?{}:{ detail:safeDetail(error) }),
+          },request,viewerOrigin,503);
+        }
+      }
+
       if(interrupt){
         let requestId;
         try{requestId=id("requestId",decodeURIComponent(interruptMatch[2]));}
@@ -160,6 +244,9 @@ export function createPublicCurrentLifeApi({
         }
       }
 
+      // -------------------------------------------------------------------
+      // Public Visitor Encounter (JSON & SSE) + Option D Quiet Host Notice
+      // -------------------------------------------------------------------
       if(encounter){
         let body;
         let witnessToken = request.headers.get("x-fibre-visitor-witness");
@@ -211,13 +298,17 @@ export function createPublicCurrentLifeApi({
           body={ ...body, visitorPrincipal:verified.visitorPrincipal };
         }
 
+        // Option D: evaluate acute-distress host notice strictly on the visitor's utterance at the host edge.
+        // Never alters body.utterance or puts words into the Thread's mouth.
+        const hostNotice=detectAcuteDistressHostNotice(body.utterance);
+
         const live=request.headers.get("accept")?.includes("text/event-stream");
         if(live){
           if(typeof streamEncounter!=="function")return json({error:"public_encounter_unavailable"},request,viewerOrigin,503);
           try{
             const response=await streamEncounter(threadId,body,request);
             if(!response.ok)return json({error:"public_encounter_unavailable"},request,viewerOrigin,response.status);
-            return new Response(response.body,{
+            return new Response(prependHostNoticeToSseStream(response.body,hostNotice),{
               status:response.status,
               headers:{
                 ...cors(request,viewerOrigin),
@@ -249,6 +340,7 @@ export function createPublicCurrentLifeApi({
           },request,viewerOrigin,503);
         }
 
+        const hostNoticeField=hostNotice===null?{}:{ hostNotice };
         if(result?.outcome==="accepted"
           && typeof result.situationId==="string"
           && typeof result.responseText==="string"
@@ -258,6 +350,7 @@ export function createPublicCurrentLifeApi({
             situationId:result.situationId,
             responseText:result.responseText,
             encounterStoryId:result.encounterStoryId,
+            ...hostNoticeField,
           },request,viewerOrigin);
         }
         if((result?.outcome==="decline"||result?.outcome==="defer")
@@ -269,6 +362,7 @@ export function createPublicCurrentLifeApi({
             ...(result.outcome==="defer"&&typeof result.suggestedAt==="string"
               ?{ suggestedAt:result.suggestedAt }
               :{}),
+            ...hostNoticeField,
           },request,viewerOrigin);
         }
         if(result?.outcome==="unavailable" && typeof result.situationId==="string"){
@@ -276,6 +370,7 @@ export function createPublicCurrentLifeApi({
             outcome:"unavailable",
             situationId:result.situationId,
             reason:result.reason==="asleep"?"asleep":"unknown",
+            ...hostNoticeField,
           },request,viewerOrigin);
         }
         return json({ error:"public_encounter_unavailable" },request,viewerOrigin,503);
@@ -303,11 +398,27 @@ export function createPublicCurrentLifeApi({
         return json({ error:"public_present_unavailable" },request,viewerOrigin,503);
       }
 
-      return json({ currentPresent:{ payload:{
-        ...present,
-        // Visit-only, World-supplied clock context; not a rewritten historical present event.
-        localTimeZone:admitted?.localTimeZone ?? null,
-      } } },request,viewerOrigin);
+      let identity=null;
+      if(typeof readPublicThreadIdentity==="function"){
+        try{ identity=await readPublicThreadIdentity(threadId,request); }catch{ identity=null; }
+      }
+
+      return json({
+        currentPresent:{ payload:{
+          ...present,
+          // Visit-only, World-supplied clock context; not a rewritten historical present event.
+          localTimeZone:admitted?.localTimeZone ?? null,
+        } },
+        hostEntryPolicy:HOST_MEET_ENTRY_POLICY,
+        ...(identity===null?{}:{
+          threadIdentity:{
+            threadId,
+            displayName:identity.displayName??null,
+            fibreIdentityNumber:identity.fibreIdentityNumber??null,
+            isFibreAiIndividual:true,
+          },
+        }),
+      },request,viewerOrigin);
     },
   });
 }

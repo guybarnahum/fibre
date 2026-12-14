@@ -350,7 +350,7 @@ test("Admin serves real pages and gives missing documents HTTP 404 instead of Ac
     }
     return new Response(text,{headers:{"Content-Type":path.endsWith(".html")||path==="/"?"text/html":"text/css"}});
   }}};
-  for(const path of ["/", "/goals", "/society", "/economy", "/library", "/libraries", "/lab/rehearsals", "/threads", "/activity", "/appearance", "/thread/thr_123"]){
+  for(const path of ["/", "/goals", "/society", "/economy", "/conduct", "/library", "/libraries", "/lab/rehearsals", "/threads", "/activity", "/appearance", "/thread/thr_123"]){
     const response=await worker.fetch(new Request("https://admin.insidefibre.com"+path,
       {headers:{Accept:"text/html"}}),env);
     assert.equal(response.status,200,"Known Admin page "+path+" became unavailable");
@@ -592,4 +592,52 @@ test("GET /api/threads/:threadId/cv returns live Work Market verifiable CV when 
     wmStore.close();
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("Admin conduct monitoring proxies conduct reports and injects authenticated operator identity on triage", async () => {
+  const { createMemoryInfraDriver } = await import("#infra/providers/local");
+  const {
+    createConductReportStore,
+    createInternalConductReportsApi,
+  } = await import("#services/thread-presentation/src/conduct-reports.mjs");
+  const { proxyConductReports, proxyConductReportReview } = await import("./admin-worker.mjs");
+
+  const privateToken = "admin-conduct-private-token-1234";
+  const infra = createMemoryInfraDriver();
+  const store = createConductReportStore(infra.catalog);
+  const created = await store.create({
+    threadId: "thr_kaleb_001",
+    threadDisplayName: "Kaleb Bekele",
+    fibreIdentityNumber: "FIN-2026-ET-0042",
+    category: "harmful_advice",
+    note: "Gave unsafe medical dosing advice.",
+    encounterStoryId: "story_med_01",
+  });
+  const internalApi = createInternalConductReportsApi({ store, privateToken });
+  const env = {
+    FIBRE_PRIVATE_TOKEN: privateToken,
+    THREAD_PRESENTATION: { fetch: (request) => internalApi.fetch(request) },
+  };
+
+  const listRes = await proxyConductReports(env, new URL("https://admin.insidefibre.com/api/conduct-reports?status=open"));
+  assert.equal(listRes.status, 200);
+  const listed = await listRes.json();
+  assert.equal(listed.counts.open, 1);
+  assert.equal(listed.reports[0].reportId, created.reportId);
+
+  const reviewRes = await proxyConductReportReview(
+    new Request(`https://admin.insidefibre.com/api/conduct-reports/${created.reportId}/review`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "reviewed", reviewNote: "Verified on transcript." }),
+    }),
+    env,
+    created.reportId,
+    "guy@insidefibre.com",
+  );
+  assert.equal(reviewRes.status, 200);
+  const reviewed = await reviewRes.json();
+  assert.equal(reviewed.report.status, "reviewed");
+  assert.equal(reviewed.report.reviewedBy, "guy@insidefibre.com");
+  assert.equal(reviewed.report.reviewNote, "Verified on transcript.");
 });
