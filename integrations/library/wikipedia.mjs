@@ -161,6 +161,7 @@ export async function fillWikipediaFromSeeds({
   gapMs = REQUEST_GAP_MS,
   fetchImpl = globalThis.fetch,
   now = () => new Date().toISOString(),
+  onProgress = null,
 } = {}) {
   const maxDepth = Math.max(0, Math.min(2, Number(depth) || 0));
   const queue = seeds.map((title) => ({ title: String(title).trim(), level: 0 })).filter((item) => item.title);
@@ -190,6 +191,13 @@ export async function fillWikipediaFromSeeds({
         }
       }
     }
+    onProgress?.({
+      done: admitted.length,
+      total: maxArticles,
+      attempted: admitted.length + skipped.length,
+      title: result.ok ? result.work.title : title,
+      ok: result.ok,
+    });
     if (gapMs > 0 && queue.length > 0 && admitted.length < maxArticles) {
       await pause(gapMs);
     }

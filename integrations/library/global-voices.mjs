@@ -278,6 +278,7 @@ export async function fillGlobalVoices({
   gapMs = REQUEST_GAP_MS,
   fetchImpl = globalThis.fetch,
   now = () => new Date().toISOString(),
+  onProgress = null,
 } = {}) {
   const admitted = [];
   const rejected = [];
@@ -308,6 +309,13 @@ export async function fillGlobalVoices({
       admitted.push({ ...stored, title: outcome.work.title, publishedAt: outcome.work.publishedAt });
       pageNew += 1;
     }
+    onProgress?.({
+      page: pages[i],
+      done: admitted.length,
+      total: maxPosts,
+      rejected: rejected.length,
+      title: admitted.at(-1)?.title ?? "",
+    });
     if (res.data.length < perPage || pageNew === 0) break;
     if (gapMs > 0 && i + 1 < pages.length && admitted.length < maxPosts) {
       await pause(gapMs);
@@ -333,6 +341,7 @@ export async function fillGlobalVoicesNewsstand({
   gapMs = REQUEST_GAP_MS,
   fetchImpl = globalThis.fetch,
   now = () => new Date().toISOString(),
+  onProgress = null,
 } = {}) {
   const general = await fillGlobalVoices({
     store,
@@ -343,6 +352,7 @@ export async function fillGlobalVoicesNewsstand({
     gapMs,
     fetchImpl,
     now,
+    onProgress: onProgress ? (p) => onProgress({ stage: "general", ...p }) : null,
   });
   let culture = Object.freeze({ admitted: [], rejected: [], leadResolution: general.leadResolution });
   if (maxCulture > 0 && cultureSlugs.length > 0) {
@@ -359,6 +369,7 @@ export async function fillGlobalVoicesNewsstand({
         gapMs,
         fetchImpl,
         now,
+        onProgress: onProgress ? (p) => onProgress({ stage: "culture", ...p }) : null,
       });
     }
   }
@@ -377,6 +388,7 @@ export async function fillGlobalVoicesNewsstand({
         gapMs,
         fetchImpl,
         now,
+        onProgress: onProgress ? (p) => onProgress({ stage: "regional", ...p }) : null,
       });
     }
   }

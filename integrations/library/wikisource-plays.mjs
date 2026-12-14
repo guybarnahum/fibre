@@ -125,9 +125,11 @@ export async function fillWikisourcePlays({
   gapMs = REQUEST_GAP_MS,
   fetchImpl = globalThis.fetch,
   now = () => new Date().toISOString(),
+  onProgress = null,
 } = {}) {
   const admitted = [];
   const skipped = [];
+  const target = Math.min(plays.length, maxPlays);
   for (let i = 0; i < plays.length && admitted.length < maxPlays; i += 1) {
     const spec = plays[i];
     const result = await fetchWikisourcePlay(spec, { fetchImpl, now });
@@ -138,6 +140,7 @@ export async function fillWikisourcePlays({
       const stored = store.recordWorkAndEdition(result.work, result.plainText);
       admitted.push({ ...stored, title: result.work.title, byline: result.work.byline });
     }
+    onProgress?.({ done: i + 1, total: target, admitted: admitted.length, title: spec.title ?? spec.page, ok: result.ok });
     if (gapMs > 0 && i + 1 < plays.length && admitted.length < maxPlays) await pause(gapMs);
   }
   return Object.freeze({ admitted, skipped });

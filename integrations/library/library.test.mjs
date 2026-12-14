@@ -913,6 +913,7 @@ test("Practical craft & regional global voices shelves, Stack Exchange trade poo
     };
 
     assert.ok(GLOBAL_VOICES_REGIONAL_SLUGS.includes("ethiopia"));
+    const progressEvents = [];
     const res = await fillGlobalVoicesNewsstand({
       store,
       maxGeneral: 5,
@@ -921,11 +922,13 @@ test("Practical craft & regional global voices shelves, Stack Exchange trade poo
       gapMs: 0,
       fetchImpl: fakeFetch,
       now: () => "2026-12-12T00:00:00Z",
+      onProgress: (ev) => progressEvents.push(ev),
     });
     assert.equal(res.generalCount, 1);
     assert.equal(res.regionalCount, 2, "regional pass admits both open posts before cross-pass deduplication");
     assert.equal(res.admitted.length, 2, "cross-pass deduplication must yield 2 unique admitted works");
     assert.equal(res.rejected.length, 1, "restricted partner post must be rejected");
+    assert.ok(progressEvents.some((e) => e.stage === "general") && progressEvents.some((e) => e.stage === "regional"), "newsstand must emit stage progress events");
 
     // Seed practical craft discussion + science abstract + African fable to test workshop & regional shelf ranking.
     store.recordWorkAndEdition({

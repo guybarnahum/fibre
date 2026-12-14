@@ -182,6 +182,7 @@ export async function fillStackExchange({
   gapMs = REQUEST_GAP_MS,
   fetchImpl = globalThis.fetch,
   now = () => new Date().toISOString(),
+  onProgress = null,
 } = {}) {
   const admitted = [];
   const rejected = [];
@@ -195,19 +196,24 @@ export async function fillStackExchange({
     const qRes = await fetchJson(qUrl, { fetchImpl });
     if (!Array.isArray(qRes.data?.items)) {
       store.recordFetchLog({ at: fetchedAt, source: "stackexchange", url: qUrl, status: qRes.status, bytes: 0, note: qRes.error ?? "invalid questions payload" });
+      onProgress?.({ done: i + 1, total: sites.length, site: spec.site, admitted: admitted.length, maxDiscussions, ok: false });
       continue;
     }
     store.recordFetchLog({ at: fetchedAt, source: "stackexchange", url: qUrl, status: qRes.status, bytes: qRes.bytes, note: `fetched ${qRes.data.items.length} ${spec.site} questions` });
     if (Number(qRes.data.backoff) > 0 && gapMs > 0) await pause(Number(qRes.data.backoff) * 1000);
 
     const candidates = qRes.data.items.filter((q) => Number(q.answer_count ?? 0) >= 2).slice(0, wanted * 2);
-    if (candidates.length === 0) continue;
+    if (candidates.length === 0) {
+      onProgress?.({ done: i + 1, total: sites.length, site: spec.site, admitted: admitted.length, maxDiscussions, ok: true });
+      continue;
+    }
 
     if (gapMs > 0) await pause(gapMs);
     const aUrl = stackExchangeAnswersUrl({ site: spec.site, questionIds: candidates.map((q) => q.question_id) });
     const aRes = await fetchJson(aUrl, { fetchImpl });
     if (!Array.isArray(aRes.data?.items)) {
       store.recordFetchLog({ at: now(), source: "stackexchange", url: aUrl, status: aRes.status, bytes: 0, note: aRes.error ?? "invalid answers payload" });
+      onProgress?.({ done: i + 1, total: sites.length, site: spec.site, admitted: admitted.length, maxDiscussions, ok: false });
       continue;
     }
     store.recordFetchLog({ at: now(), source: "stackexchange", url: aUrl, status: aRes.status, bytes: aRes.bytes, note: `fetched ${aRes.data.items.length} ${spec.site} answers` });
@@ -239,6 +245,7 @@ export async function fillStackExchange({
       admitted.push({ ...stored, site: spec.site, title: outcome.work.title });
       siteAdmitted += 1;
     }
+    onProgress?.({ done: i + 1, total: sites.length, site: spec.site, admitted: admitted.length, maxDiscussions, ok: true });
     if (Number(aRes.data.backoff) > 0 && gapMs > 0) await pause(Number(aRes.data.backoff) * 1000);
     else if (gapMs > 0 && i + 1 < sites.length && admitted.length < maxDiscussions) await pause(gapMs);
   }

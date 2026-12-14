@@ -138,6 +138,7 @@ export async function fillPublicDomainReviewEssays({
   gapMs = REQUEST_GAP_MS,
   fetchImpl = globalThis.fetch,
   now = () => new Date().toISOString(),
+  onProgress = null,
 } = {}) {
   const fetchedAt = now();
   const feed = await fetchText(PDR_RSS_URL, { accept: "application/rss+xml, application/xml, text/xml", fetchImpl });
@@ -157,6 +158,7 @@ export async function fillPublicDomainReviewEssays({
     if (!page.text) {
       store.recordFetchLog({ at: pageFetchedAt, source: "public-domain-review", url: item.url, status: page.status, bytes: 0, note: page.error ?? "page unavailable" });
       rejected.push({ url: item.url, reason: page.error ?? "page unavailable" });
+      onProgress?.({ done: admitted.length, total: maxEssays, attempted: i + 1, title: item.title, ok: false });
       continue;
     }
     const outcome = extractPublicDomainReviewEssay({
@@ -170,11 +172,13 @@ export async function fillPublicDomainReviewEssays({
     if (!outcome.admitted) {
       store.recordFetchLog({ at: pageFetchedAt, source: "public-domain-review", url: item.url, status: page.status, bytes: 0, note: `rejected: ${outcome.reason}` });
       rejected.push({ url: item.url, reason: outcome.reason });
+      onProgress?.({ done: admitted.length, total: maxEssays, attempted: i + 1, title: item.title, ok: false });
       continue;
     }
     store.recordFetchLog({ at: pageFetchedAt, source: "public-domain-review", url: item.url, status: page.status, bytes: page.bytes, note: `admitted ${outcome.work.ref}` });
     const stored = store.recordWorkAndEdition(outcome.work, outcome.plainText);
     admitted.push({ ...stored, title: outcome.work.title, byline: outcome.work.byline });
+    onProgress?.({ done: admitted.length, total: maxEssays, attempted: i + 1, title: outcome.work.title, ok: true });
     if (gapMs > 0 && i + 1 < candidates.length && admitted.length < maxEssays) await pause(gapMs);
   }
   return Object.freeze({ admitted, rejected });

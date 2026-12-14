@@ -199,65 +199,156 @@ function createScreeningAdapter(spec) {
   });
 }
 
+const CLEAR_LINE = "\r\u001b[2K";
+
+function elapsedSeconds(sinceMs) {
+  return `${((Date.now() - sinceMs) / 1000).toFixed(1)}s`;
+}
+
+function createFillProgress() {
+  const interactive = process.stdout.isTTY === true;
+  let transientVisible = false;
+  let lastNonTtyAt = 0;
+
+  const clear = () => {
+    if (!interactive || !transientVisible) return;
+    process.stdout.write(CLEAR_LINE);
+    transientVisible = false;
+  };
+
+  const update = (text, { force = false } = {}) => {
+    if (!interactive) {
+      const now = Date.now();
+      if (!force && now - lastNonTtyAt < 5_000) return;
+      lastNonTtyAt = now;
+      process.stdout.write(`  ${text}\n`);
+      return;
+    }
+    const maxWidth = Number.isSafeInteger(process.stdout.columns) && process.stdout.columns > 4
+      ? process.stdout.columns - 2
+      : 110;
+    const raw = `  ${text}`;
+    const glyphs = [...raw];
+    const visible = glyphs.length > maxWidth ? `${glyphs.slice(0, maxWidth - 1).join("")}…` : raw;
+    process.stdout.write(`${CLEAR_LINE}${visible}`);
+    transientVisible = true;
+  };
+
+  const finishLine = (text) => {
+    clear();
+    process.stdout.write(`${text}\n`);
+  };
+
+  return { clear, update, finishLine };
+}
+
 async function main(argv) {
   const opts = parseArgs(argv);
   const store = openLibraryStore(opts.db);
+  const progress = createFillProgress();
+  const runStartedAt = Date.now();
+  const totalSteps = [
+    opts.wikipedia, opts.artWorks, opts.news, opts.discussions,
+    opts.plays, opts.stories, opts.essays, opts.abstracts, opts.screenings,
+  ].filter(Boolean).length;
+  let step = 0;
+  const nextStep = (name, startDetail) => {
+    step += 1;
+    const startedAt = Date.now();
+    const tag = `[${step}/${totalSteps}] ${name}`;
+    progress.update(`${tag} · ${startDetail}`, { force: true });
+    return {
+      tag,
+      startedAt,
+      tick: (detail) => progress.update(`${tag} · ${detail} (${elapsedSeconds(startedAt)})`),
+      done: (summary) => progress.finishLine(`${tag}: ${summary} (${elapsedSeconds(startedAt)})`),
+    };
+  };
+
   try {
     console.log(`Library store: ${opts.db}`);
     if (opts.wikipedia) {
+      const s = nextStep("Wikipedia", `fetching up to ${opts.maxArticles} articles...`);
       const wiki = await fillWikipediaFromSeeds({
         store,
         seeds: FIXED_WIKIPEDIA_SEEDS,
         depth: opts.depth,
         maxLinksPerSeed: 3,
         maxArticles: opts.maxArticles,
+        onProgress: ({ done, total, title, ok }) => s.tick(`${done}/${total} · ${ok ? title : `skip ${title}`}`),
       });
-      console.log(`Wikipedia (CC BY-SA 4.0, article): admitted=${wiki.admitted.length}, skipped=${wiki.skipped.length}, leads resolved=${wiki.leadResolution.resolved}, unheld=${wiki.leadResolution.unheld}`);
+      s.done(`admitted=${wiki.admitted.length}, skipped=${wiki.skipped.length}, leads resolved=${wiki.leadResolution.resolved}, unheld=${wiki.leadResolution.unheld}`);
     }
     if (opts.artWorks) {
+      const s = nextStep("Wikipedia Art Canon", `fetching up to ${opts.maxArtWorks} films & books...`);
       const art = await fillWikipediaFromSeeds({
         store,
         seeds: FIXED_ART_WORKS.slice(0, opts.maxArtWorks).map((w) => w.title),
         depth: 0,
         maxLinksPerSeed: 0,
         maxArticles: opts.maxArtWorks,
+        onProgress: ({ done, total, title, ok }) => s.tick(`${done}/${total} · ${ok ? title : `skip ${title}`}`),
       });
-      console.log(`Wikipedia Art Canon (CC BY-SA 4.0, films & books): admitted=${art.admitted.length}, skipped=${art.skipped.length}`);
-      for (const s of art.skipped.slice(0, 10)) console.log(`  skipped: ${s.title} (${s.reason})`);
+      s.done(`admitted=${art.admitted.length}, skipped=${art.skipped.length}`);
+      for (const sk of art.skipped.slice(0, 10)) console.log(`  skipped: ${sk.title} (${sk.reason})`);
     }
     if (opts.news) {
+      const s = nextStep("Global Voices Newsstand", `fetching general(${opts.maxNews}) + culture(${opts.maxCultureNews}) + regional(${opts.maxRegionalNews})...`);
       const gv = await fillGlobalVoicesNewsstand({
         store,
         maxGeneral: opts.maxNews,
         maxCulture: opts.maxCultureNews,
         maxRegional: opts.maxRegionalNews,
         perPage: 20,
+        onProgress: ({ stage, done, total, title }) => s.tick(`${stage} ${done}/${total}${title ? ` · ${title}` : ""}`),
       });
-      console.log(`Global Voices Newsstand (CC BY 3.0, news): admitted=${gv.admitted.length} (general=${gv.generalCount}, culture=${gv.cultureCount}, regional=${gv.regionalCount}), rejected=${gv.rejected.length}`);
+      s.done(`admitted=${gv.admitted.length} (general=${gv.generalCount}, culture=${gv.cultureCount}, regional=${gv.regionalCount}), rejected=${gv.rejected.length}`);
       for (const r of gv.rejected.slice(0, 5)) console.log(`  rejected: ${r.reason} (${r.url})`);
     }
     if (opts.discussions) {
-      const se = await fillStackExchange({ store, maxDiscussions: opts.maxDiscussions });
-      console.log(`Stack Exchange (CC BY-SA, discussion): admitted=${se.admitted.length}, rejected=${se.rejected.length}`);
+      const s = nextStep("Stack Exchange", `fetching up to ${opts.maxDiscussions} discussions...`);
+      const se = await fillStackExchange({
+        store,
+        maxDiscussions: opts.maxDiscussions,
+        onProgress: ({ done, total, site, admitted, maxDiscussions }) => s.tick(`site ${done}/${total} (${site}) · ${admitted}/${maxDiscussions} admitted`),
+      });
+      s.done(`admitted=${se.admitted.length}, rejected=${se.rejected.length}`);
     }
     if (opts.plays) {
-      const pl = await fillWikisourcePlays({ store, maxPlays: opts.maxPlays });
-      console.log(`Wikisource (Public Domain, play): admitted=${pl.admitted.length}, skipped=${pl.skipped.length}`);
+      const s = nextStep("Wikisource Plays", `fetching up to ${opts.maxPlays} plays...`);
+      const pl = await fillWikisourcePlays({
+        store,
+        maxPlays: opts.maxPlays,
+        onProgress: ({ done, total, admitted, title, ok }) => s.tick(`${done}/${total} (admitted ${admitted}) · ${ok ? title : `skip ${title}`}`),
+      });
+      s.done(`admitted=${pl.admitted.length}, skipped=${pl.skipped.length}`);
     }
     if (opts.stories) {
-      const st = await fillWikisourceStories({ store, maxStories: opts.maxStories });
-      console.log(`Wikisource (Public Domain, story): admitted=${st.admitted.length}, skipped=${st.skipped.length}`);
+      const s = nextStep("Wikisource Stories", `fetching up to ${opts.maxStories} stories...`);
+      const st = await fillWikisourceStories({
+        store,
+        maxStories: opts.maxStories,
+        onProgress: ({ done, total, admitted, title, ok }) => s.tick(`${done}/${total} (admitted ${admitted}) · ${ok ? title : `skip ${title}`}`),
+      });
+      s.done(`admitted=${st.admitted.length}, skipped=${st.skipped.length}`);
       for (const sk of st.skipped.slice(0, 10)) console.log(`  skipped: ${sk.page} (${sk.reason})`);
     }
     if (opts.essays) {
-      const es = await fillPublicDomainReviewEssays({ store, maxEssays: opts.maxEssays });
-      console.log(`Public Domain Review (CC BY-SA, essay): admitted=${es.admitted.length}, rejected=${es.rejected.length}`);
+      const s = nextStep("Public Domain Review", `fetching up to ${opts.maxEssays} essays...`);
+      const es = await fillPublicDomainReviewEssays({
+        store,
+        maxEssays: opts.maxEssays,
+        onProgress: ({ done, total, title, ok }) => s.tick(`${done}/${total} · ${ok ? title : `reject ${title}`}`),
+      });
+      s.done(`admitted=${es.admitted.length}, rejected=${es.rejected.length}`);
     }
     if (opts.abstracts) {
+      const s = nextStep("arXiv Abstracts", `fetching ${opts.maxAbstracts} abstracts...`);
       const ax = await fillArxivAbstracts({ store, maxAbstracts: opts.maxAbstracts });
-      console.log(`arXiv (CC0 1.0, abstract): admitted=${ax.admitted.length}`);
+      s.done(`admitted=${ax.admitted.length}`);
     }
     if (opts.screenings) {
+      const s = nextStep(`Grounded Screenings (${opts.screeningModel})`, `generating up to ${opts.maxScreenings} screenings...`);
       const modelAdapter = createScreeningAdapter(opts.screeningModel);
       const sc = await fillGroundedScreenings({
         store,
@@ -266,18 +357,15 @@ async function main(argv) {
         maxScreenings: opts.maxScreenings,
         concurrency: opts.screeningConcurrency,
         force: opts.forceScreenings,
-        onProgress: ({ done, total, title, ok }) => {
-          if (done === total || done % 10 === 0 || !ok) {
-            console.log(`  screening ${done}/${total}: ${ok ? "OK" : "FAIL"} ${title}`);
-          }
-        },
+        onProgress: ({ done, total, title, ok }) => s.tick(`${done}/${total} · ${ok ? "OK" : "FAIL"} ${title}`),
       });
-      console.log(`Grounded Screenings (CC BY-SA 4.0, screening via ${opts.screeningModel}): admitted=${sc.admitted.length}, failed=${sc.failed.length}, alreadyHeld=${sc.skippedExisting}`);
+      s.done(`admitted=${sc.admitted.length}, failed=${sc.failed.length}, alreadyHeld=${sc.skippedExisting}`);
       for (const f of sc.failed.slice(0, 5)) console.log(`  failed: ${f.title} (${f.reason})`);
     }
-    const s = store.stats();
-    console.log(`Store totals: ${s.totalWorks} works (${JSON.stringify(s.worksByKind)}), ${s.totalEditions} editions (${(s.totalEditionBytes / 1024).toFixed(1)} KiB), ${s.fetchLogEntries} fetch_log rows`);
+    const stats = store.stats();
+    progress.finishLine(`Store totals (${elapsedSeconds(runStartedAt)}): ${stats.totalWorks} works (${JSON.stringify(stats.worksByKind)}), ${stats.totalEditions} editions (${(stats.totalEditionBytes / 1024).toFixed(1)} KiB), ${stats.fetchLogEntries} fetch_log rows`);
   } finally {
+    progress.clear();
     store.close();
   }
 }
