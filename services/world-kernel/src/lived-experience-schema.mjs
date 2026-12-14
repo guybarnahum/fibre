@@ -595,6 +595,8 @@ export function createLivedExperienceTables(database) {
       PRIMARY KEY (thread_id,work_ref),
       FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
     ) STRICT;
+    CREATE INDEX IF NOT EXISTS idx_thread_readings_last_read
+      ON thread_readings(last_read_at,holding_ref,thread_id);
     -- Each sitting with a book: the stretch of pages it covered and the
     -- moments that reached the reader, as read (ADR-0042). Only these
     -- passages reached cognition; the pages between were turned, not read.

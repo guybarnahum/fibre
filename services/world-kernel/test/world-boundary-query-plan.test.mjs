@@ -63,6 +63,29 @@ test("World boundary indexes serve history, current presence and semantic heads"
       {name:"semantic-by-id",index:"sqlite_autoindex_semantic_state_records_1",
         sql:"SELECT state_text FROM semantic_state_records WHERE state_id=?",
         args:["sst_probe"]},
+      {name:"venue-returns-recent-readings",index:"idx_thread_readings_last_read",
+        sql:`SELECT h.* FROM venue_holdings h
+          WHERE h.venue_ref=? AND h.holding_ref IN (
+            SELECT r.holding_ref FROM thread_readings r WHERE r.thread_id<>? AND r.last_read_at>=?
+          ) ORDER BY h.holding_ref LIMIT ?`,
+        args:["wpl_probe","thr_probe","2026-10-20T00:00:00Z",4]},
+      {name:"pair-teaching-knowledge",index:"idx_thread_knowledge_thread",
+        sql:`SELECT DISTINCT at FROM thread_knowledge_events
+          WHERE thread_id=? AND at>=? AND at<=? AND learning='discovery' AND source_kind='heard' AND source_ref=?
+          ORDER BY at DESC LIMIT ?`,
+        args:["thr_probe","2026-10-01T00:00:00Z","2026-10-22T12:00:00Z","thread:thr_other",16]},
+      {name:"figure-links-by-alias",index:"idx_thread_figure_links_alias",
+        sql:`SELECT target_entity FROM thread_figure_links
+          WHERE thread_id=? AND alias_work_ref=? AND alias_who_key=? AND at<=? ORDER BY at DESC LIMIT ?`,
+        args:["thr_probe","work:test","fig_a","2026-10-22T12:00:00Z",4]},
+      {name:"heard-encounters-by-entity",index:"idx_thread_heard_encounters_entity",
+        sql:`SELECT tone FROM thread_heard_encounters
+          WHERE thread_id=? AND entity=? AND at<=? ORDER BY at DESC LIMIT ?`,
+        args:["thr_probe","thread:thr_other","2026-10-22T12:00:00Z",16]},
+      {name:"human-encounters-by-visitor",index:"idx_thread_human_encounters_visitor",
+        sql:`SELECT encounter_ref FROM thread_human_encounters
+          WHERE thread_id=? AND visitor_principal=? AND occurred_at<=? ORDER BY occurred_at DESC LIMIT ?`,
+        args:["thr_probe","person_probe","2026-10-22T12:00:00Z",16]},
     ];
     const plans={};
     for(const {name,index,sql,args} of candidates){

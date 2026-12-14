@@ -1,7 +1,7 @@
 ---
 id: adr-0045-encounters-are-encounters
 status: proposed
-last-reviewed: 2026-12-11
+last-reviewed: 2026-12-14
 canonical: true
 ---
 
@@ -113,7 +113,7 @@ Nothing from this ADR enters the Dec 11, 5 pm AZ bundled staging deploy.
 | **U0** | In-vitro dry run (`npm run dry-run:encounters`, `dry-run-encounters.patch`) covering unified encounters, door ceiling, subjective 30-day fading links, hearsay (with/without trust weighting & gossip), and close-to-home damping | **Done (Dec 11, 2026)** |
 | **U1** | Behavior-preserving refactor: unify `encountersOf`, `regardOfOther`, and `recognitionOf` over existing tables with bounded indexed reads (`services/world-kernel/src/encounters.mjs`); zero schema change, zero prompt change, all existing tests unchanged | **Built (`5e7c721`, Dec 11, 2026)** |
 | **U2a** | **Close to home** (`ADR-0043` row 4): `latelyLivedByFamily` (3-day half-life) easing vicarious damping from `½ → 1` in `core/src/intrinsic-regulation.mjs` and `vicariousMoodMoments`, never past first-person; zero schema/prompt change | **Built (`b2916cd`, Dec 12, 2026)** |
-| **U2b** | New channels & mechanisms: append-only Thread-owned subjective `figure:` links (`thread_figure_links`, 30-day fading, `encounter.reading` v9 `story.knownFigures` + `sameAs`), unweighted **hearsay** (`thread_heard_encounters`, `told_about`, preserving `ADR-0029` name epistemology and direct-only `ADR-0036` safety trust), and read-only **`place:`** familiarity in `encountersOf` | **Built (Dec 12, 2026)** |
+| **U2b** | New channels & mechanisms: append-only Thread-owned subjective `figure:` links (`thread_figure_links`, 30-day fading, `encounter.reading` v9 `story.knownFigures` + `sameAs`), unweighted **hearsay** (`thread_heard_encounters`, `told_about`, preserving `ADR-0029` name epistemology and direct-only `ADR-0036` safety trust — **storage and read path built; telling not yet recorded**), and read-only **`place:`** familiarity (`witnessed` channel) in `encountersOf`. Review fixes landed in `8285401` (weighted fading/hearsay knowing; trust hurt kept separate from `safety_threat`). | **Partially built (Dec 12–14, 2026; hearsay producer pending)** |
 
 ## Vision and ambition guard
 

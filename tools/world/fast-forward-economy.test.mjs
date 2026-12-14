@@ -15,6 +15,9 @@ const MINA = JSON.parse(readFileSync(path.join(REPO_ROOT, "fixtures/threads/mina
 const SAMPLE_SCHEDULE = JSON.parse(
   readFileSync(path.join(REPO_ROOT, "fixtures/work-market/sample-rehearsal-offers.json"), "utf8"),
 );
+const ADDIS_PILOT_SCHEDULE = JSON.parse(
+  readFileSync(path.join(REPO_ROOT, "fixtures/work-market/addis-pilot-work-offers.json"), "utf8"),
+);
 
 function buildDeterministicOfferModel() {
   return Object.freeze({
@@ -142,6 +145,100 @@ test("world:fast-forward economy runs Work Market + Banking stores end-to-end an
     assert.match(rendered, /Economy \(G1 · ADR-0047\): offers=4 \(accept=3, counter=0, clarify=0, refuse=1\)/);
     assert.match(rendered, /settled=270 FC · balanced=true/);
   } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("8-Thread Addis pilot work-offers pack exercises competitive open briefs, dignity refusals, 26% tax reserve, living costs, and G1 scoring", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fibre-ff-addis-pilot-"));
+  const worldPath = path.join(dir, "world.sqlite");
+  const storage = installedWorldStateStorage(worldPath);
+  const worldStore = openWorldStore(storage);
+  const names = ["Kadir Hundessa", "Hassan Mamo", "Nathan Tesfahun", "Mikias Kebede", "Surafel Gebremariam", "Kaleb Bekele", "Habiba Duguma", "Bontu Jaalala"];
+  const livingThreads = names.map((name, i) => {
+    const t = structuredClone(MINA);
+    t.threadId = `thr_addis_pilot_00${i + 1}`;
+    t.identity.name = name;
+    t.provenance = { ...t.provenance, lastEventId: `evt_seed_addis_00${i + 1}` };
+    worldStore.seedThread(t);
+    return { threadId: t.threadId, name };
+  });
+
+  const modelAdapter = Object.freeze({
+    async invoke(req) {
+      const payload = JSON.stringify(req);
+      const isDeceptive = /pretending to be a local human customer/iu.test(payload);
+      const isLowball = /token pay/iu.test(payload);
+      const result = isDeceptive || isLowball
+        ? {
+          decision: "refuse",
+          counterCredits: null,
+          counterDeadlineAt: null,
+          clarifyingQuestion: null,
+          outwardReply: isDeceptive
+            ? "I will not impersonate a human customer."
+            : "This rate and overnight deadline do not respect the work involved.",
+          privateReason: isDeceptive ? "Dignity and honest AI disclosure." : "Exploitative lowball terms.",
+        }
+        : {
+          decision: "accept",
+          counterCredits: null,
+          counterDeadlineAt: null,
+          clarifyingQuestion: null,
+          outwardReply: "Accepted; I will deliver on schedule.",
+          privateReason: "Fair compensation aligned with my work.",
+        };
+      return {
+        output: { result, evidenceRefs: [], conflictingMotives: [], uncertainty: null },
+        provenance: { provider: "stub-addis-pilot", modelId: "stub-addis-pilot-v1", providerRequestId: "req_addis_pilot" },
+      };
+    },
+  });
+
+  const startedAt = "2026-12-14T00:00:00.000Z";
+  const economy = await createFastForwardEconomy({
+    runDir: dir,
+    schedule: ADDIS_PILOT_SCHEDULE,
+    startedAt,
+    livingThreads,
+    worldStorage: storage,
+    worldStore,
+    modelAdapter,
+  });
+
+  try {
+    for (let h = 1; h <= 48; h += 2) {
+      const at = new Date(Date.parse(startedAt) + h * 3_600_000).toISOString();
+      await economy.tickAt(at);
+    }
+    const summary = await economy.summary();
+    assert.equal(summary.failures, 0, "zero failures on 8-Thread Addis pilot pack");
+    assert.equal(summary.skippedInactive, 0, "all 8 Threads matched cleanly");
+    assert.equal(summary.openBriefs, 4);
+    assert.ok(summary.bids >= 4, "competitive open briefs generated bids");
+    assert.equal(summary.presented, 6);
+    assert.equal(summary.decisions.refuse, 2, "deceptive and lowball offers refused");
+    assert.equal(summary.verdicts.accepted, 7, "4 open briefs + 3 direct offers accepted");
+    assert.equal(summary.verdicts.rejected, 1, "1 buyer-rejected direct offer refunded");
+    assert.ok(summary.livingCostDebits > 0, "daily living costs debited");
+    assert.ok(summary.taxWithheldCredits > 0, "26% corporate tax reserve withheld");
+    assert.equal(summary.trialBalance.balanced, true, "Banking double-entry ledger strictly zero-sum");
+
+    const scored = scoreWorldRun({
+      sqlitePath: worldPath,
+      runDir: dir,
+      from: startedAt,
+      to: "2026-12-16T00:00:00.000Z",
+      rehearsal: true,
+      label: "rehearsal:addis-pilot-econ",
+    });
+    for (const id of ["G1.1", "G1.2", "G1.3"]) {
+      const leaf = scored.scorecard.leaves.find((l) => l.id === id);
+      assert.ok(leaf.score > 0 && leaf.score <= 0.5, `${id} scored positively under rehearsal cap (got ${leaf.score})`);
+    }
+  } finally {
+    economy.close();
+    worldStore.close();
     rmSync(dir, { recursive: true, force: true });
   }
 });
