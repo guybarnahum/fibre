@@ -29,7 +29,7 @@ import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/depl
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
 const DEFAULT_DB = join(ROOT, ".fibre", "library", "library.sqlite");
 const DEFAULT_SCREENING_MODEL = "google:gemini-3.6-flash";
-const USAGE = "usage: library:fill -- [--db <path>] [--depth 1] [--max-articles 60] [--max-art-works 72] [--max-news 25] [--max-culture-news 20] [--max-discussions 48] [--max-plays 10] [--max-stories 26] [--max-essays 12] [--max-abstracts 18] [--news-only] [--stories-only] [--culture-only] [--screenings] [--max-screenings 72] [--screening-model google:gemini-3.6-flash] [--screening-concurrency 4] [--force-screenings] [--no-wikipedia] [--no-art-works] [--no-news] [--no-discussions] [--no-plays] [--no-stories] [--no-essays] [--no-abstracts]";
+const USAGE = "usage: library:fill -- [--db <path>] [--depth 1] [--max-articles 80] [--max-art-works 72] [--max-news 25] [--max-culture-news 20] [--max-regional-news 20] [--max-discussions 64] [--max-plays 10] [--max-stories 36] [--max-essays 12] [--max-abstracts 18] [--news-only] [--stories-only] [--culture-only] [--screenings] [--max-screenings 72] [--screening-model google:gemini-3.6-flash] [--screening-concurrency 4] [--force-screenings] [--no-wikipedia] [--no-art-works] [--no-news] [--no-discussions] [--no-plays] [--no-stories] [--no-essays] [--no-abstracts]";
 
 // Fixed, Thread-blind modern-world seed articles spanning art, cinema, music,
 // craft, food, cities, science, economics, and sport (ADR-0042).
@@ -68,19 +68,46 @@ export const FIXED_WIKIPEDIA_SEEDS = Object.freeze([
   "Cooperative",
   "Community radio",
   "Long-distance running",
+  // Practical craft, trade & applied knowledge (G1 / G3.3)
+  "Copy editing",
+  "Archival science",
+  "Translation",
+  "Double-entry bookkeeping",
+  "Cartography",
+  "Bookbinding",
+  "Statistical inference",
+  "Project management",
+  "Technical writing",
+  "Woodworking",
+  "Solar photovoltaic system",
+  "Water purification",
+  // Ethiopian, African & Global South heritage & voices
+  "Ge'ez script",
+  "Kebra Nagast",
+  "Tizita",
+  "Azmari",
+  "Addis Mercato",
+  "Lalibela",
+  "Kingdom of Aksum",
+  "Timbuktu Manuscripts",
+  "Swahili coast",
+  "Great Zimbabwe",
+  "African literature",
+  "Andean textiles",
 ]);
 
 function parseArgs(argv) {
   const opts = {
     db: DEFAULT_DB,
     depth: 1,
-    maxArticles: 60,
+    maxArticles: 80,
     maxArtWorks: FIXED_ART_WORKS.length,
     maxNews: 25,
     maxCultureNews: 20,
-    maxDiscussions: 48,
+    maxRegionalNews: 20,
+    maxDiscussions: 64,
     maxPlays: 10,
-    maxStories: 24,
+    maxStories: 36,
     maxEssays: 12,
     maxAbstracts: 18,
     maxScreenings: FIXED_ART_WORKS.length,
@@ -111,6 +138,8 @@ function parseArgs(argv) {
     else if (arg.startsWith("--max-news=")) opts.maxNews = Number(arg.slice(11));
     else if (arg === "--max-culture-news") opts.maxCultureNews = Number(argv[++i]);
     else if (arg.startsWith("--max-culture-news=")) opts.maxCultureNews = Number(arg.slice(19));
+    else if (arg === "--max-regional-news") opts.maxRegionalNews = Number(argv[++i]);
+    else if (arg.startsWith("--max-regional-news=")) opts.maxRegionalNews = Number(arg.slice(20));
     else if (arg === "--max-discussions") opts.maxDiscussions = Number(argv[++i]);
     else if (arg.startsWith("--max-discussions=")) opts.maxDiscussions = Number(arg.slice(18));
     else if (arg === "--max-plays") opts.maxPlays = Number(argv[++i]);
@@ -152,7 +181,7 @@ function parseArgs(argv) {
     else throw new TypeError(USAGE);
   }
   if (!Number.isInteger(opts.depth) || opts.depth < 0 || opts.depth > 2) throw new TypeError("--depth must be 0, 1, or 2");
-  if (!(opts.maxArticles > 0) || !(opts.maxArtWorks > 0) || !(opts.maxNews > 0) || opts.maxCultureNews < 0 || !(opts.maxDiscussions > 0) || !(opts.maxPlays > 0) || !(opts.maxStories > 0) || !(opts.maxEssays > 0) || !(opts.maxAbstracts > 0) || !(opts.maxScreenings > 0)) {
+  if (!(opts.maxArticles > 0) || !(opts.maxArtWorks > 0) || !(opts.maxNews > 0) || opts.maxCultureNews < 0 || opts.maxRegionalNews < 0 || !(opts.maxDiscussions > 0) || !(opts.maxPlays > 0) || !(opts.maxStories > 0) || !(opts.maxEssays > 0) || !(opts.maxAbstracts > 0) || !(opts.maxScreenings > 0)) {
     throw new TypeError(USAGE);
   }
   return opts;
@@ -201,9 +230,10 @@ async function main(argv) {
         store,
         maxGeneral: opts.maxNews,
         maxCulture: opts.maxCultureNews,
+        maxRegional: opts.maxRegionalNews,
         perPage: 20,
       });
-      console.log(`Global Voices Newsstand (CC BY 3.0, news): admitted=${gv.admitted.length} (general=${gv.generalCount}, culture=${gv.cultureCount}), rejected=${gv.rejected.length}`);
+      console.log(`Global Voices Newsstand (CC BY 3.0, news): admitted=${gv.admitted.length} (general=${gv.generalCount}, culture=${gv.cultureCount}, regional=${gv.regionalCount}), rejected=${gv.rejected.length}`);
       for (const r of gv.rejected.slice(0, 5)) console.log(`  rejected: ${r.reason} (${r.url})`);
     }
     if (opts.discussions) {

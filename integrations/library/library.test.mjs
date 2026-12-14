@@ -7,7 +7,7 @@ import { installedWorldStateStorage } from "#services/world-kernel/test/support/
 import { openLivedExperienceStore } from "#services/world-kernel/src/lived-experience-store.mjs";
 import { libraryCatalogue, MAX_PASSAGE_CHARS, openLibraryStore } from "./library-store.mjs";
 import { fillWikipediaFromSeeds } from "./wikipedia.mjs";
-import { fillGlobalVoices, fillGlobalVoicesNewsstand, stripHtmlToPlainText, verifyGlobalVoicesPostLicense } from "./global-voices.mjs";
+import { fillGlobalVoices, fillGlobalVoicesNewsstand, GLOBAL_VOICES_REGIONAL_SLUGS, stripHtmlToPlainText, verifyGlobalVoicesPostLicense } from "./global-voices.mjs";
 import { DEFAULT_STACK_EXCHANGE_SITES, fillStackExchange } from "./stack-exchange.mjs";
 import { fillWikisourcePlays } from "./wikisource-plays.mjs";
 import { fillWikisourceStories, FIXED_WIKISOURCE_STORIES } from "./wikisource-stories.mjs";
@@ -15,6 +15,7 @@ import { fillArxivAbstracts } from "./arxiv.mjs";
 import { fillPublicDomainReviewEssays } from "./public-domain-review.mjs";
 import { FIXED_ART_WORKS } from "./art-seeds.mjs";
 import { fillGroundedScreenings } from "./art-screening.mjs";
+import { VENUE_SHELF_PROFILES } from "./venue-shelves.mjs";
 
 function tempDir() {
   return mkdtempSync(join(tmpdir(), "fibre-library-test-"));
@@ -834,6 +835,130 @@ test("Library store rolls back recordWorkAndEdition atomically if edition insert
     );
     assert.equal(store.getWork("wikisource:atomic-1"), null, "works row must roll back when edition insert fails");
     assert.equal(store.stats().totalWorks, 0);
+  } finally {
+    store.close();
+  }
+});
+
+test("Practical craft & regional global voices shelves, Stack Exchange trade pool, non-Western stories, and regional Global Voices newsstand", async () => {
+  // 1. Practical craft & trade Stack Exchange sites must be part of the default pool.
+  const seSites = new Set(DEFAULT_STACK_EXCHANGE_SITES.map((s) => s.site));
+  for (const expected of ["stats", "economics", "graphicdesign", "linguistics", "pm", "woodworking", "electronics", "diy"]) {
+    assert.ok(seSites.has(expected), `expected craft/trade site ${expected} in DEFAULT_STACK_EXCHANGE_SITES`);
+  }
+
+  // 2. Wikisource story catalogue spans beyond Western public domain (African, Middle Eastern, South & East Asian).
+  assert.ok(FIXED_WIKISOURCE_STORIES.length >= 36, "expected expanded global public-domain story catalogue");
+  const allTopics = new Set(FIXED_WIKISOURCE_STORIES.flatMap((s) => s.topics.map((t) => t.toLowerCase())));
+  for (const regionTopic of ["africa", "middle east", "india", "japan", "china"]) {
+    assert.ok(allTopics.has(regionTopic), `expected non-Western story coverage for topic "${regionTopic}"`);
+  }
+
+  // 3. Venue shelf profiles include workshop and regional shelves.
+  assert.ok(VENUE_SHELF_PROFILES.workshop, "workshop shelf must be defined");
+  assert.ok(VENUE_SHELF_PROFILES.regional, "regional shelf must be defined");
+
+  // 4. Regional Global Voices pass resolves regionalSlugs, deduplicates against general/culture, and rejects restricted posts.
+  const store = openLibraryStore(":memory:");
+  try {
+    const fakeFetch = async (url) => {
+      if (url.includes("/wp-json/wp/v2/categories")) {
+        const slugParam = new URL(url).searchParams.get("slug") ?? "";
+        if (slugParam.includes("ethiopia") || slugParam.includes("sub-saharan-africa")) {
+          return new Response(JSON.stringify([{ id: 301, slug: "ethiopia" }, { id: 302, slug: "sub-saharan-africa" }]), { status: 200 });
+        }
+        return new Response(JSON.stringify([{ id: 42, slug: "arts-culture" }]), { status: 200 });
+      }
+      if (url.includes("categories=301")) {
+        return new Response(JSON.stringify([
+          {
+            id: 801,
+            date_gmt: "2026-12-11T09:00:00",
+            link: "https://globalvoices.org/2026/12/11/addis-bookbinders/",
+            title: { rendered: "Addis Ababa bookbinders and calligraphers revive Ge'ez craft" },
+            content: { rendered: `<p>${"Independent workshops near Piassa and Merkato are training young artisans in sewn bindings and archival paper restoration. ".repeat(3)}</p>` },
+            _embedded: { author: [{ name: "Selamawit" }], "wp:term": [[{ name: "Ethiopia" }, { name: "Sub-Saharan Africa" }]] },
+          },
+          {
+            // Duplicate of general dispatch 800 — must deduplicate cleanly.
+            id: 800,
+            date_gmt: "2026-12-10T09:00:00",
+            link: "https://globalvoices.org/2026/12/10/regional-markets/",
+            title: { rendered: "East African cooperative markets adopt solar cold storage" },
+            content: { rendered: `<p>${"Smallholder cooperatives along the Rift Valley are cutting spoilage with shared microgrid cooling sheds. ".repeat(3)}</p>` },
+            _embedded: { author: [{ name: "Dawit" }], "wp:term": [[{ name: "East Africa" }, { name: "Economics" }]] },
+          },
+          {
+            // Partner post with All Rights Reserved notice — must be rejected by open-licence gate.
+            id: 802,
+            date_gmt: "2026-12-11T10:00:00",
+            link: "https://globalvoices.org/2026/12/11/partner-restricted/",
+            title: { rendered: "Syndicated business report" },
+            content: { rendered: `<p>${"All rights reserved. Republished by permission from a commercial wire partner across the region. ".repeat(3)}</p>` },
+            _embedded: { author: [{ name: "Wire Partner" }], "wp:term": [[{ name: "Kenya" }]] },
+          },
+        ]), { status: 200 });
+      }
+      if (url.includes("categories=42")) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      return new Response(JSON.stringify([{
+        id: 800,
+        date_gmt: "2026-12-10T09:00:00",
+        link: "https://globalvoices.org/2026/12/10/regional-markets/",
+        title: { rendered: "East African cooperative markets adopt solar cold storage" },
+        content: { rendered: `<p>${"Smallholder cooperatives along the Rift Valley are cutting spoilage with shared microgrid cooling sheds. ".repeat(3)}</p>` },
+        _embedded: { author: [{ name: "Dawit" }], "wp:term": [[{ name: "East Africa" }, { name: "Economics" }]] },
+      }]), { status: 200 });
+    };
+
+    assert.ok(GLOBAL_VOICES_REGIONAL_SLUGS.includes("ethiopia"));
+    const res = await fillGlobalVoicesNewsstand({
+      store,
+      maxGeneral: 5,
+      maxCulture: 5,
+      maxRegional: 5,
+      gapMs: 0,
+      fetchImpl: fakeFetch,
+      now: () => "2026-12-12T00:00:00Z",
+    });
+    assert.equal(res.generalCount, 1);
+    assert.equal(res.regionalCount, 2, "regional pass admits both open posts before cross-pass deduplication");
+    assert.equal(res.admitted.length, 2, "cross-pass deduplication must yield 2 unique admitted works");
+    assert.equal(res.rejected.length, 1, "restricted partner post must be rejected");
+
+    // Seed practical craft discussion + science abstract + African fable to test workshop & regional shelf ranking.
+    store.recordWorkAndEdition({
+      ref: "stackexchange:economics:10", source: "stackexchange", sourceId: "economics:10", form: "text", kind: "discussion",
+      title: "How do small cooperatives price seasonal cold-storage contracts?", byline: "Stack Exchange contributors", language: "en",
+      publishedAt: "2026-12-09T00:00:00Z", fetchedAt: "2026-12-12T00:00:00Z", license: "CC BY-SA 4.0",
+      attribution: "Stack Exchange (CC BY-SA 4.0)", url: "https://economics.stackexchange.com/q/10",
+      topics: ["economics", "markets", "bookkeeping", "craft"], leads: [],
+    }, "Pricing seasonal storage requires separating fixed capital recovery from variable electricity cost per crate. ".repeat(6));
+    store.recordWorkAndEdition({
+      ref: "wikisource:fable-1", source: "wikisource", sourceId: "fable-1", form: "text", kind: "story",
+      title: "The Lion and the Jackal", byline: "James A. Honey", language: "en",
+      publishedAt: "1910-01-01T00:00:00Z", fetchedAt: "2026-12-12T00:00:00Z", license: "Public Domain",
+      attribution: "James A. Honey (Public Domain)", url: "https://en.wikisource.org/wiki/South-African_Folk-Tales/The_Lion_and_the_Jackal",
+      topics: ["short story", "folktale", "africa", "fable"], leads: [],
+    }, "Once the lion and the jackal agreed to hunt together across the dry plain, and the jackal watched carefully. ".repeat(6));
+    store.recordWorkAndEdition({
+      ref: "arxiv:2612.0099", source: "arxiv", sourceId: "2612.0099", form: "text", kind: "abstract",
+      title: "Quantum Spin Lattice Bounds", byline: "Physicist", language: "en",
+      publishedAt: "2026-12-08T00:00:00Z", fetchedAt: "2026-12-12T00:00:00Z", license: "CC0 1.0",
+      attribution: "arXiv (CC0 1.0)", url: "https://arxiv.org/abs/2612.0099",
+      topics: ["quant-ph"], leads: [],
+    }, "We prove tighter spectral gap bounds for finite quantum spin lattices on irregular graphs. ".repeat(6));
+
+    // Workshop shelf elevates practical craft/economics discussions and excludes news/stories.
+    const workshop = store.listWorks({ shelf: "workshop", before: "2026-12-12T00:00:00Z" });
+    assert.equal(workshop[0].ref, "stackexchange:economics:10");
+    assert.ok(workshop.every((w) => w.kind !== "news" && w.kind !== "story"), "workshop shelf must exclude news and fiction stories");
+
+    // Regional shelf elevates Ethiopian/African news & folktales and excludes dense science abstracts and discussions.
+    const regional = store.listWorks({ shelf: "regional", before: "2026-12-12T00:00:00Z" });
+    assert.ok(regional.every((w) => w.kind !== "abstract" && w.kind !== "discussion"), "regional shelf must exclude abstracts and discussions");
+    assert.ok(regional.map((w) => w.ref).includes("global-voices:801") && regional.map((w) => w.ref).includes("wikisource:fable-1"));
   } finally {
     store.close();
   }

@@ -27,11 +27,19 @@ export const DEFAULT_STACK_EXCHANGE_SITES = Object.freeze([
   Object.freeze({ site: "gardening", label: "Gardening & Landscaping", theme: "gardening", count: 3 }),
   Object.freeze({ site: "bicycles", label: "Bicycles", theme: "bicycles", count: 3 }),
   Object.freeze({ site: "outdoors", label: "The Great Outdoors", theme: "outdoors", count: 3 }),
-  // Practical craft & skill building
+  // Practical craft, trade, analysis & skill building
   Object.freeze({ site: "writing", label: "Writing", theme: "writing craft", count: 2 }),
   Object.freeze({ site: "photography", label: "Photography", theme: "photography", count: 2 }),
   Object.freeze({ site: "ux", label: "User Experience", theme: "design", count: 2 }),
   Object.freeze({ site: "softwareengineering", label: "Software Engineering", theme: "software craft", count: 2 }),
+  Object.freeze({ site: "stats", label: "Cross Validated", theme: "statistics", count: 2 }),
+  Object.freeze({ site: "economics", label: "Economics", theme: "economics", count: 2 }),
+  Object.freeze({ site: "graphicdesign", label: "Graphic Design", theme: "graphic design", count: 2 }),
+  Object.freeze({ site: "linguistics", label: "Linguistics", theme: "linguistics", count: 2 }),
+  Object.freeze({ site: "pm", label: "Project Management", theme: "project management", count: 2 }),
+  Object.freeze({ site: "woodworking", label: "Woodworking", theme: "woodworking", count: 2 }),
+  Object.freeze({ site: "electronics", label: "Electrical Engineering", theme: "electronics", count: 2 }),
+  Object.freeze({ site: "diy", label: "Home Improvement & Practical Repair", theme: "repair", count: 2 }),
 ]);
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

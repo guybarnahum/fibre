@@ -7,6 +7,10 @@ const GLOBAL_VOICES_CATEGORIES_API = "https://globalvoices.org/wp-json/wp/v2/cat
 export const GLOBAL_VOICES_CULTURE_SLUGS = Object.freeze([
   "arts-culture", "food", "sport", "music", "film", "literature", "humor", "travel",
 ]);
+export const GLOBAL_VOICES_REGIONAL_SLUGS = Object.freeze([
+  "sub-saharan-africa", "ethiopia", "kenya", "nigeria",
+  "south-asia", "east-asia", "latin-america", "middle-east-north-africa",
+]);
 const USER_AGENT = "FibreWorldLibrary/1.0 (https://insidefibre.com; offline open-licence library)";
 const ATTEMPTS = 2;
 const RETRY_AFTER_MS = 1_500;
@@ -314,14 +318,16 @@ export async function fillGlobalVoices({
   return Object.freeze({ admitted, rejected, leadResolution });
 }
 
-// Living Newsstand refresh: mixes latest general world reporting with lighter
-// arts, food, sports, music, film, humor & travel dispatches so café and library
-// tables stay fresh and emotionally balanced without personalizing to any Thread.
+// Living Newsstand refresh: mixes latest general world reporting, lighter
+// arts/food/sports/music/humor culture, and dedicated African & Global South
+// regional dispatches without personalizing to any Thread.
 export async function fillGlobalVoicesNewsstand({
   store,
   maxGeneral = 25,
   maxCulture = 20,
+  maxRegional = 20,
   cultureSlugs = GLOBAL_VOICES_CULTURE_SLUGS,
+  regionalSlugs = GLOBAL_VOICES_REGIONAL_SLUGS,
   perPage = 20,
   language = "en",
   gapMs = REQUEST_GAP_MS,
@@ -356,9 +362,27 @@ export async function fillGlobalVoicesNewsstand({
       });
     }
   }
+  let regional = Object.freeze({ admitted: [], rejected: [], leadResolution: culture.leadResolution });
+  if (maxRegional > 0 && regionalSlugs.length > 0) {
+    const regionalIds = await resolveGlobalVoicesCategoryIds({ slugs: regionalSlugs, fetchImpl });
+    if (regionalIds.length > 0) {
+      if (gapMs > 0) await pause(gapMs);
+      regional = await fillGlobalVoices({
+        store,
+        pages: [1, 2],
+        perPage,
+        maxPosts: maxRegional,
+        categories: regionalIds,
+        language,
+        gapMs,
+        fetchImpl,
+        now,
+      });
+    }
+  }
   const seen = new Set();
   const admitted = [];
-  for (const item of [...general.admitted, ...culture.admitted]) {
+  for (const item of [...general.admitted, ...culture.admitted, ...regional.admitted]) {
     if (seen.has(item.ref)) continue;
     seen.add(item.ref);
     admitted.push(item);
@@ -367,8 +391,9 @@ export async function fillGlobalVoicesNewsstand({
     admitted,
     generalCount: general.admitted.length,
     cultureCount: culture.admitted.length,
-    rejected: [...general.rejected, ...culture.rejected],
-    leadResolution: culture.leadResolution,
+    regionalCount: regional.admitted.length,
+    rejected: [...general.rejected, ...culture.rejected, ...regional.rejected],
+    leadResolution: regional.leadResolution,
   });
 }
 

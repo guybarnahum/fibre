@@ -56,6 +56,32 @@ export const VENUE_SHELF_PROFILES = Object.freeze({
     preferTopics: Object.freeze([]),
     freshDays: null,
   }),
+  workshop: Object.freeze({
+    id: "workshop",
+    label: "Craft, Trade & Applied Workshop",
+    description: "Practical craft, trade skills, editing, translation, archival work, statistics, economics, design, and engineering.",
+    kinds: Object.freeze(["discussion", "article", "abstract", "essay"]),
+    preferTopics: Object.freeze([
+      "craft", "writing craft", "software craft", "design", "graphic design", "typography",
+      "statistics", "analysis", "economics", "markets", "linguistics", "translation",
+      "archival", "bookbinding", "copy editing", "bookkeeping", "cartography",
+      "project management", "woodworking", "electronics", "repair", "engineering", "photography",
+    ]),
+    freshDays: null,
+  }),
+  regional: Object.freeze({
+    id: "regional",
+    label: "Africa & Global Voices",
+    description: "Ethiopian, African, Middle Eastern, Asian, and Latin American reporting, stories, fables, and heritage.",
+    kinds: Object.freeze(["news", "story", "article", "essay"]),
+    preferTopics: Object.freeze([
+      "ethiopia", "addis ababa", "africa", "east africa", "sub-saharan", "kenya", "nigeria",
+      "swahili", "timbuktu", "aksum", "lalibela", "ge'ez", "tizita", "azmari", "merkato",
+      "middle east", "arabian", "south asia", "india", "bengal", "east asia", "japan", "china",
+      "latin america", "andean", "folktale", "fable", "heritage",
+    ]),
+    freshDays: null,
+  }),
 });
 
 export const VENUE_SHELF_IDS = Object.freeze(Object.keys(VENUE_SHELF_PROFILES));
