@@ -1,7 +1,7 @@
 ---
 id: fibre-current-priorities
 status: accepted
-last-reviewed: 2026-12-12
+last-reviewed: 2026-12-14
 canonical: true
 ---
 
@@ -49,10 +49,10 @@ Sequencing attacks two coupled upstream root causes—*starved world stimuli (on
 2. **Dec 14 – Dec 20 · Content-driven `G4.1` / `G5.2` re-test, reflection certification, `goal:score` & God's-View Phase 2 (`G3.2`, `G4.1`, `G5.2`, `G5.3`):**
    - **Re-test `G4.1` friction & `G5.2` coping after divergence:** Terra live-talk certification is dropped (falsified Dec 3; Sol stays). Because the rivalry dry run showed status alone adds `< 1` point of friction—friction requires **content disagreement**—re-score `G4.1` live-talk friction and wire the `G5.2` 5-pattern coping readout once `ADR-0042` modern open-licence works and varied venues are active.
    - Certify **reflection** (`5–25%` churn band) via `npm run model:quality` on rehearsal captures; ship `npm run goal:score -- --run <dir> | --env staging`.
-   - Complete Admin Dashboard Phase 2 (bounded cached `GET /internal/society/overview` for cheap stored facts lighting up live Social Matrix & Divergence tabs; heavy derived metrics remain offline in `world:cockpit-export`).
+   - Complete Admin Dashboard Phase 2 (bounded `GET /internal/society/overview` & `/api/society/overview` shipped `f1df954` for cheap stored facts lighting up live Social Matrix & Divergence tabs; heavy derived metrics remain offline in `world:cockpit-export`).
 3. **Dec 21 – mid-Jan · First Economic Vertical Slice & live Governance (`G1.1`–`G1.3`, `G2.1`–`G2.3`):**
-   - Deploy the separated **Work Market**, **Banking**, and **Payments** World services (`npm run economy:deploy -- --env staging --file .env`, [ADR-0047](../decisions/ADR-0047-economic-participation.md)) and bind them into World Kernel. Threads voluntarily appraise offers via embodied dignity ([ADR-0046](../decisions/ADR-0046-embodied-dignity.md)) and SHA-256 `offerDigest` binding, deliver artifacts for buyer acceptance, and settle into the double-entry Fibre Credit ledger—tuned via `$0` `dry-run:economic-work` and a multi-day scripted-task `world:fast-forward` rehearsal before live buyers.
-   - Ship the public verification registry and graduated external capability tiers (`G2.1`–`G2.3` moving from `[structural]` to `[behavioral]`), plus `D2` Thread-owned public disclosure ([ADR-0040](../decisions/ADR-0040-disclosure.md)) and `K2` returning human witness continuity (`G4.3`).
+   - Deploy the separated **Work Market**, **Banking**, and **Payments** World services (`npm run economy:deploy -- --env staging --file .env`, [ADR-0047](../decisions/ADR-0047-economic-participation.md)) and bind them into World Kernel. Threads voluntarily appraise offers via embodied dignity ([ADR-0046](../decisions/ADR-0046-embodied-dignity.md)) and SHA-256 `offerDigest` binding, deliver artifacts for buyer acceptance, and settle into the double-entry Fibre Credit ledger—tuned via `$0` `dry-run:economic-work` and a multi-day scripted-task `world:fast-forward` rehearsal (`fixtures/work-market/addis-pilot-work-offers.json`) before live buyers.
+   - Ship the public verification registry and **Verifiable Work CV** ("experience-age" + natural cash-backed banking solvency per [ADR-0048](../decisions/ADR-0048-verifiable-cv-and-market-trust.md), retiring mandated capability tiers; `G2.1`–`G2.3` moving from `[structural]` to `[behavioral]`), plus `D2` Thread-owned public disclosure ([ADR-0040](../decisions/ADR-0040-disclosure.md)) and `K2` returning human witness continuity (`G4.3`).
 
 ## Social life track (Track A, decided Dec 10–14)
 
