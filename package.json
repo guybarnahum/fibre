@@ -115,6 +115,7 @@
     "model:regard-probe": "node tools/deployment/run-with-progress.mjs model:regard-probe node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/model/model-regard-probe.mjs",
     "model:initiation-probe": "node tools/deployment/run-with-progress.mjs model:initiation-probe node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/model/model-initiation-probe.mjs",
     "model:talk-probe": "node tools/deployment/run-with-progress.mjs model:talk-probe node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/model/model-talk-probe.mjs",
+    "model:visitor-bench": "node tools/deployment/run-with-progress.mjs model:visitor-bench node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/model/visitor-bench.mjs",
     "model:reading-probe": "node tools/deployment/run-with-progress.mjs model:reading-probe node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/model/model-reading-probe.mjs",
     "model:closure-probe": "node tools/deployment/run-with-progress.mjs model:closure-probe node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/model/model-closure-probe.mjs",
     "model:options": "node --disable-warning=ExperimentalWarning tools/model/model-options.mjs",
