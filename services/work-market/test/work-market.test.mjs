@@ -133,3 +133,121 @@ test("Work Market service: HTTP boundary, SHA-256 offer binding, public response
     env.close();
   }
 });
+
+test("ADR-0048 Verifiable Work CV reflects experience-age (domains, repeat buyers, subcontracts, SHA-256 receipts) over HTTP", async () => {
+  const env = openTempMarket();
+  try {
+    const handler = createWorkMarketHandler({ store: env.store });
+    const client = createWorkMarketClient({
+      baseUrl: "https://work-market.test",
+      fetch: (req) => handler(req),
+    });
+
+    // 1. Newcomer with zero completed work has a valid zero-experience CV
+    const newcomerCv = await client.workerCv("thread:thr_newcomer_01");
+    assert.equal(newcomerCv.contract, "fibre-verifiable-work-cv-v1");
+    assert.equal(newcomerCv.experienceSummary.completedDeliveries, 0);
+    assert.equal(newcomerCv.experienceSummary.acceptanceRate, null);
+    assert.deepEqual(newcomerCv.domains, []);
+    assert.deepEqual(newcomerCv.verifiedReceipts, []);
+    assert.match(newcomerCv.cvDigest, /^sha256:[0-9a-f]{64}$/u);
+
+    // 2. Experienced Thread completes 2 contracts for repeat buyer + 1 rejected + 1 managed subcontract
+    const acceptAndDeliver = async ({ title, craftKind, buyerRef, credits, verdict, parentContractId = null, at }) => {
+      const { offer } = await client.admitOffer({
+        buyerRef,
+        title,
+        brief: `Deliver ${title}`,
+        craftKind,
+        deliverableKind: "memo",
+        acceptanceCriteria: "Accurate and grounded.",
+        deadlineAt: "2026-12-30T18:00:00.000Z",
+        compensationCredits: credits,
+        permissions: ["read_public_library"],
+      }, { createdAt: at });
+      const { contract } = await client.acceptOffer({
+        offerId: offer.offerId,
+        offerDigest: offer.offerDigest,
+        actorRef: parentContractId ? "thread:thr_helper_01" : "thread:thr_veteran_01",
+        outwardReply: "Accepted; I will deliver on schedule.",
+        agreedCredits: credits,
+        agreedDeadlineAt: offer.deadlineAt,
+        parentContractId,
+        acceptedAt: at,
+      });
+      if (parentContractId) return { offer, contract };
+      const deliverable = await client.recordDeliverable({
+        contractId: contract.contractId,
+        actorRef: "thread:thr_veteran_01",
+        summary: `Completed ${title}`,
+        contentText: `Artifact for ${title}`,
+        submittedAt: at,
+      });
+      const outcome = await client.recordOutcome({
+        contractId: contract.contractId,
+        deliverableId: deliverable.deliverableId,
+        buyerRef,
+        verdict,
+        feedback: verdict === "accepted" ? "Excellent work." : "Scope mismatch.",
+        settledCredits: verdict === "accepted" ? credits : 0,
+        recordedAt: at,
+      });
+      return { offer, contract, deliverable, outcome };
+    };
+
+    const first = await acceptAndDeliver({
+      title: "Civic essay synthesis #1",
+      craftKind: "writing",
+      buyerRef: "org:addis_press",
+      credits: 120,
+      verdict: "accepted",
+      at: "2026-12-21T10:00:00.000Z",
+    });
+    await acceptAndDeliver({
+      title: "Civic essay synthesis #2",
+      craftKind: "writing",
+      buyerRef: "org:addis_press",
+      credits: 150,
+      verdict: "accepted",
+      at: "2026-12-22T10:00:00.000Z",
+    });
+    await acceptAndDeliver({
+      title: "Rushed data audit",
+      craftKind: "editing",
+      buyerRef: "human:buyer_two",
+      credits: 90,
+      verdict: "rejected",
+      at: "2026-12-23T10:00:00.000Z",
+    });
+    // Veteran subcontracts a helper under their first contract
+    await acceptAndDeliver({
+      title: "Subcontracted glossary check",
+      craftKind: "research",
+      buyerRef: "thread:thr_veteran_01",
+      credits: 40,
+      verdict: "accepted",
+      parentContractId: first.contract.contractId,
+      at: "2026-12-21T12:00:00.000Z",
+    });
+
+    const vetCv = await client.workerCv("thread:thr_veteran_01");
+    assert.equal(vetCv.experienceSummary.contractsAccepted, 3);
+    assert.equal(vetCv.experienceSummary.completedDeliveries, 2);
+    assert.equal(vetCv.experienceSummary.outcomes, 3);
+    assert.equal(vetCv.experienceSummary.rejectedCount, 1);
+    assert.equal(vetCv.experienceSummary.distinctBuyers, 1);
+    assert.equal(vetCv.experienceSummary.repeatBuyers, 1, "repeat buyer earns trust signal");
+    assert.equal(vetCv.experienceSummary.subcontractsManaged, 1);
+    assert.equal(vetCv.domains[0].craftKind, "writing");
+    assert.equal(vetCv.domains[0].accepted, 2);
+    assert.equal(vetCv.domains[1].craftKind, "editing");
+    assert.equal(vetCv.domains[1].rejected, 1);
+    assert.equal(vetCv.verifiedReceipts.length, 3);
+    assert.match(vetCv.verifiedReceipts[0].offerDigest, /^sha256:/u);
+    assert.match(vetCv.verifiedReceipts[0].deliverableDigest, /^sha256:/u);
+    assert.match(vetCv.verifiedReceipts[0].outcomeDigest, /^sha256:/u);
+    assert.notEqual(vetCv.cvDigest, newcomerCv.cvDigest);
+  } finally {
+    env.close();
+  }
+});

@@ -20,6 +20,7 @@ const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/u;
 export const AI_VERIFICATION_REGISTRY_CONTRACT = "fibre-ai-verification-registry-v0.1";
 export const PUBLIC_VERIFY_FIN_CONTRACT = "fibre-public-verify-fin-v1";
 export const PUBLIC_VERIFY_FIN_CARD_CONTRACT = "fibre-public-verify-fin-card-v1";
+export const PUBLIC_THREAD_CV_CONTRACT = "fibre-public-thread-cv-v1";
 export const MAX_FIN_CARD_PNG_BYTES = 2 * 1024 * 1024;
 const ALLOWED_PARAMS = new Set(["fin", "name", "threadId", "limit"]);
 const WILDCARD_PATTERN = /[*%?]/u;
@@ -161,7 +162,58 @@ export function parseFinVerificationBody(body) {
   return Object.freeze({ fin });
 }
 
-export function verifyExactFin(entries, fin) {
+// Strip any unexpected fields so only World-attested public CV facts
+// (experience-age, domains, SHA-256 receipts, cvDigest — ADR-0048) leave the edge.
+export function sanitizePublicWorkCv(raw) {
+  if (!raw || typeof raw !== "object" || raw.contract !== "fibre-verifiable-work-cv-v1") return null;
+  const s = raw.experienceSummary;
+  if (!s || typeof s !== "object") return null;
+  const domains = Array.isArray(raw.domains)
+    ? raw.domains.slice(0, 24).map((d) => Object.freeze({
+      craftKind: String(d.craftKind ?? ""),
+      contracts: Number(d.contracts ?? 0),
+      accepted: Number(d.accepted ?? 0),
+      rejected: Number(d.rejected ?? 0),
+      disputed: Number(d.disputed ?? 0),
+      latestAt: typeof d.latestAt === "string" ? d.latestAt : null,
+    }))
+    : [];
+  const verifiedReceipts = Array.isArray(raw.verifiedReceipts)
+    ? raw.verifiedReceipts.slice(0, 12).map((r) => Object.freeze({
+      contractId: String(r.contractId ?? ""),
+      offerDigest: String(r.offerDigest ?? ""),
+      craftKind: String(r.craftKind ?? ""),
+      verdict: String(r.verdict ?? ""),
+      onTime: Boolean(r.onTime),
+      deliverableDigest: String(r.deliverableDigest ?? ""),
+      outcomeDigest: String(r.outcomeDigest ?? ""),
+      recordedAt: typeof r.recordedAt === "string" ? r.recordedAt : null,
+    }))
+    : [];
+  return Object.freeze({
+    contract: "fibre-verifiable-work-cv-v1",
+    experienceSummary: Object.freeze({
+      contractsAccepted: Number(s.contractsAccepted ?? 0),
+      completedDeliveries: Number(s.completedDeliveries ?? 0),
+      outcomes: Number(s.outcomes ?? 0),
+      acceptanceRate: typeof s.acceptanceRate === "number" ? s.acceptanceRate : null,
+      revisionCount: Number(s.revisionCount ?? 0),
+      rejectedCount: Number(s.rejectedCount ?? 0),
+      disputedCount: Number(s.disputedCount ?? 0),
+      onTimeRate: typeof s.onTimeRate === "number" ? s.onTimeRate : null,
+      distinctBuyers: Number(s.distinctBuyers ?? 0),
+      repeatBuyers: Number(s.repeatBuyers ?? 0),
+      subcontractsManaged: Number(s.subcontractsManaged ?? 0),
+      firstContractAt: typeof s.firstContractAt === "string" ? s.firstContractAt : null,
+      latestOutcomeAt: typeof s.latestOutcomeAt === "string" ? s.latestOutcomeAt : null,
+    }),
+    domains: Object.freeze(domains),
+    verifiedReceipts: Object.freeze(verifiedReceipts),
+    cvDigest: typeof raw.cvDigest === "string" ? raw.cvDigest : null,
+  });
+}
+
+export function verifyExactFin(entries, fin, { workCv = null } = {}) {
   const wanted = canonicalFin(fin);
   if (wanted === null) throw new TypeError("FIN is invalid");
   const entry = entries.find((item) => canonicalFin(item.fibreIdentityNumber) === wanted) ?? null;
@@ -171,6 +223,7 @@ export function verifyExactFin(entries, fin) {
       verified: false,
     });
   }
+  const cleanCv = workCv === null ? null : sanitizePublicWorkCv(workCv);
   return Object.freeze({
     contract: PUBLIC_VERIFY_FIN_CONTRACT,
     verified: true,
@@ -180,6 +233,21 @@ export function verifyExactFin(entries, fin) {
     lifeState: lifeStateOf(entry.lifecycleStatus),
     displayName: entry.displayName ?? null,
     publicProfilePath: `/threads/${encodeURIComponent(entry.threadId)}`,
+    ...(cleanCv !== null ? { workCv: cleanCv } : {}),
+  });
+}
+
+export function formatPublicThreadCv({ entry, workCv }) {
+  const cleanCv = sanitizePublicWorkCv(workCv);
+  if (!entry || cleanCv === null) return null;
+  return Object.freeze({
+    contract: PUBLIC_THREAD_CV_CONTRACT,
+    threadId: entry.threadId,
+    fin: entry.fibreIdentityNumber ?? null,
+    displayName: entry.displayName ?? null,
+    lifeState: lifeStateOf(entry.lifecycleStatus),
+    publicProfilePath: `/threads/${encodeURIComponent(entry.threadId)}`,
+    workCv: cleanCv,
   });
 }
 

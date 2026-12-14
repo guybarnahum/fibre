@@ -21,6 +21,7 @@ import {
   sha256Digest,
   sha256Hex,
 } from "#core/src/economic-contracts.mjs";
+import { buildWorkerCv } from "./work-cv.mjs";
 
 const PUBLIC_RESPONSE_KINDS = Object.freeze(["counter", "clarify", "refuse"]);
 
@@ -701,6 +702,11 @@ export class WorkMarketStore {
       onTimeRate: outcomes > 0 ? onTime / outcomes : null,
       totalEarnedCredits,
     });
+  }
+
+  // Cryptographically verifiable Work CV ("experience-age", ADR-0048).
+  workerCv(actorRef, options = {}) {
+    return buildWorkerCv(this.#database, actorRef, options);
   }
 
   overview({ limit = 25 } = {}) {

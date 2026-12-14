@@ -12,6 +12,7 @@ import {
 import {
   MAX_FIN_CARD_PNG_BYTES,
   formatFinCardVerificationResult,
+  formatPublicThreadCv,
   parseFinVerificationBody,
   parseVerificationQuery,
   verifyExactFin,
@@ -120,6 +121,8 @@ function route(pathname) {
   if (asset) return { kind: "asset", objectRef: decodeURIComponent(asset[1]) };
   const snapshot = pathname.match(/^\/api\/threads\/([^/]+)\/snapshot$/);
   if (snapshot) return { kind: "snapshot", threadId: decodeURIComponent(snapshot[1]) };
+  const threadCv = pathname.match(/^\/api\/threads\/([^/]+)\/cv$/);
+  if (threadCv) return { kind: "thread_cv", threadId: decodeURIComponent(threadCv[1]) };
   const events = pathname.match(/^\/api\/threads\/([^/]+)\/events$/);
   if (events) return { kind: "events", threadId: decodeURIComponent(events[1]) };
   const stream = pathname.match(/^\/api\/threads\/([^/]+)\/stream$/);
@@ -282,6 +285,7 @@ export function createPresentationReadApi({
   openStream,
   viewerOrigin = null,
   finCardVerifier = null,
+  workCvProvider = null,
 }) {
   if (!infra?.catalog || !infra?.objects || typeof infra.catalog.list !== "function") {
     throw new TypeError("presentation read API requires infra catalog and objects ports");
@@ -347,9 +351,41 @@ export function createPresentationReadApi({
           catch { return json({ error: "invalid_json" }, { status: 400, headers: { ...cors, "Cache-Control": "no-store" } }); }
           const { fin } = parseFinVerificationBody(body);
           const entries = await scanPublicDirectory({ infra, presentationServer });
-          return json(verifyExactFin(entries, fin), {
+          const base = verifyExactFin(entries, fin);
+          if (base.verified && typeof workCvProvider === "function") {
+            const matchedEntry = entries.find((item) =>
+              typeof item.fibreIdentityNumber === "string"
+              && item.fibreIdentityNumber.trim().toUpperCase() === fin,
+            );
+            let workCv = null;
+            if (matchedEntry) {
+              try { workCv = await workCvProvider(matchedEntry.threadId); }
+              catch { /* Best-effort CV enrichment: civil FIN verification must stay available if Work Market is unreachable. */ }
+            }
+            return json(verifyExactFin(entries, fin, { workCv }), {
+              headers: { ...cors, "Cache-Control": "no-store" },
+            });
+          }
+          return json(base, {
             headers: { ...cors, "Cache-Control": "no-store" },
           });
+        }
+        if (matched.kind === "thread_cv") {
+          assertId("threadId", matched.threadId);
+          if (typeof workCvProvider !== "function") {
+            return json({ error: "work_cv_unavailable" }, { status: 503, headers: { ...cors, "Cache-Control": "no-store" } });
+          }
+          const entries = await scanPublicDirectory({ infra, presentationServer });
+          const entry = entries.find((item) => item.threadId === matched.threadId) ?? null;
+          if (entry === null) {
+            return json({ error: "not_found" }, { status: 404, headers: { ...cors, "Cache-Control": "no-store" } });
+          }
+          const workCv = await workCvProvider(entry.threadId);
+          const formatted = formatPublicThreadCv({ entry, workCv });
+          if (formatted === null) {
+            return json({ error: "work_cv_unavailable" }, { status: 503, headers: { ...cors, "Cache-Control": "no-store" } });
+          }
+          return json(formatted, { headers: { ...cors, "Cache-Control": "no-store" } });
         }
         if (matched.kind === "verify_fin_card") {
           if (typeof finCardVerifier !== "function") {

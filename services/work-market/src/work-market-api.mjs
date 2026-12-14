@@ -113,6 +113,13 @@ export function createWorkMarketHandler({ store }) {
       if (method === "GET" && match) {
         return json(store.workerTrackRecord(decodeURIComponent(match[1])));
       }
+      match = /^\/cv\/([^/]+)$/u.exec(path);
+      if (method === "GET" && match) {
+        const recentLimit = url.searchParams.get("limit");
+        return json(store.workerCv(decodeURIComponent(match[1]), {
+          recentLimit: recentLimit ? Number(recentLimit) : 12,
+        }));
+      }
       return json({ error: "not_found" }, 404);
     } catch (error) {
       const status = error instanceof TypeError || error instanceof URIError ? 400 : 409;
@@ -140,6 +147,7 @@ export function createWorkMarketClient({ store = null, baseUrl = "https://work-m
       async recordOutcome(input) { return store.recordOutcome(input); },
       async buyerTrackRecord(buyerRef, options) { return store.buyerTrackRecord(buyerRef, options); },
       async workerTrackRecord(actorRef) { return store.workerTrackRecord(actorRef); },
+      async workerCv(actorRef, options) { return store.workerCv(actorRef, options); },
     });
   }
   if (typeof fetchFn !== "function") {
@@ -244,6 +252,10 @@ export function createWorkMarketClient({ store = null, baseUrl = "https://work-m
     },
     async workerTrackRecord(actorRef) {
       return call(`/reputation/worker/${encodeURIComponent(actorRef)}`);
+    },
+    async workerCv(actorRef, { recentLimit = 12 } = {}) {
+      const q = recentLimit ? `?${new URLSearchParams({ limit: String(recentLimit) })}` : "";
+      return call(`/cv/${encodeURIComponent(actorRef)}${q}`);
     },
   });
 }

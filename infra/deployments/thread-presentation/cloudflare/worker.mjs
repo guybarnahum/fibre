@@ -517,11 +517,30 @@ export default {
       }).verifyCard
       : null;
 
+    const workCvProvider = typeof env.WORK_MARKET?.fetch === "function"
+      && typeof env.FIBRE_PRIVATE_TOKEN === "string"
+      && env.FIBRE_PRIVATE_TOKEN.trim() !== ""
+      ? async (threadId) => {
+        const res = await env.WORK_MARKET.fetch(new Request(
+          `https://work-market.internal/cv/${encodeURIComponent(`thread:${threadId}`)}`,
+          {
+            headers: {
+              Accept: "application/json",
+              "x-fibre-private-token": env.FIBRE_PRIVATE_TOKEN,
+            },
+          },
+        ));
+        if (!res.ok) return null;
+        return res.json().catch(() => null);
+      }
+      : null;
+
     const api = createPresentationReadApi({
       infra,
       presentationServer,
       viewerOrigin: env.VIEWER_ORIGIN ?? null,
       finCardVerifier,
+      workCvProvider,
       openStream({ channelId, request: streamRequest }) { return env.PRESENTATION_CHANNELS.getByName(channelId).fetch(streamRequest); },
     });
     return api.fetch(request);

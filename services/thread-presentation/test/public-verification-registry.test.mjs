@@ -25,7 +25,7 @@ const MINIMAL_PNG = Buffer.from(
   "base64",
 );
 
-async function seededReadApi({ finCardVerifier = null } = {}) {
+async function seededReadApi({ finCardVerifier = null, workCvProvider = null } = {}) {
   const infra = createMemoryInfraDriver();
   await infra.catalog.upsert("presentation:thr_habiba_001", {
     channelId: "presentation:thr_habiba_001",
@@ -93,6 +93,7 @@ async function seededReadApi({ finCardVerifier = null } = {}) {
     openStream() { return new Response(null, { status: 426 }); },
     viewerOrigin: "https://insidefibre.com",
     finCardVerifier,
+    workCvProvider,
   });
 }
 
@@ -310,4 +311,74 @@ test("POST /api/verify/fin-card verifies real Ed25519 fiDP PNG proofs and fails 
     body: new Uint8Array([1]),
   }));
   assert.equal(tooBig.status, 413);
+});
+
+test("ADR-0048 Verifiable Work CV attaches sanitized experience-age to POST /api/verify/fin and GET /api/threads/:id/cv", async () => {
+  const sampleCv = {
+    contract: "fibre-verifiable-work-cv-v1",
+    actorRef: "thread:thr_habiba_001",
+    privateReason: "MUST NEVER LEAK TO PUBLIC",
+    experienceSummary: {
+      contractsAccepted: 4,
+      completedDeliveries: 4,
+      outcomes: 4,
+      acceptanceRate: 1,
+      revisionCount: 0,
+      rejectedCount: 0,
+      disputedCount: 0,
+      onTimeRate: 1,
+      distinctBuyers: 2,
+      repeatBuyers: 1,
+      subcontractsManaged: 0,
+      firstContractAt: "2026-12-21T10:00:00.000Z",
+      latestOutcomeAt: "2026-12-26T17:00:00.000Z",
+    },
+    domains: [{ craftKind: "writing", contracts: 4, accepted: 4, rejected: 0, disputed: 0, latestAt: "2026-12-26T17:00:00.000Z" }],
+    verifiedReceipts: [{
+      contractId: "ctr_001",
+      offerDigest: `sha256:${"a".repeat(64)}`,
+      craftKind: "writing",
+      verdict: "accepted",
+      onTime: true,
+      deliverableDigest: `sha256:${"b".repeat(64)}`,
+      outcomeDigest: `sha256:${"c".repeat(64)}`,
+      recordedAt: "2026-12-26T17:00:00.000Z",
+    }],
+    cvDigest: `sha256:${"d".repeat(64)}`,
+  };
+
+  const api = await seededReadApi({
+    workCvProvider: async (threadId) => (threadId === "thr_habiba_001" ? sampleCv : null),
+  });
+
+  // 1. POST /api/verify/fin enriches verified FIN with sanitized CV and strips private fields
+  const finRes = await api.fetch(new Request("https://api.insidefibre.com/api/verify/fin", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fin: "FIN-ET-2026-000142" }),
+  }));
+  assert.equal(finRes.status, 200);
+  const finBody = await finRes.json();
+  assert.equal(finBody.verified, true);
+  assert.equal(finBody.workCv.experienceSummary.completedDeliveries, 4);
+  assert.equal(finBody.workCv.experienceSummary.repeatBuyers, 1);
+  assert.equal(finBody.workCv.cvDigest, sampleCv.cvDigest);
+  assert.equal("privateReason" in finBody.workCv, false, "private fields must be stripped");
+
+  // 2. GET /api/threads/:threadId/cv returns public Thread CV, 404 for private/unknown
+  const cvRes = await api.fetch(new Request("https://api.insidefibre.com/api/threads/thr_habiba_001/cv"));
+  assert.equal(cvRes.status, 200);
+  assert.equal(cvRes.headers.get("Cache-Control"), "no-store");
+  const cvBody = await cvRes.json();
+  assert.equal(cvBody.contract, "fibre-public-thread-cv-v1");
+  assert.equal(cvBody.fin, "FIN-ET-2026-000142");
+  assert.equal(cvBody.workCv.domains[0].craftKind, "writing");
+
+  const privRes = await api.fetch(new Request("https://api.insidefibre.com/api/threads/thr_private_002/cv"));
+  assert.equal(privRes.status, 404, "private Threads never expose CV publicly");
+
+  // 3. Unbound workCvProvider returns 503 cleanly on /cv while /verify/fin stays working
+  const unbound = await seededReadApi();
+  const unavail = await unbound.fetch(new Request("https://api.insidefibre.com/api/threads/thr_habiba_001/cv"));
+  assert.equal(unavail.status, 503);
 });
