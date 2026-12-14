@@ -13,7 +13,8 @@ const days=(from,to)=>(Date.parse(to)-Date.parse(from))/DAY_MS;
 // Knowing: what each lived contact taught, by its depth. It barely fades (a
 // contact's weight halves over two years) and the first meetings teach most.
 const DEPTH=Object.freeze({noticed:0.25,message:0.5});
-const depthOf=(contact)=>contact.kind==="conversation"?Math.min(2,1+0.1*contact.turns):DEPTH[contact.kind];
+// A contact through a fading link counts as much as the link still holds (ADR-0045 §5).
+const depthOf=(contact)=>(contact.kind==="conversation"?Math.min(2,1+0.1*contact.turns):DEPTH[contact.kind])*(contact.weight??1);
 const KNOWING_HALF_LIFE_DAYS=730;
 const KNOWING_SCALE=4;
 // Being current: how up to date this Thread is with their life, halving
@@ -486,7 +487,10 @@ export function regardOfOther({experienceStore,livedNowStore=null,threadId,other
   const target=normalizeEntity(other);
   if(target.kind==="thread")return regardOf({experienceStore,threadId,otherThreadId:target.threadId,at,trustLocus,standingLocus,attachmentLocus});
   const encounters=encountersOf({experienceStore,livedNowStore,threadId,entity:target,at});
-  const contacts=encounters.map(item=>({at:item.at,kind:"conversation",turns:item.depth}));
+  // Being told of someone is known as a message is (half a meeting's depth),
+  // and what came through a link counts as far as the link still holds.
+  const contacts=encounters.map(item=>item.channel==="told_about"?{at:item.at,kind:"message",turns:1}
+    :{at:item.at,kind:"conversation",turns:item.depth,...(item.weight!==undefined?{weight:item.weight}:{})});
   if(contacts.length===0)return NO_ONE;
   const {knowing,current}=familiarityOf(contacts,at);
   // Direct human visitors (ADR-0045 human: / G4.3 K2) engage the Thread's own

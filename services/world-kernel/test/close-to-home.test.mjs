@@ -69,3 +69,8 @@ test("lately lived standing or attachment events heighten matching vicarious sto
   const moodClose = vicariousMoodMoments({ experienceStore, threadId: "thr_1", at: AT, lately: freshLately });
   assert.ok(Math.abs(moodClose[0].value) > Math.abs(moodDistant[0].value), "closeToHome eases vicarious mood spillover too");
 });
+
+test("a hurt from someone is not danger lived: it brings no story's danger closer to home", () => {
+  const lately = latelyLivedByFamily({ at:AT, trust:[{ personRef:"thr_b", trust:0.2, hurt:0.9 }] });
+  assert.equal(lately.safety_threat, 0, "a hurt from a person was taken as danger lived");
+});

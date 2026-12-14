@@ -110,8 +110,8 @@ function mapStoryAppearances(entityRef, rows, weight = 1) {
     entity: entityRef,
     channel: "read",
     at: item.at,
-    depth: Math.round(weight * 1e6) / 1e6,
-    ...(weight < 1 ? { weight } : {}),
+    depth: 1,
+    ...(weight < 1 ? { weight: Math.round(weight * 1e6) / 1e6 } : {}),
     ...(STRUCK_TONE[item.struck] !== undefined ? { tone: Math.round(STRUCK_TONE[item.struck] * weight * 1e6) / 1e6 } : {}),
     ...(item.happened ? { happened: item.happened } : {}),
   }));

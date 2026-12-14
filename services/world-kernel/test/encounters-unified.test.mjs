@@ -230,3 +230,21 @@ test("unified encounters: subjective figure links carry cross-work knowing/warmt
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("what came through a link counts as far as the link still holds, and being told of someone counts as a message does, in knowing as in warmth", () => {
+  const appearances = { "book:exodus": Array.from({ length:6 }, (_, i) => ({ at:`2026-11-0${i + 1}T10:00:00.000Z`, struck:"admire", happened:"nothing_much" })) };
+  const store = (linkedAt, heard = []) => ({
+    storyAppearances:(threadId, workRef) => appearances[workRef] ?? [],
+    figureLinksFrom:() => linkedAt === null ? [] : [{ targetEntity:"figure:book:exodus:moses", confirmedAt:linkedAt }],
+    figureLinksTo:() => [],
+    heardEncounters:() => heard,
+  });
+  const knowing = (s, at) => regardOfOther({ experienceStore:s, threadId:"thr_a", other:"figure:book:josephus:moses", at }).knowing;
+  const at = "2027-03-01T10:00:00.000Z";
+  assert.ok(knowing(store("2027-02-28T10:00:00.000Z"), at) > 2 * knowing(store("2026-12-01T10:00:00.000Z"), at),
+    "a link three months unborne out carried as much knowing as one just made");
+  const told = (n) => Array.from({ length:n }, (_, i) => ({ at:`2027-02-1${i}T10:00:00.000Z`, tone:0.5, tellerThreadId:"thr_b" }));
+  const readOnce = { storyAppearances:() => [{ at:"2027-02-10T10:00:00.000Z", struck:"ordinary" }], figureLinksFrom:() => [], figureLinksTo:() => [], heardEncounters:() => [] };
+  assert.ok(knowing(store(null, told(1)), at) < knowing(readOnce, at),
+    "being told of someone once was known as well as reading of them");
+});

@@ -53,8 +53,9 @@ export function latelyLivedByFamily({experienceStore=null,threadId=null,at,self=
     :round(Math.min(1,bodyLevel({at,halfLife:CLOSE_HALF_LIFE_MS,events:standingEvents}).deviation));
   const attachment=round(Math.min(1,(bonds??[]).reduce((max,item)=>
     Math.max(max,item.longing??0,item.joy??0),0)));
-  const safety=round(Math.min(1,(trust??[]).reduce((max,item)=>
-    Math.max(max,item.hurt??0),0)));
+  // Danger it has not lived: a hurt from someone is the trust family's, not
+  // safety's; real World hazards are deferred (ADR-0043), so nothing yet.
+  const safety=0;
   let mastery=0;
   if(threadId&&typeof experienceStore?.listLearning==="function"){
     const since=new Date(Date.parse(at)-CLOSE_WINDOW_DAYS*DAY_MS).toISOString();
