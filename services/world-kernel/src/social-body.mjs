@@ -36,15 +36,16 @@ const WINDOW_MS=12*3_600_000;
 // the wounds they left. Built safety never expires. Four units of it make a
 // person half-trusted.
 const TRUST_SCALE=4;
-const SAFE_ACTS=Object.freeze(["accepted","kept","opened","repaired"]);
+const SAFE_ACTS=Object.freeze(["accepted","kept","opened","repaired","taught","received_teaching"]);
 // What counts as evidence of safety, and how much a harm weighs, is
 // inherited (the trust locus's orientation); without one, the species way.
-const SPECIES_WEIGHTS=Object.freeze({contact:1,accepted:1,kept:1,opened:1,repaired:1,declined:1,broken:2,closed:2,
+const SPECIES_WEIGHTS=Object.freeze({contact:1,accepted:1,kept:1,opened:1,repaired:1,
+  taught:0.5,received_teaching:0.3,declined:1,broken:2,closed:2,
   slighted:1,slighted_publicly:2});
 const TRUST_WEIGHTS=Object.freeze({
   reliability:Object.freeze({...SPECIES_WEIGHTS,contact:0.5,accepted:2,kept:3,broken:3}),
   warmth:Object.freeze({...SPECIES_WEIGHTS,contact:1.5,declined:2,slighted:1.5,slighted_publicly:3}),
-  reciprocity:Object.freeze({...SPECIES_WEIGHTS,accepted:2,opened:2,declined:1.5}),
+  reciprocity:Object.freeze({...SPECIES_WEIGHTS,accepted:2,opened:2,taught:0.8,received_teaching:0.5,declined:1.5}),
   familiarity:Object.freeze({...SPECIES_WEIGHTS,contact:2,broken:1,closed:1}),
 });
 // A harm's severity: trivial, moderate, serious (grave harms arrive with the
@@ -352,6 +353,15 @@ export function talkMoodMoments({experienceStore,threadId,at}){
 const WARMTH_RATE=0.4;
 const VALUED_HALF_LIFE_MS=7*DAY_MS;
 const PROMISE_HALF_LIFE_MS=3*DAY_MS;
+// Discovery-grounded peer teaching closeness credit (dry-run:peer-teaching, Dec 13):
+// only genuine `heard` discoveries lift warmth and promise, fading over 14 days
+// (scaled by inherited attachment persistence) so earned favourites emerge
+// without warm-talk inflation or echo-chamber lock-in.
+const TEACHING_WINDOW_MS=60*DAY_MS;
+const TEACHING_HALF_LIFE_MS=14*DAY_MS;
+const TEACHING_HEARER_WARMTH=0.36;
+const TEACHING_TELLER_WARMTH=0.24;
+const TEACHING_PROMISE=0.75;
 const FELT_WITH=Object.freeze({new:1,some_new:0.5,nothing_new:-0.3});
 const VALUED_BY=Object.freeze({credited:0.3,asked_advice:0.3});
 function talksFelt({experienceStore,threadId,contacts,at}){
@@ -375,12 +385,19 @@ function warmthFrom({felt,valued=[],at,attachmentLocus=null}){
   return bodyLevel({at,events:[...felt.map(moment=>({at:moment.at,value:moment.tone})),...valued],
     baseline:{track:{rate}},halfLife:VALUED_HALF_LIFE_MS,bound:{min:-1,max:1}}).level;
 }
-export function warmthOf({experienceStore,threadId,contacts,regard,extraFelt=[],at,attachmentLocus=null}){
+export function warmthOf({experienceStore,threadId,contacts,regard,extraFelt=[],extraValued=[],extraPromise=[],at,attachmentLocus=null}){
   const talks=talksFelt({experienceStore,threadId,contacts,at});
   const felt=[...talks,...extraFelt].sort((a,b)=>a.at.localeCompare(b.at));
-  const valued=regard.filter(act=>act.by==="them"&&VALUED_BY[act.act]).map(act=>({at:act.at,size:VALUED_BY[act.act]}));
+  const valued=[
+    ...regard.filter(act=>act.by==="them"&&VALUED_BY[act.act]).map(act=>({at:act.at,size:VALUED_BY[act.act]})),
+    ...extraValued,
+  ];
   const warmth=warmthFrom({felt,valued,at,attachmentLocus});
-  const promise=bodyLevel({at,events:talks.filter(talk=>talk.peak>0).map(talk=>({at:talk.at,size:talk.peak})),
+  const promiseEvents=[
+    ...talks.filter(talk=>talk.peak>0).map(talk=>({at:talk.at,size:talk.peak})),
+    ...extraPromise,
+  ];
+  const promise=bodyLevel({at,events:promiseEvents,
     halfLife:PROMISE_HALF_LIFE_MS,bound:{saturate:1}}).level;
   return Object.freeze({warmth:rounded(warmth),promise:rounded(promise)});
 }
@@ -403,8 +420,24 @@ export function regardOf({experienceStore,threadId,otherThreadId,at,trustLocus=n
     records:experienceStore.listPerceivedRegard?.(threadId,otherThreadId,{before:at})??[]});
   const slights=regard.filter(act=>act.by==="them"&&LIFT[act.act]>0&&act.perceived)
     .map(act=>({kind:act.witnesses>0||PUBLIC_ACTS.includes(act.act)?"slighted_publicly":"slighted",occurredAt:act.at}));
+  const teachingSince=new Date(Date.parse(at)-TEACHING_WINDOW_MS).toISOString();
+  const learnedFromOther=contacts.length>0&&typeof experienceStore.listPairTeaching==="function"
+    ?experienceStore.listPairTeaching({hearerThreadId:threadId,tellerThreadId:otherThreadId,since:teachingSince,until:at})
+    :[];
+  const taughtOther=contacts.length>0&&typeof experienceStore.listPairTeaching==="function"
+    ?experienceStore.listPairTeaching({hearerThreadId:otherThreadId,tellerThreadId:threadId,since:teachingSince,until:at})
+    :[];
+  const teachingHalfLife=inheritedHalfLife(TEACHING_HALF_LIFE_MS,attachmentLocus?.persistence??0);
+  const teachingValued=[
+    ...learnedFromOther.map(when=>({at:when,size:TEACHING_HEARER_WARMTH,halfLife:teachingHalfLife})),
+    ...taughtOther.map(when=>({at:when,size:TEACHING_TELLER_WARMTH,halfLife:teachingHalfLife})),
+  ];
+  const teachingPromise=learnedFromOther.map(when=>({at:when,size:TEACHING_PROMISE}));
   const acts=[...experienceStore.listPairActs(threadId,otherThreadId,{before:at})
-    .filter(act=>act.actorThreadId===otherThreadId),...slights];
+    .filter(act=>act.actorThreadId===otherThreadId),
+    ...slights,
+    ...learnedFromOther.map(when=>({kind:"taught",occurredAt:when})),
+    ...taughtOther.map(when=>({kind:"received_teaching",occurredAt:when}))];
   const familiarContacts=heard.length===0?contacts
     :[...contacts,...heard.map(item=>({at:item.at,kind:"message",turns:1}))];
   const {knowing,current}=familiarityOf(familiarContacts,at);
@@ -416,7 +449,8 @@ export function regardOf({experienceStore,threadId,otherThreadId,at,trustLocus=n
   return Object.freeze({knowing:rounded(knowing),staleness:rounded(knowing*(1-current)),
     trust:rounded(lived.trust),hurt:rounded(lived.hurt),revived:lived.revived,
     ...warmthOf({experienceStore,threadId,contacts,regard,
-      extraFelt:heard.map(item=>({at:item.at,tone:HEARSAY_WARMTH*item.tone})),at,attachmentLocus}),
+      extraFelt:heard.map(item=>({at:item.at,tone:HEARSAY_WARMTH*item.tone})),
+      extraValued:teachingValued,extraPromise:teachingPromise,at,attachmentLocus}),
     status:rounded(heldOf(treatedOf(regard,standingLocus?.orientation??null),standingLocus)),
     treated:rounded(treatedOf(regard,standingLocus?.orientation??null)),
     // What it held before the last day's acts: what those acts were judged

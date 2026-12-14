@@ -284,6 +284,20 @@ export function createDevelopmentStoreMethods(database) {
       .all(threadId,since,until).map(row=>Object.freeze({...row,subjects:Object.freeze(JSON.parse(row.subjects))})));
   },
 
+  // Timestamps when `hearerThreadId` recorded a genuinely new `heard` discovery
+  // from `tellerThreadId` (O2 / ADR-0041 W3), indexed on (thread_id, at).
+  listPairTeaching({hearerThreadId,tellerThreadId,since,until,limit=16}){
+    assertId("teaching hearerThreadId",hearerThreadId);
+    assertId("teaching tellerThreadId",tellerThreadId);
+    assertIsoTimestamp("teaching since",since);
+    assertIsoTimestamp("teaching until",until);
+    if(!Number.isSafeInteger(limit)||limit<1||limit>32)throw new TypeError("teaching query limit must be 1..32");
+    return Object.freeze(database.prepare(`SELECT DISTINCT at FROM thread_knowledge_events
+      WHERE thread_id=? AND at>=? AND at<=? AND learning='discovery' AND source_kind='heard' AND source_ref=?
+      ORDER BY at DESC LIMIT ?`)
+      .all(hearerThreadId,since,until,`thread:${tellerThreadId}`,limit).map(row=>row.at));
+  },
+
   listEngagementReadings(threadId,{since,until,limit=48}={}){
     assertId("engagement threadId",threadId);
     assertIsoTimestamp("engagement since",since);

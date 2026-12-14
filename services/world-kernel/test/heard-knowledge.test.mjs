@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { learnedFromTelling } from "../src/knowledge.mjs";
+import { bondOf, regardOf } from "../src/social-body.mjs";
+import { openLivedExperienceStore } from "../src/lived-experience-store.mjs";
+import { openWorldStore } from "../src/persistence.mjs";
+import { installedWorldStateStorage } from "./support/world-state-storage-fixture.mjs";
+
+const SEED_THREAD = JSON.parse(readFileSync(
+  new URL("../../../fixtures/threads/mina.thread.json", import.meta.url), "utf8",
+));
 
 // Learning from someone (ADR-0041 W3): what a Thread knows, told to one who
 // did not and took it as new, is theirs now, from them; by what was said.
@@ -53,4 +64,67 @@ test("what was heard can be passed on in turn, book to Thread to Thread", async 
   await tell(s, "Josephus wrote a whole history of the Jews.", { at:daysAgo(1) });
   await tell(s, "Kaleb told me about the history of the Jews.", { hearer:"thr_hassan", teller:"thr_habiba" });
   assert.deepEqual(heard(s, "thr_hassan"), [["jews", "thread:thr_habiba"]], "heard knowledge was not passed on");
+});
+
+test("discovery-grounded peer teaching lifts warmth, promise, trust, and bond for both hearer and teller and fades over 14 days", () => {
+  const dir = mkdtempSync(join(tmpdir(), "teaching-closeness-"));
+  const storage = installedWorldStateStorage(join(dir, "world.sqlite"), { driverId: "teaching-closeness-test" });
+  const world = openWorldStore(storage);
+  const exp = openLivedExperienceStore(storage);
+  try {
+    world.seedThread({ ...SEED_THREAD, threadId: "thr_habiba", identity: { ...SEED_THREAD.identity, name: "Habiba" } });
+    world.seedThread({ ...SEED_THREAD, threadId: "thr_kaleb", identity: { ...SEED_THREAD.identity, name: "Kaleb" } });
+    const t0 = "2026-12-01T10:00:00.000Z";
+    const t1 = "2026-12-01T11:00:00.000Z";
+    const t14 = "2026-12-15T11:00:00.000Z";
+    const baseContacts = [{ at: t0, kind: "conversation", turns: 4 }];
+    const withContacts = {
+      listSharedContact: () => baseContacts,
+      listPairActs: () => [],
+      listPerceivedRegard: () => [],
+      listEngagementReadings: () => [],
+      heardEncounters: () => [],
+      listPairTeaching: (args) => exp.listPairTeaching(args),
+    };
+
+    const beforeHearer = regardOf({ experienceStore: withContacts, threadId: "thr_habiba", otherThreadId: "thr_kaleb", at: t1 });
+    const beforeTeller = regardOf({ experienceStore: withContacts, threadId: "thr_kaleb", otherThreadId: "thr_habiba", at: t1 });
+
+    // Only a genuinely new `heard` discovery from thr_kaleb credits closeness.
+    exp.recordKnowledge({
+      threadId: "thr_habiba",
+      learning: "discovery",
+      subjects: [{ key: "josephus", subject: "Josephus" }],
+      sourceKind: "heard",
+      sourceRef: "thread:thr_kaleb",
+      at: t1,
+    });
+
+    const afterHearer = regardOf({ experienceStore: withContacts, threadId: "thr_habiba", otherThreadId: "thr_kaleb", at: t1 });
+    const afterTeller = regardOf({ experienceStore: withContacts, threadId: "thr_kaleb", otherThreadId: "thr_habiba", at: t1 });
+    const fadedHearer = regardOf({ experienceStore: withContacts, threadId: "thr_habiba", otherThreadId: "thr_kaleb", at: t14 });
+    const stickyHearer = regardOf({
+      experienceStore: withContacts,
+      threadId: "thr_habiba",
+      otherThreadId: "thr_kaleb",
+      at: t14,
+      attachmentLocus: { persistence: 0.5 },
+    });
+
+    assert.ok(afterHearer.warmth > beforeHearer.warmth + 0.3, "hearer must feel warmer toward a peer who taught a new subject");
+    assert.ok(afterHearer.promise > beforeHearer.promise + 0.3, "hearer must feel renewed intellectual promise toward the teacher");
+    assert.ok(afterHearer.trust > beforeHearer.trust, "genuine teaching must add bounded safety trust");
+    assert.ok(
+      bondOf({ regard: afterHearer, doors: ["conversation", "contact"] })
+        > bondOf({ regard: beforeHearer, doors: ["conversation", "contact"] }),
+      "teaching closeness must deepen the bond",
+    );
+    assert.ok(afterTeller.warmth > beforeTeller.warmth + 0.15, "teller must feel mutual closeness when their teaching lands");
+    assert.ok(fadedHearer.warmth < afterHearer.warmth * 0.6, "teaching warmth must fade over 14 days when unrenewed");
+    assert.ok(stickyHearer.warmth > fadedHearer.warmth, "inherited attachment persistence must slow teaching warmth fade");
+  } finally {
+    exp.close();
+    world.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
