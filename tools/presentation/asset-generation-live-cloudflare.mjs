@@ -78,7 +78,7 @@ function parseArgs(argv) {
 async function jsonFetch(url, init) {
   let response;
   try {
-    response = await fetch(url, init);
+    response = await fetch(url, { ...init, signal: init?.signal ?? AbortSignal.timeout(30_000) });
   } catch (error) {
     throw new Error(`${init?.method ?? "GET"} ${url} could not connect: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -210,7 +210,9 @@ export async function runCloudflareLiveAssetSmoke({
   if (readyAsset.locator !== scheduled.objectRef) throw new Error("ready media objectRef does not match scheduled job");
 
   console.log("[5/5] Fetching the published asset and verifying Fibre provenance classification...");
-  const mediaResponse = await fetch(`${base}/api/assets/${encodeURIComponent(readyAsset.locator)}`);
+  const mediaResponse = await fetch(`${base}/api/assets/${encodeURIComponent(readyAsset.locator)}`, {
+    signal: AbortSignal.timeout(30_000),
+  });
   if (!mediaResponse.ok) throw new Error(`generated asset fetch failed ${mediaResponse.status}`);
   if (mediaResponse.headers.get("x-fibre-provenance") !== "generated_reconstruction") {
     throw new Error("generated media is missing generated_reconstruction serving classification");

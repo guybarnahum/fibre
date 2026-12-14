@@ -79,6 +79,7 @@ async function main() {
       "x-key": apiKey,
     },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(30_000),
   });
   const submissionPayload = await responseJson(submission);
   const submissionShape = inspectBflSubmissionShape({ status: submission.status, payload: submissionPayload });
@@ -99,6 +100,7 @@ async function main() {
     const response = await fetch(pollingUrl, {
       method: "GET",
       headers: { accept: "application/json", "x-key": apiKey },
+      signal: AbortSignal.timeout(30_000),
     });
     const payload = await responseJson(response);
     const shape = inspectBflPollShape({ status: response.status, payload });

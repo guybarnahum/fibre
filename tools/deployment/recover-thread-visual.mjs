@@ -63,6 +63,7 @@ async function main() {
       "x-fibre-private-token": privateToken(),
     },
     body: JSON.stringify({ recoveryKey: args.recoveryKey }),
+    signal: AbortSignal.timeout(30_000),
   });
   const payload = await response.json().catch(() => null);
   if (!response.ok || payload?.ok !== true) {

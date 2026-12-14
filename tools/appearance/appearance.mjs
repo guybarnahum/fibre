@@ -137,7 +137,7 @@ async function poll(label, probe, ready, timeoutMs = DEFAULT_TIMEOUT_MS, heartbe
 async function observatory({ worldKernel, privateToken, threadId }) {
   const response = await fetch(
     `${worldKernel}/internal/threads/${encodeURIComponent(threadId)}/observatory`,
-    { headers:{ Accept:"application/json", "x-fibre-private-token":privateToken } },
+    { headers:{ Accept:"application/json", "x-fibre-private-token":privateToken }, signal:AbortSignal.timeout(30_000) },
   );
   return payload(response, "World observatory");
 }
@@ -145,7 +145,7 @@ async function observatory({ worldKernel, privateToken, threadId }) {
 async function repairDiagnosis({ worldKernel, privateToken, threadId }) {
   const response = await fetch(
     `${worldKernel}/internal/threads/${encodeURIComponent(threadId)}/repair`,
-    { headers:{ Accept:"application/json", "x-fibre-private-token":privateToken } },
+    { headers:{ Accept:"application/json", "x-fibre-private-token":privateToken }, signal:AbortSignal.timeout(30_000) },
   );
   const body=await payload(response,"World repair diagnosis");
   if(body.contract!==THREAD_REPAIR_CONTRACT){
@@ -162,7 +162,7 @@ async function repairDiagnosis({ worldKernel, privateToken, threadId }) {
 async function presentation({ threadPresentation, threadId }) {
   const response = await fetch(
     `${threadPresentation}/api/threads/${encodeURIComponent(threadId)}/snapshot`,
-    { headers:{ Accept:"application/json" } },
+    { headers:{ Accept:"application/json" }, signal:AbortSignal.timeout(30_000) },
   );
   return payload(response, "Thread Presentation snapshot");
 }
@@ -243,6 +243,7 @@ async function submitCanonical({
             correctedSpecification:specification,
             reason,
           }),
+      signal:AbortSignal.timeout(30_000),
     },
   );
   return payload(response, rerender ? "appearance rerender" : "appearance correction");
@@ -273,6 +274,7 @@ async function submitAppearanceMigration({
           reason,
         },
       }),
+      signal:AbortSignal.timeout(30_000),
     },
   );
   return payload(response,"appearance migration");

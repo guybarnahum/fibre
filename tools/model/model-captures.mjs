@@ -58,6 +58,7 @@ async function query({ accountId, token, service, prompt, from, to }) {
     method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
     body: JSON.stringify({ queryId: "fibre-model-captures", view: "events", limit: PAGE, timeframe: { from, to },
       parameters: { filters, filterCombination: "and" } }),
+    signal: AbortSignal.timeout(30_000),
   });
   const body = await response.json().catch(() => null);
   if (!response.ok || body?.success === false) {

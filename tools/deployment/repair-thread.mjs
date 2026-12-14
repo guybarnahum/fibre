@@ -64,6 +64,7 @@ async function requestJson(url, token, { repairKey = null } = {}) {
       ...(repairing ? { "content-type":"application/json" } : {}),
     },
     ...(repairing ? { body:JSON.stringify({ repairKey }) } : {}),
+    signal:AbortSignal.timeout(30_000),
   });
   const raw = await response.text();
   let payload = null;

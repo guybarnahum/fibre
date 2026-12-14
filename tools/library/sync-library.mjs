@@ -58,7 +58,10 @@ async function main(argv) {
   const dbPath = resolve(opts.db ?? join(repoRoot, ".fibre", "library", "library.sqlite"));
   const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json" };
 
-  const heldRes = await fetch(`${baseUrl}/internal/sync/held`, { headers });
+  const heldRes = await fetch(`${baseUrl}/internal/sync/held`, {
+    headers,
+    signal: AbortSignal.timeout(20_000),
+  });
   if (!heldRes.ok) throw new Error(`remote /internal/sync/held returned HTTP ${heldRes.status}`);
   const heldSet = new Set(opts.force ? [] : ((await heldRes.json()).editions ?? []));
 
@@ -112,6 +115,7 @@ async function main(argv) {
           method: "POST",
           headers,
           body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(30_000),
         });
         if (!res.ok) {
           failed += 1;
@@ -136,10 +140,13 @@ async function main(argv) {
         method: "POST",
         headers,
         body: JSON.stringify({ entries: recentLogs }),
+        signal: AbortSignal.timeout(20_000),
       });
     }
 
-    const health = await (await fetch(`${baseUrl}/health`)).json();
+    const healthRes = await fetch(`${baseUrl}/health`, { signal: AbortSignal.timeout(15_000) });
+    if (!healthRes.ok) throw new Error(`remote /health returned HTTP ${healthRes.status}`);
+    const health = await healthRes.json().catch(() => ({}));
     console.log(`SYNC COMPLETE uploaded=${uploaded} failed=${failed} remoteWorks=${health.works} remoteEditions=${health.editions}`);
     if (failed > 0) process.exitCode = 1;
   } finally {

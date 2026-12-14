@@ -16,7 +16,10 @@ const start = (Math.floor(Date.now() / 1000 / DAY) - days + 1) * DAY;
 
 async function organization(path) {
   const url = `https://api.openai.com/v1/organization/${path}&start_time=${start}&bucket_width=1d&limit=${days}`;
-  const response = await fetch(url, { headers: { authorization: `Bearer ${key}` } });
+  const response = await fetch(url, {
+    headers: { authorization: `Bearer ${key}` },
+    signal: AbortSignal.timeout(20_000),
+  });
   const body = await response.json().catch(() => null);
   if (!response.ok) {
     console.error(`OpenAI ${path.split("?")[0]}: HTTP ${response.status} ${(body?.error?.message ?? "").slice(0, 160)}`);

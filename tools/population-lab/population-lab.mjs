@@ -51,7 +51,7 @@ const line=(text,done=false)=>process.stdout.write("\r\x1b[2K"+text+(done?"\n":"
 
 async function resilientFetch(url,options){
   let last;
-  for(let attempt=1;attempt<=3;attempt++)try{return await fetch(url,options)}catch(error){
+  for(let attempt=1;attempt<=3;attempt++)try{return await fetch(url,{...options,signal:options?.signal??AbortSignal.timeout(60_000)})}catch(error){
     last=error;
     if(attempt<3){line(`network retry ${attempt}/2 · ${error.cause?.code??error.message}`);await sleep(attempt*1000)}
   }

@@ -92,6 +92,63 @@ function checkReadmeNpmScripts(rootDir) {
   return stale;
 }
 
+const SCRIPT_TARGET_RE = /\b((?:tools|services|infra|core|integrations)\/[^\s"']+\.m?js)\b/g;
+const TEST_HYGIENE_ROOTS = Object.freeze(["core", "services", "infra", "integrations", "apps", "tools"]);
+const TEST_SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", ".fibre"]);
+const TEST_ONLY_OR_SKIP_RE = /\b(?:test|it)\.(?:only|skip)\b|\b(?:only|skip)\s*:\s*true\b/g;
+
+function checkPackageScriptTargets(rootDir) {
+  const pkgPath = path.join(rootDir, "package.json");
+  if (!existsSync(pkgPath)) return [];
+  const scripts = JSON.parse(readFileSync(pkgPath, "utf8")).scripts ?? {};
+  const broken = [];
+  for (const [name, cmd] of Object.entries(scripts)) {
+    SCRIPT_TARGET_RE.lastIndex = 0;
+    let match;
+    while ((match = SCRIPT_TARGET_RE.exec(String(cmd))) !== null) {
+      if (!existsSync(path.join(rootDir, match[1]))) {
+        broken.push(Object.freeze({ script: name, target: match[1] }));
+      }
+    }
+  }
+  return broken;
+}
+
+function walkTestFiles(dir, out = []) {
+  if (!existsSync(dir)) return out;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (TEST_SKIP_DIRS.has(entry.name)) continue;
+      walkTestFiles(full, out);
+    } else if (entry.isFile() && /\.test\.(?:m?js|ts)$/.test(entry.name)) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+export function checkTestSuiteHygiene(rootDir = process.cwd()) {
+  const files = [];
+  for (const rel of TEST_HYGIENE_ROOTS) walkTestFiles(path.join(rootDir, rel), files);
+  files.sort();
+  const flagged = [];
+  for (const absPath of files) {
+    const rel = path.relative(rootDir, absPath).replaceAll("\\", "/");
+    const code = readFileSync(absPath, "utf8").replace(/\/\/[^\n]*/g, "");
+    TEST_ONLY_OR_SKIP_RE.lastIndex = 0;
+    let match;
+    while ((match = TEST_ONLY_OR_SKIP_RE.exec(code)) !== null) {
+      const line = code.slice(0, match.index).split("\n").length;
+      flagged.push(Object.freeze({ file: rel, line, snippet: match[0] }));
+    }
+  }
+  return Object.freeze({
+    totalTestFiles: files.length,
+    skippedOrFocused: Object.freeze(flagged),
+  });
+}
+
 const QUALITY_SCAN_ROOTS = Object.freeze(["core/src", "services", "infra", "integrations"]);
 const QUALITY_SKIP_DIRS = new Set(["test", "tests", "node_modules", "generated", "public", "dist", "build"]);
 const LARGE_MODULE_LINE_THRESHOLD = 400;
@@ -229,6 +286,9 @@ export function buildRepoHealthReport(rootDir = process.cwd()) {
   const k5 = checkK5HotQueries(snapshot);
 
   const readmeScriptDrift = checkReadmeNpmScripts(rootDir);
+  const brokenNpmScripts = checkPackageScriptTargets(rootDir);
+  const testHygiene = checkTestSuiteHygiene(rootDir);
+  const nonSchemaLargeModules = census.monoliths.filter((m) => !m.path.endsWith("-schema.mjs"));
 
   const latestRun = findLatestUsableRun(path.join(rootDir, ".fibre", "fast-forward"));
   const tokenAudit = latestRun ? auditRun(latestRun) : null;
@@ -246,11 +306,14 @@ export function buildRepoHealthReport(rootDir = process.cwd()) {
   }
 
   const ok = census.withHeaders === census.totalFiles
+    && nonSchemaLargeModules.length === 0
     && dependencyViolations.length === 0
     && persistenceViolations.length === 0
     && PRIVATE_SERVICE_MIGRATION_EDGES.length === 0
     && RUNTIME_NAME_DEBT_PATHS.length === 0
     && readmeScriptDrift.length === 0
+    && brokenNpmScripts.length === 0
+    && testHygiene.skippedOrFocused.length === 0
     && quality.unexplainedSilentCatches.length === 0
     && quality.lowCommentLargeModules.length === 0
     && quality.unsafeMapCallbacks.length === 0
@@ -265,6 +328,7 @@ export function buildRepoHealthReport(rootDir = process.cwd()) {
       withHeaders: census.withHeaders,
       headerPct: Number(((census.withHeaders / Math.max(1, census.totalFiles)) * 100).toFixed(1)),
       largeModules: census.monoliths.length,
+      nonSchemaLargeModules: nonSchemaLargeModules.length,
     }),
     boundaries: Object.freeze({
       dependencyViolations: dependencyViolations.length,
@@ -275,7 +339,9 @@ export function buildRepoHealthReport(rootDir = process.cwd()) {
     quality,
     docs: Object.freeze({
       staleReadmeScripts: Object.freeze(readmeScriptDrift),
+      brokenNpmScripts: Object.freeze(brokenNpmScripts),
     }),
+    tests: testHygiene,
     k5,
     tokenAudit: tokenAudit ? Object.freeze({
       run: path.basename(latestRun),
@@ -290,10 +356,10 @@ export function buildRepoHealthReport(rootDir = process.cwd()) {
 function formatReport(report) {
   const lines = [
     `FIBRE REPO HEALTH · ${report.ok ? "GREEN" : "ATTENTION REQUIRED"}`,
-    `  Modules    : ${report.modules.totalFiles} active runtime files (${report.modules.totalLines.toLocaleString("en-US")} lines) · headers ${report.modules.withHeaders}/${report.modules.totalFiles} (${report.modules.headerPct}%) · >=800L hotspots: ${report.modules.largeModules}`,
+    `  Modules    : ${report.modules.totalFiles} active runtime files (${report.modules.totalLines.toLocaleString("en-US")} lines) · headers ${report.modules.withHeaders}/${report.modules.totalFiles} (${report.modules.headerPct}%) · >=800L hotspots: ${report.modules.nonSchemaLargeModules} logic / ${report.modules.largeModules} total`,
     `  Boundaries : dependency violations=${report.boundaries.dependencyViolations} · persistence violations=${report.boundaries.persistenceViolations} · cross-service debt=${report.boundaries.privateServiceDebt} · naming debt=${report.boundaries.runtimeNamingDebt}`,
     `  Quality    : silent catches=${report.quality.unexplainedSilentCatches.length} · low-comment >=400L modules=${report.quality.lowCommentLargeModules.length} · unsafe .map(fn)=${report.quality.unsafeMapCallbacks.length} · unsafe token compare=${report.quality.unsafeTokenComparisons.length}`,
-    `  Docs       : stale README npm scripts=${report.docs.staleReadmeScripts.length}`,
+    `  Docs/Tests : stale README scripts=${report.docs.staleReadmeScripts.length} · broken npm scripts=${report.docs.brokenNpmScripts.length} · test files=${report.tests.totalTestFiles} (skipped/only=${report.tests.skippedOrFocused.length})`,
   ];
   for (const hit of report.quality.unexplainedSilentCatches) {
     lines.push(`    [SILENT CATCH] ${hit.file}:${hit.line} ${hit.snippet}`);
@@ -309,6 +375,12 @@ function formatReport(report) {
   }
   for (const bad of report.docs.staleReadmeScripts) {
     lines.push(`    [STALE SCRIPT] ${bad.file}: npm run ${bad.script}`);
+  }
+  for (const bad of report.docs.brokenNpmScripts) {
+    lines.push(`    [BROKEN SCRIPT] package.json "${bad.script}" -> missing ${bad.target}`);
+  }
+  for (const bad of report.tests.skippedOrFocused) {
+    lines.push(`    [SKIP/ONLY TEST] ${bad.file}:${bad.line} ${bad.snippet}`);
   }
   if (report.k5) {
     lines.push(`  K5 Indexes : ${report.k5.checked - report.k5.unindexed.length}/${report.k5.checked} hot due-queue queries indexed (${report.k5.snapshot})`);

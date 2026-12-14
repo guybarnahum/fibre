@@ -23,7 +23,7 @@ const token=()=>{if(!process.env.OPENAI_API_KEY)throw Error("OPENAI_API_KEY is r
 
 async function resilientFetch(url,options){
   let last;
-  for(let attempt=1;attempt<=3;attempt++)try{return await fetch(url,options)}catch(error){
+  for(let attempt=1;attempt<=3;attempt++)try{return await fetch(url,{...options,signal:options?.signal??AbortSignal.timeout(60_000)})}catch(error){
     last=error;
     if(attempt<3)await sleep(attempt*1000);
   }

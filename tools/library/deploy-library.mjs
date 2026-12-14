@@ -130,10 +130,13 @@ async function main(argv) {
     input: `${privateToken}\n`,
   });
 
-  const healthRes = await fetch(`${workerUrl.replace(/\/+$/u, "")}/health`, { headers: { Accept: "application/json" } });
+  const healthRes = await fetch(`${workerUrl.replace(/\/+$/u, "")}/health`, {
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(15_000),
+  });
   if (!healthRes.ok) throw new Error(`library /health returned HTTP ${healthRes.status}`);
-  const health = await healthRes.json();
-  if (health.ok !== true || health.service !== "library") {
+  const health = await healthRes.json().catch(() => null);
+  if (health?.ok !== true || health?.service !== "library") {
     throw new Error(`unexpected library /health payload: ${JSON.stringify(health)}`);
   }
 

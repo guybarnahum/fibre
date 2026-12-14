@@ -43,6 +43,7 @@ export function createCloudflareAccessClient({ accountId, apiToken, fetchImpl = 
         Accept: "application/json",
         Authorization: `Bearer ${token}`,
       },
+      signal: AbortSignal.timeout(15_000),
     });
     let payload = null;
     try { payload = await response.json(); } catch { payload = null; }

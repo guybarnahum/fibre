@@ -34,6 +34,7 @@ async function getJson(baseUrl, path, token) {
       Accept:"application/json",
       ...(token ? { "x-fibre-private-token":token } : {}),
     },
+    signal:AbortSignal.timeout(15_000),
   });
   const json = await response.json().catch(() => null);
   if (!response.ok) throw new Error(`${path}: HTTP ${response.status} ${JSON.stringify(json?.error ?? null)}`);

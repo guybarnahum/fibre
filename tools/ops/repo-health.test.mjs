@@ -4,15 +4,22 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { buildRepoHealthReport, checkRuntimeQualityGuardrails } from "./repo-health.mjs";
+import {
+  buildRepoHealthReport,
+  checkRuntimeQualityGuardrails,
+  checkTestSuiteHygiene,
+} from "./repo-health.mjs";
 
 test("ops:health reports 100% headers and zero architectural, persistence, naming, or quality debt on current repository", () => {
   const report = buildRepoHealthReport(process.cwd());
   assert.equal(report.modules.headerPct, 100);
+  assert.equal(report.modules.nonSchemaLargeModules, 0);
   assert.equal(report.boundaries.dependencyViolations, 0);
   assert.equal(report.boundaries.persistenceViolations, 0);
   assert.equal(report.boundaries.privateServiceDebt, 0);
   assert.equal(report.boundaries.runtimeNamingDebt, 0);
+  assert.deepEqual(report.docs.brokenNpmScripts, []);
+  assert.deepEqual(report.tests.skippedOrFocused, []);
   assert.deepEqual(report.quality.unexplainedSilentCatches, []);
   assert.deepEqual(report.quality.lowCommentLargeModules, []);
   assert.deepEqual(report.quality.unsafeMapCallbacks, []);
@@ -64,6 +71,17 @@ test("runtime quality guardrails detect unexplained silent catches, uncommented 
       1,
       "must flag non-constant-time === / !== comparisons against x-fibre-private-token",
     );
+    mkdirSync(path.join(dir, "tools/sample"), { recursive: true });
+    writeFileSync(
+      path.join(dir, "tools/sample/bad.test.mjs"),
+      [
+        `test.${"skip"}('ignored', () => {});`,
+        `// test.${"only"} in comment is ignored`,
+        `test('focused', { ${"only"}: true }, () => {});`,
+      ].join("\n"),
+    );
+    const hygiene = checkTestSuiteHygiene(dir);
+    assert.equal(hygiene.skippedOrFocused.length, 2, "must flag skipped/focused tests outside comments");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
