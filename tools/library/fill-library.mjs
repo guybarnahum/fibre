@@ -29,7 +29,7 @@ import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/depl
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
 const DEFAULT_DB = join(ROOT, ".fibre", "library", "library.sqlite");
 const DEFAULT_SCREENING_MODEL = "google:gemini-3.6-flash";
-const USAGE = "usage: library:fill -- [--db <path>] [--depth 1] [--max-articles 80] [--max-art-works 72] [--max-news 25] [--max-culture-news 20] [--max-regional-news 20] [--max-discussions 64] [--max-plays 10] [--max-stories 36] [--max-essays 12] [--max-abstracts 18] [--news-only] [--stories-only] [--culture-only] [--screenings] [--max-screenings 72] [--screening-model google:gemini-3.6-flash] [--screening-concurrency 4] [--force-screenings] [--no-wikipedia] [--no-art-works] [--no-news] [--no-discussions] [--no-plays] [--no-stories] [--no-essays] [--no-abstracts]";
+const USAGE = "usage: library:fill -- [--db <path>] [--depth 1] [--max-articles 80] [--max-art-works 72] [--max-news 25] [--max-culture-news 20] [--max-regional-news 20] [--max-discussions 64] [--max-plays 10] [--max-stories 38] [--max-essays 12] [--max-abstracts 18] [--news-only] [--stories-only] [--culture-only] [--screenings] [--max-screenings 72] [--screening-model google:gemini-3.6-flash] [--screening-concurrency 4] [--force-screenings] [--no-wikipedia] [--no-art-works] [--no-news] [--no-discussions] [--no-plays] [--no-stories] [--no-essays] [--no-abstracts]";
 
 // Fixed, Thread-blind modern-world seed articles spanning art, cinema, music,
 // craft, food, cities, science, economics, and sport (ADR-0042).
@@ -107,7 +107,7 @@ function parseArgs(argv) {
     maxRegionalNews: 20,
     maxDiscussions: 64,
     maxPlays: 10,
-    maxStories: 36,
+    maxStories: 38,
     maxEssays: 12,
     maxAbstracts: 18,
     maxScreenings: FIXED_ART_WORKS.length,

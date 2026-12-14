@@ -46,17 +46,18 @@ export const FIXED_WIKISOURCE_STORIES = Object.freeze([
 
   // Regional, African, Middle Eastern & Asian voices (global public domain pre-1929)
   Object.freeze({ page: "Stories from Tagore/The Cabuliwallah", title: "The Cabuliwallah", byline: "Rabindranath Tagore", publishedAt: "1892-01-01T00:00:00Z", topics: ["short story", "india", "bengal", "south asia", "friendship", "family", "fiction"] }),
-  Object.freeze({ page: "Stories from Tagore/The Post Master", title: "The Post Master", byline: "Rabindranath Tagore", publishedAt: "1891-01-01T00:00:00Z", topics: ["short story", "india", "bengal", "south asia", "longing", "village", "fiction"] }),
-  Object.freeze({ page: "Stories from Tagore/The Homecoming", title: "The Homecoming", byline: "Rabindranath Tagore", publishedAt: "1892-12-01T00:00:00Z", topics: ["short story", "india", "bengal", "south asia", "youth", "family", "fiction"] }),
-  Object.freeze({ page: "The Panchatantra (Purnabhadra)/Book 1/The Loss of Friends", title: "The Loss of Friends (Panchatantra)", byline: "Vishnu Sharma (trans. A. W. Ryder)", publishedAt: "1925-01-01T00:00:00Z", topics: ["short story", "india", "south asia", "fable", "wisdom", "friendship"] }),
-  Object.freeze({ page: "The Arabian Nights Entertainments/The Story of the Fisherman", title: "The Story of the Fisherman", byline: "One Thousand and One Nights (trans. Andrew Lang)", publishedAt: "1898-01-01T00:00:00Z", topics: ["short story", "middle east", "arabian", "wit", "folktale", "fable"] }),
-  Object.freeze({ page: "The Arabian Nights Entertainments/The Story of the Merchant and the Genius", title: "The Story of the Merchant and the Genius", byline: "One Thousand and One Nights (trans. Andrew Lang)", publishedAt: "1898-01-01T00:00:00Z", topics: ["short story", "middle east", "arabian", "mercy", "storytelling", "folktale"] }),
-  Object.freeze({ page: "The Arabian Nights Entertainments/The History of Ali Baba, and of the Forty Robbers Killed by One Slave", title: "Ali Baba and the Forty Thieves", byline: "One Thousand and One Nights (trans. Andrew Lang)", publishedAt: "1898-01-01T00:00:00Z", topics: ["short story", "middle east", "arabian", "cunning", "folktale", "adventure"] }),
+  Object.freeze({ page: "Stories from Tagore/The Postmaster", title: "The Postmaster", byline: "Rabindranath Tagore", publishedAt: "1891-01-01T00:00:00Z", topics: ["short story", "india", "bengal", "south asia", "longing", "village", "fiction"] }),
+  Object.freeze({ page: "Stories from Tagore/The Home-Coming", title: "The Home-Coming", byline: "Rabindranath Tagore", publishedAt: "1892-12-01T00:00:00Z", topics: ["short story", "india", "bengal", "south asia", "youth", "family", "fiction"] }),
+  Object.freeze({ page: "The Panchatantra (Purnabhadra's Recension of 1199 CE)/Book 4/The Monkey and the Crocodile", title: "The Monkey and the Crocodile (Panchatantra)", byline: "Vishnu Sharma (trans. A. W. Ryder)", publishedAt: "1925-01-01T00:00:00Z", topics: ["short story", "india", "south asia", "fable", "wit", "friendship"] }),
+  Object.freeze({ page: "The Arabian Nights (1909)/The Story of the Fisherman and the Genie", title: "The Story of the Fisherman and the Genie", byline: "One Thousand and One Nights (ed. Wiggin & Smith)", publishedAt: "1909-01-01T00:00:00Z", topics: ["short story", "middle east", "arabian", "wit", "folktale", "fable"] }),
+  Object.freeze({ page: "The Arabian Nights (1909)/The Story of Sinbad the Voyager", title: "The Story of Sinbad the Voyager", byline: "One Thousand and One Nights (ed. Wiggin & Smith)", publishedAt: "1909-01-01T00:00:00Z", topics: ["short story", "middle east", "arabian", "travel", "sea", "adventure"] }),
+  Object.freeze({ page: "The Arabian Nights (1909)/The Story of Ali Baba and the Forty Thieves", title: "Ali Baba and the Forty Thieves", byline: "One Thousand and One Nights (ed. Wiggin & Smith)", publishedAt: "1909-01-01T00:00:00Z", topics: ["short story", "middle east", "arabian", "cunning", "folktale", "adventure"] }),
   Object.freeze({ page: "Kwaidan: Stories and Studies of Strange Things/The Story of Mimi-Nashi-Hōïchi", title: "The Story of Mimi-Nashi-Hōïchi", byline: "Lafcadio Hearn", publishedAt: "1904-04-01T00:00:00Z", topics: ["short story", "japan", "east asia", "music", "folktale", "history"] }),
   Object.freeze({ page: "Kwaidan: Stories and Studies of Strange Things/Mujina", title: "Mujina", byline: "Lafcadio Hearn", publishedAt: "1904-04-01T00:00:00Z", topics: ["short story", "japan", "east asia", "suspense", "folktale"] }),
-  Object.freeze({ page: "Strange Stories from a Chinese Studio/The Painted Skin", title: "The Painted Skin", byline: "Pu Songling (trans. Herbert Giles)", publishedAt: "1880-01-01T00:00:00Z", topics: ["short story", "china", "east asia", "folktale", "caution", "fiction"] }),
-  Object.freeze({ page: "South-African Folk-Tales/The Tiger, the Ram, and the Jackal", title: "The Tiger, the Ram, and the Jackal", byline: "James A. Honey (coll.)", publishedAt: "1910-01-01T00:00:00Z", topics: ["short story", "africa", "folktale", "fable", "wit"] }),
-  Object.freeze({ page: "South-African Folk-Tales/The Lion and the Jackal", title: "The Lion and the Jackal", byline: "James A. Honey (coll.)", publishedAt: "1910-01-01T00:00:00Z", topics: ["short story", "africa", "folktale", "fable", "cunning"] }),
+  Object.freeze({ page: "Strange stories from a Chinese studio/The Painted Wall", title: "The Painted Wall", byline: "Pu Songling (trans. Herbert Giles)", publishedAt: "1880-01-01T00:00:00Z", topics: ["short story", "china", "east asia", "folktale", "illusion", "fiction"] }),
+  Object.freeze({ page: "Swahili Tales/The Story of the Washerman's Donkey", title: "The Story of the Washerman's Donkey", byline: "Swahili oral tradition (trans. Edward Steere)", publishedAt: "1870-01-01T00:00:00Z", topics: ["short story", "africa", "east africa", "swahili", "folktale", "fable", "wit"] }),
+  Object.freeze({ page: "Swahili Tales/The Story of Liongo", title: "The Story of Liongo", byline: "Swahili oral tradition (trans. Edward Steere)", publishedAt: "1870-01-01T00:00:00Z", topics: ["short story", "africa", "east africa", "swahili", "folktale", "hero", "history"] }),
+  Object.freeze({ page: "Folk Stories from Southern Nigeria/Chapter 1", title: "The Tortoise with a Pretty Daughter", byline: "West African oral tradition (coll. Elphinstone Dayrell)", publishedAt: "1910-01-01T00:00:00Z", topics: ["short story", "africa", "nigeria", "folktale", "fable", "cunning"] }),
 ]);
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -90,7 +91,7 @@ export function cleanWikisourceStoryHtml(html) {
   return stripHtmlToPlainText(withoutChrome)
     .split(/\n\n+/u)
     .map((p) => p.trim())
-    .filter((p) => p.length > 0 && !/^(?:←|→|\[\d+\]$|Public domain\b|This work is in the public domain\b)/iu.test(p))
+    .filter((p) => p.length > 0 && !/^(?:←|→|\[\d+\]$|Layout \d+$|Public domain\b|This work is in the public domain\b)/iu.test(p))
     .join("\n\n")
     .trim();
 }
