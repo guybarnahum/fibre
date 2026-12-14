@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { identityAssertionDigest } from "../src/identity-provenance-domain.mjs";
-import { IDENTITY_DOMAIN_REGISTRY_V2_VERSION } from "../src/identity-domain-registry-definition.mjs";
-import { livedCulturalFormationClaim } from "../src/lived-cultural-formation-authoring.mjs";
+import { IDENTITY_ATOMIC_CLAIM_POLICY } from "../src/identity-claim-discipline.mjs";
+import { identityAssertionDigest, identityAssertionId, identityClaimId } from "../src/identity-provenance-domain.mjs";
+import { IDENTITY_DOMAIN_REGISTRY_V2_VERSION, identityDomainV2Definition } from "../src/identity-domain-registry-definition.mjs";
 import {
   lifeRelationId,
   normalizeLifeRelation,
@@ -71,20 +71,45 @@ function formativePlace() {
 }
 
 function culturalClaim({ lifeRelations, placeEpisodes }) {
-  return livedCulturalFormationClaim({
+  const kind = "independent_library_choice";
+  const claimPredicate = {
+    subject: "self",
+    predicate: "formed_practice",
+    object: "choosing_books_independently_with_familiar_social_support",
+  };
+  const meaning = "Repeated library visits with a familiar neighbor gave independent book choice a stable social and local context.";
+  const recordedAt = "2026-08-24T17:10:00Z";
+  const claimId = identityClaimId({ threadId: THREAD_ID, kind, claimPredicate });
+  return {
+    assertionId: identityAssertionId({ claimId, revision: 1, recordedAt, meaning }),
+    claimId,
+    revision: 1,
     threadId: THREAD_ID,
-    kind: "independent_library_choice",
-    claimPredicate: {
-      subject: "self",
-      predicate: "formed_practice",
-      object: "choosing_books_independently_with_familiar_social_support",
+    domain: "cultural_formation",
+    kind,
+    claimPredicate,
+    meaning,
+    provenanceClass: "upbringing_cultural",
+    authorship: { kind: "fibre_policy_derived", entityId: "fibre.world-kernel" },
+    sourceReferences: [
+      EVENT_REF,
+      ...lifeRelations.map(lifeRelationRevisionRef),
+      ...placeEpisodes.map(placeEpisodeRevisionRef),
+    ],
+    effectiveAt: recordedAt,
+    recordedAt,
+    visibility: "private",
+    status: "current",
+    projectionClass: identityDomainV2Definition("cultural_formation").projectionSection,
+    behavioralStatus: "context_only",
+    admission: {
+      policy: { id: "situated_identity_projection", version: "1" },
+      claimDiscipline: { ...IDENTITY_ATOMIC_CLAIM_POLICY },
+      admittedBy: { entityId: "fibre.world-kernel", kind: "institution", displayName: "Fibre World Kernel" },
+      evidenceClassification: "exogenous",
+      sourceMode: "fibre_derivation",
     },
-    meaning: "Repeated library visits with a familiar neighbor gave independent book choice a stable social and local context.",
-    eventReferences: [EVENT_REF],
-    lifeRelations,
-    placeEpisodes,
-    recordedAt: "2026-08-24T17:10:00Z",
-  });
+  };
 }
 
 test("a social relationship is specific lived context rather than a generic related-party label", () => {

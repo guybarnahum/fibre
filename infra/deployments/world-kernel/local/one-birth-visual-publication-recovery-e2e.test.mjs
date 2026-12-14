@@ -31,8 +31,8 @@ import { createPresentationAssetDemandService } from "#services/world-kernel/src
 import { planThreadPresentationAssetSlots } from "#services/world-kernel/src/thread-presentation-asset-planner.mjs";
 import { createThreadPresentationAssetPublisher } from "#services/world-kernel/src/thread-presentation-asset-publisher.mjs";
 import { createThreadPresentationEmbodimentRewriteService } from "#services/world-kernel/src/thread-presentation-embodiment-rewrite-service.mjs";
-import { createThreadPresentationIdentityMediaRewriteService } from "#services/world-kernel/src/thread-presentation-identity-media-rewrite-service.mjs";
 import { createThreadPresentationServer } from "#services/world-kernel/src/thread-presentation-server.mjs";
+import { projectVisualIdentityThreadPresentation } from "#services/thread-presentation/src/visual-identity-presentation-projector.mjs";
 import { attachTestCivilRegistration } from "#services/world-kernel/test/support/civil-registration-fixture.mjs";
 import { createScriptedGuardianModelAdapter } from "#services/world-kernel/test/support/scripted-guardian-model-adapter.mjs";
 import {
@@ -389,14 +389,31 @@ test("one birth recovers through one canonical root and one public identity/phot
     assert.equal(visual.rewritten, true);
     assert.deepEqual(visual.projection.referenceObjectRefs, [rootObjectRef]);
 
-    const identityMedia = createThreadPresentationIdentityMediaRewriteService({ presentationServer });
-    const issued = await identityMedia.ensureOfficialIdentityMedia({
-      channelId,
-      issuedAt: available.recordedAt,
+    const beforeCard = await presentationServer.getSnapshot(channelId);
+    const cardProjectedAt = Date.parse(available.recordedAt) >= Date.parse(beforeCard.snapshot.presentation.manifest.generatedAt)
+      ? available.recordedAt
+      : beforeCard.snapshot.presentation.manifest.generatedAt;
+    const projectedBundle = projectVisualIdentityThreadPresentation({
+      bundle: {
+        presentation: beforeCard.snapshot.presentation,
+        media: beforeCard.snapshot.media,
+        provenance: beforeCard.snapshot.provenance,
+      },
+      threadId: THREAD_ID,
+      visualIdentity: beforeCard.snapshot.presentation.visualIdentity,
+      projectedAt: cardProjectedAt,
     });
-    assert.equal(issued.rewritten, true);
-    const credentialId = issued.identityCard.credentialId;
-    const officialMediaId = issued.identityCard.officialPhotoMediaRef;
+    await presentationServer.publishSnapshot({
+      channelId,
+      objectRef: `snapshot_${THREAD_ID}_visual_identity_card`,
+      snapshotVersion: `${THREAD_ID}-visual-identity-card`,
+      bundle: projectedBundle,
+      cursor: beforeCard.snapshot.cursor,
+      expectedSnapshotDigest: beforeCard.pointer.snapshotDigest,
+      catalog: { publiclyVisible: true },
+    });
+    const credentialId = projectedBundle.presentation.identityCard.credentialId;
+    const officialMediaId = projectedBundle.presentation.identityCard.officialPhotoMediaRef;
 
     const current = await presentationServer.getSnapshot(channelId);
     const slots = planThreadPresentationAssetSlots({
@@ -501,14 +518,22 @@ test("one birth recovers through one canonical root and one public identity/phot
     });
     assert.equal(visualReplay.rewritten, false);
     assert.equal(visualReplay.reused, true);
-    const identityReplay = await identityMedia.ensureOfficialIdentityMedia({
-      channelId,
-      issuedAt: "2026-08-30T18:50:00Z",
+    const afterReady = await presentationServer.getSnapshot(channelId);
+    const replayAt = Date.parse("2026-08-30T18:50:00Z") >= Date.parse(afterReady.snapshot.presentation.manifest.generatedAt)
+      ? "2026-08-30T18:50:00Z"
+      : afterReady.snapshot.presentation.manifest.generatedAt;
+    const replayedBundle = projectVisualIdentityThreadPresentation({
+      bundle: {
+        presentation: afterReady.snapshot.presentation,
+        media: afterReady.snapshot.media,
+        provenance: afterReady.snapshot.provenance,
+      },
+      threadId: THREAD_ID,
+      visualIdentity: afterReady.snapshot.presentation.visualIdentity,
+      projectedAt: replayAt,
     });
-    assert.equal(identityReplay.rewritten, false);
-    assert.equal(identityReplay.reused, true);
-    assert.equal(identityReplay.identityCard.credentialId, credentialId);
-    assert.equal(identityReplay.officialPhoto.mediaId, officialMediaId);
+    assert.equal(replayedBundle.presentation.identityCard.credentialId, credentialId);
+    assert.equal(replayedBundle.presentation.identityCard.officialPhotoMediaRef, officialMediaId);
 
     const duplicate = await completions.consume(completion);
     assert.equal(duplicate.handled, true);

@@ -8,6 +8,7 @@ import { livedRegulationForLivedHistory } from "./lived-now-regulation.mjs";
 import { feltSocialBody, feltTowardPeople } from "./interoceptive-cognition.mjs";
 import { recognitionOf } from "./encounters.mjs";
 import { createLiveEncounter } from "./live-encounter.mjs";
+import { pushLiveEncounterSceneChange } from "./live-encounter-world.mjs";
 import { sameEnactedScene } from "./lived-now-service.mjs";
 import { createEncounterVisualization } from "./lived-encounter-visualization.mjs";
 import { formThreadEncounterExperience } from "./lived-thread-experience-cognition.mjs";
@@ -491,13 +492,14 @@ export function createPublicVisitorEncounterService({
           if(changedSituationId!==null)return;
           const current=livedNowStore.getCurrentSituation(input.threadId);
           if(current===null)throw new TypeError("public live encounter lost its World situation");
-          if(sameEnactedScene(context.situation,current))return;
-          changedSituationId=current.situationId;
-          live.pushSceneChange({
+          if(pushLiveEncounterSceneChange({
+            liveEncounter:live,
             participantId:input.threadId,
-            previousSituationId:context.situation.situationId,
+            previousSituation:context.situation,
             currentSituation:current,
-          });
+          })){
+            changedSituationId=current.situationId;
+          }
         };
         const checkpoint=(completion=null)=>{
           const next=exposedText.slice(persistedLength);

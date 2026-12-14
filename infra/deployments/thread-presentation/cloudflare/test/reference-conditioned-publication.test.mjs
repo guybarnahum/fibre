@@ -11,8 +11,8 @@ import { createPresentationAssetCompletionService } from "#services/world-kernel
 import { createPresentationAssetDemandService } from "#services/world-kernel/src/presentation-asset-demand-service.mjs";
 import { planThreadPresentationAssetSlots } from "#services/world-kernel/src/thread-presentation-asset-planner.mjs";
 import { createThreadPresentationAssetPublisher } from "#services/world-kernel/src/thread-presentation-asset-publisher.mjs";
-import { createThreadPresentationIdentityMediaRewriteService } from "#services/world-kernel/src/thread-presentation-identity-media-rewrite-service.mjs";
 import { createThreadPresentationServer } from "#services/world-kernel/src/thread-presentation-server.mjs";
+import { projectVisualIdentityThreadPresentation } from "#services/thread-presentation/src/visual-identity-presentation-projector.mjs";
 import {
   selectImageIntegration,
   selectImageProviderProfile,
@@ -147,11 +147,27 @@ test("reference-capable generation converges through Fibre provenance into one a
     role: "canonical_visual_identity_reference",
   });
 
-  const identityMedia = createThreadPresentationIdentityMediaRewriteService({ presentationServer });
-  const issued = await identityMedia.ensureOfficialIdentityMedia({
-    channelId: CHANNEL_ID,
-    issuedAt: "2026-08-30T18:25:00Z",
+  const before = await presentationServer.getSnapshot(CHANNEL_ID);
+  const projectedBundle = projectVisualIdentityThreadPresentation({
+    bundle: {
+      presentation: before.snapshot.presentation,
+      media: before.snapshot.media,
+      provenance: before.snapshot.provenance,
+    },
+    threadId: THREAD_ID,
+    visualIdentity: before.snapshot.presentation.visualIdentity,
+    projectedAt: "2026-08-30T18:25:00Z",
   });
+  await presentationServer.publishSnapshot({
+    channelId: CHANNEL_ID,
+    objectRef: "snapshot_slice_f_projected_visual_identity",
+    snapshotVersion: "slice-f-projected-visual-identity",
+    bundle: projectedBundle,
+    cursor: before.snapshot.cursor,
+    expectedSnapshotDigest: before.pointer.snapshotDigest,
+    catalog: { publiclyVisible: true },
+  });
+  const issued = { identityCard: projectedBundle.presentation.identityCard };
   const current = await presentationServer.getSnapshot(CHANNEL_ID);
   const slotPlan = planThreadPresentationAssetSlots({
     bundle: {

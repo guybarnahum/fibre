@@ -1,10 +1,30 @@
 // Role in Fibre: Projects admitted World events into live encounter
 // participant streams so speech can react to noticed interruptions.
+import { sameEnactedScene } from "./lived-now-service.mjs";
 import {
   assertId,
   assertIsoTimestamp,
   assertPlainObject,
 } from "./persistence-common.mjs";
+
+export function pushLiveEncounterSceneChange({
+  liveEncounter,
+  participantId,
+  previousSituation,
+  currentSituation,
+} = {}) {
+  requireMethod(liveEncounter, "live encounter", "pushSceneChange");
+  assertId("live encounter participantId", participantId);
+  assertPlainObject("live encounter previousSituation", previousSituation);
+  assertPlainObject("live encounter currentSituation", currentSituation);
+  if (sameEnactedScene(previousSituation, currentSituation)) return false;
+  liveEncounter.pushSceneChange({
+    participantId,
+    previousSituationId: previousSituation.situationId,
+    currentSituation,
+  });
+  return true;
+}
 
 function requireMethod(owner,name,method){
   if(!owner||typeof owner!=="object"||typeof owner[method]!=="function"){

@@ -6,10 +6,42 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { openWorldStore } from "../src/persistence.mjs";
+import { IDENTITY_ATOMIC_CLAIM_POLICY } from "../src/identity-claim-discipline.mjs";
+import { identityDomainV2Definition } from "../src/identity-domain-registry-definition.mjs";
+import { identityAssertionId, identityClaimId } from "../src/identity-provenance-domain.mjs";
 import { openIdentityStore } from "../src/identity-store.mjs";
-import { livedCulturalFormationClaim } from "../src/lived-cultural-formation-authoring.mjs";
 import { lifeRelationId } from "../src/situated-life-domain.mjs";
 import { openSituatedLifeStore } from "../src/situated-life-store.mjs";
+
+function culturalAssertion({ threadId, kind, claimPredicate, meaning, eventReferences, recordedAt }) {
+  const claimId = identityClaimId({ threadId, kind, claimPredicate });
+  return {
+    assertionId: identityAssertionId({ claimId, revision: 1, recordedAt, meaning }),
+    claimId,
+    revision: 1,
+    threadId,
+    domain: "cultural_formation",
+    kind,
+    claimPredicate,
+    meaning,
+    provenanceClass: "upbringing_cultural",
+    authorship: { kind: "fibre_policy_derived", entityId: "fibre.world-kernel" },
+    sourceReferences: [...eventReferences],
+    effectiveAt: recordedAt,
+    recordedAt,
+    visibility: "private",
+    status: "current",
+    projectionClass: identityDomainV2Definition("cultural_formation").projectionSection,
+    behavioralStatus: "context_only",
+    admission: {
+      policy: { id: "situated_identity_projection", version: "1" },
+      claimDiscipline: { ...IDENTITY_ATOMIC_CLAIM_POLICY },
+      admittedBy: { entityId: "fibre.world-kernel", kind: "institution", displayName: "Fibre World Kernel" },
+      evidenceClassification: "exogenous",
+      sourceMode: "fibre_derivation",
+    },
+  };
+}
 
 const fixture = JSON.parse(readFileSync(new URL("../../../fixtures/threads/mina.thread.json", import.meta.url), "utf8"));
 
@@ -48,7 +80,7 @@ test("direct IdentityStore requires a real lived-event witness", () => withDb((d
   world.seedThread(structuredClone(fixture));
   world.close();
   const identity = openIdentityStore(localWorldStateStorage(db));
-  const candidate = livedCulturalFormationClaim({
+  const candidate = culturalAssertion({
     threadId: fixture.threadId,
     kind: "cultural_practice",
     claimPredicate: { subject: "self", predicate: "participated_in_ritual", object: "Seollal" },
@@ -68,7 +100,7 @@ test("THREAD_SEEDED bookkeeping cannot establish lived cultural formation", () =
   world.close();
 
   const identity = openIdentityStore(localWorldStateStorage(db));
-  const candidate = livedCulturalFormationClaim({
+  const candidate = culturalAssertion({
     threadId: fixture.threadId,
     kind: "cultural_practice",
     claimPredicate: { subject: "self", predicate: "participated_in_ritual", object: "Seollal" },
