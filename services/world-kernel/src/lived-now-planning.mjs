@@ -272,7 +272,7 @@ export function planningLocalityForPlace({ livedNowStore, placeEpisodes, threadI
 export function planningPublicDiscoveries(livedNowStore, location, at) {
   if (!location || typeof livedNowStore?.listDiscoverablePublicPlaces !== "function") return [];
   return livedNowStore.listDiscoverablePublicPlaces({
-    locality: location.locality, countryCode: location.countryCode, limit: 6,
+    locality: location.locality, countryCode: location.countryCode, limit: 6, at,
   }).filter((place) => place.discovery?.listed === true
     && place.discovery.lastRecommendedAt <= at.slice(0, 10))
     .map((place) => ({

@@ -1,0 +1,20 @@
+{
+  "venueIdentity": "shiro-meda-market:entoto-avenue:addis-ababa",
+  "displayName": "Shiro Meda Weaving and Cloth Market",
+  "streetAddress": "Entoto Avenue, Shiro Meda, Gulele, Addis Ababa, Ethiopia",
+  "locality": "Addis Ababa",
+  "country": "Ethiopia",
+  "countryCode": "ET",
+  "lat": 9.0655,
+  "long": 38.7625,
+  "timeZone": "Africa/Addis_Ababa",
+  "evidenceRef": "https://ethiopianbusinessreview.net/traditional-weaving-contemporary-market/",
+  "affordances": [
+    "Market stalls",
+    "Weaving",
+    "Traditional clothing",
+    "Crafts",
+    "Browsing",
+    "Trade"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "venueIdentity": "entoto-natural-park:mount-entoto:addis-ababa",
+  "displayName": "Entoto Natural Park",
+  "streetAddress": "Mount Entoto, Gulele, Addis Ababa, Ethiopia",
+  "locality": "Addis Ababa",
+  "country": "Ethiopia",
+  "countryCode": "ET",
+  "lat": 9.08664,
+  "long": 38.76242,
+  "timeZone": "Africa/Addis_Ababa",
+  "evidenceRef": "https://en.wikipedia.org/wiki/Entoto_Natural_Park",
+  "affordances": [
+    "Walking",
+    "Forest",
+    "Views",
+    "Fresh air",
+    "Picnics"
+  ]
+}

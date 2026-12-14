@@ -194,3 +194,22 @@ test("the same planning mind can choose a World-listed place or stay home",async
       "discovery invented a companion");
   }finally{db.close();}
 });
+
+test("the city guide shows a few listed places chosen anew each week, so every listed place has its weeks, and never one not yet recommended",()=>{
+  const {db}=world();
+  try{
+    const refs=Array.from({length:10},(_,i)=>{
+      const place=admitWorldPublicPlace(db,{venueIdentity:`venue-${i}`,displayName:`Place ${i}`,
+        streetAddress:`Street ${i}, Lisbon`,locality:"Lisbon",country:"Portugal",countryCode:"PT",
+        lat:38.7,long:-9.1,timeZone:"Europe/Lisbon",evidenceRef:`https://example.org/${i}`,affordances:["Walking"]});
+      setWorldPublicPlaceDiscovery(db,{placeRef:place.ref,discovery:{listed:true,description:`Place ${i}`,
+        lastRecommendedAt:i===9?"2027-06-01":"2026-10-01"}});
+      return place.ref;
+    });
+    const guide=(at)=>listDiscoverableWorldPublicPlaces(db,{locality:"Lisbon",countryCode:"PT",limit:6,at}).map(item=>item.ref);
+    assert.deepEqual(guide("2026-11-02T09:00:00Z"),guide("2026-11-03T18:00:00Z"),"the guide changed within one week");
+    const seen=new Set(Array.from({length:12},(_,w)=>guide(new Date(Date.parse("2026-11-02T09:00:00Z")+w*7*86_400_000).toISOString())).flat());
+    assert.equal(seen.size,9,"some listed places never had a week in the guide");
+    assert.ok(!seen.has(refs[9]),"a place not yet recommended reached the guide");
+  }finally{db.close();}
+});

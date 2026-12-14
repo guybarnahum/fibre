@@ -512,8 +512,8 @@ export class LivedNowStore {
     return this.#database.transaction(() => setWorldPublicPlaceAppearance(this.#database, input));
   }
 
-  listDiscoverablePublicPlaces({ locality, countryCode, limit = 6 } = {}) {
-    return listDiscoverableWorldPublicPlaces(this.#database, { locality, countryCode, limit });
+  listDiscoverablePublicPlaces({ locality, countryCode, limit = 6, at = null } = {}) {
+    return listDiscoverableWorldPublicPlaces(this.#database, { locality, countryCode, limit, at });
   }
 
   listPublicPlacesNearCurrentLife(threadId, { limit = 12 } = {}) {

@@ -343,18 +343,36 @@ export function setWorldPublicPlaceDiscovery(db,{placeRef,discovery}={}){
   return getWorldPublicPlace(db,placeRef);
 }
 
-export function listDiscoverableWorldPublicPlaces(db,{locality,countryCode,limit=6}={}){
+// The city guide at a moment (`at`): among the places listed and already
+// recommended by then, a few chosen anew each week by the locality and the
+// week, as a library's display table is, never by who is reading it. With
+// more places listed than the guide shows, each has its weeks.
+const GUIDE_POOL=24;
+const WEEK_MS=7*86_400_000;
+export function listDiscoverableWorldPublicPlaces(db,{locality,countryCode,limit=6,at=null}={}){
   text("World locality",locality);
   text("World countryCode",countryCode);
   if(!Number.isSafeInteger(limit)||limit<1||limit>12){
     throw new TypeError("World discoverable places need bounded limit");
   }
-  return Object.freeze(db.prepare(`SELECT record_json,record_digest,discovery_json
+  if(at===null)return Object.freeze(db.prepare(`SELECT record_json,record_digest,discovery_json
     FROM world_public_places
     WHERE country_code=? AND locality=? COLLATE NOCASE
       AND json_extract(discovery_json,'$.listed')=1
     ORDER BY place_ref LIMIT ?`
   ).all(countryCode,locality,limit).map((row)=>publicPlaceFromRow(row,db)));
+  if(!Number.isFinite(Date.parse(at)))throw new TypeError("World guide moment must be a time");
+  const week=Math.floor(Date.parse(at)/WEEK_MS);
+  return Object.freeze(db.prepare(`SELECT place_ref,record_json,record_digest,discovery_json
+    FROM world_public_places
+    WHERE country_code=? AND locality=? COLLATE NOCASE
+      AND json_extract(discovery_json,'$.listed')=1
+      AND json_extract(discovery_json,'$.lastRecommendedAt')<=?
+    ORDER BY place_ref LIMIT ?`
+  ).all(countryCode,locality,String(at).slice(0,10),GUIDE_POOL)
+    .map((row)=>({order:sha256(canonicalJson([countryCode,locality.toLowerCase(),week,row.place_ref])),row}))
+    .sort((a,b)=>a.order.localeCompare(b.order)).slice(0,limit)
+    .map(({row})=>publicPlaceFromRow(row,db)));
 }
 
 export function listLocalWorldPublicPlaces(db,{locality,countryCode=null,limit=12}){
