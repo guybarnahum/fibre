@@ -1,7 +1,7 @@
 ---
 id: adr-0046-embodied-dignity
 status: accepted
-last-reviewed: 2026-12-12
+last-reviewed: 2026-12-14
 canonical: true
 ---
 
@@ -43,6 +43,24 @@ Retiring the M1–M3 court does **not** weaken Fibre's governance or consent gua
 - The 32 unreachable M1–M3 court runtime files (`dignity-guardian*`, `causal-*`, `expression-domain/service/store/http-server/integrity`, `freeze-http-server/service/store`, `lifecycle-hardening-*`, `runtime-domain/service/store`, `semantic-guardian-runner`, `guardian-cognition-store`, `deterministic-actor`, `structured-*`), their M1–M3-only tests, and the legacy M1 replay scripts are **deleted from active source** (Git history preserves them permanently).
 - `infra/deployments/world-kernel/local/server.mjs` serves directly from `createWorldKernelHttpServer` plus the living write/read APIs, matching Cloudflare staging without the 5 legacy M1–M3 HTTP wrappers.
 - Existing empty M1–M3 SQLite tables on staging (`persistence-sqlite.mjs` / `world-schema-installation.mjs`) remain untouched for now so no staging migration risk is introduced; they may be dropped in a future clean schema consolidation.
+
+## Constitution invariant coverage after retiring the M1–M3 court
+
+Every Constitution and dignity invariant previously guarded by the retired M1–M3 court now has a named Body-mediated or World check with an active test:
+
+| Constitution / court invariant | New Body-mediated or World check | Active test |
+|---|---|---|
+| Safety or feasibility never compels acceptance; meaningful refusal is preserved | Body drives (`standing`, `safety_threat`, `social_energy`, `autonomy`) feed `interior-cognition` (`formVisitorMeetingStance`, `appraiseEconomicOffer`); declining creates no encounter or contract | `core/test/dignity-scenarios.test.mjs`, `services/world-kernel/test/embodied-consent-and-expression.test.mjs`, `services/world-kernel/test/lived-social-meeting.test.mjs` (`"incompatible presence or decline creates no Encounter Story"`), `services/world-kernel/test/economic-work.test.mjs` |
+| Conversational consent is revocable; accepting an encounter does not force speech | Live encounter loop permits silence, withdrawal, or interruption on any speaking opportunity | `services/world-kernel/test/lived-social-live-encounter.test.mjs` (`"Thread live encounter can contribute an outward action without forcing speech"`, `"when both let a pause stand the talk falls quiet as a lull"`), `services/world-kernel/test/live-encounter-interruption.test.mjs` |
+| Private interiority is distinct from outward expression; private rationale never leaks automatically | Single disclosure ledger ([ADR-0040](ADR-0040-disclosure.md), `information-disclosure.mjs`) + `interior-cognition.mjs` keep private stances/reasons in private stores while audience replies emit only public text | `services/world-kernel/test/information-disclosure.test.mjs`, `services/world-kernel/test/embodied-consent-and-expression.test.mjs`, `services/world-kernel/test/lived-social-meeting.test.mjs` (`"first-name introductions and name-free greetings finish without leaking surnames"`) |
+| Public language is not consent or binding commitment | Outward conversation/visitor replies never bind authority; economic work requires explicit bid/contract commitment in Work Market | `services/work-market/test/work-market.test.mjs`, `services/world-kernel/test/economic-work.test.mjs` |
+| Exact SHA-256 request/offer content binding prevents post-consent term mutation | Work Market hashes all material offer fields (buyer, scope, compensation, deadline, permissions) into canonical SHA-256 `offerDigest` and binds bids/contracts/escrow to it | `services/work-market/test/work-market.test.mjs`, `services/world-kernel/test/economic-work.test.mjs` |
+| Disrespect and standing shape durable private feelings and future attitude toward the requester | Perceived regard ([ADR-0037](ADR-0037-status-and-conflict.md), `perceived-regard.mjs`) + Body trust/hurt/standing (`social-body.mjs`, `lived-now-regulation.mjs`) feed `evaluateIntrinsicRegulation` | `services/world-kernel/test/perceived-regard.test.mjs`, `services/world-kernel/test/social-body.test.mjs`, `services/world-kernel/test/returning-human-visitor.test.mjs` |
+| Thread-owned private context selection (requesters cannot inject or cross-read private context) | `selectDevelopedSelfEvidence` in `interior-cognition.mjs` reads only Thread-owned stores with `asOf` causal bounds and visitor isolation | `services/world-kernel/test/interior-cognition.test.mjs` (`"one Thread's repeated private judgments share a cacheable prefix and cite only its own evidence"`, `"a later-admitted memory cannot advise an earlier decision"`), `services/world-kernel/test/returning-human-visitor.test.mjs` |
+| Append-only history, versioned concurrency, and restart continuity | `WorldStore` SQLite/DO append-only triggers, expected-version guards, and deterministic replay hash | `services/world-kernel/test/persistence.test.mjs`, `services/world-kernel/test/lived-encounter-continuity.test.mjs` |
+| A Thread feels only through its Body regulation system (no parallel dignity score or mood store) | Single-path static guard ensures only `core/src/intrinsic-regulation.mjs` shapes drives by genome | `core/test/body-regulation-single-path.test.mjs` |
+
+*Note on M1 prose-string `obligation_override`:* M1's provisional compulsion override using raw `unresolvedIntentions` prose strings was intentionally retired with the M1–M3 court; real commitments now use explicit structured Work Market contracts bound to SHA-256 offer digests.
 
 ## Vision and ambition guard
 

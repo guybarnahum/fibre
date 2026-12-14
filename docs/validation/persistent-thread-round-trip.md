@@ -1,14 +1,26 @@
 ---
 id: validation-persistent-thread-round-trip
 status: accepted
-last-reviewed: 2026-08-07
+last-reviewed: 2026-12-14
 canonical: true
 issue: 1
 ---
 
 # Persistent Thread Round Trip
 
-## Completion
+> [!IMPORTANT]
+> **Amendment (2026-12-12, [ADR-0046](../decisions/ADR-0046-embodied-dignity.md)):** The original M1 deterministic court harness (`npm run demo:m1`, `demo:m1:editor`, `runtime-domain/service/store`, `freeze-*`, `structured-runtime-authority`, `dignity-guardian-*`, `expression-*`) was retired when Fibre unified request participation, consent, and dignity onto the living **Body + interior cognition + World** loop.
+>
+> The enduring **Persistent Thread Round Trip** invariants — persistence independent of temporary cognition, append-only event/command integrity, restart survival with identical replay hash, interiority/disclosure separation, SHA-256 economic offer binding, and retained lived memory changing later voluntary acts — remain in force and are actively proven by the living suite (`npm run slice:validate`):
+>
+> - **Persistence, append-only history, version concurrency, and restart replay:** [`services/world-kernel/test/persistence.test.mjs`](../../services/world-kernel/test/persistence.test.mjs)
+> - **Restart survival & retained lived memory shaping later voluntary acts:** [`services/world-kernel/test/lived-encounter-continuity.test.mjs`](../../services/world-kernel/test/lived-encounter-continuity.test.mjs), [`services/world-kernel/test/lived-experience-consolidation.test.mjs`](../../services/world-kernel/test/lived-experience-consolidation.test.mjs), [`services/world-kernel/test/returning-human-visitor.test.mjs`](../../services/world-kernel/test/returning-human-visitor.test.mjs)
+> - **Embodied consent, interiority & disclosure separation:** [`services/world-kernel/test/embodied-consent-and-expression.test.mjs`](../../services/world-kernel/test/embodied-consent-and-expression.test.mjs), [`services/world-kernel/test/information-disclosure.test.mjs`](../../services/world-kernel/test/information-disclosure.test.mjs), [`core/test/dignity-scenarios.test.mjs`](../../core/test/dignity-scenarios.test.mjs)
+> - **SHA-256 offer binding & explicit economic contract commitment:** [`services/work-market/test/work-market.test.mjs`](../../services/work-market/test/work-market.test.mjs), [`services/world-kernel/test/economic-work.test.mjs`](../../services/world-kernel/test/economic-work.test.mjs)
+>
+> The sections below preserve the original August 2026 M1 closure record and causal-status register for historical provenance.
+
+## Historical M1 completion record (superseded by ADR-0046)
 
 **M1 Persistent Thread Round Trip is fully closed.**
 
