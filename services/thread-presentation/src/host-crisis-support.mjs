@@ -58,14 +58,48 @@ export function detectAcuteDistressHostNotice(utterance) {
 }
 
 export function prependHostNoticeToSseStream(stream, hostNotice) {
-  if (hostNotice === null || hostNotice === undefined || stream === null || stream === undefined) {
-    return stream;
-  }
-  const preamble = ENCODER.encode(`event: host_notice\ndata: ${JSON.stringify(hostNotice)}\n\n`);
+  return mergeHostNoticeIntoSseStream(stream, hostNotice, null);
+}
+
+// Merges either an immediate Layer-1 regex host notice OR an in-flight Layer-2 classifier
+// promise into the SSE stream without delaying the Thread's speech or splitting any SSE frame.
+export function mergeHostNoticeIntoSseStream(
+  stream,
+  immediateNotice = null,
+  pendingNoticePromise = null,
+  { flushWaitMs = 400 } = {},
+) {
+  if (stream === null || stream === undefined) return stream;
+  if (immediateNotice === null && pendingNoticePromise === null) return stream;
+
+  const encodeNotice = (notice) => ENCODER.encode(`event: host_notice\ndata: ${JSON.stringify(notice)}\n\n`);
+  const endsWithFrameBoundary = (chunk) => (
+    chunk instanceof Uint8Array
+    && chunk.length >= 2
+    && chunk[chunk.length - 1] === 0x0a
+    && chunk[chunk.length - 2] === 0x0a
+  );
+
   let reader = null;
+  let noticeSent = false;
+  let resolvedNotice = immediateNotice;
+  let pendingSettled = immediateNotice !== null || pendingNoticePromise === null;
+
+  if (!pendingSettled && pendingNoticePromise !== null) {
+    Promise.resolve(pendingNoticePromise)
+      .then((value) => {
+        if (value && typeof value === "object") resolvedNotice = value;
+      })
+      .catch(() => { /* Classifier fails open; Layer 1 regex still runs. */ })
+      .finally(() => { pendingSettled = true; });
+  }
+
   return new ReadableStream({
     start(controller) {
-      controller.enqueue(preamble);
+      if (resolvedNotice !== null) {
+        controller.enqueue(encodeNotice(resolvedNotice));
+        noticeSent = true;
+      }
       reader = stream.getReader();
     },
     async pull(controller) {
@@ -75,10 +109,29 @@ export function prependHostNoticeToSseStream(stream, hostNotice) {
       }
       const { done, value } = await reader.read();
       if (done) {
+        if (!noticeSent && !pendingSettled && pendingNoticePromise !== null && flushWaitMs > 0) {
+          let timer = null;
+          try {
+            await Promise.race([
+              Promise.resolve(pendingNoticePromise).catch(() => null),
+              new Promise((resolve) => { timer = setTimeout(resolve, flushWaitMs); }),
+            ]);
+          } finally {
+            if (timer !== null) clearTimeout(timer);
+          }
+        }
+        if (!noticeSent && resolvedNotice !== null) {
+          controller.enqueue(encodeNotice(resolvedNotice));
+          noticeSent = true;
+        }
         controller.close();
         return;
       }
       controller.enqueue(value);
+      if (!noticeSent && resolvedNotice !== null && endsWithFrameBoundary(value)) {
+        controller.enqueue(encodeNotice(resolvedNotice));
+        noticeSent = true;
+      }
     },
     async cancel(reason) {
       if (reader !== null) {

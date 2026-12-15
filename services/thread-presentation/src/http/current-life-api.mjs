@@ -7,8 +7,9 @@
 // - World/Thread owns the Thread's own voice; nothing here modifies or blocks Thread speech.
 import {
   HOST_MEET_ENTRY_POLICY,
+  QUIET_CRISIS_HOST_NOTICE,
   detectAcuteDistressHostNotice,
-  prependHostNoticeToSseStream,
+  mergeHostNoticeIntoSseStream,
 } from "../host-crisis-support.mjs";
 import { parseConductReportSubmission } from "../conduct-reports.mjs";
 
@@ -63,6 +64,7 @@ export function createPublicCurrentLifeApi({
   revokeVisitorWitness = null,
   readPublicThreadIdentity = null,
   submitConductReport = null,
+  classifyAcuteDistress = null,
   viewerOrigin = null,
 } = {}) {
   if (typeof isPublicThread !== "function") throw new TypeError("public current-life API requires isPublicThread");
@@ -298,9 +300,14 @@ export function createPublicCurrentLifeApi({
           body={ ...body, visitorPrincipal:verified.visitorPrincipal };
         }
 
-        // Option D: evaluate acute-distress host notice strictly on the visitor's utterance at the host edge.
-        // Never alters body.utterance or puts words into the Thread's mouth.
-        const hostNotice=detectAcuteDistressHostNotice(body.utterance);
+        // Option D: evaluate Layer 1 regex immediately AND run Layer 2 host classifier in parallel
+        // with the Thread encounter. Never alters body.utterance or puts words into the Thread's mouth.
+        const regexHostNotice=detectAcuteDistressHostNotice(body.utterance);
+        const asyncHostNotice=regexHostNotice===null&&typeof classifyAcuteDistress==="function"
+          ?Promise.resolve().then(()=>classifyAcuteDistress(body.utterance,request))
+            .then((classified)=>classified?.distress===true?QUIET_CRISIS_HOST_NOTICE:null)
+            .catch(()=>null)
+          :null;
 
         const live=request.headers.get("accept")?.includes("text/event-stream");
         if(live){
@@ -308,7 +315,7 @@ export function createPublicCurrentLifeApi({
           try{
             const response=await streamEncounter(threadId,body,request);
             if(!response.ok)return json({error:"public_encounter_unavailable"},request,viewerOrigin,response.status);
-            return new Response(prependHostNoticeToSseStream(response.body,hostNotice),{
+            return new Response(mergeHostNoticeIntoSseStream(response.body,regexHostNotice,asyncHostNotice),{
               status:response.status,
               headers:{
                 ...cors(request,viewerOrigin),
@@ -340,6 +347,7 @@ export function createPublicCurrentLifeApi({
           },request,viewerOrigin,503);
         }
 
+        const hostNotice=regexHostNotice??(asyncHostNotice===null?null:await asyncHostNotice);
         const hostNoticeField=hostNotice===null?{}:{ hostNotice };
         if(result?.outcome==="accepted"
           && typeof result.situationId==="string"

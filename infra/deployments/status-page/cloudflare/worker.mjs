@@ -12,14 +12,17 @@ const MAX_PROBE_TIMEOUT_MS = 30000;
 const EXPERIENCES = Object.freeze([
   Object.freeze({ key:"life", name:"Thread life", description:"Threads living their days: meeting, talking, reading and thinking",
     probes:[{ binding:"WORLD_KERNEL", expected:"world-kernel" }], services:["world-kernel", "account"], failed:"outage",
-    summary:{ operational:"Threads are living their days.", degraded:"Thread life is running slowly or only in part.", outage:"Thread life is paused." } }),
+    summary:{ operational:"Threads are living their days.", degraded:"Thread life is running slowly or only in part.", outage:"Thread life is paused." },
+    fallbackSummary:"Thread life is running on a backup model while a primary model recovers." }),
   Object.freeze({ key:"birth", name:"Births", description:"New Threads being born into the World",
     probes:[{ binding:"BIRTH_CENTER", expected:"birth-center" }], services:["birth-center"], failed:"outage",
-    summary:{ operational:"New Threads can be born.", degraded:"Births may be delayed.", outage:"Births are paused." } }),
+    summary:{ operational:"New Threads can be born.", degraded:"Births may be delayed.", outage:"Births are paused." },
+    fallbackSummary:"Births are running on a backup model while a primary model recovers." }),
   Object.freeze({ key:"web", name:"insidefibre.com", description:"Following Threads, their stories and portraits", viewer:true,
     probes:[{ binding:"THREAD_PRESENTATION", expected:"thread-presentation" }, { binding:"ASSET_GENERATOR", expected:"asset-generator", ancillary:true }],
     services:["thread-presentation", "asset-generator"], failed:"degraded",
-    summary:{ operational:"The website and Thread pages are up.", degraded:"Some pages or new portraits may be slow or missing.", outage:"The website is unavailable." } }),
+    summary:{ operational:"The website and Thread pages are up.", degraded:"Some pages or new portraits may be slow or missing.", outage:"The website is unavailable." },
+    fallbackSummary:"The website is up; some safety or page checks are running on a backup model while a primary model recovers." }),
 ]);
 const RANK = Object.freeze({ operational:0, degraded:1, outage:2 });
 const worst = (states) => states.reduce((a, b) => RANK[b] > RANK[a] ? b : a, "operational");
@@ -51,17 +54,20 @@ async function probeService(env, probe, timeoutMs) {
     return response.ok && payload?.ok === true && payload?.service === probe.expected ? "operational" : "degraded";
   } catch { return down; }
 }
-// Real failures by service from infrastructure health. When that health is
-// itself unavailable or stale, it proves nothing either way and is left out.
-async function readFailures(env, timeoutMs) {
+// Real failures and active backup-model fallbacks by service from infrastructure health.
+// When that health is itself unavailable or stale, it proves nothing either way and is left out.
+async function readInfraSummary(env, timeoutMs) {
   const binding = env.ADMIN_DASHBOARD;
-  if (!binding?.fetch) return {};
+  if (!binding?.fetch) return { failures:{}, fallbacks:{} };
   try {
     const response = await withProbeTimeout((signal) => binding.fetch(new Request("https://admin.internal/internal/infra-health", { headers:{ Accept:"application/json" }, signal })), timeoutMs);
     const payload = await response.json();
-    if (!response.ok || payload?.stale === true || typeof payload?.failures !== "object" || payload.failures === null) return {};
-    return payload.failures;
-  } catch { return {}; }
+    if (!response.ok || payload?.stale === true || typeof payload?.failures !== "object" || payload.failures === null) {
+      return { failures:{}, fallbacks:{} };
+    }
+    const fallbacks = typeof payload.fallbacks === "object" && payload.fallbacks !== null ? payload.fallbacks : {};
+    return { failures:payload.failures, fallbacks };
+  } catch { return { failures:{}, fallbacks:{} }; }
 }
 async function probeViewer(env, fetchImpl, timeoutMs) {
   try {
@@ -69,12 +75,22 @@ async function probeViewer(env, fetchImpl, timeoutMs) {
     return response.ok ? "operational" : "degraded";
   } catch { return "outage"; }
 }
-function judged(experience, states, failures) {
+function judged(experience, states, failures, fallbacks = {}) {
   const failed = experience.services.map((service) => failures[service])
     .map((level) => level === "critical" ? experience.failed : level === "elevated" ? "degraded" : "operational");
-  const status = worst([...states, ...failed]);
-  return Object.freeze({ key:experience.key, name:experience.name, description:experience.description,
-    status, summary:experience.summary[status] });
+  const fallbackActive = experience.services.some((service) => fallbacks[service] === true);
+  const status = worst([...states, ...failed, ...(fallbackActive ? ["degraded"] : [])]);
+  const summary = status === "degraded" && fallbackActive
+    ? experience.fallbackSummary
+    : experience.summary[status];
+  return Object.freeze({
+    key:experience.key,
+    name:experience.name,
+    description:experience.description,
+    status,
+    summary,
+    ...(fallbackActive ? { fallbackActive:true } : {}),
+  });
 }
 // Fibre is out when Thread life is, or when two experiences are.
 function overall(experiences) {
@@ -85,10 +101,10 @@ function overall(experiences) {
 export async function currentPublicStatus(env, { fetchImpl = globalThis.fetch, now = () => new Date().toISOString(), bindingTimeoutMs, viewerTimeoutMs } = {}) {
   const bindingTimeout = probeTimeout("bindingTimeoutMs", bindingTimeoutMs, DEFAULT_BINDING_PROBE_TIMEOUT_MS);
   const viewerTimeout = probeTimeout("viewerTimeoutMs", viewerTimeoutMs, DEFAULT_VIEWER_PROBE_TIMEOUT_MS);
-  const [failures, viewer, ...probed] = await Promise.all([readFailures(env, bindingTimeout), probeViewer(env, fetchImpl, viewerTimeout),
+  const [infra, viewer, ...probed] = await Promise.all([readInfraSummary(env, bindingTimeout), probeViewer(env, fetchImpl, viewerTimeout),
     ...EXPERIENCES.map((experience) => Promise.all(experience.probes.map((probe) => probeService(env, probe, bindingTimeout))))]);
   const experiences = EXPERIENCES.map((experience, index) =>
-    judged(experience, [...probed[index], ...(experience.viewer ? [viewer] : [])], failures));
+    judged(experience, [...probed[index], ...(experience.viewer ? [viewer] : [])], infra.failures, infra.fallbacks));
   return Object.freeze({ contract:STATUS_PAGE_VERSION, environment:env.FIBRE_ENVIRONMENT ?? "unknown", checkedAt:now(),
     status:overall(experiences), components:Object.freeze(experiences) });
 }

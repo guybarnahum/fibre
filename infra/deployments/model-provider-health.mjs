@@ -1,6 +1,14 @@
 // Role in Fibre: Deployment composition (model-provider-health.mjs / deployment) for model provider health (modelProviderChecks, withModelProviders).
 // Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { selectReasoningIntegration } from "./integration-selection.mjs";
+import { activeModelProviderFallbackChecks } from "./model-provider-fallback.mjs";
+export {
+  activeModelProviderFallbackChecks,
+  clearModelProviderFallback,
+  distressModerationHealthCheck,
+  recordModelProviderFallback,
+  resetModelProviderFallbacks,
+} from "./model-provider-fallback.mjs";
 
 // Whether the minds a service is configured to think with can be reached:
 // every reasoning integration its deployment manifest names, probed through
@@ -24,6 +32,11 @@ const ANSWERED=new Set(["MODEL_INCOMPLETE_RESPONSE","UNPARSEABLE_MODEL_OUTPUT",
 const NEEDS_OPERATOR=new Set(["MODEL_BILLING_QUOTA_EXHAUSTED","MODEL_AUTHENTICATION_ERROR",
   "MODEL_PERMISSION_ERROR","MODEL_REQUEST_CONFIGURATION_ERROR"]);
 
+function boundedDetail(value){
+  const text=String(value??"primary model unavailable");
+  return text.length<=512?text:text.slice(0,511)+"…";
+}
+
 async function probe(value,environment,select){
   try{
     const adapter=select({...value,config:{...value.config,maxOutputTokens:16,retryLimit:0,timeoutMs:20_000}},
@@ -34,10 +47,9 @@ async function probe(value,environment,select){
     return {level:"normal"};
   }catch(error){
     if(ANSWERED.has(error?.code))return {level:"normal"};
-    const detail=String(error?.message??error);
+    const detail=boundedDetail(error?.message??error);
     return {level:NEEDS_OPERATOR.has(error?.code)?"critical":"elevated",
-      error:Object.freeze({code:error?.code??"MODEL_PROVIDER_UNAVAILABLE",
-        detail:detail.length<=512?detail:detail.slice(0,511)+"…"})};
+      error:Object.freeze({code:error?.code??"MODEL_PROVIDER_UNAVAILABLE",detail})};
   }
 }
 
@@ -50,7 +62,7 @@ export async function modelProviderChecks({service,integrations,environment,now=
     if(!targets.has(key))targets.set(key,{value,ports:[]});
     targets.get(key).ports.push(port);
   }
-  return Promise.all([...targets].map(async ([key,{value,ports}])=>{
+  const probed=await Promise.all([...targets].map(async ([key,{value,ports}])=>{
     const held=outcomes.get(key);
     const outcome=held&&now-held.at<(held.error?FAILURE_HELD_MS:HELD_MS)
       ?held:{at:now,...await probe(value,environment,select)};
@@ -59,6 +71,15 @@ export async function modelProviderChecks({service,integrations,environment,now=
       provider:value.provider,service,ports:Object.freeze(ports),level:outcome.level,
       observedAt:new Date(outcome.at).toISOString(),...(outcome.error?{error:outcome.error}:{})});
   }));
+  // If a port has an active secondary fallback, surface it and downgrade a failed primary
+  // from critical outage to elevated fallback operation.
+  const fallbacks=activeModelProviderFallbackChecks(service,{ now });
+  if(fallbacks.length===0)return probed;
+  const fallbackPorts=new Set(fallbacks.flatMap((check)=>check.ports??[]));
+  const adjusted=probed.map((check)=>check.error&&check.ports.every((port)=>fallbackPorts.has(port))
+    ?Object.freeze({...check,level:"elevated",fallbackActive:true})
+    :check);
+  return [...adjusted,...fallbacks];
 }
 
 // A service's infrastructure health with its model providers added. The

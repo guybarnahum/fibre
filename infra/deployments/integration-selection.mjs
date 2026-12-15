@@ -8,6 +8,10 @@ import { createCloudflareModelAdapter } from "#integrations/ai/reasoning/cloudfl
 import { createGoogleModelAdapter } from "#integrations/ai/reasoning/google.mjs";
 import { createOpenAIModelAdapter } from "#integrations/ai/reasoning/openai.mjs";
 import { sha256 } from "#integrations/ai/persistence-common.mjs";
+import {
+  clearModelProviderFallback,
+  recordModelProviderFallback,
+} from "./model-provider-fallback.mjs";
 
 function nonEmpty(name, value) {
   if (typeof value !== "string" || value.trim() === "") throw new TypeError(`${name} must be a non-empty string`);
@@ -382,22 +386,97 @@ export function reasoningIntegrationFor(provider, model, config = {}) {
   return { kind: "ai.reasoning", provider, config: { ...config, model }, ...structuredClone(credentials) };
 }
 
+// Wraps a primary reasoning adapter with an optional secondary fallback adapter.
+// When the primary fails, logs a structured status fallback event and updates
+// runtime model-provider health so Admin and the Status Page reflect backup-model operation.
+export function withReasoningFallback({
+  primary,
+  secondary,
+  service = "world-kernel",
+  port = "reasoning",
+  log = console.warn,
+  onFallback = null,
+} = {}) {
+  if (!primary || typeof primary.invoke !== "function") throw new TypeError("withReasoningFallback requires primary adapter");
+  if (!secondary || typeof secondary.invoke !== "function") return primary;
+  const primaryLabel = `${primary.provider ?? "primary"} ${primary.modelId ?? "unknown"}`;
+  const secondaryLabel = `${secondary.provider ?? "secondary"} ${secondary.modelId ?? "unknown"}`;
+  const noteFallback = (error) => {
+    const errorCode = typeof error?.code === "string" ? error.code : "MODEL_PROVIDER_UNAVAILABLE";
+    const detail = String(error?.message ?? error);
+    const check = recordModelProviderFallback({
+      service,
+      port,
+      primary: primaryLabel,
+      secondary: secondaryLabel,
+      errorCode,
+      detail,
+      log,
+    });
+    onFallback?.({ service, port, primary: primaryLabel, secondary: secondaryLabel, errorCode, detail, check });
+  };
+  return Object.freeze({
+    ...primary,
+    async invoke(request) {
+      try {
+        const result = await primary.invoke(request);
+        clearModelProviderFallback({ service, port });
+        return result;
+      } catch (error) {
+        noteFallback(error);
+        return secondary.invoke(request);
+      }
+    },
+    ...(typeof primary.streamExpression !== "function" && typeof secondary.streamExpression !== "function" ? {} : {
+      async *streamExpression(request) {
+        let emitted = false;
+        try {
+          for await (const event of primary.streamExpression(request)) {
+            emitted = true;
+            yield event;
+          }
+          clearModelProviderFallback({ service, port });
+          return;
+        } catch (error) {
+          if (emitted || typeof secondary.streamExpression !== "function") throw error;
+          noteFallback(error);
+        }
+        for await (const event of secondary.streamExpression(request)) {
+          yield event;
+        }
+      },
+    }),
+  });
+}
+
 // A service's mind for each cognitive job: the integration its manifest
 // names for the job's prompt id, if any, else the port's. So one job can move
 // to another model by configuration, with no code naming a provider. Each
 // adapter is made on first use, so a job's credentials are read only when
 // that job thinks.
-export function routedReasoningIntegration(integrations, port, { lazy = false, ...options } = {}) {
+export function routedReasoningIntegration(integrations, port, { lazy = false, service = "world-kernel", log = console.warn, onFallback = null, ...options } = {}) {
   const base = integrations?.[port];
   const adapters = new Map();
+  const buildAdapter = (entry, key) => {
+    const primary = key !== port || lazy
+      ? lazyReasoningIntegration(entry, options)
+      : selectReasoningIntegration(entry, options);
+    const secondaryKey = typeof entry?.config?.secondaryIntegration === "string"
+      ? entry.config.secondaryIntegration
+      : null;
+    const secondaryEntry = secondaryKey !== null && integrations?.[secondaryKey]?.kind === "ai.reasoning"
+      ? integrations[secondaryKey]
+      : null;
+    if (secondaryEntry === null) return primary;
+    const secondary = lazyReasoningIntegration(secondaryEntry, options);
+    return withReasoningFallback({ primary, secondary, service, port: key, log, onFallback });
+  };
   const adapterFor = (request) => {
     const job = typeof request?.promptRef === "string" ? request.promptRef.split("@")[0] : null;
     const routed = job !== null && integrations?.[job]?.kind === "ai.reasoning";
     const key = routed ? job : port;
     if (!adapters.has(key)) {
-      adapters.set(key, routed || lazy
-        ? lazyReasoningIntegration(routed ? integrations[job] : base, options)
-        : selectReasoningIntegration(base, options));
+      adapters.set(key, buildAdapter(routed ? integrations[job] : base, key));
     }
     return adapters.get(key);
   };

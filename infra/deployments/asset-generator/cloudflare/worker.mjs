@@ -28,6 +28,10 @@ import {
   selectImageIntegration,
   selectImageProviderRoute,
 } from "#infra/deployments/integration-selection.mjs";
+import {
+  clearModelProviderFallback,
+  recordModelProviderFallback,
+} from "#infra/deployments/model-provider-fallback.mjs";
 
 const FAILURE_OBSERVATION_VERSION = "asset-generation-failure-observation-v0.2";
 const WORKFLOW_RETRY_LIMIT = 5;
@@ -169,11 +173,21 @@ async function executeImageRoute({ env, deployment, job, route, attempt }) {
   }
 
   try {
-    return await selectedRuntime.execute(job, { attemptNumber:attempt });
+    const result = await selectedRuntime.execute(job, { attemptNumber:attempt });
+    clearModelProviderFallback({ service:"asset-generator", port:"image" });
+    return result;
   } catch (error) {
     const fallback = assetGenerationProviderFallbackDecision(error);
     if (fallback.fallback && route.secondaryProfile !== null) {
       const decision = assetGenerationRetryDecision(error, { attempt });
+      recordModelProviderFallback({
+        service:"asset-generator",
+        port:"image",
+        primary:route.primaryProfile,
+        secondary:route.secondaryProfile,
+        errorCode:fallback.reason,
+        detail:error instanceof Error ? error.message : String(error),
+      });
       console.error(JSON.stringify({
         event:"asset_generation_provider_fallback",
         jobId:job.jobId,

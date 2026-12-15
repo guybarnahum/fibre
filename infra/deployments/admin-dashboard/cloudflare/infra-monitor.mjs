@@ -186,14 +186,26 @@ function failedServices(checks) {
   return Object.freeze(services);
 }
 
+function fallbackServices(checks) {
+  const services = {};
+  for (const check of checks) {
+    if (check.fallbackActive !== true) continue;
+    const service = check.service ?? "account";
+    services[service] = true;
+  }
+  return Object.freeze(services);
+}
+
 export async function readCachedInfraHealth({ env, environment } = {}) {
   const payload = await readAdminInfraMonitor({ env, environment });
+  const checks = payload.sample.checks ?? [];
   return Object.freeze({
     contract:"fibre-infra-health-summary-v0.6",
     environment:payload.environment,
     observedAt:payload.sample.observedAt,
     level:payload.sample.level,
     stale:payload.stale,
-    failures:failedServices(payload.sample.checks ?? []),
+    failures:failedServices(checks),
+    fallbacks:fallbackServices(checks),
   });
 }

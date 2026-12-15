@@ -2,6 +2,7 @@
 // Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { createCloudflareInfraDriver } from "#infra/providers/cloudflare";
 import { withCloudflareQueueBindings } from "#infra/providers/cloudflare/queue";
+import { activeModelProviderFallbackChecks, withModelProviders } from "#infra/deployments/model-provider-health.mjs";
 import baseWorker, { AssetGenerationWorkflow } from "./worker.mjs";
 import { ASSET_GENERATION_COMPLETION_QUEUE } from "#services/asset-generator/src/index.mjs";
 
@@ -15,13 +16,14 @@ async function infraHealth(env) {
   const infra = env.ASSET_COMPLETIONS
     ? withCloudflareQueueBindings(base, { [ASSET_GENERATION_COMPLETION_QUEUE]:env.ASSET_COMPLETIONS })
     : base;
-  const health = await infra.health.check();
+  const storage = await infra.health.check();
+  const health = withModelProviders(storage, activeModelProviderFallbackChecks("asset-generator"));
   return Response.json({
-    ok:health.level === "normal",
+    ok:storage.level === "normal",
     service:"asset-generator",
     provider:health.provider,
     health,
-  }, { status:health.level === "normal" ? 200 : 503 });
+  }, { status:storage.level === "normal" ? 200 : 503 });
 }
 
 export default {

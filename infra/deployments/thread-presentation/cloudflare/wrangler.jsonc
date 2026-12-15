@@ -23,6 +23,7 @@
     "VIEWER_ORIGIN": "https://insidefibre.com"
   },
   "images": { "binding": "IMAGES" },
+  "ai": { "binding": "AI" },
   "secrets": {
     "required": [
       "FIBRE_PRIVATE_TOKEN"

@@ -11,11 +11,11 @@ function serviceBinding(service, { ok = true, status = 200 } = {}) {
   };
 }
 
-function infraBinding(failures = {}, { stale = false } = {}) {
+function infraBinding(failures = {}, { stale = false, fallbacks = {} } = {}) {
   return {
     async fetch(request) {
       assert.equal(new URL(request.url).pathname, "/internal/infra-health");
-      return Response.json({ contract:"fibre-infra-health-summary-v0.6", level:"normal", stale, failures,
+      return Response.json({ contract:"fibre-infra-health-summary-v0.6", level:"normal", stale, failures, fallbacks,
         observedAt:"2026-09-13T14:00:00.000Z" });
     },
   };
@@ -111,4 +111,34 @@ test("Admin app deployment can be verified without polling Admin during regular 
   assert.equal((await accepted.json()).deploymentGitSha,"admin-source",
     "Admin deployment revision was not available through its service binding");
   assert.equal(inspected,1);
+});
+
+test("status page notes backup-model fallback on any experience without exposing provider or model names", async () => {
+  const webFallback = await currentPublicStatus(environment({
+    ADMIN_DASHBOARD: infraBinding(
+      { "thread-presentation": "elevated" },
+      { fallbacks: { "thread-presentation": true } },
+    ),
+  }), { fetchImpl: viewerOk });
+  assert.equal(webFallback.status, "degraded");
+  assert.equal(of(webFallback, "web").status, "degraded");
+  assert.equal(of(webFallback, "web").fallbackActive, true);
+  assert.match(of(webFallback, "web").summary, /backup model/iu);
+  assert.equal(of(webFallback, "life").status, "operational");
+
+  const lifeFallback = await currentPublicStatus(environment({
+    ADMIN_DASHBOARD: infraBinding(
+      { "world-kernel": "elevated" },
+      { fallbacks: { "world-kernel": true } },
+    ),
+  }), { fetchImpl: viewerOk });
+  assert.equal(lifeFallback.status, "degraded");
+  assert.equal(of(lifeFallback, "life").status, "degraded");
+  assert.equal(of(lifeFallback, "life").fallbackActive, true);
+  assert.match(of(lifeFallback, "life").summary, /backup model/iu);
+
+  const serialized = JSON.stringify({ webFallback, lifeFallback }).toLowerCase();
+  for (const forbidden of ["openai", "llama", "cloudflare", "world-kernel", "thread-presentation", "error"]) {
+    assert.equal(serialized.includes(forbidden), false, `public status leaked internal detail: ${forbidden}`);
+  }
 });

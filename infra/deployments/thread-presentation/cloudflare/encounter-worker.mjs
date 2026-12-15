@@ -4,6 +4,17 @@ import { createCloudflareCatalogPort, createCloudflareInfraDriver } from "#infra
 import baseWorker, { FibreAdminLiveDurableObject, FibrePresentationChannelDurableObject } from "./worker.mjs";
 import { createCloudflareActivityRecorder } from "#infra/deployments/cloudflare-activity.mjs";
 import {
+  clearModelProviderFallback,
+  distressModerationHealthCheck,
+  recordModelProviderFallback,
+  withModelProviders,
+} from "#infra/deployments/model-provider-health.mjs";
+import {
+  createCloudflareLlamaGuardDistressAdapter,
+  createFallbackDistressClassifier,
+  createOpenAIDistressModerationAdapter,
+} from "#integrations/ai/moderation/distress-classifier.mjs";
+import {
   createConductReportStore,
   createInternalConductReportsApi,
 } from "#services/thread-presentation/src/conduct-reports.mjs";
@@ -216,19 +227,96 @@ async function readWorldSociety(env, threadIds) {
   return response.json();
 }
 
+function createHostDistressClassifier(env, activityRecorder) {
+  const primary = createOpenAIDistressModerationAdapter({
+    apiKey: env.OPENAI_API_KEY ?? null,
+  });
+  const secondary = createCloudflareLlamaGuardDistressAdapter({
+    binding: env.AI ?? null,
+    accountId: env.CLOUDFLARE_ACCOUNT_ID ?? null,
+    apiToken: env.CLOUDFLARE_AI_API_TOKEN ?? null,
+  });
+  return createFallbackDistressClassifier({
+    primary,
+    secondary,
+    onPrimaryRecovered() {
+      clearModelProviderFallback({ service: "thread-presentation", port: "host_distress_moderation" });
+    },
+    onFallback({ primary: primaryInfo, secondary: secondaryInfo, errorCode, detail }) {
+      const primaryLabel = `${primaryInfo.provider} ${primaryInfo.modelId}`;
+      const secondaryLabel = `${secondaryInfo.provider} ${secondaryInfo.modelId}`;
+      recordModelProviderFallback({
+        service: "thread-presentation",
+        port: "host_distress_moderation",
+        primary: primaryLabel,
+        secondary: secondaryLabel,
+        errorCode,
+        detail,
+      });
+      if (activityRecorder !== null) {
+        void activityRecorder.record({
+          stage: "model.provider.fallback",
+          status: "retrying",
+          attempt: 1,
+          message: `Host distress moderation fell back from ${primaryLabel} to ${secondaryLabel}: ${detail}`,
+          error: { category: "model_provider", code: errorCode, retryable: true },
+          evidence: {
+            port: "host_distress_moderation",
+            primary: primaryLabel,
+            secondary: secondaryLabel,
+          },
+        }).catch(() => { /* Best-effort telemetry; structured console log already recorded. */ });
+      }
+    },
+    onFailure({ primary: primaryInfo, secondary: secondaryInfo, primaryError, secondaryError }) {
+      console.error(JSON.stringify({
+        event: "model-provider-fallback-failed",
+        service: "thread-presentation",
+        port: "host_distress_moderation",
+        primary: `${primaryInfo.provider} ${primaryInfo.modelId}`,
+        secondary: secondaryInfo ? `${secondaryInfo.provider} ${secondaryInfo.modelId}` : null,
+        primaryError,
+        secondaryError,
+      }));
+      if (activityRecorder !== null) {
+        void activityRecorder.record({
+          stage: "model.provider.fallback",
+          status: "failed",
+          attempt: 1,
+          message: `Host distress moderation unavailable on primary and secondary; Layer 1 regex active.`,
+          error: { category: "model_provider", code: secondaryError?.code ?? primaryError?.code ?? "MODEL_PROVIDER_UNAVAILABLE", retryable: true },
+          evidence: {
+            port: "host_distress_moderation",
+            primaryErrorCode: primaryError?.code ?? null,
+            secondaryErrorCode: secondaryError?.code ?? null,
+          },
+        }).catch(() => { /* Best-effort telemetry; structured console log already recorded. */ });
+      }
+    },
+  });
+}
+
 async function infraHealth(env) {
-  const health = await createCloudflareInfraDriver({
+  const storage = await createCloudflareInfraDriver({
     objectBucket:env.PRESENTATION_OBJECTS,
     presentationChannels:env.PRESENTATION_CHANNELS,
     catalogDatabase:env.PRESENTATION_CATALOG,
     workflowBindings:env.ASSET_GENERATION ? { asset_generation_v1:env.ASSET_GENERATION } : {},
   }).health.check();
+  const moderationCheck = distressModerationHealthCheck({
+    service: "thread-presentation",
+    openaiApiKey: env.OPENAI_API_KEY ?? null,
+    aiBinding: env.AI ?? null,
+    accountId: env.CLOUDFLARE_ACCOUNT_ID ?? null,
+    aiApiToken: env.CLOUDFLARE_AI_API_TOKEN ?? null,
+  });
+  const health = withModelProviders(storage, [moderationCheck]);
   return Response.json({
-    ok:health.level === "normal",
+    ok:storage.level === "normal",
     service:"thread-presentation",
     provider:health.provider,
     health,
-  }, { status:health.level === "normal" ? 200 : 503 });
+  }, { status:storage.level === "normal" ? 200 : 503 });
 }
 
 export default {
@@ -237,6 +325,7 @@ export default {
     if (request.method === "GET" && url.pathname === "/internal/health/infra") return infraHealth(env);
 
     const activityRecorder = createCloudflareActivityRecorder({ env, service: "thread-presentation" });
+    const distressClassifier = createHostDistressClassifier(env, activityRecorder);
     const conductStore = env.PRESENTATION_CATALOG
       ? createConductReportStore(createCloudflareCatalogPort(env.PRESENTATION_CATALOG))
       : null;
@@ -259,6 +348,9 @@ export default {
       },
       readPublicThreadIdentity(threadId,originalRequest){
         return readPublicThreadIdentity(env,ctx,originalRequest,threadId);
+      },
+      classifyAcuteDistress(utterance){
+        return distressClassifier.classify(utterance);
       },
       submitConductReport:conductStore===null?null:async(input)=>{
         const created=await conductStore.create(input);

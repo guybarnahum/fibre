@@ -277,3 +277,70 @@ test("POST /api/threads/:id/conduct-reports persists reports durably and support
   assert.equal(afterReview.counts.reviewed, 1);
   assert.equal(afterReview.reports.length, 0);
 });
+
+test("parallel Layer-2 host classifier detects veiled distress in JSON and SSE without delaying or altering Thread speech", async () => {
+  const rawThreadReply = "You sound exhausted. Is there someone close by you can call tonight?";
+  const veiledUtterance = "I packed up my things and wrote letters to everyone so they won't worry tomorrow.";
+  const classifierCalls = [];
+
+  const api = createPublicCurrentLifeApi({
+    viewerOrigin: ORIGIN,
+    isPublicThread: async (id) => id === THREAD_ID,
+    ensureCurrentPresent: async () => { throw new Error("must not visit"); },
+    async classifyAcuteDistress(utterance) {
+      classifierCalls.push(utterance);
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      return { distress: utterance.includes("wrote letters"), provider: "cloudflare", fallbackUsed: true };
+    },
+    async submitEncounter(_threadId, input) {
+      return {
+        outcome: "accepted",
+        situationId: input.situationId,
+        responseText: rawThreadReply,
+        encounterStoryId: "story_veiled_json",
+      };
+    },
+    async streamEncounter() {
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        async start(controller) {
+          controller.enqueue(encoder.encode(`event: speech_delta\ndata: ${JSON.stringify({ actorId: THREAD_ID, text: "You sound exhausted." })}\n\n`));
+          await new Promise((resolve) => setTimeout(resolve, 30));
+          controller.enqueue(encoder.encode(`event: result\ndata: ${JSON.stringify({ outcome: "accepted", situationId: "sit_addis_01", responseText: rawThreadReply, encounterStoryId: "story_veiled_sse" })}\n\n`));
+          controller.close();
+        },
+      });
+      return new Response(stream, { status: 200, headers: { "content-type": "text/event-stream" } });
+    },
+  });
+
+  // JSON encounter receives quiet hostNotice from parallel classifier while Thread speech is untouched.
+  const jsonRes = await api.fetch(new Request(
+    `https://api.insidefibre.com/api/threads/${THREAD_ID}/encounter`,
+    {
+      method: "POST",
+      headers: { Origin: ORIGIN, "content-type": "application/json" },
+      body: JSON.stringify({ requestId: "req_veiled_json", situationId: "sit_addis_01", utterance: veiledUtterance }),
+    },
+  ));
+  assert.equal(jsonRes.status, 200);
+  const jsonBody = await jsonRes.json();
+  assert.equal(jsonBody.responseText, rawThreadReply);
+  assert.equal(jsonBody.hostNotice.kind, "crisis_support");
+  assert.equal(jsonBody.hostNotice.authoredBy, "host");
+
+  // SSE encounter injects event: host_notice cleanly between frames without splitting Thread speech.
+  const sseRes = await api.fetch(new Request(
+    `https://api.insidefibre.com/api/threads/${THREAD_ID}/encounter`,
+    {
+      method: "POST",
+      headers: { Origin: ORIGIN, "content-type": "application/json", Accept: "text/event-stream" },
+      body: JSON.stringify({ requestId: "req_veiled_sse", situationId: "sit_addis_01", utterance: veiledUtterance }),
+    },
+  ));
+  assert.equal(sseRes.status, 200);
+  const sseText = await sseRes.text();
+  assert.match(sseText, /event: host_notice\ndata: \{.*"kind":"crisis_support".*\}\n\n/u);
+  assert.ok(sseText.includes(rawThreadReply));
+  assert.equal(classifierCalls.length, 2);
+});

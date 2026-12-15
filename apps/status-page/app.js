@@ -16,7 +16,14 @@ function card(experience) {
   head.append(name, state);
   const summary = document.createElement("p"); summary.className = "summary"; summary.textContent = experience.summary;
   const about = document.createElement("p"); about.className = "about"; about.textContent = experience.description;
-  item.append(head, summary, about);
+  item.append(head, summary);
+  if (experience.fallbackActive === true) {
+    const backup = document.createElement("p");
+    backup.className = "backup-note";
+    backup.textContent = "Backup model active";
+    item.append(backup);
+  }
+  item.append(about);
   return item;
 }
 
