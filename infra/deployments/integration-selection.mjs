@@ -4,10 +4,17 @@ import { withStandIns } from "#integrations/ai/reasoning/stand-ins.mjs";
 import { createBflFluxImageProvider } from "#integrations/ai/image/bfl.mjs";
 import { createOpenAIImageProvider } from "#integrations/ai/image/openai.mjs";
 import { createCloudflareEmbeddingAdapter } from "#integrations/ai/embedding/cloudflare.mjs";
+import { assertModerationProvider } from "#integrations/ai/moderation/contract.mjs";
+import { createCloudflareModerationProvider } from "#integrations/ai/moderation/cloudflare.mjs";
+import { createFallbackModerationClassifier } from "#integrations/ai/moderation/fallback.mjs";
+import { createOpenAIModerationProvider } from "#integrations/ai/moderation/openai.mjs";
 import { createCloudflareModelAdapter } from "#integrations/ai/reasoning/cloudflare.mjs";
 import { createGoogleModelAdapter } from "#integrations/ai/reasoning/google.mjs";
 import { createOpenAIModelAdapter } from "#integrations/ai/reasoning/openai.mjs";
 import { sha256 } from "#integrations/ai/persistence-common.mjs";
+import { PROMPTS } from "#services/world-kernel/src/generated/prompts.mjs";
+import defaultModelCertifications from "../../docs/validation/model-certifications.json" with { type: "json" };
+import { assertCertifiedSecondary } from "./model-certifications.mjs";
 import {
   clearModelProviderFallback,
   recordModelProviderFallback,
@@ -386,9 +393,33 @@ export function reasoningIntegrationFor(provider, model, config = {}) {
   return { kind: "ai.reasoning", provider, config: { ...config, model }, ...structuredClone(credentials) };
 }
 
-// Wraps a primary reasoning adapter with an optional secondary fallback adapter.
-// When the primary fails, logs a structured status fallback event and updates
-// runtime model-provider health so Admin and the Status Page reflect backup-model operation.
+const AVAILABILITY_FALLBACK_CODES = new Set([
+  "MODEL_BILLING_QUOTA_EXHAUSTED",
+  "MODEL_RATE_LIMITED",
+  "MODEL_TIMEOUT",
+  "MODEL_TRANSPORT_ERROR",
+  "MODEL_PROVIDER_UNAVAILABLE",
+]);
+
+// Reasoning fallback fires ONLY on provider-availability errors (quota, 429, 5xx, timeout,
+// transport/outage) — never on request, schema, configuration, or validation errors.
+export function isProviderAvailabilityError(error) {
+  const code = typeof error?.code === "string" ? error.code : null;
+  if (code !== null && AVAILABILITY_FALLBACK_CODES.has(code)) return true;
+  const status = Number.isInteger(error?.httpStatus)
+    ? error.httpStatus
+    : Number.isInteger(error?.status)
+      ? error.status
+      : null;
+  if (code === "MODEL_HTTP_ERROR" || code === null) {
+    return status === 429 || (status !== null && status >= 500 && status < 600);
+  }
+  return false;
+}
+
+// Wraps a primary reasoning adapter with a certified secondary fallback adapter.
+// Falls back ONLY on provider-availability errors, logs a structured status fallback
+// event, and updates runtime model-provider health for Admin and the Status Page.
 export function withReasoningFallback({
   primary,
   secondary,
@@ -423,6 +454,7 @@ export function withReasoningFallback({
         clearModelProviderFallback({ service, port });
         return result;
       } catch (error) {
+        if (!isProviderAvailabilityError(error)) throw error;
         noteFallback(error);
         return secondary.invoke(request);
       }
@@ -438,7 +470,9 @@ export function withReasoningFallback({
           clearModelProviderFallback({ service, port });
           return;
         } catch (error) {
-          if (emitted || typeof secondary.streamExpression !== "function") throw error;
+          if (emitted || !isProviderAvailabilityError(error) || typeof secondary.streamExpression !== "function") {
+            throw error;
+          }
           noteFallback(error);
         }
         for await (const event of secondary.streamExpression(request)) {
@@ -453,9 +487,33 @@ export function withReasoningFallback({
 // names for the job's prompt id, if any, else the port's. So one job can move
 // to another model by configuration, with no code naming a provider. Each
 // adapter is made on first use, so a job's credentials are read only when
-// that job thinks.
-export function routedReasoningIntegration(integrations, port, { lazy = false, service = "world-kernel", log = console.warn, onFallback = null, ...options } = {}) {
+// that job thinks. Any secondaryIntegration on a world-kernel job is validated
+// against model-certifications.json at startup and refused if uncertified.
+export function routedReasoningIntegration(integrations, port, {
+  lazy = false,
+  service = "world-kernel",
+  log = console.warn,
+  onFallback = null,
+  certifications = defaultModelCertifications,
+  promptVersion = (job) => PROMPTS[job]?.version ?? null,
+  ...options
+} = {}) {
   const base = integrations?.[port];
+  // Startup gate: refuse any uncertified secondaryIntegration before serving traffic.
+  for (const [key, entry] of Object.entries(integrations ?? {})) {
+    if (entry?.kind !== "ai.reasoning") continue;
+    const secondaryKey = typeof entry.config?.secondaryIntegration === "string"
+      ? entry.config.secondaryIntegration
+      : null;
+    if (secondaryKey === null) continue;
+    assertCertifiedSecondary({
+      service,
+      job: key,
+      promptVersion,
+      secondary: integrations?.[secondaryKey] ?? null,
+      record: certifications,
+    });
+  }
   const adapters = new Map();
   const buildAdapter = (entry, key) => {
     const primary = key !== port || lazy
@@ -517,5 +575,96 @@ export function selectImageIntegration(value, { environment = process.env, fetch
   if (chosen.provider === "openai") return createOpenAIImageProvider({ apiKey, model, fetchImpl });
   if (chosen.provider === "bfl") return createBflFluxImageProvider({ apiKey, model, fetchImpl });
   throw new TypeError(`unsupported image integration provider ${chosen.provider}`);
+}
+
+// Pluggable moderation provider registry (`kind: ai.moderation`).
+// Each factory receives `(integration, { environment, fetchImpl })` and returns
+// an object satisfying `ModerationProvider` (`{ provider, modelId, configured, classify }`).
+export const DEFAULT_MODERATION_PROVIDERS = Object.freeze({
+  openai(integration, { environment, fetchImpl }) {
+    const modelId = configured("moderation integration config.model", integration.config?.model);
+    const apiKey = environmentValue("moderation integration secrets", integration.secrets, "apiKey", environment, { required: false });
+    return createOpenAIModerationProvider({
+      apiKey,
+      modelId,
+      baseUrl: integration.config?.baseUrl,
+      timeoutMs: integration.config?.timeoutMs,
+      threshold: integration.config?.threshold,
+      fetchImpl,
+    });
+  },
+  cloudflare(integration, { environment, fetchImpl }) {
+    const modelId = configured("moderation integration config.model", integration.config?.model);
+    const binding = environment?.[integration.config?.binding ?? "AI"] ?? null;
+    const accountId = environmentValue("moderation integration environment", integration.environment, "accountId", environment, { required: false });
+    const apiToken = environmentValue("moderation integration secrets", integration.secrets, "apiToken", environment, { required: false });
+    return createCloudflareModerationProvider({
+      binding: typeof binding?.run === "function" ? binding : null,
+      accountId,
+      apiToken,
+      modelId,
+      timeoutMs: integration.config?.timeoutMs,
+      fetchImpl,
+    });
+  },
+});
+
+export function selectModerationIntegration(value, {
+  environment = process.env,
+  fetchImpl = globalThis.fetch,
+  providers = DEFAULT_MODERATION_PROVIDERS,
+} = {}) {
+  const chosen = selection("moderation integration", value, "ai.moderation");
+  configured("moderation integration config.model", chosen.config?.model);
+  const factory = providers?.[chosen.provider];
+  if (typeof factory !== "function") {
+    throw new TypeError(`unsupported moderation integration provider ${chosen.provider}`);
+  }
+  return assertModerationProvider(factory(chosen, { environment, fetchImpl }), `moderation provider ${chosen.provider}`);
+}
+
+export function selectModerationRoute(serviceDeployment, {
+  port = "moderation",
+  environment = process.env,
+  fetchImpl = globalThis.fetch,
+  providers = DEFAULT_MODERATION_PROVIDERS,
+  onFallback = null,
+  onPrimaryRecovered = null,
+  onFailure = null,
+} = {}) {
+  if (!serviceDeployment || typeof serviceDeployment !== "object" || Array.isArray(serviceDeployment)) {
+    throw new TypeError("service deployment is required for moderation routing");
+  }
+  const primaryEntry = serviceDeployment.integrations?.[port] ?? null;
+  if (primaryEntry === null) return null;
+  const primary = selectModerationIntegration(primaryEntry, { environment, fetchImpl, providers });
+  const secondaryPort = typeof primaryEntry.config?.secondaryIntegration === "string"
+    ? primaryEntry.config.secondaryIntegration
+    : null;
+  let secondary = null;
+  if (secondaryPort !== null) {
+    const secondaryEntry = serviceDeployment.integrations?.[secondaryPort] ?? null;
+    if (secondaryEntry === null || secondaryEntry.kind !== "ai.moderation") {
+      throw new TypeError(`moderation port ${port} references unknown secondaryIntegration ${secondaryPort}`);
+    }
+    if (secondaryPort === port) {
+      throw new TypeError(`moderation port ${port} cannot use itself as secondaryIntegration`);
+    }
+    secondary = selectModerationIntegration(secondaryEntry, { environment, fetchImpl, providers });
+  }
+  const classifier = createFallbackModerationClassifier({
+    primary,
+    secondary,
+    onFallback,
+    onPrimaryRecovered,
+    onFailure,
+  });
+  return Object.freeze({
+    port,
+    secondaryPort,
+    primary,
+    secondary,
+    classifier,
+  });
 }
 

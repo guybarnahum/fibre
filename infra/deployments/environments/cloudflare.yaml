@@ -137,6 +137,27 @@ integrations:
       presentationReferenceDefault: true
     secrets:
       apiKey: OPENAI_API_KEY
+  host-moderation-openai:
+    kind: ai.moderation
+    provider: openai
+    config:
+      model: omni-moderation-latest
+      timeoutMs: 800
+      threshold: 0.5
+      secondaryIntegration: moderationSecondary
+    secrets:
+      apiKey: OPENAI_API_KEY
+  host-moderation-cloudflare-llama-guard:
+    kind: ai.moderation
+    provider: cloudflare
+    config:
+      model: "@cf/meta/llama-guard-3-8b"
+      binding: AI
+      timeoutMs: 1500
+    environment:
+      accountId: CLOUDFLARE_ACCOUNT_ID
+    secrets:
+      apiToken: CLOUDFLARE_AI_API_TOKEN
 
 services:
   world-kernel:
@@ -162,6 +183,9 @@ services:
   thread-presentation:
     runtime: cloudflare
     infra: cloudflare
+    integrations:
+      moderation: host-moderation-openai
+      moderationSecondary: host-moderation-cloudflare-llama-guard
   asset-generator:
     runtime: cloudflare
     infra: cloudflare

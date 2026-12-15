@@ -79,43 +79,57 @@ export function activeModelProviderFallbackChecks(service, { now = Date.now() } 
   return Object.freeze(checks);
 }
 
-// Health check for host distress moderation (OpenAI primary -> Cloudflare Llama Guard secondary).
-export function distressModerationHealthCheck({
+// Provider-agnostic health check for any primary -> secondary moderation route
+// selected from the deployment manifest (`selectModerationRoute`).
+export function moderationProviderHealthCheck({
   service = "thread-presentation",
-  port = "host_distress_moderation",
-  openaiApiKey = null,
-  aiBinding = null,
-  accountId = null,
-  aiApiToken = null,
-  primaryLabel = "openai omni-moderation-latest",
-  secondaryLabel = "cloudflare @cf/meta/llama-guard-3-8b",
+  port = "moderation",
+  primary = null,
+  secondary = null,
   now = Date.now(),
 } = {}) {
   const active = activeModelProviderFallbackChecks(service, { now }).find((check) => check.ports?.includes(port));
   if (active) return active;
-  const hasPrimary = typeof openaiApiKey === "string" && openaiApiKey.trim() !== "";
-  const hasSecondary = typeof aiBinding?.run === "function"
-    || (typeof accountId === "string" && accountId.trim() !== "" && typeof aiApiToken === "string" && aiApiToken.trim() !== "");
   const observedAt = new Date(now).toISOString();
-  if (hasPrimary) {
+  if (primary === null) {
+    return Object.freeze({
+      kind: "model_provider",
+      resource: `${service} ${port}`,
+      provider: "none",
+      service,
+      ports: Object.freeze([port]),
+      level: "elevated",
+      fallbackActive: false,
+      primary: null,
+      secondary: null,
+      observedAt,
+      error: Object.freeze({
+        code: "MODEL_PROVIDER_UNAVAILABLE",
+        detail: "No AI moderation provider configured; Layer 1 regex remains active.",
+      }),
+    });
+  }
+  const primaryLabel = `${primary.provider} ${primary.modelId}`;
+  const secondaryLabel = secondary ? `${secondary.provider} ${secondary.modelId}` : null;
+  if (primary.configured === true) {
     return Object.freeze({
       kind: "model_provider",
       resource: primaryLabel,
-      provider: "openai",
+      provider: primary.provider,
       service,
       ports: Object.freeze([port]),
       level: "normal",
       fallbackActive: false,
       primary: primaryLabel,
-      secondary: hasSecondary ? secondaryLabel : null,
+      secondary: secondary?.configured ? secondaryLabel : null,
       observedAt,
     });
   }
-  if (hasSecondary) {
+  if (secondary?.configured === true) {
     return Object.freeze({
       kind: "model_provider",
       resource: `${primaryLabel} -> ${secondaryLabel}`,
-      provider: "openai",
+      provider: primary.provider,
       service,
       ports: Object.freeze([port]),
       level: "elevated",
@@ -125,24 +139,24 @@ export function distressModerationHealthCheck({
       observedAt,
       error: Object.freeze({
         code: "MODEL_AUTHENTICATION_ERROR",
-        detail: "Primary host moderation provider is unavailable; falling back to secondary Llama Guard.",
+        detail: `Primary moderation provider (${primaryLabel}) is unavailable; using secondary (${secondaryLabel}).`,
       }),
     });
   }
   return Object.freeze({
     kind: "model_provider",
     resource: primaryLabel,
-    provider: "openai",
+    provider: primary.provider,
     service,
     ports: Object.freeze([port]),
     level: "elevated",
     fallbackActive: false,
     primary: primaryLabel,
-    secondary: null,
+    secondary: secondaryLabel,
     observedAt,
     error: Object.freeze({
       code: "MODEL_PROVIDER_UNAVAILABLE",
-      detail: "No AI moderation provider configured; Layer 1 regex remains active.",
+      detail: "Configured AI moderation providers are unavailable; Layer 1 regex remains active.",
     }),
   });
 }

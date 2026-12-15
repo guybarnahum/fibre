@@ -5,7 +5,7 @@ import { activeModelProviderFallbackChecks } from "./model-provider-fallback.mjs
 export {
   activeModelProviderFallbackChecks,
   clearModelProviderFallback,
-  distressModerationHealthCheck,
+  moderationProviderHealthCheck,
   recordModelProviderFallback,
   resetModelProviderFallbacks,
 } from "./model-provider-fallback.mjs";

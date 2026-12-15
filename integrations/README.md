@@ -10,14 +10,19 @@ integrations/
     reasoning/
       openai.mjs
       google.mjs
-      workers-ai.mjs
+      cloudflare.mjs
     image/
       openai.mjs
       bfl.mjs
+    embedding/
+      cloudflare.mjs
+    moderation/
+      contract.mjs
+      openai.mjs
+      cloudflare.mjs
+      fallback.mjs
   books/
     gutenberg-text.mjs
-  embeddings/
-    openai.mjs
   geography/
     geonames.mjs
   library/
@@ -28,6 +33,17 @@ integrations/
     gutenberg-stories.mjs
     ...
 ```
+
+## Pluggable AI provider shapes
+
+All AI providers are configured declaratively in `infra/deployments/environments/{local,cloudflare}.yaml` under `integrations:` and selected by `infra/deployments/integration-selection.mjs`. Services never import concrete providers directly.
+
+| Integration kind | Primary / secondary config | Adapter contract shape | Selection entrypoint |
+|---|---|---|---|
+| `ai.reasoning` | `config.model`, optional `config.secondaryIntegration` (must pass `model:quality` certification for that prompt version; availability-only fallback) | `{ provider, modelId, invoke(request), streamExpression?(request) }` | `selectReasoningIntegration`, `routedReasoningIntegration` |
+| `ai.image` | `config.model`, optional `config.secondaryProfile` | `{ generateImage(request) }` | `selectImageIntegration`, `selectImageProviderRoute` |
+| `ai.embedding` | `config.model`, `config.binding` | `{ embed(texts) }` | `selectMeaningIntegration` |
+| `ai.moderation` | `config.model`, optional `config.timeoutMs`, `config.threshold`, `config.binding`, `config.secondaryIntegration` | `{ provider: string, modelId: string, configured: boolean, classify(utterance: string): Promise<{ distress: boolean, provider: string, modelId: string, scores?: Record<string, number> }> }` | `selectModerationIntegration`, `selectModerationRoute` (`providers` registry accepts custom provider factories) |
 
 `services/` owns Fibre semantics and inward-facing contracts. `infra/deployments/` owns provider/profile/secret selection and executable composition. `infra/providers/` owns reusable physical infrastructure adapters.
 

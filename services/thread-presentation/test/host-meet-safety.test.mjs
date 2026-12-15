@@ -319,7 +319,7 @@ test("parallel Layer-2 host classifier detects veiled distress in JSON and SSE w
     `https://api.insidefibre.com/api/threads/${THREAD_ID}/encounter`,
     {
       method: "POST",
-      headers: { Origin: ORIGIN, "content-type": "application/json" },
+      headers: { Origin: ORIGIN, "content-type": "application/json", "CF-IPCountry": "ET" },
       body: JSON.stringify({ requestId: "req_veiled_json", situationId: "sit_addis_01", utterance: veiledUtterance }),
     },
   ));
@@ -328,19 +328,23 @@ test("parallel Layer-2 host classifier detects veiled distress in JSON and SSE w
   assert.equal(jsonBody.responseText, rawThreadReply);
   assert.equal(jsonBody.hostNotice.kind, "crisis_support");
   assert.equal(jsonBody.hostNotice.authoredBy, "host");
+  assert.equal(jsonBody.hostNotice.resources[0].url, "https://findahelpline.com",
+    "findahelpline.com must appear first for global visitors");
+  assert.match(jsonBody.hostNotice.resources[1].url, /\/countries\/et$/u,
+    "CF-IPCountry=ET must surface Ethiopia local helpline resources");
 
   // SSE encounter injects event: host_notice cleanly between frames without splitting Thread speech.
   const sseRes = await api.fetch(new Request(
     `https://api.insidefibre.com/api/threads/${THREAD_ID}/encounter`,
     {
       method: "POST",
-      headers: { Origin: ORIGIN, "content-type": "application/json", Accept: "text/event-stream" },
+      headers: { Origin: ORIGIN, "content-type": "application/json", Accept: "text/event-stream", "CF-IPCountry": "GB" },
       body: JSON.stringify({ requestId: "req_veiled_sse", situationId: "sit_addis_01", utterance: veiledUtterance }),
     },
   ));
   assert.equal(sseRes.status, 200);
   const sseText = await sseRes.text();
-  assert.match(sseText, /event: host_notice\ndata: \{.*"kind":"crisis_support".*\}\n\n/u);
+  assert.match(sseText, /event: host_notice\ndata: \{.*"kind":"crisis_support".*"https:\/\/findahelpline\.com".*"https:\/\/www\.samaritans\.org".*\}\n\n/u);
   assert.ok(sseText.includes(rawThreadReply));
   assert.equal(classifierCalls.length, 2);
 });

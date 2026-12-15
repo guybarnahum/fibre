@@ -7,7 +7,7 @@
 // - World/Thread owns the Thread's own voice; nothing here modifies or blocks Thread speech.
 import {
   HOST_MEET_ENTRY_POLICY,
-  QUIET_CRISIS_HOST_NOTICE,
+  buildCrisisHostNotice,
   detectAcuteDistressHostNotice,
   mergeHostNoticeIntoSseStream,
 } from "../host-crisis-support.mjs";
@@ -302,10 +302,11 @@ export function createPublicCurrentLifeApi({
 
         // Option D: evaluate Layer 1 regex immediately AND run Layer 2 host classifier in parallel
         // with the Thread encounter. Never alters body.utterance or puts words into the Thread's mouth.
-        const regexHostNotice=detectAcuteDistressHostNotice(body.utterance);
+        const countryCode=request.headers.get("cf-ipcountry");
+        const regexHostNotice=detectAcuteDistressHostNotice(body.utterance,{ countryCode });
         const asyncHostNotice=regexHostNotice===null&&typeof classifyAcuteDistress==="function"
           ?Promise.resolve().then(()=>classifyAcuteDistress(body.utterance,request))
-            .then((classified)=>classified?.distress===true?QUIET_CRISIS_HOST_NOTICE:null)
+            .then((classified)=>classified?.distress===true?buildCrisisHostNotice({ countryCode }):null)
             .catch(()=>null)
           :null;
 

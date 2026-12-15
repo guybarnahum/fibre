@@ -3,12 +3,12 @@ import test from "node:test";
 
 import {
   clearModelProviderFallback,
-  distressModerationHealthCheck,
   modelProviderChecks,
+  moderationProviderHealthCheck,
   resetModelProviderFallbacks,
   withModelProviders,
 } from "../model-provider-health.mjs";
-import { withReasoningFallback } from "../integration-selection.mjs";
+import { isProviderAvailabilityError, withReasoningFallback } from "../integration-selection.mjs";
 import { criticalInfrastructureState } from "#apps/admin-dashboard/infra-critical-state.mjs";
 
 const reasoning = (provider, model) => ({ kind:"ai.reasoning", provider, config:{ model }, secrets:{ apiKey:"KEY" } });
@@ -89,13 +89,62 @@ test("primary-to-secondary model fallback logs status JSON, surfaces fallbackAct
   await adapter.invoke({ input: {} });
   clearModelProviderFallback({ service: "world-kernel", port: "encounter" });
 
-  const modCheck = distressModerationHealthCheck({
+  const modCheck = moderationProviderHealthCheck({
     service: "thread-presentation",
-    openaiApiKey: null,
-    aiBinding: { run: async () => ({ response: "safe" }) },
+    port: "moderation",
+    primary: { provider: "openai", modelId: "omni-moderation-latest", configured: false },
+    secondary: { provider: "cloudflare", modelId: "@cf/meta/llama-guard-3-8b", configured: true },
   });
   assert.equal(modCheck.level, "elevated");
   assert.equal(modCheck.fallbackActive, true);
   assert.match(modCheck.resource, /llama-guard-3-8b/u);
+  resetModelProviderFallbacks();
+});
+
+test("reasoning fallback triggers only on provider-availability errors, never on request or schema validation errors", async () => {
+  resetModelProviderFallbacks();
+  for (const availableErr of [
+    { code: "MODEL_BILLING_QUOTA_EXHAUSTED" },
+    { code: "MODEL_TIMEOUT" },
+    { code: "MODEL_HTTP_ERROR", httpStatus: 429 },
+    { code: "MODEL_HTTP_ERROR", httpStatus: 503 },
+    { code: "MODEL_TRANSPORT_ERROR" },
+  ]) {
+    assert.equal(isProviderAvailabilityError(availableErr), true, `expected availability fallback for ${JSON.stringify(availableErr)}`);
+  }
+  for (const nonAvailabilityErr of [
+    { code: "MODEL_REQUEST_CONFIGURATION_ERROR", httpStatus: 400 },
+    { code: "MODEL_OUTPUT_SCHEMA_CONSTRAINT_ERROR" },
+    { code: "UNPARSEABLE_MODEL_OUTPUT" },
+    { code: "MODEL_HTTP_ERROR", httpStatus: 400 },
+    new TypeError("invalid prompt input"),
+  ]) {
+    assert.equal(isProviderAvailabilityError(nonAvailabilityErr), false, `must not fall back on ${JSON.stringify(nonAvailabilityErr)}`);
+  }
+
+  let secondaryCalls = 0;
+  const adapter = withReasoningFallback({
+    service: "world-kernel",
+    port: "experience.consolidation",
+    log: () => {},
+    primary: {
+      provider: "openai",
+      modelId: "gpt-5.6-sol",
+      async invoke() {
+        throw Object.assign(new Error("invalid schema"), { code: "MODEL_OUTPUT_SCHEMA_CONSTRAINT_ERROR" });
+      },
+    },
+    secondary: {
+      provider: "cloudflare",
+      modelId: "@cf/qwen/qwen3-30b-a3b-fp8",
+      async invoke() {
+        secondaryCalls += 1;
+        return { output: { ok: true } };
+      },
+    },
+  });
+
+  await assert.rejects(adapter.invoke({ input: {} }), { code: "MODEL_OUTPUT_SCHEMA_CONSTRAINT_ERROR" });
+  assert.equal(secondaryCalls, 0, "request/validation error must never silently switch to a secondary model");
   resetModelProviderFallbacks();
 });

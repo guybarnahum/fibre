@@ -3,17 +3,16 @@
 import { createCloudflareCatalogPort, createCloudflareInfraDriver } from "#infra/providers/cloudflare";
 import baseWorker, { FibreAdminLiveDurableObject, FibrePresentationChannelDurableObject } from "./worker.mjs";
 import { createCloudflareActivityRecorder } from "#infra/deployments/cloudflare-activity.mjs";
+import cloudflareDeploymentYaml from "../../environments/cloudflare.yaml";
+import localDeploymentYaml from "../../environments/local.yaml";
+import { parseDeploymentManifest, resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
+import { selectModerationRoute } from "#infra/deployments/integration-selection.mjs";
 import {
   clearModelProviderFallback,
-  distressModerationHealthCheck,
+  moderationProviderHealthCheck,
   recordModelProviderFallback,
   withModelProviders,
 } from "#infra/deployments/model-provider-health.mjs";
-import {
-  createCloudflareLlamaGuardDistressAdapter,
-  createFallbackDistressClassifier,
-  createOpenAIDistressModerationAdapter,
-} from "#integrations/ai/moderation/distress-classifier.mjs";
 import {
   createConductReportStore,
   createInternalConductReportsApi,
@@ -227,27 +226,29 @@ async function readWorldSociety(env, threadIds) {
   return response.json();
 }
 
-function createHostDistressClassifier(env, activityRecorder) {
-  const primary = createOpenAIDistressModerationAdapter({
-    apiKey: env.OPENAI_API_KEY ?? null,
-  });
-  const secondary = createCloudflareLlamaGuardDistressAdapter({
-    binding: env.AI ?? null,
-    accountId: env.CLOUDFLARE_ACCOUNT_ID ?? null,
-    apiToken: env.CLOUDFLARE_AI_API_TOKEN ?? null,
-  });
-  return createFallbackDistressClassifier({
-    primary,
-    secondary,
+const DEPLOYMENTS = Object.freeze({
+  local: parseDeploymentManifest(localDeploymentYaml),
+  cloudflare: parseDeploymentManifest(cloudflareDeploymentYaml),
+});
+
+function presentationDeployment(env) {
+  const manifest = DEPLOYMENTS[env?.FIBRE_DEPLOYMENT_ENV] ?? DEPLOYMENTS.cloudflare;
+  return resolveServiceDeployment(manifest, "thread-presentation");
+}
+
+function resolveHostModerationRoute(env, activityRecorder = null) {
+  return selectModerationRoute(presentationDeployment(env), {
+    port: "moderation",
+    environment: env,
     onPrimaryRecovered() {
-      clearModelProviderFallback({ service: "thread-presentation", port: "host_distress_moderation" });
+      clearModelProviderFallback({ service: "thread-presentation", port: "moderation" });
     },
-    onFallback({ primary: primaryInfo, secondary: secondaryInfo, errorCode, detail }) {
-      const primaryLabel = `${primaryInfo.provider} ${primaryInfo.modelId}`;
-      const secondaryLabel = `${secondaryInfo.provider} ${secondaryInfo.modelId}`;
+    onFallback({ primary, secondary, errorCode, detail }) {
+      const primaryLabel = `${primary.provider} ${primary.modelId}`;
+      const secondaryLabel = `${secondary.provider} ${secondary.modelId}`;
       recordModelProviderFallback({
         service: "thread-presentation",
-        port: "host_distress_moderation",
+        port: "moderation",
         primary: primaryLabel,
         secondary: secondaryLabel,
         errorCode,
@@ -258,23 +259,23 @@ function createHostDistressClassifier(env, activityRecorder) {
           stage: "model.provider.fallback",
           status: "retrying",
           attempt: 1,
-          message: `Host distress moderation fell back from ${primaryLabel} to ${secondaryLabel}: ${detail}`,
+          message: `Host moderation fell back from ${primaryLabel} to ${secondaryLabel}: ${detail}`,
           error: { category: "model_provider", code: errorCode, retryable: true },
           evidence: {
-            port: "host_distress_moderation",
+            port: "moderation",
             primary: primaryLabel,
             secondary: secondaryLabel,
           },
         }).catch(() => { /* Best-effort telemetry; structured console log already recorded. */ });
       }
     },
-    onFailure({ primary: primaryInfo, secondary: secondaryInfo, primaryError, secondaryError }) {
+    onFailure({ primary, secondary, primaryError, secondaryError }) {
       console.error(JSON.stringify({
         event: "model-provider-fallback-failed",
         service: "thread-presentation",
-        port: "host_distress_moderation",
-        primary: `${primaryInfo.provider} ${primaryInfo.modelId}`,
-        secondary: secondaryInfo ? `${secondaryInfo.provider} ${secondaryInfo.modelId}` : null,
+        port: "moderation",
+        primary: `${primary.provider} ${primary.modelId}`,
+        secondary: secondary ? `${secondary.provider} ${secondary.modelId}` : null,
         primaryError,
         secondaryError,
       }));
@@ -283,10 +284,14 @@ function createHostDistressClassifier(env, activityRecorder) {
           stage: "model.provider.fallback",
           status: "failed",
           attempt: 1,
-          message: `Host distress moderation unavailable on primary and secondary; Layer 1 regex active.`,
-          error: { category: "model_provider", code: secondaryError?.code ?? primaryError?.code ?? "MODEL_PROVIDER_UNAVAILABLE", retryable: true },
+          message: "Host moderation unavailable on primary and secondary; Layer 1 regex active.",
+          error: {
+            category: "model_provider",
+            code: secondaryError?.code ?? primaryError?.code ?? "MODEL_PROVIDER_UNAVAILABLE",
+            retryable: true,
+          },
           evidence: {
-            port: "host_distress_moderation",
+            port: "moderation",
             primaryErrorCode: primaryError?.code ?? null,
             secondaryErrorCode: secondaryError?.code ?? null,
           },
@@ -303,12 +308,12 @@ async function infraHealth(env) {
     catalogDatabase:env.PRESENTATION_CATALOG,
     workflowBindings:env.ASSET_GENERATION ? { asset_generation_v1:env.ASSET_GENERATION } : {},
   }).health.check();
-  const moderationCheck = distressModerationHealthCheck({
+  const moderationRoute = resolveHostModerationRoute(env, null);
+  const moderationCheck = moderationProviderHealthCheck({
     service: "thread-presentation",
-    openaiApiKey: env.OPENAI_API_KEY ?? null,
-    aiBinding: env.AI ?? null,
-    accountId: env.CLOUDFLARE_ACCOUNT_ID ?? null,
-    aiApiToken: env.CLOUDFLARE_AI_API_TOKEN ?? null,
+    port: "moderation",
+    primary: moderationRoute?.primary ?? null,
+    secondary: moderationRoute?.secondary ?? null,
   });
   const health = withModelProviders(storage, [moderationCheck]);
   return Response.json({
@@ -325,7 +330,7 @@ export default {
     if (request.method === "GET" && url.pathname === "/internal/health/infra") return infraHealth(env);
 
     const activityRecorder = createCloudflareActivityRecorder({ env, service: "thread-presentation" });
-    const distressClassifier = createHostDistressClassifier(env, activityRecorder);
+    const moderationRoute = resolveHostModerationRoute(env, activityRecorder);
     const conductStore = env.PRESENTATION_CATALOG
       ? createConductReportStore(createCloudflareCatalogPort(env.PRESENTATION_CATALOG))
       : null;
@@ -349,9 +354,9 @@ export default {
       readPublicThreadIdentity(threadId,originalRequest){
         return readPublicThreadIdentity(env,ctx,originalRequest,threadId);
       },
-      classifyAcuteDistress(utterance){
-        return distressClassifier.classify(utterance);
-      },
+      classifyAcuteDistress: moderationRoute === null
+        ? null
+        : (utterance) => moderationRoute.classifier.classify(utterance),
       submitConductReport:conductStore===null?null:async(input)=>{
         const created=await conductStore.create(input);
         if(activityRecorder!==null){

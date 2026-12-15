@@ -53,18 +53,71 @@ export function certificationOf(record, { prompt, promptVersion, provider, model
   return (record?.certifications ?? []).find((item) => same(item, { prompt, promptVersion, provider, model, settings })) ?? null;
 }
 
+// Throws at startup if a job's secondary fallback model is missing, attached to an
+// uncertified multi-prompt port, or has not passed model:quality for that prompt version.
+export function assertCertifiedSecondary({ service = "world-kernel", job, promptVersion, secondary, record }) {
+  if (secondary?.kind !== "ai.reasoning") {
+    throw new Error(`${service}: secondaryIntegration for ${job} must reference an ai.reasoning integration`);
+  }
+  const version = typeof promptVersion === "function" ? promptVersion(job) : promptVersion;
+  if (version === null || version === undefined) {
+    throw new Error(`${service}: ${job} cannot configure secondaryIntegration ${secondary.provider}:${secondary.config?.model} without a prompt-level model:quality certification`);
+  }
+  const wanted = {
+    prompt: job,
+    promptVersion: version,
+    provider: secondary.provider,
+    model: secondary.config?.model,
+    settings: cognitionSettings(secondary.config),
+  };
+  if (certificationOf(record, wanted)?.verdict !== "pass") {
+    throw new Error(`${service}: secondaryIntegration for ${job}@${version} (${wanted.provider}:${wanted.model}) has not passed model:quality for it`);
+  }
+  return true;
+}
+
 // Jobs a manifest routes to a model of their own without a passed
-// certification for the job's current prompt version.
+// certification for the job's current prompt version, plus any uncertified
+// secondaryIntegration fallback on reasoning ports or jobs.
 export function uncertifiedRoutes({ services, record, promptVersion }) {
   const found = [];
   for (const [service, integrations] of Object.entries(services)) {
     for (const [job, integration] of Object.entries(integrations ?? {})) {
       if (integration?.kind !== "ai.reasoning") continue;
       const version = promptVersion(job);
-      if (version === null) continue; // a port, not a job
-      const wanted = { prompt: job, promptVersion: version, provider: integration.provider, model: integration.config?.model,
-        settings: cognitionSettings(integration.config) };
-      if (certificationOf(record, wanted)?.verdict !== "pass") found.push({ service, ...wanted });
+      if (version !== null) {
+        const wanted = { prompt: job, promptVersion: version, provider: integration.provider, model: integration.config?.model,
+          settings: cognitionSettings(integration.config) };
+        if (certificationOf(record, wanted)?.verdict !== "pass") found.push({ service, ...wanted });
+      }
+      const secondaryKey = typeof integration.config?.secondaryIntegration === "string"
+        ? integration.config.secondaryIntegration
+        : null;
+      if (secondaryKey !== null) {
+        const secondary = integrations?.[secondaryKey] ?? null;
+        if (version === null || secondary?.kind !== "ai.reasoning") {
+          found.push({
+            service,
+            role: "secondary",
+            prompt: job,
+            promptVersion: version,
+            provider: secondary?.provider ?? "unknown",
+            model: secondary?.config?.model ?? secondaryKey,
+            settings: cognitionSettings(secondary?.config),
+          });
+          continue;
+        }
+        const wantedSecondary = {
+          prompt: job,
+          promptVersion: version,
+          provider: secondary.provider,
+          model: secondary.config?.model,
+          settings: cognitionSettings(secondary.config),
+        };
+        if (certificationOf(record, wantedSecondary)?.verdict !== "pass") {
+          found.push({ service, role: "secondary", ...wantedSecondary });
+        }
+      }
     }
   }
   return found;
