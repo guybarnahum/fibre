@@ -44,7 +44,7 @@ function renderSummaryStrip(view) {
   metrics.style.margin = "0";
   for (const [label, value, detail] of [
     ["Services", s.services ?? 0, `Environment: ${view.environment ?? "—"}`],
-    ["AI ports", s.ports ?? 0, "From providers.yaml + overlay"],
+    ["AI ports", s.ports ?? 0, "From integrations.yaml + overlay"],
     ["Paused vendors", s.pausedProviders ?? 0, s.pausedProviders > 0 ? "Routing to backups" : "All vendors active"],
     ["Live overrides", s.activeOverrides ?? 0, s.activeFallbacks > 0 ? `${s.activeFallbacks} active fallback(s)` : "No active fallbacks"],
   ]) {

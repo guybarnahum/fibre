@@ -1,10 +1,10 @@
 // Role in Fibre: Deployment composition (world-kernel / cloudflare) for encounter worker (FibreWorldDurableObject).
 // Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import baseWorker, { FibreWorldDurableObject as BaseWorldDurableObject } from "./worker.mjs";
-import { createCloudflareActivityRecorder } from "#infra/deployments/cloudflare-activity.mjs";
+import { createCloudflareActivityRecorder } from "#infra/deployments/cloudflare/activity.mjs";
 import { CLOUDFLARE_DEPLOYMENT_MANIFEST } from "#infra/deployments/environments/bundled.mjs";
 import { resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
-import { meteredReasoningIntegration,routedReasoningIntegration,selectMeaningIntegration } from "#infra/deployments/integration-selection.mjs";
+import { meteredReasoningIntegration,routedReasoningIntegration,selectMeaningIntegration } from "#infra/deployments/routing/integration-selection.mjs";
 import { createLivedEncounterWriteApi } from "#services/world-kernel/src/lived-encounter-write-api.mjs";
 import { createEnvironmentalEncounterService } from "#services/world-kernel/src/lived-environmental-encounter.mjs";
 import { createEnvironmentalEncounterWriteApi } from "#services/world-kernel/src/lived-environmental-encounter-write-api.mjs";

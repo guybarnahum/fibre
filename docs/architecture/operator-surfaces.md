@@ -221,11 +221,9 @@ The Status Worker publishes three experiences a visitor relies on, Thread life, 
 
 Incident history requires explicit durable incident/publication records; it must not be inferred from missing Activity.
 
-## Thread Editor
+## Thread Editor (retired)
 
-`apps/thread-editor` is the loopback-only authorized Thread inspection application.
-
-Its M1 history remains useful regression evidence, but its forward role is to visualize Fibre-native life through production-independent service boundaries:
+The legacy loopback-only M1 `apps/thread-editor` application has been retired. Authorized Thread inspection now lives inside Admin Dashboard (`admin.insidefibre.com`), visualizing Fibre-native life through production-independent service boundaries:
 
 ```text
 identity / developmental context

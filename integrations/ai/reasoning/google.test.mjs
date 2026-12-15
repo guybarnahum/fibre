@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
-import { certificationOf, parseModelSpec, uncertifiedRoutes } from "#infra/deployments/model-certifications.mjs";
+import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/deployments/routing/integration-selection.mjs";
+import { certificationOf, parseModelSpec, uncertifiedRoutes } from "#infra/deployments/routing/model-certifications.mjs";
 
 // A thinking model is judged and paid for as it really runs: at the settings
 // it is configured with, its thinking billed, and an answer it never finished

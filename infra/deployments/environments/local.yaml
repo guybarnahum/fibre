@@ -1,6 +1,6 @@
 schema: fibre-deployment
 environment: local
-providers: providers.yaml
+catalog: integrations.yaml
 
 runtimes:
   node-local:

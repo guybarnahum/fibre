@@ -1,6 +1,6 @@
 schema: fibre-deployment
 environment: cloudflare
-providers: providers.yaml
+catalog: integrations.yaml
 
 runtimes:
   cloudflare:
@@ -49,7 +49,7 @@ infra:
       - queues
       - workflows
 
-# Environment-specific overlays merged onto providers.yaml.
+# Environment-specific overlays merged onto integrations.yaml.
 integrations:
   lived-encounter-openai:
     config:

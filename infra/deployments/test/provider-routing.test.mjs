@@ -5,21 +5,21 @@ import test from "node:test";
 import {
   DEFAULT_AI_PROVIDER_REGISTRY,
   selectReasoningIntegration,
-} from "../integration-selection.mjs";
+} from "../routing/integration-selection.mjs";
 import {
   createFallbackExecutor,
   isProviderAvailabilityError,
-} from "../provider-routing.mjs";
+} from "../routing/provider-routing.mjs";
 import {
   activeModelProviderFallbackChecks,
   clearModelProviderFallback,
-} from "../model-provider-fallback.mjs";
+} from "../routing/model-provider-fallback.mjs";
 import {
   parseDeploymentManifest,
   resolveServiceDeployment,
 } from "../manifest.mjs";
 
-const PROVIDERS_YAML = readFileSync(new URL("../environments/providers.yaml", import.meta.url), "utf8");
+const INTEGRATIONS_YAML = readFileSync(new URL("../environments/integrations.yaml", import.meta.url), "utf8");
 
 test("unified AI provider registry covers all four kinds and extends immutably for new clouds such as AWS", () => {
   const summary = DEFAULT_AI_PROVIDER_REGISTRY.list();
@@ -46,7 +46,7 @@ test("unified AI provider registry covers all four kinds and extends immutably f
   const awsOverlayYaml = `
 schema: fibre-deployment
 environment: aws
-providers: providers.yaml
+catalog: integrations.yaml
 
 runtimes:
   aws-lambda:
@@ -76,7 +76,7 @@ services:
       encounter: lived-encounter-openai
 `;
 
-  const manifest = parseDeploymentManifest(awsOverlayYaml, { providers: PROVIDERS_YAML });
+  const manifest = parseDeploymentManifest(awsOverlayYaml, { catalog: INTEGRATIONS_YAML });
   const world = resolveServiceDeployment(manifest, "world-kernel");
   assert.equal(world.integrations.encounter.provider, "openai");
   assert.equal(world.integrations.encounter.config.model, "gpt-5.6-sol");

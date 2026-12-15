@@ -7,7 +7,7 @@ import { CLOUDFLARE_LLAMA_GUARD_MODEL, createCloudflareModerationProvider, parse
 import { createFallbackModerationClassifier } from "./fallback.mjs";
 import { loadEnvironmentManifestSync } from "#infra/deployments/local-manifest.mjs";
 import { resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
-import { selectModerationRoute } from "#infra/deployments/integration-selection.mjs";
+import { selectModerationRoute } from "#infra/deployments/routing/integration-selection.mjs";
 
 test("OpenAI moderation provider implements ModerationProvider and flags acute self-harm intent/instructions", async () => {
   const calls = [];

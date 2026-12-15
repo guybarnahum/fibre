@@ -24,7 +24,7 @@ import { fillPublicDomainReviewEssays } from "#integrations/library/public-domai
 import { fillArxivAbstracts } from "#integrations/library/arxiv.mjs";
 import { FIXED_ART_WORKS } from "#integrations/library/art-seeds.mjs";
 import { fillGroundedScreenings } from "#integrations/library/art-screening.mjs";
-import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
+import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/deployments/routing/integration-selection.mjs";
 
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
 const DEFAULT_DB = join(ROOT, ".fibre", "library", "library.sqlite");

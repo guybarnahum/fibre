@@ -1,12 +1,12 @@
-// Role in Fibre: Deployment composition (local-manifest.mjs / deployment) for synchronous Node manifest loading with providers.yaml overlay resolution.
-// Lets local Node servers and tests load any environment YAML without repeating provider catalog wiring.
+// Role in Fibre: Deployment composition (local-manifest.mjs / deployment) for synchronous Node manifest loading with integrations.yaml catalog resolution.
+// Lets local Node servers and tests load any environment YAML without repeating catalog wiring.
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   normalizeDeploymentManifest,
   parseDeploymentYaml,
-  parseProviderCatalog,
+  parseIntegrationCatalog,
   resolveServiceDeployment,
 } from "./manifest.mjs";
 
@@ -23,10 +23,10 @@ function resolveManifestPath(pathOrUrl) {
 export function loadDeploymentManifestSync(pathOrUrl) {
   const filePath = resolveManifestPath(pathOrUrl);
   const raw = parseDeploymentYaml(readFileSync(filePath, "utf8"));
-  const providers = typeof raw?.providers === "string" && raw.providers.trim() !== ""
-    ? parseProviderCatalog(readFileSync(resolve(dirname(filePath), raw.providers.trim()), "utf8"))
+  const catalog = typeof raw?.catalog === "string" && raw.catalog.trim() !== ""
+    ? parseIntegrationCatalog(readFileSync(resolve(dirname(filePath), raw.catalog.trim()), "utf8"))
     : null;
-  return normalizeDeploymentManifest(raw, { providers });
+  return normalizeDeploymentManifest(raw, { catalog });
 }
 
 export function loadEnvironmentManifestSync(environment = "local") {

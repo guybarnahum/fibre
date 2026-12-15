@@ -1,8 +1,8 @@
 // Role in Fibre: Deployment composition (provider-overrides.mjs / deployment) for portable live certified AI provider overrides and Admin control view.
 // Stores operator-audited provider pause and certified port overrides behind a cloud-agnostic key-value storage port (works on Cloudflare DO/D1, AWS DynamoDB/Postgres, or local SQLite/memory).
 import { PROMPTS } from "#services/world-kernel/src/generated/prompts.mjs";
-import defaultModelCertifications from "../../docs/validation/model-certifications.json" with { type: "json" };
-import { resolveServiceDeployment } from "./manifest.mjs";
+import defaultModelCertifications from "../../../docs/validation/model-certifications.json" with { type: "json" };
+import { resolveServiceDeployment } from "../manifest.mjs";
 import { assertCertifiedSecondary } from "./model-certifications.mjs";
 
 export const PROVIDER_OVERRIDES_SCHEMA = "fibre-provider-overrides-v1";
@@ -168,7 +168,7 @@ export function evaluateOverrideCandidate({
     allowed: true,
     certified: null,
     isDefault: false,
-    reason: "compatible integration in providers.yaml",
+    reason: "compatible integration in integrations.yaml",
   });
 }
 

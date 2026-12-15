@@ -36,10 +36,10 @@ import { ThreadDirectoryStore } from "#services/world-kernel/src/thread-director
 import { createThreadDirectoryService } from "#services/world-kernel/src/thread-directory-service.mjs";
 import { ThreadHealthProjectionStore } from "#services/world-kernel/src/thread-health-projection-store.mjs";
 import { createThreadHealthProjectionService } from "#services/world-kernel/src/thread-health-projection-service.mjs";
-import { createCloudflareDurableObjectServiceRouter } from "#infra/deployments/cloudflare-do-service-router.mjs";
+import { createCloudflareDurableObjectServiceRouter } from "#infra/deployments/cloudflare/do-service-router.mjs";
 import { createWorldCloudflareRuntime } from "./runtime.mjs";
 import { resolveBundledServiceDeployment } from "#infra/deployments/environments/bundled.mjs";
-import { modelProviderChecks, withModelProviders } from "#infra/deployments/model-provider-health.mjs";
+import { modelProviderChecks, withModelProviders } from "#infra/deployments/routing/model-provider-health.mjs";
 import { openWorldStateDatabase } from "#services/world-kernel/src/world-state-storage.mjs";
 import {
   reviveStaleWorldAlarm,

@@ -10,7 +10,7 @@ import {
   lazyReasoningIntegration,
   meteredReasoningIntegration,
   selectReasoningIntegration,
-} from "../integration-selection.mjs";
+} from "../routing/integration-selection.mjs";
 import { assertExpressionModelAdapter } from "#services/world-kernel/src/guardian-model-adapter.mjs";
 
 const local = loadEnvironmentManifestSync("local");

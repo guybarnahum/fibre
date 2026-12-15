@@ -317,7 +317,7 @@ admin.insidefibre.com
 admin.staging.insidefibre.com
 ```
 
-The existing `apps/thread-editor` remains a separate loopback-only M1 inspection/simulation tool. Its deterministic presentation helpers may later inform a production Thread Inspector inside Admin, but its local credential model and simulation boundary are not promoted into this application.
+The legacy loopback-only M1 `apps/thread-editor` tool has been retired; Thread inspection now lives directly inside Admin Dashboard.
 
 
 ## Operator-initiated Thread birth

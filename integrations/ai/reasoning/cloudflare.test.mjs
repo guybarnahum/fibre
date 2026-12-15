@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createCloudflareModelAdapter } from "./cloudflare.mjs";
-import { routedReasoningIntegration, selectReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
+import { routedReasoningIntegration, selectReasoningIntegration } from "#infra/deployments/routing/integration-selection.mjs";
 
 const SCHEMA = { type:"object", properties:{ noticed:{ type:"boolean" } }, required:["noticed"], additionalProperties:false };
 const ask = (adapter) => adapter.invoke({ systemPrompt:"Notice or not.", input:{ scene:"a library" },

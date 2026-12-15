@@ -2,7 +2,7 @@
 // Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { createCloudflareInfraDriver } from "#infra/providers/cloudflare";
 import { withCloudflareQueueBindings } from "#infra/providers/cloudflare/queue";
-import { activeModelProviderFallbackChecks, withModelProviders } from "#infra/deployments/model-provider-health.mjs";
+import { activeModelProviderFallbackChecks, withModelProviders } from "#infra/deployments/routing/model-provider-health.mjs";
 import baseWorker, { AssetGenerationWorkflow } from "./worker.mjs";
 import { ASSET_GENERATION_COMPLETION_QUEUE } from "#services/asset-generator/src/index.mjs";
 

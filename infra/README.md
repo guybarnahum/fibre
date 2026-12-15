@@ -20,11 +20,11 @@ infra/
   providers/
     local/
     cloudflare/
-    aws/
 
   deployments/
-    environments/         # providers.yaml, local.yaml, cloudflare.yaml, bundled.mjs
-    provider-routing.mjs  # unified portable AI provider registry & fallback engine
+    environments/         # integrations.yaml, local.yaml, cloudflare.yaml, bundled.mjs
+    routing/              # portable AI provider registry, failover, certification & live overrides
+    cloudflare/           # shared Cloudflare activity, D1 cost, and DO router helpers
     world-kernel/
     birth-center/
     fibre-identity-authority/

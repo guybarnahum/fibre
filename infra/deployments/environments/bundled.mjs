@@ -1,19 +1,19 @@
 // Role in Fibre: Deployment composition (environments/bundled.mjs / deployment) for bundled Cloudflare environment manifests.
-// Merges the shared providers.yaml catalog with bundled environment overlays once for Workers.
-import providersYaml from "./providers.yaml";
+// Merges the shared integrations.yaml catalog with bundled environment overlays once for Workers.
+import integrationsYaml from "./integrations.yaml";
 import cloudflareDeploymentYaml from "./cloudflare.yaml";
 import localDeploymentYaml from "./local.yaml";
 import {
   parseDeploymentManifest,
-  parseProviderCatalog,
+  parseIntegrationCatalog,
   resolveServiceDeployment,
 } from "../manifest.mjs";
 
-export const BUNDLED_PROVIDER_CATALOG = parseProviderCatalog(providersYaml);
+export const BUNDLED_INTEGRATION_CATALOG = parseIntegrationCatalog(integrationsYaml);
 
 export const BUNDLED_DEPLOYMENT_MANIFESTS = Object.freeze({
-  local: parseDeploymentManifest(localDeploymentYaml, { providers: BUNDLED_PROVIDER_CATALOG }),
-  cloudflare: parseDeploymentManifest(cloudflareDeploymentYaml, { providers: BUNDLED_PROVIDER_CATALOG }),
+  local: parseDeploymentManifest(localDeploymentYaml, { catalog: BUNDLED_INTEGRATION_CATALOG }),
+  cloudflare: parseDeploymentManifest(cloudflareDeploymentYaml, { catalog: BUNDLED_INTEGRATION_CATALOG }),
 });
 
 export const CLOUDFLARE_DEPLOYMENT_MANIFEST = BUNDLED_DEPLOYMENT_MANIFESTS.cloudflare;

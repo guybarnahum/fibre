@@ -16,7 +16,7 @@ import { projectVisualIdentityThreadPresentation } from "#services/thread-presen
 import {
   selectImageIntegration,
   selectImageProviderProfile,
-} from "#infra/deployments/integration-selection.mjs";
+} from "#infra/deployments/routing/integration-selection.mjs";
 import { loadEnvironmentManifestSync } from "#infra/deployments/local-manifest.mjs";
 import { resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
 

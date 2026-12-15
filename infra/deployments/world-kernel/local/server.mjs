@@ -75,7 +75,7 @@ import {
   createWorldKernelHttpServer,
   listenWorldKernelHttpServer,
 } from "#services/world-kernel/src/http-server.mjs";
-import { lazyReasoningIntegration,selectReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
+import { lazyReasoningIntegration,selectReasoningIntegration } from "#infra/deployments/routing/integration-selection.mjs";
 import { resolveLocalServiceDeployment } from "#infra/deployments/local-manifest.mjs";
 import { createThreadPresentationPublisher } from "./thread-presentation-publisher.mjs";
 

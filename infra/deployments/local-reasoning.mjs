@@ -2,7 +2,7 @@
 // Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { loadEnvironmentManifestSync } from "./local-manifest.mjs";
 import { resolveServiceDeployment } from "./manifest.mjs";
-import { selectReasoningIntegration } from "./integration-selection.mjs";
+import { selectReasoningIntegration } from "./routing/integration-selection.mjs";
 
 const LOCAL_MANIFEST = loadEnvironmentManifestSync("local");
 

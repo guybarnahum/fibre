@@ -149,7 +149,7 @@ npm run infra:state-usage -- --date YYYY-MM-DD
 - `services/` — authoritative runtime services: `world-kernel`, `birth-center`, `fibre-identity-authority`, `thread-presentation`, `asset-generator`, `work-market`, `banking`, `payments`, `population-lab` ([README](services/README.md)).
 - `infra/` — `InfraDriver` ports, local/Cloudflare providers, and deployment manifests & Workers (including standalone `library`, `work-market`, `banking`, `payments`) ([README](infra/README.md)).
 - `integrations/` — replaceable LLM, embedding, image, book, geography, and open-licence `library` adapters ([README](integrations/README.md)).
-- `apps/` — internal operator apps (`admin-dashboard`, `status-page`, local `thread-editor`) ([README](apps/README.md)).
+- `apps/` — internal operator apps (`admin-dashboard`, `status-page`) ([README](apps/README.md)).
 - `tools/` — deployment (`cloud:*`, `library:*`, `economy:deploy`), `$0` dry-runs, `world:fast-forward`, model certification, `ops:health`, `goal:score`, and repo validation CLIs ([README](tools/README.md)).
 - `fixtures/`, `schemas/`, `artifacts/`, `data/` — synthetic inputs, early conceptual schemas, retained artifacts, and reference venue data.
 

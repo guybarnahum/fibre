@@ -200,8 +200,8 @@ async function main(argv) {
     import("#services/world-kernel/src/situated-life-store.mjs"), import("#services/world-kernel/src/semantic-state-store.mjs"),
     import("#services/world-kernel/src/autobiographical-memory-store.mjs"), import("#services/world-kernel/src/lived-experience-store.mjs"),
     import("#services/world-kernel/src/public-visitor-encounter.mjs"), import("#services/world-kernel/src/lived-now-regulation.mjs"),
-    import("../deployment/deployment-manifest.mjs"), import("#infra/deployments/integration-selection.mjs"),
-    import("#infra/deployments/model-certifications.mjs"), import("../deployment/cloudflare-operator.mjs"),
+    import("../deployment/deployment-manifest.mjs"), import("#infra/deployments/routing/integration-selection.mjs"),
+    import("#infra/deployments/routing/model-certifications.mjs"), import("../deployment/cloudflare-operator.mjs"),
     import("./model-recorded-requests.mjs"), import("./model-judges.mjs"),
     import("#services/world-kernel/src/world-schema-installation.mjs"), import("../deployment/world-schema-digest.mjs"),
   ]);

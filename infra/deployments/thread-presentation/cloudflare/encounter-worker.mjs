@@ -2,15 +2,15 @@
 // Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { createCloudflareCatalogPort, createCloudflareInfraDriver } from "#infra/providers/cloudflare";
 import baseWorker, { FibreAdminLiveDurableObject, FibrePresentationChannelDurableObject } from "./worker.mjs";
-import { createCloudflareActivityRecorder } from "#infra/deployments/cloudflare-activity.mjs";
+import { createCloudflareActivityRecorder } from "#infra/deployments/cloudflare/activity.mjs";
 import { resolveBundledServiceDeployment } from "#infra/deployments/environments/bundled.mjs";
-import { selectModerationRoute } from "#infra/deployments/integration-selection.mjs";
+import { selectModerationRoute } from "#infra/deployments/routing/integration-selection.mjs";
 import {
   clearModelProviderFallback,
   moderationProviderHealthCheck,
   recordModelProviderFallback,
   withModelProviders,
-} from "#infra/deployments/model-provider-health.mjs";
+} from "#infra/deployments/routing/model-provider-health.mjs";
 import {
   createConductReportStore,
   createInternalConductReportsApi,

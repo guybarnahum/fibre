@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createCloudflareDurableObjectServiceRouter } from "../cloudflare-do-service-router.mjs";
+import { createCloudflareDurableObjectServiceRouter } from "../cloudflare/do-service-router.mjs";
 
 function router() {
   return createCloudflareDurableObjectServiceRouter({

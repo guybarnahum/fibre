@@ -13,7 +13,7 @@ import { createGoogleModelAdapter } from "#integrations/ai/reasoning/google.mjs"
 import { createOpenAIModelAdapter } from "#integrations/ai/reasoning/openai.mjs";
 import { sha256 } from "#integrations/ai/persistence-common.mjs";
 import { PROMPTS } from "#services/world-kernel/src/generated/prompts.mjs";
-import defaultModelCertifications from "../../docs/validation/model-certifications.json" with { type: "json" };
+import defaultModelCertifications from "../../../docs/validation/model-certifications.json" with { type: "json" };
 import { assertCertifiedSecondary } from "./model-certifications.mjs";
 import {
   createFallbackExecutor,

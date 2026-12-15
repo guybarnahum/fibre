@@ -19,10 +19,10 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { loadDeploymentManifest, resolveServiceDeployment } from "../deployment/deployment-manifest.mjs";
-import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
+import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/deployments/routing/integration-selection.mjs";
 import { promptFor } from "#services/world-kernel/src/cognition-prompts.mjs";
 import { captures, pool } from "./model-recorded-requests.mjs";
-import { parseModelSpec } from "#infra/deployments/model-certifications.mjs";
+import { parseModelSpec } from "#infra/deployments/routing/model-certifications.mjs";
 import { FRICTION_READINGS, readingOf } from "./model-quality-criteria.mjs";
 import { createClaudeAdapter, JUDGE_TASKS } from "./model-judges.mjs";
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { EMPTY_CERTIFICATIONS, recordCertifications, uncertifiedRoutes } from "../model-certifications.mjs";
-import { routedReasoningIntegration } from "../integration-selection.mjs";
+import { EMPTY_CERTIFICATIONS, recordCertifications, uncertifiedRoutes } from "../routing/model-certifications.mjs";
+import { routedReasoningIntegration } from "../routing/integration-selection.mjs";
 
 const gemma = { kind:"ai.reasoning", provider:"cloudflare", config:{ model:"@cf/google/gemma-4-26b-a4b-it" } };
 const sol = { kind:"ai.reasoning", provider:"openai", config:{ model:"gpt-5.6-sol" } };

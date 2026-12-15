@@ -2,7 +2,7 @@
 // Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { createActivityRecorder } from "#infra/telemetry";
 import { createCloudflareActivityTelemetryPort } from "#infra/providers/cloudflare/telemetry";
-import { logD1Cost } from "./cloudflare-d1-cost.mjs";
+import { logD1Cost } from "./d1-cost.mjs";
 
 function nonEmpty(name, value) {
   if (typeof value !== "string" || value.trim() === "") throw new TypeError(`${name} is required`);

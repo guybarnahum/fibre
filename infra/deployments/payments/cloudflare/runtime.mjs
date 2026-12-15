@@ -10,7 +10,7 @@ import {
   createPaymentsService,
   openPaymentsStore,
 } from "#services/payments/src/index.mjs";
-import { createCloudflareDurableObjectServiceRouter } from "#infra/deployments/cloudflare-do-service-router.mjs";
+import { createCloudflareDurableObjectServiceRouter } from "#infra/deployments/cloudflare/do-service-router.mjs";
 
 export const PAYMENTS_SCOPE_ID = "payments";
 

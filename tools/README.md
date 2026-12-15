@@ -17,7 +17,7 @@
 | `validation/` | Goal Tree scorecard (`goal:score`) and standing acceptance checks |
 | `world/` | Rehearsing the World locally from a `world:snapshot` copy, days at a time in World time (`world:fast-forward`), plus `world:readout` and `world:cockpit-export`; see [world rehearsal](../docs/validation/world-rehearsal.md) |
 | `genesis/`, `appearance/`, `fid/`, `meet/`, `inside-fibre/`, `population-lab/`, `presentation/`, `providers/`, `inspect/` | Domain-specific operator CLIs and live probes |
-| `editor/` & `replays/m1/` | Loopback local Thread Editor server and retained M1 deterministic replay proof |
+| `replays/m1/` | Retained M1 deterministic replay proof |
 | `shared/` | Cross-tool helpers (`#repo-root`, local world state, progress heartbeat) |
 
 ## Cross-tree imports

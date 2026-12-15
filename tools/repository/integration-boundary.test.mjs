@@ -6,8 +6,8 @@ const repoRoot = new URL("../../", import.meta.url);
 const servicesRoot = new URL("services/", repoRoot);
 const infraProvidersRoot = new URL("infra/providers/", repoRoot);
 const integrationsRoot = new URL("integrations/", repoRoot);
-const integrationSelectionUrl = new URL("infra/deployments/integration-selection.mjs", repoRoot);
-const providersCatalogUrl = new URL("infra/deployments/environments/providers.yaml", repoRoot);
+const integrationSelectionUrl = new URL("infra/deployments/routing/integration-selection.mjs", repoRoot);
+const integrationsCatalogUrl = new URL("infra/deployments/environments/integrations.yaml", repoRoot);
 const localDeploymentUrl = new URL("infra/deployments/environments/local.yaml", repoRoot);
 const cloudflareDeploymentUrl = new URL("infra/deployments/environments/cloudflare.yaml", repoRoot);
 
@@ -86,18 +86,18 @@ test("deployment composition is the one place that maps stable selections to con
   assertSourceMatches(source, /#integrations\/ai\/image\/openai\.mjs/, "deployment selector must map OpenAI images");
   assertSourceMatches(source, /#integrations\/ai\/image\/bfl\.mjs/, "deployment selector must map BFL images");
 
-  const [providers, local, cloudflare] = await Promise.all([
-    text(providersCatalogUrl),
+  const [catalog, local, cloudflare] = await Promise.all([
+    text(integrationsCatalogUrl),
     text(localDeploymentUrl),
     text(cloudflareDeploymentUrl),
   ]);
-  assertSourceMatches(providers, /provider: openai/, "shared provider catalog must declare providers explicitly");
-  assertSourceMatches(providers, /asset-image-openai:\s*\n\s*kind: ai\.image\s*\n\s*provider: openai/, "shared provider catalog must declare OpenAI image generation");
-  assertSourceMatches(local, /providers: providers\.yaml/, "local deployment must inherit shared providers catalog");
+  assertSourceMatches(catalog, /provider: openai/, "shared integration catalog must declare providers explicitly");
+  assertSourceMatches(catalog, /asset-image-openai:\s*\n\s*kind: ai\.image\s*\n\s*provider: openai/, "shared integration catalog must declare OpenAI image generation");
+  assertSourceMatches(local, /catalog: integrations\.yaml/, "local deployment must inherit shared integrations catalog");
   assertSourceMatches(local, /dignityGuardian: guardian-openai/, "World Kernel reasoning must be selected by deployment");
-  assertSourceMatches(cloudflare, /providers: providers\.yaml/, "Cloudflare deployment must inherit shared providers catalog");
+  assertSourceMatches(cloudflare, /catalog: integrations\.yaml/, "Cloudflare deployment must inherit shared integrations catalog");
   assertSourceMatches(cloudflare, /openai-gpt-image-2-medium-v1: asset-image-openai/, "Cloudflare deployment must bind OpenAI image generation");
-  assertSourceOmits(providers, /(?:sk-|Bearer\s+[A-Za-z0-9])/, "provider catalog YAML must not contain secret values");
+  assertSourceOmits(catalog, /(?:sk-|Bearer\s+[A-Za-z0-9])/, "integration catalog YAML must not contain secret values");
   assertSourceOmits(local, /(?:sk-|Bearer\s+[A-Za-z0-9])/, "deployment YAML must not contain secret values");
   assertSourceOmits(cloudflare, /(?:sk-|Bearer\s+[A-Za-z0-9])/, "deployment YAML must not contain secret values");
 });
@@ -121,7 +121,7 @@ test("third-party integration implementations remain infrastructure- and topolog
 test("infrastructure providers remain service- and integration-unaware", async () => {
   for (const url of await sourceFiles(infraProvidersRoot)) {
     const source = await text(url);
-    assertSourceOmits(source, /#services\/|\/services\//, `infra provider imported service topology: ${url.pathname}`);
+    assertSourceOmits(source, /#services\/|\/services\/|(?:from|import)\s*\(?\s*["']fibre\//, `infra provider imported service topology: ${url.pathname}`);
     assertSourceOmits(source, /#integrations\/|\/integrations\//, `infra provider imported integration topology: ${url.pathname}`);
   }
 });

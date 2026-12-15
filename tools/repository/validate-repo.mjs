@@ -17,7 +17,7 @@ const required = [
   "docs/ai-context-manifest.json",
   "docs/foundations/constitution.md", "docs/foundations/invariants.md",
   "docs/state/current-state.md", "docs/architecture/thread-lifecycle.md",
-  "schemas/thread.schema.json", "apps/thread-editor/index.html"
+  "schemas/thread.schema.json",
 ];
 const requireGenerated = process.argv.includes("--generated");
 let failed = false;

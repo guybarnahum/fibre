@@ -9,9 +9,9 @@ import { migrateBirthState } from "#services/birth-center/src/birth-state-migrat
 import {rehearseStoredBirth,snapshotStoredBirthMaterial} from "#services/birth-center/src/birth-preflight.mjs";
 import {probeBirthModelSchemas} from "./birth-schema-probe.mjs";
 import {BIRTH_RESPONSE_SCHEMAS} from "#services/birth-center/src/model-response-schemas.mjs";
-import { modelProviderChecks, withModelProviders } from "#infra/deployments/model-provider-health.mjs";
-import { createCloudflareDurableObjectServiceRouter } from "#infra/deployments/cloudflare-do-service-router.mjs";
-import { selectReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
+import { modelProviderChecks, withModelProviders } from "#infra/deployments/routing/model-provider-health.mjs";
+import { createCloudflareDurableObjectServiceRouter } from "#infra/deployments/cloudflare/do-service-router.mjs";
+import { selectReasoningIntegration } from "#infra/deployments/routing/integration-selection.mjs";
 import { resolveBundledServiceDeployment } from "#infra/deployments/environments/bundled.mjs";
 import { createBirthCenterCloudflareRuntime, publishQueuedBirths } from "./runtime.mjs";
 

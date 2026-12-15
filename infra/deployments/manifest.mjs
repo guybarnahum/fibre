@@ -1,9 +1,9 @@
-// Role in Fibre: Deployment composition (manifest.mjs / deployment) for manifest (parseDeploymentYaml, parseProviderCatalog, normalizeDeploymentManifest, parseDeploymentManifest, resolveServiceDeployment).
+// Role in Fibre: Deployment composition (manifest.mjs / deployment) for manifest (parseDeploymentYaml, parseIntegrationCatalog, normalizeDeploymentManifest, parseDeploymentManifest, resolveServiceDeployment).
 // Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { INFRA_CAPABILITIES } from "#infra";
 
 export const FIBRE_DEPLOYMENT_SCHEMA = "fibre-deployment";
-export const FIBRE_PROVIDERS_SCHEMA = "fibre-providers";
+export const FIBRE_INTEGRATIONS_SCHEMA = "fibre-integrations";
 
 const INFRA_CAPABILITY_SET = new Set(INFRA_CAPABILITIES);
 
@@ -197,24 +197,24 @@ function mergeIntegrationOverlay(id, base, override) {
   };
 }
 
-export function normalizeProviderCatalog(value) {
-  plain("provider catalog", value);
-  allowedKeys("provider catalog", value, ["schema", "integrations"]);
-  if (value.schema !== FIBRE_PROVIDERS_SCHEMA) {
-    throw new TypeError(`unsupported provider catalog schema ${String(value.schema)}`);
+export function normalizeIntegrationCatalog(value) {
+  plain("integration catalog", value);
+  allowedKeys("integration catalog", value, ["schema", "integrations"]);
+  if (value.schema !== FIBRE_INTEGRATIONS_SCHEMA) {
+    throw new TypeError(`unsupported integration catalog schema ${String(value.schema)}`);
   }
-  const integrations = normalizeMap("provider catalog.integrations", value.integrations, normalizeIntegration);
-  return Object.freeze({ schema: FIBRE_PROVIDERS_SCHEMA, integrations });
+  const integrations = normalizeMap("integration catalog.integrations", value.integrations, normalizeIntegration);
+  return Object.freeze({ schema: FIBRE_INTEGRATIONS_SCHEMA, integrations });
 }
 
-export function parseProviderCatalog(text) {
-  return normalizeProviderCatalog(parseDeploymentYaml(text));
+export function parseIntegrationCatalog(text) {
+  return normalizeIntegrationCatalog(parseDeploymentYaml(text));
 }
 
-function resolveProviderCatalog(providers) {
-  if (providers === null || providers === undefined) return null;
-  if (typeof providers === "string") return parseProviderCatalog(providers);
-  return normalizeProviderCatalog(providers);
+function resolveIntegrationCatalog(catalog) {
+  if (catalog === null || catalog === undefined) return null;
+  if (typeof catalog === "string") return parseIntegrationCatalog(catalog);
+  return normalizeIntegrationCatalog(catalog);
 }
 
 function normalizeService(id, value, { runtimes, infra, integrations }) {
@@ -268,21 +268,21 @@ function mergeIntegrations(baseIntegrations, overlayIntegrations) {
   return Object.freeze(merged);
 }
 
-export function normalizeDeploymentManifest(value, { providers = null } = {}) {
+export function normalizeDeploymentManifest(value, { catalog = null } = {}) {
   plain("deployment manifest", value);
-  allowedKeys("deployment manifest", value, ["schema", "environment", "providers", "runtimes", "infra", "integrations", "services"]);
+  allowedKeys("deployment manifest", value, ["schema", "environment", "catalog", "runtimes", "infra", "integrations", "services"]);
   if (value.schema !== FIBRE_DEPLOYMENT_SCHEMA) throw new TypeError(`unsupported deployment schema ${String(value.schema)}`);
   const environment = nonEmpty("deployment manifest.environment", value.environment);
-  const providersRef = value.providers === undefined || value.providers === null
+  const catalogRef = value.catalog === undefined || value.catalog === null
     ? null
-    : nonEmpty("deployment manifest.providers", value.providers);
-  const catalog = resolveProviderCatalog(providers);
-  if (providersRef !== null && catalog === null) {
-    throw new TypeError(`deployment manifest requires provider catalog ${providersRef}`);
+    : nonEmpty("deployment manifest.catalog", value.catalog);
+  const resolvedCatalog = resolveIntegrationCatalog(catalog);
+  if (catalogRef !== null && resolvedCatalog === null) {
+    throw new TypeError(`deployment manifest requires integration catalog ${catalogRef}`);
   }
   const runtimes = normalizeMap("deployment manifest.runtimes", value.runtimes, normalizeRuntime);
   const infra = normalizeMap("deployment manifest.infra", value.infra, normalizeInfra);
-  const integrations = mergeIntegrations(catalog?.integrations ?? null, value.integrations);
+  const integrations = mergeIntegrations(resolvedCatalog?.integrations ?? null, value.integrations);
   plain("deployment manifest.services", value.services);
   const services = Object.freeze(Object.fromEntries(Object.entries(value.services).map(([id, service]) => {
     const normalizedId = nonEmpty("deployment service id", id);
@@ -292,7 +292,7 @@ export function normalizeDeploymentManifest(value, { providers = null } = {}) {
   return Object.freeze({
     schema: FIBRE_DEPLOYMENT_SCHEMA,
     environment,
-    ...(providersRef === null ? {} : { providers: providersRef }),
+    ...(catalogRef === null ? {} : { catalog: catalogRef }),
     runtimes,
     infra,
     integrations,

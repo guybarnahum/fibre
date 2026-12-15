@@ -11,7 +11,7 @@
 //   - Unadmitted / stillborn records never acquire projected personhood (`identity: null`).
 //   - Private home locations stay in `operatorCurrentPlace`, never `currentLocation`.
 //   - Each `threadId` appears at most once across admitted, stillborn, and activity-only rows.
-import { logD1Cost } from "#infra/deployments/cloudflare-d1-cost.mjs";
+import { logD1Cost } from "#infra/deployments/cloudflare/d1-cost.mjs";
 
 // ---------------------------------------------------------------------------
 // Identity Health Findings, Population Summary & Record Projection

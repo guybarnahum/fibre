@@ -13,10 +13,12 @@ Executable service deployments are organized service-first, then provider:
 
 ```text
 infra/deployments/
-  environments/           # providers.yaml catalog + local.yaml / cloudflare.yaml overlays + bundled.mjs
-  provider-routing.mjs    # unified AI provider registry + generic availability-only fallback engine
-  integration-selection.mjs
-  local-manifest.mjs      # synchronous Node manifest + providers.yaml loader
+  environments/           # integrations.yaml catalog + local.yaml / cloudflare.yaml overlays + bundled.mjs
+  routing/                # unified AI provider registry, failover, model certifications & live overrides
+  cloudflare/             # shared Cloudflare activity, D1 cost, and DO routing helpers
+  manifest.mjs            # deployment & integration catalog YAML parser/merger
+  local-manifest.mjs      # synchronous Node manifest + integrations.yaml loader
+  local-reasoning.mjs
   asset-generator/
     cloudflare/
   fibre-identity-authority/

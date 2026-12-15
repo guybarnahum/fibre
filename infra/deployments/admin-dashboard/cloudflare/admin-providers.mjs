@@ -3,8 +3,8 @@
 import {
   buildProvidersControlView,
   createProviderOverrideStore,
-} from "#infra/deployments/provider-overrides.mjs";
-import { activeModelProviderFallbackChecks } from "#infra/deployments/model-provider-fallback.mjs";
+} from "#infra/deployments/routing/provider-overrides.mjs";
+import { activeModelProviderFallbackChecks } from "#infra/deployments/routing/model-provider-fallback.mjs";
 import { readAdminInfraMonitor } from "./infra-monitor.mjs";
 import { json } from "./admin-service-proxies.mjs";
 

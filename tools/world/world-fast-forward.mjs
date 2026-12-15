@@ -150,7 +150,7 @@ async function main(argv) {
     import("../../services/world-kernel/src/lived-world-processes.mjs"), import("../../services/world-kernel/src/thread-journal-book.mjs"),
     import("../../services/world-kernel/src/lived-experience-store.mjs"), import("../../services/world-kernel/src/thread-life-rest-store.mjs"),
     import("../../services/world-kernel/src/lived-now-regulation.mjs"), import("../deployment/deployment-manifest.mjs"),
-    import("../../infra/deployments/integration-selection.mjs"), import("../../infra/deployments/model-certifications.mjs"),
+    import("../../infra/deployments/routing/integration-selection.mjs"), import("../../infra/deployments/routing/model-certifications.mjs"),
     import("../../integrations/geography/geonames.mjs"), import("../deployment/cloudflare-operator.mjs"),
     import("../model/model-recorded-requests.mjs"), import("./world-run-readout.mjs"),
     import("../../integrations/books/gutenberg-text.mjs"),

@@ -13,7 +13,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promptFor } from "#services/world-kernel/src/cognition-prompts.mjs";
-import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
+import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/deployments/routing/integration-selection.mjs";
 import { costOf, pool } from "./model-recorded-requests.mjs";
 
 const USAGE = "usage: model:memory-counterfactual -- --run <fast-forward dir> [--prompt <id>] [--limit 16] [--model gpt-5.6-sol] [--dry-run]";

@@ -57,7 +57,7 @@ The reference implementation is under `services/fibre-identity-authority/src/fid
 
 ## Provider adapters
 
-Media providers are injected behavior providers, not `InfraDriver` capabilities. Current image integrations are OpenAI and BFL, selected by deployment profile in `infra/deployments/integration-selection.mjs`.
+Media providers are injected behavior providers, not `InfraDriver` capabilities. Current image integrations are OpenAI and BFL, selected by deployment profile in `infra/deployments/routing/integration-selection.mjs`.
 
 Provider credentials remain deployment secrets and never enter jobs, provider witnesses, generation attempts, or generation records.
 

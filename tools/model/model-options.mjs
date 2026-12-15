@@ -7,7 +7,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadDeploymentManifest, resolveServiceDeployment } from "../deployment/deployment-manifest.mjs";
-import { CERTIFICATIONS_PATH } from "#infra/deployments/model-certifications.mjs";
+import { CERTIFICATIONS_PATH } from "#infra/deployments/routing/model-certifications.mjs";
 import { PROMPTS } from "#services/world-kernel/src/generated/prompts.mjs";
 
 const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));

@@ -48,7 +48,7 @@ import {
   createWorldReconciliationProcess,
   createWorldReconciliationRuntime,
 } from "#services/world-kernel/src/world-reconciliation-process.mjs";
-import { createCloudflareActivityRecorder } from "#infra/deployments/cloudflare-activity.mjs";
+import { createCloudflareActivityRecorder } from "#infra/deployments/cloudflare/activity.mjs";
 import {
   createCanonicalVisualRootBoundary,
   createThreadPresentationPublisher,

@@ -38,7 +38,7 @@ import { createScriptedGuardianModelAdapter } from "#services/world-kernel/test/
 import {
   selectImageIntegration,
   selectImageProviderProfile,
-} from "#infra/deployments/integration-selection.mjs";
+} from "#infra/deployments/routing/integration-selection.mjs";
 import { resolveLocalServiceDeployment } from "#infra/deployments/local-manifest.mjs";
 import { startWorldKernelFromEnvironment } from "./server.mjs";
 

@@ -8,7 +8,7 @@
 // - Queue consumers never let secondary telemetry failures abort `message.retry()` or drop later
 //   messages in a batch; terminal failures still call `message.retry()` so Cloudflare routes to DLQ.
 import { createCloudflareInfraDriver } from "#infra/providers/cloudflare";
-import { FibrePresentationChannelDurableObject } from "#infra/providers/cloudflare/presentation-channel-do";
+import { FibrePresentationChannelDurableObject } from "./presentation-channel-do.mjs";
 import { FibreAdminLiveDurableObject } from "./admin-live-do.mjs";
 import {
   ASSET_COMPLETION_ROUTE_PRESENTATION,
@@ -50,12 +50,12 @@ import { createThreadPresentationEmbodimentRewriteService } from "#services/worl
 import { createThreadPresentationServer } from "#services/world-kernel/src/thread-presentation-server.mjs";
 import {readVisualAgeAnchorAdmissions} from "#services/world-kernel/src/visual-age-anchor-catalog.mjs";
 import {admittedVisualAgeAnchors} from "#services/world-kernel/src/visual-age-anchors.mjs";
-import { createCloudflareActivityRecorder } from "#infra/deployments/cloudflare-activity.mjs";
+import { createCloudflareActivityRecorder } from "#infra/deployments/cloudflare/activity.mjs";
 import { BUNDLED_DEPLOYMENT_MANIFESTS } from "#infra/deployments/environments/bundled.mjs";
 import {
   selectImageProviderProfile,
   selectImageProviderRoute,
-} from "#infra/deployments/integration-selection.mjs";
+} from "#infra/deployments/routing/integration-selection.mjs";
 import { resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
 import {
   COMPLETION_QUEUE_MAX_RETRIES,

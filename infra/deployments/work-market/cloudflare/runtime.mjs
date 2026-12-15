@@ -4,7 +4,7 @@
 import { createCloudflareInfraDriver } from "#infra/providers/cloudflare";
 import { privateTokenAuthorized } from "#infra/service";
 import { createWorkMarketHandler, openWorkMarketStore } from "#services/work-market/src/index.mjs";
-import { createCloudflareDurableObjectServiceRouter } from "#infra/deployments/cloudflare-do-service-router.mjs";
+import { createCloudflareDurableObjectServiceRouter } from "#infra/deployments/cloudflare/do-service-router.mjs";
 
 export const WORK_MARKET_SCOPE_ID = "work_market";
 

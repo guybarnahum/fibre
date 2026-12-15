@@ -1,10 +1,10 @@
-schema: fibre-providers
+schema: fibre-integrations
 
-# Canonical AI provider catalog shared across environments (local, cloudflare,
-# and future cloud targets such as AWS). Environment manifests reference this
-# catalog via `providers: providers.yaml` and only declare environment-specific
-# overrides (such as deferred tiers or capture flags). Never place secret values
-# here; name only environment variables or runtime bindings.
+# Canonical AI/external integration catalog shared across environments (local,
+# cloudflare, and future cloud targets such as AWS). Environment manifests
+# reference this catalog via `catalog: integrations.yaml` and only declare
+# environment-specific overrides (such as deferred tiers or capture flags).
+# Never place secret values here; name only environment variables or bindings.
 
 integrations:
   lived-encounter-openai:

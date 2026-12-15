@@ -8,10 +8,10 @@ import {
 } from "#infra/deployments/local-reasoning.mjs";
 import { loadDeploymentManifestSync } from "#infra/deployments/local-manifest.mjs";
 import { parseDeploymentManifest, resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
-import { selectReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
+import { selectReasoningIntegration } from "#infra/deployments/routing/integration-selection.mjs";
 
 const LOCAL_MANIFEST_URL = new URL("../../../infra/deployments/environments/local.yaml", import.meta.url);
-const PROVIDERS_CATALOG_URL = new URL("../../../infra/deployments/environments/providers.yaml", import.meta.url);
+const INTEGRATIONS_CATALOG_URL = new URL("../../../infra/deployments/environments/integrations.yaml", import.meta.url);
 
 function response(body, { status = 200, requestId = "req_test" } = {}) {
   return {
@@ -24,7 +24,7 @@ function response(body, { status = 200, requestId = "req_test" } = {}) {
 
 test("deployment YAML owns reasoning provider/model selection without embedding secret values", () => {
   assert.doesNotMatch(readFileSync(LOCAL_MANIFEST_URL, "utf8"), /sk-[A-Za-z0-9]|AIza[A-Za-z0-9]/);
-  assert.doesNotMatch(readFileSync(PROVIDERS_CATALOG_URL, "utf8"), /sk-[A-Za-z0-9]|AIza[A-Za-z0-9]/);
+  assert.doesNotMatch(readFileSync(INTEGRATIONS_CATALOG_URL, "utf8"), /sk-[A-Za-z0-9]|AIza[A-Za-z0-9]/);
   const manifest = loadDeploymentManifestSync(LOCAL_MANIFEST_URL);
   const worldKernel = resolveServiceDeployment(manifest, "world-kernel");
   assert.equal(worldKernel.infra.driver, "local-v1");

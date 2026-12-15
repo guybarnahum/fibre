@@ -30,9 +30,9 @@ import {
   fidRenderPhotoDigest,
   verifyFidCardProof,
 } from "#services/fibre-identity-authority/src/index.mjs";
-import { createCloudflareDurableObjectServiceRouter } from "#infra/deployments/cloudflare-do-service-router.mjs";
+import { createCloudflareDurableObjectServiceRouter } from "#infra/deployments/cloudflare/do-service-router.mjs";
 import { CLOUDFLARE_DEPLOYMENT_MANIFEST } from "#infra/deployments/environments/bundled.mjs";
-import { selectImageProviderProfile } from "#infra/deployments/integration-selection.mjs";
+import { selectImageProviderProfile } from "#infra/deployments/routing/integration-selection.mjs";
 import { resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
 import { createFidCredentialCrypto } from "#integrations/fid-credentials/webcrypto.mjs";
 import { fidPhotoSourceMatchesCanonicalReference } from "#services/fibre-identity-authority/src/fid-photo-source-policy.mjs";

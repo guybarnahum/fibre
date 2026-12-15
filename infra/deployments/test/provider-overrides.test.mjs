@@ -6,12 +6,12 @@ import {
   buildProvidersControlView,
   createProviderOverrideStore,
   resolveEffectiveServiceDeployment,
-} from "../provider-overrides.mjs";
+} from "../routing/provider-overrides.mjs";
 import {
   selectModerationRoute,
   withReasoningFallback,
-} from "../integration-selection.mjs";
-import { clearModelProviderFallback } from "../model-provider-fallback.mjs";
+} from "../routing/integration-selection.mjs";
+import { clearModelProviderFallback } from "../routing/model-provider-fallback.mjs";
 
 const CLOUDFLARE_MANIFEST = loadEnvironmentManifestSync("cloudflare");
 

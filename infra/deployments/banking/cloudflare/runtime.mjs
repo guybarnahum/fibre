@@ -4,7 +4,7 @@
 import { createCloudflareInfraDriver } from "#infra/providers/cloudflare";
 import { privateTokenAuthorized } from "#infra/service";
 import { createBankingHandler, openBankingStore } from "#services/banking/src/index.mjs";
-import { createCloudflareDurableObjectServiceRouter } from "#infra/deployments/cloudflare-do-service-router.mjs";
+import { createCloudflareDurableObjectServiceRouter } from "#infra/deployments/cloudflare/do-service-router.mjs";
 
 export const BANKING_SCOPE_ID = "banking";
 

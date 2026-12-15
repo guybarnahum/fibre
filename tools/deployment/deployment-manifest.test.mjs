@@ -5,28 +5,28 @@ import { fileURLToPath } from "node:url";
 
 import {
   FIBRE_DEPLOYMENT_SCHEMA,
-  FIBRE_PROVIDERS_SCHEMA,
+  FIBRE_INTEGRATIONS_SCHEMA,
   loadDeploymentManifest,
   normalizeDeploymentManifest,
   parseDeploymentManifest,
   parseDeploymentYaml,
-  parseProviderCatalog,
+  parseIntegrationCatalog,
   resolveServiceDeployment,
 } from "./deployment-manifest.mjs";
 
-const providersCatalogUrl = new URL("../../infra/deployments/environments/providers.yaml", import.meta.url);
+const integrationsCatalogUrl = new URL("../../infra/deployments/environments/integrations.yaml", import.meta.url);
 const localManifestUrl = new URL("../../infra/deployments/environments/local.yaml", import.meta.url);
 const cloudflareManifestUrl = new URL("../../infra/deployments/environments/cloudflare.yaml", import.meta.url);
 
-async function providersCatalog() {
-  return parseProviderCatalog(await readFile(providersCatalogUrl, "utf8"));
+async function integrationsCatalog() {
+  return parseIntegrationCatalog(await readFile(integrationsCatalogUrl, "utf8"));
 }
 
 async function localManifestText() {
   return readFile(localManifestUrl, "utf8");
 }
 
-test("local deployment YAML merges shared providers.yaml and selects runtime, InfraDriver and integrations outside Fibre services", async () => {
+test("local deployment YAML merges shared integrations.yaml and selects runtime, InfraDriver and integrations outside Fibre services", async () => {
   const manifest = await loadDeploymentManifest(fileURLToPath(localManifestUrl));
   assert.equal(manifest.schema, FIBRE_DEPLOYMENT_SCHEMA);
 
@@ -44,9 +44,9 @@ test("local deployment YAML merges shared providers.yaml and selects runtime, In
   assert.equal(worldKernel.integrations.dignityGuardian.provider, "openai");
 });
 
-test("cloudflare environment overlay inherits providers.yaml defaults and merges environment-specific config", async () => {
-  const catalog = await providersCatalog();
-  assert.equal(catalog.schema, FIBRE_PROVIDERS_SCHEMA);
+test("cloudflare environment overlay inherits integrations.yaml defaults and merges environment-specific config", async () => {
+  const catalog = await integrationsCatalog();
+  assert.equal(catalog.schema, FIBRE_INTEGRATIONS_SCHEMA);
 
   const manifest = await loadDeploymentManifest(fileURLToPath(cloudflareManifestUrl));
   const worldKernel = resolveServiceDeployment(manifest, "world-kernel");
@@ -58,23 +58,23 @@ test("cloudflare environment overlay inherits providers.yaml defaults and merges
   assert.equal(worldKernel.integrations.livedNow.secrets.apiKey, "OPENAI_API_KEY");
 });
 
-test("manifest referencing providers.yaml fails closed if provider catalog is omitted", async () => {
+test("manifest referencing integrations.yaml fails closed if integration catalog is omitted", async () => {
   await assert.rejects(
     async () => parseDeploymentManifest(await localManifestText()),
-    /requires provider catalog providers\.yaml/,
+    /requires integration catalog integrations\.yaml/,
   );
 });
 
 test("service deployment fails closed on an unknown integration selection", async () => {
   const value = parseDeploymentYaml(await localManifestText());
-  const providers = await providersCatalog();
+  const catalog = await integrationsCatalog();
   value.services["world-kernel"].integrations.dignityGuardian = "missing-integration";
-  assert.throws(() => normalizeDeploymentManifest(value, { providers }), /unknown integration/);
+  assert.throws(() => normalizeDeploymentManifest(value, { catalog }), /unknown integration/);
 });
 
 test("runtime and InfraDriver selection may diverge cleanly for future clouds such as AWS", async () => {
   const value = parseDeploymentYaml(await localManifestText());
-  const providers = await providersCatalog();
+  const catalog = await integrationsCatalog();
   value.infra["future-aws"] = {
     provider: "aws",
     driver: "aws-v1",
@@ -82,7 +82,7 @@ test("runtime and InfraDriver selection may diverge cleanly for future clouds su
   };
   value.services["asset-generator"].infra = "future-aws";
 
-  const normalized = normalizeDeploymentManifest(value, { providers });
+  const normalized = normalizeDeploymentManifest(value, { catalog });
   const deployment = resolveServiceDeployment(normalized, "asset-generator");
   assert.equal(deployment.runtime.provider, "cloudflare");
   assert.equal(deployment.infra.provider, "aws");

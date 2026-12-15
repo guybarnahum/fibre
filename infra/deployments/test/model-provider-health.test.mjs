@@ -7,8 +7,8 @@ import {
   moderationProviderHealthCheck,
   resetModelProviderFallbacks,
   withModelProviders,
-} from "../model-provider-health.mjs";
-import { isProviderAvailabilityError, withReasoningFallback } from "../integration-selection.mjs";
+} from "../routing/model-provider-health.mjs";
+import { isProviderAvailabilityError, withReasoningFallback } from "../routing/integration-selection.mjs";
 import { criticalInfrastructureState } from "#apps/admin-dashboard/infra-critical-state.mjs";
 
 const reasoning = (provider, model) => ({ kind:"ai.reasoning", provider, config:{ model }, secrets:{ apiKey:"KEY" } });
