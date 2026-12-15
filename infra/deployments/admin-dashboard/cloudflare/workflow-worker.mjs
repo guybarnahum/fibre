@@ -4,7 +4,10 @@ import {WorkflowEntrypoint} from "cloudflare:workers";
 import {NonRetryableError} from "cloudflare:workflows";
 
 import {POPULATION_LAB_VISUAL_EXPERIMENT_VERSION} from "#services/population-lab/src/visual-experiment.mjs";
-import adminWorker from "./admin-worker.mjs";
+import {BUNDLED_DEPLOYMENT_MANIFESTS} from "#infra/deployments/environments/bundled.mjs";
+import adminWorker, {setDefaultDeploymentManifests} from "./admin-worker.mjs";
+
+setDefaultDeploymentManifests(BUNDLED_DEPLOYMENT_MANIFESTS);
 import {
   completeAdminPopulationLabVisualExperiment,
   failAdminPopulationLabVisualExperiment,

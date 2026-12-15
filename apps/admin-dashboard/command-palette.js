@@ -13,6 +13,7 @@ const NAV_COMMANDS = Object.freeze([
   { group: "Lab", title: "Libraries · World Media Catalogue", subtitle: "Browse open-licence articles, screenings, plays, essays & licence audit", href: "/library" },
   { group: "Lab", title: "Model Quality & Certifications", subtitle: "Blind review & G5.3 cognitive job status", href: "/model-quality" },
   { group: "Operate", title: "Conduct Monitoring", subtitle: "Public /meet visitor conduct reports & operator review (Option D)", href: "/conduct" },
+  { group: "Operate", title: "AI Providers & Live Failover", subtitle: "Pause depleted vendors & switch certified service ports without redeploying", href: "/providers" },
   { group: "Operate", title: "Birth Center", subtitle: "Initiate births, pending pipeline & stillborn", href: "/activity?mode=birth-center" },
   { group: "Operate", title: "Appearance Calibration Lab", subtitle: "Population Lab ancestry coverage & visual compare", href: "/appearance" },
   { group: "Operate", title: "Raw Activity Log", subtitle: "Cursor-paged service telemetry & errors", href: "/activity" },

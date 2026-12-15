@@ -350,7 +350,7 @@ test("Admin serves real pages and gives missing documents HTTP 404 instead of Ac
     }
     return new Response(text,{headers:{"Content-Type":path.endsWith(".html")||path==="/"?"text/html":"text/css"}});
   }}};
-  for(const path of ["/", "/goals", "/society", "/economy", "/conduct", "/library", "/libraries", "/lab/rehearsals", "/threads", "/activity", "/appearance", "/thread/thr_123"]){
+  for(const path of ["/", "/goals", "/society", "/economy", "/conduct", "/providers", "/library", "/libraries", "/lab/rehearsals", "/threads", "/activity", "/appearance", "/thread/thr_123"]){
     const response=await worker.fetch(new Request("https://admin.insidefibre.com"+path,
       {headers:{Accept:"text/html"}}),env);
     assert.equal(response.status,200,"Known Admin page "+path+" became unavailable");
@@ -640,4 +640,108 @@ test("Admin conduct monitoring proxies conduct reports and injects authenticated
   assert.equal(reviewed.report.status, "reviewed");
   assert.equal(reviewed.report.reviewedBy, "guy@insidefibre.com");
   assert.equal(reviewed.report.reviewNote, "Verified on transcript.");
+});
+
+test("Admin providers control persists vendor pause and certified overrides through FibreAdminInfraMonitor and refuses uncertified world-kernel switches", async () => {
+  const { loadEnvironmentManifestSync } = await import("#infra/deployments/local-manifest.mjs");
+  const {
+    FibreAdminInfraMonitor,
+    applyAdminProviderOverride,
+    applyAdminProviderPause,
+    readAdminProvidersView,
+    readInternalProviderOverrides,
+  } = await import("./admin-worker.mjs");
+
+  const storageMap = new Map();
+  const monitor = new FibreAdminInfraMonitor(
+    {
+      storage: {
+        get: async (key) => storageMap.get(key),
+        put: async (key, value) => { storageMap.set(key, value); },
+      },
+    },
+    {},
+  );
+  const privateToken = "admin-providers-private-token-1234";
+  const env = {
+    FIBRE_ENVIRONMENT: "staging",
+    FIBRE_PRIVATE_TOKEN: privateToken,
+    FIBRE_DEPLOYMENT_MANIFEST: loadEnvironmentManifestSync("cloudflare"),
+    INFRA_MONITOR: {
+      idFromName: (name) => name,
+      get: () => ({ fetch: (url, init) => monitor.fetch(new Request(url, init)) }),
+    },
+  };
+
+  // Pause openai via Admin API.
+  const pauseRes = await applyAdminProviderPause(
+    new Request("https://admin.insidefibre.com/api/providers/pause", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ provider: "openai", paused: true, reason: "Credits exhausted" }),
+    }),
+    env,
+    "guy@insidefibre.com",
+  );
+  assert.equal(pauseRes.status, 200);
+  const pausedPayload = await pauseRes.json();
+  assert.equal(pausedPayload.view.summary.pausedProviders, 1);
+
+  // Switch thread-presentation moderation to Llama Guard directly.
+  const overrideRes = await applyAdminProviderOverride(
+    new Request("https://admin.insidefibre.com/api/providers/override", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        serviceId: "thread-presentation",
+        port: "moderation",
+        integrationId: "host-moderation-cloudflare-llama-guard",
+        reason: "Pin backup while OpenAI is down",
+      }),
+    }),
+    env,
+    "guy@insidefibre.com",
+  );
+  assert.equal(overrideRes.status, 200);
+  const overriddenPayload = await overrideRes.json();
+  assert.equal(overriddenPayload.view.summary.activeOverrides, 1);
+
+  // Uncertified world-kernel override is refused.
+  await assert.rejects(
+    () => applyAdminProviderOverride(
+      new Request("https://admin.insidefibre.com/api/providers/override", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          serviceId: "world-kernel",
+          port: "livedNow",
+          integrationId: "lived-workers-ai-gemma4",
+        }),
+      }),
+      env,
+      "guy@insidefibre.com",
+    ),
+    /model:quality certification|has not passed model:quality/u,
+  );
+
+  // View and private internal endpoint reflect persisted state.
+  const view = await readAdminProvidersView(env);
+  assert.equal(view.audit.length, 2);
+
+  const deniedInternal = await readInternalProviderOverrides(
+    new Request("https://admin.insidefibre.com/internal/provider-overrides"),
+    env,
+  );
+  assert.equal(deniedInternal.status, 403);
+
+  const internalRes = await readInternalProviderOverrides(
+    new Request("https://admin.insidefibre.com/internal/provider-overrides", {
+      headers: { "x-fibre-private-token": privateToken },
+    }),
+    env,
+  );
+  assert.equal(internalRes.status, 200);
+  const internalState = await internalRes.json();
+  assert.equal(internalState.pausedProviders.openai.reason, "Credits exhausted");
+  assert.equal(internalState.portOverrides["thread-presentation::moderation"].integrationId, "host-moderation-cloudflare-llama-guard");
 });

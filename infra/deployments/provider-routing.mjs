@@ -131,10 +131,16 @@ export function createFallbackExecutor({
   primaryLabel = "primary",
   secondaryLabel = "secondary",
   shouldFallback = isProviderAvailabilityError,
+  isPrimaryPaused = () => false,
   log = console.warn,
   onFallback = null,
   onPrimaryRecovered = null,
 } = {}) {
+  const pausedError = () => Object.assign(
+    new Error(`primary provider ${primaryLabel} paused by operator; routing to ${secondaryLabel}`),
+    { code: "PROVIDER_PAUSED_BY_OPERATOR" },
+  );
+
   const noteFallback = (error) => {
     const errorCode = typeof error?.code === "string" ? error.code : "MODEL_PROVIDER_UNAVAILABLE";
     const detail = String(error?.message ?? error);
@@ -157,6 +163,11 @@ export function createFallbackExecutor({
 
   return Object.freeze({
     async execute(primaryFn, secondaryFn = null) {
+      if (typeof secondaryFn === "function" && isPrimaryPaused() === true) {
+        const error = pausedError();
+        noteFallback(error);
+        return secondaryFn(error);
+      }
       try {
         const result = await primaryFn();
         noteRecovery();
@@ -168,6 +179,13 @@ export function createFallbackExecutor({
       }
     },
     async *executeStream(primaryStreamFn, secondaryStreamFn = null) {
+      if (typeof secondaryStreamFn === "function" && isPrimaryPaused() === true) {
+        noteFallback(pausedError());
+        for await (const event of secondaryStreamFn()) {
+          yield event;
+        }
+        return;
+      }
       let emitted = false;
       try {
         for await (const event of primaryStreamFn()) {

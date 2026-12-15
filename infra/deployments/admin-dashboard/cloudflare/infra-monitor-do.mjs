@@ -4,6 +4,14 @@ import { sampleCloudflareResourceHealth } from "#infra/providers/cloudflare";
 import { monitorConfig } from "./infra-monitor.mjs";
 
 const SAMPLE_KEY = "sample";
+const PROVIDER_OVERRIDES_KEY = "provider_overrides_v1";
+
+function nonEmpty(name, value) {
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new TypeError(`${name} must be a non-empty string`);
+  }
+  return value.trim();
+}
 
 function json(status, payload) {
   return new Response(JSON.stringify(payload), {
@@ -80,6 +88,19 @@ export class FibreAdminInfraMonitor {
 
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.pathname === "/provider-overrides") {
+      if (request.method === "GET") {
+        const value = await this.state.storage.get(PROVIDER_OVERRIDES_KEY) ?? null;
+        return json(200, { value });
+      }
+      if (request.method === "PUT") {
+        let body = null;
+        try { body = await request.json(); } catch { return json(400, { error: "invalid_json" }); }
+        await this.state.storage.put(PROVIDER_OVERRIDES_KEY, body?.value ?? null);
+        return json(200, { ok: true, value: body?.value ?? null });
+      }
+      return json(405, { error: "method_not_allowed" });
+    }
     const environment = nonEmpty("environment", url.searchParams.get("environment"));
     const config = monitorConfig(this.env);
     if (request.method === "GET" && url.pathname === "/cached") {

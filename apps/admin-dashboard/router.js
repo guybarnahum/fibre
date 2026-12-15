@@ -19,6 +19,9 @@ if (threadMatch) {
 } else if (cleanPath === "/conduct") {
   document.title = "Fibre Admin · Conduct Monitoring";
   import("/conduct-ui.js").then(({ renderConductPage }) => renderConductPage());
+} else if (cleanPath === "/providers") {
+  document.title = "Fibre Admin · AI Providers";
+  import("/providers-ui.js").then(({ renderProvidersPage }) => renderProvidersPage());
 } else if (cleanPath === "/lab/rehearsals") {
   document.title = "Fibre Admin · Rehearsal Lab";
   import("/rehearsal-lab-ui.js").then(({ renderRehearsalLabPage }) => renderRehearsalLabPage());

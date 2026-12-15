@@ -5,6 +5,7 @@ import { assertModerationProvider } from "./contract.mjs";
 export function createFallbackModerationClassifier({
   primary,
   secondary = null,
+  primaryPaused = false,
   onFallback = null,
   onPrimaryRecovered = null,
   onFailure = null,
@@ -19,6 +20,12 @@ export function createFallbackModerationClassifier({
       : Object.freeze({ provider: secondary.provider, modelId: secondary.modelId, configured: secondary.configured }),
     async classify(utterance) {
       try {
+        if (primaryPaused === true && secondary !== null) {
+          throw Object.assign(
+            new Error(`primary moderation provider ${primary.provider} paused by operator`),
+            { code: "PROVIDER_PAUSED_BY_OPERATOR" },
+          );
+        }
         const result = await primary.classify(utterance);
         onPrimaryRecovered?.({ primary: { provider: primary.provider, modelId: primary.modelId } });
         return Object.freeze({ ...result, fallbackUsed: false });

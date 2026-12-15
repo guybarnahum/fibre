@@ -480,6 +480,7 @@ export function withReasoningFallback({
   secondary,
   service = "world-kernel",
   port = "reasoning",
+  primaryPaused = false,
   log = console.warn,
   onFallback = null,
   onPrimaryRecovered = null,
@@ -492,6 +493,7 @@ export function withReasoningFallback({
     primaryLabel: `${primary.provider ?? "primary"} ${primary.modelId ?? "unknown"}`,
     secondaryLabel: `${secondary.provider ?? "secondary"} ${secondary.modelId ?? "unknown"}`,
     shouldFallback: isProviderAvailabilityError,
+    isPrimaryPaused: () => primaryPaused === true,
     log,
     onFallback,
     onPrimaryRecovered,
@@ -561,7 +563,15 @@ export function routedReasoningIntegration(integrations, port, {
       : null;
     if (secondaryEntry === null) return primary;
     const secondary = lazyReasoningIntegration(secondaryEntry, options);
-    return withReasoningFallback({ primary, secondary, service, port: key, log, onFallback });
+    return withReasoningFallback({
+      primary,
+      secondary,
+      service,
+      port: key,
+      primaryPaused: entry?.config?.primaryPaused === true,
+      log,
+      onFallback,
+    });
   };
   const adapterFor = (request) => {
     const job = typeof request?.promptRef === "string" ? request.promptRef.split("@")[0] : null;
@@ -657,6 +667,7 @@ export function selectModerationRoute(serviceDeployment, {
   const classifier = createFallbackModerationClassifier({
     primary,
     secondary,
+    primaryPaused: primaryEntry.config?.primaryPaused === true,
     onFallback,
     onPrimaryRecovered,
     onFailure,

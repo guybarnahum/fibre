@@ -14,6 +14,7 @@ import baseWorker, {
   normalizeAdminPrincipalEmail,
 } from "./worker.mjs";
 import { readAdminInfraMonitor, readCachedInfraHealth } from "./infra-monitor.mjs";
+import { applyAdminProviderOverride, applyAdminProviderPause, readAdminProvidersView, readInternalProviderOverrides } from "./admin-providers.mjs";
 import { readAdminAppearanceCoverage } from "./appearance-coverage.mjs";
 import {createCloudflareAgeAnchorAdapter} from "./visual-age-anchors.mjs";
 import {
@@ -84,6 +85,7 @@ import {
 } from "./admin-service-proxies.mjs";
 
 export { FibreAdminInfraMonitor } from "./infra-monitor-do.mjs";
+export { applyAdminProviderOverride, applyAdminProviderPause, readAdminProvidersView, readInternalProviderOverrides, setDefaultDeploymentManifests } from "./admin-providers.mjs";
 export {
   proxyAdminLive,
   proxyConductReportReview,
@@ -150,8 +152,12 @@ const LIBRARY_EDITION_TEXT_ROUTE = /^\/api\/library\/editions\/([A-Za-z0-9_-]{8,
 const ECONOMY_OVERVIEW_ROUTE = "/api/economy/overview";
 const CONDUCT_REPORTS_ROUTE = "/api/conduct-reports";
 const CONDUCT_REPORT_REVIEW_ROUTE = /^\/api\/conduct-reports\/([^/]+)\/review$/u;
+const PROVIDERS_ROUTE = "/api/providers";
+const PROVIDERS_OVERRIDE_ROUTE = "/api/providers/override";
+const PROVIDERS_PAUSE_ROUTE = "/api/providers/pause";
 const ADMIN_LIVE_ROUTE = "/api/live";
 const INFRA_HEALTH_ROUTE = "/internal/infra-health";
+const INTERNAL_PROVIDER_OVERRIDES_ROUTE = "/internal/provider-overrides";
 
 // ---------------------------------------------------------------------------
 // Auth Gate
@@ -182,6 +188,13 @@ export default {
         return json(200, await readCachedInfraHealth({ env, environment }), "private, max-age=60");
       } catch (error) {
         return json(503, { error:"infra_health_unavailable", detail:error.message });
+      }
+    }
+    if (request.method === "GET" && url.pathname === INTERNAL_PROVIDER_OVERRIDES_ROUTE) {
+      try {
+        return await readInternalProviderOverrides(request, env);
+      } catch (error) {
+        return json(503, { error: "provider_overrides_unavailable", detail: error.message });
       }
     }
 
@@ -232,11 +245,14 @@ export default {
     const economyOverview = url.pathname === ECONOMY_OVERVIEW_ROUTE;
     const conductReports = url.pathname === CONDUCT_REPORTS_ROUTE;
     const conductReportReviewMatch = CONDUCT_REPORT_REVIEW_ROUTE.exec(url.pathname);
+    const providersView = url.pathname === PROVIDERS_ROUTE;
+    const providersOverride = url.pathname === PROVIDERS_OVERRIDE_ROUTE;
+    const providersPause = url.pathname === PROVIDERS_PAUSE_ROUTE;
     const societyOverview = url.pathname === SOCIETY_OVERVIEW_ROUTE;
     const adminLive = url.pathname === ADMIN_LIVE_ROUTE;
-    const adminGet = request.method === "GET" && (ageAnchorsMatch || ageAnchorCanonicalMatch || ageAnchorCandidateMatch || ageAnchorPortraitMatch || worldEvents || societyOverview || identityMatch || canonicalPhotoMatch || observatoryMatch || threadWorkCvMatch || journalMatch || repairMatch || fidPhotoCorrectionMatch || assetMatch || threadPopulation || threadPopulationEntryMatch || appearanceCoverageRequest || appearanceExperimentsRequest || appearanceExperimentMatch || appearanceExperimentReportMatch || appearanceExperimentCompareMatch || appearanceExperimentImageMatch || appearanceExperimentReviewMatch || appearanceExperimentApprovalMatch || threadBirth || birthItem || stillbornBirthsRequest || birthInspectionMatch || birthplaces || birthPlaceSearch || infraMonitor || libraryCatalog || libraryEditionTextMatch || economyOverview || conductReports || adminLive);
+    const adminGet = request.method === "GET" && (ageAnchorsMatch || ageAnchorCanonicalMatch || ageAnchorCandidateMatch || ageAnchorPortraitMatch || worldEvents || societyOverview || identityMatch || canonicalPhotoMatch || observatoryMatch || threadWorkCvMatch || journalMatch || repairMatch || fidPhotoCorrectionMatch || assetMatch || threadPopulation || threadPopulationEntryMatch || appearanceCoverageRequest || appearanceExperimentsRequest || appearanceExperimentMatch || appearanceExperimentReportMatch || appearanceExperimentCompareMatch || appearanceExperimentImageMatch || appearanceExperimentReviewMatch || appearanceExperimentApprovalMatch || threadBirth || birthItem || stillbornBirthsRequest || birthInspectionMatch || birthplaces || birthPlaceSearch || infraMonitor || libraryCatalog || libraryEditionTextMatch || economyOverview || conductReports || providersView || adminLive);
     const finVerify = url.pathname === FIN_VERIFY_ROUTE;
-    const adminPost = request.method === "POST" && (ageAnchorCleanupMatch || ageAnchorCandidateMatch || repairMatch || fidReissueMatch || fidPhotoCorrectionMatch || meetingMatch || finVerify || threadBirth || birthItem || infraMonitor || threadLabels || appearanceExperimentsRequest || appearanceExperimentVisualMatch || appearanceExperimentReviewMatch || appearanceExperimentReviewDecisionMatch || appearanceExperimentReviewReopenMatch || appearanceExperimentAlignmentMatch || appearanceExperimentRerunMatch || appearanceExperimentShadowMatch || appearanceExperimentCandidateMatch || appearanceExperimentApprovalMatch || appearanceExperimentAdmissionMatch || conductReportReviewMatch);
+    const adminPost = request.method === "POST" && (ageAnchorCleanupMatch || ageAnchorCandidateMatch || repairMatch || fidReissueMatch || fidPhotoCorrectionMatch || meetingMatch || finVerify || threadBirth || birthItem || infraMonitor || threadLabels || appearanceExperimentsRequest || appearanceExperimentVisualMatch || appearanceExperimentReviewMatch || appearanceExperimentReviewDecisionMatch || appearanceExperimentReviewReopenMatch || appearanceExperimentAlignmentMatch || appearanceExperimentRerunMatch || appearanceExperimentShadowMatch || appearanceExperimentCandidateMatch || appearanceExperimentApprovalMatch || appearanceExperimentAdmissionMatch || conductReportReviewMatch || providersOverride || providersPause);
     const adminDelete = request.method === "DELETE" && (appearanceExperimentMatch || appearanceExperimentAlignmentMatch);
     if (adminGet || adminPost || adminDelete) {
       const gate = await adminPrincipal(request, env);
@@ -263,6 +279,16 @@ export default {
           const operator = normalizeAdminPrincipalEmail(gate.principal);
           if (!operator) throw new Error("Authenticated operator identity is missing");
           return proxyConductReportReview(request, env, decodeId("reportId", conductReportReviewMatch[1]), operator);
+        }
+        if (providersView) {
+          return json(200, await readAdminProvidersView(env));
+        }
+        if (providersOverride || providersPause) {
+          const operator = normalizeAdminPrincipalEmail(gate.principal);
+          if (!operator) throw new Error("Authenticated operator identity is missing");
+          return providersOverride
+            ? applyAdminProviderOverride(request, env, operator)
+            : applyAdminProviderPause(request, env, operator);
         }
         if (libraryCatalog) {
           if (typeof env.LIBRARY?.fetch !== "function") {
@@ -752,6 +778,7 @@ export default {
         }
         if (fidPhotoCorrectionMatch) return json(error instanceof TypeError ? 400 : 503, { error:"fid_photo_correction_unavailable", detail:error.message });
         if (conductReports || conductReportReviewMatch) return json(error instanceof TypeError ? 400 : 503, { error:"conduct_reports_unavailable", detail:error.message });
+        if (providersView || providersOverride || providersPause) return json(error instanceof TypeError ? 400 : 503, { error:"providers_control_unavailable", detail:error.message });
         return json(error instanceof TypeError ? 400 : 503, {
           error: error instanceof TypeError ? "invalid_thread_resource" : "thread_identity_unavailable",
           detail: error.message,
