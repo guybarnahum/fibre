@@ -18,12 +18,8 @@ import {
 import { createAssetGenerationControlApi } from "#services/asset-generator/src/http/asset-generation-control-api.mjs";
 import { createCloudflareActivityRecorder } from "#infra/deployments/cloudflare-activity.mjs";
 import { shouldPublishAssetGenerationCompletion } from "../completion-routing.mjs";
-import cloudflareDeploymentYaml from "../../environments/cloudflare.yaml";
-import localDeploymentYaml from "../../environments/local.yaml";
-import {
-  parseDeploymentManifest,
-  resolveServiceDeployment,
-} from "#infra/deployments/manifest.mjs";
+import { BUNDLED_DEPLOYMENT_MANIFESTS } from "#infra/deployments/environments/bundled.mjs";
+import { resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
 import {
   selectImageIntegration,
   selectImageProviderRoute,
@@ -40,14 +36,9 @@ const HTTP_SERVICE = createService({
   health: { role: "workflow-host" },
 });
 
-const DEPLOYMENTS = Object.freeze({
-  local: parseDeploymentManifest(localDeploymentYaml),
-  cloudflare: parseDeploymentManifest(cloudflareDeploymentYaml),
-});
-
 function serviceDeployment(env) {
   const environment = env?.FIBRE_DEPLOYMENT_ENV;
-  const manifest = DEPLOYMENTS[environment];
+  const manifest = BUNDLED_DEPLOYMENT_MANIFESTS[environment];
   if (!manifest) throw new TypeError(`unsupported asset-generator deployment environment ${String(environment)}`);
   return resolveServiceDeployment(manifest, "asset-generator");
 }

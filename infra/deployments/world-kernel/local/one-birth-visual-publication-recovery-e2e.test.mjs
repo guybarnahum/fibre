@@ -39,16 +39,13 @@ import {
   selectImageIntegration,
   selectImageProviderProfile,
 } from "#infra/deployments/integration-selection.mjs";
-import { parseDeploymentManifest, resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
+import { resolveLocalServiceDeployment } from "#infra/deployments/local-manifest.mjs";
 import { startWorldKernelFromEnvironment } from "./server.mjs";
 
 const mina = JSON.parse(
   readFileSync(new URL("../../../../fixtures/threads/mina.thread.json", import.meta.url), "utf8"),
 );
-const LOCAL_MANIFEST = parseDeploymentManifest(
-  readFileSync(new URL("../../environments/local.yaml", import.meta.url), "utf8"),
-);
-const ASSET_DEPLOYMENT = resolveServiceDeployment(LOCAL_MANIFEST, "asset-generator");
+const ASSET_DEPLOYMENT = resolveLocalServiceDeployment("asset-generator", "local");
 const PRIVATE_TOKEN = "one-birth-visual-recovery-private-token";
 const THREAD_ID = "thr_one_birth_visual_recovery_001";
 const encoder = new TextEncoder();

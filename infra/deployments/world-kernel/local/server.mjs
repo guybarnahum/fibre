@@ -76,13 +76,10 @@ import {
   listenWorldKernelHttpServer,
 } from "#services/world-kernel/src/http-server.mjs";
 import { lazyReasoningIntegration,selectReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
-import { parseDeploymentManifest, resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
+import { resolveLocalServiceDeployment } from "#infra/deployments/local-manifest.mjs";
 import { createThreadPresentationPublisher } from "./thread-presentation-publisher.mjs";
 
-const LOCAL_MANIFEST = parseDeploymentManifest(
-  readFileSync(new URL("../../environments/local.yaml", import.meta.url), "utf8"),
-);
-const DEPLOYMENT = resolveServiceDeployment(LOCAL_MANIFEST, "world-kernel");
+const DEPLOYMENT = resolveLocalServiceDeployment("world-kernel", "local");
 if (DEPLOYMENT.runtime.provider !== "local-node") {
   throw new TypeError(`world-kernel local host requires local-node runtime, got ${DEPLOYMENT.runtime.provider}`);
 }

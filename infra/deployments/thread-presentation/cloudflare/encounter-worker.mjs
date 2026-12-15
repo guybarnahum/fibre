@@ -3,9 +3,7 @@
 import { createCloudflareCatalogPort, createCloudflareInfraDriver } from "#infra/providers/cloudflare";
 import baseWorker, { FibreAdminLiveDurableObject, FibrePresentationChannelDurableObject } from "./worker.mjs";
 import { createCloudflareActivityRecorder } from "#infra/deployments/cloudflare-activity.mjs";
-import cloudflareDeploymentYaml from "../../environments/cloudflare.yaml";
-import localDeploymentYaml from "../../environments/local.yaml";
-import { parseDeploymentManifest, resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
+import { resolveBundledServiceDeployment } from "#infra/deployments/environments/bundled.mjs";
 import { selectModerationRoute } from "#infra/deployments/integration-selection.mjs";
 import {
   clearModelProviderFallback,
@@ -226,14 +224,8 @@ async function readWorldSociety(env, threadIds) {
   return response.json();
 }
 
-const DEPLOYMENTS = Object.freeze({
-  local: parseDeploymentManifest(localDeploymentYaml),
-  cloudflare: parseDeploymentManifest(cloudflareDeploymentYaml),
-});
-
 function presentationDeployment(env) {
-  const manifest = DEPLOYMENTS[env?.FIBRE_DEPLOYMENT_ENV] ?? DEPLOYMENTS.cloudflare;
-  return resolveServiceDeployment(manifest, "thread-presentation");
+  return resolveBundledServiceDeployment("thread-presentation", env?.FIBRE_DEPLOYMENT_ENV);
 }
 
 function resolveHostModerationRoute(env, activityRecorder = null) {

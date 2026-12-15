@@ -1,16 +1,10 @@
 // Role in Fibre: Deployment composition (local-reasoning.mjs / deployment) for local reasoning (localReasoningSelection, createLocalReasoningAdapter).
 // Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
-import { readFileSync } from "node:fs";
-
-import {
-  parseDeploymentManifest,
-  resolveServiceDeployment,
-} from "./manifest.mjs";
+import { loadEnvironmentManifestSync } from "./local-manifest.mjs";
+import { resolveServiceDeployment } from "./manifest.mjs";
 import { selectReasoningIntegration } from "./integration-selection.mjs";
 
-const LOCAL_MANIFEST = parseDeploymentManifest(
-  readFileSync(new URL("./environments/local.yaml", import.meta.url), "utf8"),
-);
+const LOCAL_MANIFEST = loadEnvironmentManifestSync("local");
 
 function nonEmpty(name, value) {
   if (typeof value !== "string" || value.trim() === "") {

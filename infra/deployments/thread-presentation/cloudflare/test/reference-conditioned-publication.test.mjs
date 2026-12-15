@@ -17,10 +17,8 @@ import {
   selectImageIntegration,
   selectImageProviderProfile,
 } from "#infra/deployments/integration-selection.mjs";
-import {
-  parseDeploymentManifest,
-  resolveServiceDeployment,
-} from "#infra/deployments/manifest.mjs";
+import { loadEnvironmentManifestSync } from "#infra/deployments/local-manifest.mjs";
+import { resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
 
 const THREAD_ID = "thr_pr39_g2_04";
 const CHANNEL_ID = `presentation:${THREAD_ID}`;
@@ -44,8 +42,7 @@ function jsonResponse(payload, status = 200) {
 }
 
 async function deployment() {
-  const yaml = await readFile(new URL("../../../environments/cloudflare.yaml", import.meta.url), "utf8");
-  return parseDeploymentManifest(yaml);
+  return loadEnvironmentManifestSync("cloudflare");
 }
 
 async function admittedPresentationBundle() {

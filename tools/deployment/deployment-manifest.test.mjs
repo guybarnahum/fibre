@@ -1,23 +1,33 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 
 import {
   FIBRE_DEPLOYMENT_SCHEMA,
+  FIBRE_PROVIDERS_SCHEMA,
+  loadDeploymentManifest,
   normalizeDeploymentManifest,
   parseDeploymentManifest,
   parseDeploymentYaml,
+  parseProviderCatalog,
   resolveServiceDeployment,
 } from "./deployment-manifest.mjs";
 
+const providersCatalogUrl = new URL("../../infra/deployments/environments/providers.yaml", import.meta.url);
 const localManifestUrl = new URL("../../infra/deployments/environments/local.yaml", import.meta.url);
+const cloudflareManifestUrl = new URL("../../infra/deployments/environments/cloudflare.yaml", import.meta.url);
+
+async function providersCatalog() {
+  return parseProviderCatalog(await readFile(providersCatalogUrl, "utf8"));
+}
 
 async function localManifestText() {
   return readFile(localManifestUrl, "utf8");
 }
 
-test("local deployment YAML selects runtime, InfraDriver and integrations outside Fibre services", async () => {
-  const manifest = parseDeploymentManifest(await localManifestText());
+test("local deployment YAML merges shared providers.yaml and selects runtime, InfraDriver and integrations outside Fibre services", async () => {
+  const manifest = await loadDeploymentManifest(fileURLToPath(localManifestUrl));
   assert.equal(manifest.schema, FIBRE_DEPLOYMENT_SCHEMA);
 
   const assetGenerator = resolveServiceDeployment(manifest, "asset-generator");
@@ -34,14 +44,37 @@ test("local deployment YAML selects runtime, InfraDriver and integrations outsid
   assert.equal(worldKernel.integrations.dignityGuardian.provider, "openai");
 });
 
-test("service deployment fails closed on an unknown integration selection", async () => {
-  const value = parseDeploymentYaml(await localManifestText());
-  value.services["world-kernel"].integrations.dignityGuardian = "missing-integration";
-  assert.throws(() => normalizeDeploymentManifest(value), /unknown integration/);
+test("cloudflare environment overlay inherits providers.yaml defaults and merges environment-specific config", async () => {
+  const catalog = await providersCatalog();
+  assert.equal(catalog.schema, FIBRE_PROVIDERS_SCHEMA);
+
+  const manifest = await loadDeploymentManifest(fileURLToPath(cloudflareManifestUrl));
+  const worldKernel = resolveServiceDeployment(manifest, "world-kernel");
+  assert.equal(worldKernel.integrations.livedNow.provider, "openai");
+  assert.equal(worldKernel.integrations.livedNow.config.model, "gpt-5.6-sol");
+  assert.equal(worldKernel.integrations.livedNow.config.deferredServiceTier, "flex");
+  assert.equal(worldKernel.integrations.livedNow.config.cacheMode, "explicit");
+  assert.deepEqual(worldKernel.integrations.livedNow.config.captureDepths, ["gate", "deep"]);
+  assert.equal(worldKernel.integrations.livedNow.secrets.apiKey, "OPENAI_API_KEY");
 });
 
-test("runtime and InfraDriver selection may diverge without changing the service contract", async () => {
+test("manifest referencing providers.yaml fails closed if provider catalog is omitted", async () => {
+  await assert.rejects(
+    async () => parseDeploymentManifest(await localManifestText()),
+    /requires provider catalog providers\.yaml/,
+  );
+});
+
+test("service deployment fails closed on an unknown integration selection", async () => {
   const value = parseDeploymentYaml(await localManifestText());
+  const providers = await providersCatalog();
+  value.services["world-kernel"].integrations.dignityGuardian = "missing-integration";
+  assert.throws(() => normalizeDeploymentManifest(value, { providers }), /unknown integration/);
+});
+
+test("runtime and InfraDriver selection may diverge cleanly for future clouds such as AWS", async () => {
+  const value = parseDeploymentYaml(await localManifestText());
+  const providers = await providersCatalog();
   value.infra["future-aws"] = {
     provider: "aws",
     driver: "aws-v1",
@@ -49,7 +82,8 @@ test("runtime and InfraDriver selection may diverge without changing the service
   };
   value.services["asset-generator"].infra = "future-aws";
 
-  const deployment = resolveServiceDeployment(value, "asset-generator");
+  const normalized = normalizeDeploymentManifest(value, { providers });
+  const deployment = resolveServiceDeployment(normalized, "asset-generator");
   assert.equal(deployment.runtime.provider, "cloudflare");
   assert.equal(deployment.infra.provider, "aws");
   assert.equal(deployment.infra.driver, "aws-v1");

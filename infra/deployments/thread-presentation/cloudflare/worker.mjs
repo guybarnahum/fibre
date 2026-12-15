@@ -51,13 +51,12 @@ import { createThreadPresentationServer } from "#services/world-kernel/src/threa
 import {readVisualAgeAnchorAdmissions} from "#services/world-kernel/src/visual-age-anchor-catalog.mjs";
 import {admittedVisualAgeAnchors} from "#services/world-kernel/src/visual-age-anchors.mjs";
 import { createCloudflareActivityRecorder } from "#infra/deployments/cloudflare-activity.mjs";
-import cloudflareDeploymentYaml from "../../environments/cloudflare.yaml";
-import localDeploymentYaml from "../../environments/local.yaml";
+import { BUNDLED_DEPLOYMENT_MANIFESTS } from "#infra/deployments/environments/bundled.mjs";
 import {
   selectImageProviderProfile,
   selectImageProviderRoute,
 } from "#infra/deployments/integration-selection.mjs";
-import { parseDeploymentManifest, resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
+import { resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
 import {
   COMPLETION_QUEUE_MAX_RETRIES,
   completionQueueFailureDisposition,
@@ -72,14 +71,9 @@ const HTTP_SERVICE = createService({
 });
 const P3_CAN_THO_THREAD_ID = "thr_pr39_g2_04";
 const P3_MARKET_MEDIA_ID = "media_place_market";
-const DEPLOYMENTS = Object.freeze({
-  local: parseDeploymentManifest(localDeploymentYaml),
-  cloudflare: parseDeploymentManifest(cloudflareDeploymentYaml),
-});
-
 function deploymentManifest(env) {
   const environment = env?.FIBRE_DEPLOYMENT_ENV;
-  const manifest = DEPLOYMENTS[environment];
+  const manifest = BUNDLED_DEPLOYMENT_MANIFESTS[environment];
   if (!manifest) throw new TypeError(`unsupported thread-presentation deployment environment ${String(environment)}`);
   return manifest;
 }

@@ -4,10 +4,8 @@ import { readdir, readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-  parseDeploymentManifest,
-  resolveServiceDeployment,
-} from "#infra/deployments/manifest.mjs";
+import { loadEnvironmentManifestSync } from "#infra/deployments/local-manifest.mjs";
+import { resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
 
 const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const CLOUDFLARE_RUNTIME_PATTERN = /cloudflare:workers|@cloudflare\/|WorkflowEntrypoint|NonRetryableError|\bDurableObject\b|\bwrangler\b/;
@@ -58,9 +56,7 @@ test("domain source under core/src and services/*/src stays free of direct Cloud
 });
 
 test("Asset Generator and Thread Presentation Cloudflare composition share canonical storage and completion queue", async () => {
-  const manifest = parseDeploymentManifest(
-    await readFile(join(REPO_ROOT, "infra/deployments/environments/cloudflare.yaml"), "utf8"),
-  );
+  const manifest = loadEnvironmentManifestSync("cloudflare");
   const assetConfig = JSON.parse(
     await readFile(join(REPO_ROOT, "infra/deployments/asset-generator/cloudflare/wrangler.jsonc"), "utf8"),
   );

@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import {
-  parseDeploymentManifest,
-  resolveServiceDeployment,
-} from "../manifest.mjs";
+import { loadEnvironmentManifestSync } from "../local-manifest.mjs";
+import { resolveServiceDeployment } from "../manifest.mjs";
 import {
   selectImageIntegration,
   selectImageProviderProfile,
@@ -16,12 +13,8 @@ import {
 } from "../integration-selection.mjs";
 import { assertExpressionModelAdapter } from "#services/world-kernel/src/guardian-model-adapter.mjs";
 
-const local = parseDeploymentManifest(
-  readFileSync(new URL("../environments/local.yaml", import.meta.url), "utf8"),
-);
-const cloudflare = parseDeploymentManifest(
-  readFileSync(new URL("../environments/cloudflare.yaml", import.meta.url), "utf8"),
-);
+const local = loadEnvironmentManifestSync("local");
+const cloudflare = loadEnvironmentManifestSync("cloudflare");
 
 test("deployment composition constructs selected reasoning integration", () => {
   const worldKernel = resolveServiceDeployment(local, "world-kernel");

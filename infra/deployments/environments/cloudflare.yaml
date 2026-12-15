@@ -1,5 +1,6 @@
 schema: fibre-deployment
 environment: cloudflare
+providers: providers.yaml
 
 runtimes:
   cloudflare:
@@ -48,15 +49,10 @@ infra:
       - queues
       - workflows
 
+# Environment-specific overlays merged onto providers.yaml.
 integrations:
   lived-encounter-openai:
-    kind: ai.reasoning
-    provider: openai
     config:
-      model: gpt-5.6-sol
-      temperature: 0.3
-      topP: 1
-      reasoningEffort: none
       deferredServiceTier: flex
       cacheMode: explicit
       # Every job is recorded for replay, so each prompt can be certified
@@ -64,100 +60,6 @@ integrations:
       captureDepths:
         - gate
         - deep
-    secrets:
-      apiKey: OPENAI_API_KEY
-  # Workers AI candidates for the World's jobs, beside it on Cloudflare.
-  # Selected for a job by naming the job's prompt id under a service's
-  # integrations, e.g. "world.happening: lived-workers-ai-gemma4".
-  # Meaning of exchanges (S5b repair): embeddings for World's fact of how far
-  # an exchange repeats a Thread's earlier ones. World's measure, not cognition.
-  meaning-workers-ai-bge-m3:
-    kind: ai.embedding
-    provider: cloudflare
-    config:
-      model: "@cf/baai/bge-m3"
-      binding: AI
-    environment:
-      accountId: CLOUDFLARE_ACCOUNT_ID
-    secrets:
-      apiToken: CLOUDFLARE_AI_API_TOKEN
-  lived-workers-ai-gemma4:
-    kind: ai.reasoning
-    provider: cloudflare
-    config:
-      model: "@cf/google/gemma-4-26b-a4b-it"
-      binding: AI
-      # The room model:quality gives a candidate; a job routed here keeps it.
-      maxOutputTokens: 8000
-      temperature: 0.3
-      captureDepths:
-        - gate
-    environment:
-      accountId: CLOUDFLARE_ACCOUNT_ID
-    secrets:
-      apiToken: CLOUDFLARE_AI_API_TOKEN
-  lived-workers-ai-qwen3:
-    kind: ai.reasoning
-    provider: cloudflare
-    config:
-      model: "@cf/qwen/qwen3-30b-a3b-fp8"
-      binding: AI
-      maxOutputTokens: 2000
-    environment:
-      accountId: CLOUDFLARE_ACCOUNT_ID
-    secrets:
-      apiToken: CLOUDFLARE_AI_API_TOKEN
-  genesis-openai-creative:
-    kind: ai.reasoning
-    provider: openai
-    config:
-      model: gpt-5.1-2025-11-13
-      temperature: 0.3
-      topP: 1
-      reasoningEffort: none
-    secrets:
-      apiKey: OPENAI_API_KEY
-  genesis-openai-repair:
-    kind: ai.reasoning
-    provider: openai
-    config:
-      model: gpt-5.1-2025-11-13
-      temperature: 0
-      topP: 1
-      reasoningEffort: none
-    secrets:
-      apiKey: OPENAI_API_KEY
-  asset-image-openai:
-    kind: ai.image
-    provider: openai
-    config:
-      model: gpt-image-2-2026-04-21
-      acceptsReferenceObjects: true
-      presentationDefault: true
-      presentationReferenceDefault: true
-    secrets:
-      apiKey: OPENAI_API_KEY
-  host-moderation-openai:
-    kind: ai.moderation
-    provider: openai
-    config:
-      model: omni-moderation-latest
-      timeoutMs: 800
-      threshold: 0.5
-      secondaryIntegration: moderationSecondary
-    secrets:
-      apiKey: OPENAI_API_KEY
-  host-moderation-cloudflare-llama-guard:
-    kind: ai.moderation
-    provider: cloudflare
-    config:
-      model: "@cf/meta/llama-guard-3-8b"
-      binding: AI
-      timeoutMs: 1500
-    environment:
-      accountId: CLOUDFLARE_ACCOUNT_ID
-    secrets:
-      apiToken: CLOUDFLARE_AI_API_TOKEN
 
 services:
   world-kernel:

@@ -16,9 +16,16 @@ import { PROMPTS } from "#services/world-kernel/src/generated/prompts.mjs";
 import defaultModelCertifications from "../../docs/validation/model-certifications.json" with { type: "json" };
 import { assertCertifiedSecondary } from "./model-certifications.mjs";
 import {
-  clearModelProviderFallback,
-  recordModelProviderFallback,
-} from "./model-provider-fallback.mjs";
+  createFallbackExecutor,
+  createProviderRegistry,
+  isProviderAvailabilityError,
+} from "./provider-routing.mjs";
+
+export {
+  createFallbackExecutor,
+  createProviderRegistry,
+  isProviderAvailabilityError,
+};
 
 function nonEmpty(name, value) {
   if (typeof value !== "string" || value.trim() === "") throw new TypeError(`${name} must be a non-empty string`);
@@ -319,65 +326,137 @@ export function meteredReasoningIntegration(adapter, { port, log = console.log, 
   });
 }
 
-export function selectReasoningIntegration(value, { environment = process.env, fetchImpl = globalThis.fetch, observer = null } = {}) {
-  const chosen = selection("reasoning integration", value, "ai.reasoning");
-  const modelId = configured("reasoning integration config.model", chosen.config?.model);
-  // Workers AI: the Worker's AI binding when it has one, else the account's
-  // REST endpoint with a Workers AI token.
-  if (chosen.provider === "cloudflare") {
-    const binding = environment?.[chosen.config?.binding ?? "AI"];
-    const viaBinding = typeof binding?.run === "function";
-    return createCloudflareModelAdapter({
-      binding: viaBinding ? binding : null,
-      accountId: viaBinding ? null : environmentValue("reasoning integration environment", chosen.environment, "accountId", environment),
-      apiToken: viaBinding ? null : environmentValue("reasoning integration secrets", chosen.secrets, "apiToken", environment),
+// Unified pluggable AI provider registry across all four integration kinds.
+// Callers may pass `registry: DEFAULT_AI_PROVIDER_REGISTRY.extend(...)` to plug
+// in new vendors (e.g. AWS Bedrock, Anthropic) or test doubles without touching
+// core selection code.
+export const DEFAULT_MODERATION_PROVIDERS = Object.freeze({
+  openai(integration, { environment, fetchImpl }) {
+    const modelId = configured("moderation integration config.model", integration.config?.model);
+    const apiKey = environmentValue("moderation integration secrets", integration.secrets, "apiKey", environment, { required: false });
+    return createOpenAIModerationProvider({
+      apiKey,
       modelId,
+      baseUrl: integration.config?.baseUrl,
+      timeoutMs: integration.config?.timeoutMs,
+      threshold: integration.config?.threshold,
       fetchImpl,
-      observer,
-      maxOutputTokens: chosen.config?.maxOutputTokens,
-      timeoutMs: chosen.config?.timeoutMs,
-      retryLimit: chosen.config?.retryLimit,
-      retryDelayMs: chosen.config?.retryDelayMs,
-      temperature: chosen.config?.temperature ?? null,
-      thinking: chosen.config?.thinking === true,
-      ...(chosen.config?.structuredOutput ? { structuredOutput: chosen.config.structuredOutput } : {}),
     });
-  }
-  const apiKey = environmentValue("reasoning integration secrets", chosen.secrets, "apiKey", environment);
+  },
+  cloudflare(integration, { environment, fetchImpl }) {
+    const modelId = configured("moderation integration config.model", integration.config?.model);
+    const binding = environment?.[integration.config?.binding ?? "AI"] ?? null;
+    const accountId = environmentValue("moderation integration environment", integration.environment, "accountId", environment, { required: false });
+    const apiToken = environmentValue("moderation integration secrets", integration.secrets, "apiToken", environment, { required: false });
+    return createCloudflareModerationProvider({
+      binding: typeof binding?.run === "function" ? binding : null,
+      accountId,
+      apiToken,
+      modelId,
+      timeoutMs: integration.config?.timeoutMs,
+      fetchImpl,
+    });
+  },
+});
 
-  if (chosen.provider === "openai") {
-    return createOpenAIModelAdapter({
-      environment: { ...environment, OPENAI_API_KEY: apiKey },
-      modelId,
-      fetchImpl,
-      observer,
-      temperature: chosen.config?.temperature,
-      topP: chosen.config?.topP,
-      reasoningEffort: chosen.config?.reasoningEffort,
-      maxOutputTokens: chosen.config?.maxOutputTokens,
-      timeoutMs: chosen.config?.timeoutMs,
-      retryLimit: chosen.config?.retryLimit,
-      retryDelayMs: chosen.config?.retryDelayMs,
-      deferredServiceTier: chosen.config?.deferredServiceTier ?? null,
-      deferredTimeoutMs: chosen.config?.deferredTimeoutMs,
-      cacheMode: chosen.config?.cacheMode,
-    });
-  }
-  if (chosen.provider === "google") {
-    return createGoogleModelAdapter({
-      environment: { ...environment, GEMINI_API_KEY: apiKey },
-      modelId,
-      maxOutputTokens: chosen.config?.maxOutputTokens,
-      timeoutMs: chosen.config?.timeoutMs,
-      retryLimit: chosen.config?.retryLimit,
-      retryDelayMs: chosen.config?.retryDelayMs,
-      thinkingLevel: chosen.config?.thinkingLevel ?? null,
-      thinkingBudget: chosen.config?.thinkingBudget ?? null,
-      fetchImpl,
-      observer,
-    });
-  }
-  throw new TypeError(`unsupported reasoning integration provider ${chosen.provider}`);
+export const DEFAULT_AI_PROVIDER_REGISTRY = createProviderRegistry({
+  "ai.reasoning": {
+    cloudflare(chosen, { environment, fetchImpl, observer }) {
+      const modelId = configured("reasoning integration config.model", chosen.config?.model);
+      const binding = environment?.[chosen.config?.binding ?? "AI"];
+      const viaBinding = typeof binding?.run === "function";
+      return createCloudflareModelAdapter({
+        binding: viaBinding ? binding : null,
+        accountId: viaBinding ? null : environmentValue("reasoning integration environment", chosen.environment, "accountId", environment),
+        apiToken: viaBinding ? null : environmentValue("reasoning integration secrets", chosen.secrets, "apiToken", environment),
+        modelId,
+        fetchImpl,
+        observer,
+        maxOutputTokens: chosen.config?.maxOutputTokens,
+        timeoutMs: chosen.config?.timeoutMs,
+        retryLimit: chosen.config?.retryLimit,
+        retryDelayMs: chosen.config?.retryDelayMs,
+        temperature: chosen.config?.temperature ?? null,
+        thinking: chosen.config?.thinking === true,
+        ...(chosen.config?.structuredOutput ? { structuredOutput: chosen.config.structuredOutput } : {}),
+      });
+    },
+    openai(chosen, { environment, fetchImpl, observer }) {
+      const modelId = configured("reasoning integration config.model", chosen.config?.model);
+      const apiKey = environmentValue("reasoning integration secrets", chosen.secrets, "apiKey", environment);
+      return createOpenAIModelAdapter({
+        environment: { ...environment, OPENAI_API_KEY: apiKey },
+        modelId,
+        fetchImpl,
+        observer,
+        temperature: chosen.config?.temperature,
+        topP: chosen.config?.topP,
+        reasoningEffort: chosen.config?.reasoningEffort,
+        maxOutputTokens: chosen.config?.maxOutputTokens,
+        timeoutMs: chosen.config?.timeoutMs,
+        retryLimit: chosen.config?.retryLimit,
+        retryDelayMs: chosen.config?.retryDelayMs,
+        deferredServiceTier: chosen.config?.deferredServiceTier ?? null,
+        deferredTimeoutMs: chosen.config?.deferredTimeoutMs,
+        cacheMode: chosen.config?.cacheMode,
+      });
+    },
+    google(chosen, { environment, fetchImpl, observer }) {
+      const modelId = configured("reasoning integration config.model", chosen.config?.model);
+      const apiKey = environmentValue("reasoning integration secrets", chosen.secrets, "apiKey", environment);
+      return createGoogleModelAdapter({
+        environment: { ...environment, GEMINI_API_KEY: apiKey },
+        modelId,
+        maxOutputTokens: chosen.config?.maxOutputTokens,
+        timeoutMs: chosen.config?.timeoutMs,
+        retryLimit: chosen.config?.retryLimit,
+        retryDelayMs: chosen.config?.retryDelayMs,
+        thinkingLevel: chosen.config?.thinkingLevel ?? null,
+        thinkingBudget: chosen.config?.thinkingBudget ?? null,
+        fetchImpl,
+        observer,
+      });
+    },
+  },
+  "ai.embedding": {
+    cloudflare(chosen, { environment, fetchImpl }) {
+      const modelId = configured("meaning integration config.model", chosen.config?.model);
+      const binding = environment?.[chosen.config?.binding ?? "AI"];
+      const viaBinding = typeof binding?.run === "function";
+      return createCloudflareEmbeddingAdapter({
+        binding: viaBinding ? binding : null,
+        accountId: viaBinding ? null : environmentValue("meaning integration environment", chosen.environment, "accountId", environment),
+        apiToken: viaBinding ? null : environmentValue("meaning integration secrets", chosen.secrets, "apiToken", environment),
+        modelId,
+        fetchImpl,
+        timeoutMs: chosen.config?.timeoutMs,
+      });
+    },
+  },
+  "ai.image": {
+    openai(chosen, { environment, fetchImpl }) {
+      const model = configured("image integration config.model", chosen.config?.model);
+      const apiKey = environmentValue("image integration secrets", chosen.secrets, "apiKey", environment);
+      return createOpenAIImageProvider({ apiKey, model, fetchImpl });
+    },
+    bfl(chosen, { environment, fetchImpl }) {
+      const model = configured("image integration config.model", chosen.config?.model);
+      const apiKey = environmentValue("image integration secrets", chosen.secrets, "apiKey", environment);
+      return createBflFluxImageProvider({ apiKey, model, fetchImpl });
+    },
+  },
+  "ai.moderation": DEFAULT_MODERATION_PROVIDERS,
+});
+
+export function selectReasoningIntegration(value, {
+  environment = process.env,
+  fetchImpl = globalThis.fetch,
+  observer = null,
+  registry = DEFAULT_AI_PROVIDER_REGISTRY,
+} = {}) {
+  const chosen = selection("reasoning integration", value, "ai.reasoning");
+  configured("reasoning integration config.model", chosen.config?.model);
+  return registry.resolve(chosen, { environment, fetchImpl, observer });
 }
 
 // Where an operator tool finds a provider's credentials when it names only a
@@ -393,33 +472,9 @@ export function reasoningIntegrationFor(provider, model, config = {}) {
   return { kind: "ai.reasoning", provider, config: { ...config, model }, ...structuredClone(credentials) };
 }
 
-const AVAILABILITY_FALLBACK_CODES = new Set([
-  "MODEL_BILLING_QUOTA_EXHAUSTED",
-  "MODEL_RATE_LIMITED",
-  "MODEL_TIMEOUT",
-  "MODEL_TRANSPORT_ERROR",
-  "MODEL_PROVIDER_UNAVAILABLE",
-]);
-
-// Reasoning fallback fires ONLY on provider-availability errors (quota, 429, 5xx, timeout,
-// transport/outage) — never on request, schema, configuration, or validation errors.
-export function isProviderAvailabilityError(error) {
-  const code = typeof error?.code === "string" ? error.code : null;
-  if (code !== null && AVAILABILITY_FALLBACK_CODES.has(code)) return true;
-  const status = Number.isInteger(error?.httpStatus)
-    ? error.httpStatus
-    : Number.isInteger(error?.status)
-      ? error.status
-      : null;
-  if (code === "MODEL_HTTP_ERROR" || code === null) {
-    return status === 429 || (status !== null && status >= 500 && status < 600);
-  }
-  return false;
-}
-
-// Wraps a primary reasoning adapter with a certified secondary fallback adapter.
-// Falls back ONLY on provider-availability errors, logs a structured status fallback
-// event, and updates runtime model-provider health for Admin and the Status Page.
+// Wraps a primary reasoning adapter with a certified secondary fallback adapter
+// using the shared provider fallback executor (availability-only failover +
+// structured Status Page / Admin reporting).
 export function withReasoningFallback({
   primary,
   secondary,
@@ -427,57 +482,36 @@ export function withReasoningFallback({
   port = "reasoning",
   log = console.warn,
   onFallback = null,
+  onPrimaryRecovered = null,
 } = {}) {
   if (!primary || typeof primary.invoke !== "function") throw new TypeError("withReasoningFallback requires primary adapter");
   if (!secondary || typeof secondary.invoke !== "function") return primary;
-  const primaryLabel = `${primary.provider ?? "primary"} ${primary.modelId ?? "unknown"}`;
-  const secondaryLabel = `${secondary.provider ?? "secondary"} ${secondary.modelId ?? "unknown"}`;
-  const noteFallback = (error) => {
-    const errorCode = typeof error?.code === "string" ? error.code : "MODEL_PROVIDER_UNAVAILABLE";
-    const detail = String(error?.message ?? error);
-    const check = recordModelProviderFallback({
-      service,
-      port,
-      primary: primaryLabel,
-      secondary: secondaryLabel,
-      errorCode,
-      detail,
-      log,
-    });
-    onFallback?.({ service, port, primary: primaryLabel, secondary: secondaryLabel, errorCode, detail, check });
-  };
+  const executor = createFallbackExecutor({
+    service,
+    port,
+    primaryLabel: `${primary.provider ?? "primary"} ${primary.modelId ?? "unknown"}`,
+    secondaryLabel: `${secondary.provider ?? "secondary"} ${secondary.modelId ?? "unknown"}`,
+    shouldFallback: isProviderAvailabilityError,
+    log,
+    onFallback,
+    onPrimaryRecovered,
+  });
   return Object.freeze({
     ...primary,
-    async invoke(request) {
-      try {
-        const result = await primary.invoke(request);
-        clearModelProviderFallback({ service, port });
-        return result;
-      } catch (error) {
-        if (!isProviderAvailabilityError(error)) throw error;
-        noteFallback(error);
-        return secondary.invoke(request);
-      }
+    invoke(request) {
+      return executor.execute(
+        () => primary.invoke(request),
+        () => secondary.invoke(request),
+      );
     },
     ...(typeof primary.streamExpression !== "function" && typeof secondary.streamExpression !== "function" ? {} : {
-      async *streamExpression(request) {
-        let emitted = false;
-        try {
-          for await (const event of primary.streamExpression(request)) {
-            emitted = true;
-            yield event;
-          }
-          clearModelProviderFallback({ service, port });
-          return;
-        } catch (error) {
-          if (emitted || !isProviderAvailabilityError(error) || typeof secondary.streamExpression !== "function") {
-            throw error;
-          }
-          noteFallback(error);
-        }
-        for await (const event of secondary.streamExpression(request)) {
-          yield event;
-        }
+      streamExpression(request) {
+        return executor.executeStream(
+          () => primary.streamExpression(request),
+          typeof secondary.streamExpression === "function"
+            ? () => secondary.streamExpression(request)
+            : null,
+        );
       },
     }),
   });
@@ -550,84 +584,52 @@ export function routedReasoningIntegration(integrations, port, {
   });
 }
 
-// Meaning (S5b repair): an embedding port for World's own measures, never a
-// Thread's cognition. A service without one measures by shared words.
-export function selectMeaningIntegration(value, { environment = process.env, fetchImpl = globalThis.fetch } = {}) {
+// Meaning: an embedding port for World's own measures, never a Thread's cognition.
+// A service without one measures by shared words.
+export function selectMeaningIntegration(value, {
+  environment = process.env,
+  fetchImpl = globalThis.fetch,
+  registry = DEFAULT_AI_PROVIDER_REGISTRY,
+} = {}) {
   if (value === undefined || value === null) return null;
   const chosen = selection("meaning integration", value, "ai.embedding");
-  const modelId = configured("meaning integration config.model", chosen.config?.model);
-  if (chosen.provider !== "cloudflare") throw new TypeError(`unsupported meaning provider ${chosen.provider}`);
-  const binding = environment?.[chosen.config?.binding ?? "AI"];
-  const viaBinding = typeof binding?.run === "function";
-  return createCloudflareEmbeddingAdapter({
-    binding: viaBinding ? binding : null,
-    accountId: viaBinding ? null : environmentValue("meaning integration environment", chosen.environment, "accountId", environment),
-    apiToken: viaBinding ? null : environmentValue("meaning integration secrets", chosen.secrets, "apiToken", environment),
-    modelId, fetchImpl, timeoutMs: chosen.config?.timeoutMs,
-  });
+  configured("meaning integration config.model", chosen.config?.model);
+  return registry.resolve(chosen, { environment, fetchImpl });
 }
 
-export function selectImageIntegration(value, { environment = process.env, fetchImpl = globalThis.fetch } = {}) {
+export function selectImageIntegration(value, {
+  environment = process.env,
+  fetchImpl = globalThis.fetch,
+  registry = DEFAULT_AI_PROVIDER_REGISTRY,
+} = {}) {
   const chosen = selection("image integration", value, "ai.image");
-  const model = configured("image integration config.model", chosen.config?.model);
-  const apiKey = environmentValue("image integration secrets", chosen.secrets, "apiKey", environment);
-
-  if (chosen.provider === "openai") return createOpenAIImageProvider({ apiKey, model, fetchImpl });
-  if (chosen.provider === "bfl") return createBflFluxImageProvider({ apiKey, model, fetchImpl });
-  throw new TypeError(`unsupported image integration provider ${chosen.provider}`);
+  configured("image integration config.model", chosen.config?.model);
+  return registry.resolve(chosen, { environment, fetchImpl });
 }
-
-// Pluggable moderation provider registry (`kind: ai.moderation`).
-// Each factory receives `(integration, { environment, fetchImpl })` and returns
-// an object satisfying `ModerationProvider` (`{ provider, modelId, configured, classify }`).
-export const DEFAULT_MODERATION_PROVIDERS = Object.freeze({
-  openai(integration, { environment, fetchImpl }) {
-    const modelId = configured("moderation integration config.model", integration.config?.model);
-    const apiKey = environmentValue("moderation integration secrets", integration.secrets, "apiKey", environment, { required: false });
-    return createOpenAIModerationProvider({
-      apiKey,
-      modelId,
-      baseUrl: integration.config?.baseUrl,
-      timeoutMs: integration.config?.timeoutMs,
-      threshold: integration.config?.threshold,
-      fetchImpl,
-    });
-  },
-  cloudflare(integration, { environment, fetchImpl }) {
-    const modelId = configured("moderation integration config.model", integration.config?.model);
-    const binding = environment?.[integration.config?.binding ?? "AI"] ?? null;
-    const accountId = environmentValue("moderation integration environment", integration.environment, "accountId", environment, { required: false });
-    const apiToken = environmentValue("moderation integration secrets", integration.secrets, "apiToken", environment, { required: false });
-    return createCloudflareModerationProvider({
-      binding: typeof binding?.run === "function" ? binding : null,
-      accountId,
-      apiToken,
-      modelId,
-      timeoutMs: integration.config?.timeoutMs,
-      fetchImpl,
-    });
-  },
-});
 
 export function selectModerationIntegration(value, {
   environment = process.env,
   fetchImpl = globalThis.fetch,
-  providers = DEFAULT_MODERATION_PROVIDERS,
+  providers = null,
+  registry = DEFAULT_AI_PROVIDER_REGISTRY,
 } = {}) {
   const chosen = selection("moderation integration", value, "ai.moderation");
   configured("moderation integration config.model", chosen.config?.model);
-  const factory = providers?.[chosen.provider];
-  if (typeof factory !== "function") {
-    throw new TypeError(`unsupported moderation integration provider ${chosen.provider}`);
-  }
-  return assertModerationProvider(factory(chosen, { environment, fetchImpl }), `moderation provider ${chosen.provider}`);
+  const activeRegistry = providers !== null
+    ? registry.extend({ "ai.moderation": providers })
+    : registry;
+  return assertModerationProvider(
+    activeRegistry.resolve(chosen, { environment, fetchImpl }),
+    `moderation provider ${chosen.provider}`,
+  );
 }
 
 export function selectModerationRoute(serviceDeployment, {
   port = "moderation",
   environment = process.env,
   fetchImpl = globalThis.fetch,
-  providers = DEFAULT_MODERATION_PROVIDERS,
+  providers = null,
+  registry = DEFAULT_AI_PROVIDER_REGISTRY,
   onFallback = null,
   onPrimaryRecovered = null,
   onFailure = null,
@@ -637,7 +639,7 @@ export function selectModerationRoute(serviceDeployment, {
   }
   const primaryEntry = serviceDeployment.integrations?.[port] ?? null;
   if (primaryEntry === null) return null;
-  const primary = selectModerationIntegration(primaryEntry, { environment, fetchImpl, providers });
+  const primary = selectModerationIntegration(primaryEntry, { environment, fetchImpl, providers, registry });
   const secondaryPort = typeof primaryEntry.config?.secondaryIntegration === "string"
     ? primaryEntry.config.secondaryIntegration
     : null;
@@ -650,7 +652,7 @@ export function selectModerationRoute(serviceDeployment, {
     if (secondaryPort === port) {
       throw new TypeError(`moderation port ${port} cannot use itself as secondaryIntegration`);
     }
-    secondary = selectModerationIntegration(secondaryEntry, { environment, fetchImpl, providers });
+    secondary = selectModerationIntegration(secondaryEntry, { environment, fetchImpl, providers, registry });
   }
   const classifier = createFallbackModerationClassifier({
     primary,

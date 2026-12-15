@@ -36,7 +36,9 @@ integrations/
 
 ## Pluggable AI provider shapes
 
-All AI providers are configured declaratively in `infra/deployments/environments/{local,cloudflare}.yaml` under `integrations:` and selected by `infra/deployments/integration-selection.mjs`. Services never import concrete providers directly.
+All AI providers are declared once in `infra/deployments/environments/providers.yaml` (`schema: fibre-providers`) and inherited by thin environment overlays (`local.yaml`, `cloudflare.yaml`, and future cloud targets such as AWS) via `providers: providers.yaml`. Selection and primary-to-secondary failover run through one portable registry and fallback engine (`infra/deployments/provider-routing.mjs` + `infra/deployments/integration-selection.mjs`). Services never import concrete providers directly.
+
+Callers can extend `DEFAULT_AI_PROVIDER_REGISTRY` with `.extend({ "<kind>": { "<vendor>": factory } })` to plug in new cloud vendors (e.g. AWS Bedrock, Anthropic) or test doubles without modifying core selection code.
 
 | Integration kind | Primary / secondary config | Adapter contract shape | Selection entrypoint |
 |---|---|---|---|

@@ -2,8 +2,8 @@
 // Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import baseWorker, { FibreWorldDurableObject as BaseWorldDurableObject } from "./worker.mjs";
 import { createCloudflareActivityRecorder } from "#infra/deployments/cloudflare-activity.mjs";
-import cloudflareDeploymentYaml from "../../environments/cloudflare.yaml";
-import { parseDeploymentManifest, resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
+import { CLOUDFLARE_DEPLOYMENT_MANIFEST } from "#infra/deployments/environments/bundled.mjs";
+import { resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
 import { meteredReasoningIntegration,routedReasoningIntegration,selectMeaningIntegration } from "#infra/deployments/integration-selection.mjs";
 import { createLivedEncounterWriteApi } from "#services/world-kernel/src/lived-encounter-write-api.mjs";
 import { createEnvironmentalEncounterService } from "#services/world-kernel/src/lived-environmental-encounter.mjs";
@@ -50,7 +50,7 @@ import { ThreadGenomeExpressionStore } from "#services/world-kernel/src/thread-g
 import { createRelationshipInspectionApi,openRelationshipInspectionStore } from "#services/world-kernel/src/relationship-inspection.mjs";
 import { createThreadPresentationPublisher } from "../service-boundaries.mjs";
 
-const DEPLOYMENT = parseDeploymentManifest(cloudflareDeploymentYaml);
+const DEPLOYMENT = CLOUDFLARE_DEPLOYMENT_MANIFEST;
 const LIVED_ENCOUNTER_ROUTE = "/internal/lived-encounter";
 const ENVIRONMENTAL_ENCOUNTER_ROUTE = "/internal/environmental-encounter";
 const LIVED_NOW_ROUTE = "/internal/lived-now/ensure";

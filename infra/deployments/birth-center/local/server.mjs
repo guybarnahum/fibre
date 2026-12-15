@@ -1,7 +1,6 @@
 // Role in Fibre: Deployment composition (birth-center / local) for server (startBirthCenterFromEnvironment).
 // Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { createServer } from "node:http";
-import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -17,13 +16,10 @@ import {
   createBirthCenterRuntime,
 } from "#services/birth-center/src/runtime.mjs";
 import { selectReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
-import { parseDeploymentManifest, resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
+import { resolveLocalServiceDeployment } from "#infra/deployments/local-manifest.mjs";
 import { createWorldKernelBirthPublisher } from "./world-kernel-birth-publisher.mjs";
 
-const LOCAL_MANIFEST = parseDeploymentManifest(
-  readFileSync(new URL("../../environments/local.yaml", import.meta.url), "utf8"),
-);
-const DEPLOYMENT = resolveServiceDeployment(LOCAL_MANIFEST, "birth-center");
+const DEPLOYMENT = resolveLocalServiceDeployment("birth-center", "local");
 if (DEPLOYMENT.runtime.provider !== "local-node") {
   throw new TypeError(`birth-center local host requires local-node runtime, got ${DEPLOYMENT.runtime.provider}`);
 }

@@ -1,5 +1,6 @@
 schema: fibre-deployment
 environment: local
+providers: providers.yaml
 
 runtimes:
   node-local:
@@ -35,76 +36,6 @@ infra:
       - realtime
       - queues
       - workflows
-
-integrations:
-  lived-encounter-openai:
-    kind: ai.reasoning
-    provider: openai
-    config:
-      model: gpt-5.6-sol
-      temperature: 0.3
-      topP: 1
-      reasoningEffort: none
-    secrets:
-      apiKey: OPENAI_API_KEY
-  guardian-openai:
-    kind: ai.reasoning
-    provider: openai
-    config:
-      model: gpt-5.1-2025-11-13
-    secrets:
-      apiKey: OPENAI_API_KEY
-  genesis-openai-creative:
-    kind: ai.reasoning
-    provider: openai
-    config:
-      model: gpt-5.1-2025-11-13
-      temperature: 0.3
-      topP: 1
-      reasoningEffort: none
-    secrets:
-      apiKey: OPENAI_API_KEY
-  genesis-openai-repair:
-    kind: ai.reasoning
-    provider: openai
-    config:
-      model: gpt-5.1-2025-11-13
-      temperature: 0
-      topP: 1
-      reasoningEffort: none
-    secrets:
-      apiKey: OPENAI_API_KEY
-  asset-image-openai:
-    kind: ai.image
-    provider: openai
-    config:
-      model: gpt-image-2-2026-04-21
-      acceptsReferenceObjects: true
-      presentationDefault: true
-      presentationReferenceDefault: true
-    secrets:
-      apiKey: OPENAI_API_KEY
-  host-moderation-openai:
-    kind: ai.moderation
-    provider: openai
-    config:
-      model: omni-moderation-latest
-      timeoutMs: 800
-      threshold: 0.5
-      secondaryIntegration: moderationSecondary
-    secrets:
-      apiKey: OPENAI_API_KEY
-  host-moderation-cloudflare-llama-guard:
-    kind: ai.moderation
-    provider: cloudflare
-    config:
-      model: "@cf/meta/llama-guard-3-8b"
-      binding: AI
-      timeoutMs: 1500
-    environment:
-      accountId: CLOUDFLARE_ACCOUNT_ID
-    secrets:
-      apiToken: CLOUDFLARE_AI_API_TOKEN
 
 services:
   world-kernel:

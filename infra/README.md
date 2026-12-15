@@ -23,7 +23,8 @@ infra/
     aws/
 
   deployments/
-    environments/         # local.yaml, cloudflare.yaml
+    environments/         # providers.yaml, local.yaml, cloudflare.yaml, bundled.mjs
+    provider-routing.mjs  # unified portable AI provider registry & fallback engine
     world-kernel/
     birth-center/
     fibre-identity-authority/

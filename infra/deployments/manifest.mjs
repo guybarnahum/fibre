@@ -1,8 +1,9 @@
-// Role in Fibre: Deployment composition (manifest.mjs / deployment) for manifest (parseDeploymentYaml, normalizeDeploymentManifest, parseDeploymentManifest, resolveServiceDeployment).
+// Role in Fibre: Deployment composition (manifest.mjs / deployment) for manifest (parseDeploymentYaml, parseProviderCatalog, normalizeDeploymentManifest, parseDeploymentManifest, resolveServiceDeployment).
 // Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { INFRA_CAPABILITIES } from "#infra";
 
 export const FIBRE_DEPLOYMENT_SCHEMA = "fibre-deployment";
+export const FIBRE_PROVIDERS_SCHEMA = "fibre-providers";
 
 const INFRA_CAPABILITY_SET = new Set(INFRA_CAPABILITIES);
 
@@ -181,6 +182,41 @@ function normalizeIntegration(id, value) {
   });
 }
 
+function mergeIntegrationOverlay(id, base, override) {
+  plain(`deployment integration ${id}`, override);
+  allowedKeys(`deployment integration ${id}`, override, ["kind", "provider", "config", "environment", "secrets"]);
+  if (override.config !== undefined) plain(`deployment integration ${id}.config`, override.config);
+  if (override.environment !== undefined) plain(`deployment integration ${id}.environment`, override.environment);
+  if (override.secrets !== undefined) plain(`deployment integration ${id}.secrets`, override.secrets);
+  return {
+    kind: override.kind ?? base.kind,
+    provider: override.provider ?? base.provider,
+    config: { ...structuredClone(base.config), ...(override.config ? structuredClone(override.config) : {}) },
+    environment: { ...base.environment, ...(override.environment ?? {}) },
+    secrets: { ...base.secrets, ...(override.secrets ?? {}) },
+  };
+}
+
+export function normalizeProviderCatalog(value) {
+  plain("provider catalog", value);
+  allowedKeys("provider catalog", value, ["schema", "integrations"]);
+  if (value.schema !== FIBRE_PROVIDERS_SCHEMA) {
+    throw new TypeError(`unsupported provider catalog schema ${String(value.schema)}`);
+  }
+  const integrations = normalizeMap("provider catalog.integrations", value.integrations, normalizeIntegration);
+  return Object.freeze({ schema: FIBRE_PROVIDERS_SCHEMA, integrations });
+}
+
+export function parseProviderCatalog(text) {
+  return normalizeProviderCatalog(parseDeploymentYaml(text));
+}
+
+function resolveProviderCatalog(providers) {
+  if (providers === null || providers === undefined) return null;
+  if (typeof providers === "string") return parseProviderCatalog(providers);
+  return normalizeProviderCatalog(providers);
+}
+
 function normalizeService(id, value, { runtimes, infra, integrations }) {
   plain(`deployment service ${id}`, value);
   allowedKeys(`deployment service ${id}`, value, ["runtime", "infra", "integrations"]);
@@ -209,25 +245,63 @@ function normalizeMap(name, value, normalizer) {
   return Object.freeze(Object.fromEntries(entries));
 }
 
-export function normalizeDeploymentManifest(value) {
+function mergeIntegrations(baseIntegrations, overlayIntegrations) {
+  const merged = {};
+  if (baseIntegrations !== null) {
+    for (const [id, item] of Object.entries(baseIntegrations)) {
+      merged[id] = item;
+    }
+  }
+  if (overlayIntegrations !== undefined) {
+    plain("deployment manifest.integrations", overlayIntegrations);
+    for (const [id, item] of Object.entries(overlayIntegrations)) {
+      const normalizedId = nonEmpty("deployment manifest.integrations id", id);
+      const base = merged[normalizedId] ?? null;
+      merged[normalizedId] = base !== null
+        ? normalizeIntegration(normalizedId, mergeIntegrationOverlay(normalizedId, base, item))
+        : normalizeIntegration(normalizedId, item);
+    }
+  }
+  if (Object.keys(merged).length === 0) {
+    throw new TypeError("deployment manifest.integrations must not be empty");
+  }
+  return Object.freeze(merged);
+}
+
+export function normalizeDeploymentManifest(value, { providers = null } = {}) {
   plain("deployment manifest", value);
-  allowedKeys("deployment manifest", value, ["schema", "environment", "runtimes", "infra", "integrations", "services"]);
+  allowedKeys("deployment manifest", value, ["schema", "environment", "providers", "runtimes", "infra", "integrations", "services"]);
   if (value.schema !== FIBRE_DEPLOYMENT_SCHEMA) throw new TypeError(`unsupported deployment schema ${String(value.schema)}`);
   const environment = nonEmpty("deployment manifest.environment", value.environment);
+  const providersRef = value.providers === undefined || value.providers === null
+    ? null
+    : nonEmpty("deployment manifest.providers", value.providers);
+  const catalog = resolveProviderCatalog(providers);
+  if (providersRef !== null && catalog === null) {
+    throw new TypeError(`deployment manifest requires provider catalog ${providersRef}`);
+  }
   const runtimes = normalizeMap("deployment manifest.runtimes", value.runtimes, normalizeRuntime);
   const infra = normalizeMap("deployment manifest.infra", value.infra, normalizeInfra);
-  const integrations = normalizeMap("deployment manifest.integrations", value.integrations, normalizeIntegration);
+  const integrations = mergeIntegrations(catalog?.integrations ?? null, value.integrations);
   plain("deployment manifest.services", value.services);
   const services = Object.freeze(Object.fromEntries(Object.entries(value.services).map(([id, service]) => {
     const normalizedId = nonEmpty("deployment service id", id);
     return [normalizedId, normalizeService(normalizedId, service, { runtimes, infra, integrations })];
   })));
   if (Object.keys(services).length === 0) throw new TypeError("deployment manifest.services must not be empty");
-  return Object.freeze({ schema: FIBRE_DEPLOYMENT_SCHEMA, environment, runtimes, infra, integrations, services });
+  return Object.freeze({
+    schema: FIBRE_DEPLOYMENT_SCHEMA,
+    environment,
+    ...(providersRef === null ? {} : { providers: providersRef }),
+    runtimes,
+    infra,
+    integrations,
+    services,
+  });
 }
 
-export function parseDeploymentManifest(text) {
-  return normalizeDeploymentManifest(parseDeploymentYaml(text));
+export function parseDeploymentManifest(text, options = {}) {
+  return normalizeDeploymentManifest(parseDeploymentYaml(text), options);
 }
 
 export function resolveServiceDeployment(manifestValue, serviceId) {

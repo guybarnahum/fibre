@@ -31,9 +31,9 @@ import {
   verifyFidCardProof,
 } from "#services/fibre-identity-authority/src/index.mjs";
 import { createCloudflareDurableObjectServiceRouter } from "#infra/deployments/cloudflare-do-service-router.mjs";
-import cloudflareDeploymentYaml from "../../environments/cloudflare.yaml";
+import { CLOUDFLARE_DEPLOYMENT_MANIFEST } from "#infra/deployments/environments/bundled.mjs";
 import { selectImageProviderProfile } from "#infra/deployments/integration-selection.mjs";
-import { parseDeploymentManifest, resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
+import { resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
 import { createFidCredentialCrypto } from "#integrations/fid-credentials/webcrypto.mjs";
 import { fidPhotoSourceMatchesCanonicalReference } from "#services/fibre-identity-authority/src/fid-photo-source-policy.mjs";
 
@@ -51,7 +51,7 @@ const REISSUE_ROUTE = "/internal/fid/cards/reissue";
 const VERIFY_ROUTE = "/internal/fid/cards/verify";
 const PHOTO_CORRECTION_ROUTE = /^\/internal\/fid\/threads\/([^/]+)\/photo-corrections\/([^/]+)(\/preview|\/canonical|\/approve)?$/u;
 const PHOTO_CORRECTION_PREFIX = "fid_photo_correction_";
-const DEPLOYMENT = parseDeploymentManifest(cloudflareDeploymentYaml);
+const DEPLOYMENT = CLOUDFLARE_DEPLOYMENT_MANIFEST;
 const ASSET_DEPLOYMENT = resolveServiceDeployment(DEPLOYMENT, "asset-generator");
 const FID_TEMPLATE_VERSION = "fid-card-template-v0.3-ocean";
 const FID_TEMPLATE_LAYOUT = Object.freeze(oceanLayout);

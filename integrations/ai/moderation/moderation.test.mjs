@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
 
 import { assertModerationProvider } from "./contract.mjs";
 import { OPENAI_MODERATION_MODEL, createOpenAIModerationProvider } from "./openai.mjs";
 import { CLOUDFLARE_LLAMA_GUARD_MODEL, createCloudflareModerationProvider, parseLlamaGuardSelfHarm } from "./cloudflare.mjs";
 import { createFallbackModerationClassifier } from "./fallback.mjs";
-import { parseDeploymentManifest, resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
+import { loadEnvironmentManifestSync } from "#infra/deployments/local-manifest.mjs";
+import { resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
 import { selectModerationRoute } from "#infra/deployments/integration-selection.mjs";
 
 test("OpenAI moderation provider implements ModerationProvider and flags acute self-harm intent/instructions", async () => {
@@ -65,7 +64,7 @@ test("Cloudflare moderation provider flags only unsafe Suicide & Self-Harm respo
 });
 
 test("config-driven moderation route selects primary and secondary from cloudflare.yaml and supports pluggable custom providers", async () => {
-  const manifest = parseDeploymentManifest(await readFile(resolve("infra/deployments/environments/cloudflare.yaml"), "utf8"));
+  const manifest = loadEnvironmentManifestSync("cloudflare");
   const presentation = resolveServiceDeployment(manifest, "thread-presentation");
   const fallbacks = [];
   let recovered = 0;

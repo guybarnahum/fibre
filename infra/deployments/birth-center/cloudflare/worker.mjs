@@ -12,15 +12,11 @@ import {BIRTH_RESPONSE_SCHEMAS} from "#services/birth-center/src/model-response-
 import { modelProviderChecks, withModelProviders } from "#infra/deployments/model-provider-health.mjs";
 import { createCloudflareDurableObjectServiceRouter } from "#infra/deployments/cloudflare-do-service-router.mjs";
 import { selectReasoningIntegration } from "#infra/deployments/integration-selection.mjs";
-import cloudflareDeploymentYaml from "../../environments/cloudflare.yaml";
-import { parseDeploymentManifest, resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
+import { resolveBundledServiceDeployment } from "#infra/deployments/environments/bundled.mjs";
 import { createBirthCenterCloudflareRuntime, publishQueuedBirths } from "./runtime.mjs";
 
 const BIRTH_SCOPE_ID = "birth";
-const DEPLOYMENT = resolveServiceDeployment(
-  parseDeploymentManifest(cloudflareDeploymentYaml),
-  "birth-center",
-);
+const DEPLOYMENT = resolveBundledServiceDeployment("birth-center", "cloudflare");
 
 function reasoningProfile(name) {
   const selected = DEPLOYMENT.integrations?.[name];
