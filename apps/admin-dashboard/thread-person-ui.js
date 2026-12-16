@@ -1,11 +1,10 @@
 import { bindPortraitPreview, hidePortraitPreview, setPortraitPreviewSource, useThumbnailFallback } from "./portrait-preview.js";
 import { countryFlag } from "./thread-label-cache.js";
+import { currentThreadPlace, locationParts, threadLocationText } from "./thread-observatory-model.mjs";
+
+export { currentThreadPlace, threadLocationText };
 
 const portraitCache=new Map();
-
-function clean(value){
-  return typeof value==="string"&&value.trim()!==""?value.trim():null;
-}
 
 export {hidePortraitPreview as hideThreadPortraitPreview};
 
@@ -32,54 +31,6 @@ function preferredThreadPortrait(identity){
 
 export function preferredThreadPortraitUrl(identity){
   return preferredThreadPortrait(identity).url;
-}
-
-function locationParts(value){
-  if(value&&typeof value==="object"&&!Array.isArray(value)){
-    const city=clean(value.city??value.locality);
-    const country=clean(value.country);
-    const explicitCode=clean(value.countryCode)?.toUpperCase()??null;
-    const countryCode=explicitCode??(/^[A-Za-z]{2}$/u.test(country??"")?country.toUpperCase():null);
-    const displayName=clean(value.displayName)??([city,country].filter(Boolean).join(", ")||null);
-    if(city||country)return {city,country,displayName,countryCode};
-    return locationParts(displayName);
-  }
-  const text=clean(value);
-  if(text===null)return {city:null,country:null,displayName:null,countryCode:null};
-  if(text.includes("/")){
-    const [country,...cityParts]=text.split("/");
-    const city=cityParts.join("/").trim();
-    return {city:clean(city),country:clean(country),displayName:[clean(city),clean(country)].filter(Boolean).join(", "),countryCode:null};
-  }
-  const comma=text.lastIndexOf(",");
-  if(comma>0){
-    const city=clean(text.slice(0,comma));
-    const country=clean(text.slice(comma+1));
-    return {city,country,displayName:text,countryCode:null};
-  }
-  return {city:null,country:null,displayName:text,countryCode:null};
-}
-
-// The public/Admin population projection is deliberately city-granular.
-// Never display a private address, precise coordinate or invented residence.
-export function currentThreadPlace(location){
-  if(!location||!["place","transit"].includes(location.kind))return null;
-  const city=clean(location.locality);
-  const country=clean(location.country);
-  if(location.kind==="transit"&&(!city||city==="In transit"||!country)){
-    return {city:null,country:null,countryCode:null,displayName:"In transit"};
-  }
-  if(!city||!country)return null;
-  const displayName=[city,country].join(", ");
-  return {
-    city,country,countryCode:clean(location.countryCode)?.toUpperCase()??null,
-    displayName:location.kind==="transit"?"In transit · "+displayName:displayName,
-  };
-}
-
-export function threadLocationText(location,fallback=null){
-  const parts=locationParts(location??fallback);
-  return parts.displayName??"—";
 }
 
 export function threadLocationTooltip(location,fallback=null){
