@@ -142,7 +142,7 @@ export class ThreadDirectoryStore {
     });
     const names=["threads","fibre_civil_registrations","genesis_manifests",
       "genesis_world_specs","genesis_raised_language_corrections",
-      "thread_visual_publication_work","thaw_leases","runtime_sessions"];
+      "thread_visual_publication_work"];
     this.#tables=new Set(names.filter(name=>worldTableExists(this.#database,name)));
   }
 
@@ -163,7 +163,6 @@ export class ThreadDirectoryStore {
     const hasCivilRegistry = this.#tables.has("fibre_civil_registrations");
     const hasGenesis = this.#tables.has("genesis_manifests") && this.#tables.has("genesis_world_specs");
     const hasRaisedCorrections = this.#tables.has("genesis_raised_language_corrections");
-    const hasRuntime = this.#tables.has("thaw_leases") && this.#tables.has("runtime_sessions");
     const rows = this.#database.prepare(`
       WITH requested(thread_id) AS (SELECT value FROM json_each(?))
       SELECT
@@ -175,16 +174,15 @@ export class ThreadDirectoryStore {
         ${this.#tables.has("thread_visual_publication_work") ? "v.state" : "NULL"} AS reconciliation_state,
         ${this.#tables.has("thread_visual_publication_work") ? "v.last_error_json" : "NULL"} AS reconciliation_error_json,
         ${this.#tables.has("thread_visual_publication_work") ? "v.updated_at" : "NULL"} AS reconciliation_updated_at,
-        ${hasRuntime ? "s.status" : "NULL"} AS runtime_session_status,
-        ${hasRuntime ? "s.started_at" : "NULL"} AS runtime_started_at,
-        ${hasRuntime ? "l.status" : "NULL"} AS runtime_lease_status,
-        ${hasRuntime ? "l.expires_at" : "NULL"} AS runtime_expires_at
+        NULL AS runtime_session_status,
+        NULL AS runtime_started_at,
+        NULL AS runtime_lease_status,
+        NULL AS runtime_expires_at
       FROM requested q
       JOIN threads t ON t.thread_id=q.thread_id
       ${hasCivilRegistry ? "LEFT JOIN fibre_civil_registrations r ON r.thread_id=t.thread_id" : ""}
       ${hasGenesis ? "LEFT JOIN genesis_manifests m ON m.thread_id=t.thread_id AND m.publication_status='published' LEFT JOIN genesis_world_specs w ON w.world_spec_id=m.world_spec_id" : ""}
       ${this.#tables.has("thread_visual_publication_work") ? "LEFT JOIN thread_visual_publication_work v ON v.thread_id=t.thread_id" : ""}
-      ${hasRuntime ? "LEFT JOIN thaw_leases l ON l.thread_id=t.thread_id AND l.status='active' LEFT JOIN runtime_sessions s ON s.lease_id=l.lease_id AND s.status='active'" : ""}
       ORDER BY t.thread_id
     `).all(JSON.stringify(normalized));
     return rows.map(registryEntry);
@@ -223,7 +221,6 @@ export class ThreadDirectoryStore {
     const hasCivilRegistry = this.#tables.has("fibre_civil_registrations");
     const hasGenesis = this.#tables.has("genesis_manifests") && this.#tables.has("genesis_world_specs");
     const hasRaisedCorrections = this.#tables.has("genesis_raised_language_corrections");
-    const hasRuntime = this.#tables.has("thaw_leases") && this.#tables.has("runtime_sessions");
     if (fin !== null && !hasCivilRegistry) return [];
 
     const sql = `
@@ -236,15 +233,14 @@ export class ThreadDirectoryStore {
         ${this.#tables.has("thread_visual_publication_work") ? "v.state" : "NULL"} AS reconciliation_state,
         ${this.#tables.has("thread_visual_publication_work") ? "v.last_error_json" : "NULL"} AS reconciliation_error_json,
         ${this.#tables.has("thread_visual_publication_work") ? "v.updated_at" : "NULL"} AS reconciliation_updated_at,
-        ${hasRuntime ? "s.status" : "NULL"} AS runtime_session_status,
-        ${hasRuntime ? "s.started_at" : "NULL"} AS runtime_started_at,
-        ${hasRuntime ? "l.status" : "NULL"} AS runtime_lease_status,
-        ${hasRuntime ? "l.expires_at" : "NULL"} AS runtime_expires_at
+        NULL AS runtime_session_status,
+        NULL AS runtime_started_at,
+        NULL AS runtime_lease_status,
+        NULL AS runtime_expires_at
       FROM threads t
       ${hasCivilRegistry ? "LEFT JOIN fibre_civil_registrations r ON r.thread_id=t.thread_id" : ""}
       ${hasGenesis ? "LEFT JOIN genesis_manifests m ON m.thread_id=t.thread_id AND m.publication_status='published' LEFT JOIN genesis_world_specs w ON w.world_spec_id=m.world_spec_id" : ""}
       ${this.#tables.has("thread_visual_publication_work") ? "LEFT JOIN thread_visual_publication_work v ON v.thread_id=t.thread_id" : ""}
-      ${hasRuntime ? "LEFT JOIN thaw_leases l ON l.thread_id=t.thread_id AND l.status='active' LEFT JOIN runtime_sessions s ON s.lease_id=l.lease_id AND s.status='active'" : ""}
       ${fin === null ? "" : "WHERE r.fibre_identity_number=?"}
       ORDER BY t.thread_id ASC
       LIMIT ?

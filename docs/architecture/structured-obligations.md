@@ -5,7 +5,7 @@ last-reviewed: 2026-12-16
 canonical: true
 ---
 
-> **Lifecycle note (Dec 12, 2026):** The legacy M1–M3 standalone Goal Guardian / Dignity Guardian court was retired under [ADR-0046](../decisions/ADR-0046-embodied-dignity.md) in favor of embodied dignity on the living Body and SHA-256 bound Work Market contracts ([ADR-0047](../decisions/ADR-0047-economic-participation.md)). **Dec 16, 2026:** the obligation ledger's code (store, applicability store and domain) was retired from the runtime: nothing read or wrote it since the court's retirement, and it had no tests. It is recoverable from git at `ffad149`. The concept below stays **proposed** for future formal obligation surfaces; live commitments today are Work Market contracts. The ledger's tables, with any rows, stay in the World schema (`services/world-kernel/src/obligation-schema.mjs`) because the participation authorization schema still refers to them.
+> **Lifecycle note (Dec 12, 2026):** The legacy M1–M3 standalone Goal Guardian / Dignity Guardian court was retired under [ADR-0046](../decisions/ADR-0046-embodied-dignity.md) in favor of embodied dignity on the living Body and SHA-256 bound Work Market contracts ([ADR-0047](../decisions/ADR-0047-economic-participation.md)). **Dec 16, 2026:** the obligation ledger's code (store, applicability store and domain) was retired from the runtime: nothing read or wrote it since the court's retirement, and it had no tests. It is recoverable from git at `ffad149`. The concept below stays **proposed** for future formal obligation surfaces; live commitments today are Work Market contracts. On Dec 16, 2026 the ledger's tables, empty on staging, were dropped with the rest of the court's schema (`RETIRED_COURT_TABLES` in `services/world-kernel/src/thread-memories-schema.mjs`); a table holding any row is refused, never dropped.
 
 # Structured Obligation v1
 
@@ -283,7 +283,7 @@ The same verifier underlies live private inspection and the administrative offli
 
 ### Live private inspection
 
-The world-kernel exposes GET-only, private-token, loopback-only, `no-store` routes:
+As designed (these routes were removed with the court's code on Dec 16, 2026; this records the proposed shape), the world-kernel exposed GET-only, private-token, loopback-only, `no-store` routes:
 
 ```text
 GET /threads/:threadId/private/obligations

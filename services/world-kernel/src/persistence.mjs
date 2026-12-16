@@ -1,7 +1,6 @@
 // Role in Fibre: World Kernel core event-sourced store (WorldStore, openWorldStore).
 // Owns the append-only Thread event log (`thread_events`), the materialized head projection
-// (`threads`), idempotent command witnesses (`commands`), and M1-M3 private participation traces
-// (`activation_requests`, `request_appraisals`, `private_participation_stances`).
+// (`threads`) and idempotent command witnesses (`commands`).
 //
 // Storage & audit contract:
 // - Runtime reads on `schemaReady` databases trust admitted projections (`getThread` skips
@@ -35,13 +34,6 @@ import {
   validateThreadSnapshot,
 } from "./persistence-domain.mjs";
 import {
-  getPrivateRequestTrace as readPrivateRequestTrace,
-  listPrivateRequestTraces as listStoredPrivateRequestTraces,
-  recordPrivateStance as writePrivateStance,
-  recordRequestAppraisal as writeRequestAppraisal,
-  verifyPrivateRequestTrace as auditPrivateRequestTrace,
-} from "./private-participation-store.mjs";
-import {
   migrateDatabase,
   translateStorageError,
 } from "./persistence-sqlite.mjs";
@@ -61,10 +53,6 @@ export {
   LifecycleCommandError,
   IntegrityError,
   StorageBusyError,
-  PrivateRequestNotFoundError,
-  PrivateRequestConflictError,
-  PrivateStanceConflictError,
-  StaleAppraisalError,
   canonicalJson,
   sha256,
   threadStateHash,
@@ -315,14 +303,6 @@ export class WorldStore {
     return { thread: replayed, event, eventCount: events.length };
   }
 
-  #threadAtVersion(threadId, version) {
-    const replayed = this.#replayThrough(threadId, version);
-    if (replayed.event.resultingVersion !== version || replayed.thread.version !== version) {
-      throw new IntegrityError(`Thread ${threadId} has no event for snapshot version ${version}`);
-    }
-    return replayed.thread;
-  }
-
   #idempotentResult(command, digest, prior) {
     if (prior.command_digest !== digest) {
       throw new IdempotencyConflictError(
@@ -466,38 +446,6 @@ export class WorldStore {
     } catch (error) {
       throw translateStorageError(error);
     }
-  }
-
-  // ---------------------------------------------------------------------------
-  // Private Participation Traces (M1-M3 Request Appraisal & Private Stance)
-  // ---------------------------------------------------------------------------
-
-  #privateParticipationContext() {
-    return {
-      database: this.#database,
-      getThread: (threadId, options) => this.getThread(threadId, options),
-      threadAtVersion: (threadId, version) => this.#threadAtVersion(threadId, version),
-    };
-  }
-
-  getPrivateRequestTrace(threadId, requestId, options) {
-    return readPrivateRequestTrace(this.#privateParticipationContext(), threadId, requestId, options);
-  }
-
-  listPrivateRequestTraces(threadId) {
-    return listStoredPrivateRequestTraces(this.#privateParticipationContext(), threadId);
-  }
-
-  recordRequestAppraisal(record) {
-    return writeRequestAppraisal(this.#privateParticipationContext(), record);
-  }
-
-  recordPrivateStance(record) {
-    return writePrivateStance(this.#privateParticipationContext(), record);
-  }
-
-  verifyPrivateRequestTrace(threadId, requestId) {
-    return auditPrivateRequestTrace(this.#privateParticipationContext(), threadId, requestId);
   }
 
   // ---------------------------------------------------------------------------

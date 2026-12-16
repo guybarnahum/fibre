@@ -99,7 +99,7 @@ export function installWorldSchemas(storage,{deploymentGitSha="local",schemaDige
       "live_physical_venue_bindings","symbolic_genomes",
       "symbolic_genome_runtime_baselines","symbolic_genome_loci",
       "symbolic_genome_mutations","thread_journal_profiles",
-      "thread_visual_publication_work","thaw_leases","runtime_sessions",
+      "thread_visual_publication_work",
       "embodiment_current_heads","world_schema_installation",
       "live_world_contexts","live_world_source_places",
       "thread_life_rest","thread_life_rest_events",

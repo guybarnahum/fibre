@@ -2,7 +2,7 @@
 // Owns durable identity assertions, provenance, and civil registration records.
 import { resolvePromptAsset } from "#integrations/ai/reasoning/prompt-assets.mjs";
 import { assertId, canonicalJson, sha256 } from "./persistence-common.mjs";
-import { normalizeActivationRequest, requestFingerprint } from "./private-participation.mjs";
+import { normalizeActivationRequest, requestFingerprint } from "./activation-request.mjs";
 import { selectSemanticStateForAppraisal } from "./semantic-state.mjs";
 import { buildIdentityContextSourceBindings } from "./identity-context-provenance.mjs";
 

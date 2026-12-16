@@ -3,14 +3,14 @@
 //
 // Where this sits in Fibre:
 //   Local loopback HTTP transport for `WorldKernelService` (seed/read Threads,
-//   preview & apply lifecycle commands, private dignity appraisals/stances,
-//   integrity checks, and projection repair).
+//   preview & apply lifecycle commands, integrity checks, and projection
+//   repair).
 //
 // Security & boundary invariants:
 //   - Loopback-only binding (`127.0.0.1`, `::1`, `localhost`) plus strict Host
 //     header allowlist to defeat DNS-rebinding from browser contexts.
-//   - Separate constant-time tokens isolate private interiority routes
-//     (`x-fibre-private-token`) from operator admin routes (`x-fibre-admin-token`).
+//   - Operator admin routes require a constant-time `x-fibre-admin-token`; the
+//     private token is accepted here for the write APIs attached to this server.
 //   - Strict JSON content-type, exact-key payload validation, and body-size cap.
 import { createServer } from "node:http";
 import { randomUUID, timingSafeEqual } from "node:crypto";
@@ -20,10 +20,6 @@ import {
   IdempotencyConflictError,
   IntegrityError,
   LifecycleCommandError,
-  PrivateRequestConflictError,
-  PrivateRequestNotFoundError,
-  PrivateStanceConflictError,
-  StaleAppraisalError,
   StaleThreadVersionError,
   StorageBusyError,
   ThreadAlreadyExistsError,
@@ -136,20 +132,8 @@ function mapError(error) {
   if (error instanceof ThreadNotFoundError) {
     return new HttpProblemError(404, "THREAD_NOT_FOUND", error.message);
   }
-  if (error instanceof PrivateRequestNotFoundError) {
-    return new HttpProblemError(404, "PRIVATE_REQUEST_NOT_FOUND", error.message);
-  }
   if (error instanceof ThreadAlreadyExistsError) {
     return new HttpProblemError(409, "THREAD_ALREADY_EXISTS", error.message);
-  }
-  if (error instanceof PrivateRequestConflictError) {
-    return new HttpProblemError(409, "PRIVATE_REQUEST_CONFLICT", error.message);
-  }
-  if (error instanceof PrivateStanceConflictError) {
-    return new HttpProblemError(409, "PRIVATE_STANCE_CONFLICT", error.message);
-  }
-  if (error instanceof StaleAppraisalError) {
-    return new HttpProblemError(409, "STALE_APPRAISAL", error.message);
   }
   if (error instanceof StaleThreadVersionError) {
     return new HttpProblemError(409, "STALE_THREAD_VERSION", error.message);
@@ -243,23 +227,6 @@ function routeParts(request) {
   return url.pathname.split("/").filter(Boolean).map(decodeSegment);
 }
 
-function requirePrivateAccess(request, privateToken) {
-  if (privateToken === null) {
-    throw new HttpProblemError(
-      503,
-      "PRIVATE_ACCESS_DISABLED",
-      "Private request access is not enabled",
-    );
-  }
-  if (!safeTokenEqual(request.headers["x-fibre-private-token"], privateToken)) {
-    throw new HttpProblemError(
-      403,
-      "PRIVATE_TOKEN_REQUIRED",
-      "A valid private-access token is required",
-    );
-  }
-}
-
 // ---------------------------------------------------------------------------
 // HTTP Server Factory & Lifecycle Helpers
 // ---------------------------------------------------------------------------
@@ -324,67 +291,6 @@ export function createWorldKernelHttpServer({
         if (parts.length === 3 && parts[2] === "integrity") {
           if (method !== "GET") throw methodNotAllowed("GET");
           return writeJson(response, 200, service.verifyThreadIntegrity(threadId), requestId);
-        }
-
-        if (parts.length >= 3 && parts[2] === "private") {
-          requirePrivateAccess(request, privateToken);
-          if (parts.length >= 4 && parts[3] === "requests") {
-            if (parts.length === 4) {
-              if (method === "GET") {
-                return writeJson(
-                  response,
-                  200,
-                  { requests: service.listPrivateRequestSummaries(threadId) },
-                  requestId,
-                );
-              }
-              if (method === "POST") {
-                const body = await readJson(request, maxBodyBytes);
-                assertExactKeys("request body", body, [
-                  "request",
-                  "selection",
-                  "policy",
-                  "occurredAt",
-                  "causationId",
-                  "correlationId",
-                ]);
-                const result = service.recordRequestAppraisal(threadId, body);
-                return writeJson(response, result.idempotent ? 200 : 201, result, requestId);
-              }
-              throw methodNotAllowed("GET, POST");
-            }
-            const privateRequestId = parts[4];
-            if (parts.length === 5) {
-              if (method !== "GET") throw methodNotAllowed("GET");
-              return writeJson(
-                response,
-                200,
-                { trace: service.getPrivateRequestTrace(threadId, privateRequestId) },
-                requestId,
-              );
-            }
-            if (parts.length === 6 && parts[5] === "integrity") {
-              if (method !== "GET") throw methodNotAllowed("GET");
-              return writeJson(
-                response,
-                200,
-                service.verifyPrivateRequestTrace(threadId, privateRequestId),
-                requestId,
-              );
-            }
-            if (parts.length === 6 && parts[5] === "stance") {
-              if (method !== "POST") throw methodNotAllowed("POST");
-              const body = await readJson(request, maxBodyBytes);
-              assertExactKeys("request body", body, [
-                "assessment",
-                "recordedAt",
-                "causationId",
-                "correlationId",
-              ]);
-              const result = service.recordPrivateStance(threadId, privateRequestId, body);
-              return writeJson(response, result.idempotent ? 200 : 201, result, requestId);
-            }
-          }
         }
 
         if (parts.length === 4 && parts[2] === "commands" && parts[3] === "preview") {

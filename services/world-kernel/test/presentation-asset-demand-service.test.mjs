@@ -8,8 +8,6 @@ import {
   createPresentationAssetDemandService,
   presentationAssetDemandCatalogKey,
 } from "../src/presentation-asset-demand-service.mjs";
-import { planWorldPresentationAssetSlots } from "../src/world-presentation-asset-planner.mjs";
-import { planExperiencePresentationAssetSlots } from "../src/experience-presentation-asset-planner.mjs";
 
 function missingSlot({
   slotKey = "thread:thr_1:media:media_1",
@@ -195,77 +193,4 @@ test("changed semantic source supersedes the prior demand without overwriting it
   assert.equal(historical.supersededByDemandId, current.demand.demandId);
   assert.equal(historical.demand.job.jobId, oldDemand.job.jobId);
   assert.notEqual(current.demand.job.jobId, oldDemand.job.jobId);
-});
-
-function worldPresentation() {
-  return {
-    authority: "derived_non_cognitive_presentation",
-    presentationRevision: "world-pres-1",
-    worldSpecRef: "world_can_tho",
-    worldSpecDigest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-    displayName: "Cần Thơ",
-    visualProfile: {
-      overallCharacter: "Ordinary river-city neighborhood life",
-      geographyAndClimate: "Warm humid delta climate",
-      builtEnvironment: "Mixed homes and small commercial buildings",
-      streetsAndPublicRealm: "Pedestrians, motorbikes and local shops",
-      interiors: "Practical tiled domestic and public interiors",
-      materialsAndTextures: "Concrete, tile and painted plaster",
-      lightAndAtmosphere: "Humid daylight",
-      publicInstitutions: "Neighborhood schools and libraries",
-      visualAnchors: ["mixed residential-commercial streets"],
-      temporalLayers: { continuities: "River geography and neighborhood fabric" },
-      avoid: ["tourist-postcard framing"],
-    },
-    assetShotIdeas: ["ordinary neighborhood street"],
-  };
-}
-
-test("same durable demand service dispatches World and Experience presentation slots without gaining authority", async () => {
-  const infra = createMemoryInfraDriver();
-  const service = createPresentationAssetDemandService({ infra });
-
-  const worldPlan = planWorldPresentationAssetSlots({
-    worldRef: "world_can_tho",
-    presentation: worldPresentation(),
-    assetRequests: [{
-      mediaId: "world_hero",
-      role: "world_hero_environment",
-      description: "Representative street-level environment.",
-    }],
-  });
-  const worldResult = await service.reconcile({
-    scope: { entityKind: "world", entityRef: worldPlan.worldRef },
-    slots: worldPlan.slots,
-    requestedAt: "2026-08-25T19:45:00Z",
-  });
-  assert.equal(worldResult.reconciliation.jobs[0].context.kind, "world_presentation_media");
-
-  const experiencePlan = planExperiencePresentationAssetSlots({
-    experience: {
-      eventRef: "event_market",
-      title: "Market errand",
-      summary: "Bought tomatoes after comparing two stalls.",
-      occurredAt: "2014-06-11T16:30:00+07:00",
-      placeRef: null,
-      sourceReferences: ["history_event_market"],
-      provenanceRef: "prov_history_market",
-    },
-    worldPresentation: worldPresentation(),
-    worldRef: "world_can_tho",
-    mediaId: "experience_market",
-  });
-  const experienceResult = await service.reconcile({
-    scope: { entityKind: "experience", entityRef: experiencePlan.experienceRef },
-    slots: experiencePlan.slots,
-    requestedAt: "2026-08-25T19:46:00Z",
-  });
-  assert.equal(
-    experienceResult.reconciliation.jobs[0].context.kind,
-    "experience_presentation_media",
-  );
-  assert.equal(
-    JSON.stringify(experienceResult.projection).includes("World authority"),
-    false,
-  );
 });

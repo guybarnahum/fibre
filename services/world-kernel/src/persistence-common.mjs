@@ -29,10 +29,6 @@ export class IdempotencyConflictError extends Error {}
 export class LifecycleCommandError extends Error {}
 export class IntegrityError extends Error {}
 export class StorageBusyError extends Error {}
-export class PrivateRequestNotFoundError extends Error {}
-export class PrivateRequestConflictError extends Error {}
-export class PrivateStanceConflictError extends Error {}
-export class StaleAppraisalError extends Error {}
 
 export function assertNonEmpty(name, value) {
   if (typeof value !== "string" || value.trim().length === 0) {

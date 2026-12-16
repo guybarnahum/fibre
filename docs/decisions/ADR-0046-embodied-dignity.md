@@ -43,6 +43,12 @@ Retiring the M1–M3 court does **not** weaken Fibre's governance or consent gua
 - The 32 unreachable M1–M3 court runtime files (`dignity-guardian*`, `causal-*`, `expression-domain/service/store/http-server/integrity`, `freeze-http-server/service/store`, `lifecycle-hardening-*`, `runtime-domain/service/store`, `semantic-guardian-runner`, `guardian-cognition-store`, `deterministic-actor`, `structured-*`), their M1–M3-only tests, and the legacy M1 replay scripts are **deleted from active source** (Git history preserves them permanently).
 - `infra/deployments/world-kernel/local/server.mjs` serves directly from `createWorldKernelHttpServer` plus the living write/read APIs, matching Cloudflare staging without the 5 legacy M1–M3 HTTP wrappers.
 - Existing empty M1–M3 SQLite tables on staging (`persistence-sqlite.mjs` / `world-schema-installation.mjs`) remain untouched for now so no staging migration risk is introduced; they may be dropped in a future clean schema consolidation.
+- **Dec 16, 2026 (repository audit A3, A3b):** the court's schema is retired.
+  - **Dropped:** the 20 tables in `RETIRED_COURT_TABLES` (`services/world-kernel/src/thread-memories-schema.mjs`), with the triggers that joined them. These are participation authorizations, thaw leases, runtime sessions, actor runs, guardian audits, authorization consumptions, freeze reports, runtime abandons, disclosure strategies, audience responses, the four obligation tables, withdrawal closures, the private request appraisal and stance tables, and the two guardian cognition tables.
+  - **How:** each is dropped when a World is opened or installed, and only while it is empty. Every one was empty on staging (Dec 14 snapshot), and a table holding any row is refused.
+  - **Removed code:** the private request API (`/threads/:id/private/requests`), its store and domain, and the obligation ledger code. All are recoverable at `ffad149`.
+  - **Kept:** `thread_memories`, rebuilt without its runtime-session key.
+  - **Unchanged:** the Persistent Thread Round Trip's lasting guarantees keep the tests named in its amendment.
 
 ## Constitution invariant coverage after retiring the M1–M3 court
 
