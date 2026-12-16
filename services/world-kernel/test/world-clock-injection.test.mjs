@@ -31,7 +31,6 @@ const KNOWN_REAL_CLOCK_READS = Object.freeze({
   "lived-now-store-schema.mjs": 1,
   "lived-now-write-api.mjs": 1,
   "lived-social-meeting-write-api.mjs": 1,
-  "obligation-store.mjs": 1,
   "presentation-asset-completion-service.mjs": 1,
   "presentation-asset-demand-service.mjs": 1,
   "public-society.mjs": 1,

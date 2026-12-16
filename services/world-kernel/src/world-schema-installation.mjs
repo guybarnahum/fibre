@@ -3,14 +3,12 @@
 import {openContactStore} from "./contact-store.mjs";
 import {GenesisStore} from "./genesis-store.mjs";
 import {openFibreCreditStore} from "./fibre-credit-store.mjs";
-import {createGuardianCognitionTables} from "./guardian-cognition-schema.mjs";
 import {openWorldStateDatabase} from "./world-state-storage.mjs";
 import {openWorldStore} from "./persistence.mjs";
 import {openLivedNowStore} from "./lived-now-store.mjs";
 import {openLivedExperienceStore} from "./lived-experience-store.mjs";
 import {SymbolicGenomeStore} from "./symbolic-genome-store.mjs";
 import {openInsideFibreWorkStore} from "./inside-fibre-work-store.mjs";
-import {openObligationApplicabilityStore} from "./obligation-applicability-store.mjs";
 import {openSemanticStateStore} from "./semantic-state-store.mjs";
 import {openWorldReconciliationRetryStore} from "./world-reconciliation-retry-store.mjs";
 import {ThreadHealthProjectionStore} from "./thread-health-projection-store.mjs";
@@ -44,13 +42,6 @@ export function installWorldSchemas(storage,{deploymentGitSha="local",schemaDige
     ()=>new ThreadVisualPublicationWorksetStore(storage),
     ()=>openContactStore(storage),
     ()=>openInsideFibreWorkStore(storage),
-    ()=>{
-      const database=openWorldStateDatabase(storage,{storeName:"GuardianCognitionSchema"});
-      try{database.transaction(()=>createGuardianCognitionTables(database));}
-      catch(error){database.close();throw error;}
-      return {close:()=>database.close()};
-    },
-    ()=>openObligationApplicabilityStore(storage),
     ()=>new GenesisOriginAuthorityStore(storage),
     ()=>openFibreCreditStore(storage,{worldReader}),
   ];

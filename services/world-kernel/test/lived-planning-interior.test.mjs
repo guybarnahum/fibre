@@ -4,14 +4,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import {
-  AUTOBIOGRAPHICAL_MEMORY_POLICY,
-  autobiographicalMemoryId,
-} from "../src/autobiographical-memory-domain.mjs";
 import { openAutobiographicalMemoryStore } from "../src/autobiographical-memory-store.mjs";
 import { createEncounterVisualization } from "../src/lived-encounter-visualization.mjs";
 import { openLivedExperienceStore } from "../src/lived-experience-store.mjs";
-import { internalizeThreadEncounterExperience } from "./support/lived-thread-experience-aftermath.mjs";
+import {
+  AUTOBIOGRAPHICAL_MEMORY_FORMAT_V2,
+  AUTOBIOGRAPHICAL_MEMORY_POLICY,
+  autobiographicalMeaningPartId,
+  autobiographicalMemoryId,
+} from "../src/autobiographical-memory-domain.mjs";
 import { openIdentityStore } from "../src/identity-store.mjs";
 import { formPersonalLivedPlan } from "../src/lived-plan-cognition.mjs";
 import {
@@ -223,6 +224,54 @@ function x4PlanningModel() {
   };
 }
 
+// What three Threads kept of one shared workshop, written as the World keeps it
+// (an experience of the shared story, a private journal entry where it meant
+// something, an autobiographical memory where it was retained), so planning is
+// tested against durable records whatever cognition formed them (the retired
+// per-encounter journal and memory jobs no longer run; consolidation does).
+const X4_KEPT = Object.freeze({
+  thr_x4_enriching: {
+    journal: "I went in expecting another forgettable demonstration, but the unfamiliar method actually shook me out of my usual groove. I liked being surprised by someone else's way of seeing the problem.",
+    memory: {
+      rememberedContent: "I remember an unfamiliar workshop demonstration changing how I approached the problem.",
+      rememberedMeaning: "Meeting unfamiliar people can broaden my thinking without taking over the whole day.",
+      confidence: 0.9, salience: 0.85, uncertainty: [],
+    },
+  },
+  thr_x4_aversive: {
+    journal: "I felt patronized. Maybe they meant to be helpful, but I experienced the demonstration as someone intruding on work I was already handling perfectly well.",
+    memory: {
+      rememberedContent: "I remember feeling interrupted and talked down to during a workshop demonstration.",
+      rememberedMeaning: "An unstructured interruption made me protective of quiet when I want to focus.",
+      confidence: 0.9, salience: 0.85,
+      uncertainty: ["I may have read more condescension into it than was objectively there."],
+    },
+  },
+  thr_x4_forgotten: { journal: null, memory: null },
+});
+
+function x4Memory({ threadId, eventId, occurredAt, kept }) {
+  const slot = "encounter-story";
+  const memoryId = autobiographicalMemoryId({ threadId, originReference: eventId, slot });
+  return {
+    recordFormat: AUTOBIOGRAPHICAL_MEMORY_FORMAT_V2,
+    memoryId, revision: 1, threadId,
+    subject: { originEventRef: eventId, slot },
+    subjectPeriod: { startAt: occurredAt, endAt: occurredAt },
+    eventRefs: [eventId],
+    rememberedContent: kept.rememberedContent,
+    rememberedMeaning: kept.rememberedMeaning,
+    meaningOutcome: "durable_meaning",
+    meaningParts: [{ meaningPartId: autobiographicalMeaningPartId({ memoryId, ordinal: 1 }), meaning: kept.rememberedMeaning }],
+    asOf: occurredAt,
+    confidence: kept.confidence, uncertainty: kept.uncertainty, salience: kept.salience,
+    accessibility: "accessible", retentionState: "retained",
+    authorship: { kind: "fibre_policy_derived", entityId: "fibre.world-kernel", policy: { ...AUTOBIOGRAPHICAL_MEMORY_POLICY } },
+    supportingEvidenceRefs: [eventId], contradictingEvidenceRefs: [],
+    visibility: "private", status: "current", recordedAt: occurredAt,
+  };
+}
+
 async function x4Afters({
   threads,
   experienceStore,
@@ -260,100 +309,22 @@ async function x4Afters({
     }),
   });
 
-  const adapter={
-    async invoke(request){
-      if(request.clientRequestId.startsWith("encounter-reflection_")){
-        const situationId=request.input.currentSituation.situationId;
-        if(situationId===situationIds.thr_x4_enriching){
-          return {
-            output:{
-              journalEntry:"I went in expecting another forgettable demonstration, but the unfamiliar method actually shook me out of my usual groove. I liked being surprised by someone else's way of seeing the problem.",
-            },
-            provenance:{ provider:"fixture",modelId:"fixture-x4-journal" },
-          };
-        }
-        if(situationId===situationIds.thr_x4_aversive){
-          return {
-            output:{
-              journalEntry:"I felt patronized. Maybe they meant to be helpful, but I experienced the demonstration as someone intruding on work I was already handling perfectly well.",
-            },
-            provenance:{ provider:"fixture",modelId:"fixture-x4-journal" },
-          };
-        }
-        return {
-          output:{ journalEntry:null },
-          provenance:{ provider:"fixture",modelId:"fixture-x4-journal" },
-        };
-      }
-      if(request.clientRequestId.startsWith("lived-memory_")){
-        const situationId=request.input.experience.situationId;
-        if(situationId===situationIds.thr_x4_enriching){
-          return {
-            output:{
-              outcome:"retained",
-              rememberedContent:"I remember an unfamiliar workshop demonstration changing how I approached the problem.",
-              rememberedMeaning:"Meeting unfamiliar people can broaden my thinking without taking over the whole day.",
-              confidence:0.9,
-              salience:0.85,
-              uncertainty:[],
-            },
-            provenance:{ provider:"fixture",modelId:"fixture-x4-memory" },
-          };
-        }
-        if(situationId===situationIds.thr_x4_aversive){
-          return {
-            output:{
-              outcome:"retained",
-              rememberedContent:"I remember feeling interrupted and talked down to during a workshop demonstration.",
-              rememberedMeaning:"An unstructured interruption made me protective of quiet when I want to focus.",
-              confidence:0.9,
-              salience:0.85,
-              uncertainty:["I may have read more condescension into it than was objectively there."],
-            },
-            provenance:{ provider:"fixture",modelId:"fixture-x4-memory" },
-          };
-        }
-        return {
-          output:{
-            outcome:"not_remembered",
-            rememberedContent:null,
-            rememberedMeaning:null,
-            confidence:null,
-            salience:null,
-            uncertainty:[],
-          },
-          provenance:{ provider:"fixture",modelId:"fixture-x4-memory" },
-        };
-      }
-      throw new Error("unexpected X4 aftermath cognition");
-    },
-  };
-
   const results={ story };
   for(const thread of threads){
-    const situationId=situationIds[thread.threadId];
-    results[thread.threadId]=await internalizeThreadEncounterExperience({
-      livedContext:{
-        thread,
-        situation:{
-          situationId,
-          threadId:thread.threadId,
-          establishedAt:occurredAt,
-          phase:"at_place",
-          location:{ kind:"place",placeRef:"place_x4_workshop" },
-          mediatedContext:null,
-          activity:"Take part in an open community workshop.",
-          participantRefs:[],
-        },
-        semanticStates:[],
-        memories:[],
-      },
-      encounterStory:story,
-      presentThreadSummaries:[],
-      experienceStore,
-      memoryStore,
-      modelAdapter:adapter,
+    const threadId=thread.threadId;
+    const kept=X4_KEPT[threadId];
+    const experienceRecord=experienceStore.recordThreadExperience({
+      threadId,encounterRef:story.encounterId,situationId:situationIds[threadId],occurredAt,experienceText:null,
     });
+    const journalEntry=kept.journal===null?null:experienceStore.recordThreadExperienceJournalEntry({
+      threadId,aboutExperienceRef:experienceRecord.experienceId,writtenAt:occurredAt,entryText:kept.journal,
+    });
+    const memory=kept.memory===null
+      ?{ outcome:"not_remembered",memory:null }
+      :{ outcome:"retained",memory:memoryStore.recordMemory(x4Memory({
+        threadId,eventId:experienceRecord.experienceId,occurredAt,kept:kept.memory,
+      })) };
+    results[threadId]={ experienceRecord,journalEntry,memory };
   }
   return results;
 }

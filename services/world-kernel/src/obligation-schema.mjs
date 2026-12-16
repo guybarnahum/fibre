@@ -1,13 +1,26 @@
-// Role in Fibre: World Kernel persistence & schema module for obligation schema (createObligationTables, legacyConsumptionRowsToTombstones, migrateLegacyConsumedObligations, applicabilityDecisionDigest).
+// Role in Fibre: World Kernel persistence & schema module for obligation schema (createObligationTables, legacyConsumptionRowsToTombstones, migrateLegacyConsumedObligations).
 // Maintains append-only World state, migrations, and storage boundaries.
 import {
+  assertId,
+  assertNonEmpty,
   canonicalJson,
   sha256,
 } from "./persistence-common.mjs";
-import {
-  legacyObligationReferenceDigest,
-  legacyObligationTombstoneId,
-} from "./obligation-domain.mjs";
+
+// The obligation ledger's code was retired on Dec 16, 2026 (no runtime reader
+// or writer since the court's retirement, ADR-0046; recoverable from git at
+// ffad149). Its tables stay, with their rows, because the participation
+// authorization schema still refers to them; these two derive the tombstone
+// identities that migration needs.
+function legacyObligationReferenceDigest(threadId, reference) {
+  assertId("threadId", threadId);
+  assertNonEmpty("legacy obligation reference", reference);
+  return `sha256:${sha256(canonicalJson({ threadId, reference }))}`;
+}
+
+function legacyObligationTombstoneId(threadId, reference) {
+  return `olt_${legacyObligationReferenceDigest(threadId, reference).slice(7)}`;
+}
 
 export function createObligationTables(database) {
   database.exec(`
@@ -365,8 +378,4 @@ export function migrateLegacyConsumedObligations(database) {
     inserted += Number(result.changes ?? 0);
   }
   return { inserted, tombstones };
-}
-
-export function applicabilityDecisionDigest(decision) {
-  return `sha256:${sha256(canonicalJson(decision))}`;
 }

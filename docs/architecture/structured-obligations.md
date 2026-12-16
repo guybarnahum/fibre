@@ -1,11 +1,11 @@
 ---
 id: architecture-structured-obligations-v1
 status: proposed
-last-reviewed: 2026-12-12
+last-reviewed: 2026-12-16
 canonical: true
 ---
 
-> **Lifecycle note (Dec 12, 2026):** The legacy M1–M3 standalone Goal Guardian / Dignity Guardian court was retired under [ADR-0046](../decisions/ADR-0046-embodied-dignity.md) in favor of embodied dignity on the living Body and SHA-256 bound Work Market contracts ([ADR-0047](../decisions/ADR-0047-economic-participation.md)). The Structured Obligation store (`obligation-store.mjs`) and its invariants remain retained for future formal obligation surfaces.
+> **Lifecycle note (Dec 12, 2026):** The legacy M1–M3 standalone Goal Guardian / Dignity Guardian court was retired under [ADR-0046](../decisions/ADR-0046-embodied-dignity.md) in favor of embodied dignity on the living Body and SHA-256 bound Work Market contracts ([ADR-0047](../decisions/ADR-0047-economic-participation.md)). **Dec 16, 2026:** the obligation ledger's code (store, applicability store and domain) was retired from the runtime: nothing read or wrote it since the court's retirement, and it had no tests. It is recoverable from git at `ffad149`. The concept below stays **proposed** for future formal obligation surfaces; live commitments today are Work Market contracts. The ledger's tables, with any rows, stay in the World schema (`services/world-kernel/src/obligation-schema.mjs`) because the participation authorization schema still refers to them.
 
 # Structured Obligation v1
 
@@ -102,7 +102,7 @@ There is no automatic active-legacy migration because the old schema cannot dist
 
 ## ObligationStore and revision integrity — B
 
-`services/world-kernel/src/obligation-store.mjs` is the trusted revision substrate.
+The obligation store (retired Dec 16, 2026; recoverable at `ffad149`) was the trusted revision substrate.
 
 ```text
 normalize candidate
@@ -134,7 +134,7 @@ A candidate can apply only when it belongs to the Thread; Fibre resolves and ver
 
 Natural-language terms may explain the commitment but cannot expand deterministic v1 authority.
 
-`services/world-kernel/src/obligation-applicability-store.mjs` performs:
+The applicability store (retired Dec 16, 2026; recoverable at `ffad149`) performed:
 
 ```text
 BEGIN IMMEDIATE
