@@ -5,6 +5,7 @@ import {
   createProviderOverrideStore,
 } from "#infra/deployments/routing/provider-overrides.mjs";
 import { activeModelProviderFallbackChecks } from "#infra/deployments/routing/model-provider-fallback.mjs";
+import { setDefaultEnvironmentHosts } from "#infra/deployments/routing/environment-hosts.mjs";
 import { readAdminInfraMonitor } from "./infra-monitor.mjs";
 import { json } from "./admin-service-proxies.mjs";
 
@@ -13,6 +14,9 @@ const fallbackMemoryStore = new Map();
 
 export function setDefaultDeploymentManifests(manifests) {
   defaultManifests = manifests ?? null;
+  if (manifests?.cloudflare?.hosts) {
+    setDefaultEnvironmentHosts(manifests.cloudflare.hosts);
+  }
 }
 
 function resolveAdminManifest(env) {

@@ -7,6 +7,10 @@ import {
   resolveAdminThreadIdentity,
   resolveAdminWorldThreadIdentity,
 } from "./thread-identity.mjs";
+import { setDefaultEnvironmentHosts } from "#infra/deployments/routing/environment-hosts.mjs";
+import { loadCloudflareHostsSync } from "#tools/deployment/deployment-manifest.mjs";
+
+setDefaultEnvironmentHosts(loadCloudflareHostsSync());
 
 const presentationSnapshot = Object.freeze({
   presentation:{

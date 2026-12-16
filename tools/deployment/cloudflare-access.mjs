@@ -1,4 +1,5 @@
 import { normalizeCloudflareEnvironment } from "./cloudflare-operator.mjs";
+import { environmentHosts, loadCloudflareHostsSync } from "./deployment-manifest.mjs";
 
 export const CLOUDFLARE_ACCESS_CONFIGURATION_VERSION = "fibre-cloudflare-access-configuration-v0.3";
 
@@ -9,10 +10,8 @@ function nonEmpty(name, value) {
   return value.trim();
 }
 
-export function adminAccessDomain(environment) {
-  return normalizeCloudflareEnvironment(environment) === "production"
-    ? "admin.insidefibre.com"
-    : "admin.staging.insidefibre.com";
+export function adminAccessDomain(environment, hosts = loadCloudflareHostsSync()) {
+  return environmentHosts(hosts, normalizeCloudflareEnvironment(environment)).admin;
 }
 
 function normalizedTeamDomain(authDomain) {

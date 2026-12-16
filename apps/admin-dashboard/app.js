@@ -456,6 +456,7 @@ async function loadPage({ pushState = false, delta = false } = {}) {
     await hydrateActivityThreadLabels(records);
     $("#export-button").disabled = false;
     text($("#environment-pill"), currentPayload.environment);
+    applyEnvironmentHosts(currentPayload.hosts);
     text($("#chain-title"), chainHeading(currentPayload));
     const scope = currentPayload.total === null
       ? `${records.length} on this page${currentPayload.nextCursor ? " · more available" : ""}`
@@ -535,6 +536,16 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "/" && !["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) { event.preventDefault(); (value.disabled ? service : value).focus(); }
 });
 
-const staging = location.hostname === "admin.staging.insidefibre.com" || location.hostname.includes("-staging.");
-$("#status-link").href = staging ? "https://status.staging.insidefibre.com" : "https://status.insidefibre.com";
+function applyEnvironmentHosts(hosts) {
+  if (!hosts?.status) return;
+  const statusLink = $("#status-link");
+  if (statusLink) statusLink.href = hosts.status;
+  const criticalStatusLink = $(".infra-critical-secondary");
+  if (criticalStatusLink) criticalStatusLink.href = hosts.status;
+}
+
+fetch("/healthz", { headers:{ Accept:"application/json" }, cache:"no-store" })
+  .then((res) => (res.ok ? res.json().catch(() => null) : null))
+  .then((health) => applyEnvironmentHosts(health?.hosts))
+  .catch(() => { /* Status link keeps its static fallback if /healthz is temporarily unreachable. */ });
 syncFromUrl(); scheduleRefresh(); loadPage();

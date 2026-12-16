@@ -5,6 +5,12 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { relocateWranglerMain } from "./wrangler-config-paths.mjs";
+import {
+  environmentHosts,
+  environmentOrigin,
+  loadCloudflareHostsSync,
+  mapEnvironmentHost,
+} from "./deployment-manifest.mjs";
 
 export const CLOUDFLARE_WRANGLER_VERSION = "4.151.0";
 export const CLOUDFLARE_OPERATOR_STATE_VERSION = "fibre-cloudflare-operator-state-v0.1";
@@ -130,9 +136,7 @@ export function environmentResourceName(baseName, environment) {
 function environmentDomain(pattern, environment) {
   const env = normalizeCloudflareEnvironment(environment);
   if (env === "production") return pattern;
-  if (pattern === "api.insidefibre.com") return "api.staging.insidefibre.com";
-  if (pattern === "insidefibre.com") return "staging.insidefibre.com";
-  return pattern;
+  return mapEnvironmentHost(loadCloudflareHostsSync(), pattern, env);
 }
 
 function clone(value) {
@@ -228,7 +232,7 @@ export function createCloudflareResourcePlan(configs, { environment }) {
       customDomains: Object.freeze((presentation.routes ?? []).filter((route) => route.custom_domain === true).map((route) => environmentDomain(route.pattern, env))),
     }),
     externalRequired: Object.freeze({
-      viewerDomain: env === "production" ? "insidefibre.com" : "staging.insidefibre.com",
+      viewerDomain: environmentHosts(loadCloudflareHostsSync(), env).viewer,
     }),
   });
 }
@@ -268,9 +272,12 @@ export function resolveWranglerConfig(baseConfig, { environment, resourceState, 
   for (const [key, value] of Object.entries(runtimeConfig)) config.vars[key] = value;
   if(config.vars?.FIBRE_ORGANISM_POLICY!==undefined)
     normalizeOrganismPolicy(config.vars.FIBRE_ORGANISM_POLICY);
-  if (config.vars?.VIEWER_ORIGIN && env === "staging") config.vars.VIEWER_ORIGIN = "https://staging.insidefibre.com";
-  if (config.vars?.FIBRE_BIRTH_VIEWER_ORIGIN && env === "staging")
-    config.vars.FIBRE_BIRTH_VIEWER_ORIGIN = "https://staging.insidefibre.com";
+  if (config.vars?.VIEWER_ORIGIN && env === "staging") {
+    config.vars.VIEWER_ORIGIN = environmentOrigin(loadCloudflareHostsSync(), env, "viewer");
+  }
+  if (config.vars?.FIBRE_BIRTH_VIEWER_ORIGIN && env === "staging") {
+    config.vars.FIBRE_BIRTH_VIEWER_ORIGIN = environmentOrigin(loadCloudflareHostsSync(), env, "viewer");
+  }
   return config;
 }
 

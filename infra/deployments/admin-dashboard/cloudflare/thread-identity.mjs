@@ -1,5 +1,7 @@
 // Role in Fibre: Deployment composition (admin-dashboard / cloudflare) for thread identity (presentationOrigin, resolveAdminWorldThreadIdentity, resolveAdminThreadIdentity, combineAdminThreadIdentity).
 // Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
+import { resolveEnvironmentOrigin } from "#infra/deployments/routing/environment-hosts.mjs";
+
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/u;
 const PLACEHOLDER_NAMES = new Set(["fibre thread", "fiber thread"]);
 
@@ -21,10 +23,8 @@ function cleanStrings(value) {
   return Array.isArray(value) ? value.map(clean).filter((item) => item !== null) : [];
 }
 
-export function presentationOrigin(environment) {
-  if (environment === "production") return "https://api.insidefibre.com";
-  if (environment === "staging") return "https://api.staging.insidefibre.com";
-  throw new TypeError("FIBRE_ENVIRONMENT must be staging or production");
+export function presentationOrigin(environment, hosts = null) {
+  return resolveEnvironmentOrigin(environment, "api", hosts);
 }
 
 function publicMedia(presentationOriginValue, snapshot) {

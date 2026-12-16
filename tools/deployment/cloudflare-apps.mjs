@@ -17,6 +17,12 @@ import {
   createCloudflareAccessClient,
   inspectAdminAccess,
 } from "./cloudflare-access.mjs";
+import {
+  environmentHosts,
+  environmentOrigin,
+  loadCloudflareHostsSync,
+  mapEnvironmentHost,
+} from "./deployment-manifest.mjs";
 import { resolveCleanGitDeploymentSource } from "./deploy-cloudflare-evidence.mjs";
 import {
   createCloudflareWorkerDomainClient,
@@ -60,12 +66,10 @@ export function selectedCloudflareApps(app = null) {
   return Object.freeze([app]);
 }
 
-export function cloudflareAppDomain(pattern, environment) {
+export function cloudflareAppDomain(pattern, environment, hosts = loadCloudflareHostsSync()) {
   const env = normalizeCloudflareEnvironment(environment);
-  if (pattern === "admin.insidefibre.com") return adminAccessDomain(env);
-  if (env === "production") return pattern;
-  if (pattern === "status.insidefibre.com") return "status.staging.insidefibre.com";
-  throw new TypeError(`staging domain mapping is not defined for ${pattern}`);
+  if (env === "production") return nonEmpty("custom domain", pattern);
+  return mapEnvironmentHost(hosts, pattern, env, { strict: true });
 }
 
 function activityDatabase(resourceState) {
@@ -141,7 +145,7 @@ export function resolveCloudflareAppConfig(appId, baseConfig, { environment, res
   }
 
   if (appId === "status-page") {
-    config.vars.VIEWER_ORIGIN = env === "production" ? "https://insidefibre.com" : "https://staging.insidefibre.com";
+    config.vars.VIEWER_ORIGIN = environmentOrigin(loadCloudflareHostsSync(), env, "viewer");
   }
   return config;
 }
@@ -152,9 +156,10 @@ export function validateResolvedCloudflareAppConfig(appId, config, { environment
   if (config?.vars?.FIBRE_ENVIRONMENT !== env) throw new TypeError(`${appId} FIBRE_ENVIRONMENT must be ${env}`);
   const routes = (config?.routes ?? []).filter((route) => route?.custom_domain === true);
   if (routes.length !== 1) throw new TypeError(`${appId} must declare exactly one custom domain`);
+  const hosts = loadCloudflareHostsSync();
   const expectedDomain = appId === "admin-dashboard"
-    ? adminAccessDomain(env)
-    : cloudflareAppDomain("status.insidefibre.com", env);
+    ? adminAccessDomain(env, hosts)
+    : environmentHosts(hosts, env).status;
   if (routes[0].pattern !== expectedDomain) throw new TypeError(`${appId} custom domain must be ${expectedDomain}`);
 
   if (appId === "admin-dashboard") {
@@ -193,7 +198,7 @@ export function validateResolvedCloudflareAppConfig(appId, config, { environment
   }
 
   if (appId === "status-page") {
-    const expectedViewer = env === "production" ? "https://insidefibre.com" : "https://staging.insidefibre.com";
+    const expectedViewer = environmentOrigin(hosts, env, "viewer");
     if (config.vars?.VIEWER_ORIGIN !== expectedViewer) throw new TypeError(`status-page VIEWER_ORIGIN must be ${expectedViewer}`);
     const services = config.services ?? [];
     if (services.length !== Object.keys(STATUS_SERVICE_TARGETS).length) throw new TypeError("status-page must resolve exactly the declared internal service bindings");
@@ -402,7 +407,7 @@ export async function deployCloudflareApps({
     deployments.push(Object.freeze({ appId, workerName: resolved.name, domain: route?.pattern ?? null }));
   }
   if(!dryRun){
-    const statusDomain=cloudflareAppDomain("status.insidefibre.com",env);
+    const statusDomain=environmentHosts(loadCloudflareHostsSync(),env).status;
     for(const deployment of deployments){
       const url=deployment.appId==="status-page"
         ?`https://${statusDomain}/healthz`

@@ -49,14 +49,6 @@ function node(tag, className = null, text = null) {
   return element;
 }
 
-function viewerOrigin(environment) {
-  return environment === "staging" ? "https://staging.insidefibre.com" : "https://insidefibre.com";
-}
-
-function statusOrigin(environment) {
-  return environment === "staging" ? "https://status.staging.insidefibre.com" : "https://status.insidefibre.com";
-}
-
 function healthSection(threadId) {
   const health = node("section", "thread-person-section thread-repair-section");
   const head = node("div", "thread-person-section-head");
@@ -259,10 +251,15 @@ export async function renderThreadPage(threadId) {
     const name = threadName(identity) ?? "Unnamed Thread";
     document.title = `Fibre Admin · ${name}`;
     copy.querySelector("h1").textContent = name;
-    viewer.href = `${viewerOrigin(payload.environment)}/meet?thread=${encodeURIComponent(threadId)}`;
+    if (payload.hosts?.viewer) {
+      viewer.href = `${payload.hosts.viewer}/meet?thread=${encodeURIComponent(threadId)}`;
+      viewer.hidden = false;
+    } else {
+      viewer.hidden = true;
+    }
     pageActions.append(createThreadEditButton({threadId,name}));
     const status = document.querySelector("#status-link");
-    if (status) status.href = statusOrigin(payload.environment);
+    if (status && payload.hosts?.status) status.href = payload.hosts.status;
 
     const photo = portraitAsset(identity);
     if (photo) {

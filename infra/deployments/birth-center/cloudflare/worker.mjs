@@ -17,7 +17,10 @@ import {
   liveRoutedReasoningIntegration,
 } from "#infra/deployments/routing/live-overrides.mjs";
 import { CLOUDFLARE_DEPLOYMENT_MANIFEST } from "#infra/deployments/environments/bundled.mjs";
+import { setDefaultEnvironmentHosts } from "#infra/deployments/routing/environment-hosts.mjs";
 import { createBirthCenterCloudflareRuntime, publishQueuedBirths } from "./runtime.mjs";
+
+setDefaultEnvironmentHosts(CLOUDFLARE_DEPLOYMENT_MANIFEST.hosts);
 
 const BIRTH_SCOPE_ID = "birth";
 

@@ -9,6 +9,7 @@ import { createBirthCatalogApi } from "#services/birth-center/src/birth-catalog-
 import { createBirthLifecycleStore } from "#services/birth-center/src/birth-lifecycle-store.mjs";
 import { createBirthLifecycle } from "#services/birth-center/src/birth-lifecycle.mjs";
 import { createBirthLifecycleApi } from "#services/birth-center/src/birth-lifecycle-api.mjs";
+import { resolveEnvironmentOrigins } from "#infra/deployments/routing/environment-hosts.mjs";
 import { resolveGeoNamesPlace } from "#integrations/geography/geonames.mjs";
 import {compactBirthActivity} from "#services/birth-center/src/birth-activity.mjs";
 import { BIRTHPLACES } from "#services/birth-center/src/birthplace-sampler.mjs";
@@ -200,7 +201,9 @@ export function createBirthCenterCloudflareRuntime({
     presentationFetch,privateToken,
     geoNamesUsername:env?.GEONAMES_USERNAME??null,
     resolvePlace:resolveGeoNamesPlace,
-    viewerOrigin:env?.FIBRE_BIRTH_VIEWER_ORIGIN??"https://insidefibre.com",
+    viewerOrigin:env?.FIBRE_BIRTH_VIEWER_ORIGIN
+      ?? resolveEnvironmentOrigins(env?.FIBRE_ENVIRONMENT ?? "production")?.viewer
+      ?? null,
     nowMs,
     onWake:event=>console.log(JSON.stringify(event)),
   });

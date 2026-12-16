@@ -2,6 +2,20 @@ schema: fibre-deployment
 environment: cloudflare
 catalog: integrations.yaml
 
+# Single canonical host map per Cloudflare environment. All Workers, Admin UI,
+# and operator deployment tools derive hostnames and origins from here.
+hosts:
+  production:
+    viewer: insidefibre.com
+    api: api.insidefibre.com
+    admin: admin.insidefibre.com
+    status: status.insidefibre.com
+  staging:
+    viewer: staging.insidefibre.com
+    api: api.staging.insidefibre.com
+    admin: admin.staging.insidefibre.com
+    status: status.staging.insidefibre.com
+
 runtimes:
   cloudflare:
     provider: cloudflare

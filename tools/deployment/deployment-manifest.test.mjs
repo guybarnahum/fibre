@@ -6,13 +6,21 @@ import { fileURLToPath } from "node:url";
 import {
   FIBRE_DEPLOYMENT_SCHEMA,
   FIBRE_INTEGRATIONS_SCHEMA,
+  environmentHosts,
+  environmentOrigin,
+  environmentOrigins,
+  loadCloudflareHostsSync,
   loadDeploymentManifest,
+  mapEnvironmentHost,
   normalizeDeploymentManifest,
   parseDeploymentManifest,
   parseDeploymentYaml,
   parseIntegrationCatalog,
   resolveServiceDeployment,
 } from "./deployment-manifest.mjs";
+import { adminAccessDomain } from "./cloudflare-access.mjs";
+import { cloudflareAppDomain } from "./cloudflare-apps.mjs";
+import { visualIdentityReviewUrl } from "#tools/appearance/visual-identity-review.mjs";
 
 const integrationsCatalogUrl = new URL("../../infra/deployments/environments/integrations.yaml", import.meta.url);
 const localManifestUrl = new URL("../../infra/deployments/environments/local.yaml", import.meta.url);
@@ -92,4 +100,44 @@ test("runtime and InfraDriver selection may diverge cleanly for future clouds su
 test("deployment YAML parser rejects indentation and duplicate keys", () => {
   assert.throws(() => parseDeploymentYaml("schema: fibre-deployment\n environment: local\n"), /two-space indentation/);
   assert.throws(() => parseDeploymentYaml("schema: fibre-deployment\nschema: fibre-deployment\n"), /duplicates key schema/);
+});
+
+test("cloudflare manifest defines one canonical host map shared across tools and Workers", () => {
+  const hosts = loadCloudflareHostsSync();
+  assert.deepEqual(environmentHosts(hosts, "production"), {
+    viewer: "insidefibre.com",
+    api: "api.insidefibre.com",
+    admin: "admin.insidefibre.com",
+    status: "status.insidefibre.com",
+  });
+  assert.deepEqual(environmentHosts(hosts, "staging"), {
+    viewer: "staging.insidefibre.com",
+    api: "api.staging.insidefibre.com",
+    admin: "admin.staging.insidefibre.com",
+    status: "status.staging.insidefibre.com",
+  });
+  assert.equal(environmentOrigin(hosts, "staging", "viewer"), "https://staging.insidefibre.com");
+  assert.equal(environmentOrigins(hosts, "production").status, "https://status.insidefibre.com");
+  assert.equal(mapEnvironmentHost(hosts, "api.insidefibre.com", "staging"), "api.staging.insidefibre.com");
+
+  const customHosts = Object.freeze({
+    production: Object.freeze({
+      viewer: "world.example",
+      api: "api.world.example",
+      admin: "admin.world.example",
+      status: "status.world.example",
+    }),
+    staging: Object.freeze({
+      viewer: "staging.world.example",
+      api: "api.staging.world.example",
+      admin: "admin.staging.world.example",
+      status: "status.staging.world.example",
+    }),
+  });
+  assert.equal(adminAccessDomain("staging", customHosts), "admin.staging.world.example");
+  assert.equal(cloudflareAppDomain("status.world.example", "staging", customHosts), "status.staging.world.example");
+  assert.equal(
+    visualIdentityReviewUrl("staging", customHosts),
+    "https://admin.staging.world.example/visual-identity-review.html",
+  );
 });

@@ -22,6 +22,7 @@ import {
   normalizeGoalScorecard,
 } from "#apps/admin-dashboard/goal-scorecard-model.mjs";
 import { normalizeRehearsalReport } from "#apps/admin-dashboard/rehearsal-lab-model.mjs";
+import { environmentOrigin, loadCloudflareHostsSync } from "#tools/deployment/deployment-manifest.mjs";
 import { openLivedNowInspectionStore } from "#services/world-kernel/src/lived-now-store.mjs";
 import { openLivedExperienceInspectionStore } from "#services/world-kernel/src/lived-experience-store.mjs";
 import { localWorldStateStorage } from "../shared/local-world-state.mjs";
@@ -915,7 +916,10 @@ export function formatScorecardReport({
     lines.push("");
     for (const line of formatChainAuditLines(chainAudit)) lines.push(line);
   }
-  if (outPath) lines.push("", `Wrote ${outPath} (load at https://admin.staging.insidefibre.com/goals)`);
+  if (outPath) {
+    const adminOrigin = environmentOrigin(loadCloudflareHostsSync(), "staging", "admin");
+    lines.push("", `Wrote ${outPath} (load at ${adminOrigin}/goals)`);
+  }
   return lines.join("\n");
 }
 

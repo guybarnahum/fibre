@@ -1,11 +1,11 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
+import { environmentHosts, loadCloudflareHostsSync } from "#tools/deployment/deployment-manifest.mjs";
 
-export function visualIdentityReviewUrl(environment) {
-  const hosts={staging:"admin.staging.insidefibre.com",production:"admin.insidefibre.com"};
+export function visualIdentityReviewUrl(environment, hosts = loadCloudflareHostsSync()) {
   if(!Object.hasOwn(hosts,environment))throw new TypeError("Use --env staging or --env production");
-  return "https://"+hosts[environment]+"/visual-identity-review.html";
+  return "https://"+environmentHosts(hosts,environment).admin+"/visual-identity-review.html";
 }
 
 function run(argv) {

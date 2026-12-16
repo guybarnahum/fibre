@@ -1,9 +1,10 @@
-// Role in Fibre: Deployment composition (manifest.mjs / deployment) for manifest (parseDeploymentYaml, parseIntegrationCatalog, normalizeDeploymentManifest, parseDeploymentManifest, resolveServiceDeployment).
+// Role in Fibre: Deployment composition (manifest.mjs / deployment) for manifest (parseDeploymentYaml, parseIntegrationCatalog, normalizeDeploymentManifest, parseDeploymentManifest, resolveServiceDeployment, environmentHosts, environmentOrigin, environmentOrigins, mapEnvironmentHost).
 // Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { INFRA_CAPABILITIES } from "#infra";
 
 export const FIBRE_DEPLOYMENT_SCHEMA = "fibre-deployment";
 export const FIBRE_INTEGRATIONS_SCHEMA = "fibre-integrations";
+export const HOST_ROLES = Object.freeze(["viewer", "api", "admin", "status"]);
 
 const INFRA_CAPABILITY_SET = new Set(INFRA_CAPABILITIES);
 
@@ -268,9 +269,26 @@ function mergeIntegrations(baseIntegrations, overlayIntegrations) {
   return Object.freeze(merged);
 }
 
+function normalizeHostTable(value) {
+  if (value === undefined || value === null) return null;
+  plain("deployment manifest.hosts", value);
+  const entries = Object.entries(value).map(([envName, roles]) => {
+    const normalizedEnv = nonEmpty("deployment manifest.hosts environment", envName);
+    plain(`deployment manifest.hosts.${normalizedEnv}`, roles);
+    allowedKeys(`deployment manifest.hosts.${normalizedEnv}`, roles, HOST_ROLES);
+    const normalizedRoles = Object.fromEntries(HOST_ROLES.map((role) => [
+      role,
+      nonEmpty(`deployment manifest.hosts.${normalizedEnv}.${role}`, roles[role]),
+    ]));
+    return [normalizedEnv, Object.freeze(normalizedRoles)];
+  });
+  if (entries.length === 0) throw new TypeError("deployment manifest.hosts must not be empty");
+  return Object.freeze(Object.fromEntries(entries));
+}
+
 export function normalizeDeploymentManifest(value, { catalog = null } = {}) {
   plain("deployment manifest", value);
-  allowedKeys("deployment manifest", value, ["schema", "environment", "catalog", "runtimes", "infra", "integrations", "services"]);
+  allowedKeys("deployment manifest", value, ["schema", "environment", "catalog", "hosts", "runtimes", "infra", "integrations", "services"]);
   if (value.schema !== FIBRE_DEPLOYMENT_SCHEMA) throw new TypeError(`unsupported deployment schema ${String(value.schema)}`);
   const environment = nonEmpty("deployment manifest.environment", value.environment);
   const catalogRef = value.catalog === undefined || value.catalog === null
@@ -280,6 +298,7 @@ export function normalizeDeploymentManifest(value, { catalog = null } = {}) {
   if (catalogRef !== null && resolvedCatalog === null) {
     throw new TypeError(`deployment manifest requires integration catalog ${catalogRef}`);
   }
+  const hosts = normalizeHostTable(value.hosts);
   const runtimes = normalizeMap("deployment manifest.runtimes", value.runtimes, normalizeRuntime);
   const infra = normalizeMap("deployment manifest.infra", value.infra, normalizeInfra);
   const integrations = mergeIntegrations(resolvedCatalog?.integrations ?? null, value.integrations);
@@ -293,11 +312,45 @@ export function normalizeDeploymentManifest(value, { catalog = null } = {}) {
     schema: FIBRE_DEPLOYMENT_SCHEMA,
     environment,
     ...(catalogRef === null ? {} : { catalog: catalogRef }),
+    ...(hosts === null ? {} : { hosts }),
     runtimes,
     infra,
     integrations,
     services,
   });
+}
+
+export function environmentHosts(hostsMap, environment) {
+  const env = nonEmpty("FIBRE_ENVIRONMENT", environment);
+  const entry = hostsMap?.[env];
+  if (!entry) throw new TypeError(`FIBRE_ENVIRONMENT must be one of ${Object.keys(hostsMap ?? {}).join(", ") || "staging, production"}`);
+  return entry;
+}
+
+export function environmentOrigin(hostsMap, environment, role) {
+  if (!HOST_ROLES.includes(role)) throw new TypeError(`unsupported host role ${String(role)}`);
+  return `https://${environmentHosts(hostsMap, environment)[role]}`;
+}
+
+export function environmentOrigins(hostsMap, environment) {
+  const hosts = environmentHosts(hostsMap, environment);
+  return Object.freeze({
+    viewer: `https://${hosts.viewer}`,
+    api: `https://${hosts.api}`,
+    admin: `https://${hosts.admin}`,
+    status: `https://${hosts.status}`,
+  });
+}
+
+export function mapEnvironmentHost(hostsMap, pattern, environment, { strict = false } = {}) {
+  const host = nonEmpty("custom domain", pattern);
+  const production = environmentHosts(hostsMap, "production");
+  const target = environmentHosts(hostsMap, environment);
+  for (const role of HOST_ROLES) {
+    if (production[role] === host) return target[role];
+  }
+  if (strict) throw new TypeError(`${environment} domain mapping is not defined for ${host}`);
+  return host;
 }
 
 export function parseDeploymentManifest(text, options = {}) {

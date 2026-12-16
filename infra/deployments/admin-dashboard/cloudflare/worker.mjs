@@ -2,6 +2,7 @@
 // Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { normalizeActivityRecord } from "#infra/telemetry";
 import { resolveAdminThreadIdentity } from "./thread-identity.mjs";
+import { resolveEnvironmentOrigins } from "#infra/deployments/routing/environment-hosts.mjs";
 import { parseAdminActivityPage, queryAdminActivityPage } from "./activity-page.mjs";
 
 export const ADMIN_DASHBOARD_VERSION = "fibre-admin-dashboard-v0.3";
@@ -180,9 +181,14 @@ export function createAdminDashboardWorker({ authenticate = authenticateAccessRe
       const url = new URL(request.url);
       if (request.method === "GET" && url.pathname === "/healthz") {
         const build = env.CF_VERSION_METADATA ?? {};
+        const hosts = typeof env.FIBRE_ENVIRONMENT === "string"
+          ? resolveEnvironmentOrigins(env.FIBRE_ENVIRONMENT)
+          : null;
         return json(200, {
           ok:true,
           service:"admin-dashboard",
+          environment:env.FIBRE_ENVIRONMENT??null,
+          hosts,
           deploymentGitSha:env.FIBRE_DEPLOYMENT_GIT_SHA??null,
           version:ADMIN_DASHBOARD_VERSION,
           buildId:build.id ?? null,
@@ -218,6 +224,7 @@ export function createAdminDashboardWorker({ authenticate = authenticateAccessRe
           return json(200, {
             contract:"fibre-admin-activity-page-v0.2",
             environment,
+            hosts:resolveEnvironmentOrigins(environment),
             queriedAt:new Date().toISOString(),
             query,
             mode:page.mode,
@@ -238,7 +245,7 @@ export function createAdminDashboardWorker({ authenticate = authenticateAccessRe
           const query = parseAdminActivityQuery(url);
           const environment = id("FIBRE_ENVIRONMENT", env.FIBRE_ENVIRONMENT);
           const records = await queryActivity(env, environment, query);
-          return json(200, { contract:ADMIN_DASHBOARD_VERSION, environment, queriedAt:new Date().toISOString(), query, summary:summary(records), records });
+          return json(200, { contract:ADMIN_DASHBOARD_VERSION, environment, hosts:resolveEnvironmentOrigins(environment), queriedAt:new Date().toISOString(), query, summary:summary(records), records });
         } catch (error) { return json(error instanceof TypeError ? 400 : 503, { error:error instanceof TypeError ? "invalid_query" : "activity_unavailable", detail:error.message }); }
       }
       if (url.pathname.startsWith("/api/")) return json(404, { error:"not_found" });

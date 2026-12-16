@@ -166,7 +166,7 @@ function birthFinalResult(birth,identity,worldInspection){
 export function createBirthLifecycle({
   store,runtime,developmentService,authorAdapter,populationAdapter=authorAdapter,
   worldFetch,presentationFetch,privateToken,geoNamesUsername=null,
-  viewerOrigin="https://insidefibre.com",nowMs=Date.now,
+  viewerOrigin=null,nowMs=Date.now,
   resolvePlace=async()=>{throw new TypeError("Birth lifecycle requires an injected resolvePlace integration");},
   onWake=()=>{},
 }={}){
@@ -199,9 +199,11 @@ export function createBirthLifecycle({
     return {prior:id=>calibration(id).prior,variation:id=>calibration(id).variation};
   }
   async function presentation(threadId){
+    const headers={Accept:"application/json"};
+    if(typeof viewerOrigin==="string"&&viewerOrigin.trim()!=="")headers.Origin=viewerOrigin.trim();
     const res=await presentationFetch(new Request(
       "https://thread-presentation.internal/api/threads/"+encodeURIComponent(threadId)+"/snapshot",
-      {headers:{Origin:viewerOrigin,Accept:"application/json"}},
+      {headers},
     ));
     if(res.status===404)return false;
     const payload=await checkedResponse(res,"Thread Presentation");

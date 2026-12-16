@@ -50,6 +50,7 @@ import {
   resolveAdminThreadIdentity,
   resolveAdminWorldThreadIdentity,
 } from "./thread-identity.mjs";
+import { resolveEnvironmentOrigins } from "#infra/deployments/routing/environment-hosts.mjs";
 import {
   adminIdentity,
   bindingFetch,
@@ -751,6 +752,7 @@ export default {
           return json(200, {
             contract: "fibre-admin-thread-identity-v0.3",
             environment,
+            hosts: resolveEnvironmentOrigins(environment),
             resolvedAt: new Date().toISOString(),
             identity: adminIdentity(identity),
           });
