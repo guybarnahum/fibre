@@ -34,7 +34,7 @@ function renderSummaryStrip(view) {
   const box = el("div");
   box.append(
     el("h2", null, "Portable AI Provider Control"),
-    el("p", null, "Overrides apply live without redeploying Workers. World Kernel reasoning ports enforce model:quality certification and refuse uncertified targets."),
+    el("p", null, "Overrides apply live without redeploying Workers. World Kernel and Birth Center enforce model:quality certification and refuse uncertified targets; Birth Center never falls back to a backup model."),
   );
   head.append(box);
   strip.append(head);

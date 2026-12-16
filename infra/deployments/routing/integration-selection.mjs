@@ -13,8 +13,12 @@ import { createGoogleModelAdapter } from "#integrations/ai/reasoning/google.mjs"
 import { createOpenAIModelAdapter } from "#integrations/ai/reasoning/openai.mjs";
 import { sha256 } from "#integrations/ai/persistence-common.mjs";
 import { PROMPTS } from "#services/world-kernel/src/generated/prompts.mjs";
+import { BIRTH_PROMPTS } from "#services/birth-center/src/birth-prompts.mjs";
 import defaultModelCertifications from "../../../docs/validation/model-certifications.json" with { type: "json" };
-import { assertCertifiedSecondary } from "./model-certifications.mjs";
+import {
+  NO_AVAILABILITY_FALLBACK_SERVICES,
+  assertCertifiedSecondary,
+} from "./model-certifications.mjs";
 import {
   createFallbackExecutor,
   createProviderRegistry,
@@ -531,11 +535,12 @@ export function routedReasoningIntegration(integrations, port, {
   log = console.warn,
   onFallback = null,
   certifications = defaultModelCertifications,
-  promptVersion = (job) => PROMPTS[job]?.version ?? null,
+  promptVersion = (job) => PROMPTS[job]?.version ?? BIRTH_PROMPTS[job]?.version ?? null,
   ...options
 } = {}) {
   const base = integrations?.[port];
-  // Startup gate: refuse any uncertified secondaryIntegration before serving traffic.
+  // Startup gate: refuse any uncertified secondaryIntegration (and forbid any
+  // availability fallback on birth-center) before serving traffic.
   for (const [key, entry] of Object.entries(integrations ?? {})) {
     if (entry?.kind !== "ai.reasoning") continue;
     const secondaryKey = typeof entry.config?.secondaryIntegration === "string"
@@ -555,6 +560,7 @@ export function routedReasoningIntegration(integrations, port, {
     const primary = key !== port || lazy
       ? lazyReasoningIntegration(entry, options)
       : selectReasoningIntegration(entry, options);
+    if (NO_AVAILABILITY_FALLBACK_SERVICES.has(service)) return primary;
     const secondaryKey = typeof entry?.config?.secondaryIntegration === "string"
       ? entry.config.secondaryIntegration
       : null;

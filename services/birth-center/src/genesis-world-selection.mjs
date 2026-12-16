@@ -1,5 +1,6 @@
 // Role in Fibre: Birth Center authority module for genesis world selection (normalizeGenesisWorldSelector, selectDefaultBirthplace, normalizeHeritage, parseGenesisArgs).
 // Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
+import { birthPromptRef } from "./birth-prompts.mjs";
 import { sha256 } from "./state-codec.mjs";
 import { sampleBirthplace } from "./birthplace-sampler.mjs";
 import { FAMILY_PROFILES_SCHEMA, normalizeFamilyProfiles, sampleFamilyProfile, validateFamilyProfiles } from "#core/src/population-context/index.mjs";
@@ -298,7 +299,7 @@ export async function authorGenesisPlace({adapter,selector,heritage=null,placeKe
   ].join("\n");
 
   const result=await adapter.invoke({
-    promptRef:"birth.world-authoring@1",
+    promptRef:birthPromptRef("birth.world-authoring"),
     clientRequestId:"birth_place_"+sha256(placeKey+":"+version).slice(0,24)+(repair===null?"_author":"_repair"),
     systemPrompt:repair===null?basePrompt:basePrompt+"\nThe previous authored material failed validation: "+repair+". Regenerate the complete valid response.",
     input:{country:selector.country,city:selector.city,heritage:heritage?.display??null},

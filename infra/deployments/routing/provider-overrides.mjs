@@ -1,9 +1,15 @@
 // Role in Fibre: Deployment composition (provider-overrides.mjs / deployment) for portable live certified AI provider overrides and Admin control view.
 // Stores operator-audited provider pause and certified port overrides behind a cloud-agnostic key-value storage port (works on Cloudflare DO/D1, AWS DynamoDB/Postgres, or local SQLite/memory).
 import { PROMPTS } from "#services/world-kernel/src/generated/prompts.mjs";
+import { BIRTH_PROMPTS } from "#services/birth-center/src/birth-prompts.mjs";
 import defaultModelCertifications from "../../../docs/validation/model-certifications.json" with { type: "json" };
 import { resolveServiceDeployment } from "../manifest.mjs";
-import { assertCertifiedSecondary } from "./model-certifications.mjs";
+import {
+  NO_AVAILABILITY_FALLBACK_SERVICES,
+  assertCertifiedPromptModel,
+} from "./model-certifications.mjs";
+
+const CERTIFIED_REASONING_SERVICES = Object.freeze(new Set(["world-kernel", "birth-center"]));
 
 export const PROVIDER_OVERRIDES_SCHEMA = "fibre-provider-overrides-v1";
 export const ADMIN_PROVIDERS_VIEW_SCHEMA = "fibre-admin-providers-v1";
@@ -90,12 +96,12 @@ export function normalizeProviderOverrides(raw) {
 }
 
 function defaultPromptVersion(job) {
-  return PROMPTS[job]?.version ?? null;
+  return PROMPTS[job]?.version ?? BIRTH_PROMPTS[job]?.version ?? null;
 }
 
 // Evaluates whether a candidate integration is selectable for (serviceId, port).
-// Enforces kind matching and — for world-kernel reasoning ports — strict
-// model:quality certification against model-certifications.json.
+// Enforces kind matching and — for world-kernel and birth-center reasoning ports —
+// strict model:quality certification against model-certifications.json.
 export function evaluateOverrideCandidate({
   manifest,
   serviceId,
@@ -140,13 +146,14 @@ export function evaluateOverrideCandidate({
       reason: "manifest default",
     });
   }
-  if (serviceId === "world-kernel" && current.kind === "ai.reasoning") {
+  if (CERTIFIED_REASONING_SERVICES.has(serviceId) && current.kind === "ai.reasoning") {
     try {
-      assertCertifiedSecondary({
+      assertCertifiedPromptModel({
         service: serviceId,
         job: port,
         promptVersion,
-        secondary: target,
+        integration: target,
+        role: "override",
         record: certifications,
       });
     } catch (error) {
@@ -260,8 +267,9 @@ export function resolveEffectiveServiceDeployment(manifest, serviceId, overrideS
       }
     }
 
-    const paused = Object.hasOwn(state.pausedProviders, selected.provider);
-    const secondaryPort = typeof selected.config?.secondaryIntegration === "string"
+    const allowsAvailabilityFallback = !NO_AVAILABILITY_FALLBACK_SERVICES.has(serviceId);
+    const paused = allowsAvailabilityFallback && Object.hasOwn(state.pausedProviders, selected.provider);
+    const secondaryPort = allowsAvailabilityFallback && typeof selected.config?.secondaryIntegration === "string"
       ? selected.config.secondaryIntegration
       : null;
     const hasSecondary = secondaryPort !== null

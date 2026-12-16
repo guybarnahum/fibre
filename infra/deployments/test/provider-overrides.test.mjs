@@ -8,9 +8,11 @@ import {
   resolveEffectiveServiceDeployment,
 } from "../routing/provider-overrides.mjs";
 import {
+  routedReasoningIntegration,
   selectModerationRoute,
   withReasoningFallback,
 } from "../routing/integration-selection.mjs";
+import { uncertifiedRoutes } from "../routing/model-certifications.mjs";
 import { clearModelProviderFallback } from "../routing/model-provider-fallback.mjs";
 
 const CLOUDFLARE_MANIFEST = loadEnvironmentManifestSync("cloudflare");
@@ -183,4 +185,111 @@ test("operator vendor pause bypasses paused primary and routes directly to backu
   assert.equal(modPort.fallbackActive, true);
   const llamaCandidate = modPort.candidates.find((entry) => entry.integrationId === "host-moderation-cloudflare-llama-guard");
   assert.equal(llamaCandidate.selectable, true);
+});
+
+test("birth-center enforces strict prompt certification on live overrides and forbids availability fallback", async () => {
+  const store = createProviderOverrideStore(memoryStorage());
+  const manifestWithBirthPrompt = Object.freeze({
+    ...CLOUDFLARE_MANIFEST,
+    services: Object.freeze({
+      ...CLOUDFLARE_MANIFEST.services,
+      "birth-center": Object.freeze({
+        ...CLOUDFLARE_MANIFEST.services["birth-center"],
+        integrations: Object.freeze({
+          ...CLOUDFLARE_MANIFEST.services["birth-center"].integrations,
+          "birth.world-authoring": "genesis-openai-creative",
+        }),
+      }),
+    }),
+  });
+
+  // 1. Uncertified switch on birth-center catch-all port or genesis prompt is refused even when compatible.
+  await assert.rejects(
+    () => store.setPortOverride({
+      manifest: manifestWithBirthPrompt,
+      serviceId: "birth-center",
+      port: "creative",
+      integrationId: "lived-workers-ai-gemma4",
+      actor: "guy@insidefibre.com",
+      certifications: { certifications: [] },
+    }),
+    /model:quality certification/u,
+  );
+  await assert.rejects(
+    () => store.setPortOverride({
+      manifest: manifestWithBirthPrompt,
+      serviceId: "birth-center",
+      port: "birth.world-authoring",
+      integrationId: "lived-workers-ai-gemma4",
+      actor: "guy@insidefibre.com",
+      certifications: { certifications: [] },
+    }),
+    /has not passed model:quality/u,
+  );
+
+  // 2. Availability fallback (secondaryIntegration) is strictly forbidden on birth-center at both manifest check and startup.
+  const birthIntegrationsWithFallback = {
+    "birth.world-authoring": {
+      kind: "ai.reasoning",
+      provider: "openai",
+      config: { model: "gpt-5.1-2025-11-13", secondaryIntegration: "backup" },
+      secrets: { apiKey: "OPENAI_API_KEY" },
+    },
+    backup: {
+      kind: "ai.reasoning",
+      provider: "cloudflare",
+      config: { model: "@cf/google/gemma-4-26b-a4b-it", temperature: 0.3 },
+      environment: { accountId: "CLOUDFLARE_ACCOUNT_ID" },
+      secrets: { apiToken: "CLOUDFLARE_AI_API_TOKEN" },
+    },
+  };
+  const certifiedBirth = {
+    certifications: [
+      {
+        prompt: "birth.world-authoring",
+        promptVersion: 1,
+        provider: "cloudflare",
+        model: "@cf/google/gemma-4-26b-a4b-it",
+        settings: { temperature: 0.3 },
+        verdict: "pass",
+      },
+      {
+        prompt: "birth.world-authoring",
+        promptVersion: 1,
+        provider: "openai",
+        model: "gpt-5.1-2025-11-13",
+        settings: {},
+        verdict: "pass",
+      },
+    ],
+  };
+
+  const manifestErrors = uncertifiedRoutes({
+    services: { "birth-center": birthIntegrationsWithFallback },
+    record: certifiedBirth,
+    promptVersion: (job) => (job === "birth.world-authoring" ? 1 : null),
+  });
+  assert.equal(manifestErrors.some((entry) => entry.service === "birth-center" && entry.forbiddenFallback === true), true);
+
+  assert.throws(
+    () => routedReasoningIntegration(birthIntegrationsWithFallback, "birth.world-authoring", {
+      service: "birth-center",
+      lazy: true,
+      certifications: certifiedBirth,
+      promptVersion: (job) => (job === "birth.world-authoring" ? 1 : null),
+    }),
+    /must never configure secondaryIntegration availability fallback/u,
+  );
+
+  // 3. Pausing a vendor never diverts birth-center to a backup model (births wait and retry instead).
+  const pausedState = await store.setProviderPaused({
+    manifest: manifestWithBirthPrompt,
+    provider: "openai",
+    paused: true,
+    actor: "guy@insidefibre.com",
+    reason: "OpenAI out of credits",
+  });
+  const effectiveBirth = resolveEffectiveServiceDeployment(manifestWithBirthPrompt, "birth-center", pausedState);
+  assert.equal(effectiveBirth.integrations.creative.config?.primaryPaused ?? false, false);
+  assert.equal(effectiveBirth.integrations["birth.world-authoring"].config?.primaryPaused ?? false, false);
 });

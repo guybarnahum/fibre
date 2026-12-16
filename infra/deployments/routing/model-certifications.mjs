@@ -53,32 +53,62 @@ export function certificationOf(record, { prompt, promptVersion, provider, model
   return (record?.certifications ?? []).find((item) => same(item, { prompt, promptVersion, provider, model, settings })) ?? null;
 }
 
-// Throws at startup if a job's secondary fallback model is missing, attached to an
-// uncertified multi-prompt port, or has not passed model:quality for that prompt version.
-export function assertCertifiedSecondary({ service = "world-kernel", job, promptVersion, secondary, record }) {
-  if (secondary?.kind !== "ai.reasoning") {
-    throw new Error(`${service}: secondaryIntegration for ${job} must reference an ai.reasoning integration`);
+// Services whose model choice leaves permanent developmental differences and
+// therefore must NEVER fall back to a backup model on provider outages or quota
+// exhaustion (ADR-0049): if the main model is unavailable, wait and retry.
+export const NO_AVAILABILITY_FALLBACK_SERVICES = Object.freeze(new Set(["birth-center"]));
+
+// Throws if a prompt-level model target (live override or certified secondary)
+// lacks a passing model:quality certification for that exact prompt version and
+// cognition settings.
+export function assertCertifiedPromptModel({
+  service = "world-kernel",
+  job,
+  promptVersion,
+  integration,
+  role = "override",
+  record,
+}) {
+  if (integration?.kind !== "ai.reasoning") {
+    throw new Error(`${service}: ${role} for ${job} must reference an ai.reasoning integration`);
   }
   const version = typeof promptVersion === "function" ? promptVersion(job) : promptVersion;
   if (version === null || version === undefined) {
-    throw new Error(`${service}: ${job} cannot configure secondaryIntegration ${secondary.provider}:${secondary.config?.model} without a prompt-level model:quality certification`);
+    throw new Error(`${service}: ${job} cannot configure ${role} ${integration.provider}:${integration.config?.model} without a prompt-level model:quality certification`);
   }
   const wanted = {
     prompt: job,
     promptVersion: version,
-    provider: secondary.provider,
-    model: secondary.config?.model,
-    settings: cognitionSettings(secondary.config),
+    provider: integration.provider,
+    model: integration.config?.model,
+    settings: cognitionSettings(integration.config),
   };
   if (certificationOf(record, wanted)?.verdict !== "pass") {
-    throw new Error(`${service}: secondaryIntegration for ${job}@${version} (${wanted.provider}:${wanted.model}) has not passed model:quality for it`);
+    throw new Error(`${service}: ${role} for ${job}@${version} (${wanted.provider}:${wanted.model}) has not passed model:quality for it`);
   }
   return true;
 }
 
+// Throws at startup if a service forbids availability fallback (e.g. birth-center),
+// or if a job's secondary fallback model is missing, attached to an uncertified
+// multi-prompt port, or has not passed model:quality for that prompt version.
+export function assertCertifiedSecondary({ service = "world-kernel", job, promptVersion, secondary, record }) {
+  if (NO_AVAILABILITY_FALLBACK_SERVICES.has(service)) {
+    throw new Error(`${service}: ${job} must never configure secondaryIntegration availability fallback (birth differences are permanent; wait and retry instead)`);
+  }
+  return assertCertifiedPromptModel({
+    service,
+    job,
+    promptVersion,
+    integration: secondary,
+    role: "secondaryIntegration",
+    record,
+  });
+}
+
 // Jobs a manifest routes to a model of their own without a passed
-// certification for the job's current prompt version, plus any uncertified
-// secondaryIntegration fallback on reasoning ports or jobs.
+// certification for the job's current prompt version, plus any forbidden or
+// uncertified secondaryIntegration fallback on reasoning ports or jobs.
 export function uncertifiedRoutes({ services, record, promptVersion }) {
   const found = [];
   for (const [service, integrations] of Object.entries(services)) {
@@ -95,6 +125,19 @@ export function uncertifiedRoutes({ services, record, promptVersion }) {
         : null;
       if (secondaryKey !== null) {
         const secondary = integrations?.[secondaryKey] ?? null;
+        if (NO_AVAILABILITY_FALLBACK_SERVICES.has(service)) {
+          found.push({
+            service,
+            role: "secondary",
+            forbiddenFallback: true,
+            prompt: job,
+            promptVersion: version,
+            provider: secondary?.provider ?? "unknown",
+            model: secondary?.config?.model ?? secondaryKey,
+            settings: cognitionSettings(secondary?.config),
+          });
+          continue;
+        }
         if (version === null || secondary?.kind !== "ai.reasoning") {
           found.push({
             service,

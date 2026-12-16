@@ -233,7 +233,34 @@ test("rehearsal CLI tools accept --provider-overrides and --assert-no-overrides 
   assert.equal(typeof reader, "function");
 });
 
-test("birth-center authoring transform omits temperature/top_p for OpenAI low-reasoning and follows live /providers overrides to non-OpenAI providers", async () => {
+test("birth-center authoring transform omits temperature/top_p for OpenAI low-reasoning and follows ONLY certified live /providers overrides", async () => {
+  const manifestWithBirthPrompt = Object.freeze({
+    ...CLOUDFLARE_MANIFEST,
+    services: Object.freeze({
+      ...CLOUDFLARE_MANIFEST.services,
+      "birth-center": Object.freeze({
+        ...CLOUDFLARE_MANIFEST.services["birth-center"],
+        integrations: Object.freeze({
+          ...CLOUDFLARE_MANIFEST.services["birth-center"].integrations,
+          "birth.world-authoring": "genesis-openai-creative",
+        }),
+      }),
+    }),
+  });
+
+  const certifiedBirth = {
+    certifications: [
+      {
+        prompt: "birth.world-authoring",
+        promptVersion: 1,
+        provider: "cloudflare",
+        model: "@cf/google/gemma-4-26b-a4b-it",
+        settings: { temperature: 0.3 },
+        verdict: "pass",
+      },
+    ],
+  };
+
   let clock = 0;
   let state = emptyProviderOverrides();
   const cache = createLiveOverrideCache({
@@ -245,11 +272,12 @@ test("birth-center authoring transform omits temperature/top_p for OpenAI low-re
   const openaiBodies = [];
   const cloudflareCalls = [];
   const adapter = liveRoutedReasoningIntegration({
-    manifest: CLOUDFLARE_MANIFEST,
+    manifest: manifestWithBirthPrompt,
     serviceId: "birth-center",
     port: "creative",
     cache,
     lazy: true,
+    certifications: certifiedBirth,
     transformIntegration: (entry) => ({
       ...entry,
       config: {
@@ -300,11 +328,11 @@ test("birth-center authoring transform omits temperature/top_p for OpenAI low-re
   assert.equal(Object.hasOwn(openaiBodies[0], "temperature"), false);
   assert.equal(Object.hasOwn(openaiBodies[0], "top_p"), false);
 
-  // Switch birth-center.creative live to Cloudflare Workers AI; authoring switches cleanly off OpenAI.
+  // An uncertified switch on catch-all `birth-center::creative` is ignored (stays on OpenAI).
   clock += 31_000;
   state = {
     schema: "fibre-provider-overrides-v1",
-    updatedAt: "2026-12-16T10:30:00.000Z",
+    updatedAt: "2026-12-16T10:25:00.000Z",
     pausedProviders: {},
     portOverrides: {
       "birth-center::creative": {
@@ -315,8 +343,27 @@ test("birth-center authoring transform omits temperature/top_p for OpenAI low-re
     },
     audit: [],
   };
+  await adapter.invoke(req);
+  assert.equal(openaiBodies.length, 2);
+  assert.deepEqual(cloudflareCalls, []);
+
+  // A certified switch on `birth.world-authoring` moves cleanly to the certified model.
+  clock += 31_000;
+  state = {
+    schema: "fibre-provider-overrides-v1",
+    updatedAt: "2026-12-16T10:30:00.000Z",
+    pausedProviders: {},
+    portOverrides: {
+      "birth-center::birth.world-authoring": {
+        serviceId: "birth-center",
+        port: "birth.world-authoring",
+        integrationId: "lived-workers-ai-gemma4",
+      },
+    },
+    audit: [],
+  };
 
   await adapter.invoke(req);
-  assert.equal(openaiBodies.length, 1);
+  assert.equal(openaiBodies.length, 2);
   assert.deepEqual(cloudflareCalls, ["@cf/google/gemma-4-26b-a4b-it"]);
 });

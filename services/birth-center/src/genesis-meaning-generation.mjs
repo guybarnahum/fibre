@@ -1,5 +1,6 @@
 // Role in Fibre: Birth Center authority module for genesis meaning generation (generateGenesisInitialMeaning, generateGenesisReinterpretation).
 // Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
+import { birthPromptRef } from "./birth-prompts.mjs";
 import {
   canonicalJson,
   normalizeInitialPassCModelOutput,
@@ -27,9 +28,9 @@ async function invokePassC({ adapter, input, clientRequestId, prompt, responseSc
   const normalizedInput = normalizePassCInput(input);
   const cognitionInput = projectPassCInputForCognition(normalizedInput);
   assertGenomeBlind(cognitionInput);
-  const promptRef = kind === "reinterpretation"
-    ? "birth.meaning-reinterpretation@1"
-    : "birth.meaning-initial@1";
+  const promptRef = birthPromptRef(
+    kind === "reinterpretation" ? "birth.meaning-reinterpretation" : "birth.meaning-initial",
+  );
   const result = await adapter.invoke({ promptRef, systemPrompt: prompt, input: cognitionInput, responseSchema, clientRequestId });
   return Object.freeze({
     kind,

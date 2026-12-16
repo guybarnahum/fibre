@@ -1,5 +1,6 @@
 // Role in Fibre: Birth Center authority module for genesis memory generation (assertGenesisLifePassBSchedule, generateGenesisPassBMemory).
 // Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
+import { birthPromptRef } from "./birth-prompts.mjs";
 import { birthCenterPromptResolution, birthCenterPromptText } from "./genesis-prompt-bundle.mjs";
 import {
   GENESIS_SPARSE_HISTORY_NOTICE,
@@ -52,7 +53,7 @@ export async function generateGenesisPassBMemory({ adapter, input, clientRequest
   const invoke = async ({ prompt, kind, generatedVersion }) => {
     if (!prompt.includes(GENESIS_LIFE_SPARSE_HISTORY_NOTICE)) throw new TypeError("replacement Pass-B prompt omitted sparse-history authority");
     const result = await adapter.invoke({
-      promptRef: "birth.memory-pass-b@1",
+      promptRef: birthPromptRef("birth.memory-pass-b"),
       systemPrompt: prompt,
       input: cognitionInput,
       responseSchema,

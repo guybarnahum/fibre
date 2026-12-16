@@ -1,5 +1,6 @@
 // Role in Fibre: Birth Center authority module for genesis history generation (buildGenesisLifePassACognitionInput, generateGenesisHistoricalEpisode).
 // Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
+import { birthPromptRef } from "./birth-prompts.mjs";
 import { birthCenterPromptText } from "./genesis-prompt-bundle.mjs";
 import {
   GENESIS_HISTORICAL_REALIZATION_RESPONSE_SCHEMA,
@@ -110,7 +111,7 @@ export async function generateGenesisHistoricalEpisode({ adapter, repairAdapter 
   const invokeRealization = async ({ prompt, kind, failedGate = null, retryOrdinal = null }) => {
     const modelInput = failedGate === null ? cognitionInput : { ...cognitionInput, failedGate, retryOrdinal };
     const result = await adapter.invoke({
-      promptRef: "birth.history-pass-a@1",
+      promptRef: birthPromptRef("birth.history-pass-a"),
       systemPrompt: prompt,
       input: modelInput,
       responseSchema: GENESIS_HISTORICAL_REALIZATION_RESPONSE_SCHEMA,
@@ -161,7 +162,7 @@ export async function generateGenesisHistoricalEpisode({ adapter, repairAdapter 
             } : {}),
           };
           const result = await repairAdapter.invoke({
-            promptRef: "birth.history-pass-a-repair@1",
+            promptRef: birthPromptRef("birth.history-pass-a-repair"),
             systemPrompt: GENESIS_LIFE_PASS_A_FORM_REPAIR_PROMPT,
             input: repairInput,
             responseSchema: GENESIS_RICH_PASS_A_REPAIR_RESPONSE_SCHEMA,
