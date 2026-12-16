@@ -19,10 +19,10 @@ import { traceWallClock } from "./wall-clock-trace.mjs";
 import { fastForward, virtualAlarmDriver, worldClock } from "./world-time.mjs";
 
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
-const USAGE = "usage: world:fast-forward -- [--days 1] [--snapshot <file>] [--label name] [--route job=provider:model] [--policy <json>] [--only Habiba,Kaleb | --rest thr_a,thr_b] [--wake-all] [--library <file>] [--work-offers <file>] [--max-cost 5]";
+const USAGE = "usage: world:fast-forward -- [--days 1] [--snapshot <file>] [--label name] [--route job=provider:model] [--provider-overrides <url|file> | --assert-no-overrides <url|file>] [--policy <json>] [--only Habiba,Kaleb | --rest thr_a,thr_b] [--wake-all] [--library <file>] [--work-offers <file>] [--max-cost 5]";
 
 export function options(argv) {
-  const o = { days: 1, snapshot: null, label: "run", routes: [], policy: null, only: [], rest: [], wakeAll: false, library: null, workOffers: null, maxCost: 5 };
+  const o = { days: 1, snapshot: null, label: "run", routes: [], providerOverrides: null, assertNoOverrides: null, policy: null, only: [], rest: [], wakeAll: false, library: null, workOffers: null, maxCost: 5 };
   for (let i = 0; i < argv.length; i += 1) {
     const raw = argv[i];
     if (raw === "--wake-all") { o.wakeAll = true; continue; }
@@ -31,6 +31,8 @@ export function options(argv) {
     else if (name === "--snapshot") o.snapshot = value;
     else if (name === "--label") o.label = value;
     else if (name === "--route") { const [job, spec] = String(value).split(/=(.*)/su, 2); o.routes.push({ job, spec }); }
+    else if (name === "--provider-overrides") o.providerOverrides = value;
+    else if (name === "--assert-no-overrides") o.assertNoOverrides = value;
     else if (name === "--policy") o.policy = value;
     else if (name === "--only") o.only = String(value).split(",").map((s) => s.trim()).filter(Boolean);
     else if (name === "--rest") o.rest = String(value).split(",").map((s) => s.trim()).filter(Boolean);
@@ -38,6 +40,9 @@ export function options(argv) {
     else if (name === "--work-offers") o.workOffers = value;
     else if (name === "--max-cost") o.maxCost = Number(value);
     else throw new TypeError(USAGE);
+  }
+  if (o.providerOverrides !== null && o.assertNoOverrides !== null) {
+    throw new TypeError("--provider-overrides cannot be combined with --assert-no-overrides");
   }
   if (o.only.length > 0 && (o.rest.length > 0 || o.wakeAll)) {
     throw new TypeError("--only cannot be combined with --rest or --wake-all");
@@ -180,7 +185,25 @@ async function main(argv) {
   const policy = o.policy ?? vars.FIBRE_ORGANISM_POLICY;
   configureWorldOrganismPolicy(policy);
   const manifest = await loadDeploymentManifest(join(ROOT, "infra/deployments/environments/cloudflare.yaml"));
-  const integrations = { ...resolveServiceDeployment(manifest, "world-kernel").integrations };
+  let liveOverrides = null;
+  if (o.providerOverrides !== null || o.assertNoOverrides !== null) {
+    const {
+      assertNoActiveProviderOverrides,
+      loadProviderOverridesSource,
+    } = await import("../../infra/deployments/routing/live-overrides.mjs");
+    liveOverrides = await loadProviderOverridesSource(o.providerOverrides ?? o.assertNoOverrides, {
+      privateToken: process.env.FIBRE_PRIVATE_TOKEN ?? null,
+      readFileImpl: readFile,
+    });
+    if (o.assertNoOverrides !== null) {
+      assertNoActiveProviderOverrides(liveOverrides, { label: "world:fast-forward" });
+    }
+  }
+  const effectiveService = liveOverrides !== null
+    ? (await import("../../infra/deployments/routing/provider-overrides.mjs"))
+      .resolveEffectiveServiceDeployment(manifest, "world-kernel", liveOverrides)
+    : resolveServiceDeployment(manifest, "world-kernel");
+  const integrations = { ...effectiveService.integrations };
   for (const { job, spec } of o.routes) {
     const parsed = parseModelSpec(spec);
     integrations[job] = reasoningIntegrationFor(parsed.provider, parsed.model, { maxOutputTokens: 8000, ...parsed.settings });

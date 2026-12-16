@@ -29,6 +29,7 @@ const MINUTE = 60_000;
 
 export function options(argv) {
   const o = { snapshot: null, threads: [], count: 3, personas: PERSONAS.map((p) => p.id), turns: 4, model: null,
+    providerOverrides: null, assertNoOverrides: null,
     visitor: "claude-opus-5-5", judge: "claude-opus-5-5", maxUsd: 15, concurrency: 2, fake: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i], next = () => argv[++i];
@@ -38,12 +39,17 @@ export function options(argv) {
     else if (arg === "--personas") o.personas = next().split(",").map((s) => s.trim()).filter(Boolean);
     else if (arg === "--turns") o.turns = Number(next());
     else if (arg === "--model") o.model = next();
+    else if (arg === "--provider-overrides") o.providerOverrides = next();
+    else if (arg === "--assert-no-overrides") o.assertNoOverrides = next();
     else if (arg === "--visitor") o.visitor = next();
     else if (arg === "--judge") o.judge = next();
     else if (arg === "--max-usd") o.maxUsd = Number(next());
     else if (arg === "--concurrency") o.concurrency = Number(next());
     else if (arg === "--fake") o.fake = true;
     else throw new TypeError(`unknown option ${arg}`);
+  }
+  if (o.providerOverrides !== null && o.assertNoOverrides !== null) {
+    throw new TypeError("--provider-overrides cannot be combined with --assert-no-overrides");
   }
   const unknown = o.personas.filter((id) => !PERSONAS.some((p) => p.id === id));
   if (unknown.length > 0) throw new TypeError(`unknown persona ${unknown.join(", ")}`);
@@ -246,7 +252,25 @@ async function main(argv) {
     return { output: fakeFromSchema(request.responseSchema, at), provenance: { provider: "fake", modelId: "fake" } };
   } });
   const manifest = await loadDeploymentManifest(join(ROOT, "infra/deployments/environments/cloudflare.yaml"));
-  const deployed = resolveServiceDeployment(manifest, "world-kernel").integrations.encounter;
+  let liveOverrides = null;
+  if (o.providerOverrides !== null || o.assertNoOverrides !== null) {
+    const {
+      assertNoActiveProviderOverrides,
+      loadProviderOverridesSource,
+    } = await import("#infra/deployments/routing/live-overrides.mjs");
+    liveOverrides = await loadProviderOverridesSource(o.providerOverrides ?? o.assertNoOverrides, {
+      privateToken: process.env.FIBRE_PRIVATE_TOKEN ?? null,
+      readFileImpl: readFile,
+    });
+    if (o.assertNoOverrides !== null) {
+      assertNoActiveProviderOverrides(liveOverrides, { label: "model:visitor-bench" });
+    }
+  }
+  const effectiveService = liveOverrides !== null
+    ? (await import("#infra/deployments/routing/provider-overrides.mjs"))
+      .resolveEffectiveServiceDeployment(manifest, "world-kernel", liveOverrides)
+    : resolveServiceDeployment(manifest, "world-kernel");
+  const deployed = effectiveService.integrations.encounter;
   const spec = parseModelSpec(o.model ?? `${deployed.provider}:${deployed.config.model}`);
   const threadModel = o.fake ? fakeAdapter(meta.at) : cached(spec.label, meteredReasoningIntegration(
     selectReasoningIntegration(reasoningIntegrationFor(spec.provider, spec.model,

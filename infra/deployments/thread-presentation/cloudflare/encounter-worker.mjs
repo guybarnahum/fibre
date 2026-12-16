@@ -3,8 +3,13 @@
 import { createCloudflareCatalogPort, createCloudflareInfraDriver } from "#infra/providers/cloudflare";
 import baseWorker, { FibreAdminLiveDurableObject, FibrePresentationChannelDurableObject } from "./worker.mjs";
 import { createCloudflareActivityRecorder } from "#infra/deployments/cloudflare/activity.mjs";
-import { resolveBundledServiceDeployment } from "#infra/deployments/environments/bundled.mjs";
+import { bundledDeploymentManifest } from "#infra/deployments/environments/bundled.mjs";
 import { selectModerationRoute } from "#infra/deployments/routing/integration-selection.mjs";
+import {
+  createLiveOverrideCache,
+  liveOverrideReaderFromEnv,
+} from "#infra/deployments/routing/live-overrides.mjs";
+import { resolveEffectiveServiceDeployment } from "#infra/deployments/routing/provider-overrides.mjs";
 import {
   clearModelProviderFallback,
   moderationProviderHealthCheck,
@@ -224,12 +229,27 @@ async function readWorldSociety(env, threadIds) {
   return response.json();
 }
 
-function presentationDeployment(env) {
-  return resolveBundledServiceDeployment("thread-presentation", env?.FIBRE_DEPLOYMENT_ENV);
+const overrideCaches = new WeakMap();
+
+function presentationOverrideCache(env) {
+  if (!env || typeof env !== "object") return null;
+  let cache = overrideCaches.get(env);
+  if (!cache) {
+    cache = createLiveOverrideCache({ readOverrides: liveOverrideReaderFromEnv(env) });
+    overrideCaches.set(env, cache);
+  }
+  return cache;
 }
 
-function resolveHostModerationRoute(env, activityRecorder = null) {
-  return selectModerationRoute(presentationDeployment(env), {
+async function presentationDeployment(env) {
+  const manifest = bundledDeploymentManifest(env?.FIBRE_DEPLOYMENT_ENV);
+  const cache = presentationOverrideCache(env);
+  const overrides = cache ? await cache.get() : null;
+  return resolveEffectiveServiceDeployment(manifest, "thread-presentation", overrides);
+}
+
+async function resolveHostModerationRoute(env, activityRecorder = null) {
+  return selectModerationRoute(await presentationDeployment(env), {
     port: "moderation",
     environment: env,
     onPrimaryRecovered() {
@@ -300,7 +320,7 @@ async function infraHealth(env) {
     catalogDatabase:env.PRESENTATION_CATALOG,
     workflowBindings:env.ASSET_GENERATION ? { asset_generation_v1:env.ASSET_GENERATION } : {},
   }).health.check();
-  const moderationRoute = resolveHostModerationRoute(env, null);
+  const moderationRoute = await resolveHostModerationRoute(env, null);
   const moderationCheck = moderationProviderHealthCheck({
     service: "thread-presentation",
     port: "moderation",
@@ -322,7 +342,7 @@ export default {
     if (request.method === "GET" && url.pathname === "/internal/health/infra") return infraHealth(env);
 
     const activityRecorder = createCloudflareActivityRecorder({ env, service: "thread-presentation" });
-    const moderationRoute = resolveHostModerationRoute(env, activityRecorder);
+    const moderationRoute = await resolveHostModerationRoute(env, activityRecorder);
     const conductStore = env.PRESENTATION_CATALOG
       ? createConductReportStore(createCloudflareCatalogPort(env.PRESENTATION_CATALOG))
       : null;

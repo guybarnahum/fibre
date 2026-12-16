@@ -4,7 +4,8 @@ import baseWorker, { FibreWorldDurableObject as BaseWorldDurableObject } from ".
 import { createCloudflareActivityRecorder } from "#infra/deployments/cloudflare/activity.mjs";
 import { CLOUDFLARE_DEPLOYMENT_MANIFEST } from "#infra/deployments/environments/bundled.mjs";
 import { resolveServiceDeployment } from "#infra/deployments/manifest.mjs";
-import { meteredReasoningIntegration,routedReasoningIntegration,selectMeaningIntegration } from "#infra/deployments/routing/integration-selection.mjs";
+import { meteredReasoningIntegration,selectMeaningIntegration } from "#infra/deployments/routing/integration-selection.mjs";
+import { createLiveOverrideCache,liveOverrideReaderFromEnv,liveRoutedReasoningIntegration } from "#infra/deployments/routing/live-overrides.mjs";
 import { createLivedEncounterWriteApi } from "#services/world-kernel/src/lived-encounter-write-api.mjs";
 import { createEnvironmentalEncounterService } from "#services/world-kernel/src/lived-environmental-encounter.mjs";
 import { createEnvironmentalEncounterWriteApi } from "#services/world-kernel/src/lived-environmental-encounter-write-api.mjs";
@@ -102,16 +103,16 @@ export class FibreWorldDurableObject extends BaseWorldDurableObject {
     this.threadJournalBook = null;
     this.livedWorld = null;
     this.liveEncounterRegistry = createLiveEncounterRegistry();
+    this.liveOverrides = createLiveOverrideCache({ readOverrides: liveOverrideReaderFromEnv(env) });
   }
 
   // Every World model call is metered by deployment port and cognitive job,
-  // and thinks with the model the manifest names for that job, else the
-  // port's.
+  // and thinks with the model the manifest (plus certified live overrides) names.
   reasoningFor(port,{lazy=false}={}) {
     const integrations=resolveServiceDeployment(DEPLOYMENT,"world-kernel").integrations;
-    return meteredReasoningIntegration(routedReasoningIntegration(integrations,port,{lazy,environment:this.env}),{
-      port,captureDepths:integrations[port]?.config?.captureDepths??[],
-    });
+    return meteredReasoningIntegration(liveRoutedReasoningIntegration({
+      manifest:DEPLOYMENT,serviceId:"world-kernel",port,cache:this.liveOverrides,lazy,environment:this.env,
+    }),{ port,captureDepths:integrations[port]?.config?.captureDepths??[] });
   }
 
   // Meaning (S5b repair): World's embedding port, or null to measure by words.
