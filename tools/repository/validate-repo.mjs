@@ -8,6 +8,7 @@ import {
 } from "./context-pack-lib.mjs";
 import { validateDocumentIntegrity } from "./document-integrity.mjs";
 import { expectedMarkdownIncludeProjections } from "./markdown-includes-lib.mjs";
+import { expectedGoalScorecardProjections } from "./sync-goal-scorecard.mjs";
 import { validateProductionPersistencePolicy } from "./production-persistence-policy.mjs";
 import { trackedSymlinkPaths, validateTrackedSymlinks } from "./repository-links.mjs";
 import { RUNTIME_NAME_DEBT_PATHS, validateRuntimeNames } from "./runtime-name-policy.mjs";
@@ -120,6 +121,16 @@ try {
   }
 } catch (error) {
   report(`Invalid Markdown include configuration: ${error.message}`);
+}
+
+try {
+  for (const projection of expectedGoalScorecardProjections()) {
+    if (projection.actual !== projection.expected) {
+      report(`Goal scorecard projection is stale: ${projection.path} (run npm run scorecard:sync)`);
+    }
+  }
+} catch (error) {
+  report(`Invalid goal-tree scorecard markdown: ${error.message}`);
 }
 
 let manifest;
