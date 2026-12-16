@@ -52,6 +52,7 @@ export async function generateGenesisPassBMemory({ adapter, input, clientRequest
   const invoke = async ({ prompt, kind, generatedVersion }) => {
     if (!prompt.includes(GENESIS_LIFE_SPARSE_HISTORY_NOTICE)) throw new TypeError("replacement Pass-B prompt omitted sparse-history authority");
     const result = await adapter.invoke({
+      promptRef: "birth.memory-pass-b@1",
       systemPrompt: prompt,
       input: cognitionInput,
       responseSchema,

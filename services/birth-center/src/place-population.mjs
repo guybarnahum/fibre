@@ -416,6 +416,7 @@ export async function authorPlacePopulation({adapter,selector,placeKey,version,r
     "Include at least one language commonly taught in local schools, including a foreign language where appropriate (e.g. English in Egypt). Use a valid IANA time zone. Avoid claims of census precision.",
   ].join("\n");
   const result=await adapter.invoke({
+    promptRef:"birth.place-population@1",
     clientRequestId:"birth_population_"+sha256(placeKey+":"+version).slice(0,24)+"_cycle"+round+"_attempt"+attempt,
     systemPrompt:repair===null?prompt:prompt+"\n"+(
       /incomplete|cut off|max_output_tokens|max_tokens/iu.test(repair)
@@ -484,6 +485,7 @@ export async function authorNamingTradition({adapter,place,origin,childDecade,pl
     "Preserve authentic Unicode orthography, spaces and culturally meaningful joins. Names are candidates, not people.",
   ].join("\n");
   const result=await adapter.invoke({
+    promptRef:"birth.naming-tradition@1",
     clientRequestId:"birth_names_"+sha256(place.key+":"+placeVersion+":"+origin.originId+":"+childDecade).slice(0,24)+"_cycle"+round+"_attempt"+attempt,
     systemPrompt:repair===null?prompt:prompt+"\nPrevious output was rejected. Exact offending value and rule: "+repair+". Return a concise complete corrected object.",
     input:{country:place.selector?.country??null,city:place.selector?.city??null,

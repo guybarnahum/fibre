@@ -213,6 +213,7 @@ export function liveRoutedReasoningIntegration({
   environment = process.env,
   certifications,
   promptVersion,
+  transformIntegration = null,
   ...options
 }) {
   let activeStamp = Symbol("uninitialized");
@@ -228,7 +229,13 @@ export function liveRoutedReasoningIntegration({
       certifications,
       promptVersion,
     });
-    activeAdapter = routedReasoningIntegration(effective.integrations, port, {
+    const integrations = typeof transformIntegration === "function"
+      ? Object.freeze(Object.fromEntries(Object.entries(effective.integrations).map(([key, entry]) => [
+        key,
+        entry?.kind === "ai.reasoning" ? transformIntegration(entry, key) : entry,
+      ])))
+      : effective.integrations;
+    activeAdapter = routedReasoningIntegration(integrations, port, {
       lazy,
       service: serviceId,
       environment,

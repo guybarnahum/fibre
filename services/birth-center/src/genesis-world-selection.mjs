@@ -298,6 +298,7 @@ export async function authorGenesisPlace({adapter,selector,heritage=null,placeKe
   ].join("\n");
 
   const result=await adapter.invoke({
+    promptRef:"birth.world-authoring@1",
     clientRequestId:"birth_place_"+sha256(placeKey+":"+version).slice(0,24)+(repair===null?"_author":"_repair"),
     systemPrompt:repair===null?basePrompt:basePrompt+"\nThe previous authored material failed validation: "+repair+". Regenerate the complete valid response.",
     input:{country:selector.country,city:selector.city,heritage:heritage?.display??null},

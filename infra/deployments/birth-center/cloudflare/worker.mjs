@@ -4,50 +4,53 @@ import { DurableObject } from "cloudflare:workers";
 
 import { createCloudflareInfraDriver } from "#infra/providers/cloudflare";
 import { privateTokenAuthorized } from "#infra/service";
-import { createOpenAIModelAdapter } from "#integrations/ai/reasoning/openai.mjs";
 import { migrateBirthState } from "#services/birth-center/src/birth-state-migrations.mjs";
 import {rehearseStoredBirth,snapshotStoredBirthMaterial} from "#services/birth-center/src/birth-preflight.mjs";
 import {probeBirthModelSchemas} from "./birth-schema-probe.mjs";
 import {BIRTH_RESPONSE_SCHEMAS} from "#services/birth-center/src/model-response-schemas.mjs";
 import { modelProviderChecks, withModelProviders } from "#infra/deployments/routing/model-provider-health.mjs";
 import { createCloudflareDurableObjectServiceRouter } from "#infra/deployments/cloudflare/do-service-router.mjs";
-import { selectReasoningIntegration } from "#infra/deployments/routing/integration-selection.mjs";
-import { resolveBundledServiceDeployment } from "#infra/deployments/environments/bundled.mjs";
+import {
+  createLiveOverrideCache,
+  effectiveServiceIntegrations,
+  liveOverrideReaderFromEnv,
+  liveRoutedReasoningIntegration,
+} from "#infra/deployments/routing/live-overrides.mjs";
+import { CLOUDFLARE_DEPLOYMENT_MANIFEST } from "#infra/deployments/environments/bundled.mjs";
 import { createBirthCenterCloudflareRuntime, publishQueuedBirths } from "./runtime.mjs";
 
 const BIRTH_SCOPE_ID = "birth";
-const DEPLOYMENT = resolveBundledServiceDeployment("birth-center", "cloudflare");
 
-function reasoningProfile(name) {
-  const selected = DEPLOYMENT.integrations?.[name];
-  if (!selected || selected.kind !== "ai.reasoning") {
-    throw new TypeError(`birth-center Cloudflare deployment requires ${name} reasoning integration`);
-  }
-  return selected;
+function authoringTransform(maxOutputTokens) {
+  return (entry) => Object.freeze({
+    ...entry,
+    config: Object.freeze({
+      ...entry.config,
+      maxOutputTokens,
+      timeoutMs: 180_000,
+      retryLimit: 0,
+      ...(entry.provider === "openai"
+        ? { reasoningEffort: "low", temperature: null, topP: null }
+        : {}),
+    }),
+  });
 }
 
-function createReasoningAdapters(env) {
-  const creative=reasoningProfile("creative");
-  const authoringAdapter=maxOutputTokens=>createOpenAIModelAdapter({
-    environment:env,
-    modelId:creative.config.model,
-    reasoningEffort:"low",
-    maxOutputTokens,
-    timeoutMs:180_000,
-    retryLimit:0,
-    fetchImpl:async(input,init)=>{
-      if(typeof init?.body!=="string")return fetch(input,init);
-      const body=JSON.parse(init.body);
-      delete body.temperature;
-      delete body.top_p;
-      return fetch(input,{...init,body:JSON.stringify(body)});
-    },
+function createReasoningAdapters(env, liveOverrides) {
+  const routed = (port, transformIntegration = null) => liveRoutedReasoningIntegration({
+    manifest: CLOUDFLARE_DEPLOYMENT_MANIFEST,
+    serviceId: "birth-center",
+    port,
+    cache: liveOverrides,
+    lazy: true,
+    environment: env,
+    transformIntegration,
   });
   return Object.freeze({
-    creativeAdapter: selectReasoningIntegration(creative, { environment: env }),
-    repairAdapter: selectReasoningIntegration(reasoningProfile("repair"), { environment: env }),
-    worldAuthoringAdapter:authoringAdapter(16_000),
-    populationAuthoringAdapter:authoringAdapter(32_000),
+    creativeAdapter: routed("creative"),
+    repairAdapter: routed("repair"),
+    worldAuthoringAdapter: routed("creative", authoringTransform(16_000)),
+    populationAuthoringAdapter: routed("creative", authoringTransform(32_000)),
   });
 }
 
@@ -57,7 +60,17 @@ export class FibreBirthCenterDurableObject extends DurableObject {
     super(ctx, env);
     this.runtime = null;
     this.schedulerBootstrapped = false;
+    this.liveOverrides = createLiveOverrideCache({ readOverrides: liveOverrideReaderFromEnv(env) });
     this.health = createCloudflareInfraDriver({ stateScopes:{ [BIRTH_SCOPE_ID]:ctx.storage } }).health;
+  }
+
+  async effectiveIntegrations() {
+    const overrides = await this.liveOverrides.get();
+    return effectiveServiceIntegrations({
+      manifest: CLOUDFLARE_DEPLOYMENT_MANIFEST,
+      serviceId: "birth-center",
+      overrideState: overrides,
+    }).integrations;
   }
 
   runtimeForRequest() {
@@ -65,7 +78,7 @@ export class FibreBirthCenterDurableObject extends DurableObject {
       this.runtime = createBirthCenterCloudflareRuntime({
         storage: this.ctx.storage,
         env: this.env,
-        reasoningAdapters: createReasoningAdapters(this.env),
+        reasoningAdapters: createReasoningAdapters(this.env, this.liveOverrides),
       });
     }
     return this.runtime;
@@ -109,7 +122,7 @@ export class FibreBirthCenterDurableObject extends DurableObject {
       // with, as the deployment configures them; the state route does not.
       const health = url.pathname === "/internal/health/infra"
         ? withModelProviders(storage, await modelProviderChecks({ service:"birth-center", environment:this.env,
-          integrations:DEPLOYMENT.integrations }))
+          integrations:await this.effectiveIntegrations() }))
         : storage;
       return Response.json({
         ok: storage.level === "normal",
@@ -136,8 +149,9 @@ export class FibreBirthCenterDurableObject extends DurableObject {
         // The provider probe is skipped when the operator's preflight found
         // the schemas unchanged since the provider last accepted them.
         const probed=body.probeSchemas!==false;
+        const integrations=probed?await this.effectiveIntegrations():null;
         const schemas=probed?await probeBirthModelSchemas(this.env,{
-          creative:reasoningProfile("creative"),repair:reasoningProfile("repair"),
+          creative:integrations.creative,repair:integrations.repair,
         }):BIRTH_RESPONSE_SCHEMAS.length;
         const dryRun=rehearseStoredBirth({store:cloud.lifecycleStore,
           place:body.place??"United States/Hilo"});

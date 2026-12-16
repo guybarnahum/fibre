@@ -27,7 +27,10 @@ async function invokePassC({ adapter, input, clientRequestId, prompt, responseSc
   const normalizedInput = normalizePassCInput(input);
   const cognitionInput = projectPassCInputForCognition(normalizedInput);
   assertGenomeBlind(cognitionInput);
-  const result = await adapter.invoke({ systemPrompt: prompt, input: cognitionInput, responseSchema, clientRequestId });
+  const promptRef = kind === "reinterpretation"
+    ? "birth.meaning-reinterpretation@1"
+    : "birth.meaning-initial@1";
+  const result = await adapter.invoke({ promptRef, systemPrompt: prompt, input: cognitionInput, responseSchema, clientRequestId });
   return Object.freeze({
     kind,
     input: normalizedInput,

@@ -395,8 +395,8 @@ export function createOpenAIModelAdapter({
               ...promptCacheField(cacheKey),
               ...cacheOptions,
               ...(maxOutputTokens === null ? {} : { max_output_tokens:maxOutputTokens }),
-              temperature,
-              top_p:topP,
+              ...(temperature === null ? {} : { temperature }),
+              ...(topP === null ? {} : { top_p:topP }),
               reasoning:{ effort:reasoningEffort },
               input:[
                 { role:"developer", content:[{ type:"input_text", text:systemPrompt }] },
@@ -503,8 +503,8 @@ export function createOpenAIModelAdapter({
                 ...cacheOptions,
                 ...(serviceTier === null ? {} : { service_tier: serviceTier }),
                 ...(maxOutputTokens === null ? {} : { max_output_tokens: maxOutputTokens }),
-                temperature,
-                top_p: topP,
+                ...(temperature === null ? {} : { temperature }),
+                ...(topP === null ? {} : { top_p: topP }),
                 reasoning: { effort: reasoningEffort },
                 input: [
                   { role: "developer", content: [{ type: "input_text", text: systemPrompt }] },

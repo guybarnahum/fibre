@@ -232,3 +232,91 @@ test("rehearsal CLI tools accept --provider-overrides and --assert-no-overrides 
   });
   assert.equal(typeof reader, "function");
 });
+
+test("birth-center authoring transform omits temperature/top_p for OpenAI low-reasoning and follows live /providers overrides to non-OpenAI providers", async () => {
+  let clock = 0;
+  let state = emptyProviderOverrides();
+  const cache = createLiveOverrideCache({
+    ttlMs: 30_000,
+    now: () => clock,
+    readOverrides: async () => state,
+  });
+
+  const openaiBodies = [];
+  const cloudflareCalls = [];
+  const adapter = liveRoutedReasoningIntegration({
+    manifest: CLOUDFLARE_MANIFEST,
+    serviceId: "birth-center",
+    port: "creative",
+    cache,
+    lazy: true,
+    transformIntegration: (entry) => ({
+      ...entry,
+      config: {
+        ...entry.config,
+        maxOutputTokens: 16_000,
+        timeoutMs: 180_000,
+        retryLimit: 0,
+        ...(entry.provider === "openai"
+          ? { reasoningEffort: "low", temperature: null, topP: null }
+          : {}),
+      },
+    }),
+    environment: {
+      OPENAI_API_KEY: "sk-birth-test",
+      AI: {
+        async run(model) {
+          cloudflareCalls.push(model);
+          return {
+            choices: [{ message: { content: JSON.stringify({ ok: true }) } }],
+            usage: { prompt_tokens: 10, completion_tokens: 5 },
+          };
+        },
+      },
+    },
+    fetchImpl: async (_url, init) => {
+      openaiBodies.push(JSON.parse(init.body));
+      return Response.json({
+        id: "resp_birth_1",
+        model: "gpt-5.1-2025-11-13",
+        status: "completed",
+        output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify({ ok: true }) }] }],
+        usage: { input_tokens: 10, output_tokens: 5 },
+      });
+    },
+  });
+
+  const req = {
+    clientRequestId: "birth_place_test",
+    promptRef: "birth.world-authoring@1",
+    systemPrompt: "Return JSON.",
+    input: { city: "Addis Ababa" },
+    responseSchema: { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"], additionalProperties: false },
+  };
+
+  await adapter.invoke(req);
+  assert.equal(openaiBodies.length, 1);
+  assert.equal(openaiBodies[0].reasoning.effort, "low");
+  assert.equal(Object.hasOwn(openaiBodies[0], "temperature"), false);
+  assert.equal(Object.hasOwn(openaiBodies[0], "top_p"), false);
+
+  // Switch birth-center.creative live to Cloudflare Workers AI; authoring switches cleanly off OpenAI.
+  clock += 31_000;
+  state = {
+    schema: "fibre-provider-overrides-v1",
+    updatedAt: "2026-12-16T10:30:00.000Z",
+    pausedProviders: {},
+    portOverrides: {
+      "birth-center::creative": {
+        serviceId: "birth-center",
+        port: "creative",
+        integrationId: "lived-workers-ai-gemma4",
+      },
+    },
+    audit: [],
+  };
+
+  await adapter.invoke(req);
+  assert.equal(openaiBodies.length, 1);
+  assert.deepEqual(cloudflareCalls, ["@cf/google/gemma-4-26b-a4b-it"]);
+});
