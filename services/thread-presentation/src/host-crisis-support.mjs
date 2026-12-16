@@ -177,8 +177,9 @@ export function mergeHostNoticeIntoSseStream(
   let resolvedNotice = immediateNotice;
   let pendingSettled = immediateNotice !== null || pendingNoticePromise === null;
 
+  let pendingNoticeSettled = null;
   if (!pendingSettled && pendingNoticePromise !== null) {
-    Promise.resolve(pendingNoticePromise)
+    pendingNoticeSettled = Promise.resolve(pendingNoticePromise)
       .then((value) => {
         if (value && typeof value === "object") resolvedNotice = value;
       })
@@ -201,11 +202,11 @@ export function mergeHostNoticeIntoSseStream(
       }
       const { done, value } = await reader.read();
       if (done) {
-        if (!noticeSent && !pendingSettled && pendingNoticePromise !== null && flushWaitMs > 0) {
+        if (!noticeSent && !pendingSettled && pendingNoticeSettled !== null && flushWaitMs > 0) {
           let timer = null;
           try {
             await Promise.race([
-              Promise.resolve(pendingNoticePromise).catch(() => null),
+              pendingNoticeSettled,
               new Promise((resolve) => { timer = setTimeout(resolve, flushWaitMs); }),
             ]);
           } finally {

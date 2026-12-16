@@ -176,6 +176,7 @@ const LARGE_MODULE_LINE_THRESHOLD = 400;
 const MIN_LARGE_MODULE_COMMENT_LINES = 6;
 const EMPTY_CATCH_RE = /\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}/g;
 const EMPTY_DOT_CATCH_RE = /\.catch\s*\(\s*(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>\s*\{\s*\}\s*\)/g;
+const NULL_DOT_CATCH_RE = /\.catch\s*\(\s*(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>\s*(?:null|undefined)\s*\)/g;
 const DIRECT_MAP_CALL_RE = /\.map\(\s*([A-Za-z_$][\w$]*)\s*\)/g;
 const UNSAFE_PRIVATE_TOKEN_COMPARE_RE = /headers\.get\(\s*["']x-fibre-private-token["']\s*\)\s*(?:===|!==)\s*(?!null\b|undefined\b|""|'')([A-Za-z_$][\w$.?]*)/g;
 const INDEX_PARAM_RE = /^(?:index|idx|i|ordinal|pos|position)\b/i;
@@ -227,6 +228,33 @@ function findUnsafeMapCallbacks(text, relPath) {
   return hits;
 }
 
+function isCheckedJsonBodyCatch(lines, lineIndex, columnIndex) {
+  const line = lines[lineIndex] ?? "";
+  const before = line.slice(0, columnIndex);
+  const jsonMatch = before.match(/([A-Za-z_$][\w$]*)\s*\.\s*json\s*\(\s*\)\s*$/);
+  if (!jsonMatch) return false;
+  // Direct pass into a parser/validator call on the same line, e.g. command(await request.json().catch(() => null), ...).
+  if (/[A-Za-z_$][\w$]*\s*\(\s*await\s+[^()]*\.json\s*\(\s*\)\s*$/.test(before)) return true;
+  // Variable assignment followed by an explicit null/shape/status check or error throw within the surrounding window.
+  const assignMatch = before.match(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*await\s+/);
+  if (!assignMatch) return false;
+  const variable = assignMatch[1];
+  const respVar = jsonMatch[1];
+  const escaped = variable.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escapedResp = respVar.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const afterText = lines.slice(lineIndex + 1, lineIndex + 13).join("\n");
+  const beforeText = lines.slice(Math.max(0, lineIndex - 2), lineIndex).join("\n");
+  const varCheckRe = new RegExp(
+    `(?:!\\s*${escaped}\\b|\\b${escaped}\\s*(?:===|!==|==|!=|\\?\\.|&&|\\|\\||\\?\\?|\\?)|\\btypeof\\s+${escaped}\\b|\\bArray\\.isArray\\(\\s*${escaped}\\b)`,
+  );
+  if (varCheckRe.test(afterText)) return true;
+  const statusCheckRe = new RegExp(`\\b${escapedResp}\\.ok\\b`);
+  if (statusCheckRe.test(afterText)) return true;
+  const errorBranchThrowRe = new RegExp(`\\bthrow\\b[^;\\n]*\\b${escaped}\\b`);
+  if (statusCheckRe.test(beforeText) && errorBranchThrowRe.test(afterText)) return true;
+  return false;
+}
+
 function walkRuntimeFiles(dir, out = []) {
   if (!existsSync(dir)) return out;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -264,11 +292,15 @@ export function checkRuntimeQualityGuardrails(rootDir = process.cwd()) {
         comments: commentLines,
       }));
     }
-    for (const pattern of [EMPTY_CATCH_RE, EMPTY_DOT_CATCH_RE]) {
+    for (const pattern of [EMPTY_CATCH_RE, EMPTY_DOT_CATCH_RE, NULL_DOT_CATCH_RE]) {
       pattern.lastIndex = 0;
       let match;
       while ((match = pattern.exec(text)) !== null) {
-        const line = text.slice(0, match.index).split("\n").length;
+        const prefix = text.slice(0, match.index);
+        const lastNewline = prefix.lastIndexOf("\n");
+        const line = prefix.split("\n").length;
+        const column = match.index - (lastNewline + 1);
+        if (pattern === NULL_DOT_CATCH_RE && isCheckedJsonBodyCatch(lines, line - 1, column)) continue;
         unexplainedSilentCatches.push(Object.freeze({
           file: rel,
           line,

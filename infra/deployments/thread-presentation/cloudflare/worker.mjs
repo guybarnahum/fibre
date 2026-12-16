@@ -525,7 +525,8 @@ export default {
           },
         ));
         if (!res.ok) return null;
-        return res.json().catch(() => null);
+        const payload = await res.json().catch(() => null);
+        return payload && typeof payload === "object" ? payload : null;
       }
       : null;
 

@@ -307,7 +307,13 @@ export function createPublicCurrentLifeApi({
         const asyncHostNotice=regexHostNotice===null&&typeof classifyAcuteDistress==="function"
           ?Promise.resolve().then(()=>classifyAcuteDistress(body.utterance,request))
             .then((classified)=>classified?.distress===true?buildCrisisHostNotice({ countryCode }):null)
-            .catch(()=>null)
+            .catch((error)=>{
+              console.warn(JSON.stringify({
+                event:"host-crisis-classifier-failed",
+                message:error instanceof Error?error.message:String(error),
+              }));
+              return null;
+            })
           :null;
 
         const live=request.headers.get("accept")?.includes("text/event-stream");

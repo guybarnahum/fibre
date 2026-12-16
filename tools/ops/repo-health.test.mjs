@@ -48,6 +48,10 @@ test("runtime quality guardrails detect unexplained silent catches, uncommented 
         "  if (request.headers.get('x-fibre-private-token') !== secret) return [];",
         "  try { await fn(); } catch {}",
         "  await fn().catch(() => {});",
+        "  await fn().catch(() => null);",
+        "  const unchecked = await request.json().catch(() => null);",
+        "  const checked = await request.json().catch(() => null);",
+        "  if (!checked) return [unchecked];",
         "  try { await fn(); } catch { /* intentional documented swallow */ }",
         "  return [rows.map(parseRow), rows.map(normalizeItem), rows.map(safeIndex), rows.map(safeDestructured)];",
         "}",
@@ -60,7 +64,11 @@ test("runtime quality guardrails detect unexplained silent catches, uncommented 
 
     const result = checkRuntimeQualityGuardrails(dir);
     assert.equal(result.scannedFiles, 2);
-    assert.equal(result.unexplainedSilentCatches.length, 2, "must flag both empty catch {} and .catch(() => {}) while allowing commented catches");
+    assert.equal(
+      result.unexplainedSilentCatches.length,
+      4,
+      "must flag empty catch {}, .catch(() => {}), .catch(() => null), and unchecked .json().catch(() => null) while allowing checked JSON parses and commented catches",
+    );
     assert.equal(result.lowCommentLargeModules.length, 1);
     assert.equal(result.lowCommentLargeModules[0].file, "core/src/big-sparse.mjs");
     assert.deepEqual(
