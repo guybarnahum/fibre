@@ -398,13 +398,13 @@ export async function readAdminThreadPopulationThread({
   return admittedThread(entry, lastActivityAt);
 }
 
-async function readOptionalStillborn(readStillborn) {
+async function readOptionalStillborn(readStillborn, warn = console.warn) {
   try {
     const births = await readStillborn();
     return Array.isArray(births) ? births : [];
   } catch (error) {
     // Stillborn list is supplemental; surface degradation without blocking admitted Threads.
-    console.warn(JSON.stringify({
+    warn(JSON.stringify({
       event:"admin-thread-population-stillborn-read-failed",
       message:error instanceof Error ? error.message : String(error),
     }));
@@ -417,6 +417,7 @@ export async function readAdminThreadPopulation({
   environment,
   readRegistry,
   readStillborn = async () => [],
+  warn = console.warn,
 } = {}) {
   if (!activityLog?.prepare) throw new Error("ACTIVITY_LOG binding is unavailable");
   if (typeof readRegistry !== "function") throw new TypeError("Thread population requires readRegistry()");
@@ -425,7 +426,7 @@ export async function readAdminThreadPopulation({
   const [registryEntries, activity, settledBirths] = await Promise.all([
     readRegistry(MAX_ADMITTED_THREADS),
     readActivityHeads(activityLog, environment),
-    readOptionalStillborn(readStillborn),
+    readOptionalStillborn(readStillborn, warn),
   ]);
   if (!Array.isArray(registryEntries)) throw new Error("World Thread Registry returned an invalid population");
 

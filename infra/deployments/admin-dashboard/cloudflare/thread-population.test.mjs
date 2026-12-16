@@ -331,6 +331,7 @@ test("stillborn enrichment failure cannot blank admitted Threads", async () => {
     },
   };
 
+  const warnings = [];
   const population = await readAdminThreadPopulation({
     activityLog,
     environment:"staging",
@@ -361,6 +362,7 @@ test("stillborn enrichment failure cannot blank admitted Threads", async () => {
       updatedAt:"2026-09-29T16:40:00.000Z",
     }],
     readStillborn:async () => { throw new Error("Birth Center stillborn route unavailable"); },
+    warn:(line) => warnings.push(JSON.parse(line)),
   });
 
   assert.deepEqual(
@@ -368,6 +370,9 @@ test("stillborn enrichment failure cannot blank admitted Threads", async () => {
     ["thr_visible"],
     "optional stillborn enrichment failure blanked authoritative World population",
   );
+  assert.equal(warnings.length, 1, "stillborn enrichment degradation must log a structured warning");
+  assert.equal(warnings[0].event, "admin-thread-population-stillborn-read-failed");
+  assert.match(warnings[0].message, /stillborn route unavailable/u);
 });
 
 
