@@ -4,6 +4,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {runBirthPreflight,runLocalBirthPreflight} from "./birth-preflight.mjs";
+import {probeBirthModelSchemas} from "#infra/deployments/birth-center/cloudflare/birth-schema-probe.mjs";
+import {DEFAULT_AI_PROVIDER_REGISTRY} from "#infra/deployments/routing/integration-selection.mjs";
 
 test("deployment birth preflight fails on provider rejection and accepts exact revision",async()=>{
   const log=[],requests=[];
@@ -76,4 +78,33 @@ test("the provider is probed only when the Birth schemas or model profiles chang
   record={...record,fingerprint:"0".repeat(64)};
   await assert.rejects(runLocalBirthPreflight({...options,probeSchemas:unpaid}),/billing quota/,
     "changed schemas deployed without the provider accepting them");
+});
+
+test("birth schema probe selects adapters from the provider registry instead of hardcoding OpenAI", async () => {
+  const seen = [];
+  const registry = DEFAULT_AI_PROVIDER_REGISTRY.extend({
+    "ai.reasoning": {
+      "custom-birth-provider"(integration) {
+        return {
+          provider: "custom-birth-provider",
+          modelId: integration.config.model,
+          async invoke(request) {
+            seen.push({ model: integration.config.model, maxOutputTokens: integration.config.maxOutputTokens, id: request.clientRequestId });
+            return { output: {}, provenance: { modelId: integration.config.model } };
+          },
+        };
+      },
+    },
+  });
+  const profile = {
+    kind: "ai.reasoning",
+    provider: "custom-birth-provider",
+    config: { model: "birth-custom-v1", temperature: 0.3 },
+    secrets: {},
+    environment: {},
+  };
+  const count = await probeBirthModelSchemas({}, { creative: profile, repair: profile, registry });
+  assert.equal(count, seen.length);
+  assert.ok(count >= 7);
+  assert.equal(seen.every((entry) => entry.maxOutputTokens === 64), true);
 });

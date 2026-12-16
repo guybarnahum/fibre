@@ -146,6 +146,7 @@ export function createSocialMeetingService({
     boundedVenueDiscovery,
     meaning,
     presence,
+    log,
   };
 
   return Object.freeze({

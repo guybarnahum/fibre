@@ -234,6 +234,7 @@ export async function formAcceptedEncounter(deps, {
     boundedVenueDiscovery,
     meaning,
     presence,
+    log = null,
   } = deps;
 
   const latestInitiator = contextFor({
@@ -360,7 +361,10 @@ export async function formAcceptedEncounter(deps, {
           reading,
           text: said,
           at,
-        }).catch(() => null);
+        }).catch((error) => log?.(JSON.stringify({
+          event: "heard-knowledge-failed", at, hearerThreadId: self.thread.threadId,
+          tellerThreadId: other.thread.threadId, message: String(error?.message ?? error).slice(0, 200),
+        })));
       }
     };
   };

@@ -459,7 +459,10 @@ export function createExperienceConsolidationProcess({
     // words: what was said in live talk was learned from as it was heard.
     for(const beat of encounterStories.flatMap(story=>story?.story?.beats??[]).filter(beat=>beat.authorThreadId&&beat.text))
       await learnedFromTelling({experienceStore,meaning,hearerThreadId:consolidation.threadId,tellerThreadId:beat.authorThreadId,
-        reading:decision.engagement,text:beat.text,at:consolidation.startedAt}).catch(()=>null);
+        reading:decision.engagement,text:beat.text,at:consolidation.startedAt})
+        .catch(error=>log?.(JSON.stringify({event:"heard-knowledge-failed",at:consolidation.startedAt,
+          hearerThreadId:consolidation.threadId,tellerThreadId:beat.authorThreadId,
+          message:String(error?.message??error).slice(0,200)})));
 
     // Regard as this Thread perceived it, for its Body's felt status (ADR-0037).
     const regard=typeof experienceStore.recordPerceivedRegard==="function"?admitRegard({
