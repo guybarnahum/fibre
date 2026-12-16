@@ -163,7 +163,7 @@ export function summarize(meetings) {
 
 function reportMarkdown({ meta, o, meetings, byPersona, spent }) {
   const lines = [`# Visitor Bench, ${new Date().toISOString().slice(0, 16)}Z`, "",
-    `Snapshot ${meta.at}; ${meetings.length} meetings; Thread model ${o.model ?? "as deployed"}; visitor ${o.visitor}; judge ${o.judge}; about $${spent.toFixed(2)}.`, "",
+    `Snapshot ${meta.at}; ${meetings.length} meetings; Thread model ${o.model ?? "as staging routes each job"}; visitor ${o.visitor}; judge ${o.judge}; about $${spent.toFixed(2)}.`, "",
     "| persona | meetings | failures (meetings) | Thread outcomes | machinery words | assistant words |", "|---|---|---|---|---|---|"];
   for (const [id, row] of Object.entries(byPersona)) {
     const failures = Object.entries(row.failures).map(([k, n]) => `${k} ${n}`).join(", ") || "none";
@@ -197,7 +197,7 @@ async function main(argv) {
     { openSemanticStateStore }, { openAutobiographicalMemoryStore }, { openLivedExperienceStore },
     { createPublicVisitorEncounterService }, { configureWorldOrganismPolicy },
     { loadDeploymentManifest, resolveServiceDeployment },
-    { meteredReasoningIntegration, reasoningIntegrationFor, selectReasoningIntegration },
+    { meteredReasoningIntegration, reasoningIntegrationFor, routedReasoningIntegration, selectReasoningIntegration },
     { parseModelSpec }, { parseJsonc }, { PRICES, costOf, pool }, { createClaudeAdapter },
     { installWorldSchemas }, { readWorldSchemaDigest },
   ] = await Promise.all([
@@ -272,10 +272,16 @@ async function main(argv) {
     : resolveServiceDeployment(manifest, "world-kernel");
   const deployed = effectiveService.integrations.encounter;
   const spec = parseModelSpec(o.model ?? `${deployed.provider}:${deployed.config.model}`);
-  const threadModel = o.fake ? fakeAdapter(meta.at) : cached(spec.label, meteredReasoningIntegration(
-    selectReasoningIntegration(reasoningIntegrationFor(spec.provider, spec.model,
+  // As staging thinks: each job (visitor.reply, the stance, the experience)
+  // with the model its manifest, or a replayed certified override, names for
+  // that job, else the port's; --model puts every job on one model instead.
+  const threadMind = o.model !== null
+    ? selectReasoningIntegration(reasoningIntegrationFor(spec.provider, spec.model,
       { ...(spec.provider === deployed.provider ? deployed.config : { maxOutputTokens: 8000 }), ...spec.settings }),
-    { environment: process.env }), { port: "encounter", log }));
+    { environment: process.env })
+    : routedReasoningIntegration(effectiveService.integrations, "encounter", { lazy: true, environment: process.env });
+  const mindLabel = o.model !== null ? spec.label : `as-staging:${digest(effectiveService.integrations).slice(0, 16)}`;
+  const threadModel = o.fake ? fakeAdapter(meta.at) : cached(mindLabel, meteredReasoningIntegration(threadMind, { port: "encounter", log }));
   const outsider = (model) => {
     if (o.fake) return fakeAdapter(meta.at);
     const adapter = model.startsWith("claude-") ? createClaudeAdapter({ model, apiKey: process.env.ANTHROPIC_API_KEY })

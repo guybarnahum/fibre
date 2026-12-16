@@ -1,6 +1,6 @@
 // Role in Fibre: World Kernel runtime module for social presence cognition (formSocialPresenceTarget).
 // Supports authoritative World state, continuity, or operator inspection.
-import { promptFor } from "./cognition-prompts.mjs";
+import { promptRequest } from "./cognition-prompts.mjs";
 import {
   assertId,
   assertIsoTimestamp,
@@ -13,7 +13,6 @@ import { lifeRelationRevisionRef } from "./situated-life-evidence.mjs";
 
 const RELATIONS = Object.freeze(["with", "near", "away_from", "connected_to", "none"]);
 
-const SYSTEM_PROMPT = promptFor("social.presence-target").text;
 
 function requestId(input) {
   return `social-presence_${sha256(canonicalJson(input))}`;
@@ -96,8 +95,13 @@ export async function formSocialPresenceTarget({
     asOf,
   };
 
+  // Its prompt's reference and the Thread's cache scope, so the job can be
+  // routed and certified by its own id; it keeps answering live, as it did.
+  const prompt = promptRequest("social.presence-target", { threadId: thread.threadId });
   const invocation = await modelAdapter.invoke({
-    systemPrompt: SYSTEM_PROMPT,
+    systemPrompt: prompt.systemPrompt,
+    promptRef: prompt.promptRef,
+    cacheKey: prompt.cacheKey,
     input,
     responseSchema: cognitionSchema(partyIds),
     clientRequestId: requestId(input),

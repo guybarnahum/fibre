@@ -2,7 +2,7 @@
 // (visitor.reply / visitor.speech). Grounds each reply in enacted situation,
 // retained memories, recent exchange history, and felt Body interoception.
 import { memoryInMind } from "./memory-in-mind.mjs";
-import { promptFor } from "./cognition-prompts.mjs";
+import { promptRequest } from "./cognition-prompts.mjs";
 import { streamExpressionIntoLiveEncounter } from "./live-encounter-expression.mjs";
 import {
   assertExactKeys,
@@ -16,9 +16,9 @@ import {
 
 const MAX_ENCOUNTER_MEMORIES = 6;
 
-const SYSTEM_PROMPT = promptFor("visitor.reply").text;
-
-const STREAM_SYSTEM_PROMPT = promptFor("visitor.speech").text;
+// Each request carries its prompt's versioned reference (so a job can be
+// routed, captured and certified by its own prompt id), the Thread's cache
+// scope and the prompt's latency, as every other World job does.
 
 function requestId(input) {
   return `lived-encounter_${sha256(canonicalJson(input))}`;
@@ -191,8 +191,12 @@ export async function respondToLivedEncounter({
     body,
   });
 
+  const prompt = promptRequest("visitor.reply", { threadId: input.thread.threadId });
   const invocation = await modelAdapter.invoke({
-    systemPrompt: SYSTEM_PROMPT,
+    systemPrompt: prompt.systemPrompt,
+    promptRef: prompt.promptRef,
+    cacheKey: prompt.cacheKey,
+    latency: prompt.latency,
     cacheThrough: "autobiographicalMemories",
     input,
     responseSchema: {
@@ -284,11 +288,14 @@ export async function streamLivedEncounterResponse({
     liveInteraction,
   });
 
+  const speech=promptRequest("visitor.speech",{threadId:input.thread.threadId});
   const expression=await streamExpressionIntoLiveEncounter({
     encounter:liveEncounter,
     actorId:participantId,
     modelAdapter,
-    systemPrompt:STREAM_SYSTEM_PROMPT,
+    systemPrompt:speech.systemPrompt,
+    promptRef:speech.promptRef,
+    cacheKey:speech.cacheKey,
     input,
     clientRequestId:`lived-encounter-expression_${sha256(canonicalJson(input))}`,
     signal,
