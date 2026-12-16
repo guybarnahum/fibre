@@ -12,7 +12,7 @@ function nonEmpty(name, value) {
   return value.trim();
 }
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const result = { environment:null, threadId:null, repairKey:null, follow:true };
   for (let index = 0; index < argv.length; index += 1) {
     const value = argv[index];
@@ -44,7 +44,7 @@ function repairable(diagnosis) {
   return (diagnosis?.findings ?? []).filter((entry) => entry?.state === "repairable");
 }
 
-function progressLine(diagnosis) {
+export function progressLine(diagnosis) {
   const pending = repairable(diagnosis);
   if (pending.length === 0) {
     const residual = (diagnosis?.findings ?? []).filter((entry) => entry?.state !== "healthy");

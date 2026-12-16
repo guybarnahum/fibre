@@ -10,7 +10,7 @@ function nonEmpty(name, value) {
   return value.trim();
 }
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const result = { environment: null, threadId: null, recoveryKey: null };
   for (let index = 0; index < argv.length; index += 1) {
     const value = argv[index];
