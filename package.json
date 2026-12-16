@@ -145,6 +145,7 @@
     "dry-run:missing": "node --disable-warning=ExperimentalWarning tools/dry-run/missing.mjs",
     "dry-run:their-shoes": "node --disable-warning=ExperimentalWarning tools/dry-run/their-shoes.mjs",
     "dry-run:encounters": "node --disable-warning=ExperimentalWarning tools/dry-run/encounters.mjs",
+    "dry-run:venue-life": "node --disable-warning=ExperimentalWarning tools/dry-run/venue-life.mjs",
     "dry-run:rivalry": "node --disable-warning=ExperimentalWarning tools/dry-run/rivalry.mjs",
     "dry-run:social-battery": "node --disable-warning=ExperimentalWarning tools/dry-run/social-battery.mjs",
     "dry-run:social-signal": "node --disable-warning=ExperimentalWarning tools/dry-run/social-signal.mjs",
