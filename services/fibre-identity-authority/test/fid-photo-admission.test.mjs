@@ -2,11 +2,16 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 
 import { buildFibreCivilRegistration } from "#core/src/fibre-civil-identity.mjs";
 import { createSqliteStateInfraDriver } from "#infra/providers/local/sqlite-state";
-import { createCivilRegistryReadService } from "#services/world-kernel/public/civil-registry-service.mjs";
+import { createCivilRegistryTables } from "#services/world-kernel/src/civil-registry-schema.mjs";
+import {
+  CivilRegistryStore,
+  persistCivilRegistrationInTransaction,
+} from "#services/world-kernel/src/civil-registry-store.mjs";
 import {
   FidCardIssuanceStore,
   FidCardRegistry,
@@ -72,14 +77,31 @@ async function withHarness(run) {
     birthEventRef: "evt_birth_mira",
     worldRef: "world_b1",
   });
-  const civilRegistry = createCivilRegistryReadService({
-    authority: {
-      getCivilRegistrationByThreadId: (threadId, { required = true } = {}) =>
-        threadId === registration.threadId ? registration : (required ? (() => { throw new Error("missing registration"); })() : null),
-      getCivilRegistrationByFin: (fin, { required = true } = {}) =>
-        fin === registration.fibreIdentityNumber ? registration : (required ? (() => { throw new Error("missing FIN"); })() : null),
-    },
+  const worldDatabasePath = join(root, "world.sqlite");
+  const worldDb = new DatabaseSync(worldDatabasePath, { enableForeignKeyConstraints: true });
+  worldDb.exec(`
+    CREATE TABLE threads(thread_id TEXT PRIMARY KEY) STRICT;
+    CREATE TABLE thread_events(
+      event_id TEXT PRIMARY KEY,
+      thread_id TEXT NOT NULL,
+      event_type TEXT NOT NULL,
+      FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
+    ) STRICT;
+  `);
+  createCivilRegistryTables(worldDb);
+  worldDb.prepare("INSERT INTO threads(thread_id) VALUES (?)").run(registration.threadId);
+  worldDb.prepare("INSERT INTO thread_events(event_id,thread_id,event_type) VALUES (?,?,'THREAD_SEEDED')")
+    .run(registration.birthEventRef, registration.threadId);
+  persistCivilRegistrationInTransaction(worldDb, registration);
+  worldDb.close();
+  const civilRegistryStore = new CivilRegistryStore({
+    infraDriver: createSqliteStateInfraDriver({ scopes: { world: worldDatabasePath } }),
+    stateScopeId: "world",
   });
+  const civilRegistry = {
+    lookupByThreadId: (threadId) => civilRegistryStore.getCivilRegistrationByThreadId(threadId, { required: false }),
+    lookupByFin: (fin) => civilRegistryStore.getCivilRegistrationByFin(fin, { required: false }),
+  };
   const registry = new FidCardRegistry(state);
   const issuanceStore = new FidCardIssuanceStore(state);
   const admissions = new FidPhotoAdmissionStore(state);
@@ -113,6 +135,7 @@ async function withHarness(run) {
     setSource: (value) => { candidate = value; },
     setInspection: (value) => { examined = value; },
   })).finally(() => {
+    civilRegistryStore.close();
     admissions.close();
     issuanceStore.close();
     registry.close();

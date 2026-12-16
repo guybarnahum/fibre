@@ -22,22 +22,22 @@ npm run genesis:e2e
 
 It uses `FIBRE_PRIVATE_TOKEN`, defaults `FIBRE_BIRTH_CENTER_URL` to `http://127.0.0.1:8790`, submits one development request from the reviewed development cohort fixture, waits for World reconciliation to report `published`, then replays the exact request and requires idempotent publication with no regeneration. `FIBRE_GENESIS_REQUEST_ID` may be set to deliberately replay a prior request; `FIBRE_GENESIS_E2E_SLOT` selects a one-based fixture slot.
 
-## Fibre Civil Registry
+## Fibre Civil Registration
 
-`src/civil-registry.mjs` is the Birth Center service for Fibre Identity Numbers (FINs). It is the logical central directory for the permanent mapping:
+Fibre Identity Numbers (FINs) establish the permanent mapping:
 
 ```text
 FIN -> exactly one Thread
 Thread -> exactly one FIN
 ```
 
-A FIN is prepared only for an admitted birth bundle and has display form:
+A FIN is prepared only for an admitted birth bundle (`buildGenesisAdmissionPackage` in `src/genesis-publication.mjs`) and has display form:
 
 ```text
 XXXX-XX-XXXX
 ```
 
-The value contract and checksum policy are provider-neutral and live in `core/src/fibre-civil-identity.mjs`. The Civil Registry service owns minting, collision avoidance and lookup orchestration. The World Kernel publication adapter persists the prepared registration inside the same transaction that makes the Thread live, so no valid birth can commit without its civil registration.
+The value contract and checksum policy are provider-neutral and live in `core/src/fibre-civil-identity.mjs`. World Kernel owns the canonical civil registry (`services/world-kernel/src/civil-registry-store.mjs`) and persists the prepared registration inside the same transaction that makes the Thread live, so no valid birth can commit without its civil registration.
 
 The FIN is public/non-secret and must not be used as an authentication credential. It encodes no name, World, date, stage, gender, lineage, origin mode, citizenship or other Thread facts.
 

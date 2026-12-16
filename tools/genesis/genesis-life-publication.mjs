@@ -1,4 +1,8 @@
-import { createCivilRegistryService } from "#services/birth-center/src/civil-registry.mjs";
+import {
+  buildFibreCivilRegistration,
+  mintFibreIdentityNumber,
+  normalizeFibreCivilRegistration,
+} from "#core/src/fibre-civil-identity.mjs";
 import {
   buildGenesisBirthBundle,
 } from "#services/birth-center/src/genesis-publication.mjs";
@@ -34,11 +38,40 @@ function persistCurrentGenomeBundle(worldStorage, slotPlan) {
   }
 }
 
+function prepareBirthCivilRegistration(authority, { threadId, birthEventRef, worldRef, registeredAt }) {
+  const existing = authority.getCivilRegistrationByThreadId(threadId, { required: false });
+  if (existing !== null) {
+    const normalized = normalizeFibreCivilRegistration(existing);
+    const requested = buildFibreCivilRegistration({
+      threadId,
+      fibreIdentityNumber: normalized.fibreIdentityNumber,
+      registeredAt,
+      birthEventRef,
+      worldRef,
+    });
+    if (canonicalJson(normalized) !== canonicalJson(requested)) {
+      throw new Error(`Thread ${threadId} already has a different Fibre civil registration`);
+    }
+    return normalized;
+  }
+  for (let attempt = 1; attempt <= 64; attempt += 1) {
+    const fibreIdentityNumber = mintFibreIdentityNumber();
+    if (authority.getCivilRegistrationByFin(fibreIdentityNumber, { required: false }) !== null) continue;
+    return buildFibreCivilRegistration({
+      threadId,
+      fibreIdentityNumber,
+      registeredAt,
+      birthEventRef,
+      worldRef,
+    });
+  }
+  throw new Error("Civil Registry could not mint a unique FIN after 64 attempts");
+}
+
 function attachCivilRegistration(worldStorage, birth) {
   const authority = new CivilRegistryStore(worldStorage);
   try {
-    const registry = createCivilRegistryService({ authority });
-    const registration = registry.prepareBirthRegistration({
+    const registration = prepareBirthCivilRegistration(authority, {
       threadId: birth.manifest.threadId,
       birthEventRef: normalizeSeedSnapshot(birth.thread).provenance.lastEventId,
       worldRef: birth.manifest.worldSpecRef,

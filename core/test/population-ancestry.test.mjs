@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {sampleFamilyAncestry} from "../src/human-phenotype/index.mjs";
+import {sampleFamilyAncestry} from "#core/src/human-phenotype/population-ancestry.mjs";
 
 const profiles=[
   {id:"common",share:8,maternalAncestry:[{population:"a",share:1}],paternalAncestry:[{population:"a",share:1}]},

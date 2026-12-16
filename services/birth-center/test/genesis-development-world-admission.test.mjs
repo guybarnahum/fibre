@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { createActivityRecorder } from "#infra/telemetry";
-import { resolveBirthPhysicalInheritance } from "#core/src/human-phenotype/index.mjs";
+import { resolveBirthPhysicalInheritance } from "#core/src/human-phenotype/birth-inheritance.mjs";
 import { createLocalInfraDriver } from "#infra/providers/local";
 import { createLocalActivityTelemetryPort } from "#infra/providers/local/telemetry";
 import { GenesisStore } from "#services/world-kernel/src/genesis-store.mjs";

@@ -29,7 +29,7 @@ import {
   visualComparisonSampleSize,
   visualProgress,
   visualStatus,
-} from "../../../../apps/admin-dashboard/appearance-coverage-model.mjs";
+} from "#apps/admin-dashboard/appearance-coverage-model.mjs";
 
 test("status, coverage tone, and progress helpers classify Population Lab states accurately", () => {
   assert.equal(human("dependency_snapshot_missing"), "Dependency Snapshot Missing");

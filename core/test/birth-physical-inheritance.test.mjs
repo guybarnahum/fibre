@@ -1,10 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  createPhysicalGenome,
-  physicalGenomeLoci,
-  resolveBirthPhysicalInheritance
-} from "../src/human-phenotype/index.mjs";
+import { createPhysicalGenome, physicalGenomeLoci } from "#core/src/human-phenotype/physical-genome.mjs";
+import { resolveBirthPhysicalInheritance } from "#core/src/human-phenotype/birth-inheritance.mjs";
 import {resolveHumanPhysicalInheritance} from "../src/human-appearance/index.mjs";
 
 const genome=offset=>createPhysicalGenome(Object.fromEntries(physicalGenomeLoci.map((name,i)=>[

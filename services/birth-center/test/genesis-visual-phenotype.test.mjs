@@ -1,7 +1,5 @@
-import {
-  physicalPhenotypeRenderingProjection,
-  resolveBirthPhysicalInheritance,
-} from "#core/src/human-phenotype/index.mjs";
+import { resolveBirthPhysicalInheritance } from "#core/src/human-phenotype/birth-inheritance.mjs";
+import { physicalPhenotypeRenderingProjection } from "#core/src/human-phenotype/rendering-projection.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 

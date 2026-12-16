@@ -1,13 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { sampleFounderPhysicalGenome } from "#core/src/human-phenotype/founder-genome.mjs";
+import { expressPhysicalGenome, physicalGenomeLoci } from "#core/src/human-phenotype/physical-genome.mjs";
 import {
-  sampleFounderPhysicalGenome,
-  expressPhysicalGenome,
-  physicalGenomeLoci,
   referencePopulationIds,
   referencePopulationPrior,
   referencePopulationVariation,
-} from "../src/human-phenotype/index.mjs";
+} from "#core/src/human-phenotype/reference-populations.mjs";
 
 const ancestry=[
   {population:"family-origin-a",share:.75,referencePopulation:"eur_south"},

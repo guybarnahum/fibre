@@ -2,11 +2,16 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 
 import { buildFibreCivilRegistration } from "#core/src/fibre-civil-identity.mjs";
 import { createSqliteStateInfraDriver } from "#infra/providers/local/sqlite-state";
-import { createCivilRegistryReadService } from "#services/world-kernel/public/civil-registry-service.mjs";
+import { createCivilRegistryTables } from "#services/world-kernel/src/civil-registry-schema.mjs";
+import {
+  CivilRegistryStore,
+  persistCivilRegistrationInTransaction,
+} from "#services/world-kernel/src/civil-registry-store.mjs";
 import {
   FidCardIssuanceStore,
   FidCardRegistry,
@@ -34,37 +39,51 @@ function registration() {
   });
 }
 
-function civilRegistryFor(record) {
-  return createCivilRegistryReadService({
-    authority: {
-      getCivilRegistrationByThreadId(threadId, { required = true } = {}) {
-        if (record !== null && record.threadId === threadId) return record;
-        if (!required) return null;
-        throw new Error(`Thread ${threadId} has no Fibre registration`);
-      },
-      getCivilRegistrationByFin(fin, { required = true } = {}) {
-        if (record !== null && record.fibreIdentityNumber === fin) return record;
-        if (!required) return null;
-        throw new Error(`FIN ${fin} was not found`);
-      },
-    },
+function openCivilRegistry(worldDatabasePath, record) {
+  const database = new DatabaseSync(worldDatabasePath, { enableForeignKeyConstraints: true });
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS threads(thread_id TEXT PRIMARY KEY) STRICT;
+    CREATE TABLE IF NOT EXISTS thread_events(
+      event_id TEXT PRIMARY KEY,
+      thread_id TEXT NOT NULL,
+      event_type TEXT NOT NULL,
+      FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
+    ) STRICT;
+  `);
+  createCivilRegistryTables(database);
+  if (record !== null) {
+    database.prepare("INSERT INTO threads(thread_id) VALUES (?)").run(record.threadId);
+    database.prepare("INSERT INTO thread_events(event_id,thread_id,event_type) VALUES (?,?,'THREAD_SEEDED')")
+      .run(record.birthEventRef, record.threadId);
+    persistCivilRegistrationInTransaction(database, record);
+  }
+  database.close();
+  const store = new CivilRegistryStore({
+    infraDriver: createSqliteStateInfraDriver({ scopes: { world: worldDatabasePath } }),
+    stateScopeId: "world",
   });
+  return {
+    lookupByThreadId: (threadId) => store.getCivilRegistrationByThreadId(threadId, { required: false }),
+    lookupByFin: (fin) => store.getCivilRegistrationByFin(fin, { required: false }),
+    close: () => store.close(),
+  };
 }
 
 async function withDatabase(run) {
   const root = mkdtempSync(join(tmpdir(), "fibre-fid-authority-"));
   const databasePath = join(root, "fid.sqlite");
-  try { return await run(databasePath); }
+  try { return await run(databasePath, root); }
   finally { rmSync(root, { recursive: true, force: true }); }
 }
 
-test("FID issuance resolves civil identity once and remains durable/idempotent", async () => withDatabase(async (databasePath) => {
+test("FID issuance resolves civil identity once and remains durable/idempotent", async () => withDatabase(async (databasePath, root) => {
   const civilRegistration = registration();
   const stateBinding = storage(databasePath);
   const registry = new FidCardRegistry(stateBinding);
   const issuanceStore = new FidCardIssuanceStore(stateBinding);
+  const civilRegistry = openCivilRegistry(join(root, "world.sqlite"), civilRegistration);
   const authority = createFibreIdentityAuthority({
-    civilRegistry: civilRegistryFor(civilRegistration),
+    civilRegistry,
     issuanceStore,
     now: () => "2026-09-09T18:45:00.000Z",
   });
@@ -95,6 +114,7 @@ test("FID issuance resolves civil identity once and remains durable/idempotent",
   assert.equal(repeated.created, false);
   assert.equal(repeated.workflow.workflowId, first.workflow.workflowId);
 
+  civilRegistry.close();
   issuanceStore.close();
   registry.close();
   const reopened = new FidCardIssuanceStore(storage(databasePath));
@@ -102,7 +122,7 @@ test("FID issuance resolves civil identity once and remains durable/idempotent",
   reopened.close();
 }));
 
-test("FID Authority preserves an active card during reissue intent and owns explicit revocation", async () => withDatabase(async (databasePath) => {
+test("FID Authority preserves an active card during reissue intent and owns explicit revocation", async () => withDatabase(async (databasePath, root) => {
   const civilRegistration = registration();
   const registry = new FidCardRegistry(storage(databasePath));
   registry.registerCredential({
@@ -125,8 +145,9 @@ test("FID Authority preserves an active card during reissue intent and owns expl
   });
 
   const issuanceStore = new FidCardIssuanceStore(storage(databasePath));
+  const civilRegistry = openCivilRegistry(join(root, "world.sqlite"), civilRegistration);
   const authority = createFibreIdentityAuthority({
-    civilRegistry: civilRegistryFor(civilRegistration),
+    civilRegistry,
     issuanceStore,
     registry,
     now: () => "2026-09-09T18:50:00.000Z",
@@ -161,8 +182,9 @@ test("FID Authority preserves an active card during reissue intent and owns expl
   assert.equal(revoked.status, "revoked");
   assert.equal(registry.getActiveByFin(FIN), null);
 
+  const emptyRegistry = openCivilRegistry(join(root, "world-empty.sqlite"), null);
   const missingAuthority = createFibreIdentityAuthority({
-    civilRegistry: civilRegistryFor(null),
+    civilRegistry: emptyRegistry,
     issuanceStore,
     now: () => "2026-09-09T18:55:00.000Z",
   });
@@ -172,6 +194,8 @@ test("FID Authority preserves an active card during reissue intent and owns expl
     idempotencyKey: "issue_missing_001",
   }), FidCivilRegistrationNotFoundError);
 
+  emptyRegistry.close();
+  civilRegistry.close();
   issuanceStore.close();
   registry.close();
 }));

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createPhysicalGenome,recombinePhysicalGenomes,expressPhysicalGenome,physicalGenomeLoci} from "../src/human-phenotype/index.mjs";
+import {createPhysicalGenome,recombinePhysicalGenomes,expressPhysicalGenome,physicalGenomeLoci} from "#core/src/human-phenotype/physical-genome.mjs";
 
 const parent=(offset=0)=>createPhysicalGenome(Object.fromEntries(physicalGenomeLoci.map((name,i)=>[
   name,[{value:((i%5)-2)/3+offset},{value:((i%7)-3)/4-offset}]

@@ -1,11 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  sampleFounderPhysicalGenome,
-  recombinePhysicalGenomes,
-  phenotypeFromPhysicalGenome,
-  physicalPhenotypeRenderingProjection
-} from "../src/human-phenotype/index.mjs";
+import { sampleFounderPhysicalGenome } from "#core/src/human-phenotype/founder-genome.mjs";
+import { recombinePhysicalGenomes } from "#core/src/human-phenotype/physical-genome.mjs";
+import { phenotypeFromPhysicalGenome } from "#core/src/human-phenotype/phenotype.mjs";
+import { physicalPhenotypeRenderingProjection } from "#core/src/human-phenotype/rendering-projection.mjs";
 
 const ancestry=[{population:"family-history",share:1,referencePopulation:"south_asia"}];
 
