@@ -124,7 +124,7 @@ A service's infrastructure health (`/internal/health/infra`) includes every reas
 - **Probe:** each is reached through its own adapter with the smallest request it can make, once per provider, model and key, held for 15 minutes (2 after a failure).
 - **Critical:** billing, credentials, permission and model-configuration failures, since nothing thinks until an operator acts.
 - **Elevated:** other provider errors.
-- **Nothing is hardcoded** (`infra/deployments/model-provider-health.mjs`), so changing a provider in the manifest changes what health reports.
+- **Nothing is hardcoded** (`infra/deployments/routing/model-provider-health.mjs`), so changing a provider in the manifest changes what health reports.
 - **Unaffected:** the state route used to accept deployments, and the service's own HTTP status.
 - **Admin dashboard:** a critical provider raises the banner but does not lock the dashboard, since World records stay readable.
 - **Deferred:** image integrations are not probed, because their smallest request is an image.

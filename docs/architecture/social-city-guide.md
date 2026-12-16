@@ -31,9 +31,9 @@ appears in World discovery. Editing or unlisting that metadata never changes
 the stable `wpl_*` reference, verified physical facts or historical visits.
 
 There is **no separate City Guide table, repository JSON catalogue, editorial
-scheduler or second place-identity authority**. The previous
-`data/social-city-guide.json` and related admission files were retired
-after their verified venues were admitted. Changes to recommendations use
+scheduler or second place-identity authority**. The previous repository City
+Guide catalogue (*data/social-city-guide.json*) and related admission files
+were retired after their verified venues were admitted. Changes to recommendations use
 the existing World venue API and persist without rebuilding Workers.
 
 ## Data operations

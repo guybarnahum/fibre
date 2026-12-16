@@ -95,7 +95,7 @@ Walking the exact sequence a sharp seed investor or technical partner follows:
 ### Minutes 5–8: A demo
 - **Where they get lost or lose trust:**
   - **No scripted investor demo exists.** Running `npm run demo:m1` launches an August deterministic local SQLite round-trip (Mina, stubbed Actor, zero real LLM, zero living society).
-  - **Broken runbook:** `docs/validation/m2-meeting-runbook.md` *(archived in Git at `690b3f0`)* instructed curling `POST /api/threads/$THREAD_ID/meet`, an endpoint **deleted on Oct 5 in N6.3a**.
+  - **Broken runbook:** *docs/validation/m2-meeting-runbook.md* *(archived in Git at `690b3f0`)* instructed curling `POST /api/threads/$THREAD_ID/meet`, an endpoint **deleted on Oct 5 in N6.3a**.
   - **Unframed live consent risk:** `npm run thread:meet` is an operator CLI requiring staging tokens. In a live investor demo, a Thread may legitimately be asleep (`unavailable`) or decline to talk (`declined`). Without a clear demo script, society view, and recorded fallback, genuine Thread agency looks like a broken demo.
 
 ### Minutes 8–10: `docs/index.md` and `docs/`
@@ -120,8 +120,8 @@ Walking the exact sequence a sharp seed investor or technical partner follows:
   - `docs/state/public-progress.json` (`2026-10-06`) & `public-progress.md` (`2026-10-05`)
   - `CHANGELOG.md` (last touched Sep 20, commit `46f4a05`)
   - `README.md` (names `M2` active)
-  - `docs/validation/m2-meeting-runbook.md` (references deleted `POST /api/threads/$THREAD_ID/meet`)
-  - `docs/state/future-capability-map.md` and `services/README.md` still refer to retired directory names `packages/infra/` and `deployments/` (relocated to `infra/providers/` and `infra/deployments/`).
+  - *docs/validation/m2-meeting-runbook.md* *(archived; referenced deleted `POST /api/threads/$THREAD_ID/meet`)*
+  - *docs/state/future-capability-map.md* *(archived)* and `services/README.md` still refer to retired directory names `packages/infra/` and `deployments/` (relocated to `infra/providers/` and `infra/deployments/`).
 - **AI context tooling friction:**
   - `docs/ai-context-manifest.json` is committed as **one minified line** (~6 KB), making diffs and human/agent reviews painful.
   - The `social-life` profile omits `ADR-0035`, `ADR-0036`, `ADR-0037`, and `ADR-0038` — meaning an agent loading `social-life` misses the entire social Body, books, status/conflict, and Body levels.
@@ -130,14 +130,14 @@ Walking the exact sequence a sharp seed investor or technical partner follows:
 ### Naming debt
 - **Registered debt in `services/*/src`:** [`services/runtime-name-debt.md`](../../services/runtime-name-debt.md) accurately tracks 17 frozen Genesis chronology files under `services/world-kernel/src/` (`genesis-event-structure-pool-v1..v3`, `genesis-pass-a/b/c-*`, `genesis-slice-d/e-*`, etc.), mechanically frozen by `tools/repository/runtime-name-policy.mjs`.
 - **Unregistered chronological debt outside `services/*/src`:** 32 additional tracked files in `services/*/test/` and `tools/` still carry stage/version names:
-  - Tests: `dignity-guardian-v4.test.mjs`, `genesis-slice-a..f-*.test.mjs` (14 files), `infra/test/cloudflare-v1.test.mjs`.
-  - Tools: `tools/deployment/cloudflare-e2e-slice-g.mjs`, `tools/presentation/{probe,prove,seed}-p3-*.mjs` (3 files), `tools/m1-demo-world-kernel.mjs`.
+  - Tests: `dignity-guardian-v4.test.mjs`, `genesis-slice-a..f-*.test.mjs` (14 files), *infra/test/cloudflare-v1.test.mjs* *(retired)*.
+  - Tools: `tools/deployment/cloudflare-e2e-slice-g.mjs`, `tools/presentation/{probe,prove,seed}-p3-*.mjs` (3 files), *tools/m1-demo-world-kernel.mjs* *(retired)*.
   - `package.json` scripts: `developmental-exploration:x3:validate`, `demo:m1`, `demo:m1:editor`, `slice:validate` (note `slice:validate` is canonical in `AGENTS.md`).
 
 ### Dead, experimental, or leftover code & duplicated concepts
 - **Orphaned local C2PA directories:** Untracked `services/c2pa-local/node_modules/` and `integrations/content-credentials/c2pa-node/node_modules/` remain on disk from before [ADR-0022](../decisions/ADR-0022-fid-native-proof.md) retired C2PA in favor of native Ed25519 PNG proofs.
 - **Root stray log:** Untracked `run-at-20261101T142851.log` sits at repository root (ignored by `*.log`, still creates clutter).
-- **Duplicate M1 wrapper:** `tools/m1-demo-world-kernel.mjs` merely wraps `tools/replays/m1/m1-demo-world-kernel.mjs`.
+- **Duplicate M1 wrapper:** *tools/m1-demo-world-kernel.mjs* merely wrapped *tools/replays/m1/m1-demo-world-kernel.mjs* *(both retired after Nov 21)*.
 - **Embedded fixture harness in production worker:** `infra/deployments/thread-presentation/cloudflare/worker.mjs` embeds ~125 lines of `P3_FIXTURE_MODE` (`/__p3/...`) endpoints directly inside the main worker module (gated by env flag, but mixes test harness into prod code).
 - **Unconsumed schema stubs:** `schemas/` contains 7 August JSON schemas (`bid`, `contract`, `ledger-entry`, `memory`, `relationship`, `task`, `thread`) that represent early conceptual models rather than the active World SQLite/runtime contracts.
 - **Duplicated documentation:**
@@ -168,7 +168,7 @@ Walking the exact sequence a sharp seed investor or technical partner follows:
 - **33 files** in `apps/admin-dashboard/*.test.mjs`
 - **8 files** in `services/population-lab/test/*.test.mjs`
 - **2 files** in `infra/providers/` (`cloudflare/resource-health.test.mjs`, `local/artifact-driver.test.mjs`)
-- **1 file** in `core/src/locality-geography.test.mjs` (placed in `src/` instead of `core/test/`)
+- **1 file** in *core/src/locality-geography.test.mjs* *(later moved to `core/test/locality-geography.test.mjs`)*
 
 None of these 44 files execute during `npm test`, `npm run slice:validate`, or GitHub Actions CI.
 

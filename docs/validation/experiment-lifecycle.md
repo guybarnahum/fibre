@@ -130,7 +130,7 @@ The standard non-TTY-safe form is:
 <experiment> · <phase> · Provider call completed · <Ns> elapsed
 ```
 
-Use `tools/provider-progress.mjs` rather than implementing a new heartbeat per experiment. TTY-specific richer progress is permitted, but provider waits must never look like a silent hang.
+Use `tools/deployment/run-with-progress.mjs` rather than implementing a new heartbeat per experiment. TTY-specific richer progress is permitted, but provider waits must never look like a silent hang.
 
 Progress reporting is experiment/CLI infrastructure. It must not change Thread cognition, provider inputs, evaluator semantics, persistence, retrieval, or causal interventions.
 

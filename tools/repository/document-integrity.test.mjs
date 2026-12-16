@@ -57,6 +57,42 @@ test("declared generated context outputs may be documented before generation but
   }
 });
 
+test("backticked repo paths under infra/, core/, integrations/, and docs/validation/ fail when missing", () => {
+  const root = mkdtempSync(join(tmpdir(), "fibre-document-integrity-paths-"));
+  try {
+    mkdirSync(join(root, "docs/validation"), { recursive: true });
+    mkdirSync(join(root, "docs/history"), { recursive: true });
+    writeFileSync(
+      join(root, "docs/validation/sample.md"),
+      [
+        "---",
+        "id: sample",
+        "status: accepted",
+        "---",
+        "Check `infra/deployments/missing.mjs`, `core/src/missing.mjs`, and `integrations/ai/missing.mjs`.",
+      ].join("\n"),
+    );
+    writeFileSync(
+      join(root, "docs/history/archive.md"),
+      "Historical path `tools/retired.mjs` is exempt in history.\n",
+    );
+
+    assert.deepEqual(
+      validateDocumentIntegrity({
+        root,
+        markdownPaths: ["docs/validation/sample.md", "docs/history/archive.md"],
+      }),
+      [
+        "Missing documented repository path in docs/validation/sample.md: infra/deployments/missing.mjs",
+        "Missing documented repository path in docs/validation/sample.md: core/src/missing.mjs",
+        "Missing documented repository path in docs/validation/sample.md: integrations/ai/missing.mjs",
+      ],
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("retired generated-evidence file references are detected even inside fenced text", () => {
   assert.deepEqual(
     retiredTestArtifactPaths([

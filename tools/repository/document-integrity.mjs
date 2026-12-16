@@ -2,22 +2,20 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 
-const CURRENT_AUTHORITY_ROOTS = [
-  "README.md",
-  "AGENTS.md",
-  "CLAUDE.md",
-  "docs/state/",
-  "docs/architecture/",
-  "docs/decisions/",
-  "services/",
-];
+const BACKTICK_EXEMPT_DOCS = new Set([
+  "CHANGELOG.md",
+]);
 
 const REPO_PATH_PREFIXES = [
   "apps/",
   "artifacts/",
   "config/",
+  "core/",
+  "data/",
   "docs/",
   "fixtures/",
+  "infra/",
+  "integrations/",
   "packages/",
   "schemas/",
   "services/",
@@ -95,12 +93,10 @@ export function markdownLinkTargets(text) {
   return targets;
 }
 
-function shouldCheckBackticks(documentPath, metadata) {
-  if (CURRENT_AUTHORITY_ROOTS.some((prefix) => documentPath === prefix || documentPath.startsWith(prefix))) {
-    if (documentPath.startsWith("docs/") && metadata.status && metadata.status !== "accepted") return false;
-    return true;
-  }
-  return false;
+function shouldCheckBackticks(documentPath) {
+  if (BACKTICK_EXEMPT_DOCS.has(documentPath)) return false;
+  if (documentPath.startsWith("docs/history/")) return false;
+  return true;
 }
 
 export function backtickedRepoPaths(text) {
@@ -185,7 +181,7 @@ export function validateDocumentIntegrity({ root = process.cwd(), markdownPaths 
       }
     }
 
-    if (shouldCheckBackticks(documentPath, metadata)) {
+    if (shouldCheckBackticks(documentPath)) {
       for (const target of backtickedRepoPaths(text)) {
         const resolvedTarget = resolve(root, target);
         if (!existsSync(resolvedTarget) && !generatedPaths.has(repoRelativePath(root, resolvedTarget))) {
