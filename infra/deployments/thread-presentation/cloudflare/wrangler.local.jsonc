@@ -2,7 +2,7 @@
   "$schema": "../../../../node_modules/wrangler/config-schema.json",
   "name": "fibre-presentation-local",
   "main": "./worker.mjs",
-  "compatibility_date": "2026-08-21",
+  "compatibility_date": "2026-09-01",
   "rules": [
     {
       "type": "Text",

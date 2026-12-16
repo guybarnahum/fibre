@@ -2,7 +2,7 @@
   "$schema": "../../../../node_modules/wrangler/config-schema.json",
   "name": "fibre-world-kernel-local",
   "main": "./worker.mjs",
-  "compatibility_date": "2026-08-31",
+  "compatibility_date": "2026-09-01",
   "vars": {
     "FIBRE_DEPLOYMENT_ENV": "local",
     "FIBRE_ACTIVITY_ENV": "local",

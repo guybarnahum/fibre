@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
@@ -123,4 +124,24 @@ test("generated Admin and Status Wrangler configs retain source Worker entry poi
   } finally {
     await rm(repoRoot, { recursive: true, force: true });
   }
+});
+
+test("all tracked Wrangler configs align on one compatibility_date", async () => {
+  const files = execFileSync("git", ["ls-files", "--", "**/wrangler*.jsonc"], {
+    cwd: sourceRoot,
+    encoding: "utf8",
+  }).trim().split("\n").filter(Boolean);
+  assert.ok(files.length >= 11, "expected tracked Cloudflare Wrangler configs");
+  const dates = new Map();
+  for (const rel of files) {
+    const config = parseJsonc(await readFile(resolve(sourceRoot, rel), "utf8"), rel);
+    assert.equal(typeof config.compatibility_date, "string", `${rel} must declare compatibility_date`);
+    dates.set(rel, config.compatibility_date);
+  }
+  const uniqueDates = new Set(dates.values());
+  assert.equal(
+    uniqueDates.size,
+    1,
+    `Wrangler configs drifted across compatibility_date values: ${JSON.stringify(Object.fromEntries(dates))}`,
+  );
 });

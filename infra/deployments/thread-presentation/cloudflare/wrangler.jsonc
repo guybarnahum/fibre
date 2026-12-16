@@ -2,7 +2,7 @@
   "$schema": "../../../../node_modules/wrangler/config-schema.json",
   "name": "fibre-thread-presentation",
   "main": "./encounter-worker.mjs",
-  "compatibility_date": "2026-08-28",
+  "compatibility_date": "2026-09-01",
   "routes": [
     {
       "pattern": "api.insidefibre.com",
