@@ -35,6 +35,7 @@ import { bookInHand } from "./scene-glance.mjs";
 import { recentExchanges } from "./engagement.mjs";
 import { namedGround } from "./repeated-ground.mjs";
 import { learnedFromTelling } from "./knowledge.mjs";
+import { recordTellings } from "./hearsay.mjs";
 import {
   compatible,
   contextFor,
@@ -488,6 +489,23 @@ export async function formAcceptedEncounter(deps, {
       depictedThreadRefs,
     }),
   });
+
+  // Who told whom of someone not there, as World fact (gossip). Recording
+  // only; a failure here never touches the conversation.
+  const participantIds = participantContexts.map((context) => context.thread.threadId);
+  try {
+    recordTellings({
+      beats: story.beats.filter((beat) => beat.kind === "utterance" && beat.actorThreadId)
+        .map((beat) => ({ tellerThreadId: beat.actorThreadId, text: beat.text })),
+      present: allContexts.map((context) => context.thread.threadId),
+      hearersOf: (teller) => participantIds.filter((threadId) => threadId !== teller),
+      channel: "spoken", sourceRef: encounterStory.encounterId, at,
+      worldReader, situatedLifeStore, experienceStore,
+    });
+  } catch (error) {
+    log?.(JSON.stringify({ event: "hearsay-record-failed", at, encounterRef: encounterStory.encounterId,
+      message: String(error?.message ?? error).slice(0, 200) }));
+  }
 
   experienceStore.supersedePairSocialOpportunities?.({
     threadIds: [initiator.thread.threadId, counterparty.thread.threadId],

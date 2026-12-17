@@ -9,45 +9,54 @@
 //            admitted Addis places, up to six shown), nothing on;
 //   program  the same guide, and one place other than the Thread's library
 //            carrying its program at its hours within this horizon.
-// Programs are the venue dry run's stand-ins until each is admitted from
-// evidence. A plan answers the program when a stop is at that place while the
-// program is on. Measurement only; nothing reaches a Thread. Evidence stays in
-// .fibre/program-probe/. --fake answers each request with its recorded plan,
-// at $0 and offline, to check the plumbing.
+// Programs are the World's own, as curated in data/world/places/*.discovery.json
+// from evidence (claude/venue-programs-evidence.md), shown in the shape the
+// planner sees them. A plan answers the program when a stop is at that place
+// while the program is on. Measurement only; nothing reaches a Thread. Evidence
+// stays in .fibre/program-probe/. --fake answers each request with its
+// recorded plan, at $0 and offline, to check the plumbing.
 //
 //   npm run model:program-probe -- --run <fast-forward dir> [--limit 40] [--model provider:model] [--fake]
 import { readdirSync, readFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
-import { PLACES } from "../dry-run/venue-life.mjs";
+import { programSittings } from "../../services/world-kernel/src/venue-schedule.mjs";
 
 const PROMPT = "interior.flight-plan";
 const SHOWN = 6;
-const LIBRARY = "abrehot";
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-// Which stand-in program a guide place carries, by the evidence it was admitted on.
-export const PROGRAM_BY_SOURCE = Object.freeze([
-  ["abrehot.org.et", "abrehot"], ["unitypark.et", "unity"], ["entotopark", "entoto"], ["Tomoca", "tomoca"],
-  ["National_Museum_of_Ethiopia", "museum"], ["Addis_Mercato", "merkato"], ["ethiopianbusinessreview", "shiroMeda"],
-  ["globaltravelerusa", "fendika"],
-]);
 const digest = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
-export const programOf = (entry) => {
-  const hit = PROGRAM_BY_SOURCE.find(([needle]) => String(entry?.source?.url ?? "").includes(needle));
-  return hit ? { id: hit[1], program: PLACES[hit[1]]?.program ?? null } : null;
-};
-
-// The World's admitted Addis places as guide entries, read from their records.
-export function admittedGuide(root) {
+function admittedRecords(root) {
   const dir = join(root, "data/world/places");
   return readdirSync(dir).filter((name) => name.startsWith("addis-ababa-") && name.endsWith(".discovery.json")).map((name) => {
     const discovery = JSON.parse(readFileSync(join(dir, name), "utf8"));
-    const place = JSON.parse(readFileSync(join(dir, name.replace(".discovery.json", ".json")), "utf8"));
-    return { placeRef: discovery.placeRef, description: discovery.discovery.description, activities: place.affordances,
-      source: { directory: "World-attested venue", url: place.evidenceRef }, lastRecommendedAt: discovery.discovery.lastRecommendedAt };
-  }).filter((entry) => entry.placeRef && entry.description).sort((a, b) => a.placeRef.localeCompare(b.placeRef));
+    let place = null;
+    try { place = JSON.parse(readFileSync(join(dir, name.replace(".discovery.json", ".json")), "utf8")); } catch { place = null; }
+    return { discovery, place };
+  });
+}
+
+// The World's admitted Addis places as guide entries, read from their records
+// (a place admitted before records were kept in the repository has only its discovery).
+export function admittedGuide(root) {
+  return admittedRecords(root).filter(({ place }) => place !== null).map(({ discovery, place }) => ({
+    placeRef: discovery.placeRef, description: discovery.discovery.description, activities: place.affordances,
+    source: { directory: "World-attested venue", url: place.evidenceRef }, lastRecommendedAt: discovery.discovery.lastRecommendedAt,
+  })).filter((entry) => entry.placeRef && entry.description).sort((a, b) => a.placeRef.localeCompare(b.placeRef));
+}
+
+// Each admitted place's programs, by its World place ref.
+export function admittedPrograms(root) {
+  return new Map(admittedRecords(root).filter(({ discovery }) => discovery.discovery.programs)
+    .map(({ discovery }) => [discovery.placeRef, discovery.discovery.programs]));
+}
+
+// Short names for the report, from each discovery file's name.
+export function admittedNames(root) {
+  const dir = join(root, "data/world/places");
+  return new Map(readdirSync(dir).filter((name) => name.startsWith("addis-ababa-") && name.endsWith(".discovery.json"))
+    .map((name) => [JSON.parse(readFileSync(join(dir, name), "utf8")).placeRef, name.slice("addis-ababa-".length, -".discovery.json".length)]));
 }
 
 // The guide as recorded, filled from the admitted places up to what the guide shows.
@@ -58,45 +67,26 @@ export function filledGuide(guide, admitted, seed) {
   return structuredClone([...shown, ...extra].slice(0, Math.max(SHOWN, shown.length)));
 }
 
-// The program's sittings within this horizon, in local and in World time.
-export function sittingsWithin(program, horizon, localHorizon) {
-  if (!program) return [];
-  const startMs = Date.parse(horizon.startAt), endMs = Date.parse(horizon.endAt);
-  const [h, m] = localHorizon.start.time.split(":").map(Number);
-  const localStartMs = Date.parse(`${localHorizon.start.date}T00:00:00.000Z`) + (h * 60 + m) * 60_000;
-  const offsetMs = Math.round((localStartMs - startMs) / 60_000) * 60_000;
-  const out = [];
-  for (let day = Date.parse(`${localHorizon.start.date}T00:00:00.000Z`); day <= Date.parse(`${localHorizon.end.date}T00:00:00.000Z`); day += 86_400_000) {
-    const weekday = new Date(day).getUTCDay();
-    if (!program.days.includes(weekday)) continue;
-    const from = day + program.hours[0] * 3_600_000 - offsetMs, to = day + program.hours[1] * 3_600_000 - offsetMs;
-    const a = Math.max(from, startMs), b = Math.min(to, endMs);
-    if (b - a < 3_600_000) continue;
-    out.push({ day: WEEKDAYS[weekday], from: `${String(program.hours[0]).padStart(2, "0")}:00`, to: `${String(program.hours[1]).padStart(2, "0")}:00`,
-      startAt: new Date(a).toISOString(), endAt: new Date(b).toISOString() });
-  }
-  return out;
-}
-
-// The request with the guide filled, and (for the program arm) one place's program on.
-export function withGuide(input, admitted, { program = false } = {}) {
+// The request with the guide filled, and (for the program arm) one place's programs on.
+export function withGuide(input, admitted, programs, { program = false } = {}) {
   const copy = structuredClone(input);
   const context = copy.concern?.externalContext;
-  if (!context) return { input: copy, target: null };
+  if (!context?.horizon) return { input: copy, target: null };
   const seed = digest(input).slice(0, 16);
+  const timeZone = context.localHorizon?.timeZone ?? "Africa/Addis_Ababa";
   context.cityGuide = filledGuide(context.cityGuide, admitted, seed);
-  const candidates = context.cityGuide.map((entry) => ({ entry, found: programOf(entry) }))
-    .filter(({ entry, found }) => found && found.id !== LIBRARY && entry.placeRef !== context.startingPlaceRef)
-    .map(({ entry, found }) => ({ entry, id: found.id, sittings: sittingsWithin(found.program, context.horizon, context.localHorizon) }))
+  const candidates = context.cityGuide
+    .filter((entry) => programs.has(entry.placeRef) && entry.placeRef !== context.startingPlaceRef)
+    .map((entry) => ({ entry, sittings: programSittings(programs.get(entry.placeRef), context.horizon, timeZone) }))
     .filter((item) => item.sittings.length > 0)
     .sort((a, b) => digest([seed, a.entry.placeRef]).localeCompare(digest([seed, b.entry.placeRef])));
   const chosen = candidates[0] ?? null;
   if (chosen === null) return { input: copy, target: null };
   if (program) {
     const entry = context.cityGuide.find((item) => item.placeRef === chosen.entry.placeRef);
-    entry.onDuringThisHorizon = chosen.sittings.map(({ day, from, to }) => ({ day, from, to, what: PLACES[chosen.id].program.teaches }));
+    entry.onDuringThisHorizon = chosen.sittings.slice(0, 8).map(({ day, from, to, what }) => ({ day, from, to, what }));
   }
-  return { input: copy, target: { placeRef: chosen.entry.placeRef, id: chosen.id, sittings: chosen.sittings } };
+  return { input: copy, target: { placeRef: chosen.entry.placeRef, sittings: chosen.sittings } };
 }
 
 // Whether a plan goes to the place while its program is on (or at all).
@@ -133,8 +123,9 @@ async function main() {
   const recorded = (await readFile(join(resolve(o.run), "events.jsonl"), "utf8")).split("\n")
     .filter((line) => line.startsWith('{"event":"model-capture"') && line.includes(`"prompt":"${PROMPT}@${prompt.version}"`))
     .map((line) => JSON.parse(JSON.parse(line).capture));
-  const admitted = admittedGuide(root);
-  const prepared = recorded.map((capture) => ({ capture, guide: withGuide(capture.input, admitted), program: withGuide(capture.input, admitted, { program: true }) }))
+  const admitted = admittedGuide(root), programs = admittedPrograms(root), names = admittedNames(root);
+  const prepared = recorded.map((capture) => ({ capture, guide: withGuide(capture.input, admitted, programs),
+    program: withGuide(capture.input, admitted, programs, { program: true }) }))
     .filter((item) => item.program.target !== null);
   const step = Math.max(1, Math.floor(prepared.length / o.limit));
   const requests = prepared.filter((_, i) => i % step === 0).slice(0, o.limit);
@@ -187,7 +178,7 @@ async function main() {
       + `${change ? ` · change from guide ${Math.round(100 * change.change)} points [${Math.round(100 * change.low)}, ${Math.round(100 * change.high)}]` : ""}`);
   }
   for (const item of usable) {
-    const row = report.byPlace[item.target.id] ??= { plans: 0, guide: 0, program: 0 };
+    const row = report.byPlace[names.get(item.target.placeRef) ?? item.target.placeRef] ??= { plans: 0, guide: 0, program: 0 };
     row.plans += 1;
     row.guide += answers(item.guide.output, item.target).during ? 1 : 0;
     row.program += answers(item.program.output, item.target).during ? 1 : 0;

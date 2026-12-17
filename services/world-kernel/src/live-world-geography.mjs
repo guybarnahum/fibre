@@ -6,6 +6,7 @@ import {
 } from "./persistence-common.mjs";
 import { resolveLivePhysicalVenue,resolveLiveWorldPlace } from "./live-world-place.mjs";
 import {worldSchemaReady} from "./world-state-storage.mjs";
+import {normalizeVenueSchedule} from "./venue-schedule.mjs";
 
 const WORLD_PLACE_AUTHORITY="world-public-place-v1";
 const PRIVATE_PLACE_AUTHORITY="world-private-place-v1";
@@ -322,9 +323,11 @@ export function setWorldPublicPlaceDiscovery(db,{placeRef,discovery}={}){
   }
   if(discovery!==null){
     assertPlainObject("World place discovery",discovery);
-    const keys=Object.keys(discovery).sort();
-    if(canonicalJson(keys)!==canonicalJson(["description","lastRecommendedAt","listed"])){
-      throw new TypeError("discovery requires listed, description and lastRecommendedAt");
+    const keys=Object.keys(discovery);
+    const required=["description","lastRecommendedAt","listed"];
+    if(required.some(key=>!keys.includes(key))
+      ||keys.some(key=>!required.includes(key)&&!["openingHours","programs"].includes(key))){
+      throw new TypeError("discovery requires listed, description and lastRecommendedAt (and may add openingHours and programs)");
     }
     if(typeof discovery.listed!=="boolean")throw new TypeError("discovery listed must be boolean");
     text("discovery description",discovery.description);
@@ -334,9 +337,11 @@ export function setWorldPublicPlaceDiscovery(db,{placeRef,discovery}={}){
       throw new TypeError("discovery requires a valid recommendation date");
     }
   }
+  // Opening hours and programs are curated World facts read in the venue's own clock.
+  const schedule=discovery===null?{}:normalizeVenueSchedule(discovery);
   const json=discovery===null?"null":canonicalJson({
     listed:discovery.listed,description:discovery.description.trim(),
-    lastRecommendedAt:discovery.lastRecommendedAt,
+    lastRecommendedAt:discovery.lastRecommendedAt,...schedule,
   });
   db.prepare("UPDATE world_public_places SET discovery_json=? WHERE place_ref=?")
     .run(json,placeRef);

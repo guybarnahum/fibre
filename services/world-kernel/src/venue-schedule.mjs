@@ -1,0 +1,117 @@
+// Role in Fibre: A real venue's opening hours and programs (what it does at
+// set times: azmari nights, guided tours) as World facts, and the sittings of
+// a program that fall within a lived horizon, in the venue's own clock.
+//
+// These are attested facts about places, curated with their evidence. They
+// tell a Thread what is on; whether to go is its own choice.
+import { assertPlainObject } from "./persistence-common.mjs";
+
+const DAYS = Object.freeze(["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]);
+const CLOCK = /^([01]\d|2[0-3]):([0-5]\d)$/u;
+const HOUR_MS = 3_600_000, DAY_MS = 86_400_000;
+
+function minutes(name, value) {
+  const match = typeof value === "string" ? CLOCK.exec(value) : null;
+  if (match === null) throw new TypeError(`${name} must be a local HH:MM time`);
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+function weekdays(name, value) {
+  if (!Array.isArray(value) || value.length === 0 || value.length > 7
+    || value.some((day) => !Number.isInteger(day) || day < 0 || day > 6)
+    || new Set(value).size !== value.length) {
+    throw new TypeError(`${name} must list distinct weekdays 0 (Sunday) to 6`);
+  }
+  return [...value].sort((a, b) => a - b);
+}
+
+// A window may run past midnight (19:00 to 03:00); it never runs a full day.
+function window(name, item, extra) {
+  assertPlainObject(name, item);
+  const allowed = ["days", "from", "to", ...extra];
+  for (const key of Object.keys(item)) {
+    if (!allowed.includes(key)) throw new TypeError(`${name} has unknown field ${key}`);
+  }
+  const from = minutes(`${name} from`, item.from), to = minutes(`${name} to`, item.to);
+  if (from === to) throw new TypeError(`${name} from and to must differ`);
+  return { days: weekdays(`${name} days`, item.days), from: item.from, to: item.to };
+}
+
+function text(name, value, max = 160) {
+  if (typeof value !== "string" || !value.trim() || value.trim().length > max) {
+    throw new TypeError(`${name} must be text of at most ${max} characters`);
+  }
+  return value.trim();
+}
+
+// The canonical schedule, or throws. Both lists are optional and bounded.
+export function normalizeVenueSchedule({ openingHours, programs } = {}) {
+  const out = {};
+  if (openingHours !== undefined) {
+    if (!Array.isArray(openingHours) || openingHours.length === 0 || openingHours.length > 7) {
+      throw new TypeError("openingHours must list one to seven windows");
+    }
+    out.openingHours = openingHours.map((item, i) => window(`openingHours[${i}]`, item, []));
+  }
+  if (programs !== undefined) {
+    if (!Array.isArray(programs) || programs.length === 0 || programs.length > 8) {
+      throw new TypeError("programs must list one to eight programs");
+    }
+    out.programs = programs.map((item, i) => {
+      const name = `programs[${i}]`;
+      const base = window(name, item, ["what", "weekOfMonth", "evidenceRef"]);
+      const program = { what: text(`${name} what`, item.what), ...base };
+      if (item.weekOfMonth !== undefined) {
+        if (!Number.isInteger(item.weekOfMonth) || item.weekOfMonth < 1 || item.weekOfMonth > 5) {
+          throw new TypeError(`${name} weekOfMonth must be 1 to 5`);
+        }
+        program.weekOfMonth = item.weekOfMonth;
+      }
+      if (item.evidenceRef !== undefined) {
+        if (typeof item.evidenceRef !== "string" || !/^https:\/\/\S+$/u.test(item.evidenceRef)) {
+          throw new TypeError(`${name} evidenceRef must be an https URL`);
+        }
+        program.evidenceRef = item.evidenceRef;
+      }
+      return program;
+    });
+  }
+  return out;
+}
+
+// Offset of a time zone from UTC at an instant, in ms (local = utc + offset).
+function offsetAt(timeZone, ms) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
+    timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+  }).formatToParts(new Date(ms)).map((part) => [part.type, part.value]));
+  const local = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second);
+  return local - Math.floor(ms / 1000) * 1000;
+}
+
+// Each sitting of each program that overlaps the horizon by at least an hour,
+// as the venue's own day and clock, with its instants.
+export function programSittings(programs, { startAt, endAt }, timeZone) {
+  if (!Array.isArray(programs) || programs.length === 0) return [];
+  const startMs = Date.parse(startAt), endMs = Date.parse(endAt);
+  if (!(endMs > startMs)) throw new TypeError("program sittings need a horizon that ends after it starts");
+  const out = [];
+  // Local midnights from the day before the horizon (an overnight sitting
+  // begun then may still run) to the day it ends.
+  const firstLocal = startMs + offsetAt(timeZone, startMs);
+  const lastLocal = endMs + offsetAt(timeZone, endMs);
+  for (let day = Math.floor(firstLocal / DAY_MS) * DAY_MS - DAY_MS; day <= lastLocal; day += DAY_MS) {
+    const date = new Date(day), weekday = date.getUTCDay();
+    for (const program of programs) {
+      if (!program.days.includes(weekday)) continue;
+      if (program.weekOfMonth !== undefined && Math.ceil(date.getUTCDate() / 7) !== program.weekOfMonth) continue;
+      const from = minutes("from", program.from), to = minutes("to", program.to);
+      const localFrom = day + from * 60_000, localTo = day + (to > from ? to : to + 24 * 60) * 60_000;
+      const a = localFrom - offsetAt(timeZone, localFrom), b = localTo - offsetAt(timeZone, localTo);
+      if (Math.min(b, endMs) - Math.max(a, startMs) < HOUR_MS) continue;
+      out.push({ day: DAYS[weekday], from: program.from, to: program.to, what: program.what,
+        startAt: new Date(a).toISOString(), endAt: new Date(b).toISOString() });
+    }
+  }
+  return out.sort((x, y) => x.startAt.localeCompare(y.startAt));
+}

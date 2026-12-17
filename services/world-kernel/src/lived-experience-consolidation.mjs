@@ -15,6 +15,7 @@ import {admitMoments,momentsInReflection} from "./felt-expertise.mjs";
 import {formLivelihood,livelihoodPlaceOffer,strandedLivelihood} from "./thread-livelihood.mjs";
 import {admitRegard} from "./perceived-regard.mjs";
 import {learnedFromTelling} from "./knowledge.mjs";
+import {recordTellings} from "./hearsay.mjs";
 import {createExchangeMeaning} from "./exchange-meaning.mjs";
 import {createRepeatedGroundNaming} from "./repeated-ground.mjs";
 import {livedRegulationForLivedHistory} from "./lived-now-regulation.mjs";
@@ -463,6 +464,22 @@ export function createExperienceConsolidationProcess({
         .catch(error=>log?.(JSON.stringify({event:"heard-knowledge-failed",at:consolidation.startedAt,
           hearerThreadId:consolidation.threadId,tellerThreadId:beat.authorThreadId,
           message:String(error?.message??error).slice(0,200)})));
+
+    // A message that spoke of someone else: who wrote of whom to it (gossip).
+    for(const item of encounterStories){
+      const written=(item?.story?.beats??[]).filter(beat=>beat.authorThreadId&&beat.text);
+      if(written.length===0)continue;
+      try{
+        recordTellings({beats:written.map(beat=>({tellerThreadId:beat.authorThreadId,text:beat.text})),
+          present:[consolidation.threadId,...new Set(written.map(beat=>beat.authorThreadId))],
+          hearersOf:()=>[consolidation.threadId],channel:"message",
+          sourceRef:item.encounterId??consolidation.consolidationId,at:consolidation.startedAt,
+          worldReader,situatedLifeStore,experienceStore});
+      }catch(error){
+        log?.(JSON.stringify({event:"hearsay-record-failed",at:consolidation.startedAt,
+          hearerThreadId:consolidation.threadId,message:String(error?.message??error).slice(0,200)}));
+      }
+    }
 
     // Regard as this Thread perceived it, for its Body's felt status (ADR-0037).
     const regard=typeof experienceStore.recordPerceivedRegard==="function"?admitRegard({

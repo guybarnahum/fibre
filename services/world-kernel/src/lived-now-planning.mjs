@@ -30,6 +30,7 @@ import {
   isModernGenesisWorldPlace,
 } from "./current-thread-location.mjs";
 import { booksToContinueAt } from "./scene-glance.mjs";
+import { programSittings } from "./venue-schedule.mjs";
 import { livelihoodForPlanning } from "./thread-livelihood.mjs";
 import { unboundContext } from "./live-world-place.mjs";
 
@@ -269,7 +270,9 @@ export function planningLocalityForPlace({ livedNowStore, placeEpisodes, threadI
 
 // One indexed locality read; no extra cognition, retrospective listings or
 // implicit presence. The same World venue identity serves planning and meeting.
-export function planningPublicDiscoveries(livedNowStore, location, at) {
+// With the horizon's end, a listed place's programs on during the horizon are
+// shown with it, in its own clock: what is on, not whether to go.
+export function planningPublicDiscoveries(livedNowStore, location, at, horizonEnd = null) {
   if (!location || typeof livedNowStore?.listDiscoverablePublicPlaces !== "function") return [];
   return livedNowStore.listDiscoverablePublicPlaces({
     locality: location.locality, countryCode: location.countryCode, limit: 6, at,
@@ -281,7 +284,15 @@ export function planningPublicDiscoveries(livedNowStore, location, at) {
       activities: place.affordances,
       source: { directory: "World-attested venue", url: place.evidenceRef },
       lastRecommendedAt: place.discovery.lastRecommendedAt,
+      ...onDuring(place, at, horizonEnd),
     }));
+}
+
+function onDuring(place, at, horizonEnd) {
+  if (horizonEnd === null || !place.discovery.programs || typeof place.timeZone !== "string") return {};
+  const sittings = programSittings(place.discovery.programs, { startAt: at, endAt: horizonEnd }, place.timeZone);
+  return sittings.length === 0 ? {}
+    : { onDuringThisHorizon: sittings.slice(0, 8).map(({ day, from, to, what }) => ({ day, from, to, what })) };
 }
 
 export function latestGroundedPlaceRef(situatedLifeStore, threadId, at) {
@@ -465,7 +476,7 @@ export async function formPlan({
     : null;
   // Today's curated World venues are offered only to future planning.
   const guidePlaces = materializedAt === null
-    ? planningPublicDiscoveries(livedNowStore, currentLocation, startAt) : [];
+    ? planningPublicDiscoveries(livedNowStore, currentLocation, startAt, endAt) : [];
   // Appointments this Thread agreed to in this horizon, and where they are.
   const agreedAppointments = materializedAt === null && experienceStore
     ? appointmentsForPlanning({

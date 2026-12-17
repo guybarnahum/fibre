@@ -3,6 +3,66 @@
   "discovery": {
     "listed": true,
     "description": "The Fendika azmari house's temporary home on Meskel Square while its new Kazanchis building rises: evenings of azmari singers, traditional dance and Ethio-jazz.",
-    "lastRecommendedAt": "2026-12-14"
+    "lastRecommendedAt": "2026-12-14",
+    "openingHours": [
+      {
+        "days": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "from": "19:00",
+        "to": "03:00"
+      }
+    ],
+    "programs": [
+      {
+        "what": "azmari singers and traditional dance",
+        "days": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "from": "21:00",
+        "to": "03:00",
+        "evidenceRef": "https://fendika.org/calendar/tmmjlkxn3we6kht-5zlwx"
+      },
+      {
+        "what": "KAYN LAB jazz band (most Mondays)",
+        "days": [
+          1
+        ],
+        "from": "21:00",
+        "to": "23:59",
+        "evidenceRef": "https://fendika.org/performance-schedule"
+      },
+      {
+        "what": "Ethiocolor or the Negarit Ethio-jazz band",
+        "days": [
+          5
+        ],
+        "from": "21:00",
+        "to": "23:59",
+        "evidenceRef": "https://fendika.org/performance-schedule"
+      },
+      {
+        "what": "Poetic Saturdays, a poets' gathering",
+        "days": [
+          6
+        ],
+        "weekOfMonth": 1,
+        "from": "14:00",
+        "to": "17:00",
+        "evidenceRef": "https://fendika.org/performance-schedule"
+      }
+    ]
   }
 }

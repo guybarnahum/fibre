@@ -15,7 +15,7 @@
 //    `thread_social_moments`, `thread_skills`, `thread_livelihood`, `thread_perceived_regard`,
 //    `thread_engagement_readings`, `exchange_meanings`, `thread_repeated_ground`).
 // 5. Reading, closure, their-shoes, appointments & ADR-0045 unified cross-channel encounters
-//    (`venue_holdings`, `library_book_texts*`, `thread_glances`, `thread_knowledge_events`,
+//    (`venue_holdings`, `library_book_texts*`, `thread_glances`, `thread_knowledge_events`, `thread_hearsay`,
 //    `thread_readings`, `thread_reading_sittings`, `thread_story_people`, `thread_reading_questions`,
 //    `thread_figure_links`, `thread_heard_encounters`, `thread_human_encounters`, `thread_appointments*`).
 // 6. Append-only triggers & one-time install migrations (`widenEngagementReadings`,
@@ -583,6 +583,40 @@ export function createLivedExperienceTables(database) {
     CREATE TRIGGER IF NOT EXISTS thread_knowledge_events_no_delete
       BEFORE DELETE ON thread_knowledge_events
       BEGIN SELECT RAISE(ABORT,'thread_knowledge_events is append-only'); END;
+
+    -- Hearsay (gossip as true to life): one Thread told another something of
+    -- a third who was not there, in talk or in writing. A World fact of who
+    -- told whom of whom, with the words and where the teller had it from
+    -- (someone who told it before, or its own acquaintance). Never a self-
+    -- disclosure (ADR-0040: only the Thread an item is about decides those),
+    -- never public, and not yet read by any cognition. Append-only.
+    CREATE TABLE IF NOT EXISTS thread_hearsay (
+      telling_id TEXT PRIMARY KEY,
+      teller_thread_id TEXT NOT NULL,
+      hearer_thread_id TEXT NOT NULL,
+      about_thread_id TEXT NOT NULL,
+      channel TEXT NOT NULL CHECK (channel IN ('spoken','message')),
+      words TEXT NOT NULL CHECK (length(words) BETWEEN 1 AND 600),
+      source_ref TEXT NOT NULL,
+      heard_from_thread_id TEXT,
+      prior_telling_id TEXT,
+      at TEXT NOT NULL,
+      CHECK (teller_thread_id<>hearer_thread_id AND about_thread_id<>teller_thread_id
+        AND about_thread_id<>hearer_thread_id),
+      FOREIGN KEY (teller_thread_id) REFERENCES threads(thread_id),
+      FOREIGN KEY (hearer_thread_id) REFERENCES threads(thread_id),
+      FOREIGN KEY (about_thread_id) REFERENCES threads(thread_id)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS idx_thread_hearsay_about
+      ON thread_hearsay(about_thread_id,at);
+    CREATE INDEX IF NOT EXISTS idx_thread_hearsay_hearer_about
+      ON thread_hearsay(hearer_thread_id,about_thread_id,at);
+    CREATE TRIGGER IF NOT EXISTS thread_hearsay_no_update
+      BEFORE UPDATE ON thread_hearsay
+      BEGIN SELECT RAISE(ABORT,'thread_hearsay is append-only'); END;
+    CREATE TRIGGER IF NOT EXISTS thread_hearsay_no_delete
+      BEFORE DELETE ON thread_hearsay
+      BEGIN SELECT RAISE(ABORT,'thread_hearsay is append-only'); END;
 
     -- Where a Thread is in a book it has read from: its own place, kept so it
     -- can come back, and whether it means to.

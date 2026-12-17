@@ -1,0 +1,38 @@
+{
+  "placeRef": "wpl_5bbf7f5260c45c5b5f2cb699ebc74b2cd75e3fcddc01228316cb540c9824e873",
+  "discovery": {
+    "listed": true,
+    "description": "A heritage park with gardens, historical displays and public cultural areas; admission may require tickets.",
+    "lastRecommendedAt": "2026-10-16",
+    "openingHours": [
+      {
+        "days": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          0
+        ],
+        "from": "09:00",
+        "to": "16:00"
+      }
+    ],
+    "programs": [
+      {
+        "what": "guided tours of the palace grounds, museums and zoo",
+        "days": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          0
+        ],
+        "from": "09:00",
+        "to": "16:00",
+        "evidenceRef": "https://www.unitypark.et/how_to/"
+      }
+    ]
+  }
+}

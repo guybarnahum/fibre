@@ -520,6 +520,7 @@ export async function formPersonalLivedPlan({
             placeRef:place.ref,description:place.description,
             activities:[...place.activities],source:{...place.source},
             lastRecommendedAt:place.lastRecommendedAt,
+            ...(place.onDuringThisHorizon?{onDuringThisHorizon:place.onDuringThisHorizon.map(item=>({...item}))}:{}),
           })),
         }),
         ...(startingPlaceRef === null ? {} : { startingPlaceRef }),

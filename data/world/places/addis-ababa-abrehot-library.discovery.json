@@ -1,0 +1,23 @@
+{
+  "placeRef": "wpl_3a89b83bb9e16a1f7619fbbfa9f2a7189789f8631730ae7dfc3bed9f9fb9c821",
+  "discovery": {
+    "listed": true,
+    "description": "A public library for reading, research and study; a place to spend time among books and other visitors without presuming interaction.",
+    "lastRecommendedAt": "2026-10-16",
+    "openingHours": [
+      {
+        "days": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "from": "08:00",
+        "to": "02:00"
+      }
+    ]
+  }
+}
