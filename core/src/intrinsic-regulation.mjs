@@ -145,6 +145,13 @@ function inheritedPlacePressure(item,direction,percept,sensitivity){
   return item.pressure;
 }
 
+// How a locus scales a pressure (gain) and where it starts to be felt (threshold), by inherited spread; dry runs read it here.
+export function inheritedFelt({pressure,positions=null,inheritedSpread=1}){
+  const s=THREAD_SPECIES_PROFILE,gain=positions===null?1:2**((positions.gain??0)*inheritedSpread);
+  const threshold=Math.min(s.speciesFeltThresholdCeiling,s.speciesFeltThreshold*2**(-s.speciesFeltThresholdOctaves*(positions?.feltThreshold??0)*inheritedSpread));
+  return Object.freeze({gain,threshold,pressure:pressure*gain,pressing:pressure*gain>=threshold});
+}
+
 function feltUrges({drives,policy,urgeProjection,previousUrges=[],asOf,percept=null,sensitivity=DEFAULT_SENSITIVITY}){
   const projection=new Map((urgeProjection??[]).map(item=>[item.family,item]));
   const elapsed=(at,since)=>Math.max(0,(Date.parse(at)-Date.parse(since))/1000);
@@ -156,12 +163,8 @@ function feltUrges({drives,policy,urgeProjection,previousUrges=[],asOf,percept=n
     const triggerKind=item.triggerKind??null;
     const matched=inherited&&(family.kind==="directional"||gene.orientation===triggerKind||item.anyOrientation===true);
     const position=matched?gene.positions:null;
-    const gain=position===null?1:2**(position.gain*policy.inheritedSpread);
-    const species=THREAD_SPECIES_PROFILE;
-    const threshold=Math.min(species.speciesFeltThresholdCeiling,
-      species.speciesFeltThreshold*2**(-species.speciesFeltThresholdOctaves
-        *(position?.feltThreshold??0)*policy.inheritedSpread));
-    const halfLife=species.speciesPersistenceHalfLifeSeconds
+    const {gain,threshold}=inheritedFelt({pressure:0,positions:position,inheritedSpread:policy.inheritedSpread});
+    const halfLife=THREAD_SPECIES_PROFILE.speciesPersistenceHalfLifeSeconds
       *(2**((position?.persistence??0)*policy.inheritedSpread));
     const previous=previousUrges.find(w=>w.family===item.family
       &&(w.triggerKind??null)===triggerKind
@@ -179,11 +182,9 @@ function feltUrges({drives,policy,urgeProjection,previousUrges=[],asOf,percept=n
     // draining (ambience dry run: relief while a load drains).
     const load=item.family==="sensory_load"?Math.min(1,(percept?.internal.sensoryLoad??0)*gain):0;
     const settling=pressure===0&&load>=threshold;
-    // One species threshold: position zero and genome-off match legacy
-    // exactly. Attainment remains a positive signal even at zero pressure.
+    // One species threshold (genome-off matches legacy). Attainment is felt even at zero pressure,
+    // but only what passes this Body's own threshold is pressing.
     const felt=pressure>=threshold||item.attained||settling;
-    // Pressing: strong enough, by this Body's own threshold, to move it now
-    // (a satisfaction is felt at any strength, but presses only past it).
     return {...item,pressure,urgency:Math.max(item.urgency,pressure),
       inheritedDirection:direction,
       targetAvailability:family.kind==="directional"?"unknown":"available",

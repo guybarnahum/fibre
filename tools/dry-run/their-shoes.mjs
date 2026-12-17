@@ -29,6 +29,8 @@
 // story's worry fades; nothing pins.
 //
 //   npm run dry-run:their-shoes [-- --days 60] [--seeds 20] [--snapshot <world.sqlite>] [--count 8]
+import { DAY_MS, heldFade, inheritedHalfLife, saturate } from "#core/src/body-level.mjs";
+import { inheritedFelt } from "#core/src/intrinsic-regulation.mjs";
 import { pathToFileURL } from "node:url";
 import {
   loadDryRunCohort,
@@ -40,7 +42,11 @@ import {
 } from "./cohort.mjs";
 
 export const DEFAULT_COHORT = syntheticCohort({ count: 8, seed: "their-shoes-cohort" });
-const felt = ([, G, T]) => ({ gain: 2 ** G, threshold: Math.min(0.85, 0.05 * 2 ** (-2 * T)) });
+// How a locus scales and thresholds a pressure: the core's own (inheritedFelt).
+const felt = ([, G, T]) => {
+  const { gain, threshold } = inheritedFelt({ pressure: 0, positions: { gain: G, feltThreshold: T } });
+  return { gain, threshold };
+};
 const genesFor = (member, speciesOnly) => {
   const get = (family) => speciesOnly ? ["undirected", 0, 0, 0] : locusTuple(member, family);
   return {
@@ -78,7 +84,8 @@ const pick = (random, table) => { let r = random() * table.reduce((a, [, p]) => 
 export function fateWorry({ worry, care, days, persistence, arm }) {
   if (arm.noEasing) return worry;
   const floor = SPECIES.floorWeight * care ** (2 - persistence);
-  return worry * (floor + (1 - floor) * 2 ** (-Math.max(0, days - SPECIES.fateHoldsDays) / (SPECIES.fateHalfLifeDays * 2 ** (2 * persistence))));
+  return worry * (floor + (1 - floor) * heldFade(1, days * DAY_MS, SPECIES.fateHoldsDays * DAY_MS,
+    inheritedHalfLife(SPECIES.fateHalfLifeDays * DAY_MS, persistence)));
 }
 
 export function live({ days, seed, arm, cohort = DEFAULT_COHORT }) {
@@ -127,7 +134,7 @@ export function live({ days, seed, arm, cohort = DEFAULT_COHORT }) {
         // How much they have come to matter: a bond as with a person or a book (bondOf: knowing ×
         // trust × doors × (1 + ½ warmth)): known through the pages, never harming the reader, and the
         // one door the conversation of reading (0.2). It sets how lasting the worry is, not how sharp.
-        const knowing = 1 - 2 ** (-1.3 * person.impressions / 4);
+        const knowing = saturate(1.3 * person.impressions, 4);
         const care = arm.careIsAttitude ? Math.min(1, Math.abs(attitude)) : Math.min(1, knowing * knowing * 0.2 * (1 + 0.5 * Math.abs(attitude)));
         if (happened === "in_danger" && pressure >= threshold && !open) { fates.set(person.id, { worry: pressure, care, lastDay: day, attitude }); out.opened += 1; }
         else if (open && happened !== "in_danger") {

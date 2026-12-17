@@ -16,6 +16,8 @@
 // long, a separation is felt; what a reminder brings at two months.
 //
 //   npm run dry-run:missing [-- --days 120] [--seeds 20] [--snapshot <world.sqlite>] [--count 8]
+import { DAY_MS, heldFade, inheritedHalfLife, saturate } from "#core/src/body-level.mjs";
+import { inheritedFelt } from "#core/src/intrinsic-regulation.mjs";
 import { pathToFileURL } from "node:url";
 import {
   loadDryRunCohort,
@@ -29,10 +31,13 @@ import {
 export const DEFAULT_COHORT = syntheticCohort({ count: 8, seed: "missing-cohort" });
 // Representative spectrum of bonds, weak to deep.
 export const BONDS = [0.05, 0.1, 0.17, 0.3, 0.5, 0.74];
-const feltFor = (member) => ({
-  gain: 2 ** locusAxis(member, "attachment_proximity", "gain"),
-  threshold: Math.min(0.85, 0.05 * 2 ** (-2 * locusAxis(member, "attachment_proximity", "feltThreshold"))),
-});
+// How this Body's attachment locus scales and thresholds a pressure: the core's own.
+const feltFor = (member) => {
+  const { gain, threshold } = inheritedFelt({ pressure: 0, positions: {
+    gain: locusAxis(member, "attachment_proximity", "gain"),
+    feltThreshold: locusAxis(member, "attachment_proximity", "feltThreshold") } });
+  return { gain, threshold };
+};
 
 // Proposed for the build, checked here.
 export const SPECIES = {
@@ -48,15 +53,15 @@ export const SPECIES = {
 // and holds. Proposed: it rises, holds a week, then eases toward a floor that
 // grows with the bond (a deep bond keeps an ache, a light one goes to nothing).
 export function missingAt({ bond, days, persistence = 0, arm }) {
-  const rises = bond * (1 - 2 ** (-days / SPECIES.risesOverDays)) ** 2;
+  const rises = bond * saturate(days, SPECIES.risesOverDays) ** 2;
   if (!arm.eases) return rises;
   // The floor's weight is the species' (0: every bond eases to nothing); with a
   // genetic floor, a persistent attachment keeps more of its ache (bond^(2−P)).
   const weight = arm.floorWeight ?? 1;
   const floor = weight * (arm.floor === "none" ? 0 : arm.floor === "square" ? bond ** 2
     : arm.floor === "genetic" ? bond ** (2 - persistence) : bond);
-  const halfLife = SPECIES.easeHalfLifeDays * (arm.persistence === false ? 1 : 2 ** (2 * persistence));
-  return rises * (floor + (1 - floor) * 2 ** (-Math.max(0, days - SPECIES.easesAfterDays) / halfLife));
+  const halfLife = inheritedHalfLife(SPECIES.easeHalfLifeDays * DAY_MS, arm.persistence === false ? 0 : persistence);
+  return rises * (floor + (1 - floor) * heldFade(1, days * DAY_MS, SPECIES.easesAfterDays * DAY_MS, halfLife));
 }
 
 // What a reminder brings, `days` apart: sorrow (missing brought back), and,

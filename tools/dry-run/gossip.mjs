@@ -32,6 +32,8 @@
 // for real living Threads, or run offline over a synthetic birth cohort.
 //
 //   npm run dry-run:gossip [-- --days 42] [--seeds 30] [--snapshot <world.sqlite>] [--lived-since <iso>] [--city <name>] [--json]
+import { DAY_MS, fade, inheritedHalfLife } from "#core/src/body-level.mjs";
+import { inheritedFelt } from "#core/src/intrinsic-regulation.mjs";
 import { pathToFileURL } from "node:url";
 import {
   feltPressure,
@@ -71,7 +73,7 @@ export const SPECIES = {
   bias: +(process.env.GOSSIP_BIAS ?? -3.2),
   trace: 0.25,                 // chance the one told of learns who told, per telling of a confidence or of trouble
   trustLost: 0.25, warmthLost: 0.2, closenessGained: 0.03,
-  remorseHalfLifeDays: 7,      // a remorse lasts, by persistence (2^P octaves)
+  remorseHalfLifeDays: 7,      // a remorse lasts, stretched by persistence as the core stretches every half-life
   burn: 1.5, burnHalfLifeDays: 30,   // having been found out: weighs on later tellings, fading over weeks by persistence
   garble: 0.12,                // chance a retelling bends what happened
   dislikedPairs: 3,            // pairs who dislike each other (stand-in; staging shows little friction)
@@ -93,7 +95,8 @@ export function weigh(tellerMember, { item, listenerMember, warmth, remorseNow, 
   const closenessPull = feltPressure(k.reward.closeness, cGain, cT) * (cOrient === "closeness" || cOrient === "familiar_person" ? 1.2 : 1);
   const knowingPull = sOrient === "recognition" ? feltPressure(k.reward.recognition, sGain, sT)
     : sOrient === "belonging" ? feltPressure(k.reward.belonging, sGain, sT) : 0;
-  const appetite = lExploreOrient === "people" ? k.reward.appetite * 2 ** lExploreGain : 0;
+  const lExploreT = genes && listenerMember ? locusAxis(listenerMember, "exploration", "feltThreshold") : 0;
+  const appetite = lExploreOrient === "people" ? feltPressure(k.reward.appetite, lExploreGain, lExploreT) : 0;
   const reward = closenessPull + knowingPull + appetite;
 
   const rOrient = genes ? locusOrientation(tellerMember, "remorse", "") : "";
@@ -101,6 +104,7 @@ export function weigh(tellerMember, { item, listenerMember, warmth, remorseNow, 
   const rT = genes ? locusAxis(tellerMember, "remorse", "feltThreshold") : 0;
   const tOrient = genes ? locusOrientation(tellerMember, "trust", "") : "";
   const tGain = genes ? locusAxis(tellerMember, "trust", "gain") : 0;
+  const tT = genes ? locusAxis(tellerMember, "trust", "feltThreshold") : 0;
 
   const harm = (item.private ? 1 : 0) + (item.valence === "trouble" ? 1 : 0);
   const weighs = (rOrient === "broken_faith" && item.private) || (rOrient === "harshness" && item.valence === "trouble")
@@ -110,7 +114,7 @@ export function weigh(tellerMember, { item, listenerMember, warmth, remorseNow, 
   const landing = shoes && harm > 0 ? k.risk.shoes * Math.max(0, warmth) * harm : 0;
   // Being found out: weighed by a Body that prizes being reliable, and more
   // after it has been found out before (lived, fading over weeks).
-  const traced = harm > 0 ? k.risk.traced * (tOrient === "reliability" ? 2 ** tGain : 0.5) * (1 + k.burn * burned) : 0;
+  const traced = harm > 0 ? (tOrient === "reliability" ? feltPressure(k.risk.traced, tGain, tT) : k.risk.traced * 0.5) * (1 + k.burn * burned) : 0;
   return { reward, risk: own + landing + traced + remorseNow * harm };
 }
 
@@ -147,8 +151,9 @@ export function live({ days = 42, seed = 1, arm = {}, k = SPECIES, cohort = DEFA
   for (let day = 0; day < days; day += 1) {
     for (const n of names) {
       const P = arm.genes === false ? 0 : locusAxis(byName[n], "remorse", "persistence");
-      remorse[n] *= 2 ** (-1 / (k.remorseHalfLifeDays * 2 ** P));
-      burned[n] *= 2 ** (-1 / (k.burnHalfLifeDays * 2 ** P));
+      // A day's fading, at the half-lives this Body's remorse persistence stretches (core).
+      remorse[n] = fade(remorse[n], DAY_MS, inheritedHalfLife(k.remorseHalfLifeDays * DAY_MS, P));
+      burned[n] = fade(burned[n], DAY_MS, inheritedHalfLife(k.burnHalfLifeDays * DAY_MS, P));
     }
     // Seen in public: something about another, ordinary or good mostly.
     for (const n of names) if (random() < k.witness) {
@@ -212,7 +217,7 @@ export function live({ days = 42, seed = 1, arm = {}, k = SPECIES, cohort = DEFA
             burned[teller] += 1;
             t.traceDays.push([teller, day]);
             const rGain = arm.genes === false ? 0 : locusAxis(byName[teller], "remorse", "gain");
-            remorse[teller] = Math.min(2, remorse[teller] + 2 ** rGain * Math.max(0.2, w));
+            remorse[teller] = Math.min(2, remorse[teller] + inheritedFelt({ pressure: 1, positions: { gain: rGain } }).gain * Math.max(0.2, w));
           }
         }
       }

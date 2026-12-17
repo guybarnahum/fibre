@@ -37,7 +37,9 @@
 //   HABIT=8 EXPLORE=0 PROGRAM=6 npm run dry-run:venue-life
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { saturate } from "#core/src/body-level.mjs";
 import {
+  feltOf,
   loadDryRunCohort,
   locusAxis,
   locusOrientation,
@@ -141,12 +143,12 @@ export const SPECIES = {
 // A Body's press from a place's ambience: quiet Bodies by loudness, those
 // wanting space or less motion by crowding; the stronger the gain, the more.
 export function ambiencePress(member, place) {
+  // Which load presses is its inherited direction (the World's feeder); how
+  // much, and from where it is felt, is the core's (inheritedFelt).
   const orientation = locusOrientation(member, "sensory_load", "undirected");
-  const gain = locusAxis(member, "sensory_load", "gain");
-  const strength = Math.max(0, 0.5 + gain / 2);
-  if (orientation === "quiet") return strength * Math.max(0, place.loud - 0.4);
-  if (orientation === "space" || orientation === "reduced_motion") return strength * Math.max(0, place.crowd - 0.6);
-  return 0;
+  const load = orientation === "quiet" ? Math.max(0, place.loud - 0.4)
+    : orientation === "space" || orientation === "reduced_motion" ? Math.max(0, place.crowd - 0.6) : 0;
+  return feltOf(member, "sensory_load", load);
 }
 // The program on at a place now, if any: by its hours, or spread over the day
 // at the same weekly total (the unscheduled arm).
@@ -176,8 +178,7 @@ export function live({ days = 28, seed = 1, arm, k = SPECIES, cohort = DEFAULT_C
   const interest = Object.fromEntries(names.map((n) => [n, Object.fromEntries(ids.map((id) => [id, random()]))]));
   const exploreGain = (n) => {
     const o = locusOrientation(byName[n], "exploration", "undirected");
-    const G = locusAxis(byName[n], "exploration", "gain");
-    return o === "places" ? Math.max(0, 0.5 + G / 2) : 0.15;
+    return o === "places" ? feltOf(byName[n], "exploration", 1) : 0.15;
   };
   const knownOf = Object.fromEntries(names.map((n) => [n, new Set(Object.keys(profileByName[n].places))]));
   const heardUntil = Object.fromEntries(names.map((n) => [n, {}]));
@@ -261,7 +262,7 @@ export function live({ days = 28, seed = 1, arm, k = SPECIES, cohort = DEFAULT_C
       heardUntil[m][id] = day + k.heardDays;
     }
   }
-  const knownFaces = names.map((n) => Object.values(faces[n]).filter((depth) => 1 - 2 ** (-depth / k.knowingScale) >= k.known).length);
+  const knownFaces = names.map((n) => Object.values(faces[n]).filter((depth) => saturate(depth, k.knowingScale) >= k.known).length);
   tally.heardThenWent = wentAfterHearing.size;
   return { days, tally, knownFaces, hoursAt: tally.hoursAt };
 }

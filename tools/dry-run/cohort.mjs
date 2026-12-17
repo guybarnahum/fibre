@@ -15,7 +15,7 @@ import {
   URGE_FAMILIES,
   URGE_FAMILY_BY_NAME,
 } from "#core/src/inherited-urges.mjs";
-import { THREAD_SPECIES_PROFILE } from "#core/src/intrinsic-regulation.mjs";
+import { inheritedFelt } from "#core/src/intrinsic-regulation.mjs";
 
 const sha256 = (value) => `sha256:${createHash("sha256").update(value).digest("hex")}`;
 
@@ -400,11 +400,12 @@ export function softmaxChoice(utilities, temperature, random) {
 
 // Canonical `feltUrges` threshold check for simplified offline stand-in dry runs.
 export function feltPressure(pressure, gainPosition, thresholdPosition = 0) {
-  const gain = 2 ** gainPosition;
-  const threshold = Math.min(
-    THREAD_SPECIES_PROFILE.speciesFeltThresholdCeiling,
-    THREAD_SPECIES_PROFILE.speciesFeltThreshold * 2 ** (-THREAD_SPECIES_PROFILE.speciesFeltThresholdOctaves * thresholdPosition),
-  );
-  const scaled = pressure * gain;
-  return scaled >= threshold ? scaled : 0;
+  // The core's own computation (inheritedFelt), never a copy of it.
+  const felt = inheritedFelt({ pressure, positions: { gain: gainPosition, feltThreshold: thresholdPosition } });
+  return felt.pressing ? felt.pressure : 0;
+}
+
+// A cohort member's felt pressure for one family, by its own locus.
+export function feltOf(member, family, pressure) {
+  return feltPressure(pressure, locusAxis(member, family, "gain"), locusAxis(member, family, "feltThreshold"));
 }
