@@ -220,7 +220,7 @@ function resolveIntegrationCatalog(catalog) {
 
 function normalizeService(id, value, { runtimes, infra, integrations }) {
   plain(`deployment service ${id}`, value);
-  allowedKeys(`deployment service ${id}`, value, ["runtime", "infra", "integrations"]);
+  allowedKeys(`deployment service ${id}`, value, ["runtime", "infra", "integrations", "config"]);
   const runtime = nonEmpty(`deployment service ${id}.runtime`, value.runtime);
   if (!runtimes[runtime]) throw new TypeError(`deployment service ${id}.runtime references unknown runtime ${runtime}`);
   const infraId = value.infra === undefined || value.infra === null
@@ -233,7 +233,13 @@ function normalizeService(id, value, { runtimes, infra, integrations }) {
       throw new TypeError(`deployment service ${id}.integrations.${port} references unknown integration ${integrationId}`);
     }
   }
-  return Object.freeze({ runtime, infra: infraId, integrations: selectedIntegrations });
+  const config = stringMap(`deployment service ${id}.config`, value.config);
+  return Object.freeze({
+    runtime,
+    infra: infraId,
+    integrations: selectedIntegrations,
+    ...(Object.keys(config).length === 0 ? {} : { config }),
+  });
 }
 
 function normalizeMap(name, value, normalizer) {
@@ -375,5 +381,6 @@ export function resolveServiceDeployment(manifestValue, serviceId) {
       port,
       Object.freeze({ integrationId, ...manifest.integrations[integrationId] }),
     ]))),
+    ...(service.config ? { config: service.config } : {}),
   });
 }

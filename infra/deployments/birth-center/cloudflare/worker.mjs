@@ -146,6 +146,7 @@ export class FibreBirthCenterDurableObject extends DurableObject {
         const body=await request.json();
         if(!body||typeof body!=="object"||Array.isArray(body)||
           Object.keys(body).some(key=>!["place","probeSchemas"].includes(key))||
+          typeof body.place!=="string"||body.place.trim()===""||
           (body.probeSchemas!==undefined&&typeof body.probeSchemas!=="boolean"))
           return Response.json({error:"invalid_preflight_input"},{status:400});
         const cloud=this.runtimeForRequest();
@@ -157,7 +158,7 @@ export class FibreBirthCenterDurableObject extends DurableObject {
           creative:integrations.creative,repair:integrations.repair,
         }):BIRTH_RESPONSE_SCHEMAS.length;
         const dryRun=rehearseStoredBirth({store:cloud.lifecycleStore,
-          place:body.place??"United States/Hilo"});
+          place:body.place});
         return Response.json({ok:true,schemas,probed,place:dryRun.place,
           deploymentGitSha:this.env.FIBRE_DEPLOYMENT_GIT_SHA??null});
       }catch(error){
@@ -171,11 +172,12 @@ export class FibreBirthCenterDurableObject extends DurableObject {
         return Response.json({error:"private_token_required"},{status:403});
       try{
         const keys=[...url.searchParams.keys()];
-        if(keys.some(key=>key!=="place")||keys.length>1)
+        const requestedPlace=url.searchParams.get("place");
+        if(keys.some(key=>key!=="place")||keys.length!==1||!requestedPlace||requestedPlace.trim()==="")
           return Response.json({error:"invalid_preflight_input"},{status:400});
         const cloud=this.runtimeForRequest();
         const material=snapshotStoredBirthMaterial({
-          store:cloud.lifecycleStore,place:url.searchParams.get("place")??"United States/Hilo",
+          store:cloud.lifecycleStore,place:requestedPlace,
         });
         return Response.json({ok:true,material},
           {headers:{"cache-control":"no-store"}});

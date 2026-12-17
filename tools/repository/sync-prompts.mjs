@@ -10,7 +10,8 @@ import { fileURLToPath } from "node:url";
 // `extends` another is that prompt's text, a blank line, then its own.
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const SETS = Object.freeze([
-  { source:"services/world-kernel/prompts", output:"services/world-kernel/src/generated/prompts.mjs" },
+  { source:"services/world-kernel/prompts", output:"services/world-kernel/src/generated/prompts.mjs", format:"frontmatter" },
+  { source:"services/birth-center/prompts", output:"services/birth-center/src/generated/prompts.mjs", format:"raw" },
 ]);
 const FIELDS = Object.freeze({
   id:/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/u,
@@ -61,6 +62,17 @@ function compose(parsed) {
   });
 }
 
+function parseRawPrompt(path, name) {
+  const text = readFileSync(path, "utf8");
+  if (text.trim() === "") throw new TypeError(`${path}: prompt text is empty`);
+  const id = name.slice(0, -3);
+  return Object.freeze({
+    id,
+    text,
+    digest: `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`,
+  });
+}
+
 function render({ source, prompts }) {
   const entries = prompts.map((prompt) => `  ${JSON.stringify(prompt.id)}:Object.freeze(${JSON.stringify(prompt)}),`);
   return [
@@ -77,12 +89,12 @@ const checkOnly = process.argv.includes("--check");
 let stale = 0;
 for (const set of SETS) {
   const directory = join(ROOT, set.source);
-  const prompts = readdirSync(directory)
+  const files = readdirSync(directory)
     .filter((name) => name.endsWith(".md"))
-    .sort()
-    .map((name) => parsePrompt(join(directory, name)))
-    .filter(Boolean);
-  const composed = compose(prompts);
+    .sort();
+  const composed = set.format === "raw"
+    ? files.map((name) => parseRawPrompt(join(directory, name), name))
+    : compose(files.map((name) => parsePrompt(join(directory, name))).filter(Boolean));
   const expected = render({ source:set.source, prompts:composed });
   const output = join(ROOT, set.output);
   let actual = null;
@@ -94,7 +106,7 @@ for (const set of SETS) {
   } else {
     mkdirSync(dirname(output), { recursive:true });
     writeFileSync(output, expected);
-    console.log(`Updated ${relative(ROOT, output)} (${prompts.length} prompts).`);
+    console.log(`Updated ${relative(ROOT, output)} (${composed.length} prompts).`);
   }
 }
 if (stale === 0) console.log(`Generated prompts are current (${SETS.length} prompt sets).`);

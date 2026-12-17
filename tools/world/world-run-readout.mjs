@@ -4,6 +4,7 @@
 // an operator comparing two rehearsals; the records themselves are the story.
 // The same reading serves a staging snapshot (world:readout) and a rehearsal.
 import { DatabaseSync } from "node:sqlite";
+import { spearmanRho } from "../dry-run/cohort.mjs";
 import { localWorldStateStorage } from "../shared/local-world-state.mjs";
 import { openLivedNowInspectionStore } from "#services/world-kernel/src/lived-now-store.mjs";
 import { openLivedExperienceInspectionStore } from "#services/world-kernel/src/lived-experience-store.mjs";
@@ -232,13 +233,6 @@ const crowdSensitive = (thread) => CROWD_SENSITIVE.has(thread.sensory);
 // Encounters between a crowd-sensitive Thread and one that is not.
 const crossTemperament = (run) => run.living.filter(crowdSensitive).reduce((n, thread) =>
   n + thread.partners.filter((id) => run.living.some((other) => other.threadId === id && !crowdSensitive(other))).length, 0);
-function spearman(xs, ys) {
-  const rank = (v) => { const order = v.map((x, i) => [x, i]).sort((a, b) => a[0] - b[0]); const r = []; order.forEach(([, i], j) => { r[i] = j; }); return r; };
-  const a = rank(xs), b = rank(ys), mean = (v) => v.reduce((x, y) => x + y, 0) / v.length, ma = mean(a), mb = mean(b);
-  const num = a.reduce((t, x, i) => t + (x - ma) * (b[i] - mb), 0);
-  const den = Math.sqrt(a.reduce((t, x) => t + (x - ma) ** 2, 0) * b.reduce((t, y) => t + (y - mb) ** 2, 0));
-  return den === 0 ? 0 : num / den;
-}
 
 // G5.1 between two arms (treatment against control), Thread by Thread:
 // the shift in the share of waking hours at busy public venues.
@@ -256,7 +250,7 @@ export function ambienceComparison(treatment, control, { rehearsal = true } = {}
   const sensitive = mean(rows.filter((row) => row.sensitive && row.shift !== null).map((row) => row.shift));
   const others = mean(rows.filter((row) => !row.sensitive && row.shift !== null).map((row) => row.shift));
   const ranked = rows.filter((row) => row.shift !== null);
-  const rho = ranked.length >= 3 ? spearman(ranked.map((row) => row.press), ranked.map((row) => row.shift)) : null;
+  const rho = ranked.length >= 3 ? spearmanRho(ranked.map((row) => row.press), ranked.map((row) => row.shift)) : null;
   const cross = [crossTemperament(treatment), crossTemperament(control)];
   return { rows, lines: [
     ...rows.map((row) => `  ${row.name}${row.sensitive ? " (crowd-sensitive)" : ""}${row.ambient ? " (eased by people around)" : ""}:`

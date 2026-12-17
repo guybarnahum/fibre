@@ -90,6 +90,8 @@ services:
   birth-center:
     runtime: cloudflare
     infra: birth-cloudflare
+    config:
+      preflightPlace: "United States/Hilo"
     integrations:
       creative: genesis-openai-creative
       repair: genesis-openai-repair

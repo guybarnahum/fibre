@@ -339,9 +339,11 @@ export function projectionFor(member, families, { neutral = false } = {}) {
   });
 }
 
-// Deterministic PRNG shared across dry runs.
+// Deterministic PRNG shared across dry runs and model tools (accepts numeric or string seed).
 export function mulberry32(seed) {
-  let a = seed >>> 0;
+  let a = typeof seed === "string"
+    ? ([...seed].reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619), 2166136261) >>> 0)
+    : (seed >>> 0);
   return () => {
     a = (a + 0x6D2B79F5) >>> 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);

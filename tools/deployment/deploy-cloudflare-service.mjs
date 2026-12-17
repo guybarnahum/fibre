@@ -16,7 +16,7 @@ import {
   runWrangler,
 } from "./cloudflare-operator.mjs";
 import { relocateWranglerMain } from "./wrangler-config-paths.mjs";
-import {runBirthPreflight,runLocalBirthPreflight} from "./birth-preflight.mjs";
+import {manifestBirthPreflightPlace,runBirthPreflight,runLocalBirthPreflight} from "./birth-preflight.mjs";
 import {checkDoHeadroom as sampleDoHeadroom} from "./do-headroom.mjs";
 import {readWorldSchemaDigest} from "./world-schema-digest.mjs";
 import {
@@ -312,8 +312,10 @@ async function main(argv) {
   const result = await deployCloudflareService({
     repoRoot,environment,service,bootstrapPreflight,
     birthPreflight:service==="birth-center"
-      ?({baseUrl,expectedSha,probeSchemas})=>runBirthPreflight({
-        baseUrl,expectedSha,probeSchemas,privateToken:process.env.FIBRE_PRIVATE_TOKEN,
+      ?async ({baseUrl,expectedSha,probeSchemas})=>runBirthPreflight({
+        baseUrl,expectedSha,probeSchemas,
+        place:await manifestBirthPreflightPlace(repoRoot),
+        privateToken:process.env.FIBRE_PRIVATE_TOKEN,
       }):null,
   });
   console.log(`Cloudflare service deployed: ${result.serviceId} -> ${result.workerName}`);

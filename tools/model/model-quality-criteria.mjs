@@ -8,6 +8,7 @@
 // source, answer, decision, rates and rules; model:quality asks the models and the judges.
 
 import { decisionOf } from "./model-replay-judge.mjs";
+import { mulberry32 } from "../dry-run/cohort.mjs";
 import { PROMPTS } from "#services/world-kernel/src/generated/prompts.mjs";
 import { happeningOutcome } from "#services/world-kernel/src/world-environment-opportunity.mjs";
 
@@ -327,12 +328,8 @@ export function jobOf(prompt) {
 }
 
 // A seeded shuffle, so a lineup is the same on every run (and judged once).
-function seeded(seed) {
-  let state = [...String(seed)].reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619), 2166136261) >>> 0;
-  return () => ((state = Math.imul(state ^ (state >>> 15), 2246822507) >>> 0) / 4294967296);
-}
 function shuffle(items, seed) {
-  const random = seeded(seed);
+  const random = mulberry32(String(seed));
   const out = [...items];
   for (let index = out.length - 1; index > 0; index -= 1) {
     const other = Math.floor(random() * (index + 1));

@@ -8,10 +8,16 @@ import {composeParentage,requiredNamingOrigins} from "./birth-parentage.mjs";
 import {chooseChildTradition} from "./place-population.mjs";
 import {preflightGenesisAdmission} from "./birth-lifecycle.mjs";
 
+function requirePreflightPlace(place){
+  if(typeof place!=="string"||place.trim()==="")
+    throw new TypeError("Birth preflight requires an explicit place (Country/City)");
+  return normalizeGenesisWorldSelector(place);
+}
+
 // A bounded read-only snapshot lets the next revision rehearse its own
 // composition locally, before replacing the currently serving Worker.
-export function snapshotStoredBirthMaterial({store,place="United States/Hilo"}={}){
-  const selector=normalizeGenesisWorldSelector(place);
+export function snapshotStoredBirthMaterial({store,place}={}){
+  const selector=requirePreflightPlace(place);
   return {place:selector.display,places:store.storedBirthPreflightPlaces(selector.key)
     .map(ref=>{
       const record=store.place(ref.placeKey,ref.version);
@@ -37,10 +43,10 @@ export function rehearseBirthSnapshot(snapshot){
 
 // No model invocation, no World service calls, no development and no name
 // reservation. Every database operation below is an indexed SELECT.
-export function rehearseStoredBirth({store,place="United States/Hilo"}={}){
+export function rehearseStoredBirth({store,place}={}){
   if(!store?.storedBirthPreflightPlaces||!store?.storedBirthPreflightNames)
     throw new TypeError("Birth preflight requires a read-only lifecycle store");
-  const selector=normalizeGenesisWorldSelector(place);
+  const selector=requirePreflightPlace(place);
   let evidence=null,samples=0;
   for(const ref of store.storedBirthPreflightPlaces(selector.key)){
     const record=store.place(ref.placeKey,ref.version);

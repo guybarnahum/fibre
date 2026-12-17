@@ -36,6 +36,7 @@ import { openWorldStore } from "#services/world-kernel/src/persistence.mjs";
 import { openLivedExperienceStore } from "#services/world-kernel/src/lived-experience-store.mjs";
 import { exposureCost, regardOf, socialDepletion } from "#services/world-kernel/src/social-body.mjs";
 import { feltSocialBody } from "#services/world-kernel/src/interoceptive-cognition.mjs";
+import { mulberry32 } from "./cohort.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const USAGE = "usage: dry-run:social-battery -- --run <fast-forward dir> [--effort 0.5] [--leave 0.3] [--seeds 20]";
@@ -59,11 +60,8 @@ export function turnCost({ regard, kind, effort }) {
 // how tired of talk it feels.
 export const leaveChance = (band, weight) => (band < 2 ? 0 : Math.min(1, weight * (band - 1)));
 
-// A small seeded generator, so arms and seeds are reproducible.
-export function seeded(seed) {
-  let state = seed >>> 0 || 1;
-  return () => { state ^= state << 13; state ^= state >>> 17; state ^= state << 5; return (state >>> 0) / 4_294_967_296; };
-}
+// Shared deterministic PRNG (re-exported for callers expecting `seeded`).
+export const seeded = mulberry32;
 
 // The run's conversations, each once, with who spoke in it and how known and
 // trusted each found the other then; and each Thread's messages.

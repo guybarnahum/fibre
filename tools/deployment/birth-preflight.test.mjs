@@ -3,7 +3,8 @@
 // fibre-test-purpose: reject-deployments-with-failed-birth-provider-preflight
 import assert from "node:assert/strict";
 import test from "node:test";
-import {runBirthPreflight,runLocalBirthPreflight} from "./birth-preflight.mjs";
+import {manifestBirthPreflightPlace,runBirthPreflight,runLocalBirthPreflight} from "./birth-preflight.mjs";
+import {rehearseStoredBirth,snapshotStoredBirthMaterial} from "#services/birth-center/src/birth-preflight.mjs";
 import {probeBirthModelSchemas} from "#infra/deployments/birth-center/cloudflare/birth-schema-probe.mjs";
 import {DEFAULT_AI_PROVIDER_REGISTRY} from "#infra/deployments/routing/integration-selection.mjs";
 
@@ -14,18 +15,25 @@ test("deployment birth preflight fails on provider rejection and accepts exact r
     return Response.json({ok:true,schemas:7,place:"United States/Hilo",
       deploymentGitSha:"a".repeat(40)});
   };
-  await runBirthPreflight({baseUrl:"https://birth.example",privateToken:"test",
+  await assert.rejects(runBirthPreflight({baseUrl:"https://birth.example",privateToken:"test",
+    fetchImpl,log:()=>{}}),/explicit place/u);
+  assert.throws(()=>rehearseStoredBirth({store:{storedBirthPreflightPlaces:()=>[],storedBirthPreflightNames:()=>new Map()}}),/explicit place/u);
+  assert.throws(()=>snapshotStoredBirthMaterial({store:{storedBirthPreflightPlaces:()=>[]}}),/explicit place/u);
+  const manifestPlace=await manifestBirthPreflightPlace(new URL("../..",import.meta.url).pathname);
+  assert.equal(typeof manifestPlace,"string");
+  assert.ok(manifestPlace.includes("/"));
+  await runBirthPreflight({baseUrl:"https://birth.example",privateToken:"test",place:manifestPlace,
     expectedSha:"a".repeat(40),fetchImpl,log:x=>log.push(x)});
   assert.deepEqual(log,["BIRTH PREFLIGHT ok (7 schemas, place United States/Hilo)"]);
-  assert.deepEqual(requests,[{place:"United States/Hilo"}]);
-  await runBirthPreflight({baseUrl:"https://birth.example",privateToken:"test",probeSchemas:false,
+  assert.deepEqual(requests,[{place:manifestPlace}]);
+  await runBirthPreflight({baseUrl:"https://birth.example",privateToken:"test",place:manifestPlace,probeSchemas:false,
     fetchImpl,log:()=>{}});
   assert.equal(requests.at(-1).probeSchemas,false,"the deployed check probed schemas found unchanged");
   await assert.rejects(runBirthPreflight({baseUrl:"https://birth.example",
-    privateToken:"test",expectedSha:"b".repeat(40),fetchImpl,log:()=>{}}),
+    privateToken:"test",place:manifestPlace,expectedSha:"b".repeat(40),fetchImpl,log:()=>{}}),
     /deployed revision/);
   await assert.rejects(runBirthPreflight({baseUrl:"https://birth.example",
-    privateToken:"test",fetchImpl:async()=>Response.json({
+    privateToken:"test",place:manifestPlace,fetchImpl:async()=>Response.json({
       ok:false,detail:"schema Naming Tradition: Invalid schema regex",
     },{status:422}),log:()=>{}}),/schema Naming Tradition: Invalid schema regex/);
 });

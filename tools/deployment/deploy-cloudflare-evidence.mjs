@@ -1,7 +1,7 @@
 import { execFile as execFileCallback } from "node:child_process";
 import { shortSha } from "../shared/repo-root.mjs";
 import { birthDeployment,birthRequest } from "../genesis/birth-remote.mjs";
-import {runBirthPreflight} from "./birth-preflight.mjs";
+import {manifestBirthPreflightPlace,runBirthPreflight} from "./birth-preflight.mjs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -210,8 +210,10 @@ async function main() {
     environment,
     bootstrapPreflight,
     client,
-    birthPreflight:({baseUrl,expectedSha,probeSchemas})=>runBirthPreflight({
-      baseUrl,expectedSha,probeSchemas,privateToken:process.env.FIBRE_PRIVATE_TOKEN,
+    birthPreflight:async ({baseUrl,expectedSha,probeSchemas})=>runBirthPreflight({
+      baseUrl,expectedSha,probeSchemas,
+      place:await manifestBirthPreflightPlace(repoRoot),
+      privateToken:process.env.FIBRE_PRIVATE_TOKEN,
     }),
     validateRepository: () => runCommand("npm", ["run", "validate"], { cwd: repoRoot }),
     provision: ({ sourceGitSha } = {}) => provisionCloudflareResources({

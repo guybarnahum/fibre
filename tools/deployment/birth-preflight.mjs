@@ -33,24 +33,42 @@ export function fileSchemaAcceptance(repoRoot,environment){
   };
 }
 
+// Read the configured birth-preflight place from the deployment manifest.
+export async function manifestBirthPreflightPlace(repoRoot){
+  const manifest=await loadDeploymentManifest(resolve(repoRoot,
+    "infra/deployments/environments/cloudflare.yaml"));
+  const place=resolveServiceDeployment(manifest,"birth-center").config?.preflightPlace;
+  if(typeof place!=="string"||place.trim()==="")
+    throw new TypeError("BIRTH PREFLIGHT requires birth-center.config.preflightPlace in the deployment manifest or an explicit --place");
+  return place;
+}
+
 // Fail closed before any upload. The old Worker supplies only pinned records;
 // all composition/World validation and provider schema transport run locally.
 // The provider is probed only when the schemas or model profiles changed
 // since it last accepted them, so an unrelated deploy never depends on the
 // provider being reachable or paid for.
 export async function runLocalBirthPreflight({
-  repoRoot,environment,place="United States/Hilo",bootstrapPreflight=false,
+  repoRoot,environment,place=null,bootstrapPreflight=false,
   deployment=birthDeployment,fetchMaterial=null,
   probeSchemas=probeBirthModelSchemas,log=console.log,
   acceptance=fileSchemaAcceptance(repoRoot,environment),now=()=>new Date().toISOString(),
 }={}){
+  const manifest=await loadDeploymentManifest(resolve(repoRoot,
+    "infra/deployments/environments/cloudflare.yaml"));
+  const birthDeploymentConfig=resolveServiceDeployment(manifest,"birth-center");
+  const resolvedPlace=typeof place==="string"&&place.trim()!==""
+    ?place.trim()
+    :birthDeploymentConfig.config?.preflightPlace??null;
+  if(!resolvedPlace)
+    throw new TypeError("BIRTH PREFLIGHT requires an explicit place or birth-center.config.preflightPlace in the deployment manifest");
   const remote=deployment(environment);
   let rehearsal=null;
   try{
     const material=fetchMaterial
-      ?await fetchMaterial(remote,place)
+      ?await fetchMaterial(remote,resolvedPlace)
       :(await birthRequest(remote,"/internal/births/preflight/material?place="+
-          encodeURIComponent(place),{timeoutMs:30_000})).material;
+          encodeURIComponent(resolvedPlace),{timeoutMs:30_000})).material;
     if(bootstrapPreflight)
       throw new Error("BIRTH PREFLIGHT: --bootstrap-preflight refused; snapshot route already exists");
     if(!Array.isArray(material?.places)||!material.places.length)
@@ -60,9 +78,7 @@ export async function runLocalBirthPreflight({
     if(!bootstrapPreflight||error?.status!==404)throw error;
     log("BIRTH PREFLIGHT WARNING: snapshot route returned 404; skipping local rehearsal for this bootstrap only");
   }
-  const manifest=await loadDeploymentManifest(resolve(repoRoot,
-    "infra/deployments/environments/cloudflare.yaml"));
-  const integrations=resolveServiceDeployment(manifest,"birth-center").integrations;
+  const integrations=birthDeploymentConfig.integrations;
   const fingerprint=birthSchemaFingerprint(integrations);
   const accepted=await acceptance.read();
   let schemas=BIRTH_RESPONSE_SCHEMAS.length,probed=false;
@@ -81,15 +97,17 @@ export async function runLocalBirthPreflight({
 }
 
 export async function runBirthPreflight({
-  baseUrl,privateToken,place="United States/Hilo",expectedSha=null,probeSchemas=true,
+  baseUrl,privateToken,place,expectedSha=null,probeSchemas=true,
   fetchImpl=fetch,log=console.log,
 }={}){
   if(!baseUrl||!privateToken)
     throw new Error("BIRTH PREFLIGHT requires the deployed Birth Center URL and FIBRE_PRIVATE_TOKEN");
+  if(typeof place!=="string"||place.trim()==="")
+    throw new TypeError("BIRTH PREFLIGHT requires an explicit place (Country/City)");
   const response=await fetchImpl(baseUrl.replace(/\/$/u,"")+"/internal/births/preflight",{
     method:"POST",
     headers:{"content-type":"application/json","x-fibre-private-token":privateToken},
-    body:JSON.stringify({place,...(probeSchemas?{}:{probeSchemas:false})}),
+    body:JSON.stringify({place:place.trim(),...(probeSchemas?{}:{probeSchemas:false})}),
     signal:AbortSignal.timeout(600_000),
   });
   const result=await response.json().catch(()=>null);
@@ -110,12 +128,14 @@ export async function runBirthPreflight({
 
 async function main(argv){
   const parsed=birthEnvironment(argv);
-  let place="United States/Hilo";
+  const repoRoot=resolve(dirname(fileURLToPath(import.meta.url)),"../..");
+  let place=null;
   for(let i=0;i<parsed.args.length;i++){
     if(parsed.args[i]==="--place")place=parsed.args[++i]??"";
     else if(parsed.args[i].startsWith("--place="))place=parsed.args[i].slice(8);
     else throw new TypeError("Unknown birth preflight option "+parsed.args[i]);
   }
+  if(place===null)place=await manifestBirthPreflightPlace(repoRoot);
   if(!place)throw new TypeError("--place needs Country/City");
   const remote=birthDeployment(parsed.environment);
   await runBirthPreflight({baseUrl:remote.baseUrl,privateToken:remote.privateToken,place});

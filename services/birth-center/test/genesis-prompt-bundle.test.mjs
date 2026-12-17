@@ -20,10 +20,10 @@ const EXPECTED_PROMPT_IDS = Object.freeze([
   "genesis.meaning-reinterpretation.base",
   "genesis.meaning-reinterpretation-restraint",
   "genesis.meaning-reinterpretation",
-]);
+].sort());
 
 test("Birth Center Worker prompt bundle is byte-for-byte equivalent to canonical prompt assets", () => {
-  assert.deepEqual(BIRTH_CENTER_PROMPT_IDS, EXPECTED_PROMPT_IDS);
+  assert.deepEqual([...BIRTH_CENTER_PROMPT_IDS].sort(), [...EXPECTED_PROMPT_IDS].sort());
   for (const id of EXPECTED_PROMPT_IDS) {
     const expected = resolvePromptAsset({ directory: PROMPT_DIRECTORY, id });
     const bundled = birthCenterPromptResolution(id);

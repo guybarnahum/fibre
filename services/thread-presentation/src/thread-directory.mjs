@@ -106,7 +106,7 @@ function seededIndex(seed, length) {
 
 export function chooseThreadDirectoryEntry(entries, {
   seed = null,
-  random = Math.random,
+  random = null,
 } = {}) {
   if (!Array.isArray(entries)) throw new TypeError("Thread directory entries must be an array");
   if (entries.length === 0) return null;

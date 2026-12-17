@@ -48,6 +48,8 @@ services:
   birth-center:
     runtime: node-local
     infra: birth-local
+    config:
+      preflightPlace: "United States/Hilo"
     integrations:
       creative: genesis-openai-creative
       repair: genesis-openai-repair
