@@ -41,5 +41,12 @@ test("reference data consumers load complete tables cleanly from data/", () => {
   assert.equal(birthplacePhysicalMigrationSuggestion({ birthPlace: { country: "Ethiopia" } })?.maternal.referencePopulation, "afr_east");
   assert.equal(crisisResourcesForCountry("ET")[0].url, "https://findahelpline.com");
   assert.ok(VENUE_SHELF_IDS.includes("library") && resolveVenueShelf("cafe")?.kinds.includes("news"));
+  for (const id of VENUE_SHELF_IDS) {
+    const shelf = resolveVenueShelf(id);
+    assert.equal(typeof shelf?.where, "string", `shelf ${id} must declare a natural-language where phrase`);
+    assert.ok(shelf.where.trim().length > 0, `shelf ${id} where phrase must be non-empty`);
+  }
+  assert.equal(resolveVenueShelf("cafe")?.where, "on the café's reading rack");
+  assert.equal(resolveVenueShelf("fiction")?.where, "on the stories and plays shelf");
   assert.ok(FIXED_WIKIPEDIA_SEEDS.length >= 50);
 });

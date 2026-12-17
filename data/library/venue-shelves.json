@@ -7,6 +7,7 @@
     "library": {
       "id": "library",
       "label": "Public Library",
+      "where": "on the library shelves",
       "description": "Broad reading room: books, short stories, plays, reference articles, essays, science abstracts, and the newsstand.",
       "kinds": [
         "book",
@@ -23,6 +24,7 @@
     "cafe": {
       "id": "cafe",
       "label": "Coffee House & Café Table",
+      "where": "on the café's reading rack",
       "description": "Single-sitting reading for a lively café: newspapers, short stories, essays, and everyday culture discussions.",
       "kinds": [
         "news",
@@ -56,6 +58,7 @@
     "museum": {
       "id": "museum",
       "label": "Museum & Cultural Gallery",
+      "where": "in the museum reading corner",
       "description": "Cultural history, visual arts, drama, biographies, and narrative stories suited to a museum.",
       "kinds": [
         "essay",
@@ -82,6 +85,7 @@
     "newsstand": {
       "id": "newsstand",
       "label": "Living Newsstand",
+      "where": "at the newsstand",
       "description": "Fresh open-licence world news and cultural dispatches ordered newest first before World now.",
       "kinds": [
         "news"
@@ -92,6 +96,7 @@
     "fiction": {
       "id": "fiction",
       "label": "Stories & Stage Plays",
+      "where": "on the stories and plays shelf",
       "description": "Complete narrative fiction and dramatic works with characters, stakes, mysteries, and endings.",
       "kinds": [
         "story",
@@ -103,6 +108,7 @@
     "workshop": {
       "id": "workshop",
       "label": "Craft, Trade & Applied Workshop",
+      "where": "on the workshop reference shelf",
       "description": "Practical craft, trade skills, editing, translation, archival work, statistics, economics, design, and engineering.",
       "kinds": [
         "discussion",
@@ -140,6 +146,7 @@
     "regional": {
       "id": "regional",
       "label": "Africa & Global Voices",
+      "where": "on the regional reading shelf",
       "description": "Ethiopian, African, Middle Eastern, Asian, and Latin American reporting, stories, fables, and heritage.",
       "kinds": [
         "news",

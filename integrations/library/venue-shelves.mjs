@@ -16,6 +16,7 @@ export const VENUE_SHELF_PROFILES = Object.freeze(
       Object.freeze({
         id: profile.id,
         label: profile.label,
+        where: profile.where,
         description: profile.description,
         kinds: Object.freeze([...profile.kinds]),
         preferTopics: Object.freeze([...profile.preferTopics]),
