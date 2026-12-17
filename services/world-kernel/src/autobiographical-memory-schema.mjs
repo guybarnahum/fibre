@@ -58,6 +58,9 @@ export function createAutobiographicalMemoryTables(database) {
       PRIMARY KEY (thread_id,memory_id),
       FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
     ) STRICT;
+    CREATE INDEX IF NOT EXISTS idx_thread_memory_availability_recalled
+      ON thread_memory_availability(thread_id,touched_at DESC,memory_id)
+      WHERE reason IN ('recalled','cue');
 
     CREATE TABLE IF NOT EXISTS autobiographical_memory_current_heads (
       memory_id TEXT PRIMARY KEY,

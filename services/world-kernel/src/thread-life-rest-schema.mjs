@@ -12,8 +12,9 @@ export function createThreadLifeRestTables(database){
       actor TEXT NOT NULL CHECK (length(actor) BETWEEN 1 AND 120),
       FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
     ) STRICT;
-    CREATE INDEX IF NOT EXISTS idx_thread_life_rest_events_thread
-      ON thread_life_rest_events(thread_id,occurred_at);
+    DROP INDEX IF EXISTS idx_thread_life_rest_events_thread;
+    CREATE INDEX IF NOT EXISTS idx_thread_life_rest_events_thread_order
+      ON thread_life_rest_events(thread_id,occurred_at,event_id);
     CREATE TRIGGER IF NOT EXISTS thread_life_rest_events_no_update
       BEFORE UPDATE ON thread_life_rest_events
       BEGIN SELECT RAISE(ABORT,'thread_life_rest_events is append-only'); END;

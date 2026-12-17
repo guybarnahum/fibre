@@ -392,6 +392,8 @@ export function createLivedExperienceTables(database) {
       UNIQUE (thread_id,interest_id,source_ref),
       FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
     ) STRICT;
+    CREATE INDEX IF NOT EXISTS idx_thread_interests_thread_recent
+      ON thread_interests(thread_id,as_of DESC,interest_id,revision DESC);
 
     -- Moments a Thread recognised in its own reflection: it was useful to
     -- someone, or learned from someone. Append-only; the meaning is the
@@ -449,8 +451,6 @@ export function createLivedExperienceTables(database) {
     -- reflection (ADR-0037): who did what to whom, as it saw it. Append-only;
     -- its perception, never a fact about the other.
     ${regardTableSql}
-    CREATE INDEX IF NOT EXISTS thread_perceived_regard_by_pair
-      ON thread_perceived_regard(thread_id,person_thread_id,as_of);
 
     -- How an exchange held a Thread, in its own reading (S5b): absorbed,
     -- engaged, going through the motions, or weary. Its perception, read by
@@ -574,7 +574,9 @@ export function createLivedExperienceTables(database) {
       at TEXT NOT NULL,
       FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
     ) STRICT;
-    CREATE INDEX IF NOT EXISTS idx_thread_knowledge_thread ON thread_knowledge_events(thread_id,at);
+    DROP INDEX IF EXISTS idx_thread_knowledge_thread;
+    CREATE INDEX IF NOT EXISTS idx_thread_knowledge_thread_time_detail
+      ON thread_knowledge_events(thread_id,at,learning,source_ref,subject);
     CREATE TRIGGER IF NOT EXISTS thread_knowledge_events_no_update
       BEFORE UPDATE ON thread_knowledge_events
       BEGIN SELECT RAISE(ABORT,'thread_knowledge_events is append-only'); END;
@@ -597,6 +599,8 @@ export function createLivedExperienceTables(database) {
     ) STRICT;
     CREATE INDEX IF NOT EXISTS idx_thread_readings_last_read
       ON thread_readings(last_read_at,holding_ref,thread_id);
+    CREATE INDEX IF NOT EXISTS idx_thread_readings_thread_recent
+      ON thread_readings(thread_id,last_read_at DESC,work_ref);
     -- Each sitting with a book: the stretch of pages it covered and the
     -- moments that reached the reader, as read (ADR-0042). Only these
     -- passages reached cognition; the pages between were turned, not read.
@@ -658,6 +662,9 @@ export function createLivedExperienceTables(database) {
     ) STRICT;
     CREATE INDEX IF NOT EXISTS idx_thread_reading_questions_work ON thread_reading_questions(thread_id,work_ref,at);
     CREATE INDEX IF NOT EXISTS idx_thread_reading_questions_at ON thread_reading_questions(thread_id,event,at);
+    CREATE INDEX IF NOT EXISTS idx_thread_reading_questions_open_at
+      ON thread_reading_questions(thread_id,at,question_id)
+      WHERE event='opened';
     CREATE TRIGGER IF NOT EXISTS thread_reading_questions_no_update
       BEFORE UPDATE ON thread_reading_questions
       BEGIN SELECT RAISE(ABORT,'thread_reading_questions is append-only'); END;
@@ -991,10 +998,15 @@ export function createLivedExperienceTables(database) {
       ${regardTableSql}
       INSERT INTO thread_perceived_regard SELECT * FROM thread_perceived_regard_kept;
       DROP TABLE thread_perceived_regard_kept;
-      CREATE INDEX IF NOT EXISTS thread_perceived_regard_by_pair
-        ON thread_perceived_regard(thread_id,person_thread_id,as_of);
     `);
   }
+  database.exec(`
+    DROP INDEX IF EXISTS thread_perceived_regard_by_pair;
+    CREATE INDEX IF NOT EXISTS idx_thread_perceived_regard_recent
+      ON thread_perceived_regard(thread_id,as_of DESC,regard_id);
+    CREATE INDEX IF NOT EXISTS idx_thread_perceived_regard_pair_recent
+      ON thread_perceived_regard(thread_id,person_thread_id,as_of DESC,regard_id);
+  `);
   // Install-only additive migration: earlier immutable attention rows have no
   // reason, and their original record digests remain unchanged.
   if(!database.prepare("PRAGMA table_info(thread_encounter_attention)").all()

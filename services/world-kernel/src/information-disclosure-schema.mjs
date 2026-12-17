@@ -14,6 +14,8 @@ export function createInformationDisclosureTables(database){
     ) STRICT;
     CREATE INDEX IF NOT EXISTS idx_information_disclosure_about
       ON information_disclosure_records(about_thread_id,item_kind,audience,occurred_at);
+    CREATE INDEX IF NOT EXISTS idx_information_disclosure_about_time
+      ON information_disclosure_records(about_thread_id,occurred_at,disclosure_id);
     CREATE TRIGGER IF NOT EXISTS information_disclosure_records_no_update
       BEFORE UPDATE ON information_disclosure_records
       BEGIN SELECT RAISE(ABORT,'information_disclosure_records is append-only'); END;

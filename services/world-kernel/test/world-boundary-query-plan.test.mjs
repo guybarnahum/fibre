@@ -69,11 +69,64 @@ test("World boundary indexes serve history, current presence and semantic heads"
             SELECT r.holding_ref FROM thread_readings r WHERE r.thread_id<>? AND r.last_read_at>=?
           ) ORDER BY h.holding_ref LIMIT ?`,
         args:["wpl_probe","thr_probe","2026-10-20T00:00:00Z",4]},
-      {name:"pair-teaching-knowledge",index:"idx_thread_knowledge_thread",
+      {name:"pair-teaching-knowledge",index:"idx_thread_knowledge_thread_time_detail",
         sql:`SELECT DISTINCT at FROM thread_knowledge_events
           WHERE thread_id=? AND at>=? AND at<=? AND learning='discovery' AND source_kind='heard' AND source_ref=?
           ORDER BY at DESC LIMIT ?`,
-        args:["thr_probe","2026-10-01T00:00:00Z","2026-10-22T12:00:00Z","thread:thr_other",16]},
+        args:["thr_probe","2026-10-01T00:00:00Z","2026-10-22T12:00:00Z","thread:thr_other",16],
+        noTempBTree:true},
+      {name:"recent-perceived-regard",index:"idx_thread_perceived_regard_recent",
+        sql:`SELECT regard_id,person_thread_id,act,as_of FROM thread_perceived_regard
+          WHERE thread_id=? AND as_of<? ORDER BY as_of DESC,regard_id LIMIT ?`,
+        args:["thr_probe","2026-10-22T12:00:00Z",32],
+        noTempBTree:true},
+      {name:"pair-perceived-regard",index:"idx_thread_perceived_regard_pair_recent",
+        sql:`SELECT regard_id,act,as_of FROM thread_perceived_regard
+          WHERE thread_id=? AND person_thread_id=? AND as_of<? ORDER BY as_of DESC,regard_id LIMIT ?`,
+        args:["thr_probe","thr_other","2026-10-22T12:00:00Z",32],
+        noTempBTree:true},
+      {name:"relationship-ledger-pair-recent",index:"idx_relationship_ledger_pair_time",
+        sql:`SELECT door,kind,actor_thread_id,occurred_at FROM relationship_ledger
+          WHERE thread_a=? AND thread_b=? AND occurred_at<? ORDER BY occurred_at DESC LIMIT ?`,
+        args:["thr_a","thr_b","2026-10-22T12:00:00Z",32],
+        noTempBTree:true},
+      {name:"recent-memory-recalls",index:"idx_thread_memory_availability_recalled",
+        sql:`SELECT memory_id,touched_at FROM thread_memory_availability
+          WHERE thread_id=? AND reason IN ('recalled','cue') AND touched_at>=? AND touched_at<=?
+          ORDER BY touched_at DESC LIMIT ?`,
+        args:["thr_probe","2026-10-20T00:00:00Z","2026-10-22T12:00:00Z",16],
+        noTempBTree:true},
+      {name:"recent-thread-readings",index:"idx_thread_readings_thread_recent",
+        sql:`SELECT * FROM thread_readings
+          WHERE thread_id=? ORDER BY last_read_at DESC,work_ref LIMIT ?`,
+        args:["thr_probe",16],
+        noTempBTree:true},
+      {name:"open-reading-questions",index:"idx_thread_reading_questions_open_at",
+        sql:`SELECT question_id,work_ref,question,at FROM thread_reading_questions
+          WHERE thread_id=? AND event='opened' AND at<? ORDER BY at,question_id LIMIT 24`,
+        args:["thr_probe","2026-10-22T12:00:00Z"],
+        noTempBTree:true},
+      {name:"due-contact-receptions-order",index:"idx_thread_contact_receptions_due_order",
+        sql:`SELECT due_at FROM thread_contact_receptions
+          WHERE completed_at IS NULL AND blocked_reason IS NULL
+          ORDER BY due_at,message_id LIMIT 1`,
+        args:[],
+        noTempBTree:true},
+      {name:"disclosures-about-thread",index:"idx_information_disclosure_about_time",
+        sql:`SELECT record_json FROM information_disclosure_records
+          WHERE about_thread_id=? ORDER BY occurred_at,disclosure_id`,
+        args:["thr_probe"],
+        noTempBTree:true},
+      {name:"life-rest-events-order",index:"idx_thread_life_rest_events_thread_order",
+        sql:`SELECT event_id,kind,occurred_at FROM thread_life_rest_events
+          WHERE thread_id=? ORDER BY occurred_at,event_id`,
+        args:["thr_probe"],
+        noTempBTree:true},
+      {name:"thread-interests-recent",index:"idx_thread_interests_thread_recent",
+        sql:`SELECT interest_id,revision,as_of FROM thread_interests
+          WHERE thread_id=? ORDER BY as_of DESC,interest_id,revision DESC LIMIT ?`,
+        args:["thr_probe",24],
+        noTempBTree:true},
       {name:"figure-links-by-alias",index:"idx_thread_figure_links_alias",
         sql:`SELECT target_entity FROM thread_figure_links
           WHERE thread_id=? AND alias_work_ref=? AND alias_who_key=? AND at<=? ORDER BY at DESC LIMIT ?`,
@@ -88,13 +141,17 @@ test("World boundary indexes serve history, current presence and semantic heads"
         args:["thr_probe","person_probe","2026-10-22T12:00:00Z",16]},
     ];
     const plans={};
-    for(const {name,index,sql,args} of candidates){
+    for(const {name,index,sql,args,noTempBTree=false} of candidates){
       const steps=db.prepare("EXPLAIN QUERY PLAN "+sql).all(...args)
         .map(row=>String(row.detail));
       plans[name]=steps;
       assert.ok(steps.some(detail=>detail.includes(index)
         ||(name==="current-thread-situation"&&detail.includes("USING PRIMARY KEY"))),
         name+" lost its indexed lookup: "+steps.join(" | "));
+      if(noTempBTree){
+        assert.ok(!steps.some(detail=>detail.includes("USE TEMP B-TREE")),
+          name+" regressed into a TEMP B-TREE sort: "+steps.join(" | "));
+      }
       if(name==="semantic-current-head")
         assert.ok(steps.some(detail=>/SEARCH h USING PRIMARY KEY.*thread_id=/u.test(detail)),
           "current semantic state reads grow with history");

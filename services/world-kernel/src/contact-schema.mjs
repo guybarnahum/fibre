@@ -71,8 +71,9 @@ export function createContactTables(database){
       FOREIGN KEY (recipient_thread_id) REFERENCES threads(thread_id)
     ) STRICT;
 
-    CREATE INDEX IF NOT EXISTS idx_thread_contact_receptions_due
-      ON thread_contact_receptions(due_at)
+    DROP INDEX IF EXISTS idx_thread_contact_receptions_due;
+    CREATE INDEX IF NOT EXISTS idx_thread_contact_receptions_due_order
+      ON thread_contact_receptions(due_at,message_id,recipient_thread_id)
       WHERE completed_at IS NULL AND blocked_reason IS NULL;
 
     CREATE INDEX IF NOT EXISTS idx_person_contact_capabilities_party

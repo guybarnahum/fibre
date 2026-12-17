@@ -26,6 +26,8 @@ export function createRelationshipTables(database){
       FOREIGN KEY (thread_a) REFERENCES threads(thread_id),
       FOREIGN KEY (thread_b) REFERENCES threads(thread_id)
     ) STRICT, WITHOUT ROWID;
+    CREATE INDEX IF NOT EXISTS idx_relationship_ledger_pair_time
+      ON relationship_ledger(thread_a,thread_b,occurred_at DESC,door,kind,actor_thread_id);
     CREATE TRIGGER IF NOT EXISTS relationship_ledger_no_update
       BEFORE UPDATE ON relationship_ledger
       BEGIN SELECT RAISE(ABORT,'relationship_ledger is append-only'); END;
