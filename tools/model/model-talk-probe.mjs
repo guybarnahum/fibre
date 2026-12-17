@@ -34,7 +34,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
-import { loadDeploymentManifest, resolveServiceDeployment } from "../deployment/deployment-manifest.mjs";
+import { loadDeploymentManifest, manifestToolModels, resolveServiceDeployment } from "../deployment/deployment-manifest.mjs";
 import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/deployments/routing/integration-selection.mjs";
 import { parseModelSpec } from "#infra/deployments/routing/model-certifications.mjs";
 import { promptFor } from "#services/world-kernel/src/cognition-prompts.mjs";
@@ -180,7 +180,7 @@ async function main() {
   // How alike the Threads' words are: the mean closeness of what different
   // Threads said, by meaning (bge-m3), when Cloudflare is configured.
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID, apiToken = process.env.CLOUDFLARE_AI_API_TOKEN ?? process.env.CLOUDFLARE_API_TOKEN;
-  const embedder = accountId && apiToken ? createCloudflareEmbeddingAdapter({ accountId, apiToken, modelId: "@cf/baai/bge-m3" }) : null;
+  const embedder = accountId && apiToken ? createCloudflareEmbeddingAdapter({ accountId, apiToken, modelId: manifestToolModels().embedding }) : null;
   const said = all.flatMap((arm) => usable.map((item) => read(item, arm).said).filter(Boolean));
   const vectorOf = embedder ? await meaningOf(said, join(out, "meaning-cache.json"), embedder) : () => null;
   const alike = (arm) => {

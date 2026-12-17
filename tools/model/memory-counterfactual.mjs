@@ -15,8 +15,9 @@ import { pathToFileURL } from "node:url";
 import { promptFor } from "#services/world-kernel/src/cognition-prompts.mjs";
 import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/deployments/routing/integration-selection.mjs";
 import { costOf, pool } from "./model-recorded-requests.mjs";
+import { manifestToolModels } from "../deployment/deployment-manifest.mjs";
 
-const USAGE = "usage: model:memory-counterfactual -- --run <fast-forward dir> [--prompt <id>] [--limit 16] [--model gpt-5.6-sol] [--dry-run]";
+const USAGE = "usage: model:memory-counterfactual -- --run <fast-forward dir> [--prompt <id>] [--limit 16] [--model <model>] [--dry-run]";
 const STOP_WORDS = new Set([
   "about", "after", "again", "against", "because", "before", "being", "between", "could",
   "every", "first", "found", "great", "might", "never", "other", "place", "really", "should",
@@ -261,7 +262,7 @@ export async function runMemoryCounterfactual({
 }
 
 function parseArgs(argv) {
-  const args = { run: null, prompt: null, limit: 16, model: "gpt-5.6-sol", dryRun: false };
+  const args = { run: null, prompt: null, limit: 16, model: manifestToolModels().reasoning, dryRun: false };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === "--run" || argv[i] === "--captures") args.run = argv[++i];
     else if (argv[i] === "--prompt") args.prompt = argv[++i];

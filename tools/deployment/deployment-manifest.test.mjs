@@ -11,6 +11,7 @@ import {
   environmentOrigins,
   loadCloudflareHostsSync,
   loadDeploymentManifest,
+  manifestToolModels,
   mapEnvironmentHost,
   normalizeDeploymentManifest,
   parseDeploymentManifest,
@@ -140,4 +141,12 @@ test("cloudflare manifest defines one canonical host map shared across tools and
     visualIdentityReviewUrl("staging", customHosts),
     "https://admin.staging.world.example/visual-identity-review.html",
   );
+});
+
+test("cloudflare manifest supplies tool model defaults (judge, reasoning, embedding, birth)", () => {
+  const models = manifestToolModels();
+  assert.ok(typeof models.judge === "string" && models.judge.length > 0);
+  assert.ok(typeof models.reasoning === "string" && models.reasoning.length > 0);
+  assert.ok(typeof models.embedding === "string" && models.embedding.length > 0);
+  assert.ok(typeof models.birthCreative === "string" && models.birthCreative.length > 0);
 });

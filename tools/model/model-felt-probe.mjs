@@ -27,7 +27,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
-import { loadDeploymentManifest, resolveServiceDeployment } from "../deployment/deployment-manifest.mjs";
+import { loadDeploymentManifest, manifestToolModels, resolveServiceDeployment } from "../deployment/deployment-manifest.mjs";
 import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/deployments/routing/integration-selection.mjs";
 import { promptFor } from "#services/world-kernel/src/cognition-prompts.mjs";
 import { captures, pool } from "./model-recorded-requests.mjs";
@@ -122,7 +122,7 @@ async function main() {
   const chain = JSON.parse(await readFile(join(root, ".fibre/chain", `${o.env}-${o.chain}.json`), "utf8"));
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID, apiToken = process.env.CLOUDFLARE_AI_API_TOKEN ?? process.env.CLOUDFLARE_API_TOKEN;
   if (!accountId || !apiToken) throw new Error("meaning needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_API_TOKEN");
-  const embedder = createCloudflareEmbeddingAdapter({ accountId, apiToken, modelId: "@cf/baai/bge-m3" });
+  const embedder = createCloudflareEmbeddingAdapter({ accountId, apiToken, modelId: manifestToolModels().embedding });
   const interestsByThread = Object.fromEntries(Object.entries(chain.cards).map(([id, card]) => [id, card.texts?.interests ?? []]));
   const allInterests = Object.values(interestsByThread).flat();
   const interestVector = await meaningOf(allInterests, join(root, ".fibre/chain", "meaning-cache.json"), embedder);

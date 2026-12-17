@@ -116,3 +116,11 @@ integrations:
       accountId: CLOUDFLARE_ACCOUNT_ID
     secrets:
       apiToken: CLOUDFLARE_AI_API_TOKEN
+  # Offline evaluation judge and simulated visitor (never used inside World cognition).
+  evaluation-judge-anthropic:
+    kind: ai.reasoning
+    provider: anthropic
+    config:
+      model: claude-opus-5-5
+    secrets:
+      apiKey: ANTHROPIC_API_KEY

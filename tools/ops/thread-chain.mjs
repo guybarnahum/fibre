@@ -14,6 +14,7 @@ import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { normalizeCloudflareEnvironment } from "../deployment/cloudflare-operator.mjs";
+import { manifestToolModels } from "../deployment/deployment-manifest.mjs";
 import { subjectsOf } from "#services/world-kernel/src/knowledge.mjs";
 import { createCloudflareEmbeddingAdapter } from "#integrations/ai/embedding/cloudflare.mjs";
 
@@ -423,7 +424,7 @@ async function main(argv) {
   if (args.meaning) {
     const accountId = process.env.CLOUDFLARE_ACCOUNT_ID, apiToken = process.env.CLOUDFLARE_AI_API_TOKEN ?? process.env.CLOUDFLARE_API_TOKEN;
     if (!accountId || !apiToken) throw new Error("meaning needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_API_TOKEN (or --no-meaning)");
-    const embedder = createCloudflareEmbeddingAdapter({ accountId, apiToken, modelId: "@cf/baai/bge-m3" });
+    const embedder = createCloudflareEmbeddingAdapter({ accountId, apiToken, modelId: manifestToolModels().embedding });
     const vectorOf = await meaningOf(Object.values(cards).flatMap((card) => [...card.texts.utterances, ...card.texts.interests]),
       resolve(out, "meaning-cache.json"), embedder);
     const talkCentre = {}, interestCentre = {};

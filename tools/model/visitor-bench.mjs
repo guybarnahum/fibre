@@ -22,15 +22,17 @@ import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { PERSONAS, personaFor, questionsOf, judgeSchemaFor, failuresOf } from "./visitor-bench-personas.mjs";
+import { manifestToolModels } from "../deployment/deployment-manifest.mjs";
 
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
 const digest = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const MINUTE = 60_000;
 
 export function options(argv) {
+  const defaultJudge = manifestToolModels().judge;
   const o = { snapshot: null, threads: [], count: 3, personas: PERSONAS.map((p) => p.id), turns: 4, model: null,
     providerOverrides: null, assertNoOverrides: null,
-    visitor: "claude-opus-5-5", judge: "claude-opus-5-5", maxUsd: 15, concurrency: 2, fake: false };
+    visitor: defaultJudge, judge: defaultJudge, maxUsd: 15, concurrency: 2, fake: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i], next = () => argv[++i];
     if (arg === "--snapshot") o.snapshot = next();

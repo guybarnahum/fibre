@@ -14,8 +14,9 @@ import { pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { createClaudeAdapter, JUDGE_TASKS } from "../model/model-judges.mjs";
 import { costOf, pool } from "../model/model-recorded-requests.mjs";
+import { manifestToolModels } from "../deployment/deployment-manifest.mjs";
 
-const USAGE = "usage: world:social-friction -- --run <dir> [--hours 48] [--judge claude-opus-5-5] [--concurrency 4]";
+const USAGE = "usage: world:social-friction -- --run <dir> [--hours 48] [--judge <model>] [--concurrency 4]";
 const SPOKE = /^(SAY|INTRODUCE|PROPOSE|AGREE):/u;
 // The Body's own words for being tired of talk, its social battery, from a
 // little to worn out (interoceptive-cognition.mjs): the felt state a turn was
@@ -25,7 +26,7 @@ const TIRED = [/begun to tire you/u, /tiring you/u, /worn out by talk/u];
 const TIREDNESS = ["not tired", "a little", "tiring", "worn out"];
 
 function options(argv) {
-  const o = { run: null, hours: 48, judge: "claude-opus-5-5", concurrency: 4 };
+  const o = { run: null, hours: 48, judge: manifestToolModels().judge, concurrency: 4 };
   for (let i = 0; i < argv.length; i += 2) {
     const [name, value] = [argv[i], argv[i + 1]];
     if (name === "--run") o.run = value;

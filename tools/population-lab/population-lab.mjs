@@ -27,8 +27,9 @@ import {
   OPENAI_IMAGE_DEFAULT_MODEL,
   createOpenAIImageProvider,
 } from "#integrations/ai/image/openai.mjs";
+import { manifestToolModels } from "../deployment/deployment-manifest.mjs";
 
-const MODEL="gpt-5.1-2025-11-13";
+const MODEL = manifestToolModels().birthCreative;
 const MORPH=["faceWidth","faceLength","midfaceProminence","zygomaticProjection","jawWidth","chinProjection","eyeSpacing","eyeShape","epicanthicFold","upperEyelidExposure","orbitalDepth","foreheadProportion","browProminence","noseWidth","noseProjection","nasalBridgeHeight","lipFullness"];
 const T=["pigmentation","eyeColor","hairColor","frecklingTendency","hairTexture","hairDensity","hairlineLossTendency","facialHairTendency","faceWidth","faceLength","midfaceProminence","zygomaticProjection","jawWidth","chinProjection","eyeSpacing","eyeShape","epicanthicFold","upperEyelidExposure","orbitalDepth","foreheadProportion","browProminence","noseWidth","noseProjection","nasalBridgeHeight","lipFullness","frame","heightTendency","bodyProportion","adiposityTendency","muscularityTendency","shoulderHipProportion"];
 const LATENT=Object.freeze({

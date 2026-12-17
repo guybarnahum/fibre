@@ -18,7 +18,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
-import { loadDeploymentManifest, resolveServiceDeployment } from "../deployment/deployment-manifest.mjs";
+import { loadDeploymentManifest, manifestToolModels, resolveServiceDeployment } from "../deployment/deployment-manifest.mjs";
 import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/deployments/routing/integration-selection.mjs";
 import { promptFor } from "#services/world-kernel/src/cognition-prompts.mjs";
 import { captures, pool } from "./model-recorded-requests.mjs";
@@ -65,7 +65,7 @@ const justBefore = (input) => {
 };
 
 function args(argv) {
-  const o = { limit: 30, model: null, concurrency: 3, judge: "claude-opus-5-5" };
+  const o = { limit: 30, model: null, concurrency: 3, judge: manifestToolModels().judge };
   for (let i = 0; i < argv.length; i += 1) {
     const [name, inline] = argv[i].split("=", 2), value = inline ?? argv[++i];
     if (name === "--limit") o.limit = Number(value); else if (name === "--model") o.model = value;

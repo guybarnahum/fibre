@@ -30,6 +30,7 @@ import { bodyLineup, bodyOf, dayAlarms, decision, defectText, goodEnough, interv
   failedBy, perturbed, ratesOf, scopeOf, scoringJudges, SHOWN_WITHOUT_ANSWER, steadyDecision, withBody, withoutBody } from "./model-quality-criteria.mjs";
 import { centroid, closenessToOthers, meaningOf } from "../ops/thread-chain.mjs";
 import { createCloudflareEmbeddingAdapter } from "#integrations/ai/embedding/cloudflare.mjs";
+import { manifestToolModels } from "../deployment/deployment-manifest.mjs";
 import { agreement, readReview, readVerdicts, REVIEW_KIND, testReading } from "#apps/admin-dashboard/model-quality-review.mjs";
 
 const MIN_CASES = 30;
@@ -39,7 +40,8 @@ const REVIEW_ANSWERS = 30;
 const THIS_PERSON = "True to this person, now: would a careful reader believe that a real person with this history, these feelings and this situation answered this way? Not whether it is well written.";
 
 function args(argv) {
-  const options = { prompt: null, models: [], judges: ["claude-opus-5-5", "gpt-5.6-sol"], reference: null,
+  const defaults = manifestToolModels();
+  const options = { prompt: null, models: [], judges: [defaults.judge, defaults.reasoning], reference: null,
     limit: 200, concurrency: 4, evidence: ".fibre/infra-measure", agreementOnly: false, fresh: [], allJudges: false };
   for (let index = 0; index < argv.length; index += 1) {
     const [name, inline] = argv[index].split("=", 2);
@@ -57,7 +59,7 @@ function args(argv) {
     else throw new Error(`unknown option ${name}`);
   }
   if (!options.prompt || jobOf(options.prompt) === null) {
-    throw new Error("usage: model:quality -- --prompt <job> [--models openai:<model>,google:<model>,cloudflare:<@cf model>] [--reference <model>] [--judges claude-opus-5-5,gpt-5.6-sol] [--fresh <model,...>]");
+    throw new Error("usage: model:quality -- --prompt <job> [--models openai:<model>,google:<model>,cloudflare:<@cf model>] [--reference <model>] [--judges <model,...>] [--fresh <model,...>]");
   }
   return options;
 }
@@ -475,7 +477,7 @@ async function voicesOf({ prompt, out, models, answers, textOf }) {
   const threads = [...new Set(Object.values(spoken).flat().map((item) => item.scope))]
     .filter((scope) => Object.values(spoken).every((list) => list.some((item) => item.scope === scope)));
   if (threads.length < 4) return null;
-  const embedder = createCloudflareEmbeddingAdapter({ accountId, apiToken, modelId: "@cf/baai/bge-m3" });
+  const embedder = createCloudflareEmbeddingAdapter({ accountId, apiToken, modelId: manifestToolModels().embedding });
   let vectorOf;
   try {
     vectorOf = await meaningOf(Object.values(spoken).flat().map((item) => item.text), join(out, "meaning-cache.json"), embedder);
