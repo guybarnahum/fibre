@@ -3,6 +3,7 @@
 import { projectPublicEmbodimentVisualIdentity } from "./thread-presentation-embodiment-projection.mjs";
 import { canonicalVisualAppearanceLayers } from "./canonical-visual-identity-from-physical-genome.mjs";
 import { ageYearsAt } from "./visual-identity-reference-domain.mjs";
+import { nameParts } from "./spoken-name.mjs";
 
 // Only an already authorized public portrait may supply physical description.
 // Canonical source attributes are context, never an inferred identity or motive.
@@ -92,9 +93,9 @@ export function personKnownToObserver(options={}){
 
 function redactUnknownName(description,name,heardName=null){
   if(typeof name!=="string"||name.trim()==="")return description;
-  const allowed=new Set((heardName?.match(/[\p{L}\p{N}]+/gu)??[])
+  const allowed=new Set(nameParts(heardName??"")
     .map(token=>token.toLocaleLowerCase()));
-  const parts=[name.trim(),...(name.match(/[\p{L}\p{N}]+/gu)??[])
+  const parts=[name.trim(),...nameParts(name)
     .filter(part=>!allowed.has(part.toLocaleLowerCase()))]
     .filter(part=>part.length>1).sort((a,b)=>b.length-a.length);
   return [...new Set(parts)].reduce((text,part)=>{

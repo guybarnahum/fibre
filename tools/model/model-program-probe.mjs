@@ -71,9 +71,10 @@ export function filledGuide(guide, admitted, seed) {
 export function withGuide(input, admitted, programs, { program = false } = {}) {
   const copy = structuredClone(input);
   const context = copy.concern?.externalContext;
-  if (!context?.horizon) return { input: copy, target: null };
+  // A plan with no civil clock of its own cannot say what is on locally.
+  const timeZone = context?.localHorizon?.timeZone ?? null;
+  if (!context?.horizon || timeZone === null) return { input: copy, target: null };
   const seed = digest(input).slice(0, 16);
-  const timeZone = context.localHorizon?.timeZone ?? "Africa/Addis_Ababa";
   context.cityGuide = filledGuide(context.cityGuide, admitted, seed);
   const candidates = context.cityGuide
     .filter((entry) => programs.has(entry.placeRef) && entry.placeRef !== context.startingPlaceRef)

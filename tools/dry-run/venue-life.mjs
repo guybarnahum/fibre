@@ -35,7 +35,8 @@
 //
 //   npm run dry-run:venue-life [-- --days 28] [--seeds 30] [--snapshot <world.sqlite>] [--lived-since <iso>] [--city <name>] [--json]
 //   HABIT=8 EXPLORE=0 PROGRAM=6 npm run dry-run:venue-life
-import { pathToFileURL } from "node:url";
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   loadDryRunCohort,
   locusAxis,
@@ -65,28 +66,60 @@ export const DIURNAL_PROFILES = Object.freeze([
 // Staging's pair-hours together a day, for calibration (2984 over ~37 days with >=2 living).
 export const STAGING_PAIR_HOURS_PER_DAY = 80;
 
-// Places: how loud and crowded, by part of the day (stand-ins in the World's
-// ambience words, 0–1), whether listed today or new, and a program: when it
-// runs (local weekday 0=Sun, hours) and what it teaches, and whether its own
-// people address those present (azmari singers do) or are only seen at work.
-// Every program here is a stand-in until its evidence is gathered.
-export const PLACES = {
-  abrehot: { listed: true, loud: 0.2, crowd: 0.5, program: null },
-  unity: { listed: true, loud: 0.4, crowd: 0.5,
-    program: { days: [2, 3, 4, 5, 6, 0], hours: [10, 14], teaches: "the palace grounds' history (guided walk)", people: "guide", addressed: true } },
-  entoto: { listed: true, loud: 0.15, crowd: 0.3,
-    program: { days: [0, 6], hours: [7, 10], teaches: "Entoto's history as the old capital (weekend walkers, church)", people: "walkers", addressed: false } },
-  tomoca: { listed: true, loud: 0.6, crowd: 0.7,
-    program: { days: [1, 2, 3, 4, 5, 6], hours: [7, 9], teaches: "how the coffee is roasted and drunk here (the morning rush)", people: "barista", addressed: true } },
-  museum: { listed: true, loud: 0.2, crowd: 0.4,
-    program: { days: [0, 1, 2, 3, 4, 5, 6], hours: [9, 17], teaches: "Lucy and the paleontology galleries", people: "attendant", addressed: false } },
-  merkato: { listed: true, loud: 0.85, crowd: 0.9,
-    program: { days: [6], hours: [9, 15], teaches: "Saturday trade: spices, cloth, bargaining", people: "traders", addressed: true } },
-  shiroMeda: { listed: false, loud: 0.5, crowd: 0.5,
-    program: { days: [1, 2, 3, 4, 5, 6], hours: [9, 17], teaches: "hand-weaving shemma and gabi at the looms", people: "weavers", addressed: true } },
-  fendika: { listed: false, loud: 0.9, crowd: 0.85,
-    program: { days: [3, 4, 5, 6, 0], hours: [20, 23], teaches: "azmari song: verse made up on the spot, wax and gold", people: "azmari singers", addressed: true } },
+// Places: how loud and crowded (stand-ins in the World's ambience words,
+// 0–1), whether listed today or new, and whether a place's own people address
+// those present (azmari singers, a guide) or are only seen at work (stand-ins).
+// Opening hours and programs are not authored here: they are the World's own
+// facts, read from the curated place records in data/world/places (their
+// evidence: claude/venue-programs-evidence.md). A place with no record has
+// none; one held for lack of evidence (Shiro Meda, Entoto) is open and quiet.
+const PLACE_RECORDS = {
+  abrehot: "addis-ababa-abrehot-library", unity: "addis-ababa-unity-park", entoto: null,
+  tomoca: "addis-ababa-tomoca-coffee-piassa", museum: "addis-ababa-national-museum-of-ethiopia",
+  merkato: "addis-ababa-merkato", shiroMeda: "addis-ababa-shiro-meda-weaving-market",
+  fendika: "addis-ababa-fendika-at-hyatt-regency",
 };
+const STAND_INS = {
+  abrehot: { listed: true, loud: 0.2, crowd: 0.5, people: "librarian", addressed: false },
+  unity: { listed: true, loud: 0.4, crowd: 0.5, people: "guide", addressed: true },
+  entoto: { listed: true, loud: 0.15, crowd: 0.3, people: "walkers", addressed: false },
+  tomoca: { listed: true, loud: 0.6, crowd: 0.7, people: "barista", addressed: true },
+  museum: { listed: true, loud: 0.2, crowd: 0.4, people: "attendant", addressed: false },
+  merkato: { listed: true, loud: 0.85, crowd: 0.9, people: "traders", addressed: true },
+  shiroMeda: { listed: false, loud: 0.5, crowd: 0.5, people: "weavers", addressed: true },
+  fendika: { listed: false, loud: 0.9, crowd: 0.85, people: "azmari singers", addressed: true },
+};
+const hourOf = (clock) => { const [h, m] = clock.split(":").map(Number); return h + m / 60; };
+// A window in the sim's own terms: local weekdays, from and to in hours (to
+// past 24 when it runs past midnight), and the week of the month when given.
+const windowOf = (item) => {
+  const from = hourOf(item.from), to = hourOf(item.to);
+  return { days: item.days, from, to: to > from ? to : to + 24, weekOfMonth: item.weekOfMonth ?? null };
+};
+function recordOf(file) {
+  if (file === null) return {};
+  const path = fileURLToPath(new URL(`../../data/world/places/${file}.discovery.json`, import.meta.url));
+  return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")).discovery ?? {} : {};
+}
+export const PLACES = Object.fromEntries(Object.entries(STAND_INS).map(([id, stand]) => {
+  const record = recordOf(PLACE_RECORDS[id]);
+  return [id, { ...stand,
+    openingHours: Array.isArray(record.openingHours) ? record.openingHours.map(windowOf) : null,
+    programs: Array.isArray(record.programs) ? record.programs.map((item) => ({ ...windowOf(item), teaches: item.what })) : [] }];
+}));
+// A window on at a local weekday and hour of a date (day of month), past midnight included.
+export function windowOn(window, weekday, hour, dayOfMonth) {
+  const sameDay = window.days.includes(weekday) && hour >= window.from && hour < window.to
+    && (window.weekOfMonth === null || Math.ceil(dayOfMonth / 7) === window.weekOfMonth);
+  const fromYesterday = window.to > 24 && window.days.includes((weekday + 6) % 7) && hour + 24 < window.to
+    && (window.weekOfMonth === null || Math.ceil(Math.max(1, dayOfMonth - 1) / 7) === window.weekOfMonth);
+  return sameDay || fromYesterday;
+}
+export const openAt = (place, weekday, hour, dayOfMonth) =>
+  place.openingHours === null || place.openingHours.some((w) => windowOn(w, weekday, hour, dayOfMonth));
+// Hours a week a place's programs run between 06:00 and 24:00 (what the sim lives).
+export const weeklyProgramHours = (place) => place.programs.reduce((sum, w) =>
+  sum + w.days.length * (Math.min(24, w.to) - Math.max(6, w.from)) / (w.weekOfMonth === null ? 1 : 4.35), 0);
 
 // Stand-in weights (cognition is not known yet; the weights are the knobs).
 export const SPECIES = {
@@ -115,7 +148,13 @@ export function ambiencePress(member, place) {
   if (orientation === "space" || orientation === "reduced_motion") return strength * Math.max(0, place.crowd - 0.6);
   return 0;
 }
-const programOn = (program, weekday, hour) => program !== null && program.days.includes(weekday) && hour >= program.hours[0] && hour < program.hours[1];
+// The program on at a place now, if any: by its hours, or spread over the day
+// at the same weekly total (the unscheduled arm).
+const programNow = (p, weekday, hour, dayOfMonth, random) => {
+  if (p.programs.length === 0) return null;
+  if (p.spread !== undefined) return random() < p.spread ? p.programs[0] : null;
+  return p.programs.find((w) => windowOn(w, weekday, hour, dayOfMonth)) ?? null;
+};
 
 export function live({ days = 28, seed = 1, arm, k = SPECIES, cohort = DEFAULT_COHORT }) {
   const random = mulberry32(seed * 2654435761);
@@ -124,9 +163,9 @@ export function live({ days = 28, seed = 1, arm, k = SPECIES, cohort = DEFAULT_C
   const profileByName = Object.fromEntries(cohort.map((m, i) => [m.name, DIURNAL_PROFILES[i % DIURNAL_PROFILES.length]]));
   const places = Object.fromEntries(Object.entries(PLACES).map(([id, p]) => [id, {
     ...p, listed: p.listed || arm.newPlaces,
-    program: !arm.programs || p.program === null ? null
-      : arm.unscheduled ? { ...p.program, days: [0, 1, 2, 3, 4, 5, 6], hours: [8, 21], spread: (p.program.hours[1] - p.program.hours[0]) * p.program.days.length / (13 * 7) }
-        : p.program,
+    programs: arm.programs ? p.programs : [],
+    ...(arm.programs && arm.unscheduled && p.programs.length > 0
+      ? { spread: Math.min(1, weeklyProgramHours(p) / (13 * 7)) } : {}),
   }]));
   const ids = Object.keys(places);
   const habit = Object.fromEntries(names.map((n) => {
@@ -155,7 +194,8 @@ export function live({ days = 28, seed = 1, arm, k = SPECIES, cohort = DEFAULT_C
   const wentAfterHearing = new Set();
   const attendedToday = Object.fromEntries(names.map((n) => [n, new Set()]));
   for (let day = 0; day < days; day += 1) {
-    const weekday = (4 + day) % 7;                    // day 0 a Thursday
+    const weekday = (4 + day) % 7;                    // day 0 a Thursday, the 3rd of a month
+    const dayOfMonth = ((2 + day) % 30) + 1;
     const week = Math.floor(day / 7);
     // The city guide: listed places, a few chosen anew each week; a place shown becomes known of.
     const listed = ids.filter((id) => places[id].listed);
@@ -168,10 +208,12 @@ export function live({ days = 28, seed = 1, arm, k = SPECIES, cohort = DEFAULT_C
         const out = random() < prof.byHour[hour] / prof.days;
         if (!out) { where[n] = null; continue; }
         if (where[n] !== null && random() < k.stay) continue;
-        const options = [...knownOf[n]].filter((id) => places[id].listed);
+        // A closed place is not somewhere to be (its opening hours are World fact).
+        const options = [...knownOf[n]].filter((id) => places[id].listed && openAt(places[id], weekday, hour, dayOfMonth));
+        if (options.length === 0) { where[n] = null; continue; }
         const pulls = options.map((id) => {
           const p = places[id];
-          const on = p.program && (p.program.spread === undefined ? programOn(p.program, weekday, hour) : random() < p.program.spread);
+          const on = programNow(p, weekday, hour, dayOfMonth, random) !== null;
           const fresh = (heardUntil[n][id] ?? -1) >= day;
           return k.habit * habit[n][id] + k.explore * exploreGain(n) * (habit[n][id] === 0 ? 1 : 0)
             + (on ? k.program * interest[n][id] : 0) + (on && fresh && arm.tellings ? k.heard : 0) - k.ambience * ambiencePress(byName[n], p);
@@ -190,14 +232,14 @@ export function live({ days = 28, seed = 1, arm, k = SPECIES, cohort = DEFAULT_C
         const p = places[id];
         const others = names.filter((m) => m !== n && where[m] === id);
         for (const m of others) seenToday[n].add(m);
-        const on = p.program && (p.program.spread === undefined ? programOn(p.program, weekday, hour) : random() < p.program.spread);
+        const on = programNow(p, weekday, hour, dayOfMonth, random) !== null;
         if (on) {
           tally.programHours += 1;
           if (others.length === 0) tally.programHoursAlone += 1; else tally.programHoursWithThread += 1;
           const count = (sittings[n][id] = (sittings[n][id] ?? 0) + 1);
           if (count <= k.teaches) tally.learned[n] += 1;
           attendedToday[n].add(id);
-          faces[n][id] = (faces[n][id] ?? 0) + (p.program.addressed ? k.addressed : k.seen);
+          faces[n][id] = (faces[n][id] ?? 0) + (p.addressed ? k.addressed : k.seen);
         }
       }
       for (let i = 0; i < names.length; i += 1) for (let j = i + 1; j < names.length; j += 1) {

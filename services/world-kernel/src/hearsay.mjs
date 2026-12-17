@@ -8,10 +8,11 @@
 // name it knows them by, as perception gives it). Named limits: a person
 // spoken of without a name ("she", "my cousin") is not recorded, nor is a
 // first name two known people share; witnesses who overhear are not hearers.
+import { nameParts } from "./spoken-name.mjs";
 import { knownPersonName } from "./world-observable-person.mjs";
 
-const TOKEN = /[\p{L}\p{N}]+/gu;
-const tokens = (text) => (String(text).match(TOKEN) ?? []).map((word) => word.toLocaleLowerCase().replace(/['’]s$/u, ""));
+// One tokenizer with spoken names, so a name found here is found there too.
+const tokens = (text) => nameParts(text).map((word) => word.toLocaleLowerCase().replace(/['’]s$/u, ""));
 
 // Which of the people this speaker knows its words name. A full name, or a
 // part of it no other known person shares. Words of a single letter never count.
@@ -58,7 +59,7 @@ export function peopleKnownBy({ speakerThreadId, present, at, worldReader, situa
     if (present.includes(threadId) || people.some((person) => person.threadId === threadId)) continue;
     const name = worldReader?.getThread?.(threadId, { required: false })?.identity?.name ?? null;
     const heard = new Set(tokens(telling.words));
-    const parts = (String(name ?? "").match(TOKEN) ?? []).filter((part) => part.length > 1 && heard.has(part.toLocaleLowerCase()));
+    const parts = nameParts(name).filter((part) => part.length > 1 && heard.has(part.toLocaleLowerCase()));
     if (parts.length > 0) people.push({ threadId, name: parts.join(" ") });
   }
   return people;
