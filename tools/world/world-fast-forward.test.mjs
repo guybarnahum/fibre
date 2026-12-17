@@ -58,9 +58,17 @@ test("a rehearsed World lives its planned day at the planned moments, in World t
         if (call.input?.interoception) return { output: { states: [] }, provenance: { provider: "fixture", modelId: "fixture" } };
         throw new Error("no mind for this in the test");
       }, streamExpression: async function* () { throw new Error("no voice in the test"); } };
+      // Each new present of the life goes to its viewers; a presentation
+      // failure is logged and never stops the life (ADR-0051).
+      const published = [], logged = [];
       const processes = createLivedWorldProcesses({
         worldStorage: storage, worldStore: world, reconciliationRuntime: runtime, reconciliationProcess,
         reasoningFor: () => mind, journalBook: () => createThreadJournalBook({ storage, experienceStore: openLivedExperienceStore(storage) }),
+        onPresentEnacted: async (situation) => {
+          published.push(situation.establishedAt);
+          if (published.length === 1) throw new Error("presentation unreachable");
+        },
+        log: (line) => logged.push(line),
         now: clock.iso, clock: clock.ms,
       }).all();
       await processes.livedNowFor({ modelAdapter: mind }).ensure({ threadId, at: at("08:00") });
@@ -77,6 +85,9 @@ test("a rehearsed World lives its planned day at the planned moments, in World t
       assert.ok(establishedAt.every((value) => value >= at("08:00") && value <= at("19:00")),
         "a moment was lived at wall-clock time, not World time");
       assert.ok(result.passes < 200, "the World needed a pass for every second, not for each moment");
+      assert.deepEqual([...new Set(published)].sort(), [...new Set(establishedAt)].sort(),
+        "a moment of the life was not published to its viewers, or something not lived was");
+      assert.ok(logged.some((line) => line.includes('"present-publication-failed"')), "a failed publication was not logged");
       // Going somewhere is how a Thread comes to know it, so it can go back
       // (learning-place gap, Nov 29); a Thread that went before arriving taught
       // it learns the venues it was enacted at, at once.

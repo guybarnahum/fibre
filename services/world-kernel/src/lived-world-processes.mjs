@@ -38,7 +38,11 @@ export function createLivedWorldProcesses({
   reasoningFor, meaningEmbedder = () => null, resolveDestinationGeography = null, catalogue = null,
   // onPublicOccurrence(occurrence, livedNowStore): a Thread has just arrived
   // somewhere or left; an optional notice for viewers, never World history.
-  journalBook, onAfterthoughts = null, onConversationEnded = null, onPublicOccurrence = null,
+  // onPresentEnacted(situation): a Thread's present has changed in its own
+  // life; the deployment publishes it to viewers (a lossy projection: a
+  // failure never touches the life, and no image is drawn until a human looks,
+  // ADR-0051). A rehearsal passes none.
+  journalBook, onAfterthoughts = null, onConversationEnded = null, onPublicOccurrence = null, onPresentEnacted = null,
   onWakeScheduled = null, log = null, now = null, clock = null,
 }) {
   const timed = now === null ? {} : { now };
@@ -57,7 +61,10 @@ export function createLivedWorldProcesses({
   const livedNowFor = ({ modelAdapter = reasoningFor("livedNow"), stores = {} } = {}) => createLivedNowService({
     resolveDestinationGeography,
     experienceStore: stores.experienceStore ?? own(openLivedExperienceStore(worldStorage)),
-    onSituationEnacted: (situation, previous) => enqueueWorldOpportunity(situation, previous),
+    onSituationEnacted: async (situation, previous) => {
+      await enqueueWorldOpportunity(situation, previous);
+      await publishPresent(situation);
+    },
     onSituationResolved: (situation) => scheduleNextLivedBoundary(situation),
     livedNowStore: stores.livedNowStore ?? own(openLivedNowStore(worldStorage)),
     worldStore,
@@ -76,6 +83,16 @@ export function createLivedWorldProcesses({
       if (result.scheduled) await reconciliationRuntime.requestWakeAt(Date.parse(dueAt));
     } finally {
       lived.close();
+    }
+  }
+
+  async function publishPresent(situation) {
+    if (onPresentEnacted === null) return;
+    try {
+      await onPresentEnacted(situation);
+    } catch (error) {
+      log?.(JSON.stringify({ event: "present-publication-failed", threadId: situation.threadId,
+        situationId: situation.situationId, message: String(error?.message ?? error).slice(0, 200) }));
     }
   }
 

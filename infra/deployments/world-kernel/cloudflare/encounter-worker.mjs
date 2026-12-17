@@ -102,6 +102,7 @@ export class FibreWorldDurableObject extends BaseWorldDurableObject {
     this.relationshipsApi = null;
     this.threadJournalBook = null;
     this.livedWorld = null;
+    this.presentPublication = null;
     this.liveEncounterRegistry = createLiveEncounterRegistry();
     this.liveOverrides = createLiveOverrideCache({ readOverrides: liveOverrideReaderFromEnv(env) });
   }
@@ -179,6 +180,8 @@ export class FibreWorldDurableObject extends BaseWorldDurableObject {
             }));
           }
         },
+        // A life's new present reaches viewers in order; no image until a human looks (ADR-0051).
+        onPresentEnacted:(situation)=>this.presentPublicationForRequest().publishCurrentSituation(situation),
         onWakeScheduled:({queued,wake})=>{
           console.log(JSON.stringify({
             event:"experience-consolidation-wake-requested",
@@ -192,6 +195,15 @@ export class FibreWorldDurableObject extends BaseWorldDurableObject {
       });
     }
     return this.livedWorld;
+  }
+
+  presentPublicationForRequest() {
+    const { worldStorage } = this.runtimeForRequest();
+    return this.presentPublication ??= createLivedNowPublicationService({
+      livedNowStore:openLivedNowStore(worldStorage), situatedLifeStore:openSituatedLifeStore(worldStorage),
+      presentationPublisher:createThreadPresentationPublisher({ baseUrl:"https://thread-presentation.internal",
+        privateToken:this.env.FIBRE_PRIVATE_TOKEN, fetchImpl:bindingFetch(this.env.THREAD_PRESENTATION) }),
+    });
   }
 
   experienceConsolidationWakeSchedulerForRequest() {
