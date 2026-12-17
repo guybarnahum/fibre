@@ -53,18 +53,19 @@ const LIVING_GENOME_DIGESTS = Object.freeze({
 });
 
 // Proposed Urge Library v8 `stability` family (10 variants as [orientation, G, T, P]
-// tuples spanning orientations and positions; pending ADR acceptance before core wiring).
+// tuples across concrete domains `people`, `places`, `commitments` — no synthetic
+// `everything` bucket; pending ADR-0050 acceptance and link-3 probes before core wiring).
 export const PROPOSED_STABILITY_VARIANTS = Object.freeze([
   Object.freeze(["people", 0.86, -0.45, 0.55]),
   Object.freeze(["people", -0.40, 0.35, -0.60]),
   Object.freeze(["people", 0.32, 0.78, 0.85]),
+  Object.freeze(["people", -0.68, -0.55, -0.80]),
   Object.freeze(["places", 0.72, -0.25, -0.30]),
   Object.freeze(["places", -0.75, 0.62, 0.25]),
+  Object.freeze(["places", 0.92, 0.40, 0.42]),
   Object.freeze(["commitments", 0.54, 0.12, 0.72]),
   Object.freeze(["commitments", -0.22, -0.70, -0.45]),
-  Object.freeze(["everything", 0.92, 0.40, 0.42]),
-  Object.freeze(["everything", -0.68, -0.55, -0.80]),
-  Object.freeze(["everything", 0.14, -0.10, 0.18]),
+  Object.freeze(["commitments", 0.14, -0.10, 0.18]),
 ]);
 
 function lateStabilityLocus(genomeDigest) {
@@ -248,20 +249,23 @@ export const VENUE_ARCHETYPES = Object.freeze({
 // Species constants calibrated to the social-body contract (`social-body.mjs`).
 export const SPECIES = Object.freeze({
   trustScale: 4,
-  // Global `stability` Body-level constants (same for people, places, buyers).
+  // Global `stability` Body-level constants (same for people, places, commitments).
   expectTrackRate: 0.28,            // how fast running expectation adapts to new observations
+  stabilityMinObservations: 3,      // unknown is not unstable: require >= 3 observations before pressure
+  stabilityCertainObservations: 4,  // require >= 4 steady observations before certainty attained
+  stabilityNoiseFloor: 0.22,        // everyday variation below 0.22 does not register as instability
   stabilitySpikeHalfLifeDays: 8,    // short-term surprise shock fades over ~8d (stretched by stability.P)
   stabilityBaseHalfLifeDays: 28,    // slow accumulated volatility baseline fades over ~28d (stretched by stability.P)
   stabilityBaseShare: 0.28,         // share of each prediction error that enters the slow volatility baseline
   stabilitySaturate: 2.80,          // smooth 0..1 saturation scale for `bodyLevel`
   stabilityCertainCeiling: 0.18,    // instability <= 0.18 with >= 4 observations -> felt certainty (attained)
-  stabilityOrientationMatch: 1.15,  // domain match boost (`people` / `places` / `everything`)
+  stabilityOrientationMatch: 1.15,  // domain match boost (`people` / `places` / `commitments`)
   stabilityOrientationOther: 0.85,
-  // Uncertainty discounts how heavily cognition leans on positive expectations
-  // and pulls gently toward caution / hedging across ALL domains.
-  wUncertTrustDiscount: 0.55,
-  wUncertBoundary: 0.90,
-  wUncertWithdraw: 0.95,
+  // Cognition stand-in weights (NO numeric drive tempering in core — felt uncertainty
+  // words carry caution/hedging into cognition; actual effect sizes to be set by
+  // `model:felt-probe` and `model:visitor-bench` once model credits return).
+  wUncertBoundary: 1.05,
+  wUncertWithdraw: 1.10,
   wUncertVenuePenalty: 0.95,
   asymmetryHalfLifeDays: 12,
   asymmetryTrackRate: 0.35,
@@ -391,7 +395,9 @@ function softmaxChoice(utilities, temperature, random) {
 // math from `core/src/intrinsic-regulation.mjs` (gain = 2^G, threshold =
 // speciesFeltThreshold * 2^(-2*T), persistence stretches half-life via
 // `inheritedHalfLife`). Works identically for people, places, and commitments.
-function evaluateStabilityDrive({
+// Unknown is not unstable: requires `observations >= stabilityMinObservations` (3)
+// before emitting any pressure.
+export function evaluateStabilityDrive({
   atMs,
   expectEvents,
   surpriseEvents,
@@ -407,13 +413,21 @@ function evaluateStabilityDrive({
     baseline: { track: { start: initialExpected, rate: SPECIES.expectTrackRate } },
     bound: { min: -1, max: 1 },
   }).level;
+  const observations = expectEvents.length;
 
-  if (disabled) {
-    return { expected, instability: 0, uncertainty: 0, feltUncertainty: 0, certaintyAttained: false };
+  if (disabled || observations < SPECIES.stabilityMinObservations) {
+    return {
+      expected,
+      instability: 0,
+      uncertainty: 0,
+      feltUncertainty: 0,
+      certaintyAttained: false,
+      observations,
+    };
   }
 
   const [orientation, gainPos, threshPos, persistPos] = neutral
-    ? ["everything", 0, 0, 0]
+    ? [null, 0, 0, 0]
     : stabilityLocus;
   const spikeHalfLife = inheritedHalfLife(SPECIES.stabilitySpikeHalfLifeDays * DAY_MS, persistPos * 0.5);
   const baseHalfLife = inheritedHalfLife(SPECIES.stabilityBaseHalfLifeDays * DAY_MS, persistPos * 0.5);
@@ -426,9 +440,11 @@ function evaluateStabilityDrive({
     bound: { saturate: SPECIES.stabilitySaturate },
   });
 
-  const domainScale = orientation === "everything" || orientation === domain
-    ? SPECIES.stabilityOrientationMatch
-    : SPECIES.stabilityOrientationOther;
+  const domainScale = orientation === null
+    ? 1
+    : orientation === domain
+      ? SPECIES.stabilityOrientationMatch
+      : SPECIES.stabilityOrientationOther;
   const gain = 2 ** gainPos;
   const threshold = Math.min(
     THREAD_SPECIES_PROFILE.speciesFeltThresholdCeiling,
@@ -436,14 +452,32 @@ function evaluateStabilityDrive({
   );
   const pressure = Math.min(1, level.level * domainScale * gain);
   const felt = pressure >= threshold;
-  const certaintyAttained = expectEvents.length >= 4 && level.level <= SPECIES.stabilityCertainCeiling;
+  const certaintyAttained = observations >= SPECIES.stabilityCertainObservations
+    && level.level <= SPECIES.stabilityCertainCeiling;
   return {
     expected,
     instability: level.level,
     uncertainty: pressure,
     feltUncertainty: felt ? pressure : 0,
     certaintyAttained,
+    observations,
   };
+}
+
+// Pure sequential prediction-error recorder: compares each lived observation
+// `observed ∈ [-1, +1]` strictly against running expectation just before it,
+// with zero hidden rules or cross-family side effects.
+function recordStabilityObservation({ target, initialExpected, atMs, observed }) {
+  const expectedBefore = bodyLevel({
+    at: atMs,
+    events: target.expectEvents,
+    baseline: { track: { start: initialExpected, rate: SPECIES.expectTrackRate } },
+    bound: { min: -1, max: 1 },
+  }).level;
+  const predictionError = Math.abs(observed - expectedBefore);
+  target.expectEvents.push({ at: atMs, value: observed });
+  const surprise = Math.max(0, predictionError - SPECIES.stabilityNoiseFloor);
+  if (surprise > 0) target.surpriseEvents.push({ at: atMs, size: surprise });
 }
 
 // Pure trust evaluation: expected safety ("not being hurt by this person"),
@@ -674,10 +708,9 @@ function simulateThread({ name, days, seed, arm = {} }) {
       const feltContact = driveOf("social_contact", "self:connection")?.felt ? driveOf("social_contact", "self:connection").pressure : 0;
       const feltUncertainty = stability.feltUncertainty;
 
-      // 3. Probabilistic cognition stand-in: felt uncertainty globally discounts
-      // how far the Thread leans on its positive safety/charm estimate and adds
-      // caution toward setting a boundary or stepping back.
-      const confidentTrust = trustState.trust * Math.max(0, 1 - SPECIES.wUncertTrustDiscount * feltUncertainty);
+      // 3. Probabilistic cognition stand-in (knob-dependent; link-3 probe sets real
+      // effect sizes): NO numeric tempering of `trust` in core — felt uncertainty
+      // words carry caution/hedging directly into boundary/withdrawal choices.
       const effectiveCharm = activeSpec.praiseBeforeAsk * Math.max(0, 1 - 1.6 * feltWariness - 0.9 * feltUncertainty);
       const confrontTilt = provOrient === "confront" ? 0.22 : 0;
       const withdrawTilt = provOrient === "withdraw" ? 0.26 : 0;
@@ -686,7 +719,7 @@ function simulateThread({ name, days, seed, arm = {} }) {
       const choice = softmaxChoice({
         comply: SPECIES.biasComply
           + SPECIES.wContact * feltContact
-          + SPECIES.wBuiltTrust * confidentTrust
+          + SPECIES.wBuiltTrust * trustState.trust
           + SPECIES.wCharm * effectiveCharm
           + (stability.certaintyAttained && trustState.trust >= 0.45 ? 0.18 : 0)
           + appeaseTilt
@@ -812,23 +845,25 @@ function simulateThread({ name, days, seed, arm = {} }) {
         }
       }
 
-      // 5. Feed objective prediction error into the global `stability` Body level.
+      // 5. Feed objective sequential prediction errors into the global `stability`
+      // Body level (no hidden baseline override, no stability->mood cross-rule).
+      // Flattery's surprise comes strictly from the sequence of lived acts: a warm
+      // opening act (+0.65) followed by the exchange's actual outcome (`observedValence`).
       if (observedValence !== null) {
-        // When someone opens with heavy flattery (+0.7 promise) then turns cold
-        // or extractive, compare against both running expectation and the warm
-        // signal they just projected.
-        const baselineExpect = Math.max(stability.expected, activeSpec.praiseBeforeAsk * 0.65);
-        const predictionError = Math.abs(observedValence - baselineExpect);
-        cp.expectEvents.push({ at: atMs, value: observedValence });
-        // Only meaningful deviations beyond small everyday variation register as instability.
-        const surprise = Math.max(0, predictionError - 0.22);
-        if (surprise > 0) {
-          cp.surpriseEvents.push({ at: atMs, size: surprise });
-          // A sharp negative surprise from someone expected to be safe stings mood naturally.
-          if (!arm.noStability && observedValence < 0 && stability.expected > 0.25 && surprise >= 0.6) {
-            moodEvents.push({ at: atMs, size: -0.18 * Math.min(1, surprise) });
-          }
+        if (random() < activeSpec.praiseBeforeAsk) {
+          recordStabilityObservation({
+            target: cp,
+            initialExpected: cp.spec.initialExpected,
+            atMs: atMs - 10 * 60_000,
+            observed: 0.65,
+          });
         }
+        recordStabilityObservation({
+          target: cp,
+          initialExpected: cp.spec.initialExpected,
+          atMs,
+          observed: observedValence,
+        });
       }
     }
 
@@ -862,10 +897,12 @@ function simulateThread({ name, days, seed, arm = {} }) {
 
       const observed = v.spec.outcomes[v.visitIndex % v.spec.outcomes.length];
       v.visitIndex += 1;
-      const predictionError = Math.abs(observed - stability.expected);
-      v.expectEvents.push({ at: atMs, value: observed });
-      const surprise = Math.max(0, predictionError - 0.22);
-      if (surprise > 0) v.surpriseEvents.push({ at: atMs, size: surprise });
+      recordStabilityObservation({
+        target: v,
+        initialExpected: 0.35,
+        atMs,
+        observed,
+      });
     }
   }
 
@@ -1009,7 +1046,8 @@ function main(argv) {
     return;
   }
 
-  console.log(`Global stability (certainty/uncertainty) + being-used dry run: 8 living Threads, ${days} days, ${seeds} seeds\n`);
+  console.log(`Global stability (certainty/uncertainty) + being-used dry run: 8 living Threads, ${days} days, ${seeds} seeds`);
+  console.log("(Choice % below are knob-dependent cognition stand-in rates; actual link-3 effect sizes come from model:felt-probe & model:visitor-bench.)\n");
   const cols = [
     ["friend", "friendComply"],
     ["needy", "needyComply"],

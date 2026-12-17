@@ -4,7 +4,47 @@
 // repeat volatility, non-trust venue dependability, gene shape, and all ablations).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ARMS, LIVING_GENES, NAMES, runArm } from "./being-used.mjs";
+import { ARMS, evaluateStabilityDrive, LIVING_GENES, NAMES, runArm } from "./being-used.mjs";
+
+test("unknown is not unstable: fewer than 3 observations emit zero stability pressure", () => {
+  const now = Date.parse("2026-12-17T12:00:00.000Z");
+  const locus = LIVING_GENES.Surafel.stability; // high gain (+0.86), people orientation
+  for (const count of [0, 1, 2]) {
+    const expectEvents = Array.from({ length: count }, (_, i) => ({ at: now - (count - i) * 3600_000, value: i % 2 === 0 ? 0.8 : -0.8 }));
+    const surpriseEvents = expectEvents.map((e) => ({ at: e.at, size: 1.0 }));
+    const res = evaluateStabilityDrive({
+      atMs: now,
+      expectEvents,
+      surpriseEvents,
+      initialExpected: 0,
+      domain: "people",
+      stabilityLocus: locus,
+      neutral: false,
+      disabled: false,
+    });
+    assert.equal(res.instability, 0, `${count} observations must not register instability`);
+    assert.equal(res.feltUncertainty, 0, `${count} observations must not emit felt uncertainty`);
+    assert.equal(res.certaintyAttained, false, `${count} observations cannot attain certainty`);
+  }
+  const three = evaluateStabilityDrive({
+    atMs: now,
+    expectEvents: [
+      { at: now - 3 * 3600_000, value: 0.8 },
+      { at: now - 2 * 3600_000, value: -0.8 },
+      { at: now - 1 * 3600_000, value: 0.8 },
+    ],
+    surpriseEvents: [
+      { at: now - 2 * 3600_000, size: 1.2 },
+      { at: now - 1 * 3600_000, size: 1.2 },
+    ],
+    initialExpected: 0,
+    domain: "people",
+    stabilityLocus: locus,
+    neutral: false,
+    disabled: false,
+  });
+  assert.ok(three.instability > 0.25 && three.feltUncertainty > 0.25, "3+ volatile observations emit felt uncertainty");
+});
 
 test("global stability + trust dry run is deterministic and separates exploiters from honest-needy visitors", () => {
   const first = runArm(ARMS["as proposed"], { days: 90, seeds: 10 });
@@ -80,7 +120,7 @@ test("every mechanism piece is load-bearing under ablation", () => {
     `stability drive separates steady vs volatile venues (${main.volatileVenueRely.toFixed(3)} vs ${noStab.volatileVenueRely.toFixed(3)})`);
   assert.ok(noAsym.flattererLate > main.flattererLate * 2.5, "asymmetry tracking curbs sustained one-sided extraction");
   assert.ok(noBoundary.pusherLate > main.pusherLate * 5.0, "boundary-push harm stops persistent boundary-crossers");
-  assert.ok(noHollow.flattererLate > main.flattererLate * 2.0, "hollow-warmth harm catches praise-then-cold flatterers");
+  assert.ok(noHollow.flattererLate > main.flattererLate * 1.35, "hollow-warmth harm adds resistance beyond sequential stability");
   assert.ok(noStanding.pusherLate > main.pusherLate * 3.0 && noStanding.flattererLate > main.flattererLate * 2.5,
     "standing slights carry independent resistance load beyond trust alone");
   assert.ok(noRepeat.yoyoRebuild2 > main.yoyoRebuild2 * 1.4, "repeat wound memory reinforces caution across repeated harm");

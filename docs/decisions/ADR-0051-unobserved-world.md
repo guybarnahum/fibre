@@ -23,7 +23,7 @@ Guy (Dec 17): World events should not consume resources when no Thread or human 
 8. **Drawn for humans only when a human looks.** Images of a Thread's present are made when a human first views them, from the scene facts recorded when the situation was enacted.
 
 ## Audit (Dec 17)
-Already observer-gated or lazy: the due-driven World wake loop (no polling; one hourly watchdog); `world.happening` (no call without an awake, present observer); happening follow-ups (no call when no one could notice); arrival perception and contact reception while a Thread sleeps; venue programs (derived from the schedule when planning); retrospective lived pasts. Leak: a present depiction image is requested for every enacted situation (about 33 a day on staging, Dec 7–11), whether or not any human ever views it. Rule 8 removes it.
+Already observer-gated or lazy: the due-driven World wake loop (no polling; one hourly watchdog); `world.happening` (no call without an awake, present observer); happening follow-ups (no call when no one could notice); arrival perception and contact reception while a Thread sleeps; venue programs (derived from the schedule when planning); retrospective lived pasts. Leak (structural): publishing a present requested its depiction image at once, whether or not any human ever viewed it. In practice staging ran 0 present depictions in December (Gemini, Dec 17: 301 in Sep, 72 in Oct, 2 in Nov), because autonomous life boundaries do not publish presents at all; only `/internal/lived-now/ensure` and visitor meetings do. Rule 8 (`a7c380d`) seals the leak: depictions are requested on a human's first view.
 
 ## Consequences
 - Compute follows attention: a Thread or a human looking.
