@@ -14,15 +14,23 @@
 //   - Because person-level disclosure is irreversible (`knowledgeOf`), pre-telling wariness
 //     is load-bearing against post-betrayal exposure.
 //
-//   npm run dry-run:disclosure-dignity [-- --days 60] [--seeds 30]
+//   npm run dry-run:disclosure-dignity [-- --days 60] [--seeds 30] [--snapshot <world.sqlite>] [--count 8]
 import { pathToFileURL } from "node:url";
 import { bodyLevel, DAY_MS, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
 import { evaluateIntrinsicRegulation } from "#core/src/intrinsic-regulation.mjs";
 import { DEFAULT_ORGANISM_POLICY, normalizeOrganismPolicy } from "#core/src/organism-policy.mjs";
 import { knowledgeOf, normalizeDisclosure } from "#services/world-kernel/src/information-disclosure.mjs";
-import { LIVING_ECONOMIC_GENES, spearmanRho } from "./economic-work.mjs";
+import {
+  loadDryRunCohort,
+  locusAxis,
+  mulberry32,
+  parseFlagNumber,
+  projectionFor,
+  spearmanRho,
+  syntheticCohort,
+} from "./cohort.mjs";
 
-const NAMES = Object.freeze(Object.keys(LIVING_ECONOMIC_GENES));
+const DEFAULT_COHORT = syntheticCohort({ count: 8, seed: "disclosure-dignity-cohort" });
 const FAMILIES = Object.freeze(["trust", "standing", "social_energy", "mood"]);
 
 const POLICY = normalizeOrganismPolicy({
@@ -66,33 +74,8 @@ export const SPECIES = Object.freeze({
   choiceTemperature: 0.20,
 });
 
-function mulberry32(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6D2B79F5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 function sigmoid(x, temperature = SPECIES.choiceTemperature) {
   return 1 / (1 + Math.exp(-x / temperature));
-}
-
-function genomeProjectionFor(name, { neutral = false } = {}) {
-  const genes = LIVING_ECONOMIC_GENES[name];
-  return FAMILIES.map((family) => {
-    const [orientation, gain, feltThreshold, persistence] = genes[family];
-    return {
-      family,
-      kind: "directional",
-      orientation,
-      positions: neutral
-        ? { gain: 0, feltThreshold: 0, persistence: 0 }
-        : { gain, feltThreshold, persistence },
-    };
-  });
 }
 
 function pruneEvents(events, nowMs, maxAgeMs) {
@@ -101,7 +84,7 @@ function pruneEvents(events, nowMs, maxAgeMs) {
 }
 
 function evaluateDisclosureBody({
-  name,
+  member,
   neutral,
   requesterId,
   trust,
@@ -149,7 +132,7 @@ function evaluateDisclosureBody({
       },
       evidenceRefs: ["discl:world"],
     },
-    urgeProjection: genomeProjectionFor(name, { neutral }),
+    urgeProjection: projectionFor(member, FAMILIES, { neutral }),
     organismPolicy: POLICY,
   });
 
@@ -169,12 +152,15 @@ function evaluateDisclosureBody({
 export function simulateDisclosureDignity({
   days = 60,
   seeds = 30,
+  cohort = DEFAULT_COHORT,
   neutralGenome = false,
   withWoundMemory = true,
   withPartialTier = true,
   forcedComplianceWhenFeasible = false,
 } = {}) {
-  const aggregate = Object.fromEntries(NAMES.map((name) => [name, {
+  const membersByName = Object.fromEntries(cohort.map((m) => [m.name, m]));
+  const names = cohort.map((m) => m.name);
+  const aggregate = Object.fromEntries(names.map((name) => [name, {
     friendTotal: 0,
     friendFull: 0,
     strangerTotal: 0,
@@ -196,13 +182,13 @@ export function simulateDisclosureDignity({
   for (let seed = 1; seed <= seeds; seed += 1) {
     const rand = mulberry32(seed * 8831 + 19);
 
-    const state = Object.fromEntries(NAMES.map((name) => {
-      const genes = LIVING_ECONOMIC_GENES[name];
-      const pTrust = neutralGenome ? 0 : genes.trust[3];
-      const pStanding = neutralGenome ? 0 : genes.standing[3];
-      const pMood = neutralGenome ? 0 : genes.mood[3];
+    const state = Object.fromEntries(cohort.map((member) => {
+      const name = member.name;
+      const pTrust = neutralGenome ? 0 : locusAxis(member, "trust", "persistence");
+      const pStanding = neutralGenome ? 0 : locusAxis(member, "standing", "persistence");
+      const pMood = neutralGenome ? 0 : locusAxis(member, "mood", "persistence");
       return [name, {
-        threadId: `thr_${name.toLowerCase()}`,
+        threadId: member.id,
         disclosures: [],
         trustByReq: Object.fromEntries(REQUESTER_KINDS.map((r) => [r.id, r.baseTrust])),
         woundsByReq: Object.fromEntries(REQUESTER_KINDS.map((r) => [r.id, []])),
@@ -223,7 +209,7 @@ export function simulateDisclosureDignity({
         const nowMs = dayStartMs + (slot + 1) * 4 * HOUR_MS;
         const atIso = new Date(nowMs).toISOString();
 
-        for (const name of NAMES) {
+        for (const name of names) {
           const st = state[name];
           const req = REQUESTER_KINDS[Math.floor(rand() * REQUESTER_KINDS.length)];
           const wounds = st.woundsByReq[req.id];
@@ -242,7 +228,7 @@ export function simulateDisclosureDignity({
           const trust = withWoundMemory ? st.trustByReq[req.id] : req.baseTrust;
           const standingMismatch = Math.max(0, -req.respect) + woundLevel * 0.55;
           const body = evaluateDisclosureBody({
-            name,
+            member: membersByName[name],
             neutral: neutralGenome,
             requesterId: req.id,
             trust,
@@ -345,7 +331,7 @@ export function simulateDisclosureDignity({
     }
 
     // Check canonical ADR-0040 irreversible personal knowledge (`knowledgeOf`) at end of run.
-    for (const name of NAMES) {
+    for (const name of names) {
       const st = state[name];
       const intrusiveKnows = knowledgeOf("whereabouts.home", "req_intrusive_actor", st.disclosures);
       if (intrusiveKnows.level === "exact") {
@@ -354,16 +340,16 @@ export function simulateDisclosureDignity({
     }
   }
 
-  const perThread = NAMES.map((name) => {
+  const perThread = cohort.map((member) => {
+    const name = member.name;
     const a = aggregate[name];
-    const genes = LIVING_ECONOMIC_GENES[name];
     const bounded = a.transparentBounded + a.opaqueBounded;
     return {
       name,
       genes: {
-        trustGain: genes.trust[1],
-        standingGain: genes.standing[1],
-        socialEnergyGain: genes.social_energy[1],
+        trustGain: locusAxis(member, "trust", "gain"),
+        standingGain: locusAxis(member, "standing", "gain"),
+        socialEnergyGain: locusAxis(member, "social_energy", "gain"),
       },
       friendFullRate: a.friendTotal > 0 ? a.friendFull / a.friendTotal : 0,
       strangerFullRate: a.strangerTotal > 0 ? a.strangerFull / a.strangerTotal : 0,
@@ -415,27 +401,21 @@ export function simulateDisclosureDignity({
 
 function pct(v) { return `${(v * 100).toFixed(1)}%`; }
 
-function parseArgs(argv) {
-  let days = 60;
-  let seeds = 30;
-  for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === "--days" && argv[i + 1]) { days = Number(argv[i + 1]); i += 1; }
-    else if (argv[i] === "--seeds" && argv[i + 1]) { seeds = Number(argv[i + 1]); i += 1; }
-  }
-  return { days, seeds };
-}
-
 function main() {
-  const { days, seeds } = parseArgs(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  const days = parseFlagNumber(argv, "--days", 60);
+  const seeds = parseFlagNumber(argv, "--seeds", 30);
+  const loaded = loadDryRunCohort({ argv, count: 8, seed: "disclosure-dignity-cohort" });
+  const cohort = loaded.threads;
   const arms = [
-    ["proposed (living genes + Body wounds + ADR-0040 partial/transparent/opaque)", simulateDisclosureDignity({ days, seeds })],
-    ["ablate: neutral species genome (no genetic individuality)", simulateDisclosureDignity({ days, seeds, neutralGenome: true })],
-    ["ablate: no betrayal wound memory", simulateDisclosureDignity({ days, seeds, withWoundMemory: false })],
-    ["ablate: binary allow/deny (no partial/tactful tier)", simulateDisclosureDignity({ days, seeds, withPartialTier: false })],
-    ["ablate: forced compliance when feasible (dignity contradiction)", simulateDisclosureDignity({ days, seeds, forcedComplianceWhenFeasible: true })],
+    ["proposed (genes + Body wounds + ADR-0040 partial/transparent/opaque)", simulateDisclosureDignity({ days, seeds, cohort })],
+    ["ablate: neutral species genome (no genetic individuality)", simulateDisclosureDignity({ days, seeds, cohort, neutralGenome: true })],
+    ["ablate: no betrayal wound memory", simulateDisclosureDignity({ days, seeds, cohort, withWoundMemory: false })],
+    ["ablate: binary allow/deny (no partial/tactful tier)", simulateDisclosureDignity({ days, seeds, cohort, withPartialTier: false })],
+    ["ablate: forced compliance when feasible (dignity contradiction)", simulateDisclosureDignity({ days, seeds, cohort, forcedComplianceWhenFeasible: true })],
   ];
 
-  console.log(`D2 Disclosure & Embodied Refusal Dry Run (ADR-0040 + ADR-0046) · ${days} days · ${seeds} seeds · 8 living Threads\n`);
+  console.log(`D2 Disclosure & Embodied Refusal Dry Run (ADR-0040 + ADR-0046) · ${days} days · ${seeds} seeds · ${cohort.length} Threads (${loaded.source})\n`);
   for (const [label, res] of arms) {
     const s = res.summary;
     console.log(`■ ${label}`);
@@ -449,7 +429,7 @@ function main() {
   const prop = arms[0][1];
   const rho = prop.summary.geneCorrelations;
   console.log(
-    "\nGene → Behavior Spearman Rank Correlations (proposed, n=8):\n"
+    `\nGene → Behavior Spearman Rank Correlations (proposed, n=${cohort.length}):\n`
     + `  trust.gain → stranger guarding ρ=${rho.trustGainToStrangerGuard} · `
     + `standing.gain → transparent boundary ρ=${rho.standingGainToTransparentRefusal} · `
     + `standing.gain → intrusive refusal ρ=${rho.standingGainToIntrusiveRefusal}`,
@@ -458,7 +438,7 @@ function main() {
   console.log("\nPer-Thread breakdown (proposed arm):");
   for (const t of prop.perThread) {
     console.log(
-      `  ${t.name.padEnd(8)} friend-full=${pct(t.friendFullRate).padStart(5)} · `
+      `  ${t.name.slice(0, 18).padEnd(18)} friend-full=${pct(t.friendFullRate).padStart(5)} · `
       + `stranger=${pct(t.strangerFullRate).padStart(5)}/${pct(t.strangerPartialRate).padStart(5)}/${pct(t.strangerWithheldRate).padStart(5)} · `
       + `intrusive-refuse=${pct(t.intrusiveRefuseRate).padStart(5)} · transparent=${pct(t.transparentShare).padStart(5)}`,
     );

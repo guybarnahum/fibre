@@ -22,27 +22,30 @@
 // does a sitting long enough to end books, an itch that follows liking, and
 // letting go of what is not missed, together end the never-ending book?
 //
-//   npm run dry-run:book-life [-- --days 60] [--seeds 30]
+//   npm run dry-run:book-life [-- --days 60] [--seeds 30] [--snapshot <world.sqlite>] [--count 8]
 import { pathToFileURL } from "node:url";
 import { bodyLevel, DAY_MS, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
+import {
+  loadDryRunCohort,
+  locusTuple,
+  mulberry32,
+  parseFlagNumber,
+  spearmanRho,
+  syntheticCohort,
+} from "./cohort.mjs";
 
-// [orientation, G, T, P], from the Dec 5 snapshot (Body panel genetics).
-export const GENES = {
-  Kadir: { exploration: ["people", -0.92, 0.77, -0.71], mastery: ["unfinished_work", -0.09, -0.74, 0.98], attachment: ["shared_presence", -0.55, -0.18, 0.31] , closure: ["decisions", -0.37, -0.25, -0.24] },
-  Hassan: { exploration: ["people", 0.97, 0.43, -0.93], mastery: ["unfinished_work", -0.09, -0.74, 0.98], attachment: ["familiar_person", -0.14, -0.69, -0.55] , closure: ["tasks", 0.88, 0.77, -0.62] },
-  Nathan: { exploration: ["places", 0.87, 0.12, 0.38], mastery: ["repeated_practice", -0.62, 0.97, 0.46], attachment: ["reciprocal_contact", -0.94, 0.33, -0.21] , closure: ["tasks", -0.31, -0.17, -0.93] },
-  Mikias: { exploration: ["people", -0.92, 0.77, -0.71], mastery: ["repeated_practice", -0.62, 0.97, 0.46], attachment: ["caregiver", 0.42, -0.97, 0.95] , closure: ["decisions", 0.27, -0.92, 0.91] },
-  Surafel: { exploration: ["places", -0.23, -0.23, 0.98], mastery: ["technique", -0.72, -0.82, 0.2], attachment: ["shared_presence", -0.55, -0.18, 0.31] , closure: ["decisions", -0.54, 0.22, -0.39] },
-  Kaleb: { exploration: ["places", 0.06, 0.66, 0.43], mastery: ["interrupted_learning", -0.98, 0.85, -0.56], attachment: ["familiar_person", -0.14, -0.69, -0.55] , closure: ["decisions", -0.54, 0.22, -0.39] },
-  Habiba: { exploration: ["ideas", -0.23, -0.23, 0.98], mastery: ["unfinished_work", 0.25, 0.16, 0.26], attachment: ["reciprocal_contact", -0.94, 0.33, -0.21] , closure: ["decisions", -0.54, 0.22, -0.39] },
-  Bontu: { exploration: ["people", 0.97, 0.43, -0.93], mastery: ["repeated_practice", 0.3, -0.5, -0.23], attachment: ["shared_presence", 0.7, 0.98, -0.19] , closure: ["decisions", -0.54, 0.22, -0.39] },
-};
-const NAMES = Object.keys(GENES);
-// Each Thread's book in progress on staging (Dec 6): pages (2,000 bytes each) and pages read.
-const IN_PROGRESS = {
-  Hassan: ["russell", 135, 12], Nathan: ["russell", 135, 5], Kaleb: ["josephus", 1534, 16], Surafel: ["josephus", 1534, 6],
-  Bontu: ["verne", 319, 12], Kadir: ["maugis", 176, 4], Mikias: ["crusoe", 327, 5], Habiba: ["alice", 37, 10],
-};
+export const DEFAULT_COHORT = syntheticCohort({ count: 8, seed: "book-life-cohort" });
+const genesOf = (member) => ({
+  exploration: locusTuple(member, "exploration"),
+  mastery: locusTuple(member, "mastery_itch"),
+  attachment: locusTuple(member, "attachment_proximity"),
+  closure: locusTuple(member, "closure"),
+});
+// Representative books in progress (pages and pages already read), assigned cyclically to any cohort.
+const STARTING_BOOKS = Object.freeze([
+  ["russell", 135, 12], ["russell", 135, 5], ["josephus", 1534, 16], ["josephus", 1534, 6],
+  ["verne", 319, 12], ["maugis", 176, 4], ["crusoe", 327, 5], ["alice", 37, 10],
+]);
 
 // The core's felt edge for a family's gene: how strongly a pressure is felt, and from where.
 const felt = ([, G, T]) => ({ gain: 2 ** G, threshold: Math.min(0.85, 0.05 * 2 ** (-2 * T)) });
@@ -65,28 +68,22 @@ export const SPECIES = {
   newAbove: 0.62, someNewAbove: 0.02,         // reused: the probe's spread of the talk word over readings
 };
 
-function seeded(seed) {
-  let state = seed >>> 0 || 1;
-  return () => { state ^= state << 13; state ^= state >>> 17; state ^= state << 5; return (state >>> 0) / 4_294_967_296; };
-}
-
-// One life of reading for the eight Threads over `days`, under an arm.
-export function live({ days, seed, arm }) {
-  const random = seeded(seed);
+// One life of reading for any cohort of Threads over `days`, under an arm.
+export function live({ days, seed, arm, cohort = DEFAULT_COHORT }) {
+  const random = mulberry32(seed * 2654435761);
   const t0 = Date.parse("2026-12-06T00:00:00Z");
   const iso = (ms) => new Date(ms).toISOString();
   const catalogue = [];
   for (let i = 0; i < 400; i += 1) {
     const modern = i % 2 === 1;
-    // Kept library books: most a few hundred pages, some very long; modern works, a page or two.
     const pages = modern ? 1 + Math.floor(random() * 2) : Math.round(60 * Math.exp(random() * 2.6));
     catalogue.push({ ref: `${modern ? "modern" : "book"}-${i}`, pages, modern });
   }
   const taste = new Map();
   const tasteOf = (name, ref) => { const key = `${name}|${ref}`; if (!taste.has(key)) taste.set(key, random()); return taste.get(key); };
-  const threads = NAMES.map((name) => {
-    const [ref, pages, read] = IN_PROGRESS[name];
-    return { name, genes: GENES[name], books: new Map([[ref, { ref, pages, read, status: "reading", sittings: [], lastAt: t0 - 2 * DAY_MS, ground: [] }]]),
+  const threads = cohort.map((member, idx) => {
+    const [ref, pages, read] = STARTING_BOOKS[idx % STARTING_BOOKS.length];
+    return { name: member.name, genes: genesOf(member), books: new Map([[ref, { ref, pages, read, status: "reading", sittings: [], lastAt: t0 - 2 * DAY_MS, ground: [] }]]),
       finished: [], dropped: 0, putBack: 0, modernRead: 0, sittingPages: [], longest: 0, tells: 0, late: 0 };
   });
 
@@ -330,16 +327,16 @@ export const ARMS = {
 };
 
 function main(argv) {
-  const o = { days: 60, seeds: 30 };
-  for (let i = 0; i < argv.length; i += 2) {
-    if (argv[i] === "--days") o.days = Number(argv[i + 1]);
-    else if (argv[i] === "--seeds") o.seeds = Number(argv[i + 1]);
-    else throw new TypeError("usage: dry-run:book-life [-- --days 60] [--seeds 30]");
-  }
+  const days = parseFlagNumber(argv, "--days", 60);
+  const seeds = parseFlagNumber(argv, "--seeds", 30);
+  const loaded = loadDryRunCohort({ argv, count: 8, seed: "book-life-cohort" });
+  const cohort = loaded.threads;
+  const genesByName = Object.fromEntries(cohort.map((m) => [m.name, genesOf(m)]));
+  const names = cohort.map((m) => m.name);
   const mean = (xs) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
-  console.log(`Book life dry run · 8 living Threads · ${o.days} days · ${o.seeds} seeds · per Thread: books finished · dropped · modern works read · pages per sitting · longest days on one book`);
+  console.log(`Book life dry run · ${cohort.length} Threads (${loaded.source}) · ${days} days · ${seeds} seeds · per Thread: books finished · dropped · modern works read · pages per sitting · longest days on one book`);
   for (const [name, arm] of Object.entries(ARMS)) {
-    const runs = Array.from({ length: o.seeds }, (_, i) => live({ days: o.days, seed: i + 1, arm }));
+    const runs = Array.from({ length: seeds }, (_, i) => live({ days, seed: i + 1, arm, cohort }));
     const per = (pick) => mean(runs.flatMap((run) => run.threads.map(pick)));
     console.log(`\n■ ${name}: finished ${per((t) => t.finished.length).toFixed(1)} · put back after a first sitting ${per((t) => t.putBack).toFixed(1)} · dropped later ${per((t) => t.dropped).toFixed(1)} · modern ${per((t) => t.modernRead).toFixed(1)}`
       + ` · pages/sitting ${per((t) => mean(t.sittingPages)).toFixed(1)} · longest ${per((t) => t.longest).toFixed(0)} d · books shared in progress at the end ${mean(runs.map((r) => r.shared)).toFixed(1)}`
@@ -348,20 +345,18 @@ function main(argv) {
         : ` · sittings not drawn in ${Math.round(100 * per((t) => (t.words ?? 0) / Math.max(1, t.sittingsAll ?? 0)))}%`)
       + (arm.closure ? ` · questions opened ${per((t) => t.opened ?? 0).toFixed(1)}, held at once ${(per((t) => t.held ?? 0) / Math.max(1, per((t) => t.heldN ?? 0))).toFixed(2)}, answered ${per((t) => t.answered ?? 0).toFixed(1)} (joy felt ${per((t) => t.joys ?? 0).toFixed(1)}), gone cold ${per((t) => t.cold ?? 0).toFixed(1)}, left hanging at an ending ${per((t) => t.hanging ?? 0).toFixed(1)}` : ""));
     if (name !== "as designed" && !name.startsWith("built: (a)+(b)+(c)") && name !== "reused: people machinery" && name !== "reused, probe: both" && !name.startsWith("closure: burning")) continue;
-    for (const thread of NAMES) {
+    for (const thread of names) {
       const rows = runs.map((run) => run.threads.find((t) => t.name === thread));
-      const g = GENES[thread];
-      console.log(`    ${thread.padEnd(8)} mastery P ${String(g.mastery[3]).padStart(5)} · exploration G ${String(g.exploration[1]).padStart(5)} → finished ${mean(rows.map((t) => t.finished.length)).toFixed(1)}`
+      const g = genesByName[thread];
+      console.log(`    ${thread.slice(0, 18).padEnd(18)} mastery P ${String(g.mastery[3]).padStart(5)} · exploration G ${String(g.exploration[1]).padStart(5)} → finished ${mean(rows.map((t) => t.finished.length)).toFixed(1)}`
         + ` · put back ${mean(rows.map((t) => t.putBack)).toFixed(1)} · dropped later ${mean(rows.map((t) => t.dropped)).toFixed(1)} · modern ${mean(rows.map((t) => t.modernRead)).toFixed(1)} · longest ${mean(rows.map((t) => t.longest)).toFixed(0)} d`);
     }
-    const rank = (xs) => { const s = [...xs].map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]); const r = []; s.forEach(([, i], k) => { r[i] = k; }); return r; };
-    const rho = (a, b) => { const ra = rank(a), rb = rank(b), n = a.length; return 1 - 6 * ra.reduce((s, x, i) => s + (x - rb[i]) ** 2, 0) / (n * (n * n - 1)); };
     const avg = (thread, pick) => mean(runs.map((run) => pick(run.threads.find((t) => t.name === thread))));
     const share = (t) => t.dropped / Math.max(1, t.dropped + t.finished.length);
-    console.log(`    genes: ρ(mastery persistence, share of begun books dropped) ${rho(NAMES.map((n) => GENES[n].mastery[3]), NAMES.map((n) => avg(n, share))).toFixed(2)}`
-      + ` · ρ(mastery gain, share dropped) ${rho(NAMES.map((n) => GENES[n].mastery[1]), NAMES.map((n) => avg(n, share))).toFixed(2)}`
-      + ` · ρ(mastery felt threshold, share dropped) ${rho(NAMES.map((n) => GENES[n].mastery[2]), NAMES.map((n) => avg(n, share))).toFixed(2)}`
-      + ` · ρ(exploration gain, modern works) ${rho(NAMES.map((n) => GENES[n].exploration[1]), NAMES.map((n) => avg(n, (t) => t.modernRead))).toFixed(2)}`);
+    console.log(`    genes: ρ(mastery persistence, share of begun books dropped) ${spearmanRho(names.map((n) => genesByName[n].mastery[3]), names.map((n) => avg(n, share))).toFixed(2)}`
+      + ` · ρ(mastery gain, share dropped) ${spearmanRho(names.map((n) => genesByName[n].mastery[1]), names.map((n) => avg(n, share))).toFixed(2)}`
+      + ` · ρ(mastery felt threshold, share dropped) ${spearmanRho(names.map((n) => genesByName[n].mastery[2]), names.map((n) => avg(n, share))).toFixed(2)}`
+      + ` · ρ(exploration gain, modern works) ${spearmanRho(names.map((n) => genesByName[n].exploration[1]), names.map((n) => avg(n, (t) => t.modernRead))).toFixed(2)}`);
   }
 }
 

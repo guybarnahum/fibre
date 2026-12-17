@@ -8,7 +8,7 @@ test("economic work dry run conserves every FCR across fees, 26% tax reserve, li
   const ue = proposed.summary.unitEconomics1kUsd;
 
   assert.equal(ue.conservationDriftFcr, 0, "exact integer FCR conservation must hold with zero drift");
-  assert.equal(proposed.summary.solventThreads, 8, "all 8 living Threads must remain solvent after tax and living costs");
+  assert.equal(proposed.summary.solventThreads, proposed.summary.cohortSize, "all cohort Threads must remain solvent after tax and living costs");
   assert.ok(ue.grossGmvUsd > 0 && ue.irsTaxUsd > 0 && ue.fibreAfterTaxProfitUsd > 0 && ue.threadNetSavingsUsd > 0);
   assert.ok(
     proposed.summary.geneCorrelations.standingGainToLowballRefusal >= 0.55,

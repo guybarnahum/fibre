@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ARMS, PLACES, OUT, ambiencePress, live, measure } from "./venue-life.mjs";
+import { locusAxis, locusOrientation, syntheticCohort } from "./cohort.mjs";
+import { ARMS, DIURNAL_PROFILES, PLACES, ambiencePress, live, measure } from "./venue-life.mjs";
 
 const opts = { days: 21, seeds: 6 };
 
-test("today is staging: the two livelihood places hold nearly all public hours", () => {
+test("today is baseline: the two livelihood places hold nearly all public hours", () => {
   const today = measure(ARMS.today, opts);
   assert.ok(today.livelihoodShare >= 0.95, `livelihood share ${today.livelihoodShare}`);
   assert.ok(today.placesUsed <= 3, `places used ${today.placesUsed}`);
@@ -34,14 +35,18 @@ test("a telling brings some who hear of it, and none without tellings", () => {
   assert.equal(measure(ARMS.programs, opts).tellingsPerWeek, 0);
 });
 
-test("a quiet Body is pressed by a loud place, not a quiet one; an ambient-company Body by neither", () => {
-  assert.ok(ambiencePress("Kaleb", PLACES.fendika) > 0.2);
-  assert.equal(ambiencePress("Kaleb", PLACES.abrehot), 0);
-  assert.equal(ambiencePress("Hassan", PLACES.fendika), 0);
+test("a quiet Body is pressed by a loud place, not a quiet one; a dimness Body by neither", () => {
+  const pool = syntheticCohort({ count: 24, seed: "venue-sensory-check" });
+  const quietBody = pool.find((m) => locusOrientation(m, "sensory_load") === "quiet" && locusAxis(m, "sensory_load", "gain") > 0);
+  const dimnessBody = pool.find((m) => locusOrientation(m, "sensory_load") === "dimness");
+  assert.ok(quietBody && dimnessBody, "canonical birth library spans quiet and dimness sensory orientations");
+  assert.ok(ambiencePress(quietBody, PLACES.fendika) > 0.2);
+  assert.equal(ambiencePress(quietBody, PLACES.abrehot), 0);
+  assert.equal(ambiencePress(dimnessBody, PLACES.fendika), 0);
 });
 
-test("a run is fixed by its seed, and no Thread is out at night beyond what staging shows", () => {
+test("a run is fixed by its seed, and diurnal profiles stay quiet overnight", () => {
   const a = live({ days: 7, seed: 3, arm: ARMS.tellings }), b = live({ days: 7, seed: 3, arm: ARMS.tellings });
   assert.deepEqual(a.hoursAt, b.hoursAt);
-  for (const name of Object.keys(OUT)) assert.equal(OUT[name].byHour[2], 0);
+  for (const profile of DIURNAL_PROFILES) assert.equal(profile.byHour[2], 0);
 });

@@ -5,109 +5,32 @@
 // reserve, virtual-bank treasury yield, and buyer/worker reputation.
 //
 // Strict Body single-path contract:
-// - Genes: all 8 living staging Threads' real Dec 12 expressed loci across 7 families
+// - Cohort: universal across any Thread population (`tools/dry-run/cohort.mjs`)
+//   — pass `--snapshot <world.sqlite>` for real living Threads, or run offline
+//   over a deterministic synthetic birth cohort across 7 families
 //   (standing, trust, energy, rest, social_energy, mastery_itch, mood).
 // - Body levels: `bodyLevel` and `inheritedHalfLife` from `core/src/body-level.mjs`.
 // - Regulation: `evaluateIntrinsicRegulation` from `core/src/intrinsic-regulation.mjs`.
 // - Zero gene math outside the core; exact integer FCR conservation (1 FCR = $0.01).
 //
-//   npm run dry-run:economic-work [-- --days 60] [--seeds 30]
+//   npm run dry-run:economic-work [-- --days 60] [--seeds 30] [--snapshot <world.sqlite>] [--count 8]
 import { pathToFileURL } from "node:url";
 import { bodyLevel, DAY_MS, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
 import { evaluateIntrinsicRegulation } from "#core/src/intrinsic-regulation.mjs";
 import { DEFAULT_ORGANISM_POLICY, normalizeOrganismPolicy } from "#core/src/organism-policy.mjs";
+import {
+  loadDryRunCohort,
+  locusAxis,
+  mulberry32,
+  parseFlagNumber,
+  projectionFor,
+  spearmanRho,
+  syntheticCohort,
+} from "./cohort.mjs";
 
-// Real expressed loci for the 8 living staging Threads (Dec 12 snapshot,
-// world-staging-2026-12-12T02-17-24.856Z.sqlite): [orientation, G, T, P].
-export const LIVING_ECONOMIC_GENES = Object.freeze({
-  Kadir: Object.freeze({
-    standing: Object.freeze(["deference", -0.45, 0.22, -0.60]),
-    trust: Object.freeze(["reliability", -0.30, 0.18, 0.27]),
-    energy: Object.freeze(["replenishment", -0.18, -0.87, -0.76]),
-    rest: Object.freeze(["stillness", -0.17, 0.94, -0.55]),
-    social_energy: Object.freeze(["solitude", 0.62, 0.88, 0.93]),
-    mastery_itch: Object.freeze(["unfinished_work", -0.09, -0.74, 0.98]),
-    mood: Object.freeze(["people", -0.50, 0.25, -0.60]),
-  }),
-  Hassan: Object.freeze({
-    standing: Object.freeze(["deference", 0.95, 0.48, -0.25]),
-    trust: Object.freeze(["warmth", -0.30, 0.18, 0.27]),
-    energy: Object.freeze(["replenishment", -0.18, -0.87, -0.76]),
-    rest: Object.freeze(["sleep", 0.92, 0.05, 0.95]),
-    social_energy: Object.freeze(["quiet_company", 0.40, -0.22, 0.15]),
-    mastery_itch: Object.freeze(["unfinished_work", -0.09, -0.74, 0.98]),
-    mood: Object.freeze(["doing", 0.70, -0.92, -0.88]),
-  }),
-  Nathan: Object.freeze({
-    standing: Object.freeze(["deference", -0.45, 0.22, -0.60]),
-    trust: Object.freeze(["warmth", -0.86, 0.64, -0.35]),
-    energy: Object.freeze(["nourishment", 0.90, -0.97, -0.41]),
-    rest: Object.freeze(["solitude", -0.32, 0.65, 0.29]),
-    social_energy: Object.freeze(["company", 0.40, -0.22, 0.15]),
-    mastery_itch: Object.freeze(["repeated_practice", -0.62, 0.97, 0.46]),
-    mood: Object.freeze(["everything", 0.45, -0.15, 0.62]),
-  }),
-  Mikias: Object.freeze({
-    standing: Object.freeze(["deference", -0.86, -0.70, 0.88]),
-    trust: Object.freeze(["reciprocity", 0.44, 0.90, -0.15]),
-    energy: Object.freeze(["nourishment", -0.90, -0.15, -0.58]),
-    rest: Object.freeze(["solitude", -0.45, -0.02, 0.45]),
-    social_energy: Object.freeze(["company", 0.30, 0.12, -0.91]),
-    mastery_itch: Object.freeze(["repeated_practice", -0.62, 0.97, 0.46]),
-    mood: Object.freeze(["everything", -0.88, 0.45, -0.30]),
-  }),
-  Surafel: Object.freeze({
-    standing: Object.freeze(["belonging", 0.45, -0.33, -0.70]),
-    trust: Object.freeze(["warmth", -0.30, 0.18, 0.27]),
-    energy: Object.freeze(["replenishment", 0.26, 0.97, 0.78]),
-    rest: Object.freeze(["stillness", 0.90, -0.62, -0.27]),
-    social_energy: Object.freeze(["solitude", 0.62, 0.88, 0.93]),
-    mastery_itch: Object.freeze(["technique", -0.72, -0.82, 0.20]),
-    mood: Object.freeze(["doing", -0.30, 0.60, 0.15]),
-  }),
-  Kaleb: Object.freeze({
-    standing: Object.freeze(["recognition", 0.88, -0.40, 0.30]),
-    trust: Object.freeze(["reliability", -0.30, 0.18, 0.27]),
-    energy: Object.freeze(["conservation", -0.56, -0.37, 0.95]),
-    rest: Object.freeze(["stillness", -0.41, -0.97, 0.03]),
-    social_energy: Object.freeze(["solitude", 0.62, 0.88, 0.93]),
-    mastery_itch: Object.freeze(["interrupted_learning", -0.98, 0.85, -0.56]),
-    mood: Object.freeze(["people", -0.60, -0.70, 0.88]),
-  }),
-  Habiba: Object.freeze({
-    standing: Object.freeze(["deference", 0.95, 0.48, -0.25]),
-    trust: Object.freeze(["familiarity", 0.58, -0.70, -0.52]),
-    energy: Object.freeze(["nourishment", -0.90, -0.15, -0.58]),
-    rest: Object.freeze(["sleep", -0.45, -0.02, 0.45]),
-    social_energy: Object.freeze(["quiet_company", 0.91, -0.90, 0.55]),
-    mastery_itch: Object.freeze(["unfinished_work", 0.25, 0.16, 0.26]),
-    mood: Object.freeze(["everything", -0.88, 0.45, -0.30]),
-  }),
-  Bontu: Object.freeze({
-    standing: Object.freeze(["belonging", -0.70, -0.10, 0.62]),
-    trust: Object.freeze(["reciprocity", 0.44, 0.90, -0.15]),
-    energy: Object.freeze(["nourishment", -0.90, -0.15, -0.58]),
-    rest: Object.freeze(["stillness", 0.90, -0.62, -0.27]),
-    social_energy: Object.freeze(["company", 0.30, 0.12, -0.91]),
-    mastery_itch: Object.freeze(["repeated_practice", 0.30, -0.50, -0.23]),
-    mood: Object.freeze(["everything", -0.88, 0.45, -0.30]),
-  }),
-});
+export { spearmanRho };
 
-const NAMES = Object.freeze(Object.keys(LIVING_ECONOMIC_GENES));
-
-// Craft affinities reflecting distinct emerging livelihoods across the 8 Threads.
-const CRAFT_AFFINITY = Object.freeze({
-  Kadir: "research",
-  Hassan: "editorial",
-  Nathan: "analysis",
-  Mikias: "research",
-  Surafel: "editorial",
-  Kaleb: "translation",
-  Habiba: "editorial",
-  Bontu: "analysis",
-});
-
+const DEFAULT_COHORT = syntheticCohort({ count: 8, seed: "economic-work-cohort" });
 const CRAFTS = Object.freeze(["research", "editorial", "analysis", "translation"]);
 
 const BUYER_ARCHETYPES = Object.freeze([
@@ -158,73 +81,14 @@ const POLICY = normalizeOrganismPolicy({
   enabledFamilies: [...FAMILIES],
 });
 
-function mulberry32(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6D2B79F5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 function sigmoid(x, temperature = SPECIES.choiceTemperature) {
   return 1 / (1 + Math.exp(-x / temperature));
-}
-
-function genomeProjectionFor(name, { neutral = false } = {}) {
-  const genes = LIVING_ECONOMIC_GENES[name];
-  return FAMILIES.map((family) => {
-    const [orientation, gain, feltThreshold, persistence] = genes[family];
-    return {
-      family,
-      kind: "directional",
-      orientation,
-      positions: neutral
-        ? { gain: 0, feltThreshold: 0, persistence: 0 }
-        : { gain, feltThreshold, persistence },
-    };
-  });
-}
-
-// Spearman rank correlation (with mid-rank tie handling) for verifying that
-// inherited loci genuinely shape per-Thread economic behavior.
-export function spearmanRho(xs, ys) {
-  const n = xs.length;
-  if (n < 3 || n !== ys.length) return 0;
-  const rank = (arr) => {
-    const indexed = arr.map((v, i) => ({ v, i })).sort((a, b) => a.v - b.v);
-    const out = new Array(n);
-    let i = 0;
-    while (i < n) {
-      let j = i;
-      while (j + 1 < n && indexed[j + 1].v === indexed[i].v) j += 1;
-      const avgRank = (i + j) / 2 + 1;
-      for (let k = i; k <= j; k += 1) out[indexed[k].i] = avgRank;
-      i = j + 1;
-    }
-    return out;
-  };
-  const rx = rank(xs);
-  const ry = rank(ys);
-  const mean = (n + 1) / 2;
-  let num = 0;
-  let dx2 = 0;
-  let dy2 = 0;
-  for (let i = 0; i < n; i += 1) {
-    const dx = rx[i] - mean;
-    const dy = ry[i] - mean;
-    num += dx * dy;
-    dx2 += dx * dx;
-    dy2 += dy * dy;
-  }
-  return dx2 === 0 || dy2 === 0 ? 0 : num / Math.sqrt(dx2 * dy2);
 }
 
 // Evaluate the Thread's living Body strictly on the canonical regulation path:
 // World facts + canonical `bodyLevel` states -> `evaluateIntrinsicRegulation`.
 function evaluateBodyForWork({
-  name,
+  member,
   neutral,
   partnerId,
   partnerTrust,
@@ -288,7 +152,7 @@ function evaluateBodyForWork({
       },
       evidenceRefs: ["econ:market"],
     },
-    urgeProjection: genomeProjectionFor(name, { neutral }),
+    urgeProjection: projectionFor(member, FAMILIES, { neutral }),
     organismPolicy: POLICY,
   });
 
@@ -322,6 +186,7 @@ function pruneEvents(events, nowMs, maxAgeMs) {
 export function simulateEconomy({
   days = 60,
   seeds = 30,
+  cohort = DEFAULT_COHORT,
   neutralGenome = false,
   withBuyerMemory = true,
   withSubcontracting = true,
@@ -331,7 +196,10 @@ export function simulateEconomy({
   withReputation = true,
   withBankYield = true,
 } = {}) {
-  const aggregate = Object.fromEntries(NAMES.map((name) => [name, {
+  const membersByName = Object.fromEntries(cohort.map((m) => [m.name, m]));
+  const names = cohort.map((m) => m.name);
+  const craftAffinity = Object.fromEntries(cohort.map((m, i) => [m.name, CRAFTS[i % CRAFTS.length]]));
+  const aggregate = Object.fromEntries(names.map((name) => [name, {
     creditsSum: 0,
     minCreditsSum: 0,
     grossSum: 0,
@@ -393,12 +261,12 @@ export function simulateEconomy({
       threadInterestPaid: 0,
     };
 
-    const state = Object.fromEntries(NAMES.map((name) => {
-      const genes = LIVING_ECONOMIC_GENES[name];
-      const pStanding = neutralGenome ? 0 : genes.standing[3];
-      const pTrust = neutralGenome ? 0 : genes.trust[3];
-      const pMood = neutralGenome ? 0 : genes.mood[3];
-      const partners = [...BUYER_ARCHETYPES.map((b) => b.id), ...NAMES.filter((n) => n !== name)];
+    const state = Object.fromEntries(cohort.map((member) => {
+      const name = member.name;
+      const pStanding = neutralGenome ? 0 : locusAxis(member, "standing", "persistence");
+      const pTrust = neutralGenome ? 0 : locusAxis(member, "trust", "persistence");
+      const pMood = neutralGenome ? 0 : locusAxis(member, "mood", "persistence");
+      const partners = [...BUYER_ARCHETYPES.map((b) => b.id), ...names.filter((n) => n !== name)];
       return [name, {
         credits: SPECIES.startingCredits,
         creditsAtMid: SPECIES.startingCredits,
@@ -476,11 +344,11 @@ export function simulateEconomy({
       const dayStartMs = baseEpochMs + day * DAY_MS;
 
       if (day === splitDay) {
-        for (const name of NAMES) state[name].creditsAtMid = state[name].credits;
+        for (const name of names) state[name].creditsAtMid = state[name].credits;
       }
 
       // 1. Daily living costs, virtual-bank interest accrual, and craft hunger buildup.
-      for (const name of NAMES) {
+      for (const name of names) {
         const st = state[name];
         st.hoursSinceCraft = Math.min(144, st.hoursSinceCraft + 24);
 
@@ -526,9 +394,9 @@ export function simulateEconomy({
         const pay = Math.round(grossBase);
         const candidates = [];
 
-        for (const name of NAMES) {
+        for (const name of names) {
           const st = state[name];
-          const craftFit = CRAFT_AFFINITY[name] === primaryCraft ? 1.0 : 0.30;
+          const craftFit = craftAffinity[name] === primaryCraft ? 1.0 : 0.30;
           const reachProb = withReputation
             ? Math.max(0.45, Math.min(0.95, 0.50 + 0.42 * st.reputation))
             : 0.72;
@@ -554,7 +422,7 @@ export function simulateEconomy({
             + wound * 0.45;
 
           const body = evaluateBodyForWork({
-            name,
+            member: membersByName[name],
             neutral: neutralGenome,
             partnerId: buyer.id,
             partnerTrust: trust,
@@ -640,8 +508,8 @@ export function simulateEconomy({
           const targetCraft = secondaryCraft ?? primaryCraft;
           const subPay = Math.round(winner.quotedPay * SPECIES.subcontractSliceShare);
           if (prime.credits >= subPay) {
-            const peers = NAMES
-              .filter((p) => p !== winner.name && CRAFT_AFFINITY[p] === targetCraft)
+            const peers = names
+              .filter((p) => p !== winner.name && craftAffinity[p] === targetCraft)
               .sort((a, b) => state[b].reputation - state[a].reputation);
             for (const peerName of peers) {
               const peer = state[peerName];
@@ -650,7 +518,7 @@ export function simulateEconomy({
                 ? Math.max(0.2, peer.credits / SPECIES.dailyLivingCost)
                 : SPECIES.runwayComfortDays + 15;
               const pBody = evaluateBodyForWork({
-                name: peerName,
+                member: membersByName[peerName],
                 neutral: neutralGenome,
                 partnerId: winner.name,
                 partnerTrust: withBuyerMemory ? peer.partnerTrust[winner.name] : 0.72,
@@ -766,7 +634,7 @@ export function simulateEconomy({
     }
 
     let seedThreadDelta = 0;
-    for (const name of NAMES) {
+    for (const name of names) {
       const st = state[name];
       const delta = st.credits - SPECIES.startingCredits;
       seedThreadDelta += delta;
@@ -794,21 +662,21 @@ export function simulateEconomy({
     ledger.threadNetSavingsDelta += seedThreadDelta;
   }
 
-  const perThread = NAMES.map((name) => {
+  const perThread = cohort.map((member) => {
+    const name = member.name;
     const a = aggregate[name];
     const totalChoices = a.accepted + a.refused;
     const delivered = a.deliveredAccepted + a.deliveredRejected;
-    const genes = LIVING_ECONOMIC_GENES[name];
     return {
       name,
-      craft: CRAFT_AFFINITY[name],
+      craft: craftAffinity[name],
       genes: {
-        standingGain: genes.standing[1],
-        trustGain: genes.trust[1],
-        energyGain: genes.energy[1],
-        restGain: genes.rest[1],
-        socialEnergyGain: genes.social_energy[1],
-        masteryGain: genes.mastery_itch[1],
+        standingGain: locusAxis(member, "standing", "gain"),
+        trustGain: locusAxis(member, "trust", "gain"),
+        energyGain: locusAxis(member, "energy", "gain"),
+        restGain: locusAxis(member, "rest", "gain"),
+        socialEnergyGain: locusAxis(member, "social_energy", "gain"),
+        masteryGain: locusAxis(member, "mastery_itch", "gain"),
       },
       endCredits: Math.round(a.creditsSum / seeds),
       minCredits: Math.round(a.minCreditsSum / seeds),
@@ -846,12 +714,12 @@ export function simulateEconomy({
 
   const m1MeanNet = Math.round(perThread.reduce((s, t) => s + t.m1NetDelta, 0) / perThread.length);
   const m2MeanNet = Math.round(perThread.reduce((s, t) => s + t.m2NetDelta, 0) / perThread.length);
-  const m1Lowball = NAMES.reduce((s, n) => s + aggregate[n].m1LowballAccepted, 0)
-    / Math.max(1, NAMES.reduce((s, n) => s + aggregate[n].m1LowballSeen, 0));
-  const m2Lowball = NAMES.reduce((s, n) => s + aggregate[n].m2LowballAccepted, 0)
-    / Math.max(1, NAMES.reduce((s, n) => s + aggregate[n].m2LowballSeen, 0));
+  const m1Lowball = names.reduce((s, n) => s + aggregate[n].m1LowballAccepted, 0)
+    / Math.max(1, names.reduce((s, n) => s + aggregate[n].m1LowballSeen, 0));
+  const m2Lowball = names.reduce((s, n) => s + aggregate[n].m2LowballAccepted, 0)
+    / Math.max(1, names.reduce((s, n) => s + aggregate[n].m2LowballSeen, 0));
 
-  // Spearman gene -> behavior correlations across the 8 living Threads (using unconfounded rates).
+  // Spearman gene -> behavior correlations across the cohort (using unconfounded rates).
   const geneCorrelations = {
     standingGainToLowballRefusal: Number(spearmanRho(
       perThread.map((t) => t.genes.standingGain),
@@ -872,7 +740,7 @@ export function simulateEconomy({
   };
 
   // Annualized unit economics per 1,000 active Threads (USD, 100 FCR = $1.00).
-  const scaleTo1kThreadsYear = (1000 / NAMES.length) * (365 / days) / (seeds * 100);
+  const scaleTo1kThreadsYear = (1000 / names.length) * (365 / days) / (seeds * 100);
   const unitEconomics1kUsd = {
     grossGmvUsd: Math.round(ledger.grossBuyerPaid * scaleTo1kThreadsYear),
     externalVendorsUsd: Math.round(ledger.externalVendors * scaleTo1kThreadsYear),
@@ -886,6 +754,7 @@ export function simulateEconomy({
 
   return {
     summary: {
+      cohortSize: cohort.length,
       meanEndCredits,
       creditSpread: Math.max(...endCreditsList) - Math.min(...endCreditsList),
       solventThreads: solventCount,
@@ -914,35 +783,29 @@ function pct(v) { return `${(v * 100).toFixed(1)}%`; }
 function usd(fcr) { return `$${(fcr / 100).toFixed(0)}`; }
 function usdK(amount) { return `$${(amount / 1000).toFixed(0)}k`; }
 
-function parseArgs(argv) {
-  let days = 60;
-  let seeds = 30;
-  for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === "--days" && argv[i + 1]) { days = Number(argv[i + 1]); i += 1; }
-    else if (argv[i] === "--seeds" && argv[i + 1]) { seeds = Number(argv[i + 1]); i += 1; }
-  }
-  return { days, seeds };
-}
-
 function main() {
-  const { days, seeds } = parseArgs(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  const days = parseFlagNumber(argv, "--days", 60);
+  const seeds = parseFlagNumber(argv, "--seeds", 30);
+  const loaded = loadDryRunCohort({ argv, count: 8, seed: "economic-work-cohort" });
+  const cohort = loaded.threads;
   const arms = [
-    ["proposed (living genes + bodyLevel + subcontracting + 26% tax/fees + bank yield)", simulateEconomy({ days, seeds })],
-    ["ablate: neutral species genome (no genetic individuality)", simulateEconomy({ days, seeds, neutralGenome: true })],
-    ["ablate: no buyer trust/wound memory", simulateEconomy({ days, seeds, withBuyerMemory: false })],
-    ["ablate: no peer Thread subcontracting", simulateEconomy({ days, seeds, withSubcontracting: false })],
-    ["ablate: no Body fatigue / burnout guard", simulateEconomy({ days, seeds, withFatigueGuard: false })],
-    ["ablate: no 26% tax & platform fees (gross-only illusion)", simulateEconomy({ days, seeds, withFeesAndTax: false })],
-    ["ablate: no daily living costs (zero survival stakes)", simulateEconomy({ days, seeds, withLivingCosts: false })],
-    ["ablate: no reputation feedback", simulateEconomy({ days, seeds, withReputation: false })],
+    ["proposed (genes + bodyLevel + subcontracting + 26% tax/fees + bank yield)", simulateEconomy({ days, seeds, cohort })],
+    ["ablate: neutral species genome (no genetic individuality)", simulateEconomy({ days, seeds, cohort, neutralGenome: true })],
+    ["ablate: no buyer trust/wound memory", simulateEconomy({ days, seeds, cohort, withBuyerMemory: false })],
+    ["ablate: no peer Thread subcontracting", simulateEconomy({ days, seeds, cohort, withSubcontracting: false })],
+    ["ablate: no Body fatigue / burnout guard", simulateEconomy({ days, seeds, cohort, withFatigueGuard: false })],
+    ["ablate: no 26% tax & platform fees (gross-only illusion)", simulateEconomy({ days, seeds, cohort, withFeesAndTax: false })],
+    ["ablate: no daily living costs (zero survival stakes)", simulateEconomy({ days, seeds, cohort, withLivingCosts: false })],
+    ["ablate: no reputation feedback", simulateEconomy({ days, seeds, cohort, withReputation: false })],
   ];
 
-  console.log(`G1 Economic Work & Unit-Economics Dry Run (ADR-0047) · ${days} days · ${seeds} seeds · 8 living Threads (100 FCR = $1)\n`);
+  console.log(`G1 Economic Work & Unit-Economics Dry Run (ADR-0047) · ${days} days · ${seeds} seeds · ${cohort.length} Threads (${loaded.source}) (100 FCR = $1)\n`);
   for (const [label, res] of arms) {
     const s = res.summary;
     console.log(`■ ${label}`);
     console.log(
-      `  end=${usd(s.meanEndCredits)} (spread ${usd(s.creditSpread)}, solvent ${s.solventThreads}/8, insolvent ${s.insolventDaysPerRun} d) · `
+      `  end=${usd(s.meanEndCredits)} (spread ${usd(s.creditSpread)}, solvent ${s.solventThreads}/${s.cohortSize}, insolvent ${s.insolventDaysPerRun} d) · `
       + `fair ${pct(s.fairAcceptRate)} vs lowball ${pct(s.lowballAcceptRate)} (sel +${pct(s.dignitySelectivity)}) · `
       + `buyer-ok ${pct(s.buyerAcceptRate)} (multi ${pct(s.multiCraftAcceptRate)}) · `
       + `overload ${pct(s.overloadRate)} · subcontracts ${s.subcontractsPerRun}/run · drift ${s.unitEconomics1kUsd.conservationDriftFcr} FCR`,
@@ -960,7 +823,7 @@ function main() {
     + `lowball accept: H1 ${pct(st.m1LowballAcceptRate)} → H2 ${pct(st.m2LowballAcceptRate)}`,
   );
 
-  console.log("\nGene → Behavior Spearman Rank Correlations (proposed, n=8 living Threads):");
+  console.log(`\nGene → Behavior Spearman Rank Correlations (proposed, n=${cohort.length} Threads):`);
   console.log(
     `  standing.gain → lowball refusal ρ=${rho.standingGainToLowballRefusal} · `
     + `rest.gain → tired refusal ρ=${rho.restGainToTiredRefusal} · `
@@ -978,7 +841,7 @@ function main() {
   console.log("\nPer-Thread breakdown (proposed arm):");
   for (const t of prop.perThread) {
     console.log(
-      `  ${t.name.padEnd(8)} (${t.craft.padEnd(11)}) end=${usd(t.endCredits).padStart(5)} (min ${usd(t.minCredits).padStart(4)}) · `
+      `  ${t.name.slice(0, 18).padEnd(18)} (${t.craft.padEnd(11)}) end=${usd(t.endCredits).padStart(5)} (min ${usd(t.minCredits).padStart(4)}) · `
       + `jobs=${String(t.acceptPerRun).padStart(4)} · sub=${String(t.subcontractsGivenPerRun).padStart(3)}/${String(t.subcontractsTakenPerRun).padStart(3)} · `
       + `fair ${pct(t.fairAcceptRate).padStart(5)} vs low ${pct(t.lowballAcceptRate).padStart(5)} · `
       + `ok ${pct(t.buyerAcceptRate).padStart(5)} · ovld ${pct(t.overloadRate).padStart(5)}`,

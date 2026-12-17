@@ -28,22 +28,28 @@
 // by what; attitude sets the sign; fates open and close; an abandoned
 // story's worry fades; nothing pins.
 //
-//   npm run dry-run:their-shoes [-- --days 60] [--seeds 20]
+//   npm run dry-run:their-shoes [-- --days 60] [--seeds 20] [--snapshot <world.sqlite>] [--count 8]
 import { pathToFileURL } from "node:url";
+import {
+  loadDryRunCohort,
+  locusAxis,
+  locusTuple,
+  mulberry32,
+  parseFlagNumber,
+  syntheticCohort,
+} from "./cohort.mjs";
 
-// [orientation, G, T, P] by family, from the Dec 9 snapshot.
-export const GENES = {
-  Kadir: { standing: ["deference", -0.45, 0.22, -0.6], safety: ["help_from_known_person", 0.77, -0.44, 0.72], attachment: ["shared_presence", -0.55, -0.18, 0.31], mastery: ["unfinished_work", -0.09, -0.74, 0.98] },
-  Hassan: { standing: ["deference", 0.95, 0.48, -0.25], safety: ["shelter", 0.24, 0.45, 0.63], attachment: ["familiar_person", -0.14, -0.69, -0.55], mastery: ["unfinished_work", -0.09, -0.74, 0.98] },
-  Nathan: { standing: ["deference", -0.45, 0.22, -0.6], safety: ["help_from_known_person", 0.77, -0.44, 0.72], attachment: ["reciprocal_contact", -0.94, 0.33, -0.21], mastery: ["repeated_practice", -0.62, 0.97, 0.46] },
-  Mikias: { standing: ["deference", -0.86, -0.7, 0.88], safety: ["distance_from_threat", 0.46, -0.94, -0.04], attachment: ["caregiver", 0.42, -0.97, 0.95], mastery: ["repeated_practice", -0.62, 0.97, 0.46] },
-  Surafel: { standing: ["belonging", 0.45, -0.33, -0.7], safety: ["shelter", 0.24, 0.45, 0.63], attachment: ["shared_presence", -0.55, -0.18, 0.31], mastery: ["technique", -0.72, -0.82, 0.2] },
-  Kaleb: { standing: ["recognition", 0.88, -0.4, 0.3], safety: ["distance_from_threat", -0.51, -0.7, -0.99], attachment: ["familiar_person", -0.14, -0.69, -0.55], mastery: ["interrupted_learning", -0.98, 0.85, -0.56] },
-  Habiba: { standing: ["deference", 0.95, 0.48, -0.25], safety: ["distance_from_threat", 0.46, -0.94, -0.04], attachment: ["reciprocal_contact", -0.94, 0.33, -0.21], mastery: ["unfinished_work", 0.25, 0.16, 0.26] },
-  Bontu: { standing: ["belonging", -0.7, -0.1, 0.62], safety: ["shelter", 0.24, 0.45, 0.63], attachment: ["shared_presence", 0.7, 0.98, -0.19], mastery: ["repeated_practice", 0.3, -0.5, -0.23] },
-};
-const NAMES = Object.keys(GENES);
+export const DEFAULT_COHORT = syntheticCohort({ count: 8, seed: "their-shoes-cohort" });
 const felt = ([, G, T]) => ({ gain: 2 ** G, threshold: Math.min(0.85, 0.05 * 2 ** (-2 * T)) });
+const genesFor = (member, speciesOnly) => {
+  const get = (family) => speciesOnly ? ["undirected", 0, 0, 0] : locusTuple(member, family);
+  return {
+    standing: get("standing"),
+    safety: get("safety_threat"),
+    attachment: get("attachment_proximity"),
+    mastery: get("mastery_itch"),
+  };
+};
 
 // What happened to someone, the family its own life would feel it through, and how much (signed: good or bad for them).
 export const SITUATIONS = {
@@ -66,10 +72,6 @@ export const SPECIES = {
   fateHoldsDays: 7, fateHalfLifeDays: 21, floorWeight: 1, // as missing eases (Guy, Dec 8)
 };
 
-function seeded(seed) {
-  let state = seed >>> 0 || 1;
-  return () => { state ^= state << 13; state ^= state >>> 17; state ^= state << 5; return (state >>> 0) / 4_294_967_296; };
-}
 const pick = (random, table) => { let r = random() * table.reduce((a, [, p]) => a + p, 0); for (const [k, p] of table) { r -= p; if (r < 0) return k; } return table.at(-1)[0]; };
 
 // How worried it still is about someone in danger, `days` after it last read of them.
@@ -79,10 +81,11 @@ export function fateWorry({ worry, care, days, persistence, arm }) {
   return worry * (floor + (1 - floor) * 2 ** (-Math.max(0, days - SPECIES.fateHoldsDays) / (SPECIES.fateHalfLifeDays * 2 ** (2 * persistence))));
 }
 
-export function live({ days, seed, arm }) {
-  const random = seeded(seed);
-  return NAMES.map((name) => {
-    const genes = arm.species ? Object.fromEntries(Object.entries(GENES[name]).map(([f, [o]]) => [f, [o, 0, 0, 0]])) : GENES[name];
+export function live({ days, seed, arm, cohort = DEFAULT_COHORT }) {
+  const random = mulberry32(seed * 2654435761);
+  return cohort.map((member) => {
+    const name = member.name;
+    const genes = genesFor(member, arm.species === true);
     const P = genes.attachment[3];
     const out = { name, moments: { standing: 0, attachment: 0, safety: 0, mastery: 0 }, good: 0, bad: 0, flipped: 0, opened: 0, relief: 0, grief: 0,
       abandoned: [], sittings: 0 };
@@ -157,33 +160,31 @@ export const ARMS = {
 };
 
 function main(argv) {
-  const o = { days: 60, seeds: 20 };
-  for (let i = 0; i < argv.length; i += 2) {
-    if (argv[i] === "--days") o.days = Number(argv[i + 1]);
-    else if (argv[i] === "--seeds") o.seeds = Number(argv[i + 1]);
-    else throw new TypeError("usage: dry-run:their-shoes [-- --days 60] [--seeds 20]");
-  }
+  const days = parseFlagNumber(argv, "--days", 60);
+  const seeds = parseFlagNumber(argv, "--seeds", 20);
+  const loaded = loadDryRunCohort({ argv, count: 8, seed: "their-shoes-cohort" });
+  const cohort = loaded.threads;
   const mean = (xs) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
   const pct = (v) => `${Math.round(100 * v)}%`;
-  console.log(`Their-shoes dry run · 8 living Threads' standing, safety, attachment and mastery genes · a sitting a day · ${o.days} days · ${o.seeds} seeds`);
+  console.log(`Their-shoes dry run · ${cohort.length} Threads (${loaded.source}) · a sitting a day · ${days} days · ${seeds} seeds`);
   for (const [label, arm] of Object.entries(ARMS)) {
-    const runs = Array.from({ length: o.seeds }, (_, i) => live({ days: o.days, seed: i + 1, arm }));
+    const runs = Array.from({ length: seeds }, (_, i) => live({ days, seed: i + 1, arm, cohort }));
     const all = runs.flat();
     const per = (f) => mean(all.map(f));
-    const felt = (t) => Object.values(t.moments).reduce((a, b) => a + b, 0);
+    const feltCount = (t) => Object.values(t.moments).reduce((a, b) => a + b, 0);
     const abandoned = all.flatMap((t) => t.abandoned);
-    console.log(`\n■ ${label}: felt for someone ${(per(felt) / o.days).toFixed(2)} times a sitting · good ${pct(per((t) => t.good) / Math.max(1, per(felt)))} · from disliking them (signs turned) ${pct(per((t) => t.flipped) / Math.max(1, per(felt)))}`
+    console.log(`\n■ ${label}: felt for someone ${(per(feltCount) / days).toFixed(2)} times a sitting · good ${pct(per((t) => t.good) / Math.max(1, per(feltCount)))} · from disliking them (signs turned) ${pct(per((t) => t.flipped) / Math.max(1, per(feltCount)))}`
       + ` · fates opened ${per((t) => t.opened).toFixed(1)} · relief ${per((t) => t.relief).toFixed(2)} · grief ${per((t) => t.grief).toFixed(2)}`
       + ` · abandoned worries still felt at 14/30/60/120 days ${pct(mean(abandoned.map((a) => +a.felt14)))}/${pct(mean(abandoned.map((a) => +a.felt30)))}/${pct(mean(abandoned.map((a) => +a.felt60)))}/${pct(mean(abandoned.map((a) => +a.felt120)))}`
       + ` (bond ≥ 0.15: ${pct(mean(abandoned.filter((a) => a.care >= 0.15).map((a) => +a.felt60)))} at 60 days, of ${abandoned.filter((a) => a.care >= 0.15).length})`);
     if (label !== "as designed" && label !== "ablate: species genome (no genes)") continue;
     console.log("    who is moved by what (felt per 10 sittings: slights/praise · loss · danger · success/failure):");
-    for (const name of NAMES) {
-      const rows = all.filter((t) => t.name === name);
-      const m = (f) => (10 * mean(rows.map((t) => t.moments[f])) / o.days).toFixed(1);
+    for (const member of cohort) {
+      const rows = all.filter((t) => t.name === member.name);
+      const m = (f) => (10 * mean(rows.map((t) => t.moments[f])) / days).toFixed(1);
       const left = rows.flatMap((t) => t.abandoned);
-      console.log(`      ${name.padEnd(8)} standing ${m("standing").padStart(4)} · attachment ${m("attachment").padStart(4)} · safety ${m("safety").padStart(4)} · mastery ${m("mastery").padStart(4)}`
-        + ` · an abandoned worry still felt at 30/60 days ${pct(mean(left.map((a) => +a.felt30)))}/${pct(mean(left.map((a) => +a.felt60)))} (attachment persistence ${GENES[name].attachment[3]})`);
+      console.log(`      ${member.name.slice(0, 18).padEnd(18)} standing ${m("standing").padStart(4)} · attachment ${m("attachment").padStart(4)} · safety ${m("safety").padStart(4)} · mastery ${m("mastery").padStart(4)}`
+        + ` · an abandoned worry still felt at 30/60 days ${pct(mean(left.map((a) => +a.felt30)))}/${pct(mean(left.map((a) => +a.felt60)))} (attachment persistence ${locusAxis(member, "attachment_proximity", "persistence")})`);
     }
   }
 }

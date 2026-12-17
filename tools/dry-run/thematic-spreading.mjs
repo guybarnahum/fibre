@@ -4,31 +4,40 @@
 // is more likely the stronger its felt pull (softmax), never certain.
 // Reflection is a stand-in too: it acts only on what the Body felt (a lift,
 // fullness, felt progress, a liking that faded), with chance.
-// usage: npm run dry-run:thematic-spreading > .fibre/dry-run/thematic-spreading.json
+// usage: npm run dry-run:thematic-spreading [-- --snapshot <world.sqlite>] [--count 8]
 import { pathToFileURL } from "node:url";
 import { bodyLevel, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
+import {
+  loadDryRunCohort,
+  locusAxis,
+  mulberry32,
+  spearmanRho,
+  syntheticCohort,
+} from "./cohort.mjs";
 
-export const GENES = { // exploration gain/persist, mastery gain/persist, social gain (staging, Nov 24)
-  Kadir:[-0.92,-0.71,-0.09,0.98,0.12], Hassan:[0.97,-0.93,-0.09,0.98,0.94], Nathan:[0.87,0.38,-0.62,0.46,0.12],
-  Mikias:[-0.92,-0.71,-0.62,0.46,-0.14], Surafel:[-0.23,0.98,-0.72,0.2,0.3], Kaleb:[0.06,0.43,-0.98,-0.56,-0.49],
-  Habiba:[-0.23,0.98,0.25,0.26,-0.14], Bontu:[0.97,-0.93,0.3,-0.23,0.35] };
-const SECTORS = 21, THEMES = 630; // a world of 630 themes, thirty in each of ISIC's 21 sections
+export const DEFAULT_COHORT = syntheticCohort({ count: 8, seed: "thematic-spreading-cohort" });
+const SECTORS = 21, THEMES = 630;
 const sectorOf = (theme) => theme % SECTORS;
 const FLOOR = 0.35, BUILD = 12, HOLD = 168, DAY = 24;
-const GLOW = +(process.env.GLOW ?? 3.5), LIKE = +(process.env.LIKE ?? 1.2), HABITUATION_DEFAULT = +(process.env.HAB ?? 2); // felt edges: competence felt as getting somewhere; a curiosity still liked
-
-function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32); }
+const GLOW = +(process.env.GLOW ?? 3.5), LIKE = +(process.env.LIKE ?? 1.2), HABITUATION_DEFAULT = +(process.env.HAB ?? 2);
 
 export function run({ days = 90, seed = 1, fullness = true, itch = true, bodyInReflection = true, social = true,
-  habituation = HABITUATION_DEFAULT, fullnessByGain = process.env.FULLNESS_BY_GAIN === "1" } = {}) {
+  habituation = HABITUATION_DEFAULT, fullnessByGain = process.env.FULLNESS_BY_GAIN === "1", cohort = DEFAULT_COHORT } = {}) {
   const HABITUATION = habituation;
-  const rand = rng(seed);
+  const rand = mulberry32(seed * 1664525 + 1013904223);
   const at = (h) => h * HOUR_MS;
-  const people = Object.entries(GENES).map(([name, [eg, ep, mg, mp, sg]]) => ({
-    name, eg: 2 ** eg, ep, mg: 2 ** mg, mp, sg: 2 ** sg,
-    themes: new Map([[0, { kind: "pursuit", met: Array.from({ length: 40 }, (_, i) => -i * 4), last: 0, since: 0, lifts: [] }]]), // today: one shared theme, long held
-    novelty: [], held: new Set([0]),
-  }));
+  const people = cohort.map((member) => {
+    const eg = locusAxis(member, "exploration", "gain");
+    const ep = locusAxis(member, "exploration", "persistence");
+    const mg = locusAxis(member, "mastery_itch", "gain");
+    const mp = locusAxis(member, "mastery_itch", "persistence");
+    const sg = locusAxis(member, "social_contact", "gain");
+    return {
+      name: member.name, eg: 2 ** eg, ep, mg: 2 ** mg, mp, sg: 2 ** sg,
+      themes: new Map([[0, { kind: "pursuit", met: Array.from({ length: 40 }, (_, i) => -i * 4), last: 0, since: 0, lifts: [] }]]),
+      novelty: [], held: new Set([0]),
+    };
+  });
   const satiety = (p, t, h) => bodyLevel({ at: at(h), events: p.themes.get(t).met.map((m) => ({ at: at(m), size: 0.35 })),
     halfLife: inheritedHalfLife(2 * DAY * HOUR_MS, p.ep), bound: { saturate: 1 } }).level;
   const noveltyOf = (p, h) => bodyLevel({ at: at(h), events: p.novelty.filter((e) => e.at <= h).map((e) => ({ at: at(e.at), size: e.size })),
@@ -136,19 +145,15 @@ function snapshot(people) {
 
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const r2 = (x) => Math.round(x * 100) / 100;
-function spearman(xs, ys) {
-  const rank = (v) => { const s = [...v].sort((a, b) => a - b); return v.map((x) => (s.indexOf(x) + s.lastIndexOf(x)) / 2); };
-  const a = rank(xs), b = rank(ys), ma = mean(a), mb = mean(b);
-  const c = a.reduce((s, x, i) => s + (x - ma) * (b[i] - mb), 0);
-  return c / Math.sqrt(a.reduce((s, x) => s + (x - ma) ** 2, 0) * b.reduce((s, y) => s + (y - mb) ** 2, 0));
-}
 
 // The study: 30 seeds, the full design and one ablation per Body piece, and
 // genes against outcomes per Thread.
-function main() {
+function main(argv = []) {
+  const loaded = loadDryRunCohort({ argv, count: 8, seed: "thematic-spreading-cohort" });
+  const cohort = loaded.threads;
   const SEEDS = Array.from({ length: 30 }, (_, i) => i + 1);
   function study(label, options) {
-    const runs = SEEDS.map((seed) => run({ ...options, seed }));
+    const runs = SEEDS.map((seed) => run({ ...options, seed, cohort }));
     const at = (d) => runs.map((r) => r.series[d]);
     const report = (d) => {
       const s = at(d);
@@ -165,18 +170,26 @@ function main() {
   const ablations = [study("without fullness", { fullness: false }), study("without the pursuit itch", { itch: false }),
     study("without habituation", { habituation: Infinity }), study("no talk between Threads", { social: false })];
 
-  // Genes against outcomes, per Thread, day 60, averaged over seeds.
-  const names = Object.keys(GENES);
-  const perThread = names.map((name, i) => ({ name, eg: GENES[name][0], mp: GENES[name][3], mg: GENES[name][2],
+  const perThread = cohort.map((member, i) => ({
+    name: member.name,
+    eg: locusAxis(member, "exploration", "gain"),
+    mp: locusAxis(member, "mastery_itch", "persistence"),
+    mg: locusAxis(member, "mastery_itch", "gain"),
     pursuits: r2(mean(full.runs.map((r) => r.series.at(-1).pursuits[i]))),
     curiosities: r2(mean(full.runs.map((r) => r.series.at(-1).curiosities[i]))),
-    sectors: r2(mean(full.runs.map((r) => r.series.at(-1).sectors[i]))) }));
-  const out = { proposed: full.days, daily: full.daily, ablations: ablations.map((a) => ({ label: a.label, days: a.days, daily: a.daily })), perThread,
-    genes: { "exploration gain ~ curiosities": r2(spearman(perThread.map((p) => p.eg), perThread.map((p) => p.curiosities))),
-      "mastery gain ~ pursuits": r2(spearman(perThread.map((p) => p.mg), perThread.map((p) => p.pursuits))),
-      "mastery persistence ~ pursuits": r2(spearman(perThread.map((p) => p.mp), perThread.map((p) => p.pursuits))),
-      "exploration gain ~ sectors": r2(spearman(perThread.map((p) => p.eg), perThread.map((p) => p.sectors))) } };
+    sectors: r2(mean(full.runs.map((r) => r.series.at(-1).sectors[i]))),
+  }));
+  const out = {
+    source: loaded.source, cohortSize: cohort.length,
+    proposed: full.days, daily: full.daily, ablations: ablations.map((a) => ({ label: a.label, days: a.days, daily: a.daily })), perThread,
+    genes: {
+      "exploration gain ~ curiosities": r2(spearmanRho(perThread.map((p) => p.eg), perThread.map((p) => p.curiosities))),
+      "mastery gain ~ pursuits": r2(spearmanRho(perThread.map((p) => p.mg), perThread.map((p) => p.pursuits))),
+      "mastery persistence ~ pursuits": r2(spearmanRho(perThread.map((p) => p.mp), perThread.map((p) => p.pursuits))),
+      "exploration gain ~ sectors": r2(spearmanRho(perThread.map((p) => p.eg), perThread.map((p) => p.sectors))),
+    },
+  };
   console.log(JSON.stringify(out, null, 1));
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv.slice(2));

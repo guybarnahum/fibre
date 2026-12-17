@@ -19,22 +19,26 @@
 // stronger the felt pull (softmax), never certain. Arms: ambience felt or not,
 // all else equal; the lens cure's felt places are on in both.
 //
-//   npm run dry-run:ambience [-- --world staging|wide] [--days 14] [--seeds 30]
+//   npm run dry-run:ambience [-- --world staging|wide] [--days 14] [--seeds 30] [--snapshot <world.sqlite>] [--count 8]
 import { pathToFileURL } from "node:url";
 import { fade, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
+import {
+  loadDryRunCohort,
+  locusTuple,
+  mulberry32,
+  parseFlagNumber,
+  parseFlagString,
+  spearmanRho,
+  syntheticCohort,
+} from "./cohort.mjs";
 
-// [orientation, G, T, P] per family, from the snapshot (Body panel genetics).
-export const GENES = {
-  Kadir: { sensory: ["reduced_motion", 0.99, -0.25, -0.91], contact: ["familiar_person", 0.12], energy: ["solitude", 0.62, 0.93], thermal: ["cooling", 0.52] },
-  Hassan: { sensory: ["dimness", 0.56, -0.03, 0.99], contact: ["ambient_company", 0.94], energy: ["quiet_company", 0.4, 0.15], thermal: ["shelter", -0.35] },
-  Nathan: { sensory: ["quiet", -0.93, -0.92, 0.32], contact: ["familiar_person", 0.12], energy: ["company", 0.4, 0.15], thermal: ["shelter", -0.35] },
-  Mikias: { sensory: ["quiet", 0.56, -0.03, 0.99], contact: ["closeness", -0.14], energy: ["company", 0.3, -0.91], thermal: ["warmth", -0.92] },
-  Surafel: { sensory: ["space", 0.83, 0.16, -0.33], contact: ["closeness", 0.3], energy: ["solitude", 0.62, 0.93], thermal: ["warmth", 0.9] },
-  Kaleb: { sensory: ["quiet", 0.56, -0.03, 0.99], contact: ["familiar_person", -0.49], energy: ["solitude", 0.62, 0.93], thermal: ["shelter", 0.65] },
-  Habiba: { sensory: ["quiet", 0.56, -0.03, 0.99], contact: ["closeness", -0.14], energy: ["quiet_company", 0.91, 0.55], thermal: ["cooling", 0.52] },
-  Bontu: { sensory: ["reduced_motion", 0.99, -0.25, -0.91], contact: ["ambient_company", 0.35], energy: ["company", 0.3, -0.91], thermal: ["shelter", -0.35] },
-};
-const NAMES = Object.keys(GENES);
+export const DEFAULT_COHORT = syntheticCohort({ count: 8, seed: "ambience-cohort" });
+const genesOf = (member) => ({
+  sensory: locusTuple(member, "sensory_load"),
+  contact: locusTuple(member, "social_contact", ["gain"]),
+  energy: locusTuple(member, "social_energy", ["gain", "persistence"]),
+  thermal: locusTuple(member, "thermal_comfort", ["gain"]),
+});
 const RESTORES_ALONE = new Set(["solitude"]);
 
 // The World's ambience words as percepts (the core's 0–1 channels, °C).
@@ -109,7 +113,6 @@ const WORLDS = {
   },
 };
 
-function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32); }
 const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
 const mean = (xs) => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN;
 const r2 = (x) => Math.round(x * 100) / 100;
@@ -144,11 +147,11 @@ export function sensoryExposure(ambience, direction, { k = SPECIES, blind = fals
 }
 
 export function run({ world = "staging", days = 14, seed = 1, k = SPECIES, felt = true, blind = false,
-  fullEase = false, restingSettle = false, crowdDrain = true, lens = true } = {}) {
-  const rand = rng(seed), W = WORLDS[world], venues = Object.keys(W.venues);
-  const people = NAMES.map((name) => {
-    const g = GENES[name];
-    return { name, g, load: 0, loadHalf: inheritedHalfLife(k.loadHalfLife, g.sensory[3]), contactNeed: 4 * rand(), battery: 0.6 + 0.3 * rand(),
+  fullEase = false, restingSettle = false, crowdDrain = true, lens = true, cohort = DEFAULT_COHORT } = {}) {
+  const rand = mulberry32(seed * 1664525 + 1013904223), W = WORLDS[world], venues = Object.keys(W.venues);
+  const people = cohort.map((member) => {
+    const g = genesOf(member);
+    return { name: member.name, g, load: 0, loadHalf: inheritedHalfLife(k.loadHalfLife, g.sensory[3]), contactNeed: 4 * rand(), battery: 0.6 + 0.3 * rand(),
       where: "home", recent: [], memory: {}, log: [], meetings: [], settled: 0, approaches: 0 };
   });
   const feltAt = (p, pressure) => pressure > k.feltThreshold * 2 ** (2 * p.g.sensory[2]);
@@ -240,33 +243,25 @@ export function run({ world = "staging", days = 14, seed = 1, k = SPECIES, felt 
   return people;
 }
 
-// Spearman's ρ.
-function rho(xs, ys) {
-  const rank = (v) => { const s = v.map((x, i) => [x, i]).sort((a, b) => a[0] - b[0]); const r = []; s.forEach(([, i], j) => { r[i] = j; }); return r; };
-  const a = rank(xs), b = rank(ys), ma = mean(a), mb = mean(b);
-  const num = a.reduce((s, x, i) => s + (x - ma) * (b[i] - mb), 0);
-  const den = Math.sqrt(a.reduce((s, x) => s + (x - ma) ** 2, 0) * b.reduce((s, x) => s + (x - mb) ** 2, 0));
-  return den === 0 ? 0 : num / den;
-}
-
 // Days 2 onward, per Thread, averaged over seeds.
 export function measure(options, seeds) {
-  const per = Object.fromEntries(NAMES.map((n) => [n, { home: [], busy: [], exposure: [], meetings: [], cross: [], venues: [], settled: [], approaches: [], camp: [] }]));
+  const cohort = options.cohort ?? DEFAULT_COHORT;
+  const genesByName = Object.fromEntries(cohort.map((m) => [m.name, genesOf(m)]));
+  const per = Object.fromEntries(cohort.map((m) => [m.name, { home: [], busy: [], exposure: [], meetings: [], cross: [], venues: [], settled: [], approaches: [], camp: [] }]));
   for (let seed = 1; seed <= seeds; seed += 1) {
-    for (const p of run({ ...options, seed })) {
+    for (const p of run({ ...options, seed, cohort })) {
       const log = p.log.filter((h) => h.day >= 1), days = (options.days ?? 14) - 1;
       const m = per[p.name];
       m.home.push(log.filter((h) => h.where === "home").length / log.length);
       m.busy.push(log.filter((h) => h.where !== "home" && h.crowding >= CROWD.busy).length / log.length);
       m.exposure.push(mean(log.map((h) => h.exposure)));
       m.meetings.push(p.meetings.length / (options.days ?? 14));
-      const unlike = p.meetings.filter((q) => RESTORES_ALONE.has(GENES[q].energy[0]) !== RESTORES_ALONE.has(p.g.energy[0]));
+      const unlike = p.meetings.filter((q) => RESTORES_ALONE.has(genesByName[q].energy[0]) !== RESTORES_ALONE.has(p.g.energy[0]));
       m.cross.push(p.meetings.length ? unlike.length / p.meetings.length : NaN);
       const byDay = {};
       for (const h of log) if (h.where !== "home") (byDay[h.day] ??= new Set()).add(h.where);
       m.venues.push(Object.values(byDay).reduce((s, v) => s + v.size, 0) / days);
       m.settled.push(p.settled / (options.days ?? 14));
-      // Camping: the share of its public hours spent at its one most-used venue.
       const out = log.filter((h) => h.where !== "home"), counts = {};
       for (const h of out) counts[h.where] = (counts[h.where] ?? 0) + 1;
       m.camp.push(out.length ? Math.max(...Object.values(counts)) / out.length : NaN);
@@ -276,65 +271,62 @@ export function measure(options, seeds) {
   return Object.fromEntries(Object.entries(per).map(([n, m]) => [n, Object.fromEntries(Object.entries(m).map(([key, v]) => [key, mean(v.filter((x) => !Number.isNaN(x)))]))]));
 }
 
-function args(argv) {
-  const o = { world: "staging", days: 14, seeds: 30 };
-  for (let i = 0; i < argv.length; i += 1) {
-    const [name, inline] = argv[i].split("=", 2), value = inline ?? argv[++i];
-    if (name === "--world") o.world = value; else if (name === "--days") o.days = Number(value);
-    else if (name === "--seeds") o.seeds = Number(value); else throw new Error(`unknown option ${name}`);
-  }
-  if (!WORLDS[o.world]) throw new Error(`world is one of ${Object.keys(WORLDS).join(", ")}`);
-  return o;
-}
-
-function report({ world, days, seeds }) {
-  const base = { world, days };
+function report({ world, days, seeds, cohort, source }) {
+  const base = { world, days, cohort };
+  const genesByName = Object.fromEntries(cohort.map((m) => [m.name, genesOf(m)]));
+  const names = cohort.map((m) => m.name);
   const control = measure({ ...base, felt: false }, seeds), felt = measure({ ...base, felt: true }, seeds);
   const pct = (x) => `${Math.round(x * 100)}%`;
-  console.log(`\nAmbience dry run · ${world} world · ${days} days × ${seeds} seeds · days 2+ · control (not felt) → felt`);
-  console.log("Thread    sensory          contact          energy          home        busy public   meetings/day   met unlike   venues/day  settled/day");
-  for (const n of NAMES) {
-    const c = control[n], f = felt[n], g = GENES[n];
-    console.log(`${n.padEnd(9)} ${`${g.sensory[0]} ${g.sensory[1]}`.padEnd(16)} ${g.contact[0].padEnd(16)} ${g.energy[0].padEnd(15)} `
+  console.log(`\nAmbience dry run · ${world} world · ${cohort.length} Threads (${source}) · ${days} days × ${seeds} seeds · days 2+ · control (not felt) → felt`);
+  console.log("Thread               sensory          contact          energy          home        busy public   meetings/day   met unlike   venues/day  settled/day");
+  for (const n of names) {
+    const c = control[n], f = felt[n], g = genesByName[n];
+    console.log(`${n.slice(0, 20).padEnd(20)} ${`${g.sensory[0]} ${g.sensory[1]}`.padEnd(16)} ${g.contact[0].padEnd(16)} ${g.energy[0].padEnd(15)} `
       + `${pct(c.home).padStart(4)}→${pct(f.home).padEnd(5)}  ${pct(c.busy).padStart(4)}→${pct(f.busy).padEnd(6)}  `
       + `${r2(c.meetings).toFixed(2).padStart(5)}→${r2(f.meetings).toFixed(2).padEnd(6)}  ${pct(c.cross).padStart(4)}→${pct(f.cross).padEnd(5)}  `
       + `${r2(c.venues).toFixed(2)}→${r2(f.venues).toFixed(2)}   ${r2(f.settled).toFixed(2)}`);
   }
-  // The checks (plan, Nov 26, and review, Nov 28).
   const shift = (n, key) => felt[n][key] - control[n][key];
-  const sens = NAMES.map((n) => GENES[n].sensory[1]), busyShift = NAMES.map((n) => shift(n, "busy"));
-  const ambient = NAMES.filter((n) => GENES[n].contact[0] === "ambient_company");
-  const alone = NAMES.filter((n) => RESTORES_ALONE.has(GENES[n].energy[0]));
+  const sens = names.map((n) => genesByName[n].sensory[1]), busyShift = names.map((n) => shift(n, "busy"));
+  const ambient = names.filter((n) => genesByName[n].contact[0] === "ambient_company");
+  const alone = names.filter((n) => RESTORES_ALONE.has(genesByName[n].energy[0]));
   const checks = [
-    ["genes shape it: the more sensitive, the less time in busy places once felt (ρ sensory gain vs shift)", rho(sens, busyShift) < -0.3, `ρ ${r2(rho(sens, busyShift))}`],
+    ["genes shape it: the more sensitive, the less time in busy places once felt (ρ sensory gain vs shift)", spearmanRho(sens, busyShift) < -0.3, `ρ ${r2(spearmanRho(sens, busyShift))}`],
     ["a crowd-eased Body still meets people (meetings within 30% of control)", ambient.every((n) => felt[n].meetings >= 0.7 * control[n].meetings),
       ambient.map((n) => `${n} ${r2(control[n].meetings)}→${r2(felt[n].meetings)}`).join(", ")],
-    ["no one is trapped at home (felt home share ≤ 75% and ≤ control + 15 points)", NAMES.every((n) => felt[n].home <= 0.75 && shift(n, "home") <= 0.15),
+    ["no one is trapped at home (felt home share ≤ 75% and ≤ control + 15 points)", names.every((n) => felt[n].home <= 0.75 && shift(n, "home") <= 0.15),
       alone.map((n) => `${n} ${pct(control[n].home)}→${pct(felt[n].home)}`).join(", ")],
     ["no sealed sub-societies (those restored alone still meet the others: ≥ 25% of meetings)", alone.every((n) => felt[n].cross >= 0.25),
       alone.map((n) => `${n} ${pct(felt[n].cross)}`).join(", ")],
-    ["no one camps in one venue despite \"again and again\" (≤ 80% of public hours in one venue)", NAMES.every((n) => felt[n].camp <= 0.8),
-      NAMES.map((n) => `${n} ${pct(control[n].camp)}→${pct(felt[n].camp)}`).join(", ")],
+    ["no one camps in one venue despite \"again and again\" (≤ 80% of public hours in one venue)", names.every((n) => felt[n].camp <= 0.8),
+      names.map((n) => `${n} ${pct(control[n].camp)}→${pct(felt[n].camp)}`).join(", ")],
   ];
   console.log("");
   for (const [what, ok, detail] of checks) console.log(`${ok ? "pass" : "FAIL"}  ${what}${detail ? ` · ${detail}` : ""}`);
   return { control, felt, checks };
 }
 
-function ablations({ world, days, seeds }) {
+function ablations({ world, days, seeds, cohort }) {
+  const names = cohort.map((m) => m.name);
   console.log(`\nAblations · ${world} world (felt arm, change in busy-public share vs control, per Thread)`);
-  const control = measure({ world, days, felt: false }, seeds);
+  const control = measure({ world, days, felt: false, cohort }, seeds);
   for (const [label, opts] of [["as proposed", {}], ["direction-blind (every channel sensitive)", { blind: true }],
     ["a crowd eases fully", { fullEase: true }], ["settling as a resting state", { restingSettle: true }],
     ["no crowd drain on the battery", { crowdDrain: false }], ["without the lens's felt places", { lens: false }]]) {
-    const f = measure({ world, days, felt: true, ...opts }, seeds);
-    console.log(`  ${label.padEnd(44)} ${NAMES.map((n) => `${n.slice(0, 4)} ${(f[n].busy - control[n].busy >= 0 ? "+" : "")}${Math.round((f[n].busy - control[n].busy) * 100)}`).join("  ")}`
-      + `  · home ${NAMES.map((n) => Math.round(f[n].home * 100)).join("/")} · meetings ${r2(mean(NAMES.map((n) => f[n].meetings)))}`);
+    const f = measure({ world, days, felt: true, cohort, ...opts }, seeds);
+    console.log(`  ${label.padEnd(44)} ${names.map((n) => `${n.slice(0, 6)} ${(f[n].busy - control[n].busy >= 0 ? "+" : "")}${Math.round((f[n].busy - control[n].busy) * 100)}`).join("  ")}`
+      + `  · home ${names.map((n) => Math.round(f[n].home * 100)).join("/")} · meetings ${r2(mean(names.map((n) => f[n].meetings)))}`);
   }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const o = args(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  const world = parseFlagString(argv, "--world", "staging");
+  if (!WORLDS[world]) throw new Error(`world is one of ${Object.keys(WORLDS).join(", ")}`);
+  const days = parseFlagNumber(argv, "--days", 14);
+  const seeds = parseFlagNumber(argv, "--seeds", 30);
+  const loaded = loadDryRunCohort({ argv, count: 8, seed: "ambience-cohort" });
+  const o = { world, days, seeds, cohort: loaded.threads, source: loaded.source };
   report(o);
   ablations(o);
 }

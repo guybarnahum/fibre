@@ -15,24 +15,24 @@
 // mind) arrive at random, about once a week. Measures: whether, and for how
 // long, a separation is felt; what a reminder brings at two months.
 //
-//   npm run dry-run:missing [-- --days 120] [--seeds 20]
+//   npm run dry-run:missing [-- --days 120] [--seeds 20] [--snapshot <world.sqlite>] [--count 8]
 import { pathToFileURL } from "node:url";
-import { DAY_MS } from "#core/src/body-level.mjs";
-// The eight living Threads' attachment loci [orientation, G, T, P] (Dec 5 snapshot).
-export const GENES = {
-  Kadir: { attachment: ["shared_presence", -0.55, -0.18, 0.31] },
-  Hassan: { attachment: ["familiar_person", -0.14, -0.69, -0.55] },
-  Nathan: { attachment: ["reciprocal_contact", -0.94, 0.33, -0.21] },
-  Mikias: { attachment: ["caregiver", 0.42, -0.97, 0.95] },
-  Surafel: { attachment: ["shared_presence", -0.55, -0.18, 0.31] },
-  Kaleb: { attachment: ["familiar_person", -0.14, -0.69, -0.55] },
-  Habiba: { attachment: ["reciprocal_contact", -0.94, 0.33, -0.21] },
-  Bontu: { attachment: ["shared_presence", 0.7, 0.98, -0.19] },
-};
-const NAMES = Object.keys(GENES);
-// The staging spectrum of bonds (Dec 5), weak to deep.
+import {
+  loadDryRunCohort,
+  locusAxis,
+  mulberry32,
+  parseFlagNumber,
+  spearmanRho,
+  syntheticCohort,
+} from "./cohort.mjs";
+
+export const DEFAULT_COHORT = syntheticCohort({ count: 8, seed: "missing-cohort" });
+// Representative spectrum of bonds, weak to deep.
 export const BONDS = [0.05, 0.1, 0.17, 0.3, 0.5, 0.74];
-const felt = ([, G, T]) => ({ gain: 2 ** G, threshold: Math.min(0.85, 0.05 * 2 ** (-2 * T)) });
+const feltFor = (member) => ({
+  gain: 2 ** locusAxis(member, "attachment_proximity", "gain"),
+  threshold: Math.min(0.85, 0.05 * 2 ** (-2 * locusAxis(member, "attachment_proximity", "feltThreshold"))),
+});
 
 // Proposed for the build, checked here.
 export const SPECIES = {
@@ -67,18 +67,14 @@ export function remindedAt({ bond, days, persistence = 0, arm }) {
   return { sorrow: now + sorrow, joy: arm.memoryJoy ? SPECIES.memoryJoy * bond : 0 };
 }
 
-function seeded(seed) {
-  let state = seed >>> 0 || 1;
-  return () => { state ^= state << 13; state ^= state >>> 17; state ^= state << 5; return (state >>> 0) / 4_294_967_296; };
-}
-
 // One separation for every Thread and bond, `days` long, with reminders.
-export function live({ days, seed, arm }) {
-  const random = seeded(seed);
+export function live({ days, seed, arm, cohort = DEFAULT_COHORT }) {
+  const random = mulberry32(seed * 2654435761);
   const rows = [];
-  for (const name of NAMES) {
-    const [, , , P] = GENES[name].attachment;
-    const { gain, threshold } = felt(GENES[name].attachment);
+  for (const member of cohort) {
+    const name = member.name;
+    const P = locusAxis(member, "attachment_proximity", "persistence");
+    const { gain, threshold } = feltFor(member);
     for (const bond of BONDS) {
       let feltDays = 0, lastFelt = null, remindedSorrowFelt = 0, remindedJoyOnly = 0, reminders = 0;
       for (let day = 1; day <= days; day += 1) {
@@ -100,9 +96,6 @@ export function live({ days, seed, arm }) {
 
 export const ARMS = {
   "as built (B3: rises, then holds at the bond)": { eases: false },
-  // Proposed: eases toward bond² of itself (a deep bond, 0.74, keeps about half its ache; a middling one,
-  // 0.3, a tenth; a light one nothing), at inherited persistence; a reminder brings back what is left,
-  // and the memory's own small joy.
   "proposed: eases toward bond² of itself, at inherited persistence; a reminder brings back what is left, and the memory's joy": { eases: true, floor: "square", diminished: true, memoryJoy: true },
   "genetic: eases toward bond^(2−P) of itself (a persistent attachment keeps more of its ache)": { eases: true, floor: "genetic", diminished: true, memoryJoy: true },
   "species weight 0.5 on bond²": { eases: true, floor: "square", floorWeight: 0.5, diminished: true, memoryJoy: true },
@@ -113,18 +106,17 @@ export const ARMS = {
 };
 
 function main(argv) {
-  const o = { days: 120, seeds: 20 };
-  for (let i = 0; i < argv.length; i += 2) {
-    if (argv[i] === "--days") o.days = Number(argv[i + 1]);
-    else if (argv[i] === "--seeds") o.seeds = Number(argv[i + 1]);
-    else throw new TypeError("usage: dry-run:missing [-- --days 120] [--seeds 20]");
-  }
+  const days = parseFlagNumber(argv, "--days", 120);
+  const seeds = parseFlagNumber(argv, "--seeds", 20);
+  const loaded = loadDryRunCohort({ argv, count: 8, seed: "missing-cohort" });
+  const cohort = loaded.threads;
+  const names = cohort.map((m) => m.name);
   const mean = (xs) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
   const pct = (v) => `${Math.round(100 * v)}%`;
   const BINS = [["light (≤0.1)", (b) => b <= 0.1], ["middling (0.17–0.3)", (b) => b > 0.1 && b <= 0.3], ["deep (≥0.5)", (b) => b >= 0.5]];
-  console.log(`Missing dry run · 8 living Threads' attachment genes × the staging bond spectrum (${BONDS.join(", ")}) · ${o.days} days apart · ${o.seeds} seeds`);
+  console.log(`Missing dry run · ${cohort.length} Threads (${loaded.source}) × bond spectrum (${BONDS.join(", ")}) · ${days} days apart · ${seeds} seeds`);
   for (const [name, arm] of Object.entries(ARMS)) {
-    const rows = Array.from({ length: o.seeds }, (_, i) => live({ days: o.days, seed: i + 1, arm })).flat();
+    const rows = Array.from({ length: seeds }, (_, i) => live({ days, seed: i + 1, arm, cohort })).flat();
     console.log(`\n■ ${name}`);
     for (const [label, inBin] of BINS) {
       const bin = rows.filter((r) => inBin(r.bond));
@@ -132,12 +124,9 @@ function main(argv) {
       console.log(`  ${label.padEnd(20)} missed at day 14 ${pct(mean(bin.map((r) => +r.at[14])))} · 30 ${pct(mean(bin.map((r) => +r.at[30])))} · 60 ${pct(mean(bin.map((r) => +r.at[60])))} · 120 ${pct(mean(bin.map((r) => +r.at[120])))}`
         + ` · days missed ${mean(bin.map((r) => r.feltDays)).toFixed(0)} · a reminder after 45 days: sorrow felt ${pct(bin.reduce((n, r) => n + r.remindedSorrowFelt, 0) / Math.max(1, reminded))}, joy only ${pct(bin.reduce((n, r) => n + r.remindedJoyOnly, 0) / Math.max(1, reminded))}`);
     }
-    // Genes: who keeps missing a middling bond longest.
-    const mid = NAMES.map((n) => mean(rows.filter((r) => r.name === n && r.bond === 0.3).map((r) => r.feltDays)));
-    const rank = (xs) => { const s = xs.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]); const r = []; s.forEach(([, i], k) => { r[i] = k; }); return r; };
-    const rho = (a, b) => { const ra = rank(a), rb = rank(b), n = a.length; return 1 - 6 * ra.reduce((s, x, i) => s + (x - rb[i]) ** 2, 0) / (n * (n * n - 1)); };
-    console.log(`  genes (bond 0.3): days missed ${NAMES.map((n, i) => `${n} ${mid[i].toFixed(0)}`).join(" · ")}`
-      + ` · ρ(persistence) ${rho(NAMES.map((n) => GENES[n].attachment[3]), mid).toFixed(2)} · ρ(felt threshold gene) ${rho(NAMES.map((n) => GENES[n].attachment[2]), mid).toFixed(2)}`);
+    const mid = names.map((n) => mean(rows.filter((r) => r.name === n && r.bond === 0.3).map((r) => r.feltDays)));
+    console.log(`  genes (bond 0.3): days missed ${names.map((n, i) => `${n} ${mid[i].toFixed(0)}`).join(" · ")}`
+      + ` · ρ(persistence) ${spearmanRho(cohort.map((m) => locusAxis(m, "attachment_proximity", "persistence")), mid).toFixed(2)} · ρ(felt threshold gene) ${spearmanRho(cohort.map((m) => locusAxis(m, "attachment_proximity", "feltThreshold")), mid).toFixed(2)}`);
   }
 }
 

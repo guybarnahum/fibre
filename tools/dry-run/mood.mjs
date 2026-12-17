@@ -21,22 +21,17 @@
 //   STING=0.01 WARMTH=0.6 npm run dry-run:mood
 import { pathToFileURL } from "node:url";
 import { bodyLevel, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
+import {
+  loadDryRunCohort,
+  locusAxis,
+  locusOrientation,
+  mulberry32,
+  spearmanRho,
+  syntheticCohort,
+} from "./cohort.mjs";
 
-// [social_contact gain, standing gain, standing persistence, trust gain, trust persistence]
-export const GENES = {
-  Kadir: [0.12, -0.45, -0.6, -0.3, 0.27], Hassan: [0.94, 0.95, -0.25, -0.3, 0.27],
-  Nathan: [0.12, -0.45, -0.6, -0.86, -0.35], Mikias: [-0.14, -0.86, 0.88, 0.44, -0.15],
-  Surafel: [0.3, 0.45, -0.7, -0.3, 0.27], Kaleb: [-0.49, 0.88, 0.3, -0.3, 0.27],
-  Habiba: [-0.14, 0.95, -0.25, 0.58, -0.52], Bontu: [0.35, -0.7, 0.62, 0.44, -0.15],
-};
-// The stand-in mood loci, [gain, persistence, direction], from library v7.
-export const MOOD = {
-  Kadir: [0.9, 0.3, "people"], Hassan: [-0.5, -0.6, "people"], Nathan: [0.3, -0.2, "people"],
-  Mikias: [-0.6, 0.88, "people"], Surafel: [0.7, -0.88, "doing"], Kaleb: [-0.3, 0.15, "doing"],
-  Habiba: [0.45, 0.62, "everything"], Bontu: [-0.88, -0.3, "everything"],
-};
+export const DEFAULT_COHORT = syntheticCohort({ count: 8, seed: "mood-cohort" });
 const SHARE = { people: { people: 1, doing: 0.4 }, doing: { people: 0.4, doing: 1 }, everything: { people: 0.7, doing: 0.7 } };
-const NAMES = Object.keys(GENES);
 const WAKE = 7, SLEEP = 23;
 
 // Species constants proposed for the build; the dry run checks them.
@@ -52,17 +47,19 @@ export const SPECIES = {
   tintGiven: 0.8,                     // and answers more curtly
 };
 
-function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32); }
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const mean = (xs) => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN;
 const r2 = (x) => Math.round(x * 100) / 100;
 
 export function run({ days = 42, seed = 1, k = SPECIES, tint = true, baseline = true, genes = true, spill = true,
-  adaptation = process.env.ADAPT !== "0" } = {}) {
-  const rand = rng(seed);
-  const people = NAMES.map((name) => {
-    const [sg] = genes ? GENES[name] : [0];
-    const [mg, mp, direction] = genes ? MOOD[name] : [0, 0, "everything"];
+  adaptation = process.env.ADAPT !== "0", cohort = DEFAULT_COHORT } = {}) {
+  const rand = mulberry32(seed * 1664525 + 1013904223);
+  const people = cohort.map((member) => {
+    const name = member.name;
+    const sg = genes ? locusAxis(member, "social_contact", "gain") : 0;
+    const mg = genes ? locusAxis(member, "mood", "gain") : 0;
+    const mp = genes ? locusAxis(member, "mood", "persistence") : 0;
+    const direction = genes ? locusOrientation(member, "mood", "everything") : "everything";
     return { name, sg: 2 ** sg, spread: 2 ** mg, half: inheritedHalfLife(k.moodHalfLife, mp), share: SHARE[direction],
       events: [], moments: [], approaches: [], stings: [] };
   });
@@ -141,56 +138,51 @@ export function run({ days = 42, seed = 1, k = SPECIES, tint = true, baseline = 
   return { series, per };
 }
 
-function study(label, options, seeds = 30) {
-  const runs = Array.from({ length: seeds }, (_, s) => run({ ...options, seed: s + 1 }));
+function study(label, options, seeds = 30, cohort = DEFAULT_COHORT) {
+  const runs = Array.from({ length: seeds }, (_, s) => run({ ...options, seed: s + 1, cohort }));
   const days = runs[0].series.length;
   const daily = Array.from({ length: days }, (_, d) => r2(mean(runs.map((r) => mean(r.series[d])))));
   const low = mean(runs.map((r) => r.series.flat().filter((m) => m < -0.5).length / r.series.flat().length));
-  // A sour spiral: a Thread whose midday mood stays below −0.5 for three days running.
-  const spirals = mean(runs.map((r) => NAMES.filter((_, i) => r.series.some((_, d) =>
+  const spirals = mean(runs.map((r) => cohort.filter((_, i) => r.series.some((_, d) =>
     d >= 2 && [0, 1, 2].every((x) => r.series[d - x][i] < -0.5))).length));
-  const per = NAMES.map((name, i) => ({ name,
+  const per = cohort.map((member, i) => ({
+    name: member.name,
     spill: r2(mean(runs.map((r) => r.per[i].spill))),
     dip6: r2(mean(runs.map((r) => r.per[i].dip[0]))), dip24: r2(mean(runs.map((r) => r.per[i].dip[2]))),
     dip48: r2(mean(runs.map((r) => r.per[i].dip[3]))), stingsPerDay: r2(mean(runs.map((r) => r.per[i].stings))),
-    mood: r2(mean(runs.map((r) => mean(r.series.slice(-14).map((day) => day[i]))))) }));
+    mood: r2(mean(runs.map((r) => mean(r.series.slice(-14).map((day) => day[i]))))),
+  }));
   return { label, daily, last14: r2(mean(daily.slice(-14))), lowShare: r2(low), spirals: r2(spirals),
     spill: r2(mean(per.map((p) => p.spill))), dip24: r2(mean(per.map((p) => p.dip24))), per };
 }
 
-function spearman(xs, ys) {
-  const rank = (v) => { const s = [...v].sort((a, b) => a - b); return v.map((x) => (s.indexOf(x) + s.lastIndexOf(x)) / 2); };
-  const a = rank(xs), b = rank(ys), ma = mean(a), mb = mean(b);
-  const num = a.reduce((sum, x, i) => sum + (x - ma) * (b[i] - mb), 0);
-  return num / Math.sqrt(a.reduce((s, x) => s + (x - ma) ** 2, 0) * b.reduce((s, y) => s + (y - mb) ** 2, 0));
-}
-
-// Societies, by how often a talk stings and warms (staging's: Nov 25).
-const WORLDS = { "mixed": { stingChance: 0.07, warmthChance: 0.3 }, "staging's warm one": { stingChance: 0.01, warmthChance: 0.6 },
+// Societies, by how often a talk stings and warms.
+const WORLDS = { "mixed": { stingChance: 0.07, warmthChance: 0.3 }, "warm": { stingChance: 0.01, warmthChance: 0.6 },
   "rough": { stingChance: 0.25, warmthChance: 0.1 }, "harsh": { stingChance: 0.35, warmthChance: 0.05 } };
 
-function main() {
-  const worlds = Object.entries(WORLDS).map(([name, rates]) => study(`as built, ${name} world`, { k: { ...SPECIES, ...rates } }));
-  const proposed = study("proposed", {});
+function main(argv = []) {
+  const loaded = loadDryRunCohort({ argv, count: 8, seed: "mood-cohort" });
+  const cohort = loaded.threads;
+  const worlds = Object.entries(WORLDS).map(([name, rates]) => study(`as built, ${name} world`, { k: { ...SPECIES, ...rates } }, 30, cohort));
+  const proposed = study("proposed", {}, 30, cohort);
   const strong = (x) => ({ ...SPECIES, tintApproach: x, tintTaken: x * 1.33, tintGiven: x * 1.33 });
   const studies = [
-    study("no mood tint (spill felt, changes nothing)", { tint: false }),
-    study("no baseline (spills only)", { baseline: false }),
-    study("no adaptation (a warmth lifts as much in a warm life)", { adaptation: false }),
-    study("no genes", { genes: false }),
-    study("twice the tint", { k: strong(1.2) }),
-    study("four times the tint", { k: strong(2.4) }),
-    study("a mood that lasts a day", { k: { ...SPECIES, moodHalfLife: 24 * HOUR_MS } }),
+    study("no mood tint (spill felt, changes nothing)", { tint: false }, 30, cohort),
+    study("no baseline (spills only)", { baseline: false }, 30, cohort),
+    study("no adaptation (a warmth lifts as much in a warm life)", { adaptation: false }, 30, cohort),
+    study("no genes", { genes: false }, 30, cohort),
+    study("twice the tint", { k: strong(1.2) }, 30, cohort),
+    study("four times the tint", { k: strong(2.4) }, 30, cohort),
+    study("a mood that lasts a day", { k: { ...SPECIES, moodHalfLife: 24 * HOUR_MS } }, 30, cohort),
   ];
-  const g = (j) => NAMES.map((n) => MOOD[n][j]);
   const genes = {
-    "mood persistence ~ dip at 24 h (more negative)": r2(spearman(g(1), proposed.per.map((p) => -p.dip24))),
-    "mood gain (spread) ~ spillover (fewer approaches)": r2(spearman(g(0), proposed.per.map((p) => -p.spill))),
+    "mood persistence ~ dip at 24 h (more negative)": r2(spearmanRho(cohort.map((m) => locusAxis(m, "mood", "persistence")), proposed.per.map((p) => -p.dip24))),
+    "mood gain (spread) ~ spillover (fewer approaches)": r2(spearmanRho(cohort.map((m) => locusAxis(m, "mood", "gain")), proposed.per.map((p) => -p.spill))),
   };
   const summary = (s) => ({ label: s.label, last14: s.last14, lowShare: s.lowShare, spirals: s.spirals, spill: s.spill, dip24: s.dip24 });
-  console.log(JSON.stringify({ species: SPECIES, proposed: { ...summary(proposed), daily: proposed.daily, per: proposed.per },
+  console.log(JSON.stringify({ source: loaded.source, cohortSize: cohort.length, species: SPECIES, proposed: { ...summary(proposed), daily: proposed.daily, per: proposed.per },
     genes, worlds: worlds.map((w) => ({ ...summary(w), per: w.per.map((p) => [p.name, p.mood, p.spill]) })),
     studies: studies.map(summary) }, null, 1));
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv.slice(2));

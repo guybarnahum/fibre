@@ -33,15 +33,30 @@
 // trusted; close to home raises vicarious feeling only for who lived it, and
 // never past first-person.
 //
-//   npm run dry-run:encounters [-- --days 60] [--seeds 30]
+//   npm run dry-run:encounters [-- --days 60] [--seeds 30] [--snapshot <world.sqlite>] [--count 8]
 import { pathToFileURL } from "node:url";
 import { bodyLevel } from "#core/src/body-level.mjs";
-import { GENES, SITUATIONS } from "./their-shoes.mjs";
+import { SITUATIONS } from "./their-shoes.mjs";
+import {
+  loadDryRunCohort,
+  locusAxis,
+  locusTuple,
+  mulberry32,
+  parseFlagNumber,
+  spearmanRho,
+  syntheticCohort,
+} from "./cohort.mjs";
 
+export const DEFAULT_COHORT = syntheticCohort({ count: 8, seed: "encounters-cohort" });
 const DAY = 86_400_000, T0 = Date.parse("2026-12-11T00:00:00.000Z");
 const at = (day) => new Date(T0 + day * DAY).toISOString();
-const NAMES = Object.keys(GENES);
 const felt = ([, G, T]) => ({ gain: 2 ** G, threshold: Math.min(0.85, 0.05 * 2 ** (-2 * T)) });
+const genesFor = (member) => ({
+  standing: locusTuple(member, "standing"),
+  safety: locusTuple(member, "safety_threat"),
+  attachment: locusTuple(member, "attachment_proximity"),
+  mastery: locusTuple(member, "mastery_itch"),
+});
 
 // Species constants (social-body.mjs) and the stand-ins' rates.
 export const SPECIES = {
@@ -59,10 +74,6 @@ const READ = [["nothing_much", 0.40], ["lost_someone", 0.15], ["achieved", 0.10]
   ["corrected", 0.03], ["parted_from_loved", 0.02], ["overlooked", 0.02], ["asked_advice", 0.02]];
 const STRUCK = { admire: 1, ordinary: 0.1, dislike: -1 };
 
-function seeded(seed) {
-  let s = seed >>> 0 || 1;
-  return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4_294_967_296; };
-}
 const pick = (random, table) => { let r = random() * table.reduce((a, [, p]) => a + p, 0); for (const [k, p] of table) { r -= p; if (r < 0) return k; } return table.at(-1)[0]; };
 
 // One record of an entity, from its encounters: knowing (accumulating, fading over years),
@@ -81,9 +92,10 @@ function regard(encounters, day, P) {
 }
 const bondOf = (r, doors) => Math.min(1, r.knowing * r.trust * doors * (1 + 0.5 * r.warmth));
 
-export function live({ days, seed, arm }) {
-  const random = seeded(seed);
-  // The world: the eight Threads; 40 figures in the pages, a third recurring across works
+export function live({ days, seed, arm, cohort = DEFAULT_COHORT }) {
+  const random = mulberry32(seed * 2654435761);
+  const NAMES = cohort.map((m) => m.name);
+  // The world: the cohort Threads; 40 figures in the pages, a third recurring across works
   // (Moses in two books, a minister across the news), and namesakes (two people, one name).
   const figures = Array.from({ length: 40 }, (_, i) => ({ id: `f${i}`, name: i >= 34 ? `n${i - 34}` : `n${i}`,
     recurs: i < 14, lean: [0.55, 0, -0.55][i % 3] }));
@@ -102,13 +114,16 @@ export function live({ days, seed, arm }) {
     const others = NAMES.filter((b) => b !== a).sort(() => random() - 0.5);
     others.forEach((b, i) => { if (!ring[a].has(b)) { const kind = i < 2 ? "friend" : i < 5 ? "acquaintance" : "unmet"; ring[a].set(b, kind); ring[b].set(a, kind); } });
   }
-  const threads = NAMES.map((name) => ({ name, genes: GENES[name], P: GENES[name].attachment[3],
-    records: new Map(),       // entity key → encounters (each with a link weight)
-    links: new Map(),         // figure id as it reads it (work-keyed alias) → { to, strength, lastDay, wrong }
-    aliases: new Map(),       // someone as met in one work or telling → the entity it took them for there
-    own: [],                  // its own life: { day, family, size }
-    moments: { real: 0, figure: 0, crossChannel: 0, boosted: 0, overFirst: 0 },
-    met: [], heard: [] }));
+  const threads = cohort.map((member) => {
+    const genes = genesFor(member);
+    return { name: member.name, genes, P: genes.attachment[3],
+      records: new Map(),       // entity key → encounters (each with a link weight)
+      links: new Map(),         // figure id as it reads it (work-keyed alias) → { to, strength, lastDay, wrong }
+      aliases: new Map(),       // someone as met in one work or telling → the entity it took them for there
+      own: [],                  // its own life: { day, family, size }
+      moments: { real: 0, figure: 0, crossChannel: 0, boosted: 0, overFirst: 0 },
+      met: [], heard: [] };
+  });
   const byName = new Map(threads.map((t) => [t.name, t]));
   const add = (t, key, e) => { const list = t.records.get(key) ?? []; list.push(e); t.records.set(key, list); };
   // Which entity the Thread takes someone it reads of to be.
@@ -260,23 +275,16 @@ export const ARMS = {
 };
 
 function main(argv) {
-  const o = { days: 60, seeds: 30 };
-  for (let i = 0; i < argv.length; i += 2) {
-    if (argv[i] === "--days") o.days = Number(argv[i + 1]);
-    else if (argv[i] === "--seeds") o.seeds = Number(argv[i + 1]);
-    else throw new TypeError("usage: dry-run:encounters [-- --days 60] [--seeds 30]");
-  }
+  const days = parseFlagNumber(argv, "--days", 60);
+  const seeds = parseFlagNumber(argv, "--seeds", 30);
+  const loaded = loadDryRunCohort({ argv, count: 8, seed: "encounters-cohort" });
+  const cohort = loaded.threads;
+  const NAMES = cohort.map((m) => m.name);
   const mean = (xs) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
   const pct = (v) => `${Math.round(100 * v)}%`;
-  const rho = (xs, ys) => {
-    const rank = (v) => { const s = [...v].map((x, i) => [x, i]).sort((a, b) => a[0] - b[0]); const r = []; s.forEach(([, i], k) => { r[i] = k; }); return r; };
-    const [a, b] = [rank(xs), rank(ys)], ma = mean(a), mb = mean(b);
-    const cov = a.reduce((s, x, i) => s + (x - ma) * (b[i] - mb), 0);
-    return cov / Math.sqrt(a.reduce((s, x) => s + (x - ma) ** 2, 0) * b.reduce((s, y) => s + (y - mb) ** 2, 0) || 1);
-  };
-  console.log(`Encounters dry run · 8 living Threads' genes · talk, a sitting a day, hearsay · 40 figures (14 recurring across works, 6 namesakes) · ${o.days} days · ${o.seeds} seeds`);
+  console.log(`Encounters dry run · ${cohort.length} Threads [${loaded.source}] · talk, a sitting a day, hearsay · 40 figures (14 recurring across works, 6 namesakes) · ${days} days · ${seeds} seeds`);
   for (const [label, arm] of Object.entries(ARMS)) {
-    const all = Array.from({ length: o.seeds }, (_, i) => live({ days: o.days, seed: i + 1, arm })).flat();
+    const all = Array.from({ length: seeds }, (_, i) => live({ days, seed: i + 1, arm, cohort })).flat();
     const per = (f) => mean(all.map(f));
     const firsts = all.flatMap((t) => t.firsts);
     console.log(`\n■ ${label}`);
@@ -290,7 +298,7 @@ function main(argv) {
     console.log(`  close to home: moments eased toward first-person ${per((t) => t.moments.boosted).toFixed(1)} of ${per((t) => t.moments.real + t.moments.figure + t.moments.crossChannel).toFixed(1)} · past first-person ${per((t) => t.moments.overFirst)}`);
     if (!label.startsWith("unified")) continue;
     const by = NAMES.map((n) => all.filter((t) => t.name === n));
-    console.log(`  genes: ρ(attachment persistence, recurring figures known) ${rho(NAMES.map((n) => GENES[n].attachment[3]), by.map((rows) => mean(rows.map((t) => t.recurringKnowing)))).toFixed(2)}`
+    console.log(`  genes: ρ(attachment persistence, recurring figures known) ${spearmanRho(cohort.map((m) => locusAxis(m, "attachment_proximity", "persistence")), by.map((rows) => mean(rows.map((t) => t.recurringKnowing)))).toFixed(2)}`
       + ` · per Thread felt across works/channels ${by.map((rows, i) => `${NAMES[i]} ${mean(rows.map((t) => t.moments.crossChannel)).toFixed(1)}`).join(" · ")}`);
   }
 }

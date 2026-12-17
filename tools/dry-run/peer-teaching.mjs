@@ -8,76 +8,23 @@
 //   whom to approach, whether to tell, multi-hop knowledge chains (`book -> A -> B -> C`),
 //   and whether genuine favourites emerge without warm-talk inflation or echo-chamber lock-in.
 //
-//   npm run dry-run:peer-teaching [-- --days 60] [--seeds 30]
+//   npm run dry-run:peer-teaching [-- --days 60] [--seeds 30] [--snapshot <world.sqlite>] [--count 8]
 import { pathToFileURL } from "node:url";
 import { bodyLevel, DAY_MS, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
 import { evaluateIntrinsicRegulation } from "#core/src/intrinsic-regulation.mjs";
 import { DEFAULT_ORGANISM_POLICY, normalizeOrganismPolicy } from "#core/src/organism-policy.mjs";
 import { bondOf } from "#services/world-kernel/src/social-body.mjs";
-import { spearmanRho } from "./economic-work.mjs";
+import {
+  loadDryRunCohort,
+  locusAxis,
+  mulberry32,
+  parseFlagNumber,
+  projectionFor,
+  spearmanRho,
+  syntheticCohort,
+} from "./cohort.mjs";
 
-// Real expressed loci for the 8 living staging Threads (Dec 12 snapshot,
-// world-staging-2026-12-12T02-17-24.856Z.sqlite): [orientation, G, T, P].
-export const LIVING_TEACHING_GENES = Object.freeze({
-  Kadir: Object.freeze({
-    exploration: Object.freeze(["people", -0.92, 0.77, -0.71]),
-    social_contact: Object.freeze(["familiar_person", 0.12, -0.10, 0.00]),
-    attachment_proximity: Object.freeze(["shared_presence", -0.55, -0.18, 0.31]),
-    trust: Object.freeze(["reliability", -0.30, 0.18, 0.27]),
-    standing: Object.freeze(["deference", -0.45, 0.22, -0.60]),
-  }),
-  Hassan: Object.freeze({
-    exploration: Object.freeze(["people", 0.97, 0.43, -0.93]),
-    social_contact: Object.freeze(["ambient_company", 0.94, -0.77, 0.12]),
-    attachment_proximity: Object.freeze(["familiar_person", -0.14, -0.69, -0.55]),
-    trust: Object.freeze(["warmth", -0.30, 0.18, 0.27]),
-    standing: Object.freeze(["deference", 0.95, 0.48, -0.25]),
-  }),
-  Nathan: Object.freeze({
-    exploration: Object.freeze(["places", 0.87, 0.12, 0.38]),
-    social_contact: Object.freeze(["familiar_person", 0.12, -0.10, 0.00]),
-    attachment_proximity: Object.freeze(["reciprocal_contact", -0.94, 0.33, -0.21]),
-    trust: Object.freeze(["warmth", -0.86, 0.64, -0.35]),
-    standing: Object.freeze(["deference", -0.45, 0.22, -0.60]),
-  }),
-  Mikias: Object.freeze({
-    exploration: Object.freeze(["people", -0.92, 0.77, -0.71]),
-    social_contact: Object.freeze(["closeness", -0.14, -0.57, 0.67]),
-    attachment_proximity: Object.freeze(["caregiver", 0.42, -0.97, 0.95]),
-    trust: Object.freeze(["reciprocity", 0.44, 0.90, -0.15]),
-    standing: Object.freeze(["deference", -0.86, -0.70, 0.88]),
-  }),
-  Surafel: Object.freeze({
-    exploration: Object.freeze(["places", -0.23, -0.23, 0.98]),
-    social_contact: Object.freeze(["closeness", 0.30, -0.94, -0.90]),
-    attachment_proximity: Object.freeze(["shared_presence", -0.55, -0.18, 0.31]),
-    trust: Object.freeze(["warmth", -0.30, 0.18, 0.27]),
-    standing: Object.freeze(["belonging", 0.45, -0.33, -0.70]),
-  }),
-  Kaleb: Object.freeze({
-    exploration: Object.freeze(["places", 0.06, 0.66, 0.43]),
-    social_contact: Object.freeze(["familiar_person", -0.49, 0.19, -0.32]),
-    attachment_proximity: Object.freeze(["familiar_person", -0.14, -0.69, -0.55]),
-    trust: Object.freeze(["reliability", -0.30, 0.18, 0.27]),
-    standing: Object.freeze(["recognition", 0.88, -0.40, 0.30]),
-  }),
-  Habiba: Object.freeze({
-    exploration: Object.freeze(["ideas", -0.23, -0.23, 0.98]),
-    social_contact: Object.freeze(["closeness", -0.14, -0.57, 0.67]),
-    attachment_proximity: Object.freeze(["reciprocal_contact", -0.94, 0.33, -0.21]),
-    trust: Object.freeze(["familiarity", 0.58, -0.70, -0.52]),
-    standing: Object.freeze(["deference", 0.95, 0.48, -0.25]),
-  }),
-  Bontu: Object.freeze({
-    exploration: Object.freeze(["people", 0.97, 0.43, -0.93]),
-    social_contact: Object.freeze(["ambient_company", 0.35, 0.26, -0.19]),
-    attachment_proximity: Object.freeze(["shared_presence", 0.70, 0.98, -0.19]),
-    trust: Object.freeze(["reciprocity", 0.44, 0.90, -0.15]),
-    standing: Object.freeze(["belonging", -0.70, -0.10, 0.62]),
-  }),
-});
-
-const NAMES = Object.freeze(Object.keys(LIVING_TEACHING_GENES));
+const DEFAULT_COHORT = syntheticCohort({ count: 8, seed: "peer-teaching-cohort" });
 const FAMILIES = Object.freeze([
   "exploration",
   "social_contact",
@@ -95,16 +42,6 @@ const POLICY = normalizeOrganismPolicy({
 // Each Thread starts with a slight niche lean so peers genuinely know different things.
 const SHELVES = Object.freeze(["history", "craft", "literature", "science", "civic", "ecology"]);
 const SUBJECTS_PER_SHELF = 24;
-const HOME_SHELF = Object.freeze({
-  Kadir: 0,
-  Hassan: 1,
-  Nathan: 2,
-  Mikias: 3,
-  Surafel: 4,
-  Kaleb: 5,
-  Habiba: 2,
-  Bontu: 4,
-});
 
 export const SPECIES = Object.freeze({
   noveltyHalfLifeHours: 12,        // matches knowledge.mjs NOVELTY_HALF_LIFE_HOURS
@@ -119,37 +56,12 @@ export const SPECIES = Object.freeze({
   approachTemperature: 0.26,       // softmax temperature for choosing whom to seek out
 });
 
-function mulberry32(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6D2B79F5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function genomeProjectionFor(name, { neutral = false } = {}) {
-  const genes = LIVING_TEACHING_GENES[name];
-  return FAMILIES.map((family) => {
-    const [orientation, gain, feltThreshold, persistence] = genes[family];
-    return {
-      family,
-      kind: "directional",
-      orientation,
-      positions: neutral
-        ? { gain: 0, feltThreshold: 0, persistence: 0 }
-        : { gain, feltThreshold, persistence },
-    };
-  });
-}
-
 function pruneEvents(events, nowMs, maxAgeMs) {
   const cutoff = nowMs - maxAgeMs;
   while (events.length > 0 && events[0].at < cutoff) events.shift();
 }
 
-function evaluateSocialShareBody({ name, neutral, noveltyLevel, unmetHours, peerBonds = [], atIso }) {
+function evaluateSocialShareBody({ member, neutral, noveltyLevel, unmetHours, peerBonds = [], atIso }) {
   const frame = evaluateIntrinsicRegulation({
     perceptFrame: {
       asOf: atIso,
@@ -181,7 +93,7 @@ function evaluateSocialShareBody({ name, neutral, noveltyLevel, unmetHours, peer
       contact: { observedUnmetHours: Math.max(0, Math.min(96, unmetHours)), evidenceRefs: ["teach:contact"] },
       evidenceRefs: ["teach:world"],
     },
-    urgeProjection: genomeProjectionFor(name, { neutral }),
+    urgeProjection: projectionFor(member, FAMILIES, { neutral }),
     organismPolicy: POLICY,
   });
   let explorationHunger = 0;
@@ -221,13 +133,17 @@ function softmaxPick(items, scores, temperature, rand) {
 export function simulatePeerTeaching({
   days = 60,
   seeds = 30,
+  cohort = DEFAULT_COHORT,
   neutralGenome = false,
   withTeachingCredit = true,
   creditAllTalk = false,
   withWarmthFading = true,
   withMultiHopRelay = true,
 } = {}) {
-  const aggregate = Object.fromEntries(NAMES.map((name) => [name, {
+  const membersByName = Object.fromEntries(cohort.map((m) => [m.name, m]));
+  const names = cohort.map((m) => m.name);
+  const homeShelf = Object.fromEntries(cohort.map((m, i) => [m.name, i % SHELVES.length]));
+  const aggregate = Object.fromEntries(names.map((name) => [name, {
     bookDiscoveries: 0,
     heardDiscoveries: 0,
     multiHopDiscoveries: 0,
@@ -250,11 +166,11 @@ export function simulatePeerTeaching({
   for (let seed = 1; seed <= seeds; seed += 1) {
     const rand = mulberry32(seed * 6151 + 97);
 
-    const state = Object.fromEntries(NAMES.map((name) => {
-      const genes = LIVING_TEACHING_GENES[name];
-      const pExpl = neutralGenome ? 0 : genes.exploration[3];
-      const pAttach = neutralGenome ? 0 : genes.attachment_proximity[3];
-      const peers = NAMES.filter((n) => n !== name);
+    const state = Object.fromEntries(cohort.map((member) => {
+      const name = member.name;
+      const pExpl = neutralGenome ? 0 : locusAxis(member, "exploration", "persistence");
+      const pAttach = neutralGenome ? 0 : locusAxis(member, "attachment_proximity", "persistence");
+      const peers = names.filter((n) => n !== name);
       return [name, {
         known: new Map(), // subjectId -> { learnedAt, hop, sourceKind, sourceRef }
         noveltyEvents: [],
@@ -303,7 +219,7 @@ export function simulatePeerTeaching({
       const dayStartMs = baseEpochMs + day * DAY_MS;
 
       // 1. Daily reading & discovery (driven by core `exploration` urge).
-      for (const name of NAMES) {
+      for (const name of names) {
         const st = state[name];
         const readMs = dayStartMs + 2 * HOUR_MS;
         const readIso = new Date(readMs).toISOString();
@@ -315,7 +231,7 @@ export function simulatePeerTeaching({
           bound: { saturate: 1 },
         }).level;
         const body = evaluateSocialShareBody({
-          name,
+          member: membersByName[name],
           neutral: neutralGenome,
           noveltyLevel: nov,
           unmetHours: (readMs - st.lastContactMs) / HOUR_MS,
@@ -326,7 +242,7 @@ export function simulatePeerTeaching({
         const readProb = Math.min(0.95, 0.30 + 0.72 * body.explorationHunger);
         if (rand() < readProb) {
           // 65% own shelf, 35% neighboring shelf -> distinct knowledge pools across cohort.
-          const shelfIdx = rand() < 0.65 ? HOME_SHELF[name] : Math.floor(rand() * SHELVES.length);
+          const shelfIdx = rand() < 0.65 ? homeShelf[name] : Math.floor(rand() * SHELVES.length);
           const subjId = `${SHELVES[shelfIdx]}:${Math.floor(rand() * SUBJECTS_PER_SHELF)}`;
           if (!st.known.has(subjId)) {
             st.known.set(subjId, { learnedAt: readMs, hop: 0, sourceKind: "book", sourceRef: `book:${subjId}` });
@@ -342,7 +258,7 @@ export function simulatePeerTeaching({
       for (let slot = 0; slot < SPECIES.contactsPerDay; slot += 1) {
         const contactMs = dayStartMs + (6 + slot * 5) * HOUR_MS;
         const contactIso = new Date(contactMs).toISOString();
-        for (const tellerName of NAMES) {
+        for (const tellerName of names) {
           const teller = state[tellerName];
           pruneEvents(teller.noveltyEvents, contactMs, 7 * DAY_MS);
           const nov = bodyLevel({
@@ -351,7 +267,7 @@ export function simulatePeerTeaching({
             halfLife: teller.noveltyHalfLifeMs,
             bound: { saturate: 1 },
           }).level;
-          const peers = NAMES.filter((n) => n !== tellerName);
+          const peers = names.filter((n) => n !== tellerName);
           const peerBonds = peers.map((peer) => {
             const { knowing, warmth, bond } = pairBond(teller, peer, contactMs);
             return {
@@ -363,7 +279,7 @@ export function simulatePeerTeaching({
             };
           });
           const body = evaluateSocialShareBody({
-            name: tellerName,
+            member: membersByName[tellerName],
             neutral: neutralGenome,
             noveltyLevel: nov,
             unmetHours: (contactMs - teller.lastContactMs) / HOUR_MS,
@@ -448,9 +364,9 @@ export function simulatePeerTeaching({
     }
 
     const endMs = baseEpochMs + days * DAY_MS;
-    for (const name of NAMES) {
+    for (const name of names) {
       const st = state[name];
-      const peers = NAMES.filter((n) => n !== name);
+      const peers = names.filter((n) => n !== name);
       const counts = peers.map((p) => st.pairs[p].approaches).sort((a, b) => b - a);
       const total = counts.reduce((a, b) => a + b, 0);
       const restMean = counts.slice(1).reduce((a, b) => a + b, 0) / Math.max(1, counts.length - 1);
@@ -466,16 +382,16 @@ export function simulatePeerTeaching({
     }
   }
 
-  const perThread = NAMES.map((name) => {
+  const perThread = cohort.map((member) => {
+    const name = member.name;
     const a = aggregate[name];
-    const genes = LIVING_TEACHING_GENES[name];
     return {
       name,
       genes: {
-        explorationGain: genes.exploration[1],
-        socialContactGain: genes.social_contact[1],
-        attachmentGain: genes.attachment_proximity[1],
-        standingGain: genes.standing[1],
+        explorationGain: locusAxis(member, "exploration", "gain"),
+        socialContactGain: locusAxis(member, "social_contact", "gain"),
+        attachmentGain: locusAxis(member, "attachment_proximity", "gain"),
+        standingGain: locusAxis(member, "standing", "gain"),
       },
       bookPerWeek: Number((a.bookDiscoveries / (seeds * weeks)).toFixed(2)),
       heardPerWeek: Number((a.heardDiscoveries / (seeds * weeks)).toFixed(2)),
@@ -530,34 +446,29 @@ export function simulatePeerTeaching({
 
 function pct(v) { return `${(v * 100).toFixed(1)}%`; }
 
-function parseArgs(argv) {
-  let days = 60;
-  let seeds = 30;
-  for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === "--days" && argv[i + 1]) { days = Number(argv[i + 1]); i += 1; }
-    else if (argv[i] === "--seeds" && argv[i + 1]) { seeds = Number(argv[i + 1]); i += 1; }
-  }
-  return { days, seeds };
-}
-
 function main() {
-  const { days, seeds } = parseArgs(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  const days = parseFlagNumber(argv, "--days", 60);
+  const seeds = parseFlagNumber(argv, "--seeds", 30);
+  const loaded = loadDryRunCohort({ argv, count: 8, seed: "peer-teaching-cohort" });
+  const cohort = loaded.threads;
+  const maxPeers = Math.max(1, cohort.length - 1);
   const arms = [
-    ["proposed (living genes + self:share + discovery teaching credit + 14d fade + multi-hop)", simulatePeerTeaching({ days, seeds })],
-    ["ablate: no teaching closeness credit (as built today)", simulatePeerTeaching({ days, seeds, withTeachingCredit: false })],
-    ["ablate: credit all talk (warm-talk inflation trap)", simulatePeerTeaching({ days, seeds, creditAllTalk: true })],
-    ["ablate: no warmth fading (echo-chamber lock-in check)", simulatePeerTeaching({ days, seeds, withWarmthFading: false })],
-    ["ablate: neutral species genome (no genetic individuality)", simulatePeerTeaching({ days, seeds, neutralGenome: true })],
-    ["ablate: no multi-hop relay (book-only telling)", simulatePeerTeaching({ days, seeds, withMultiHopRelay: false })],
+    ["proposed (genes + self:share + discovery teaching credit + 14d fade + multi-hop)", simulatePeerTeaching({ days, seeds, cohort })],
+    ["ablate: no teaching closeness credit (as built today)", simulatePeerTeaching({ days, seeds, cohort, withTeachingCredit: false })],
+    ["ablate: credit all talk (warm-talk inflation trap)", simulatePeerTeaching({ days, seeds, cohort, creditAllTalk: true })],
+    ["ablate: no warmth fading (echo-chamber lock-in check)", simulatePeerTeaching({ days, seeds, cohort, withWarmthFading: false })],
+    ["ablate: neutral species genome (no genetic individuality)", simulatePeerTeaching({ days, seeds, cohort, neutralGenome: true })],
+    ["ablate: no multi-hop relay (book-only telling)", simulatePeerTeaching({ days, seeds, cohort, withMultiHopRelay: false })],
   ];
 
-  console.log(`G4.2 Peer Teaching & Closeness Credit Dry Run · ${days} days · ${seeds} seeds · 8 living Threads\n`);
+  console.log(`G4.2 Peer Teaching & Closeness Credit Dry Run · ${days} days · ${seeds} seeds · ${cohort.length} Threads (${loaded.source})\n`);
   for (const [label, res] of arms) {
     const s = res.summary;
     console.log(`■ ${label}`);
     console.log(
       `  heard=${s.heardPerThreadWeek}/wk (multi-hop ${s.multiHopPerThread}/Thread, subjects ${s.uniqueSubjectsEnd}) · `
-      + `favourites=${pct(s.favouriteThreadShare)} (top-peer ${pct(s.meanTopPeerShare)}, partners ${s.meanDistinctPartners}/7) · `
+      + `favourites=${pct(s.favouriteThreadShare)} (top-peer ${pct(s.meanTopPeerShare)}, partners ${s.meanDistinctPartners}/${maxPeers}) · `
       + `warmth mean=${s.meanPairWarmth} max=${s.meanMaxWarmth}`,
     );
   }
@@ -566,7 +477,7 @@ function main() {
   const rho = prop.summary.geneCorrelations;
   console.log(`\nStability (H1 → H2 heard/Thread-wk): ${prop.summary.h1HeardPerWeek} → ${prop.summary.h2HeardPerWeek}`);
   console.log(
-    "Gene → Behavior Spearman Rank Correlations (proposed, n=8):\n"
+    `Gene → Behavior Spearman Rank Correlations (proposed, n=${cohort.length}):\n`
     + `  exploration.gain → books/wk ρ=${rho.explorationGainToBooks} · `
     + `social_contact.gain → tellings/wk ρ=${rho.socialContactGainToTellings} · `
     + `attachment.gain → top-peer share ρ=${rho.attachmentGainToTopPeerShare}`,
@@ -575,8 +486,8 @@ function main() {
   console.log("\nPer-Thread breakdown (proposed arm):");
   for (const t of prop.perThread) {
     console.log(
-      `  ${t.name.padEnd(8)} books=${String(t.bookPerWeek).padStart(4)}/wk · heard=${String(t.heardPerWeek).padStart(4)}/wk (2+hop ${String(t.multiHopPerRun).padStart(4)}) · `
-      + `taught=${String(t.teachingLandedPerRun).padStart(4)} · fav=${pct(t.favouriteRate).padStart(5)} (top ${pct(t.topPeerShare).padStart(5)}, ${t.distinctPartners}/7 peers) · `
+      `  ${t.name.slice(0, 18).padEnd(18)} books=${String(t.bookPerWeek).padStart(4)}/wk · heard=${String(t.heardPerWeek).padStart(4)}/wk (2+hop ${String(t.multiHopPerRun).padStart(4)}) · `
+      + `taught=${String(t.teachingLandedPerRun).padStart(4)} · fav=${pct(t.favouriteRate).padStart(5)} (top ${pct(t.topPeerShare).padStart(5)}, ${t.distinctPartners}/${maxPeers} peers) · `
       + `warmth ${t.meanWarmth}/${t.maxWarmth}`,
     );
   }

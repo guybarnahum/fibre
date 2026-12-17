@@ -28,7 +28,7 @@ Before building any new or changed Body mechanism that claims an emergent behavi
    - the gene position that shapes it.
 3. **The state machine.** List the states of the thing that changes (for example: a theme not held, a curiosity, a pursuit) and every transition. Each transition names the felt cause that moves it, and the gene that makes it more or less likely. A transition with no felt cause is a rule; redesign it.
 4. **The dry run.**
-   - **Genes:** the living Threads' gene positions, from the Body panel's `genetics`. Use the genes, never invented personalities.
+   - **Genes:** load a universal Thread cohort via `tools/dry-run/cohort.mjs` (`loadDryRunCohort`) — never hardcode living Thread names, genome digests, or static gene tables in code. Offline/CI runs default to deterministic synthetic birth cohorts drawn through Fibre's canonical `selectedUrgesForBirth`; pass `--snapshot <world.sqlite>` (with optional `--city`, `--awake`, `--limit`) to measure against any real World snapshot. Use real inherited gene geometry, never invented personalities.
    - **Body levels:** `bodyLevel` and `inheritedHalfLife` from `core/src/body-level.mjs`, and the core's species constants. Do not reimplement them.
    - **Cognition stand-in:** a choice is likelier the stronger its felt pull (softmax over pulls, with a stated temperature), never certain.
    - **Reflection stand-in:** it acts only on what the Body felt, with chance.

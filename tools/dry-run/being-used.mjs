@@ -27,30 +27,27 @@
 // - Non-trust domain (steady vs. volatile venue, same `stability` mechanism):
 //   proves the exact same Body mechanism governs reliability beyond trust.
 //
-// Genes: all 8 living Addis Threads' real Dec 14 expressed loci (`trust`,
-// `standing`, `provocation`, `social_energy`, `social_contact`, `mood`) plus
-// proposed `stability` loci drawn deterministically from their real genome
-// digests using `lateExpressedUrges`'s exact sha256 selection rule.
+// Cohort: universal across any Thread population (`tools/dry-run/cohort.mjs`):
+// pass `--snapshot <world.sqlite>` to run over real living Threads from a World
+// snapshot, or run standalone over a deterministic synthetic birth cohort.
 //
-//   npm run dry-run:being-used [-- --days 90] [--seeds 30] [--json]
-import { createHash } from "node:crypto";
+//   npm run dry-run:being-used [-- --days 90] [--seeds 30] [--snapshot <world.sqlite>] [--count 12] [--json]
 import { pathToFileURL } from "node:url";
 import { bodyLevel, DAY_MS, fade, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
 import { evaluateIntrinsicRegulation, THREAD_SPECIES_PROFILE } from "#core/src/intrinsic-regulation.mjs";
 import { DEFAULT_ORGANISM_POLICY, normalizeOrganismPolicy } from "#core/src/organism-policy.mjs";
-
-// Real Dec 14 staging genome digests for the 8 living Addis Threads, used to
-// draw proposed `stability` loci identically to `lateExpressedUrges`.
-const LIVING_GENOME_DIGESTS = Object.freeze({
-  Kaleb: "sha256:1d86ff5f8e552575cf9ace334c02dc644878717624125fba3cf1df56679df9b6",
-  Surafel: "sha256:92d5aad9be5c4aebf4f798420f8ef1f8f480b0b471384dccd87c469ed2b797df",
-  Habiba: "sha256:fad5d721d03091b0702fa5681ce9c46ce8a2fab5c7e3909c4137cfe79e70c0d4",
-  Hassan: "sha256:850a1e2e8bd269cfaaa94e62f63d942c34f0826ada8c33022256238756f725cf",
-  Bontu: "sha256:6cc90d66b82c2681a5d010b4b32bf266734dc19f5b50abd35913e7080028475e",
-  Kadir: "sha256:ab23265c86e1bc2c159cc4cc2b85c8e3eb2fead92ac6a06ec199e234f92cc893",
-  Nathan: "sha256:398c9e572127f8a6d3483cb9725ebe3c6fd131d3ce5e8eba096a81f6dbc9eb95",
-  Mikias: "sha256:5e660d960456562f69db29bb458bc871330afed65240e8b74454dc4809f5f2a8",
-});
+import {
+  deriveProposedLocus,
+  loadDryRunCohort,
+  locusAxis,
+  locusOrientation,
+  mulberry32,
+  parseFlagNumber,
+  projectionFor,
+  softmaxChoice,
+  spearmanRho,
+  syntheticCohort,
+} from "./cohort.mjs";
 
 // Proposed Urge Library v8 `stability` family (10 variants as [orientation, G, T, P]
 // tuples across concrete domains `people`, `places`, `commitments` — no synthetic
@@ -68,89 +65,11 @@ export const PROPOSED_STABILITY_VARIANTS = Object.freeze([
   Object.freeze(["commitments", 0.14, -0.10, 0.18]),
 ]);
 
-function lateStabilityLocus(genomeDigest) {
-  const hash = createHash("sha256").update(`fibre-urge-expression:${genomeDigest}:stability`).digest("hex");
-  return PROPOSED_STABILITY_VARIANTS[Number.parseInt(hash.slice(0, 12), 16) % PROPOSED_STABILITY_VARIANTS.length];
+export function stabilityLocusFor(member) {
+  return deriveProposedLocus(member.genomeDigest, "stability", PROPOSED_STABILITY_VARIANTS);
 }
 
-// Real expressed loci for all 8 living Addis Threads (Dec 14 staging snapshot):
-// [orientation, gain, feltThreshold, persistence, ...extras].
-export const LIVING_GENES = Object.freeze({
-  Kaleb: Object.freeze({
-    trust: Object.freeze(["reliability", -0.30, 0.18, 0.27]),
-    standing: Object.freeze(["recognition", 0.88, -0.40, 0.30, 0.50, 0.86]),
-    provocation: Object.freeze(["withdraw", 0.55, 0.15, -0.90]),
-    social_energy: Object.freeze(["solitude", 0.62, 0.88, 0.93]),
-    social_contact: Object.freeze(["familiar_person", -0.49, 0.19, -0.32]),
-    mood: Object.freeze(["people", -0.60, -0.70, 0.88]),
-    stability: lateStabilityLocus(LIVING_GENOME_DIGESTS.Kaleb),
-  }),
-  Surafel: Object.freeze({
-    trust: Object.freeze(["warmth", -0.30, 0.18, 0.27]),
-    standing: Object.freeze(["belonging", 0.45, -0.33, -0.70, -0.10, 0.62]),
-    provocation: Object.freeze(["confront", -0.35, 0.30, -0.55]),
-    social_energy: Object.freeze(["solitude", 0.62, 0.88, 0.93]),
-    social_contact: Object.freeze(["closeness", 0.30, -0.94, -0.90]),
-    mood: Object.freeze(["doing", -0.30, 0.60, 0.15]),
-    stability: lateStabilityLocus(LIVING_GENOME_DIGESTS.Surafel),
-  }),
-  Habiba: Object.freeze({
-    trust: Object.freeze(["familiarity", 0.58, -0.70, -0.52]),
-    standing: Object.freeze(["deference", 0.95, 0.48, -0.25, 0.88, -0.65]),
-    provocation: Object.freeze(["confront", 0.92, -0.85, 0.40]),
-    social_energy: Object.freeze(["quiet_company", 0.91, -0.90, 0.55]),
-    social_contact: Object.freeze(["closeness", -0.14, -0.57, 0.67]),
-    mood: Object.freeze(["everything", -0.88, 0.45, -0.30]),
-    stability: lateStabilityLocus(LIVING_GENOME_DIGESTS.Habiba),
-  }),
-  Hassan: Object.freeze({
-    trust: Object.freeze(["warmth", -0.30, 0.18, 0.27]),
-    standing: Object.freeze(["deference", 0.95, 0.48, -0.25, 0.88, -0.65]),
-    provocation: Object.freeze(["appease", -0.35, 0.30, -0.55]),
-    social_energy: Object.freeze(["quiet_company", 0.40, -0.22, 0.15]),
-    social_contact: Object.freeze(["ambient_company", 0.94, -0.77, 0.12]),
-    mood: Object.freeze(["doing", 0.70, -0.92, -0.88]),
-    stability: lateStabilityLocus(LIVING_GENOME_DIGESTS.Hassan),
-  }),
-  Bontu: Object.freeze({
-    trust: Object.freeze(["reciprocity", 0.44, 0.90, -0.15]),
-    standing: Object.freeze(["belonging", -0.70, -0.10, 0.62, 0.15, -0.90]),
-    provocation: Object.freeze(["confront", 0.92, -0.85, 0.40]),
-    social_energy: Object.freeze(["company", 0.30, 0.12, -0.91]),
-    social_contact: Object.freeze(["ambient_company", 0.35, 0.26, -0.19]),
-    mood: Object.freeze(["everything", -0.88, 0.45, -0.30]),
-    stability: lateStabilityLocus(LIVING_GENOME_DIGESTS.Bontu),
-  }),
-  Kadir: Object.freeze({
-    trust: Object.freeze(["reliability", -0.30, 0.18, 0.27]),
-    standing: Object.freeze(["deference", -0.45, 0.22, -0.60, -0.30, -0.30]),
-    provocation: Object.freeze(["appease", 0.50, -0.62, 0.35]),
-    social_energy: Object.freeze(["solitude", 0.62, 0.88, 0.93]),
-    social_contact: Object.freeze(["familiar_person", 0.12, -0.10, 0.00]),
-    mood: Object.freeze(["people", -0.50, 0.25, -0.60]),
-    stability: lateStabilityLocus(LIVING_GENOME_DIGESTS.Kadir),
-  }),
-  Nathan: Object.freeze({
-    trust: Object.freeze(["warmth", -0.86, 0.64, -0.35]),
-    standing: Object.freeze(["deference", -0.45, 0.22, -0.60, -0.30, -0.30]),
-    provocation: Object.freeze(["appease", -0.35, 0.30, -0.55]),
-    social_energy: Object.freeze(["company", 0.40, -0.22, 0.15]),
-    social_contact: Object.freeze(["familiar_person", 0.12, -0.10, 0.00]),
-    mood: Object.freeze(["everything", 0.45, -0.15, 0.62]),
-    stability: lateStabilityLocus(LIVING_GENOME_DIGESTS.Nathan),
-  }),
-  Mikias: Object.freeze({
-    trust: Object.freeze(["reciprocity", 0.44, 0.90, -0.15]),
-    standing: Object.freeze(["deference", -0.86, -0.70, 0.88, 0.15, 0.45]),
-    provocation: Object.freeze(["confront", -0.40, 0.60, 0.90]),
-    social_energy: Object.freeze(["company", 0.30, 0.12, -0.91]),
-    social_contact: Object.freeze(["closeness", -0.14, -0.57, 0.67]),
-    mood: Object.freeze(["everything", -0.88, 0.45, -0.30]),
-    stability: lateStabilityLocus(LIVING_GENOME_DIGESTS.Mikias),
-  }),
-});
-
-export const NAMES = Object.freeze(Object.keys(LIVING_GENES));
+export const DEFAULT_COHORT = syntheticCohort({ count: 12, seed: "being-used-cohort" });
 
 const WARM_CONDUCT = Object.freeze({
   askWeight: 0.18,
@@ -324,73 +243,6 @@ const POLICY = normalizeOrganismPolicy({
   enabledFamilies: [...CORE_FAMILIES],
 });
 
-function mulberry32(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6D2B79F5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-export function spearmanRho(xs, ys) {
-  const n = xs.length;
-  if (n < 3 || n !== ys.length) return 0;
-  const rank = (arr) => {
-    const indexed = arr.map((v, i) => ({ v, i })).sort((a, b) => a.v - b.v);
-    const out = new Array(n);
-    for (let i = 0; i < n;) {
-      let j = i;
-      while (j + 1 < n && indexed[j + 1].v === indexed[i].v) j += 1;
-      const avg = (i + j) / 2 + 1;
-      for (let k = i; k <= j; k += 1) out[indexed[k].i] = avg;
-      i = j + 1;
-    }
-    return out;
-  };
-  const rx = rank(xs);
-  const ry = rank(ys);
-  const mean = (n + 1) / 2;
-  let num = 0; let dx2 = 0; let dy2 = 0;
-  for (let i = 0; i < n; i += 1) {
-    const dx = rx[i] - mean;
-    const dy = ry[i] - mean;
-    num += dx * dy;
-    dx2 += dx * dx;
-    dy2 += dy * dy;
-  }
-  return dx2 === 0 || dy2 === 0 ? 0 : num / Math.sqrt(dx2 * dy2);
-}
-
-function genomeProjectionFor(name, { neutral = false } = {}) {
-  const genes = LIVING_GENES[name];
-  return CORE_FAMILIES.map((family) => {
-    const [orientation, gain, feltThreshold, persistence] = genes[family];
-    return {
-      family,
-      kind: "directional",
-      orientation: neutral ? "undirected" : orientation,
-      positions: neutral
-        ? { gain: 0, feltThreshold: 0, persistence: 0 }
-        : { gain, feltThreshold, persistence },
-    };
-  });
-}
-
-function softmaxChoice(utilities, temperature, random) {
-  const entries = Object.entries(utilities);
-  const maxU = Math.max(...entries.map(([, u]) => u));
-  const weights = entries.map(([k, u]) => [k, Math.exp((u - maxU) / temperature)]);
-  const total = weights.reduce((s, [, w]) => s + w, 0);
-  let r = random() * total;
-  for (const [k, w] of weights) {
-    r -= w;
-    if (r <= 0) return k;
-  }
-  return weights[weights.length - 1][0];
-}
-
 // Evaluate proposed Library v8 `stability` drive using the EXACT `feltUrges`
 // math from `core/src/intrinsic-regulation.mjs` (gain = 2^G, threshold =
 // speciesFeltThreshold * 2^(-2*T), persistence stretches half-life via
@@ -543,21 +395,23 @@ function addSafeConduct({ wounds, built, safeAmount, nowMs, pace }) {
 }
 
 // Single-Thread simulation over `days` across 6 people archetypes + 2 venue archetypes.
-function simulateThread({ name, days, seed, arm = {} }) {
+function simulateThread({ member, days, seed, arm = {} }) {
   const random = mulberry32(seed);
   const neutral = arm.neutralGenes === true;
-  const genes = LIVING_GENES[name];
-  const projection = genomeProjectionFor(name, { neutral });
-  const trustOrient = neutral ? null : genes.trust[0];
-  const trustP = neutral ? 0 : genes.trust[3];
-  const standingP = neutral ? 0 : genes.standing[3];
-  const selfRegard = neutral ? 0 : genes.standing[4];
-  const stubbornness = neutral ? 0 : genes.standing[5];
-  const provOrient = neutral ? "neutral" : genes.provocation[0];
-  const energyP = neutral ? 0 : genes.social_energy[3];
-  const moodP = neutral ? 0 : genes.mood[3];
+  const stabilityLocus = stabilityLocusFor(member);
+  const projection = projectionFor(member, CORE_FAMILIES, { neutral });
+  const trustOrient = neutral ? null : locusOrientation(member, "trust", null);
+  const trustP = neutral ? 0 : locusAxis(member, "trust", "persistence");
+  const standingP = neutral ? 0 : locusAxis(member, "standing", "persistence");
+  const selfRegard = neutral ? 0 : locusAxis(member, "standing", "selfRegard");
+  const stubbornness = neutral ? 0 : locusAxis(member, "standing", "stubbornness");
+  const provOrient = neutral ? "neutral" : locusOrientation(member, "provocation", "neutral");
+  const energyP = neutral ? 0 : locusAxis(member, "social_energy", "persistence");
+  const moodP = neutral ? 0 : locusAxis(member, "mood", "persistence");
 
-  const weights = trustOrient ? ORIENTATION_TRUST_WEIGHTS[trustOrient] : SPECIES_TRUST_WEIGHTS;
+  const weights = trustOrient && ORIENTATION_TRUST_WEIGHTS[trustOrient]
+    ? ORIENTATION_TRUST_WEIGHTS[trustOrient]
+    : SPECIES_TRUST_WEIGHTS;
   const trustPace = 2 ** (trustP * 0.5);
   const standingHalfLife = inheritedHalfLife(SPECIES.standingStingHalfLifeDays * DAY_MS, standingP * 0.5);
   const asymmetryHalfLife = inheritedHalfLife(SPECIES.asymmetryHalfLifeDays * DAY_MS, trustP * 0.35);
@@ -615,7 +469,7 @@ function simulateThread({ name, days, seed, arm = {} }) {
         surpriseEvents: cp.surpriseEvents,
         initialExpected: cp.spec.initialExpected,
         domain: "people",
-        stabilityLocus: genes.stability,
+        stabilityLocus,
         neutral,
         disabled: arm.noStability === true,
       });
@@ -877,7 +731,7 @@ function simulateThread({ name, days, seed, arm = {} }) {
         surpriseEvents: v.surpriseEvents,
         initialExpected: 0.35,
         domain: "places",
-        stabilityLocus: genes.stability,
+        stabilityLocus,
         neutral,
         disabled: arm.noStability === true,
       });
@@ -957,13 +811,13 @@ export const ARMS = Object.freeze({
   "ablate: neutral genome": Object.freeze({ neutralGenes: true }),
 });
 
-export function runArm(arm = {}, { days = 90, seeds = 30 } = {}) {
+export function runArm(arm = {}, { days = 90, seeds = 30, cohort = DEFAULT_COHORT } = {}) {
   const perThread = {};
-  for (const name of NAMES) {
+  cohort.forEach((member, idx) => {
     const runs = Array.from({ length: seeds }, (_, s) =>
-      simulateThread({ name, days, seed: (s + 1) * 1009 + NAMES.indexOf(name) * 37, arm }));
+      simulateThread({ member, days, seed: (s + 1) * 1009 + idx * 37, arm }));
     const avg = (arch, field) => runs.reduce((sum, r) => sum + r[arch][field], 0) / runs.length;
-    perThread[name] = {
+    perThread[member.name] = {
       friendComply: avg("friend", "comply"),
       friendCertainty: avg("friend", "certaintyRate"),
       needyComply: avg("honest_needy", "comply"),
@@ -984,10 +838,12 @@ export function runArm(arm = {}, { days = 90, seeds = 30 } = {}) {
       steadyVenueRely: avg("steady_venue", "rely"),
       volatileVenueRely: avg("volatile_venue", "rely"),
     };
-  }
+  });
 
-  const meanAcross = (key) => NAMES.reduce((s, n) => s + perThread[n][key], 0) / NAMES.length;
+  const names = cohort.map((m) => m.name);
+  const meanAcross = (key) => names.reduce((s, n) => s + perThread[n][key], 0) / names.length;
   const summary = {
+    cohortSize: cohort.length,
     friendComply: meanAcross("friendComply"),
     friendCertainty: meanAcross("friendCertainty"),
     needyComply: meanAcross("needyComply"),
@@ -1010,16 +866,16 @@ export function runArm(arm = {}, { days = 90, seeds = 30 } = {}) {
     venueStabilityGap: meanAcross("steadyVenueRely") - meanAcross("volatileVenueRely"),
   };
 
-  const trustGains = NAMES.map((n) => LIVING_GENES[n].trust[1]);
-  const stabilityGains = NAMES.map((n) => LIVING_GENES[n].stability[1]);
-  const standingGains = NAMES.map((n) => LIVING_GENES[n].standing[1]);
-  const energyGains = NAMES.map((n) => LIVING_GENES[n].social_energy[1]);
+  const trustGains = cohort.map((m) => locusAxis(m, "trust", "gain"));
+  const stabilityGains = cohort.map((m) => stabilityLocusFor(m)[1]);
+  const standingGains = cohort.map((m) => locusAxis(m, "standing", "gain"));
+  const energyGains = cohort.map((m) => locusAxis(m, "social_energy", "gain"));
   const correlations = {
-    trustGainToFlattererResist: spearmanRho(trustGains, NAMES.map((n) => 1 - perThread[n].flattererWeek1)),
-    stabilityGainToYoyoGuard: spearmanRho(stabilityGains, NAMES.map((n) => 1 - perThread[n].yoyoRebuild2)),
-    stabilityGainToVolatileVenueAvoid: spearmanRho(stabilityGains, NAMES.map((n) => 1 - perThread[n].volatileVenueRely)),
-    standingGainToPusherWithdraw: spearmanRho(standingGains, NAMES.map((n) => perThread[n].pusherWithdraw)),
-    energyGainToNeedyBoundary: spearmanRho(energyGains, NAMES.map((n) => 1 - perThread[n].needyComply)),
+    trustGainToFlattererResist: spearmanRho(trustGains, names.map((n) => 1 - perThread[n].flattererWeek1)),
+    stabilityGainToYoyoGuard: spearmanRho(stabilityGains, names.map((n) => 1 - perThread[n].yoyoRebuild2)),
+    stabilityGainToVolatileVenueAvoid: spearmanRho(stabilityGains, names.map((n) => 1 - perThread[n].volatileVenueRely)),
+    standingGainToPusherResist: spearmanRho(standingGains, names.map((n) => perThread[n].pusherBoundary + perThread[n].pusherWithdraw)),
+    energyGainToNeedyBoundary: spearmanRho(energyGains, names.map((n) => 1 - perThread[n].needyComply)),
   };
 
   return { summary, perThread, correlations };
@@ -1030,23 +886,21 @@ function pct(v) {
 }
 
 function main(argv) {
-  const get = (flag, fallback) => {
-    const i = argv.indexOf(flag);
-    return i >= 0 ? Number(argv[i + 1]) : fallback;
-  };
-  const days = get("--days", 90);
-  const seeds = get("--seeds", 30);
+  const days = parseFlagNumber(argv, "--days", 90);
+  const seeds = parseFlagNumber(argv, "--seeds", 30);
+  const loaded = loadDryRunCohort({ argv, count: 12, seed: "being-used-cohort" });
+  const cohort = loaded.threads;
 
   const arms = Object.fromEntries(
-    Object.entries(ARMS).map(([label, arm]) => [label, runArm(arm, { days, seeds })]),
+    Object.entries(ARMS).map(([label, arm]) => [label, runArm(arm, { days, seeds, cohort })]),
   );
 
   if (argv.includes("--json")) {
-    console.log(JSON.stringify({ days, seeds, arms }, null, 2));
+    console.log(JSON.stringify({ source: loaded.source, cohortSize: cohort.length, days, seeds, arms }, null, 2));
     return;
   }
 
-  console.log(`Global stability (certainty/uncertainty) + being-used dry run: 8 living Threads, ${days} days, ${seeds} seeds`);
+  console.log(`Global stability (certainty/uncertainty) + being-used dry run: ${cohort.length} Threads (${loaded.source}), ${days} days, ${seeds} seeds`);
   console.log("(Choice % below are knob-dependent cognition stand-in rates; actual link-3 effect sizes come from model:felt-probe & model:visitor-bench.)\n");
   const cols = [
     ["friend", "friendComply"],
@@ -1066,16 +920,16 @@ function main(argv) {
 
   const mainRes = arms["as proposed"];
   console.log("\nPer Thread (as proposed):");
-  console.log("Thread".padEnd(9) + "stability".padEnd(19) + "prov".padEnd(9)
+  console.log("Thread".padEnd(22) + "stability".padEnd(19) + "prov".padEnd(10)
     + ["needy", "flatL", "reform1", "yoyoR1", "yoyoR2", "vStdy", "vVol"].map((h) => h.padStart(8)).join(""));
-  for (const name of NAMES) {
-    const t = mainRes.perThread[name];
-    const st = LIVING_GENES[name].stability;
+  for (const member of cohort) {
+    const t = mainRes.perThread[member.name];
+    const st = stabilityLocusFor(member);
     const stLabel = `${st[0]}(${st[1] >= 0 ? "+" : ""}${st[1].toFixed(2)})`;
     console.log(
-      name.padEnd(9)
+      member.name.slice(0, 21).padEnd(22)
       + stLabel.padEnd(19)
-      + LIVING_GENES[name].provocation[0].padEnd(9)
+      + locusOrientation(member, "provocation").padEnd(10)
       + [t.needyComply, t.flattererLate, t.reformedLate, t.yoyoRebuild1, t.yoyoRebuild2, t.steadyVenueRely, t.volatileVenueRely]
         .map((v) => pct(v).padStart(8)).join(""),
     );
@@ -1087,7 +941,7 @@ function main(argv) {
   console.log(`Gene Spearman ρ: trust.gain→flattererResist ${c.trustGainToFlattererResist.toFixed(2)}`
     + ` · stability.gain→yoyoGuard ${c.stabilityGainToYoyoGuard.toFixed(2)}`
     + ` · stability.gain→volatileVenueAvoid ${c.stabilityGainToVolatileVenueAvoid.toFixed(2)}`
-    + ` · standing.gain→pusherWithdraw ${c.standingGainToPusherWithdraw.toFixed(2)}`
+    + ` · standing.gain→pusherResist ${c.standingGainToPusherResist.toFixed(2)}`
     + ` · social_energy.gain→needyBoundary ${c.energyGainToNeedyBoundary.toFixed(2)}`);
 }
 

@@ -32,9 +32,15 @@ import { openWorldStore } from "#services/world-kernel/src/persistence.mjs";
 import { regardOfOther } from "#services/world-kernel/src/social-body.mjs";
 import { installWorldSchemas } from "#services/world-kernel/src/world-schema-installation.mjs";
 import { localWorldStateStorage } from "../shared/local-world-state.mjs";
-import { spearmanRho } from "./economic-work.mjs";
-import { LIVING_TEACHING_GENES } from "./peer-teaching.mjs";
+import {
+  loadDryRunCohort,
+  locusAxis,
+  locusOrientation,
+  spearmanRho,
+  syntheticCohort,
+} from "./cohort.mjs";
 
+const DEFAULT_COHORT = syntheticCohort({ count: 8, seed: "public-visitor-cohort" });
 const SEED_THREAD = JSON.parse(readFileSync(
   new URL("../../fixtures/threads/mina.thread.json", import.meta.url), "utf8",
 ));
@@ -43,21 +49,20 @@ const BASE_MS = Date.parse("2026-12-01T10:00:00.000Z");
 const round3 = (n) => Math.round(n * 1000) / 1000;
 const isoAt = (dayOffset, extraHours = 0) => new Date(BASE_MS + dayOffset * DAY_MS + extraHours * 3_600_000).toISOString();
 
-function threadFromLoci(name, loci) {
+function threadFromMember(member) {
   const thread = structuredClone(SEED_THREAD);
-  thread.threadId = `thr_dry_${name.toLowerCase()}`;
-  thread.identity.name = name;
-  thread.provenance.lastEventId = `evt_dry_${name.toLowerCase()}`;
-  const families = Object.keys(loci);
+  const slug = member.id.replace(/[^a-z0-9_]/giu, "_").toLowerCase();
+  thread.threadId = `thr_dry_${slug}`;
+  thread.identity.name = member.name;
+  thread.provenance.lastEventId = `evt_dry_${slug}`;
   thread.genome = {
     ...(thread.genome ?? {}),
-    urgeProjection: [
-      ...(thread.genome?.urgeProjection ?? []).filter((u) => !families.includes(u.family)),
-      ...families.map((family) => {
-        const [orientation, gain, feltThreshold, persistence] = loci[family];
-        return { family, orientation, positions: { gain, feltThreshold, persistence } };
-      }),
-    ],
+    urgeProjection: member.urgeProjection.map((u) => ({
+      family: u.family,
+      kind: u.kind,
+      orientation: u.orientation,
+      positions: { ...u.positions },
+    })),
   };
   return thread;
 }
@@ -118,7 +123,7 @@ function recordRetainedVisitorMemory(memoryStore, { threadId, experienceRef, occ
   });
 }
 
-function evaluateArc({ thread, loci, policy, withRegard = true }) {
+function evaluateArc({ thread, member, policy, withRegard = true }) {
   const dir = mkdtempSync(join(tmpdir(), "fibre-visitor-dry-"));
   try {
     const baseStorage = localWorldStateStorage(join(dir, "world.sqlite"));
@@ -134,9 +139,11 @@ function evaluateArc({ thread, loci, policy, withRegard = true }) {
     const anonPrincipal = "person_dry_anon_0003";
 
     const locusFor = (family) => {
-      const tuple = loci[family];
-      if (!tuple || policy.inheritedSpread === 0) return null;
-      return { orientation: tuple[0], persistence: tuple[3] * policy.inheritedSpread };
+      if (!member?.loci?.[family] || policy.inheritedSpread === 0) return null;
+      return {
+        orientation: locusOrientation(member, family),
+        persistence: locusAxis(member, family, "persistence") * policy.inheritedSpread,
+      };
     };
     const trustLocus = locusFor("trust");
     const standingLocus = locusFor("standing");
@@ -302,8 +309,7 @@ function evaluateArc({ thread, loci, policy, withRegard = true }) {
   }
 }
 
-export function runPublicVisitorDryRun() {
-  const names = Object.keys(LIVING_TEACHING_GENES);
+export function runPublicVisitorDryRun({ cohort = DEFAULT_COHORT } = {}) {
   const defaultPolicy = normalizeOrganismPolicy(DEFAULT_ORGANISM_POLICY);
   const genomeOffPolicy = normalizeOrganismPolicy({ ...DEFAULT_ORGANISM_POLICY, inheritedSpread: 0 });
 
@@ -311,16 +317,15 @@ export function runPublicVisitorDryRun() {
     configureWorldOrganismPolicy(policy);
     let perThread;
     try {
-      perThread = names.map((name) => {
-        const loci = LIVING_TEACHING_GENES[name];
-        const thread = threadFromLoci(name, loci);
-        const outcome = evaluateArc({ thread, loci, policy, withRegard });
+      perThread = cohort.map((member) => {
+        const thread = threadFromMember(member);
+        const outcome = evaluateArc({ thread, member, policy, withRegard });
         return {
-          name,
-          trustGain: loci.trust[1],
-          trustThreshold: loci.trust[2],
-          trustPersistence: loci.trust[3],
-          trustOrientation: loci.trust[0],
+          name: member.name,
+          trustGain: locusAxis(member, "trust", "gain"),
+          trustThreshold: locusAxis(member, "trust", "feltThreshold"),
+          trustPersistence: locusAxis(member, "trust", "persistence"),
+          trustOrientation: locusOrientation(member, "trust"),
           ...outcome,
         };
       });
@@ -372,38 +377,40 @@ export function runPublicVisitorDryRun() {
   });
 }
 
-function formatReport(report) {
+function formatReport(report, source = "synthetic") {
   const f = report.full.summary;
   const ar = report.ablateRegard.summary;
   const ag = report.ablateGenome.summary;
+  const n = report.full.perThread.length;
   const lines = [
-    "Public Visitor Returning-Memory & Trust-Shift Dry Run (G4.3 · 8 real Dec 12 living Threads · 5 visits / 25 d)",
+    `Public Visitor Returning-Memory & Trust-Shift Dry Run (G4.3 · ${n} Threads [${source}] · 5 visits / 25 d)`,
     "",
     "■ Full mechanism (real genes + consolidation memory + perceived regard -> Body regulation)",
     `  wariness: stranger=${f.strangerWarinessMean} -> kind V5=${f.kindV5WarinessMean} (drop ${f.kindWarinessDrop}) · rude V5=${f.rudeV5WarinessMean} (gap +${f.rudeVsKindWarinessGap}) · anon/revoked=${f.anonV5WarinessMean}`,
     `  regard:   kind warmth=${f.kindWarmthMean} · rude hurt=${f.rudeHurtMean} · trust gap (kind - rude)=+${f.rudeVsKindTrustGap}`,
-    `  memory:   kind recognized=${f.kindRecognizedCount}/8 · anon/revoked recognized=${f.anonRecognizedCount}/8 (0 fabricated)`,
+    `  memory:   kind recognized=${f.kindRecognizedCount}/${n} · anon/revoked recognized=${f.anonRecognizedCount}/${n} (0 fabricated)`,
     `  genetics: V1 wariness spread=${f.warinessSpread} · trust.G -> V1 wariness rho=${f.gainVsV1WarinessRho} · trust.G -> rude V5 wariness rho=${f.gainVsRudeWarinessRho}`,
     "",
     "  Per Thread (V1 stranger -> V5 kind / V5 rude wariness · kind warmth · rude hurt):",
     ...report.full.perThread.map((t) =>
-      `    ${t.name.padEnd(8)} (${t.trustOrientation.padEnd(11)} G=${(t.trustGain >= 0 ? "+" : "") + t.trustGain.toFixed(2)})  `
+      `    ${t.name.padEnd(10)} (${t.trustOrientation.padEnd(11)} G=${(t.trustGain >= 0 ? "+" : "") + t.trustGain.toFixed(2)})  `
       + `wary ${t.visit1.wariness.toFixed(3)} -> kind ${t.kindV5.wariness.toFixed(3)} / rude ${t.rudeV5.wariness.toFixed(3)}  `
       + `warmth=${t.kindV5.warmth.toFixed(3)}  hurt=${t.rudeV5.hurt.toFixed(3)}`),
     "",
     "■ Ablation 1: remove human perceived_regard",
     `  rude - kind wariness gap: +${f.rudeVsKindWarinessGap} -> ${ar.rudeVsKindWarinessGap} · trust gap: +${f.rudeVsKindTrustGap} -> ${ar.rudeVsKindTrustGap} · kind warmth: ${f.kindWarmthMean} -> ${ar.kindWarmthMean}`,
     "■ Ablation 2: genome off (inheritedSpread=0)",
-    `  V1 wariness spread across 8 Threads: ${f.warinessSpread} -> ${ag.warinessSpread}`,
+    `  V1 wariness spread across ${n} Threads: ${f.warinessSpread} -> ${ag.warinessSpread}`,
   ];
   return lines.join("\n");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const report = runPublicVisitorDryRun();
+  const loaded = loadDryRunCohort({ argv: process.argv.slice(2), count: 8, seed: "public-visitor-cohort" });
+  const report = runPublicVisitorDryRun({ cohort: loaded.threads });
   if (process.argv.includes("--json")) {
-    console.log(JSON.stringify(report, null, 2));
+    console.log(JSON.stringify({ source: loaded.source, cohortSize: loaded.threads.length, ...report }, null, 2));
   } else {
-    console.log(formatReport(report));
+    console.log(formatReport(report, loaded.source));
   }
 }

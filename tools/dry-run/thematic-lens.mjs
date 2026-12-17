@@ -13,19 +13,24 @@
 // the itch of other themes weigh in. Reflection, the day's plan and reading
 // are the carriers; each can feel the Body or not. Credit from people who share
 // the method is felt against what is expected (a tracked baseline), as standing is.
-// usage: npm run dry-run:thematic-lens > .fibre/dry-run/thematic-lens.json
+// usage: npm run dry-run:thematic-lens [-- --snapshot <world.sqlite>] [--count 8]
 import { pathToFileURL } from "node:url";
 import { bodyLevel, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
-import { GENES } from "./thematic-spreading.mjs";
+import {
+  loadDryRunCohort,
+  locusAxis,
+  mulberry32,
+  spearmanRho,
+  syntheticCohort,
+} from "./cohort.mjs";
 
+export const DEFAULT_COHORT = syntheticCohort({ count: 8, seed: "thematic-lens-cohort" });
 const SECTORS = 21, THEMES = 630, DAY = 24, M = "method";
 const sectorOf = (theme) => theme % SECTORS;
 const FLOOR = 0.35, BUILD = 12, HOLD = 168, GLOW = 3.5, LIKE = 1.2, HABITUATION = 2, T = 0.1;
 // The lens: how strongly what a Thread sees pulls it to the method (KAPPA),
 // the model's own leaning (MU), how much fullness of it pushes back (PHI).
 const KAPPA = +(process.env.KAPPA ?? 0.6), PHI = +(process.env.PHI ?? 0.5);
-
-function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32); }
 
 export const TODAY = Object.freeze({ lensBody: false, reflectionBody: false, planBody: false, creditExpected: false, fullness: true,
   fullnessByGain: false, mu: 0.1, kappa: KAPPA, phi: PHI, phiPlan: null, retrievalBody: false, rho: 0.7, thingPull: 0 });
@@ -36,19 +41,26 @@ export const PROPOSED = Object.freeze({ lensBody: true, reflectionBody: true, pl
 // about 10 points, and thinning what comes to mind the plan by about 7.
 export const MEASURED = Object.freeze({ ...PROPOSED, mu: -0.15, kappa: 0.55, phi: 0.02, phiPlan: 0.055, retrievalBody: true, rho: 0.075 });
 
-export function run({ days = 90, seed = 1, worldSections = SECTORS, ...config } = {}) {
+export function run({ days = 90, seed = 1, worldSections = SECTORS, cohort = DEFAULT_COHORT, ...config } = {}) {
   const c = { ...PROPOSED, ...config };
   // The themes there are to meet: thirty in each section the world holds.
   const world = Array.from({ length: THEMES }, (_, t) => t).filter((t) => sectorOf(t) < worldSections);
-  const rand = rng(seed), at = (h) => h * HOUR_MS;
-  const people = Object.entries(GENES).map(([name, [eg, ep, mg, mp, sg]]) => ({
-    name, eg: 2 ** eg, ep, mg: 2 ** mg, mp, sg: 2 ** sg,
-    // Today: the method held by all, long and deeply, and credited daily; nearly all they did went through it.
-    themes: new Map([[M, { kind: "pursuit", met: Array.from({ length: 60 }, (_, i) => -i * 3), last: 0, since: -30 * DAY, lifts: [] }]]),
-    // Staging, Nov 25: about three in four of what each cognition produced went through the method.
-    credits: Array.from({ length: 40 }, (_, i) => -i * 12), novelty: [], lens: Array.from({ length: 52 }, (_, i) => ({ at: -i * 3, m: i % 4 !== 3 })),
-    planM: true,
-  }));
+  const rand = mulberry32(seed * 1664525 + 1013904223), at = (h) => h * HOUR_MS;
+  const people = cohort.map((member) => {
+    const eg = locusAxis(member, "exploration", "gain");
+    const ep = locusAxis(member, "exploration", "persistence");
+    const mg = locusAxis(member, "mastery_itch", "gain");
+    const mp = locusAxis(member, "mastery_itch", "persistence");
+    const sg = locusAxis(member, "social_contact", "gain");
+    return {
+      name: member.name, eg: 2 ** eg, ep, mg: 2 ** mg, mp, sg: 2 ** sg,
+      // Today: the method held by all, long and deeply, and credited daily; nearly all they did went through it.
+      themes: new Map([[M, { kind: "pursuit", met: Array.from({ length: 60 }, (_, i) => -i * 3), last: 0, since: -30 * DAY, lifts: [] }]]),
+      // Staging, Nov 25: about three in four of what each cognition produced went through the method.
+      credits: Array.from({ length: 40 }, (_, i) => -i * 12), novelty: [], lens: Array.from({ length: 52 }, (_, i) => ({ at: -i * 3, m: i % 4 !== 3 })),
+      planM: true,
+    };
+  });
   const satiety = (p, t, h) => bodyLevel({ at: at(h), events: p.themes.get(t).met.map((m) => ({ at: at(m), size: 0.35 })),
     halfLife: inheritedHalfLife(2 * DAY * HOUR_MS, p.ep), bound: { saturate: 1 } }).level;
   const noveltyOf = (p, h) => bodyLevel({ at: at(h), events: p.novelty.map((e) => ({ at: at(e.at), size: e.size })),
@@ -202,12 +214,6 @@ export function run({ days = 90, seed = 1, worldSections = SECTORS, ...config } 
 
 const mean = (xs) => { const k = xs.filter((x) => x !== null && Number.isFinite(x)); return k.length ? k.reduce((a, b) => a + b, 0) / k.length : null; };
 const r2 = (x) => x === null ? null : Math.round(x * 100) / 100;
-function spearman(xs, ys) {
-  const rank = (v) => { const s = [...v].sort((a, b) => a - b); return v.map((x) => (s.indexOf(x) + s.lastIndexOf(x)) / 2); };
-  const a = rank(xs), b = rank(ys), ma = mean(a), mb = mean(b);
-  const cov = a.reduce((s, x, i) => s + (x - ma) * (b[i] - mb), 0);
-  return cov / Math.sqrt(a.reduce((s, x) => s + (x - ma) ** 2, 0) * b.reduce((s, y) => s + (y - mb) ** 2, 0));
-}
 
 export function study(label, config, seeds = +(process.env.SEEDS ?? 30)) {
   const runs = Array.from({ length: seeds }, (_, i) => run({ ...config, seed: i + 1 }));
@@ -224,46 +230,53 @@ export function study(label, config, seeds = +(process.env.SEEDS ?? 30)) {
   return { label, days: [0, 6, 13, 29, 59, 89].map(report), runs };
 }
 
-function main() {
-  const proposed = study("proposed: the Body felt where cognition chooses", PROPOSED);
-  const measured = { ...TODAY, mu: MEASURED.mu, kappa: MEASURED.kappa };
+function main(argv = []) {
+  const loaded = loadDryRunCohort({ argv, count: 8, seed: "thematic-lens-cohort" });
+  const cohort = loaded.threads;
+  const withCohort = (cfg) => ({ ...cfg, cohort });
+  const proposed = study("proposed: the Body felt where cognition chooses", withCohort(PROPOSED));
+  const measured = withCohort({ ...TODAY, mu: MEASURED.mu, kappa: MEASURED.kappa });
   const studies = [
     study("today, calibrated to staging (lens 0.75)", measured),
-    study("as measured with Sol: words barely heard, the plan moved ~10 points, thinning ~7", MEASURED),
-    study("as measured, and a world with things that are not texts (F3)", { ...MEASURED, thingPull: 0.2 }),
-    study("as measured, without the Body in reflection", { ...MEASURED, reflectionBody: false }),
-    study("as measured, without the Body in the day's plan", { ...MEASURED, planBody: false }),
-    study("as measured, without thinning what comes to mind", { ...MEASURED, retrievalBody: false }),
+    study("as measured with Sol: words barely heard, the plan moved ~10 points, thinning ~7", withCohort(MEASURED)),
+    study("as measured, and a world with things that are not texts (F3)", withCohort({ ...MEASURED, thingPull: 0.2 })),
+    study("as measured, without the Body in reflection", withCohort({ ...MEASURED, reflectionBody: false })),
+    study("as measured, without the Body in the day's plan", withCohort({ ...MEASURED, planBody: false })),
+    study("as measured, without thinning what comes to mind", withCohort({ ...MEASURED, retrievalBody: false })),
     study("today, calibrated, and a world with things that are not texts", { ...measured, thingPull: 0.2 }),
-    study("today: no Body in any carrier, credit never expected", TODAY),
+    study("today: no Body in any carrier, credit never expected", withCohort(TODAY)),
     proposed,
-    study("without the Body in reading and talk (the lens)", { lensBody: false }),
-    study("without the Body in reflection", { reflectionBody: false }),
-    study("without the Body in the day's plan", { planBody: false }),
-    study("credit never comes to be expected", { creditExpected: false }),
-    study("without fullness", { fullness: false }),
-    study("fullness scaled by exploration gain (as first designed)", { fullnessByGain: true }),
-    study("a model leaning hard to the method (mu 0.4)", { mu: 0.4 }),
-    study("a world of books only (themes in 2 sections)", { worldSections: 2 }),
+    study("without the Body in reading and talk (the lens)", withCohort({ lensBody: false })),
+    study("without the Body in reflection", withCohort({ reflectionBody: false })),
+    study("without the Body in the day's plan", withCohort({ planBody: false })),
+    study("credit never comes to be expected", withCohort({ creditExpected: false })),
+    study("without fullness", withCohort({ fullness: false })),
+    study("fullness scaled by exploration gain (as first designed)", withCohort({ fullnessByGain: true })),
+    study("a model leaning hard to the method (mu 0.4)", withCohort({ mu: 0.4 })),
+    study("a world of books only (themes in 2 sections)", withCohort({ worldSections: 2 })),
     // The felt-word probe (Nov 25): Sol hears "you have had your fill" but acts on it little.
-    study("felt words as weak as the probe found them (φ 0.1)", { phi: 0.1 }),
-    study("φ 0.1, with fullness thinning what comes to mind (ρ 0.7)", { phi: 0.1, retrievalBody: true }),
-    study("φ 0, with fullness thinning what comes to mind only", { phi: 0, retrievalBody: true }),
+    study("felt words as weak as the probe found them (φ 0.1)", withCohort({ phi: 0.1 })),
+    study("φ 0.1, with fullness thinning what comes to mind (ρ 0.7)", withCohort({ phi: 0.1, retrievalBody: true })),
+    study("φ 0, with fullness thinning what comes to mind only", withCohort({ phi: 0, retrievalBody: true })),
   ];
   // Per Thread, as Sol was measured to act on the Body.
   const realistic = studies[1];
-  const names = Object.keys(GENES);
-  const last = (fn) => names.map((_, i) => mean(realistic.runs.map((r) => fn(r.series.at(-1), i))));
-  const at30 = (fn) => names.map((_, i) => mean(realistic.runs.map((r) => fn(r.series[29], i))));
-  const perThread = names.map((name, i) => ({ name, explorationGain: GENES[name][0], masteryGain: GENES[name][2], masteryPersistence: GENES[name][3],
+  const last = (fn) => cohort.map((_, i) => mean(realistic.runs.map((r) => fn(r.series.at(-1), i))));
+  const at30 = (fn) => cohort.map((_, i) => mean(realistic.runs.map((r) => fn(r.series[29], i))));
+  const perThread = cohort.map((member, i) => ({
+    name: member.name,
+    explorationGain: locusAxis(member, "exploration", "gain"),
+    masteryGain: locusAxis(member, "mastery_itch", "gain"),
+    masteryPersistence: locusAxis(member, "mastery_itch", "persistence"),
     lensDay30: r2(at30((s, j) => s.lensShare[j])[i]), lensDay90: r2(last((s, j) => s.lensShare[j])[i]),
     methodPursuedDay90: r2(last((s, j) => s.method[j] === "pursuit" ? 1 : 0)[i]),
-    pursuits: r2(last((s, j) => s.pursuits[j])[i]), curiosities: r2(last((s, j) => s.curiosities[j])[i]), sectors: r2(last((s, j) => s.sectors[j])[i]) }));
+    pursuits: r2(last((s, j) => s.pursuits[j])[i]), curiosities: r2(last((s, j) => s.curiosities[j])[i]), sectors: r2(last((s, j) => s.sectors[j])[i]),
+  }));
   const col = (k) => perThread.map((p) => p[k]);
-  console.log(JSON.stringify({ studies: studies.map(({ label, days }) => ({ label, days })), perThread,
-    genes: { "exploration gain ~ lens at day 30 (expect negative)": r2(spearman(col("explorationGain"), col("lensDay30"))),
-      "mastery persistence ~ method still pursued (expect positive)": r2(spearman(col("masteryPersistence"), col("methodPursuedDay90"))),
-      "exploration gain ~ sectors": r2(spearman(col("explorationGain"), col("sectors"))) } }, null, 1));
+  console.log(JSON.stringify({ source: loaded.source, cohortSize: cohort.length, studies: studies.map(({ label, days }) => ({ label, days })), perThread,
+    genes: { "exploration gain ~ lens at day 30 (expect negative)": r2(spearmanRho(col("explorationGain"), col("lensDay30"))),
+      "mastery persistence ~ method still pursued (expect positive)": r2(spearmanRho(col("masteryPersistence"), col("methodPursuedDay90"))),
+      "exploration gain ~ sectors": r2(spearmanRho(col("explorationGain"), col("sectors"))) } }, null, 1));
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv.slice(2));

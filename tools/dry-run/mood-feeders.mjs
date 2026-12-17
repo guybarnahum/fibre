@@ -32,25 +32,23 @@ import { openLivedExperienceStore } from "#services/world-kernel/src/lived-exper
 import { socialBodyLoci } from "#services/world-kernel/src/lived-now-regulation.mjs";
 import { localWorldStateStorage } from "../shared/local-world-state.mjs";
 import { parseJsonc } from "../deployment/cloudflare-operator.mjs";
+import {
+  loadDryRunCohort,
+  locusAxis,
+  locusOrientation,
+  locusTuple,
+  mulberry32,
+  parseFlagNumber,
+  parseFlagString,
+  spearmanRho,
+  syntheticCohort,
+} from "./cohort.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
-const USAGE = "usage: dry-run:mood-feeders [-- --days 60] [--seeds 30] [--run <fast-forward dir>]";
+const USAGE = "usage: dry-run:mood-feeders [-- --days 60] [--seeds 30] [--snapshot <world.sqlite>] [--count 8] [--run <fast-forward dir>]";
 
-// The eight living staging Threads' real expressed `mood` loci (Dec 11 snapshot):
-// [orientation, G, T, P]. Gain and threshold enter only through
-// `evaluateIntrinsicRegulation` inside core/src/intrinsic-regulation.mjs.
-export const LIVING_MOOD_LOCI = Object.freeze({
-  Kadir: Object.freeze(["people", -0.5, 0.25, -0.6]),
-  Hassan: Object.freeze(["doing", 0.7, -0.92, -0.88]),
-  Nathan: Object.freeze(["everything", 0.45, -0.15, 0.62]),
-  Mikias: Object.freeze(["everything", -0.88, 0.45, -0.3]),
-  Surafel: Object.freeze(["doing", -0.3, 0.6, 0.15]),
-  Kaleb: Object.freeze(["people", -0.6, -0.7, 0.88]),
-  Habiba: Object.freeze(["everything", -0.88, 0.45, -0.3]),
-  Bontu: Object.freeze(["everything", -0.88, 0.45, -0.3]),
-});
+export const DEFAULT_COHORT = syntheticCohort({ count: 8, seed: "mood-feeders-cohort" });
 const NEUTRAL_MOOD_LOCUS = Object.freeze(["everything", 0, 0, 0]);
-const NAMES = Object.keys(LIVING_MOOD_LOCI);
 const projectionOf = ([orientation, G, T, P]) => ([{
   family: "mood", kind: "directional", orientation,
   positions: { feltThreshold: T, gain: G, persistence: P },
@@ -140,24 +138,9 @@ const FATE_CLOSURES = Object.freeze([
   ["safe_again", 0.7], ["lost_someone", -0.8], ["failed", -0.5],
 ]);
 
-function rng(seed) {
-  let s = seed >>> 0;
-  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
-}
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 const r2 = (x) => Math.round(x * 100) / 100;
 const r3 = (x) => Math.round(x * 1000) / 1000;
-
-function spearman(xs, ys) {
-  if (xs.length < 2) return 0;
-  const rank = (v) => {
-    const s = [...v].sort((a, b) => a - b);
-    return v.map((x) => (s.indexOf(x) + s.lastIndexOf(x)) / 2);
-  };
-  const a = rank(xs), b = rank(ys), ma = mean(a), mb = mean(b);
-  const den = Math.sqrt(a.reduce((s, x) => s + (x - ma) ** 2, 0) * b.reduce((s, y) => s + (y - mb) ** 2, 0));
-  return den === 0 ? 0 : a.reduce((sum, x, i) => sum + (x - ma) * (b[i] - mb), 0) / den;
-}
 
 function loadPolicy() {
   const wrangler = parseJsonc(readFileSync(join(ROOT, "infra/deployments/world-kernel/cloudflare/wrangler.jsonc"), "utf8"));
@@ -208,13 +191,15 @@ export function simulateArm({
   rough = false,
   genes = true,
   k = SPECIES,
+  cohort = DEFAULT_COHORT,
 } = {}) {
-  const rand = rng(seed);
+  const rand = mulberry32(seed * 1664525 + 1013904223);
   const slightRate = rough ? 0.65 : k.slightPerDay;
   const creditRate = rough ? 0.15 : k.creditedPerDay;
 
-  const per = NAMES.map((name) => {
-    const locus = genes ? LIVING_MOOD_LOCI[name] : NEUTRAL_MOOD_LOCUS;
+  const per = cohort.map((member) => {
+    const name = member.name;
+    const locus = genes ? locusTuple(member, "mood") : NEUTRAL_MOOD_LOCUS;
     const [orientation, G, , P] = locus;
     const share = MOOD_SHARE[orientation] ?? MOOD_SHARE.everything;
     const halfLife = inheritedHalfLife(MOOD_HALF_LIFE_MS, P);
@@ -377,11 +362,11 @@ export function simulateArm({
   return per;
 }
 
-function study(label, opts, seeds, policy) {
-  const runs = Array.from({ length: seeds }, (_, s) => simulateArm({ ...opts, seed: s + 1, policy }));
-  const per = NAMES.map((name, i) => ({
-    name,
-    orientation: LIVING_MOOD_LOCI[name][0],
+function study(label, opts, seeds, policy, cohort = DEFAULT_COHORT) {
+  const runs = Array.from({ length: seeds }, (_, s) => simulateArm({ ...opts, seed: s + 1, policy, cohort }));
+  const per = cohort.map((member, i) => ({
+    name: member.name,
+    orientation: locusOrientation(member, "mood", "everything"),
     meanLevel: r2(mean(runs.map((r) => r[i].meanLevel))),
     meanPressure: r2(mean(runs.map((r) => r[i].meanPressure))),
     peak: r2(mean(runs.map((r) => r[i].peak))),
@@ -531,33 +516,24 @@ function replayRun(dir, policy) {
   }
 }
 
-function parseArgs(argv) {
-  const o = { days: 60, seeds: 30, run: null };
-  for (let i = 0; i < argv.length; i += 1) {
-    const a = argv[i];
-    if (a === "--days") o.days = Number(argv[++i]);
-    else if (a === "--seeds") o.seeds = Number(argv[++i]);
-    else if (a === "--run") o.run = resolve(argv[++i]);
-    else throw new TypeError(USAGE);
-  }
-  return o;
-}
-
-function printArm(s) {
+function printArm(s, cohortSize) {
   console.log(
     `  ${s.label.padEnd(36)} meanP=${s.meanPressure.toFixed(2)} peak=${s.peak.toFixed(2)} (avgPeak ${s.meanPeak.toFixed(2)}) · ` +
     `felt ${s.feltPct.toFixed(1)}% (bright ${s.brightPct.toFixed(1)}% / sour ${s.sourPct.toFixed(1)}%) · ` +
-    `>=0.40 ${s.strong40Pct.toFixed(1)}% · >=0.60 ${s.strong60Pct.toFixed(1)}% (${s.threadsReach60}/8 Threads) · ` +
+    `>=0.40 ${s.strong40Pct.toFixed(1)}% · >=0.60 ${s.strong60Pct.toFixed(1)}% (${s.threadsReach60}/${cohortSize} Threads) · ` +
     `spirals=${s.spirals} brightPins=${s.brightPins}`
   );
 }
 
 function main() {
-  const o = parseArgs(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  const days = parseFlagNumber(argv, "--days", 60);
+  const seeds = parseFlagNumber(argv, "--seeds", 30);
+  const runDir = parseFlagString(argv, "--run", null);
   const policy = loadPolicy();
 
-  if (o.run) {
-    const rep = replayRun(o.run, policy);
+  if (runDir) {
+    const rep = replayRun(resolve(runDir), policy);
     const fmt = (a) => `meanP=${(a.sumP / Math.max(1, a.samples)).toFixed(2)} maxP=${a.maxP.toFixed(2)} felt=${(100 * a.felt / Math.max(1, a.samples)).toFixed(1)}% (bright ${(100 * a.bright / Math.max(1, a.samples)).toFixed(1)}% / sour ${(100 * a.sour / Math.max(1, a.samples)).toFixed(1)}%) >=0.40=${(100 * a.strong40 / Math.max(1, a.samples)).toFixed(1)}% >=0.60=${(100 * a.strong60 / Math.max(1, a.samples)).toFixed(1)}%`;
     console.log(`Mood feeders replay · ${rep.label}`);
     console.log(`  pre-Dec11 : ${fmt(rep.summary.asBuilt)}`);
@@ -569,27 +545,29 @@ function main() {
     return;
   }
 
-  console.log(`Mood feeders dry run · ${o.days} days · ${o.seeds} seeds · 8 living staging mood loci (core evaluateIntrinsicRegulation)\n`);
+  const loaded = loadDryRunCohort({ argv, count: 8, seed: "mood-feeders-cohort" });
+  const cohort = loaded.threads;
+  console.log(`Mood feeders dry run · ${days} days · ${seeds} seeds · ${cohort.length} Threads (${loaded.source}) (core evaluateIntrinsicRegulation)\n`);
   const arms = [
-    study("pre-Dec11 (standing + learning)", { days: o.days, memoryJoy: false, vicarious: false, closureJoy: false }, o.seeds, policy),
-    study("main (memory + vicarious + closure)", { days: o.days, memoryJoy: true, vicarious: true, closureJoy: true }, o.seeds, policy),
-    study("candidate (main + talk mood)", { days: o.days, memoryJoy: true, vicarious: true, closureJoy: true, talkMood: true, sittingMood: false }, o.seeds, policy),
-    study("plus: + sitting mood (ablate/cut)", { days: o.days, memoryJoy: true, vicarious: true, closureJoy: true, talkMood: true, sittingMood: true }, o.seeds, policy),
-    study("ablate: main - closure joy", { days: o.days, memoryJoy: true, vicarious: true, closureJoy: false }, o.seeds, policy),
-    study("safety: dull talks (80% nothing_new)", { days: o.days, memoryJoy: true, vicarious: true, closureJoy: true, talkMood: true, sittingMood: false, dullTalks: true }, o.seeds, policy),
-    study("safety: rough society (25% stings)", { days: o.days, memoryJoy: true, vicarious: true, closureJoy: true, talkMood: true, sittingMood: false, rough: true }, o.seeds, policy),
-    study("ablate: candidate - genes (neutral)", { days: o.days, memoryJoy: true, vicarious: true, closureJoy: true, talkMood: true, sittingMood: false, genes: false }, o.seeds, policy),
+    study("pre-Dec11 (standing + learning)", { days, memoryJoy: false, vicarious: false, closureJoy: false }, seeds, policy, cohort),
+    study("main (memory + vicarious + closure)", { days, memoryJoy: true, vicarious: true, closureJoy: true }, seeds, policy, cohort),
+    study("candidate (main + talk mood)", { days, memoryJoy: true, vicarious: true, closureJoy: true, talkMood: true, sittingMood: false }, seeds, policy, cohort),
+    study("plus: + sitting mood (ablate/cut)", { days, memoryJoy: true, vicarious: true, closureJoy: true, talkMood: true, sittingMood: true }, seeds, policy, cohort),
+    study("ablate: main - closure joy", { days, memoryJoy: true, vicarious: true, closureJoy: false }, seeds, policy, cohort),
+    study("safety: dull talks (80% nothing_new)", { days, memoryJoy: true, vicarious: true, closureJoy: true, talkMood: true, sittingMood: false, dullTalks: true }, seeds, policy, cohort),
+    study("safety: rough society (25% stings)", { days, memoryJoy: true, vicarious: true, closureJoy: true, talkMood: true, sittingMood: false, rough: true }, seeds, policy, cohort),
+    study("ablate: candidate - genes (neutral)", { days, memoryJoy: true, vicarious: true, closureJoy: true, talkMood: true, sittingMood: false, genes: false }, seeds, policy, cohort),
   ];
 
-  for (const arm of arms) printArm(arm);
+  for (const arm of arms) printArm(arm, cohort.length);
 
   const prop = arms[2];
-  const gains = NAMES.map((n) => LIVING_MOOD_LOCI[n][1]);
-  const thresholds = NAMES.map((n) => LIVING_MOOD_LOCI[n][2]);
-  const pers = NAMES.map((n) => LIVING_MOOD_LOCI[n][3]);
-  const rhoGainPeak = r2(spearman(gains, prop.per.map((p) => p.peak)));
-  const rhoThreshFelt = r2(spearman(thresholds, prop.per.map((p) => p.feltPct)));
-  const rhoPersLinger = r2(spearman(pers, prop.per.map((p) => p.linger12h)));
+  const gains = cohort.map((m) => locusAxis(m, "mood", "gain"));
+  const thresholds = cohort.map((m) => locusAxis(m, "mood", "feltThreshold"));
+  const pers = cohort.map((m) => locusAxis(m, "mood", "persistence"));
+  const rhoGainPeak = r2(spearmanRho(gains, prop.per.map((p) => p.peak)));
+  const rhoThreshFelt = r2(spearmanRho(thresholds, prop.per.map((p) => p.feltPct)));
+  const rhoPersLinger = r2(spearmanRho(pers, prop.per.map((p) => p.linger12h)));
 
   console.log("\nPer Thread (candidate: main + talk mood):");
   for (const p of prop.per) {
