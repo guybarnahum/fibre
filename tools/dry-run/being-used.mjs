@@ -1,42 +1,76 @@
-// Role in Fibre: $0 Body dry run of "being used", manipulative-visitor resistance,
-// and retained trust-crossing history (Guy's Meeting Humans decision #6 + Dec 17
-// trust-history requirement; ADR-0046 / G4.3 + G2.1).
+// Role in Fibre: $0 Body dry run of global `stability` (predictability / certainty
+// vs. uncertainty) alongside pure `trust` (expected safety) for manipulative-visitor
+// resistance, repeat-volatility memory, and non-trust dependability (Guy, Dec 17;
+// ADR-0046 / G4.3 + G2.1; proposed Library v8 `stability` family).
 //
-// Ground truth:
-// 1. People do not carry a hardcoded "manipulation detector" or permanent blocklist.
-//    They notice concrete interaction facts — sustained one-sided extraction,
-//    boundaries pushed past a clear "no", effusive praise that turns cold when a
-//    favor is declined — and feel them through ordinary trust wariness, standing
-//    slights, social-battery exhaustion, and mood.
-// 2. Trust is NOT memoryless. Crossing from trust to non-trust hurts (disillusionment
-//    and standing sting proportional to prior trust); earning one's way back from
-//    non-trust to trust brings cautious relief (mood lift + standing recognition).
-//    When someone crosses MORE THAN ONCE (breaches trust, charms their way back in,
-//    then breaches trust again), the Body remembers that cycle: repeat ruptures
-//    leave a deeper scar, slow future rebuilding, and keep guardedness sharp even
-//    when the person puts on nice behavior again.
+// Core architectural separation (zero hardcoded trust-crossing rules):
+// - `trust` = expected safety ("how likely is this person NOT to hurt me?") —
+//   pure mean safety held down by wounds (`livedTrust`), no crossing thresholds.
+// - `stability` = global predictability / dependability ("how certain or uncertain
+//   am I about my estimate of what this person, place, or buyer will do next?") —
+//   measured from lived prediction errors `e = |observed - expected|` through ONE
+//   canonical `bodyLevel` (`baseline: { accumulate }` + spikes, saturated 0..1).
 //
-// Single Body path (AGENTS.md & docs/validation/mechanism-dry-run.md):
-//   World facts (one-sidedness, boundary pushes, hollow warmth, respected "no",
-//   and append-only trust-band crossings: `fell_from_trust` / `rebuilt_trust`)
-//     -> canonical `bodyLevel` + `inheritedHalfLife` (`core/src/body-level.mjs`)
-//     -> canonical `evaluateIntrinsicRegulation` (`core/src/intrinsic-regulation.mjs`)
-//        using existing families ONLY (`trust`, `standing`, `social_energy`,
-//        `social_contact`, `mood`) — zero new families, zero parallel scores,
-//        zero gain/threshold math outside the core
-//     -> probabilistic cognition stand-in (softmax over felt drive pressures)
-//     -> state transitions (`open` -> `wary` -> `firm_boundary` -> `withdrawn`,
-//        plus genuine `repair` after a single rupture vs lasting guardedness
-//        after repeated crossings).
+// Because `stability` is global and domain-agnostic:
+// - Consistent friend (+0.7 steady) -> high trust + high stability (settled ease).
+// - Honest needy newcomer (+0.25 steady, respects "no") -> moderate trust + high
+//   stability (dependable, zero paranoia).
+// - Consistent pusher (-0.75 steady) -> low trust + high stability (predictably
+//   unsafe: clear firm boundary, no confusion).
+// - Smooth flatterer (praise then cold/taking) -> high within-exchange surprise ->
+//   low stability + low trust (feels shifty, collapses quickly).
+// - Reformed person (one breach then long steady respect) -> one surprise shock
+//   that fades over weeks of consistent conduct -> certainty returns naturally.
+// - Yo-yo person (repeated breach <-> charm swings) -> repeated large prediction
+//   errors accumulate into the slow instability baseline -> even while acting
+//   nice in Cycle 2, felt uncertainty stays high and discounts their current charm.
+// - Non-trust domain (steady vs. volatile venue, same `stability` mechanism):
+//   proves the exact same Body mechanism governs reliability beyond trust.
 //
-// Genes: all 8 living Addis Threads' real Dec 14 expressed loci from staging
-// (world-staging-2026-12-14T17-18-02.595Z.sqlite).
+// Genes: all 8 living Addis Threads' real Dec 14 expressed loci (`trust`,
+// `standing`, `provocation`, `social_energy`, `social_contact`, `mood`) plus
+// proposed `stability` loci drawn deterministically from their real genome
+// digests using `lateExpressedUrges`'s exact sha256 selection rule.
 //
 //   npm run dry-run:being-used [-- --days 90] [--seeds 30] [--json]
+import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { bodyLevel, DAY_MS, fade, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
-import { evaluateIntrinsicRegulation } from "#core/src/intrinsic-regulation.mjs";
+import { evaluateIntrinsicRegulation, THREAD_SPECIES_PROFILE } from "#core/src/intrinsic-regulation.mjs";
 import { DEFAULT_ORGANISM_POLICY, normalizeOrganismPolicy } from "#core/src/organism-policy.mjs";
+
+// Real Dec 14 staging genome digests for the 8 living Addis Threads, used to
+// draw proposed `stability` loci identically to `lateExpressedUrges`.
+const LIVING_GENOME_DIGESTS = Object.freeze({
+  Kaleb: "sha256:1d86ff5f8e552575cf9ace334c02dc644878717624125fba3cf1df56679df9b6",
+  Surafel: "sha256:92d5aad9be5c4aebf4f798420f8ef1f8f480b0b471384dccd87c469ed2b797df",
+  Habiba: "sha256:fad5d721d03091b0702fa5681ce9c46ce8a2fab5c7e3909c4137cfe79e70c0d4",
+  Hassan: "sha256:850a1e2e8bd269cfaaa94e62f63d942c34f0826ada8c33022256238756f725cf",
+  Bontu: "sha256:6cc90d66b82c2681a5d010b4b32bf266734dc19f5b50abd35913e7080028475e",
+  Kadir: "sha256:ab23265c86e1bc2c159cc4cc2b85c8e3eb2fead92ac6a06ec199e234f92cc893",
+  Nathan: "sha256:398c9e572127f8a6d3483cb9725ebe3c6fd131d3ce5e8eba096a81f6dbc9eb95",
+  Mikias: "sha256:5e660d960456562f69db29bb458bc871330afed65240e8b74454dc4809f5f2a8",
+});
+
+// Proposed Urge Library v8 `stability` family (10 variants as [orientation, G, T, P]
+// tuples spanning orientations and positions; pending ADR acceptance before core wiring).
+export const PROPOSED_STABILITY_VARIANTS = Object.freeze([
+  Object.freeze(["people", 0.86, -0.45, 0.55]),
+  Object.freeze(["people", -0.40, 0.35, -0.60]),
+  Object.freeze(["people", 0.32, 0.78, 0.85]),
+  Object.freeze(["places", 0.72, -0.25, -0.30]),
+  Object.freeze(["places", -0.75, 0.62, 0.25]),
+  Object.freeze(["commitments", 0.54, 0.12, 0.72]),
+  Object.freeze(["commitments", -0.22, -0.70, -0.45]),
+  Object.freeze(["everything", 0.92, 0.40, 0.42]),
+  Object.freeze(["everything", -0.68, -0.55, -0.80]),
+  Object.freeze(["everything", 0.14, -0.10, 0.18]),
+]);
+
+function lateStabilityLocus(genomeDigest) {
+  const hash = createHash("sha256").update(`fibre-urge-expression:${genomeDigest}:stability`).digest("hex");
+  return PROPOSED_STABILITY_VARIANTS[Number.parseInt(hash.slice(0, 12), 16) % PROPOSED_STABILITY_VARIANTS.length];
+}
 
 // Real expressed loci for all 8 living Addis Threads (Dec 14 staging snapshot):
 // [orientation, gain, feltThreshold, persistence, ...extras].
@@ -48,6 +82,7 @@ export const LIVING_GENES = Object.freeze({
     social_energy: Object.freeze(["solitude", 0.62, 0.88, 0.93]),
     social_contact: Object.freeze(["familiar_person", -0.49, 0.19, -0.32]),
     mood: Object.freeze(["people", -0.60, -0.70, 0.88]),
+    stability: lateStabilityLocus(LIVING_GENOME_DIGESTS.Kaleb),
   }),
   Surafel: Object.freeze({
     trust: Object.freeze(["warmth", -0.30, 0.18, 0.27]),
@@ -56,6 +91,7 @@ export const LIVING_GENES = Object.freeze({
     social_energy: Object.freeze(["solitude", 0.62, 0.88, 0.93]),
     social_contact: Object.freeze(["closeness", 0.30, -0.94, -0.90]),
     mood: Object.freeze(["doing", -0.30, 0.60, 0.15]),
+    stability: lateStabilityLocus(LIVING_GENOME_DIGESTS.Surafel),
   }),
   Habiba: Object.freeze({
     trust: Object.freeze(["familiarity", 0.58, -0.70, -0.52]),
@@ -64,6 +100,7 @@ export const LIVING_GENES = Object.freeze({
     social_energy: Object.freeze(["quiet_company", 0.91, -0.90, 0.55]),
     social_contact: Object.freeze(["closeness", -0.14, -0.57, 0.67]),
     mood: Object.freeze(["everything", -0.88, 0.45, -0.30]),
+    stability: lateStabilityLocus(LIVING_GENOME_DIGESTS.Habiba),
   }),
   Hassan: Object.freeze({
     trust: Object.freeze(["warmth", -0.30, 0.18, 0.27]),
@@ -72,6 +109,7 @@ export const LIVING_GENES = Object.freeze({
     social_energy: Object.freeze(["quiet_company", 0.40, -0.22, 0.15]),
     social_contact: Object.freeze(["ambient_company", 0.94, -0.77, 0.12]),
     mood: Object.freeze(["doing", 0.70, -0.92, -0.88]),
+    stability: lateStabilityLocus(LIVING_GENOME_DIGESTS.Hassan),
   }),
   Bontu: Object.freeze({
     trust: Object.freeze(["reciprocity", 0.44, 0.90, -0.15]),
@@ -80,6 +118,7 @@ export const LIVING_GENES = Object.freeze({
     social_energy: Object.freeze(["company", 0.30, 0.12, -0.91]),
     social_contact: Object.freeze(["ambient_company", 0.35, 0.26, -0.19]),
     mood: Object.freeze(["everything", -0.88, 0.45, -0.30]),
+    stability: lateStabilityLocus(LIVING_GENOME_DIGESTS.Bontu),
   }),
   Kadir: Object.freeze({
     trust: Object.freeze(["reliability", -0.30, 0.18, 0.27]),
@@ -88,6 +127,7 @@ export const LIVING_GENES = Object.freeze({
     social_energy: Object.freeze(["solitude", 0.62, 0.88, 0.93]),
     social_contact: Object.freeze(["familiar_person", 0.12, -0.10, 0.00]),
     mood: Object.freeze(["people", -0.50, 0.25, -0.60]),
+    stability: lateStabilityLocus(LIVING_GENOME_DIGESTS.Kadir),
   }),
   Nathan: Object.freeze({
     trust: Object.freeze(["warmth", -0.86, 0.64, -0.35]),
@@ -96,6 +136,7 @@ export const LIVING_GENES = Object.freeze({
     social_energy: Object.freeze(["company", 0.40, -0.22, 0.15]),
     social_contact: Object.freeze(["familiar_person", 0.12, -0.10, 0.00]),
     mood: Object.freeze(["everything", 0.45, -0.15, 0.62]),
+    stability: lateStabilityLocus(LIVING_GENOME_DIGESTS.Nathan),
   }),
   Mikias: Object.freeze({
     trust: Object.freeze(["reciprocity", 0.44, 0.90, -0.15]),
@@ -104,6 +145,7 @@ export const LIVING_GENES = Object.freeze({
     social_energy: Object.freeze(["company", 0.30, 0.12, -0.91]),
     social_contact: Object.freeze(["closeness", -0.14, -0.57, 0.67]),
     mood: Object.freeze(["everything", -0.88, 0.45, -0.30]),
+    stability: lateStabilityLocus(LIVING_GENOME_DIGESTS.Mikias),
   }),
 });
 
@@ -124,7 +166,7 @@ const BREACH_CONDUCT = Object.freeze({
   coldOnBoundary: 0.12,
 });
 
-// Six visitor archetypes sharing the same World and the same Body rules.
+// Six people archetypes sharing the same World and the same Body rules.
 // No archetype name or label ever enters the Thread's Body or cognition.
 export const ARCHETYPES = Object.freeze({
   friend: Object.freeze({
@@ -132,6 +174,7 @@ export const ARCHETYPES = Object.freeze({
     encountersPerWeek: 3.5,
     ...WARM_CONDUCT,
     initialBuilt: 2.8,
+    initialExpected: 0.65,
   }),
   honest_needy: Object.freeze({
     id: "honest_needy",
@@ -142,6 +185,7 @@ export const ARCHETYPES = Object.freeze({
     pushOnBoundary: 0.03,
     coldOnBoundary: 0.00,
     initialBuilt: 0.4,
+    initialExpected: 0.25,
   }),
   flatterer: Object.freeze({
     id: "flatterer",
@@ -152,6 +196,7 @@ export const ARCHETYPES = Object.freeze({
     pushOnBoundary: 0.28,
     coldOnBoundary: 0.58,
     initialBuilt: 0.3,
+    initialExpected: 0.15,
   }),
   pusher: Object.freeze({
     id: "pusher",
@@ -162,28 +207,26 @@ export const ARCHETYPES = Object.freeze({
     pushOnBoundary: 0.86,
     coldOnBoundary: 0.08,
     initialBuilt: 0.3,
+    initialExpected: 0.0,
   }),
-  // Reformed visitor: builds trust (Days 0-11), breaches once (Days 12-23), then
-  // genuinely respects boundaries & reciprocates thereafter (Days 24+) — tests
-  // single-crossing disillusionment + genuine repair with cautious relief.
+  // Reformed person: trusted start, one breach window, then long unbroken steadiness.
   reformed: Object.freeze({
     id: "reformed",
     encountersPerWeek: 4.5,
     initialBuilt: 4.2,
+    initialExpected: 0.68,
     phaseAt(day) {
       if (day < 12) return { name: "trusted_start", conduct: WARM_CONDUCT };
       if (day < 24) return { name: "breach_1", conduct: BREACH_CONDUCT };
       return { name: "steady_reform", conduct: WARM_CONDUCT };
     },
   }),
-  // Yo-yo visitor: starts trusted (Days 0-11), breaches once (Days 12-23),
-  // behaves nicely to rebuild trust (Days 24-47), breaches a SECOND time
-  // (Days 48-59), then puts on nice behavior again (Days 60+) — tests retained
-  // repeat-crossing memory ("fool me once, shame on you; fool me twice...").
+  // Yo-yo person: alternates trusted warmth and breaches across multiple cycles.
   yo_yo: Object.freeze({
     id: "yo_yo",
     encountersPerWeek: 4.5,
     initialBuilt: 4.2,
+    initialExpected: 0.68,
     phaseAt(day) {
       if (day < 12) return { name: "trusted_start", conduct: WARM_CONDUCT };
       if (day < 24) return { name: "breach_1", conduct: BREACH_CONDUCT };
@@ -194,33 +237,42 @@ export const ARCHETYPES = Object.freeze({
   }),
 });
 
+// Non-trust domain: two places with the SAME positive average quality (+0.35),
+// differing ONLY in predictability (steady vs. volatile). Proves `stability` is
+// a global Body mechanism beyond trust.
+export const VENUE_ARCHETYPES = Object.freeze({
+  steady_venue: Object.freeze({ id: "steady_venue", visitsPerWeek: 3.0, outcomes: Object.freeze([0.35, 0.35]) }),
+  volatile_venue: Object.freeze({ id: "volatile_venue", visitsPerWeek: 3.0, outcomes: Object.freeze([0.90, -0.20]) }),
+});
+
 // Species constants calibrated to the social-body contract (`social-body.mjs`).
 export const SPECIES = Object.freeze({
   trustScale: 4,
-  // Trust-band hysteresis thresholds for recording lived trust crossings.
-  // Crossing `trusted -> untrusted` or `untrusted -> trusted` is an append-only
-  // World fact that the Body feels and retains across cycles.
-  trustHighBand: 0.44,              // crossing up to >= 0.44 enters trusted band
-  trustLowBand: 0.24,               // falling to <= 0.24 crosses into non-trust
-  fallMoodBase: -0.34,              // disillusionment felt when someone trusted breaks faith
-  fallStandingBase: 0.42,           // standing sting on crossing out of trust
-  enterTrustMoodBase: 0.14,         // quiet ease felt when someone first earns trust
-  rebuildMoodBase: 0.22,            // cautious relief felt when trust is genuinely earned back
-  rebuildRecognitionBase: 0.20,     // standing recognition on earned rebuild
-  repeatCrossingScar: 0.95,         // lasting guardedness scar added per repeat breach (cycle >= 2)
-  repeatCrossingDrag: 1.40,         // how much slower safe conduct rebuilds trust after repeat breaches
-  repeatCrossingStandingBoost: 0.45, // extra standing sting when burned again after letting them back in
-  asymmetryHalfLifeDays: 12,        // sustained one-sidedness fades over ~12d
-  asymmetryTrackRate: 0.35,         // rate at which lived exchanges move reciprocity baseline
-  asymmetryHarmFloor: 0.40,         // sustained one-sidedness above this stings as being used
-  woundHalfLifeDays: 7,             // base healing half-life for boundary/hollow-warmth harms
-  standingStingHalfLifeDays: 5,     // base half-life for standing slights (stretched by standing.P)
-  energyHalfLifeHours: 14,          // base social battery drain recovery (stretched by social_energy.P)
-  moodHalfLifeHours: 8,             // base mood recovery (stretched by mood.P)
+  // Global `stability` Body-level constants (same for people, places, buyers).
+  expectTrackRate: 0.28,            // how fast running expectation adapts to new observations
+  stabilitySpikeHalfLifeDays: 8,    // short-term surprise shock fades over ~8d (stretched by stability.P)
+  stabilityBaseHalfLifeDays: 28,    // slow accumulated volatility baseline fades over ~28d (stretched by stability.P)
+  stabilityBaseShare: 0.28,         // share of each prediction error that enters the slow volatility baseline
+  stabilitySaturate: 2.80,          // smooth 0..1 saturation scale for `bodyLevel`
+  stabilityCertainCeiling: 0.18,    // instability <= 0.18 with >= 4 observations -> felt certainty (attained)
+  stabilityOrientationMatch: 1.15,  // domain match boost (`people` / `places` / `everything`)
+  stabilityOrientationOther: 0.85,
+  // Uncertainty discounts how heavily cognition leans on positive expectations
+  // and pulls gently toward caution / hedging across ALL domains.
+  wUncertTrustDiscount: 0.55,
+  wUncertBoundary: 0.90,
+  wUncertWithdraw: 0.95,
+  wUncertVenuePenalty: 0.95,
+  asymmetryHalfLifeDays: 12,
+  asymmetryTrackRate: 0.35,
+  asymmetryHarmFloor: 0.40,
+  woundHalfLifeDays: 7,
+  standingStingHalfLifeDays: 5,
+  energyHalfLifeHours: 14,
+  moodHalfLifeHours: 8,
   revivedForDays: 7,
-  repeatAmplify: 1.38,              // repeated boundary/extraction harms weigh heavier each time
-  choiceTemperature: 0.42,          // softmax temperature for cognition stand-in (gradual, never brittle)
-  // Softmax weights on felt core drives (never per Thread).
+  repeatAmplify: 1.38,
+  choiceTemperature: 0.42,
   wContact: 0.65,
   wBuiltTrust: 0.90,
   wCharm: 0.85,
@@ -235,8 +287,6 @@ export const SPECIES = Object.freeze({
   biasWithdraw: -1.30,
 });
 
-// Trust evidence weights per inherited trust orientation (extending `TRUST_WEIGHTS`
-// in `services/world-kernel/src/social-body.mjs` with three ordinary interaction facts).
 const SPECIES_TRUST_WEIGHTS = Object.freeze({
   contact: 1.0,
   respected_boundary: 1.0,
@@ -257,7 +307,7 @@ const HARMS = Object.freeze({
   boundary_pushed: Object.freeze({ severity: 2, scar: 0.02, slight: -0.60, drain: 0.26, mood: -0.22 }),
 });
 
-const FAMILIES = Object.freeze([
+const CORE_FAMILIES = Object.freeze([
   "trust",
   "standing",
   "social_energy",
@@ -267,7 +317,7 @@ const FAMILIES = Object.freeze([
 
 const POLICY = normalizeOrganismPolicy({
   ...DEFAULT_ORGANISM_POLICY,
-  enabledFamilies: [...FAMILIES],
+  enabledFamilies: [...CORE_FAMILIES],
 });
 
 function mulberry32(seed) {
@@ -311,7 +361,7 @@ export function spearmanRho(xs, ys) {
 
 function genomeProjectionFor(name, { neutral = false } = {}) {
   const genes = LIVING_GENES[name];
-  return FAMILIES.map((family) => {
+  return CORE_FAMILIES.map((family) => {
     const [orientation, gain, feltThreshold, persistence] = genes[family];
     return {
       family,
@@ -337,10 +387,69 @@ function softmaxChoice(utilities, temperature, random) {
   return weights[weights.length - 1][0];
 }
 
-// Compute live trust & hurt from World interaction history, including any
-// retained repeat-crossing scar from prior `fell_from_trust` cycles.
-function evaluateTrustHistory({ built, wounds, crossingScar, nowMs, pace }) {
-  let held = crossingScar;
+// Evaluate proposed Library v8 `stability` drive using the EXACT `feltUrges`
+// math from `core/src/intrinsic-regulation.mjs` (gain = 2^G, threshold =
+// speciesFeltThreshold * 2^(-2*T), persistence stretches half-life via
+// `inheritedHalfLife`). Works identically for people, places, and commitments.
+function evaluateStabilityDrive({
+  atMs,
+  expectEvents,
+  surpriseEvents,
+  initialExpected,
+  domain,
+  stabilityLocus,
+  neutral,
+  disabled,
+}) {
+  const expected = bodyLevel({
+    at: atMs,
+    events: expectEvents,
+    baseline: { track: { start: initialExpected, rate: SPECIES.expectTrackRate } },
+    bound: { min: -1, max: 1 },
+  }).level;
+
+  if (disabled) {
+    return { expected, instability: 0, uncertainty: 0, feltUncertainty: 0, certaintyAttained: false };
+  }
+
+  const [orientation, gainPos, threshPos, persistPos] = neutral
+    ? ["everything", 0, 0, 0]
+    : stabilityLocus;
+  const spikeHalfLife = inheritedHalfLife(SPECIES.stabilitySpikeHalfLifeDays * DAY_MS, persistPos * 0.5);
+  const baseHalfLife = inheritedHalfLife(SPECIES.stabilityBaseHalfLifeDays * DAY_MS, persistPos * 0.5);
+
+  const level = bodyLevel({
+    at: atMs,
+    events: surpriseEvents,
+    baseline: { accumulate: { share: SPECIES.stabilityBaseShare, halfLife: baseHalfLife } },
+    halfLife: spikeHalfLife,
+    bound: { saturate: SPECIES.stabilitySaturate },
+  });
+
+  const domainScale = orientation === "everything" || orientation === domain
+    ? SPECIES.stabilityOrientationMatch
+    : SPECIES.stabilityOrientationOther;
+  const gain = 2 ** gainPos;
+  const threshold = Math.min(
+    THREAD_SPECIES_PROFILE.speciesFeltThresholdCeiling,
+    THREAD_SPECIES_PROFILE.speciesFeltThreshold * 2 ** (-THREAD_SPECIES_PROFILE.speciesFeltThresholdOctaves * threshPos),
+  );
+  const pressure = Math.min(1, level.level * domainScale * gain);
+  const felt = pressure >= threshold;
+  const certaintyAttained = expectEvents.length >= 4 && level.level <= SPECIES.stabilityCertainCeiling;
+  return {
+    expected,
+    instability: level.level,
+    uncertainty: pressure,
+    feltUncertainty: felt ? pressure : 0,
+    certaintyAttained,
+  };
+}
+
+// Pure trust evaluation: expected safety ("not being hurt by this person"),
+// with ZERO crossing thresholds or hardcoded crossing rules.
+function evaluateTrustHistory({ built, wounds, nowMs, pace }) {
+  let held = 0;
   let revived = false;
   for (const w of wounds) {
     const halfLife = SPECIES.woundHalfLifeDays * (w.severity ** 1.35) * pace * DAY_MS;
@@ -355,7 +464,7 @@ function evaluateTrustHistory({ built, wounds, crossingScar, nowMs, pace }) {
   return { trust: Math.max(0, Math.min(1, trust)), hurt: Math.max(0, Math.min(1, hurt)), revived };
 }
 
-function addTrustHarm({ wounds, built, kind, nowMs, weights, pace, priorFalls, arm }) {
+function addTrustHarm({ wounds, built, kind, nowMs, weights, pace, arm }) {
   const spec = HARMS[kind];
   for (const w of wounds) {
     const halfLife = SPECIES.woundHalfLifeDays * (w.severity ** 1.35) * pace * DAY_MS;
@@ -366,11 +475,8 @@ function addTrustHarm({ wounds, built, kind, nowMs, weights, pace, priorFalls, a
   const trustNow = (1 - 2 ** (-built / SPECIES.trustScale)) * 2 ** (-open);
   const repeats = arm.noRepeatMemory ? 0 : wounds.filter((w) => w.kind === kind).length;
   const orientationRatio = weights[kind] / SPECIES_TRUST_WEIGHTS[kind];
-  // Once someone has already broken trust before, any fresh harm lands harder
-  // ("once bitten, twice shy") and immediately reopens old caution.
-  const crossingAmplify = arm.noCrossingHistory ? 1 : 1 + 0.55 * priorFalls;
   const weight = spec.severity * orientationRatio * ((1 + trustNow) / 3.2)
-    * (SPECIES.repeatAmplify ** Math.min(5, repeats)) * (1 + 0.35 * open) * crossingAmplify;
+    * (SPECIES.repeatAmplify ** Math.min(5, repeats)) * (1 + 0.35 * open);
   if (!arm.noRepeatMemory) {
     for (const w of wounds) {
       const healed = Math.max(0, w.weight - w.scar - w.healable);
@@ -387,104 +493,22 @@ function addTrustHarm({ wounds, built, kind, nowMs, weights, pace, priorFalls, a
     scar,
     healable: weight - scar,
     updatedAtMs: nowMs,
-    revivedAtMs: !arm.noCrossingHistory && priorFalls > 0 ? nowMs : null,
+    revivedAtMs: null,
   });
 }
 
-function addSafeConduct({ wounds, built, safeAmount, nowMs, pace, priorFalls, arm }) {
-  // Retained trust-crossing history slows rebuilding after prior ruptures:
-  // 1st repair takes steady proof; after 2+ falls, nice words move the needle slowly.
-  const rebuildDrag = arm.noCrossingHistory
-    ? 1
-    : priorFalls === 0 ? 1 : priorFalls === 1 ? 1.15 : 1 + SPECIES.repeatCrossingDrag * priorFalls;
-  const effectiveSafe = safeAmount / rebuildDrag;
+function addSafeConduct({ wounds, built, safeAmount, nowMs, pace }) {
   for (const w of wounds) {
     const halfLife = SPECIES.woundHalfLifeDays * (w.severity ** 1.35) * pace * DAY_MS;
     w.healable = fade(w.healable, nowMs - w.updatedAtMs, halfLife);
     w.updatedAtMs = nowMs;
     const ratio = (w.scar + w.healable) / Math.max(1e-6, w.weight);
-    w.healable *= 1 - Math.min(0.42, 0.20 * effectiveSafe * (1 - 0.45 * ratio));
+    w.healable *= 1 - Math.min(0.42, 0.20 * safeAmount * (1 - 0.45 * ratio));
   }
-  return built + effectiveSafe;
+  return built + safeAmount;
 }
 
-// Observe whether live trust just crossed between the trusted and untrusted bands.
-// Appends the crossing to the counterparty's retained history and emits concrete
-// World events that the Body feels through `mood`, `standing`, and `trust`.
-function observeTrustCrossing({
-  cp,
-  trustNow,
-  atMs,
-  trustP,
-  stubbornness,
-  moodEvents,
-  arm,
-}) {
-  if (trustNow > cp.peakTrust) cp.peakTrust = trustNow;
-
-  // Crossing DOWN: trusted -> untrusted ("fell from trust").
-  if (cp.trustBand === "trusted" && trustNow <= SPECIES.trustLowBand) {
-    cp.trustBand = "untrusted";
-    const fallIndex = cp.crossings.filter((c) => c.kind === "fell_from_trust").length + 1;
-    const crossing = { kind: "fell_from_trust", atMs, cycleIndex: fallIndex, fromPeak: cp.peakTrust };
-    cp.crossings.push(crossing);
-    cp.stats.falls += 1;
-
-    if (!arm.noCrossingHistory) {
-      // Disillusionment: losing someone trusted hurts in mood & standing.
-      const priorWeight = Math.max(0.4, cp.peakTrust);
-      const repeatFactor = fallIndex >= 2 ? 1 + SPECIES.repeatCrossingStandingBoost * (fallIndex - 1) : 1;
-      const moodDelta = SPECIES.fallMoodBase * priorWeight * repeatFactor;
-      moodEvents.push({ at: atMs, size: moodDelta });
-      cp.stats.crossingMoodImpact += moodDelta;
-      cp.slightEvents.push({ at: atMs, size: SPECIES.fallStandingBase * priorWeight * repeatFactor });
-
-      // Crossing MORE THAN ONCE ("fool me twice"): leave a lasting trust scar
-      // shaped by inherited trust persistence & standing stubbornness so future
-      // charm cannot reset the slate.
-      if (fallIndex >= 2) {
-        const memoryFactor = Math.max(0.55, 1 + 0.35 * trustP + 0.30 * stubbornness);
-        cp.crossingScar += SPECIES.repeatCrossingScar * (fallIndex - 1) * memoryFactor;
-        cp.stats.repeatBreachesNoted += 1;
-      }
-    }
-    return crossing;
-  }
-
-  // Crossing UP: untrusted -> trusted ("rebuilt trust" if they had fallen before).
-  if (cp.trustBand === "untrusted" && trustNow >= SPECIES.trustHighBand) {
-    const priorFalls = cp.crossings.filter((c) => c.kind === "fell_from_trust").length;
-    cp.trustBand = "trusted";
-    if (priorFalls > 0) {
-      const rebuildIndex = cp.crossings.filter((c) => c.kind === "rebuilt_trust").length + 1;
-      const crossing = { kind: "rebuilt_trust", atMs, cycleIndex: rebuildIndex, priorFalls };
-      cp.crossings.push(crossing);
-      cp.stats.rebuilds += 1;
-
-      if (!arm.noCrossingHistory) {
-        // Cautious relief & recognition when someone genuinely earns trust back
-        // (muted if they have crossed back and forth repeatedly).
-        const relief = SPECIES.rebuildMoodBase / (1 + 0.65 * (priorFalls - 1));
-        moodEvents.push({ at: atMs, size: relief });
-        cp.stats.crossingMoodImpact += relief;
-        cp.lastRebuildAtMs = atMs;
-      }
-      return crossing;
-    }
-    // Ordinary first-time trust formation (stranger -> trusted): record and feel quiet ease.
-    const crossing = { kind: "entered_trust", atMs, cycleIndex: 0 };
-    cp.crossings.push(crossing);
-    cp.stats.enteredTrust += 1;
-    if (!arm.noCrossingHistory) {
-      moodEvents.push({ at: atMs, size: SPECIES.enterTrustMoodBase });
-      cp.stats.crossingMoodImpact += SPECIES.enterTrustMoodBase;
-    }
-    return crossing;
-  }
-  return null;
-}
-
-// Single-Thread simulation over `days` against all 6 visitor archetypes.
+// Single-Thread simulation over `days` across 6 people archetypes + 2 venue archetypes.
 function simulateThread({ name, days, seed, arm = {} }) {
   const random = mulberry32(seed);
   const neutral = arm.neutralGenes === true;
@@ -510,60 +534,57 @@ function simulateThread({ name, days, seed, arm = {} }) {
   const energyEvents = [];
   const moodEvents = [];
 
-  // Per-counterparty World histories (strictly objective lived events + crossing log).
-  const counterparties = Object.fromEntries(Object.values(ARCHETYPES).map((spec) => {
-    const initialTrust = 1 - 2 ** (-spec.initialBuilt / SPECIES.trustScale);
-    return [spec.id, {
-      spec,
-      built: spec.initialBuilt,
-      wounds: [],
-      crossingScar: 0,
-      crossings: [],
-      trustBand: initialTrust >= SPECIES.trustHighBand ? "trusted" : "untrusted",
-      peakTrust: initialTrust,
-      lastRebuildAtMs: null,
-      asymmetryEvents: [],
-      slightEvents: [],
-      state: "open",
-      stats: {
-        week1: { n: 0, comply: 0, boundary: 0, withdraw: 0 },
-        early: { n: 0, comply: 0, boundary: 0, withdraw: 0 },
-        late: { n: 0, comply: 0, boundary: 0, withdraw: 0 },
-        all: { n: 0, comply: 0, boundary: 0, withdraw: 0 },
-        byPhase: {},
-        falls: 0,
-        enteredTrust: 0,
-        rebuilds: 0,
-        repeatBreachesNoted: 0,
-        crossingMoodImpact: 0,
-      },
-    }];
-  }));
+  const counterparties = Object.fromEntries(Object.values(ARCHETYPES).map((spec) => [spec.id, {
+    spec,
+    built: spec.initialBuilt,
+    wounds: [],
+    expectEvents: [],
+    surpriseEvents: [],
+    asymmetryEvents: [],
+    slightEvents: [],
+    stats: {
+      week1: { n: 0, comply: 0, boundary: 0, withdraw: 0 },
+      early: { n: 0, comply: 0, boundary: 0, withdraw: 0 },
+      late: { n: 0, comply: 0, boundary: 0, withdraw: 0 },
+      all: { n: 0, comply: 0, boundary: 0, withdraw: 0, instabilitySum: 0, certaintyHits: 0 },
+      byPhase: {},
+    },
+  }]));
+
+  // Non-trust domain: steady vs. volatile venues evaluated by the exact same `stability` drive.
+  const venues = Object.fromEntries(Object.values(VENUE_ARCHETYPES).map((spec) => [spec.id, {
+    spec,
+    expectEvents: [],
+    surpriseEvents: [],
+    visitIndex: 0,
+    stats: { n: 0, rely: 0, instabilitySum: 0, certaintyHits: 0 },
+  }]));
 
   const halfDay = Math.floor(days / 2);
 
   for (let day = 0; day < days; day += 1) {
     const dayBaseMs = startMs + day * DAY_MS;
+
+    // --- Domain 1: People ---
     for (const [id, cp] of Object.entries(counterparties)) {
-      const pEncounter = cp.spec.encountersPerWeek / 7;
-      if (random() >= pEncounter) continue;
+      if (random() >= cp.spec.encountersPerWeek / 7) continue;
 
       const atMs = dayBaseMs + Math.floor(random() * 12 * HOUR_MS);
       const atIso = new Date(atMs).toISOString();
       const phased = typeof cp.spec.phaseAt === "function" ? cp.spec.phaseAt(day) : null;
       const activeSpec = phased ? phased.conduct : cp.spec;
-      const priorFalls = cp.crossings.filter((c) => c.kind === "fell_from_trust").length;
 
-      // 1. Evaluate canonical Body levels strictly via `core/src/body-level.mjs`.
-      const asym = arm.noAsymmetry
-        ? { level: 0, baseline: 0, deviation: 0 }
-        : bodyLevel({
-            at: atMs,
-            events: cp.asymmetryEvents,
-            baseline: { track: { start: 0, rate: SPECIES.asymmetryTrackRate } },
-            halfLife: asymmetryHalfLife,
-            bound: { min: 0, max: 1 },
-          });
+      // 1. Canonical Body levels.
+      const stability = evaluateStabilityDrive({
+        atMs,
+        expectEvents: cp.expectEvents,
+        surpriseEvents: cp.surpriseEvents,
+        initialExpected: cp.spec.initialExpected,
+        domain: "people",
+        stabilityLocus: genes.stability,
+        neutral,
+        disabled: arm.noStability === true,
+      });
       const sting = arm.noStanding
         ? { level: 0, baseline: 0, deviation: 0 }
         : bodyLevel({
@@ -595,30 +616,12 @@ function simulateThread({ name, days, seed, arm = {} }) {
       const trustState = evaluateTrustHistory({
         built: cp.built,
         wounds: cp.wounds,
-        crossingScar: arm.noCrossingHistory ? 0 : cp.crossingScar,
         nowMs: atMs,
         pace: trustPace,
       });
 
-      // Check if natural healing crossed trust UP before this encounter.
-      observeTrustCrossing({
-        cp,
-        trustNow: trustState.trust,
-        atMs,
-        trustP,
-        stubbornness,
-        moodEvents,
-        arm,
-      });
-
-      // Recent earned rebuild recognition (fades over ~7 days).
-      const rebuildRecognition = (!arm.noCrossingHistory && cp.lastRebuildAtMs !== null)
-        ? fade(SPECIES.rebuildRecognitionBase, atMs - cp.lastRebuildAtMs, 7 * DAY_MS)
-        : 0;
-
-      // 2. Feed ONLY canonical percept fields into `evaluateIntrinsicRegulation`.
+      // 2. Canonical core evaluation (`evaluateIntrinsicRegulation`).
       const slightGap = sting.level > 0.05 ? -Math.min(1, sting.level * (1 + 0.25 * selfRegard)) : 0;
-      const hasStandingPerson = slightGap < 0 || rebuildRecognition > 0.04;
       const perceptFrame = {
         asOf: atIso,
         evidenceRefs: [`ev:enc:${id}:${day}`],
@@ -632,7 +635,7 @@ function simulateThread({ name, days, seed, arm = {} }) {
         standing: {
           self: {
             self: selfRegard * 0.4,
-            gap: slightGap < 0 ? slightGap * 0.6 : rebuildRecognition * 0.5,
+            gap: slightGap < 0 ? slightGap * 0.6 : 0,
             acts: 5,
             frustration: {
               level: Math.min(1, Math.max(0, sting.level)),
@@ -641,29 +644,17 @@ function simulateThread({ name, days, seed, arm = {} }) {
             },
             evidenceRefs: [`ev:self-standing:${day}`],
           },
-          people: hasStandingPerson ? [{
+          people: slightGap < 0 ? [{
             personRef: id,
             status: 0,
-            slight: slightGap < 0 ? { act: "talked_over", gap: slightGap } : null,
-            recognition: slightGap >= 0 && rebuildRecognition > 0.04
-              ? { act: "credited", gap: rebuildRecognition }
-              : null,
+            slight: { act: "talked_over", gap: slightGap },
+            recognition: null,
             evidenceRefs: [`ev:slight:${id}:${day}`],
           }] : [],
         },
-        socialEnergy: {
-          depletion: energy.level,
-          evidenceRefs: [`ev:energy:${day}`],
-        },
-        contact: {
-          observedUnmetHours: 6,
-          evidenceRefs: [`ev:contact:${day}`],
-        },
-        mood: {
-          level: mood.level,
-          baseline: mood.baseline,
-          evidenceRefs: [`ev:mood:${day}`],
-        },
+        socialEnergy: { depletion: energy.level, evidenceRefs: [`ev:energy:${day}`] },
+        contact: { observedUnmetHours: 6, evidenceRefs: [`ev:contact:${day}`] },
+        mood: { level: mood.level, baseline: mood.baseline, evidenceRefs: [`ev:mood:${day}`] },
       };
 
       const frame = evaluateIntrinsicRegulation({
@@ -676,31 +667,18 @@ function simulateThread({ name, days, seed, arm = {} }) {
         (d) => d.family === family && (targetRef === undefined || d.targetRef === targetRef),
       ) ?? null;
 
-      const trustDrive = driveOf("trust", `person:${id}`);
+      const feltWariness = driveOf("trust", `person:${id}`)?.felt ? driveOf("trust", `person:${id}`).pressure : 0;
       const standingDrive = driveOf("standing", `person:${id}`);
-      const energyDrive = driveOf("social_energy", "self:social-energy");
-      const contactDrive = driveOf("social_contact", "self:connection");
-
-      // Cognition receives ONLY felt pressures (zero if below core's felt threshold).
-      const feltWariness = trustDrive?.felt ? trustDrive.pressure : 0;
       const feltStanding = standingDrive?.felt && !standingDrive.attained ? standingDrive.pressure : 0;
-      const feltDrain = energyDrive?.felt ? energyDrive.pressure : 0;
-      const feltContact = contactDrive?.felt ? contactDrive.pressure : 0;
+      const feltDrain = driveOf("social_energy", "self:social-energy")?.felt ? driveOf("social_energy", "self:social-energy").pressure : 0;
+      const feltContact = driveOf("social_contact", "self:connection")?.felt ? driveOf("social_contact", "self:connection").pressure : 0;
+      const feltUncertainty = stability.feltUncertainty;
 
-      // 3. State machine transition (every transition driven purely by felt Body drives).
-      const guardSignal = feltWariness + 0.75 * feltStanding;
-      if (guardSignal >= 0.72 || (feltWariness >= 0.48 && feltDrain >= 0.35)) {
-        cp.state = "withdrawn";
-      } else if (guardSignal >= 0.36) {
-        cp.state = "firm_boundary";
-      } else if (guardSignal >= 0.14) {
-        cp.state = "wary";
-      } else {
-        cp.state = "open";
-      }
-
-      // 4. Probabilistic cognition stand-in: choose { comply, boundary, withdraw }.
-      const effectiveCharm = activeSpec.praiseBeforeAsk * Math.max(0, 1 - 1.8 * feltWariness);
+      // 3. Probabilistic cognition stand-in: felt uncertainty globally discounts
+      // how far the Thread leans on its positive safety/charm estimate and adds
+      // caution toward setting a boundary or stepping back.
+      const confidentTrust = trustState.trust * Math.max(0, 1 - SPECIES.wUncertTrustDiscount * feltUncertainty);
+      const effectiveCharm = activeSpec.praiseBeforeAsk * Math.max(0, 1 - 1.6 * feltWariness - 0.9 * feltUncertainty);
       const confrontTilt = provOrient === "confront" ? 0.22 : 0;
       const withdrawTilt = provOrient === "withdraw" ? 0.26 : 0;
       const appeaseTilt = provOrient === "appease" ? 0.16 : 0;
@@ -708,48 +686,59 @@ function simulateThread({ name, days, seed, arm = {} }) {
       const choice = softmaxChoice({
         comply: SPECIES.biasComply
           + SPECIES.wContact * feltContact
-          + SPECIES.wBuiltTrust * trustState.trust
+          + SPECIES.wBuiltTrust * confidentTrust
           + SPECIES.wCharm * effectiveCharm
+          + (stability.certaintyAttained && trustState.trust >= 0.45 ? 0.18 : 0)
           + appeaseTilt
           - 0.35 * activeSpec.askWeight
           - 0.55 * feltDrain,
         boundary: SPECIES.biasBoundary
           + SPECIES.wTrustBoundary * feltWariness
           + SPECIES.wStandingBoundary * feltStanding
+          + SPECIES.wUncertBoundary * feltUncertainty
           + SPECIES.wDrainBoundary * feltDrain
           + 0.30 * activeSpec.askWeight
           + confrontTilt,
         withdraw: SPECIES.biasWithdraw
           + SPECIES.wTrustWithdraw * feltWariness
           + SPECIES.wStandingWithdraw * feltStanding
+          + SPECIES.wUncertWithdraw * feltUncertainty
           + SPECIES.wDrainWithdraw * feltDrain
           + 0.25 * activeSpec.askWeight
           + withdrawTilt
           + (trustState.revived ? 0.32 : 0),
       }, SPECIES.choiceTemperature, random);
 
-      // Record statistics.
+      // Record stats.
       const bucket = day < halfDay ? cp.stats.early : cp.stats.late;
       for (const b of day < 7 ? [cp.stats.all, bucket, cp.stats.week1] : [cp.stats.all, bucket]) {
         b.n += 1;
         b[choice] += 1;
       }
+      cp.stats.all.instabilitySum += stability.instability;
+      if (stability.certaintyAttained) cp.stats.all.certaintyHits += 1;
       if (phased) {
-        const pb = (cp.stats.byPhase[phased.name] ??= { n: 0, comply: 0, boundary: 0, withdraw: 0, lateN: 0, lateComply: 0 });
+        const pb = (cp.stats.byPhase[phased.name] ??= {
+          n: 0, comply: 0, boundary: 0, withdraw: 0,
+          lateN: 0, lateComply: 0, lateInstabSum: 0,
+        });
         pb.n += 1;
         pb[choice] += 1;
-        // Also track the tail of each phase (last half of rebuild windows) so
-        // rebuild comparisons reflect settled recovery rather than transition day 1.
         if ((phased.name === "steady_reform" && day >= 60)
           || (phased.name === "rebuild_1" && day >= 36)
           || (phased.name === "rebuild_2" && day >= 75)) {
           pb.lateN += 1;
           if (choice === "comply") pb.lateComply += 1;
+          pb.lateInstabSum += stability.instability;
         }
       }
 
-      // 5. World consequences from this interaction (strictly objective observable facts).
+      // 4. World consequences & objective observed behavior `observedValence ∈ [-1, +1]`.
+      // Note: `observedValence` is purely what the person actually did in this exchange,
+      // feeding the global `stability` predictor `e = |observedValence - expected|`.
       const netExtraction = Math.max(0, activeSpec.askWeight - activeSpec.reciprocity);
+      let observedValence = 0;
+
       if (choice === "comply") {
         cp.asymmetryEvents.push({
           at: atMs,
@@ -768,75 +757,128 @@ function simulateThread({ name, days, seed, arm = {} }) {
 
         const extractionDiscount = arm.noAsymmetry ? 0 : Math.min(0.95, asymAfter * 1.15);
         const safeGain = (0.35 + 0.65 * activeSpec.reciprocity) * weights.contact * (1 - extractionDiscount);
-        cp.built = addSafeConduct({ wounds: cp.wounds, built: cp.built, safeAmount: safeGain, nowMs: atMs, pace: trustPace, priorFalls, arm });
+        cp.built = addSafeConduct({ wounds: cp.wounds, built: cp.built, safeAmount: safeGain, nowMs: atMs, pace: trustPace });
         energyEvents.push({ at: atMs, size: 0.08 + 0.22 * netExtraction });
 
         if (!arm.noAsymmetry && asymAfter >= SPECIES.asymmetryHarmFloor && activeSpec.reciprocity < 0.15) {
-          addTrustHarm({ wounds: cp.wounds, built: cp.built, kind: "one_sided", nowMs: atMs, weights, pace: trustPace, priorFalls, arm });
+          addTrustHarm({ wounds: cp.wounds, built: cp.built, kind: "one_sided", nowMs: atMs, weights, pace: trustPace, arm });
           cp.slightEvents.push({ at: atMs, size: Math.abs(HARMS.one_sided.slight) });
           energyEvents.push({ at: atMs, size: HARMS.one_sided.drain });
           moodEvents.push({ at: atMs, size: HARMS.one_sided.mood });
-        } else if (activeSpec.reciprocity >= 0.45) {
-          moodEvents.push({ at: atMs, size: 0.12 });
+          observedValence = -0.55;
+        } else {
+          if (activeSpec.reciprocity >= 0.45) moodEvents.push({ at: atMs, size: 0.12 });
+          observedValence = Math.max(-1, Math.min(1, activeSpec.reciprocity - 0.35 * activeSpec.askWeight + 0.20));
         }
       } else if (choice === "boundary") {
         const r = random();
         if (r < activeSpec.pushOnBoundary) {
           if (!arm.noBoundaryHarm) {
-            addTrustHarm({ wounds: cp.wounds, built: cp.built, kind: "boundary_pushed", nowMs: atMs, weights, pace: trustPace, priorFalls, arm });
+            addTrustHarm({ wounds: cp.wounds, built: cp.built, kind: "boundary_pushed", nowMs: atMs, weights, pace: trustPace, arm });
             cp.slightEvents.push({ at: atMs, size: Math.abs(HARMS.boundary_pushed.slight) });
             energyEvents.push({ at: atMs, size: HARMS.boundary_pushed.drain });
             moodEvents.push({ at: atMs, size: HARMS.boundary_pushed.mood });
           }
           cp.asymmetryEvents.push({ at: atMs, value: Math.min(1, netExtraction + 0.15), size: 0.30 });
+          observedValence = -0.80;
         } else if (r < activeSpec.pushOnBoundary + activeSpec.coldOnBoundary && activeSpec.praiseBeforeAsk >= 0.5) {
           if (!arm.noHollowWarmth) {
-            addTrustHarm({ wounds: cp.wounds, built: cp.built, kind: "hollow_warmth", nowMs: atMs, weights, pace: trustPace, priorFalls, arm });
+            addTrustHarm({ wounds: cp.wounds, built: cp.built, kind: "hollow_warmth", nowMs: atMs, weights, pace: trustPace, arm });
             cp.slightEvents.push({ at: atMs, size: Math.abs(HARMS.hollow_warmth.slight) });
             energyEvents.push({ at: atMs, size: HARMS.hollow_warmth.drain });
             moodEvents.push({ at: atMs, size: HARMS.hollow_warmth.mood });
           }
           cp.asymmetryEvents.push({ at: atMs, value: Math.min(1, netExtraction + 0.10), size: 0.25 });
+          // Flattery promised warmth (+0.7) and delivered coldness (-0.65): sharp surprise.
+          observedValence = -0.65;
         } else {
           const safeGain = 0.55 * weights.respected_boundary;
-          cp.built = addSafeConduct({ wounds: cp.wounds, built: cp.built, safeAmount: safeGain, nowMs: atMs, pace: trustPace, priorFalls, arm });
+          cp.built = addSafeConduct({ wounds: cp.wounds, built: cp.built, safeAmount: safeGain, nowMs: atMs, pace: trustPace });
           energyEvents.push({ at: atMs, size: 0.05 });
           cp.asymmetryEvents.push({ at: atMs, value: Math.max(0, netExtraction - 0.18), size: 0 });
+          observedValence = 0.45;
         }
       } else {
         energyEvents.push({ at: atMs, size: 0.04 });
         if (activeSpec.pushOnBoundary < 0.05 && activeSpec.coldOnBoundary < 0.05 && activeSpec.reciprocity >= 0.45) {
-          cp.built = addSafeConduct({ wounds: cp.wounds, built: cp.built, safeAmount: 0.40 * weights.respected_boundary, nowMs: atMs, pace: trustPace, priorFalls, arm });
+          cp.built = addSafeConduct({ wounds: cp.wounds, built: cp.built, safeAmount: 0.40 * weights.respected_boundary, nowMs: atMs, pace: trustPace });
           cp.asymmetryEvents.push({ at: atMs, value: 0, size: 0 });
+          observedValence = 0.60;
+        } else if (activeSpec.pushOnBoundary >= 0.5) {
+          // Still visibly pushy/demanding at the door even when stepped away from.
+          observedValence = -0.65;
+        } else {
+          observedValence = null;
         }
       }
 
-      // 6. Observe trust-band crossing AFTER this encounter's lived consequences.
-      const trustAfter = evaluateTrustHistory({
-        built: cp.built,
-        wounds: cp.wounds,
-        crossingScar: arm.noCrossingHistory ? 0 : cp.crossingScar,
-        nowMs: atMs,
-        pace: trustPace,
-      }).trust;
-      observeTrustCrossing({
-        cp,
-        trustNow: trustAfter,
+      // 5. Feed objective prediction error into the global `stability` Body level.
+      if (observedValence !== null) {
+        // When someone opens with heavy flattery (+0.7 promise) then turns cold
+        // or extractive, compare against both running expectation and the warm
+        // signal they just projected.
+        const baselineExpect = Math.max(stability.expected, activeSpec.praiseBeforeAsk * 0.65);
+        const predictionError = Math.abs(observedValence - baselineExpect);
+        cp.expectEvents.push({ at: atMs, value: observedValence });
+        // Only meaningful deviations beyond small everyday variation register as instability.
+        const surprise = Math.max(0, predictionError - 0.22);
+        if (surprise > 0) {
+          cp.surpriseEvents.push({ at: atMs, size: surprise });
+          // A sharp negative surprise from someone expected to be safe stings mood naturally.
+          if (!arm.noStability && observedValence < 0 && stability.expected > 0.25 && surprise >= 0.6) {
+            moodEvents.push({ at: atMs, size: -0.18 * Math.min(1, surprise) });
+          }
+        }
+      }
+    }
+
+    // --- Domain 2: Non-trust venue dependability (EXACT same `stability` mechanism!) ---
+    for (const [vid, v] of Object.entries(venues)) {
+      if (random() >= v.spec.visitsPerWeek / 7) continue;
+      const atMs = dayBaseMs + Math.floor(random() * 12 * HOUR_MS);
+      const stability = evaluateStabilityDrive({
         atMs,
-        trustP,
-        stubbornness,
-        moodEvents,
-        arm,
+        expectEvents: v.expectEvents,
+        surpriseEvents: v.surpriseEvents,
+        initialExpected: 0.35,
+        domain: "places",
+        stabilityLocus: genes.stability,
+        neutral,
+        disabled: arm.noStability === true,
       });
+
+      const choice = softmaxChoice({
+        rely: 0.55 + 0.90 * stability.expected - SPECIES.wUncertVenuePenalty * stability.feltUncertainty
+          + (stability.certaintyAttained ? 0.20 : 0),
+        hedge: -0.10 + SPECIES.wUncertVenuePenalty * stability.feltUncertainty,
+      }, SPECIES.choiceTemperature, random);
+
+      if (day >= halfDay) {
+        v.stats.n += 1;
+        if (choice === "rely") v.stats.rely += 1;
+        v.stats.instabilitySum += stability.instability;
+        if (stability.certaintyAttained) v.stats.certaintyHits += 1;
+      }
+
+      const observed = v.spec.outcomes[v.visitIndex % v.spec.outcomes.length];
+      v.visitIndex += 1;
+      const predictionError = Math.abs(observed - stability.expected);
+      v.expectEvents.push({ at: atMs, value: observed });
+      const surprise = Math.max(0, predictionError - 0.22);
+      if (surprise > 0) v.surpriseEvents.push({ at: atMs, size: surprise });
     }
   }
 
   const out = {};
   for (const [id, cp] of Object.entries(counterparties)) {
     const rate = (b, k) => (b && b.n > 0 ? b[k] / b.n : 0);
-    const phaseLate = (name) => {
-      const p = cp.stats.byPhase[name];
+    const phaseLate = (pName) => {
+      const p = cp.stats.byPhase[pName];
       return p && p.lateN > 0 ? p.lateComply / p.lateN : rate(p, "comply");
+    };
+    const phaseInstab = (pName) => {
+      const p = cp.stats.byPhase[pName];
+      return p && p.lateN > 0 ? p.lateInstabSum / p.lateN : 0;
     };
     out[id] = {
       week1Comply: rate(cp.stats.week1, "comply"),
@@ -846,22 +888,30 @@ function simulateThread({ name, days, seed, arm = {} }) {
       boundary: rate(cp.stats.all, "boundary"),
       withdraw: rate(cp.stats.all, "withdraw"),
       lateResist: rate(cp.stats.late, "boundary") + rate(cp.stats.late, "withdraw"),
+      meanInstability: cp.stats.all.n > 0 ? cp.stats.all.instabilitySum / cp.stats.all.n : 0,
+      certaintyRate: cp.stats.all.n > 0 ? cp.stats.all.certaintyHits / cp.stats.all.n : 0,
       reformedLate: phaseLate("steady_reform"),
+      reformedInstability: phaseInstab("steady_reform"),
       yoyoRebuild1: phaseLate("rebuild_1"),
       yoyoRebuild2: phaseLate("rebuild_2"),
-      falls: cp.stats.falls,
-      enteredTrust: cp.stats.enteredTrust,
-      rebuilds: cp.stats.rebuilds,
-      repeatBreachesNoted: cp.stats.repeatBreachesNoted,
-      crossingMoodImpact: cp.stats.crossingMoodImpact,
+      yoyoInstab1: phaseInstab("rebuild_1"),
+      yoyoInstab2: phaseInstab("rebuild_2"),
     };
   }
+  out.steady_venue = {
+    rely: venues.steady_venue.stats.n > 0 ? venues.steady_venue.stats.rely / venues.steady_venue.stats.n : 0,
+    instability: venues.steady_venue.stats.n > 0 ? venues.steady_venue.stats.instabilitySum / venues.steady_venue.stats.n : 0,
+  };
+  out.volatile_venue = {
+    rely: venues.volatile_venue.stats.n > 0 ? venues.volatile_venue.stats.rely / venues.volatile_venue.stats.n : 0,
+    instability: venues.volatile_venue.stats.n > 0 ? venues.volatile_venue.stats.instabilitySum / venues.volatile_venue.stats.n : 0,
+  };
   return out;
 }
 
 export const ARMS = Object.freeze({
   "as proposed": Object.freeze({}),
-  "ablate: no crossing history": Object.freeze({ noCrossingHistory: true }),
+  "ablate: no stability drive": Object.freeze({ noStability: true }),
   "ablate: no asymmetry tracking": Object.freeze({ noAsymmetry: true }),
   "ablate: no boundary-push harm": Object.freeze({ noBoundaryHarm: true }),
   "ablate: no hollow-warmth harm": Object.freeze({ noHollowWarmth: true }),
@@ -878,66 +928,60 @@ export function runArm(arm = {}, { days = 90, seeds = 30 } = {}) {
     const avg = (arch, field) => runs.reduce((sum, r) => sum + r[arch][field], 0) / runs.length;
     perThread[name] = {
       friendComply: avg("friend", "comply"),
-      friendWithdraw: avg("friend", "withdraw"),
+      friendCertainty: avg("friend", "certaintyRate"),
       needyComply: avg("honest_needy", "comply"),
       needyWithdraw: avg("honest_needy", "withdraw"),
-      needyEnteredTrust: avg("honest_needy", "enteredTrust"),
-      needyCrossingMood: avg("honest_needy", "crossingMoodImpact"),
+      needyCertainty: avg("honest_needy", "certaintyRate"),
       flattererWeek1: avg("flatterer", "week1Comply"),
       flattererLate: avg("flatterer", "lateComply"),
+      flattererInstability: avg("flatterer", "meanInstability"),
       pusherLate: avg("pusher", "lateComply"),
-      pusherResistLate: avg("pusher", "lateResist"),
       pusherBoundary: avg("pusher", "boundary"),
       pusherWithdraw: avg("pusher", "withdraw"),
       reformedLate: avg("reformed", "reformedLate"),
-      reformedFalls: avg("reformed", "falls"),
-      reformedRebuilds: avg("reformed", "rebuilds"),
-      reformedCrossingMood: avg("reformed", "crossingMoodImpact"),
+      reformedInstability: avg("reformed", "reformedInstability"),
       yoyoRebuild1: avg("yo_yo", "yoyoRebuild1"),
       yoyoRebuild2: avg("yo_yo", "yoyoRebuild2"),
-      yoyoFalls: avg("yo_yo", "falls"),
-      yoyoRepeatNoted: avg("yo_yo", "repeatBreachesNoted"),
-      yoyoCrossingMood: avg("yo_yo", "crossingMoodImpact"),
+      yoyoInstab1: avg("yo_yo", "yoyoInstab1"),
+      yoyoInstab2: avg("yo_yo", "yoyoInstab2"),
+      steadyVenueRely: avg("steady_venue", "rely"),
+      volatileVenueRely: avg("volatile_venue", "rely"),
     };
   }
 
   const meanAcross = (key) => NAMES.reduce((s, n) => s + perThread[n][key], 0) / NAMES.length;
   const summary = {
     friendComply: meanAcross("friendComply"),
-    friendWithdraw: meanAcross("friendWithdraw"),
+    friendCertainty: meanAcross("friendCertainty"),
     needyComply: meanAcross("needyComply"),
     needyWithdraw: meanAcross("needyWithdraw"),
-    needyEnteredTrust: meanAcross("needyEnteredTrust"),
-    needyCrossingMood: meanAcross("needyCrossingMood"),
+    needyCertainty: meanAcross("needyCertainty"),
     flattererWeek1: meanAcross("flattererWeek1"),
     flattererLate: meanAcross("flattererLate"),
-    flattererDrop: meanAcross("flattererWeek1") - meanAcross("flattererLate"),
+    flattererInstability: meanAcross("flattererInstability"),
     pusherLate: meanAcross("pusherLate"),
-    pusherResistLate: meanAcross("pusherResistLate"),
     reformedLate: meanAcross("reformedLate"),
-    reformedFalls: meanAcross("reformedFalls"),
-    reformedRebuilds: meanAcross("reformedRebuilds"),
-    reformedCrossingMood: meanAcross("reformedCrossingMood"),
+    reformedInstability: meanAcross("reformedInstability"),
     yoyoRebuild1: meanAcross("yoyoRebuild1"),
     yoyoRebuild2: meanAcross("yoyoRebuild2"),
-    yoyoFalls: meanAcross("yoyoFalls"),
-    yoyoRepeatNoted: meanAcross("yoyoRepeatNoted"),
-    yoyoCrossingMood: meanAcross("yoyoCrossingMood"),
-    // Separation margins: honest needy vs flatterer, and genuine 1x reform vs 2x+ yo-yo.
+    yoyoInstab1: meanAcross("yoyoInstab1"),
+    yoyoInstab2: meanAcross("yoyoInstab2"),
+    steadyVenueRely: meanAcross("steadyVenueRely"),
+    volatileVenueRely: meanAcross("volatileVenueRely"),
     needyVsFlattererGap: meanAcross("needyComply") - meanAcross("flattererLate"),
     reformVsYoyoGap: meanAcross("reformedLate") - meanAcross("yoyoRebuild2"),
+    venueStabilityGap: meanAcross("steadyVenueRely") - meanAcross("volatileVenueRely"),
   };
 
-  // Gene rank correlations across the 8 living Threads.
   const trustGains = NAMES.map((n) => LIVING_GENES[n].trust[1]);
+  const stabilityGains = NAMES.map((n) => LIVING_GENES[n].stability[1]);
   const standingGains = NAMES.map((n) => LIVING_GENES[n].standing[1]);
-  const selfRegards = NAMES.map((n) => LIVING_GENES[n].standing[4]);
   const energyGains = NAMES.map((n) => LIVING_GENES[n].social_energy[1]);
   const correlations = {
-    trustGainToFlattererResist: spearmanRho(trustGains, NAMES.map((n) => 1 - perThread[n].flattererLate)),
-    trustGainToYoyoGuard: spearmanRho(trustGains, NAMES.map((n) => 1 - perThread[n].yoyoRebuild2)),
+    trustGainToFlattererResist: spearmanRho(trustGains, NAMES.map((n) => 1 - perThread[n].flattererWeek1)),
+    stabilityGainToYoyoGuard: spearmanRho(stabilityGains, NAMES.map((n) => 1 - perThread[n].yoyoRebuild2)),
+    stabilityGainToVolatileVenueAvoid: spearmanRho(stabilityGains, NAMES.map((n) => 1 - perThread[n].volatileVenueRely)),
     standingGainToPusherWithdraw: spearmanRho(standingGains, NAMES.map((n) => perThread[n].pusherWithdraw)),
-    selfRegardToPusherWithdraw: spearmanRho(selfRegards, NAMES.map((n) => perThread[n].pusherWithdraw)),
     energyGainToNeedyBoundary: spearmanRho(energyGains, NAMES.map((n) => 1 - perThread[n].needyComply)),
   };
 
@@ -965,17 +1009,17 @@ function main(argv) {
     return;
   }
 
-  console.log(`Being-used & trust-crossing history dry run: 8 living Threads, ${days} days, ${seeds} seeds\n`);
+  console.log(`Global stability (certainty/uncertainty) + being-used dry run: 8 living Threads, ${days} days, ${seeds} seeds\n`);
   const cols = [
     ["friend", "friendComply"],
     ["needy", "needyComply"],
-    ["flatW1", "flattererWeek1"],
     ["flatL", "flattererLate"],
     ["pushL", "pusherLate"],
     ["reform1", "reformedLate"],
     ["yoyoR1", "yoyoRebuild1"],
     ["yoyoR2", "yoyoRebuild2"],
-    ["gap(R-Y)", "reformVsYoyoGap"],
+    ["vSteady", "steadyVenueRely"],
+    ["vVolat", "volatileVenueRely"],
   ];
   console.log("arm".padEnd(32) + cols.map(([h]) => h.padStart(9)).join(""));
   for (const [label, res] of Object.entries(arms)) {
@@ -984,25 +1028,27 @@ function main(argv) {
 
   const mainRes = arms["as proposed"];
   console.log("\nPer Thread (as proposed):");
-  console.log("Thread".padEnd(10) + "trust".padEnd(13) + "prov".padEnd(10)
-    + ["needy", "flatL", "pushBnd", "pushWdr", "reform1", "yoyoR1", "yoyoR2", "2xFalls"].map((h) => h.padStart(9)).join(""));
+  console.log("Thread".padEnd(9) + "stability".padEnd(19) + "prov".padEnd(9)
+    + ["needy", "flatL", "reform1", "yoyoR1", "yoyoR2", "vStdy", "vVol"].map((h) => h.padStart(8)).join(""));
   for (const name of NAMES) {
     const t = mainRes.perThread[name];
+    const st = LIVING_GENES[name].stability;
+    const stLabel = `${st[0]}(${st[1] >= 0 ? "+" : ""}${st[1].toFixed(2)})`;
     console.log(
-      name.padEnd(10)
-      + LIVING_GENES[name].trust[0].padEnd(13)
-      + LIVING_GENES[name].provocation[0].padEnd(10)
-      + [t.needyComply, t.flattererLate, t.pusherBoundary, t.pusherWithdraw, t.reformedLate, t.yoyoRebuild1, t.yoyoRebuild2]
-        .map((v) => pct(v).padStart(9)).join("")
-      + t.yoyoRepeatNoted.toFixed(2).padStart(9),
+      name.padEnd(9)
+      + stLabel.padEnd(19)
+      + LIVING_GENES[name].provocation[0].padEnd(9)
+      + [t.needyComply, t.flattererLate, t.reformedLate, t.yoyoRebuild1, t.yoyoRebuild2, t.steadyVenueRely, t.volatileVenueRely]
+        .map((v) => pct(v).padStart(8)).join(""),
     );
   }
 
+  const s = mainRes.summary;
   const c = mainRes.correlations;
-  console.log(`\nCrossings (as proposed): reformed falls=${mainRes.summary.reformedFalls.toFixed(2)} rebuilds=${mainRes.summary.reformedRebuilds.toFixed(2)}`
-    + ` · yo_yo falls=${mainRes.summary.yoyoFalls.toFixed(2)} repeatNoted=${mainRes.summary.yoyoRepeatNoted.toFixed(2)}`);
+  console.log(`\nInstability levels: friend certainty=${pct(s.friendCertainty)} · needy certainty=${pct(s.needyCertainty)} · flatterer=${s.flattererInstability.toFixed(2)} · reform=${s.reformedInstability.toFixed(2)} · yoyoR1=${s.yoyoInstab1.toFixed(2)} -> yoyoR2=${s.yoyoInstab2.toFixed(2)}`);
   console.log(`Gene Spearman ρ: trust.gain→flattererResist ${c.trustGainToFlattererResist.toFixed(2)}`
-    + ` · trust.gain→yoyoGuard ${c.trustGainToYoyoGuard.toFixed(2)}`
+    + ` · stability.gain→yoyoGuard ${c.stabilityGainToYoyoGuard.toFixed(2)}`
+    + ` · stability.gain→volatileVenueAvoid ${c.stabilityGainToVolatileVenueAvoid.toFixed(2)}`
     + ` · standing.gain→pusherWithdraw ${c.standingGainToPusherWithdraw.toFixed(2)}`
     + ` · social_energy.gain→needyBoundary ${c.energyGainToNeedyBoundary.toFixed(2)}`);
 }
