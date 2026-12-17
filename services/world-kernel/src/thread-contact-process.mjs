@@ -12,7 +12,7 @@ import {
   expressLaterContact,
 } from "./lived-contact-cognition.mjs";
 import { feltSocialBody, feltTowardPeople } from "./interoceptive-cognition.mjs";
-import { bodyTowardPeople, livedRegulationForLivedHistory } from "./lived-now-regulation.mjs";
+import { bodyTowardPeople, createBodyReadCache, livedRegulationForLivedHistory } from "./lived-now-regulation.mjs";
 import { createExchangeMeaning } from "./exchange-meaning.mjs";
 import { socialVenueVisitSince } from "./world-social-opportunity.mjs";
 import { bookInHand } from "./scene-glance.mjs";
@@ -306,17 +306,18 @@ export function createThreadContactProcess({
         limit:8,
         newestFirst:true,
       });
+      const readCache=createBodyReadCache();
       // The social Body at the moment of choosing: how spent by talk and
       // messages, and how much it wants company.
       const body=feltSocialBody(livedRegulationForLivedHistory({
-        thread,livedNowStore,currentSituation,experienceStore,asOf:contactAt,
+        thread,livedNowStore,currentSituation,experienceStore,asOf:contactAt,readCache,
       }));
       // How the Body takes each Thread it could reach: at ease or guarded,
       // missing them or with them here.
       const toward=feltTowardPeople(bodyTowardPeople({thread,experienceStore,memoryStore,asOf:contactAt,
         people:candidates.filter(candidate=>candidate.recipientKind==="thread")
           .map(candidate=>({threadId:candidate.partyId,evidenceRef:candidate.relationRef??candidate.partyId,
-            present:typeof candidate.here==="string"}))}));
+            present:typeof candidate.here==="string"})),readCache}));
       // Whether what it would write about goes over ground covered lately.
       const ground=await createExchangeMeaning({embedder,experienceStore,log}).sameGround({threadId:thread.threadId,at:contactAt,
         text:afterthoughts.map(item=>item.text).join(" ")});

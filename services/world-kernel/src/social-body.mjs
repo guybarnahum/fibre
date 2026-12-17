@@ -637,12 +637,13 @@ export function socialDepletion(exposures,{asOf}){
 
 // The battery as World knows it at asOf, from the last half-day of lived talk
 // and messages; null when there was none.
-export function socialEnergyEvidence({threadId,experienceStore,asOf,trustLocus=null}){
+export function socialEnergyEvidence({threadId,experienceStore,asOf,trustLocus=null,regardFor=null}){
   const since=new Date(Date.parse(asOf)-WINDOW_MS).toISOString();
   const exposures=experienceStore.listSocialExposures(threadId,{since,until:asOf});
   if(exposures.length===0)return null;
   const known=new Map();
   const regard=(otherThreadId)=>{
+    if(typeof regardFor==="function")return regardFor(otherThreadId);
     if(!known.has(otherThreadId))known.set(otherThreadId,
       regardOf({experienceStore,threadId,otherThreadId,at:asOf,trustLocus}));
     return known.get(otherThreadId);

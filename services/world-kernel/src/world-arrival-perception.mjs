@@ -7,7 +7,7 @@ import {admitGlance,appraiseGlance,bookInHand,knownBooks,ownBooksFelt,booksWithi
 import {createEncounterVisualization} from "./lived-encounter-visualization.mjs";
 import {assertIsoTimestamp} from "./persistence-common.mjs";
 import {observablePerson} from "./world-observable-person.mjs";
-import {bodyTowardPeople,livedRegulationForLivedHistory} from "./lived-now-regulation.mjs";
+import {bodyTowardPeople,createBodyReadCache,livedRegulationForLivedHistory} from "./lived-now-regulation.mjs";
 import {feltInReading,feltOnBooks,feltSocialBody,feltTowardPeople,fullOfItsGround} from "./interoceptive-cognition.mjs";
 import {createExchangeMeaning} from "./exchange-meaning.mjs";
 import {namedGround} from "./repeated-ground.mjs";
@@ -199,16 +199,17 @@ export function createWorldArrivalPerception({
             &&experienceStore.getThreadGlance(arrival.threadId,arrival.situationId)===null){
             const knownAs=recognitionFor({thread:arrivingThread,worldReader,experienceStore,
               at:obligation.dueAt});
+            const readCache=createBodyReadCache();
             // How its Body takes each person present: how far it is at ease
             // with them, and curiosity toward anyone hardly known.
             const curious=feltTowardPeople(bodyTowardPeople({thread:arrivingThread,experienceStore,
               asOf:obligation.dueAt,people:witnesses.map(situation=>({threadId:situation.threadId,
-                evidenceRef:situation.situationId}))}));
+                evidenceRef:situation.situationId})),readCache}));
             // The Body at the moment of choosing: weariness of the same and
             // what it would welcome instead, company wanted (W1), and the
             // books it feels drawn back to (ADR-0044). Felt, not an order.
             const frame=livedRegulationForLivedHistory({thread:arrivingThread,livedNowStore,
-              currentSituation:arrival,experienceStore,asOf:obligation.dueAt});
+              currentSituation:arrival,experienceStore,asOf:obligation.dueAt,readCache});
             const items=knownBooks({experienceStore,threadId:arrival.threadId,items:glanceItems({venueRef:obligation.venueRef,at:obligation.dueAt,
               holdings:reach?.display??[],shelf:reach?.shelf??null,returns:reach?.returns??[],modern:reach?.modern??[],
               ownBooks:ownBooksFelt({experienceStore,threadId:arrival.threadId,frame,at:obligation.dueAt}),
