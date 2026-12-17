@@ -1,5 +1,6 @@
 // Role in Fibre: World-authored ordinary happenings and place ambience
 // (world.happening@4) grounded in real locality, venue, weekday, and hour.
+import { MARK_LASTS, markFrom, scheduleNow, sinceLastHere } from "./place-marks.mjs";
 import { localMoment } from "./appointments.mjs";
 import { promptRequest } from "./cognition-prompts.mjs";
 import { genesisPlaceLabel } from "./genesis-place-presentation.mjs";
@@ -33,13 +34,17 @@ const AMBIENCE_SCHEMA=Object.freeze({type:"object",additionalProperties:false,
 // What the World answers for one occasion (world.happening): how likely a
 // happening is here now, the one that would come, who could perceive it, and
 // the place's ambience.
+// And (ADR-0051) whether that happening, should it come, leaves a lasting
+// mark for whoever comes next, and how long it would last.
 export const HAPPENING_SCHEMA=Object.freeze({type:"object",additionalProperties:false,
-  required:["likelihood","occurrenceText","potentialObserverThreadIds","ambience"],
+  required:["likelihood","occurrenceText","potentialObserverThreadIds","ambience","leavesMark","markLasts"],
   properties:{
     likelihood:{type:"number",minimum:0,maximum:1},
     occurrenceText:{type:"string",minLength:1,maxLength:800},
     potentialObserverThreadIds:{type:"array",maxItems:2,items:{type:"string"}},
     ambience:AMBIENCE_SCHEMA,
+    leavesMark:{anyOf:[{type:"string",minLength:1,maxLength:200},{type:"null"}]},
+    markLasts:{anyOf:[{type:"string",enum:Object.keys(MARK_LASTS)},{type:"null"}]},
   }});
 
 // Whether the happening comes is chance (World events v4, Nov 27). Asked once
@@ -269,6 +274,16 @@ export function createWorldEnvironmentOpportunity({
               // What the World has already shown this person in the past day,
               // so the same rooster is not news twice (World events v3, Nov 26).
               const lately=latelyShown({experienceStore,threadId:opportunity.threadId,at:opportunity.dueAt});
+              // The unobserved World (ADR-0051): the place caught up at $0 for
+              // this same call. What its own schedule says of now, and since
+              // anyone was last here, the marks still to be found.
+              const marksRef=physicalVenue?.ref??situation.location.placeRef;
+              const listing=physicalVenue===null?null
+                :livedNowStore.getPublicPlace?.(situation.location.placeRef)?.discovery??null;
+              const placeNow=scheduleNow(listing,opportunity.dueAt,place.timeZone);
+              const sinceAnyoneWasLastHere=typeof experienceStore.listPlaceMarks==="function"
+                ?sinceLastHere({lastSeenAt:experienceStore.placeLastSeenAt(marksRef,{before:opportunity.dueAt}),
+                  marks:experienceStore.listPlaceMarks(marksRef,{at:opportunity.dueAt}),at:opportunity.dueAt}):null;
               const input={
                 place,
                 occurrenceAt:opportunity.dueAt,
@@ -284,6 +299,8 @@ export function createWorldEnvironmentOpportunity({
                 },
                 potentialObservers:candidateScenes,
                 lately,
+                ...(placeNow===null?{}:{placeNow}),
+                ...(sinceAnyoneWasLastHere===null?{}:{sinceAnyoneWasLastHere}),
               };
               const result=await modelAdapter.invoke({
                 ...promptRequest("world.happening"),
@@ -293,7 +310,7 @@ export function createWorldEnvironmentOpportunity({
               });
               assertPlainObject("World initial opportunity output",result.output);
               assertExactKeys("World initial opportunity output",result.output,[
-                "likelihood","occurrenceText","potentialObserverThreadIds","ambience",
+                "likelihood","occurrenceText","potentialObserverThreadIds","ambience","leavesMark","markLasts",
               ]);
               const output=result.output;
               if(typeof output.likelihood!=="number"||!(output.likelihood>=0&&output.likelihood<=1)
@@ -316,6 +333,7 @@ export function createWorldEnvironmentOpportunity({
                 occurrenceText:outcome==="changed"?output.occurrenceText.trim():null,
                 presence:selected,occurredAt:opportunity.dueAt,
                 ambience:ambienceOf(output.ambience),likelihood:output.likelihood,
+                ...(outcome==="changed"&&markFrom(output)!==null?{mark:markFrom(output)}:{}),
               };
               // Everyone present at the place shares its ambience: at a shared
               // venue each visitor there now, elsewhere the person alone; one
@@ -362,6 +380,11 @@ export function createWorldEnvironmentOpportunity({
               followupAfterMs:venue===null?null:FOLLOWUP_MS,
             });
             encounterId=encounter.encounterId;
+            // What it leaves stays to be found by whoever comes next.
+            if(decision.mark&&typeof experienceStore.recordPlaceMark==="function"){
+              experienceStore.recordPlaceMark({placeRef:venue?.ref??situation.location.placeRef,
+                mark:decision.mark.text,lasts:decision.mark.lasts,leftAt:decision.occurredAt,sourceRef:encounterId});
+            }
             for(const presence of encounter.threadPresence){
               const observerSituation=livedNowStore.getSituation(presence.situationId,{
                 required:false,

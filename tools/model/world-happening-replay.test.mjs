@@ -25,3 +25,20 @@ test("a replayed person is told lately only what the replay already showed them 
   assert.deepEqual(seen[at(3)], [`happening at ${at(1)}`], "a shared happening was not shown to the other person there");
   assert.deepEqual(seen[at(30)], [], "a happening from yesterday was still shown as lately");
 });
+
+test("a replayed place keeps the marks its happenings left, for whoever comes next, while they last (ADR-0051)", async () => {
+  const since = {};
+  await replayOccasions([
+    occasion(0, "thr_a", "thr_b"), occasion(2, "thr_c", "thr_d"), occasion(10, "thr_e", "thr_f"), occasion(3, "thr_g"),
+  ], async (input) => {
+    since[input.occurrenceAt] = input.sinceAnyoneWasLastHere;
+    const people = input.potentialObservers.map((item) => item.threadId);
+    return { output: { likelihood: 1, occurrenceText: "A shower passes.", potentialObserverThreadIds: people,
+      leavesMark: input.occurrenceAt === at(0) ? "puddles by the gate" : null, markLasts: input.occurrenceAt === at(0) ? "hours" : null } };
+  });
+  assert.deepEqual(since[at(0)], { lastSeen: "no one has been seen here before", marks: [] });
+  assert.deepEqual(since[at(2)], { lastSeen: "about 2 hours ago", marks: [{ mark: "puddles by the gate", left: "about 2 hours ago" }] },
+    "the next visitors to the park did not find what the shower left");
+  assert.deepEqual(since[at(10)].marks, [], "puddles were still there ten hours later");
+  assert.deepEqual(since[at(3)], { lastSeen: "no one has been seen here before", marks: [] }, "another place shared the park's marks");
+});

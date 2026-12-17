@@ -9,6 +9,7 @@
 // - social interactions, exposures & shared contact (`lived-experience-social-contact-store.mjs`)
 // - operator inspection & journal read projections (`lived-experience-inspection-store.mjs`)
 // - hearsay: who told whom of whom (`lived-experience-hearsay-store.mjs`)
+// - place marks: lasting traces at a place (`lived-experience-place-marks-store.mjs`)
 // - stateless story normalization & IDs (`lived-experience-story-normalization.mjs`)
 //
 // Invariants enforced here:
@@ -34,6 +35,7 @@ import { createReadingStoreMethods } from "./lived-experience-reading-store.mjs"
 import { createSocialContactStoreMethods } from "./lived-experience-social-contact-store.mjs";
 import { createInspectionStoreMethods } from "./lived-experience-inspection-store.mjs";
 import { createHearsayStoreMethods } from "./lived-experience-hearsay-store.mjs";
+import { createPlaceMarksStoreMethods } from "./lived-experience-place-marks-store.mjs";
 import {
   digest,
   encounterEventId,
@@ -65,6 +67,7 @@ export class LivedExperienceStore {
         createSocialContactStoreMethods(this.#database),
         createInspectionStoreMethods(this.#database, this),
         createHearsayStoreMethods(this.#database),
+        createPlaceMarksStoreMethods(this.#database),
       );
     } catch (error) {
       this.#database.close();

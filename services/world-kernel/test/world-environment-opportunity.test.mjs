@@ -231,11 +231,14 @@ test("a scene has one sparse ambient consideration with independently perceiving
           if(request.clientRequestId.startsWith("world-initial-opportunity_")){
             const changed=true;
             assert.equal(request.input.initiatingSituation.situationId,first.situationId);
+            assert.deepEqual(request.input.sinceAnyoneWasLastHere,{lastSeen:"no one has been seen here before",marks:[]},
+              "the World was not told what is still to be found here (ADR-0051)");
             return {output:{
               likelihood:1,
               occurrenceText:"A sudden shower patters against the café windows.",
               potentialObserverThreadIds:people,
               ambience:{texture:"A quiet room; traffic murmurs outside.",sound:"quiet",crowding:"few",light:"soft",warmth:"mild"},
+              leavesMark:"puddles by the café door",markLasts:"hours",
             }};
           }
           if(request.clientRequestId.startsWith("encounter-attention_")){
@@ -281,6 +284,10 @@ test("a scene has one sparse ambient consideration with independently perceiving
       "retry rerolled exterior World history");
     assert.equal(store.nextEnvironmentalOpportunityAt(),null,
       "finished long stay retained a recurring World wake");
+    assert.deepEqual(store.listPlaceMarks("venue_stay_cafe",{at:"2026-10-08T12:00:00.000Z"})
+      .map(mark=>[mark.mark,mark.lasts,mark.sourceRef]),[["puddles by the café door","hours",stories[0].encounterId]],
+      "the shower left nothing for whoever comes next (ADR-0051)");
+    assert.equal(store.placeLastSeenAt("venue_stay_cafe",{before:"2026-10-08T12:00:00.000Z"}),stayDue);
   }finally{
     store.close();
     rmSync(directory,{recursive:true,force:true});

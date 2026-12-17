@@ -20,6 +20,7 @@ import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/depl
 import { parseModelSpec } from "#infra/deployments/routing/model-certifications.mjs";
 import { promptFor } from "#services/world-kernel/src/cognition-prompts.mjs";
 import { AMBIENCE, HAPPENING_SCHEMA, happeningOutcome, latelyShown } from "#services/world-kernel/src/world-environment-opportunity.mjs";
+import { markFrom, sinceLastHere } from "#services/world-kernel/src/place-marks.mjs";
 import { costOf } from "./model-recorded-requests.mjs";
 import { LIFE_BANDS } from "./model-quality-criteria.mjs";
 
@@ -53,31 +54,47 @@ const personOf = (input) => (input.potentialObservers ?? [])
   .find((item) => item.situationId === input.initiatingSituation?.situationId)?.threadId
   ?? input.potentialObservers?.[0]?.threadId ?? null;
 
+// The place an occasion is at, as the World keeps its marks: the shared venue,
+// or the person's own setting.
+export const placeOf = (input) => input.initiatingSituation?.physicalVenue?.ref
+  ?? `own:${personOf(input) ?? "unknown"}:${input.place?.name ?? ""}`;
+
 // Replays occasions in time order. An occasion waits only for the earlier
-// occasions of the people present, so each person's `lately` holds the
-// happenings the replay has already shown them, as the World would.
+// occasions of the people present and of its place, so each person's `lately`
+// holds the happenings the replay has already shown them, and each place what
+// was last seen there and the marks the replayed happenings left (ADR-0051),
+// as the World would.
 export async function replayOccasions(occasions, ask, { onAnswered = () => {} } = {}) {
-  const shown = new Map(), last = new Map();
+  const shown = new Map(), last = new Map(), marks = new Map(), seen = new Map();
   const experienceStore = { listEncounterStories: (threadId, { limit }) => (shown.get(threadId) ?? []).slice(0, limit) };
   return Promise.all(occasions.map((occasion) => {
     const people = [...new Set((occasion.input.potentialObservers ?? []).map((item) => item.threadId))];
-    const before = people.map((id) => last.get(id)).filter(Boolean);
+    const place = placeOf(occasion.input);
+    const keys = [...people, `place:${place}`];
+    const before = keys.map((id) => last.get(id)).filter(Boolean);
     const done = Promise.all(before).then(async () => {
       const person = personOf(occasion.input);
-      const lately = person === null ? [] : latelyShown({ experienceStore, threadId: person, at: occasion.input.occurrenceAt });
-      const input = { ...occasion.input, lately };
+      const at = occasion.input.occurrenceAt;
+      const lately = person === null ? [] : latelyShown({ experienceStore, threadId: person, at });
+      const sinceAnyoneWasLastHere = sinceLastHere({ lastSeenAt: seen.get(place) ?? null, marks: marks.get(place) ?? [], at });
+      const input = { ...occasion.input, lately, sinceAnyoneWasLastHere };
       const answer = await ask(input);
       const outcome = answer.output ? happeningOutcome(input, answer.output) : null;
+      seen.set(place, at);
       if (outcome === "changed" && answer.output.occurrenceText) {
         for (const id of answer.output.potentialObserverThreadIds ?? []) {
-          shown.set(id, [{ occurredAt: input.occurrenceAt, story: { beats: [
+          shown.set(id, [{ occurredAt: at, story: { beats: [
             { kind: "occurrence", actorThreadId: null, text: answer.output.occurrenceText }] } }, ...(shown.get(id) ?? [])]);
+        }
+        const mark = markFrom(answer.output);
+        if (mark !== null) {
+          marks.set(place, [...(marks.get(place) ?? []), { markId: `${place}:${at}`, mark: mark.text, lasts: mark.lasts, leftAt: at }]);
         }
       }
       onAnswered();
-      return { person, input, outcome, ...answer };
+      return { person, place, input, outcome, ...answer };
     });
-    for (const id of people) last.set(id, done);
+    for (const id of keys) last.set(id, done);
     return done;
   }));
 }
@@ -165,6 +182,12 @@ async function main() {
       if (value in side[key]) side[key][value] += 1;
     }
   }
+  // Marks (ADR-0051): how often a happening that came leaves one, for how
+  // long, and the occasions that found marks standing.
+  const came = ok.filter((item) => item.outcome === "changed");
+  const left = came.map((item) => ({ item, mark: markFrom(item.output) })).filter(({ mark }) => mark !== null);
+  const lasting = Object.fromEntries(["hours", "days", "weeks"].map((lasts) => [lasts, left.filter(({ mark }) => mark.lasts === lasts).length]));
+  const found = ok.filter((item) => item.input.sinceAnyoneWasLastHere.marks.length > 0);
   const cost = ok.reduce((sum, item) => sum + (item.cost ?? 0), 0);
   const withLately = ok.filter((item) => item.input.lately.length > 0).length;
 
@@ -179,6 +202,9 @@ async function main() {
     console.log(`ambience, ${side === "public" ? "public places" : "elsewhere"}:`);
     for (const [key, counts] of Object.entries(keys)) console.log(`  ${key}: ${Object.entries(counts).map(([value, n]) => `${value} ${n}`).join(", ")}`);
   }
+  console.log(`marks: ${left.length} of ${came.length} happenings that came left one (${Object.entries(lasting).map(([k, n]) => `${k} ${n}`).join(", ")}); ${found.length} occasions found marks standing`);
+  for (const { item, mark } of left.slice(0, 4)) console.log(`  "${item.output.occurrenceText.slice(0, 90)}" → ${mark.text} (${mark.lasts})`);
+  for (const item of found.slice(0, 3)) console.log(`  found ${item.input.sinceAnyoneWasLastHere.marks.map((m) => `"${m.mark}" (${m.left})`).join(", ")} → "${String(item.output.occurrenceText).slice(0, 90)}"`);
   console.log(`cost about $${cost.toFixed(2)} at list price`);
   const judged = ok.length >= 0.9 * answered.length && publicOnes.length > 0 && homeOnes.length > 0;
   console.log(!judged ? `\ntoo few occasions answered in public and at home to judge: hold v${prompt.version} and send this output to Claude`
@@ -189,9 +215,10 @@ async function main() {
   await mkdir(out, { recursive: true });
   const stamp = new Date().toISOString().replaceAll(":", "-");
   await writeFile(join(out, `world-happening-replay-${stamp}.json`), JSON.stringify({ prompt: `${PROMPT}@${prompt.version}`,
-    model: spec.label, occasions: occasions.length, rates, repeats, ambience, cost,
+    model: spec.label, occasions: occasions.length, rates, repeats, ambience, marks: { left: left.length, came: came.length, lasting, found: found.length }, cost,
     answered: answered.map(({ person, input, outcome, output, error }) => ({ person, at: input.occurrenceAt,
-      public: Boolean(input.initiatingSituation?.physicalVenue), lately: input.lately, outcome, output, error })) }, null, 2));
+      public: Boolean(input.initiatingSituation?.physicalVenue), lately: input.lately,
+      sinceAnyoneWasLastHere: input.sinceAnyoneWasLastHere, outcome, output, error })) }, null, 2));
   console.log(`evidence: .fibre/world-happening-replay/world-happening-replay-${stamp}.json`);
 }
 

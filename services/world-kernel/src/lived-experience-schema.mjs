@@ -15,7 +15,7 @@
 //    `thread_social_moments`, `thread_skills`, `thread_livelihood`, `thread_perceived_regard`,
 //    `thread_engagement_readings`, `exchange_meanings`, `thread_repeated_ground`).
 // 5. Reading, closure, their-shoes, appointments & ADR-0045 unified cross-channel encounters
-//    (`venue_holdings`, `library_book_texts*`, `thread_glances`, `thread_knowledge_events`, `thread_hearsay`,
+//    (`venue_holdings`, `library_book_texts*`, `thread_glances`, `thread_knowledge_events`, `thread_hearsay`, `world_place_marks`,
 //    `thread_readings`, `thread_reading_sittings`, `thread_story_people`, `thread_reading_questions`,
 //    `thread_figure_links`, `thread_heard_encounters`, `thread_human_encounters`, `thread_appointments*`).
 // 6. Append-only triggers & one-time install migrations (`widenEngagementReadings`,
@@ -583,6 +583,26 @@ export function createLivedExperienceTables(database) {
     CREATE TRIGGER IF NOT EXISTS thread_knowledge_events_no_delete
       BEFORE DELETE ON thread_knowledge_events
       BEGIN SELECT RAISE(ABORT,'thread_knowledge_events is append-only'); END;
+
+    -- The unobserved World (ADR-0051): a lasting trace a happening left at a
+    -- place (a branch down, puddles, a poster put up), found by whoever comes
+    -- next while it lasts. World fact, never a feeling. Append-only.
+    CREATE TABLE IF NOT EXISTS world_place_marks (
+      mark_id TEXT PRIMARY KEY,
+      place_ref TEXT NOT NULL,
+      mark TEXT NOT NULL CHECK (length(mark) BETWEEN 1 AND 200),
+      lasts TEXT NOT NULL CHECK (lasts IN ('hours','days','weeks')),
+      left_at TEXT NOT NULL,
+      source_ref TEXT NOT NULL
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS idx_world_place_marks_place
+      ON world_place_marks(place_ref,left_at);
+    CREATE TRIGGER IF NOT EXISTS world_place_marks_no_update
+      BEFORE UPDATE ON world_place_marks
+      BEGIN SELECT RAISE(ABORT,'world_place_marks is append-only'); END;
+    CREATE TRIGGER IF NOT EXISTS world_place_marks_no_delete
+      BEFORE DELETE ON world_place_marks
+      BEGIN SELECT RAISE(ABORT,'world_place_marks is append-only'); END;
 
     -- Hearsay (gossip as true to life): one Thread told another something of
     -- a third who was not there, in talk or in writing. A World fact of who

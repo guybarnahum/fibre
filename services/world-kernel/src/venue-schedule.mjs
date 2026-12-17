@@ -89,9 +89,9 @@ function offsetAt(timeZone, ms) {
   return local - Math.floor(ms / 1000) * 1000;
 }
 
-// Each sitting of each program that overlaps the horizon by at least an hour,
-// as the venue's own day and clock, with its instants.
-export function programSittings(programs, { startAt, endAt }, timeZone) {
+// Each sitting of each program that overlaps the horizon by at least an hour
+// (or `minimumMs`), as the venue's own day and clock, with its instants.
+export function programSittings(programs, { startAt, endAt }, timeZone, { minimumMs = HOUR_MS } = {}) {
   if (!Array.isArray(programs) || programs.length === 0) return [];
   const startMs = Date.parse(startAt), endMs = Date.parse(endAt);
   if (!(endMs > startMs)) throw new TypeError("program sittings need a horizon that ends after it starts");
@@ -108,7 +108,8 @@ export function programSittings(programs, { startAt, endAt }, timeZone) {
       const from = minutes("from", program.from), to = minutes("to", program.to);
       const localFrom = day + from * 60_000, localTo = day + (to > from ? to : to + 24 * 60) * 60_000;
       const a = localFrom - offsetAt(timeZone, localFrom), b = localTo - offsetAt(timeZone, localTo);
-      if (Math.min(b, endMs) - Math.max(a, startMs) < HOUR_MS) continue;
+      const overlap = Math.min(b, endMs) - Math.max(a, startMs);
+      if (overlap <= 0 || overlap < minimumMs) continue;
       out.push({ day: DAYS[weekday], from: program.from, to: program.to, what: program.what,
         startAt: new Date(a).toISOString(), endAt: new Date(b).toISOString() });
     }
