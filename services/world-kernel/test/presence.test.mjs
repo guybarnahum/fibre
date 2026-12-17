@@ -125,19 +125,19 @@ test("a Thread can go over to someone it has seen here instead of writing, carry
   const world = openWorldStore(storage), experienceStore = openLivedExperienceStore(storage);
   const contactStore = openContactStore(storage), situatedLifeStore = openSituatedLifeStore(storage);
   try {
-    const [kaleb, bontu, iris, tomas] = [["thr_p_kaleb", "Kaleb"], ["thr_p_bontu", "Bontu"],
+    const [kaleb, bontu, iris, tomas] = [["thr_p_kaleb", "Dawit"], ["thr_p_bontu", "Selamawit"],
       ["thr_p_iris", "Iris"], ["thr_p_tomas", "Tomas"]].map(([id, name]) => person(id, name));
     for (const item of [kaleb, bontu, iris, tomas]) world.seedThread(item);
     situatedLifeStore.recordLifeRelation({ relationId:lifeRelationId({ threadId:kaleb.threadId, partyId:bontu.threadId, role:"peer" }),
-      revision:1, threadId:kaleb.threadId, relatedParty:{ partyId:bontu.threadId, kind:"thread", displayName:"Bontu" },
+      revision:1, threadId:kaleb.threadId, relatedParty:{ partyId:bontu.threadId, kind:"thread", displayName:"Selamawit" },
       relationKind:"social_contact", geneticContributionRole:"none", factualRoleRefs:["peer"],
-      relationshipFacts:["Bontu is someone Kaleb has talked with."], sourceReferences:[world.getThread(kaleb.threadId).provenance.lastEventId],
+      relationshipFacts:["Selamawit is someone Dawit has talked with."], sourceReferences:[world.getThread(kaleb.threadId).provenance.lastEventId],
       validFrom:"2026-11-01T00:00:00.000Z", validTo:null, visibility:"restricted", provenance:"world_recorded",
       recordedAt:"2026-11-01T00:00:00.000Z" });
-    // Kaleb arrives and sees Bontu and Iris; Tomas is in the building, unseen.
+    // Dawit arrives and sees Selamawit and Iris; Tomas is in the building, unseen.
     const arrival = { storyVersion:"encounter-story-v0.1", beats:[
-      { actorThreadId:kaleb.threadId, kind:"action", text:"Kaleb arrives at the library." },
-      { actorThreadId:bontu.threadId, kind:"occurrence", text:"Bontu is reading." },
+      { actorThreadId:kaleb.threadId, kind:"action", text:"Dawit arrives at the library." },
+      { actorThreadId:bontu.threadId, kind:"occurrence", text:"Selamawit is reading." },
       { actorThreadId:iris.threadId, kind:"occurrence", text:"Iris is reading." }] };
     experienceStore.recordEncounterStory({ occurredAt:VISIT, story:arrival,
       threadPresence:[kaleb, bontu, iris].map(({ threadId }) => ({ threadId, situationId:`sit_${threadId}` })),

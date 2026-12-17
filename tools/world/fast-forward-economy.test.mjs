@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { openWorldStore } from "#services/world-kernel/src/persistence.mjs";
 import { installedWorldStateStorage } from "#services/world-kernel/test/support/world-state-storage-fixture.mjs";
 import { createFastForwardEconomy } from "./fast-forward-economy.mjs";
+import { SYNTHETIC_THREAD_ROSTER } from "../test-infra/synthetic-threads.mjs";
 import { formatScorecardReport, scoreWorldRun } from "../validation/goal-score.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -154,8 +155,7 @@ test("8-Thread Addis pilot work-offers pack exercises competitive open briefs, d
   const worldPath = path.join(dir, "world.sqlite");
   const storage = installedWorldStateStorage(worldPath);
   const worldStore = openWorldStore(storage);
-  const names = ["Kadir Hundessa", "Hassan Mamo", "Nathan Tesfahun", "Mikias Kebede", "Surafel Gebremariam", "Kaleb Bekele", "Habiba Duguma", "Bontu Jaalala"];
-  const livingThreads = names.map((name, i) => {
+  const livingThreads = SYNTHETIC_THREAD_ROSTER.map(({ name }, i) => {
     const t = structuredClone(MINA);
     t.threadId = `thr_addis_pilot_00${i + 1}`;
     t.identity.name = name;

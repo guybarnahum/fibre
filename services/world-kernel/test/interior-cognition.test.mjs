@@ -311,7 +311,7 @@ test("mature Thread evidence selection guarantees retained lived memories and fo
     dimension: `dim_${i}`,
     state: `Attitude summary ${i}`,
     asOf: `2026-09-20T1${i}:00:00.000Z`,
-    ...(targetId ? { target: { targetId, displayName: "Kaleb" } } : {}),
+    ...(targetId ? { target: { targetId, displayName: "Dawit" } } : {}),
   });
   const mkMem = (i, eventRefs = []) => ({
     memoryId: `mem_${i}`,
@@ -363,14 +363,14 @@ test("mature Thread evidence selection guarantees retained lived memories and fo
           relationId: "rel_kaleb",
           threadId: "thr_habiba",
           relationKind: "friend",
-          relatedParty: { partyId: "thr_kaleb", displayName: "Kaleb" },
+          relatedParty: { partyId: "thr_kaleb", displayName: "Dawit" },
           relationshipFacts: ["Often compares books at Abrehot Library."],
         },
         {
           relationId: "rel_surafel",
           threadId: "thr_habiba",
           relationKind: "acquaintance",
-          relatedParty: { partyId: "thr_surafel", displayName: "Surafel" },
+          relatedParty: { partyId: "thr_surafel", displayName: "Robel" },
           relationshipFacts: ["Met at a cafe."],
         },
       ],
@@ -378,8 +378,8 @@ test("mature Thread evidence selection guarantees retained lived memories and fo
     experienceStore: {
       listSharedExperienceRefs: () => ["exp_shared_kaleb"],
       listSocialMoments: () => [
-        { momentId: "mom_1", asOf: "2026-09-21T09:00:00.000Z", kind: "useful", person: "Kaleb", moment: "Compared Josephus headings.", reaction: "Felt steady." },
-        { momentId: "mom_2", asOf: "2026-09-21T10:00:00.000Z", kind: "learned", person: "Kaleb", moment: "Debated ancient chronicles.", reaction: "Curious." },
+        { momentId: "mom_1", asOf: "2026-09-21T09:00:00.000Z", kind: "useful", person: "Dawit", moment: "Compared Josephus headings.", reaction: "Felt steady." },
+        { momentId: "mom_2", asOf: "2026-09-21T10:00:00.000Z", kind: "learned", person: "Dawit", moment: "Debated ancient chronicles.", reaction: "Curious." },
       ],
       listCurrentInterests: () => [1, 2, 3, 4, 5].map((i) => ({
         interestId: `int_${i}`,
@@ -406,7 +406,7 @@ test("mature Thread evidence selection guarantees retained lived memories and fo
     },
   };
 
-  // Live-turn view facing Kaleb: must admit all 4 memories (with shared Kaleb memory leading) + Kaleb relationship.
+  // Live-turn view facing Dawit: must admit all 4 memories (with shared Dawit memory leading) + Dawit relationship.
   const facingKaleb = selectDevelopedSelfEvidence({
     threadId: "thr_habiba",
     sourceStores: stores,

@@ -158,7 +158,7 @@ test("adoption, history, recalibration candidates, and top summary aggregate cal
   assert.equal(spec.action, "research");
   assert.equal(spec.requestedAt, "2026-12-16T12:00:00.000Z");
 
-  const stale = { threadId: "t2", threadName: "Bontu", reason: "calibration_dependencies_changed", physicalOrigins: { summary: ["Oromo"] } };
+  const stale = { threadId: "t2", threadName: "Selamawit", reason: "calibration_dependencies_changed", physicalOrigins: { summary: ["Oromo"] } };
   const other = { threadId: "t3", threadName: "Other", reason: "unrelated_reason" };
   const pendingOnly = { threadId: "t1", threadName: "Abebe", reason: "dependency_snapshot_missing" };
   assert.equal(isRecalibrationCandidate(stale), true);

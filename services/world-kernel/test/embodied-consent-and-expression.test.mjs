@@ -8,7 +8,7 @@ const THREAD = Object.freeze({
   threadId: "thr_embodied_body_test_001",
   version: 1,
   identity: {
-    name: "Habiba Duguma",
+    name: "Tigist Alemayehu",
     selfDescription: "A thoughtful reader in Addis Ababa.",
   },
   currentState: {
@@ -94,7 +94,7 @@ test("ADR-0046 embodied consent, contact messages, and visitor replies receive f
     candidate: {
       partyId: "thr_other_002",
       recipientKind: "thread",
-      displayName: "Kaleb",
+      displayName: "Dawit",
       relationKind: "friend",
       relationshipFacts: [],
     },

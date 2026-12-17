@@ -49,7 +49,7 @@ test("compactLiveSelfEvidence trims multi-paragraph interest/livelihood blocks c
   assert.ok(compact.text.length <= 260, `expected <= 260 chars, got ${compact.text.length}`);
   assert.ok(compact.text.endsWith("."), "should end cleanly at a sentence boundary");
 
-  const memory = "Learned from Habiba: she pointed out that Alice's courtroom refuses plain evidence. ".repeat(5).trim();
+  const memory = "Learned from Tigist: she pointed out that Alice's courtroom refuses plain evidence. ".repeat(5).trim();
   const keptMemory = compactLiveSelfEvidence({ kind: "memory", text: memory });
   assert.equal(keptMemory.text, memory, "memories must remain verbatim");
 });

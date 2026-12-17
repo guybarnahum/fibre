@@ -104,7 +104,7 @@ test("Banking service: double-entry zero-sum invariant, escrow hold/release/refu
     assert.equal(ref2.escrow.status, "refunded");
     assert.equal(ref2.recipientBalance, 110);
 
-    // Peer subcontract transfer (Kaleb -> Habiba) + daily living cost
+    // Peer subcontract transfer (Dawit -> Tigist) + daily living cost
     const sub = await client.transfer({
       fromRef: "thread:thr_kaleb_01",
       toRef: "thread:thr_habiba_01",

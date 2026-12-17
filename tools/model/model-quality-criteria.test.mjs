@@ -16,14 +16,14 @@ const conversation = { occurredAt: "2026-11-08T07:09:00Z", story: { beats: [
   { actorThreadId: "thr_h", kind: "utterance", text: "Finding anything interesting?", self: true },
 ] } };
 const request = (who, story = conversation) => ({ ...thread(...who), encounterStory: story });
-const people = [["thr_h", "Hassan", "reading"], ["thr_k", "Kaleb", "browsing"], ["thr_n", "Nathan", "writing"],
-  ["thr_s", "Surafel", "walking"], ["thr_b", "Bontu", "reading aloud"]];
+const people = [["thr_h", "Yared", "reading"], ["thr_k", "Dawit", "browsing"], ["thr_n", "Mekdes", "writing"],
+  ["thr_s", "Robel", "walking"], ["thr_b", "Selamawit", "reading aloud"]];
 
 test("an answer is attributed among four different people facing the same event, one of them its own", () => {
   const job = jobOf(ATTENTION);
   const pool = people.map((who) => ({ scope: who[0], source: job.source(request(who)) }));
   const input = request(people[0]);
-  const [item] = job.items(input, { outcome: "noticed", experienceText: "Kaleb's greeting pulled me from the page." });
+  const [item] = job.items(input, { outcome: "noticed", experienceText: "Dawit's greeting pulled me from the page." });
   const round = lineup({ item, scope: scopeOf(ATTENTION, input), requestKey: "r1", pool });
   assert.equal(round.sources.length, 4, "a lineup is not four sources");
   assert.equal(round.sources[round.truth], item.source, "the answer's own source is not in its lineup");
@@ -35,7 +35,7 @@ test("an answer is attributed among four different people facing the same event,
 
 test("answers that break a job's rules are defects", () => {
   const contact = jobOf("contact.decision@1");
-  const listed = { routableKnownParties: [{ partyId: "thr_k", displayName: "Kaleb" }] };
+  const listed = { routableKnownParties: [{ partyId: "thr_k", displayName: "Dawit" }] };
   assert.deepEqual(contact.defects(listed, { decision: "contact", recipientPartyId: "thr_k", reason: "x" }), []);
   assert.ok(contact.defects(listed, { decision: "contact", recipientPartyId: "thr_x", reason: "x" }).length > 0,
     "contacting someone the Thread cannot reach passed");
@@ -48,7 +48,7 @@ test("answers that break a job's rules are defects", () => {
   assert.ok(world.defects(there, { outcome: "changed", occurrenceText: "A cart rolls past.", potentialObserverThreadIds: ["thr_z"] }).length > 0,
     "an event perceived by someone who was not there passed");
   const reflection = jobOf("experience.consolidation@8");
-  const lived = { people: [{ personRef: "thr_k", name: "Kadir" }], interests: [{ interestRef: "int_1" }] };
+  const lived = { people: [{ personRef: "thr_k", name: "Abel" }], interests: [{ interestRef: "int_1" }] };
   const quiet = { journalEntry: null, memory: { outcome: "not_remembered" }, afterthoughts: [], stances: [], interests: [],
     moments: [], regard: [], engagement: "nothing_new", newToIt: null };
   assert.deepEqual(reflection.defects(lived, quiet), [], "a quiet reflection was a defect");
@@ -142,9 +142,9 @@ test("a live job is judged on how soon its first words come, and only a live job
 
 test("a rule broken because our own input left someone out is ours, never the model's", () => {
   const reflection = jobOf(REFLECTION);
-  const alone = { people: [], interests: [], recentMoments: [{ personRef: "thr_n", person: "Nathan Tesfahun" }],
-    experiences: [{ experiencedAs: "Nathan's message catches my attention.",
-      encounterStory: { beats: [{ actorThreadId: null, kind: "occurrence", text: "A private addressed message from Nathan Tesfahun becomes available: compare?" }] } }] };
+  const alone = { people: [], interests: [], recentMoments: [{ personRef: "thr_n", person: "Mekdes Tadesse" }],
+    experiences: [{ experiencedAs: "Mekdes's message catches my attention.",
+      encounterStory: { beats: [{ actorThreadId: null, kind: "occurrence", text: "A private addressed message from Mekdes Tadesse becomes available: compare?" }] } }] };
   const quiet = { journalEntry: null, memory: { outcome: "not_remembered" }, afterthoughts: [], interests: [], moments: [], regard: [],
     engagement: "nothing_new", newToIt: null };
   const toSender = reflection.defects(alone, { ...quiet, stances: [{ personRef: "thr_n", aspect: "attachment", regard: "closer" }] });
@@ -188,9 +188,9 @@ test("a job without criteria of its own is judged by its own instructions, as th
   const plan = jobOf("interior.flight-plan@1");
   assert.ok(plan, "a World job could not be judged at all");
   assert.ok(plan.readable.includes(promptFor("interior.flight-plan").text), "the job's own instructions were not the rule");
-  const input = { thread:{ threadId:"thr_h", name:"Habiba" }, currentSituation:{ activity:"reading" } };
+  const input = { thread:{ threadId:"thr_h", name:"Tigist" }, currentSituation:{ activity:"reading" } };
   const [item] = plan.items(input, { stops:[{ activity:"Walk to the library", placeRef:"plc_1" }] });
-  assert.deepEqual(item.source, { thread:{ name:"Habiba" } }, "the answer was not attributed to the Thread that gave it");
+  assert.deepEqual(item.source, { thread:{ name:"Tigist" } }, "the answer was not attributed to the Thread that gave it");
   assert.ok(item.text.includes("Walk to the library") && !item.text.includes("plc_1"), "the answer was not shown in its own words");
   assert.equal(jobOf("no.such-job@1"), null, "an unknown job was judged");
 });

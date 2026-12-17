@@ -70,7 +70,7 @@ test("world:readout chain audit measures opaque IDs on standInsFor(input).input 
       event: "model-capture",
       prompt: "encounter.glance@8",
       capture: {
-        input: { glance: [{ kind: "person", name: "Hassan" }], body: [] },
+        input: { glance: [{ kind: "person", name: "Yared" }], body: [] },
         output: { focus: 0 },
       },
     });

@@ -30,8 +30,8 @@ test("a known name in someone's words is found; a shared first name, a stranger 
   assert.deepEqual(namedIn("Yared Tesfaye said so.", twins), ["thr_b"]);
   assert.deepEqual(namedIn("A said so.", [{ threadId: "thr_x", name: "A" }]), []);
   // A hyphened name is one name, as spoken names are read: its parts are not loose words.
-  const karam = [{ threadId: "thr_k", name: "Karam al-Rifāʿī" }];
-  assert.deepEqual(namedIn("Did al-Rifāʿī come by?", karam), ["thr_k"]);
+  const karam = [{ threadId: "thr_k", name: "Tariq al-Manṣūrī" }];
+  assert.deepEqual(namedIn("Did al-Manṣūrī come by?", karam), ["thr_k"]);
   assert.deepEqual(namedIn("We ate al fresco.", karam), [], "a part of a hyphened name matched a loose word");
 });
 

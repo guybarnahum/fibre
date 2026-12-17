@@ -132,7 +132,7 @@ test("one observed venue visit never masquerades as a co-presence check",()=>{
   const threadId="thr_london";
   const visitAt="2026-10-19T17:45:02.408Z";
   const person={
-    thread:{identity:{name:"Amelia Shah"}},
+    thread:{identity:{name:"Priya Mehta"}},
     livedNow:{
       currentSituation:{
         situationId:"sit_southbank",phase:"at_place",wakefulness:"awake",

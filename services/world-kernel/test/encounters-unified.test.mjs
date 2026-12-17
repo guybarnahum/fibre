@@ -95,7 +95,7 @@ test("regardOfOther accepts canonical refs and descriptors identically while non
 
 test("recognitionOf unifies thread, work, figure, and place recognition while preserving ADR-0029 and active-vs-historical work boundaries", () => {
   const worldReader = {
-    getThread: (id) => ({ identity: { name: id === "thr_met" ? "Kaleb Bekele" : "Stranger Thread" } }),
+    getThread: (id) => ({ identity: { name: id === "thr_met" ? "Dawit Lemma" : "Stranger Thread" } }),
   };
   const experienceStore = {
     heardSelfIntroductionName: () => null,
@@ -109,7 +109,7 @@ test("recognitionOf unifies thread, work, figure, and place recognition while pr
 
   const met = recognitionOf({ threadId: "thr_self", entity: "thread:thr_met", at: AT, worldReader, experienceStore });
   const unmet = recognitionOf({ threadId: "thr_self", entity: "thread:thr_unmet", at: AT, worldReader, experienceStore });
-  assert.equal(met.knownAs, "Kaleb Bekele");
+  assert.equal(met.knownAs, "Dawit Lemma");
   assert.equal(unmet.knownAs, null);
 
   const doneNoPull = recognitionOf({ threadId: "thr_self", entity: "work:book:done", experienceStore, frame: { drives: [] } });
@@ -145,10 +145,10 @@ test("unified encounters: subjective figure links carry cross-work knowing/warmt
     self.threadId = "thr_self_u2b"; self.provenance.lastEventId = "evt_self_u2b";
     world.seedThread(self);
     const teller = structuredClone(SEED_THREAD);
-    teller.threadId = "thr_teller_u2b"; teller.identity.name = "Kaleb Bekele"; teller.provenance.lastEventId = "evt_teller_u2b";
+    teller.threadId = "thr_teller_u2b"; teller.identity.name = "Dawit Lemma"; teller.provenance.lastEventId = "evt_teller_u2b";
     world.seedThread(teller);
     const unmet = structuredClone(SEED_THREAD);
-    unmet.threadId = "thr_unmet_u2b"; unmet.identity.name = "Bontu Jaalala"; unmet.provenance.lastEventId = "evt_unmet_u2b";
+    unmet.threadId = "thr_unmet_u2b"; unmet.identity.name = "Selamawit Desta"; unmet.provenance.lastEventId = "evt_unmet_u2b";
     world.seedThread(unmet);
 
     // Two distinct works mention "Moses": without a Thread-authored link, Book B starts at zero.

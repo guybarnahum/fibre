@@ -153,21 +153,21 @@ test("a rehearsal's catalogue asks the Library only for modern kinds and the kep
 test("world:fast-forward --only and --wake-all resolve Thread names to exact wake/rest sets", async () => {
   const { options, resolveThreadSelection } = await import("./world-fast-forward.mjs");
   const threads = [
-    { threadId: "thr_habiba", name: "Habiba Duguma" },
-    { threadId: "thr_kaleb", name: "Kaleb Bekele" },
-    { threadId: "thr_hassan", name: "Hassan Mamo" },
+    { threadId: "thr_habiba", name: "Tigist Alemayehu" },
+    { threadId: "thr_kaleb", name: "Dawit Lemma" },
+    { threadId: "thr_hassan", name: "Yared Mesfin" },
   ];
-  const parsed = options(["--days", "5", "--only", "Habiba,Kaleb", "--max-cost", "2"]);
-  assert.deepEqual(parsed.only, ["Habiba", "Kaleb"]);
+  const parsed = options(["--days", "5", "--only", "Tigist,Dawit", "--max-cost", "2"]);
+  assert.deepEqual(parsed.only, ["Tigist", "Dawit"]);
   const pair = resolveThreadSelection({ threads, only: parsed.only });
   assert.deepEqual(pair.toWake, ["thr_habiba", "thr_kaleb"]);
   assert.deepEqual(pair.toRest, ["thr_hassan"]);
 
-  const wakeParsed = options(["--days", "3", "--wake-all", "--rest", "Hassan"]);
+  const wakeParsed = options(["--days", "3", "--wake-all", "--rest", "Yared"]);
   const woke = resolveThreadSelection({ threads, rest: wakeParsed.rest, wakeAll: wakeParsed.wakeAll });
   assert.deepEqual(woke.toWake, ["thr_habiba", "thr_kaleb"]);
   assert.deepEqual(woke.toRest, ["thr_hassan"]);
 
-  assert.throws(() => options(["--only", "Habiba", "--wake-all"]), /--only cannot be combined/u);
+  assert.throws(() => options(["--only", "Tigist", "--wake-all"]), /--only cannot be combined/u);
   assert.throws(() => resolveThreadSelection({ threads, only: ["Nobody"] }), /unknown Thread selector/u);
 });

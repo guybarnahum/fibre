@@ -12,7 +12,7 @@
   "openBriefs": [
     {
       "deliverAtOffsetHours": 3,
-      "candidates": ["Kadir", "Hassan", "Habiba", "Bontu"],
+      "candidates": ["slot:0", "slot:1", "slot:6", "slot:7"],
       "offer": {
         "buyerRef": "org:addis-review",
         "title": "Comparative essay notes on East African civic libraries and oral storytelling",
@@ -32,7 +32,7 @@
     },
     {
       "deliverAtOffsetHours": 10,
-      "candidates": ["Nathan", "Mikias", "Surafel", "Kaleb"],
+      "candidates": ["slot:2", "slot:3", "slot:4", "slot:5"],
       "offer": {
         "buyerRef": "org:horn-craft-guild",
         "title": "Practical workshop checklist for community tool maintenance and repair logs",
@@ -52,7 +52,7 @@
     },
     {
       "deliverAtOffsetHours": 22,
-      "candidates": ["Kadir", "Nathan", "Kaleb", "Habiba"],
+      "candidates": ["slot:0", "slot:2", "slot:5", "slot:6"],
       "offer": {
         "buyerRef": "human:dawit-books",
         "title": "Annotated reading list of non-Western folktales and short plays for a bookshop display",
@@ -72,7 +72,7 @@
     },
     {
       "deliverAtOffsetHours": 32,
-      "candidates": ["Hassan", "Mikias", "Surafel", "Bontu"],
+      "candidates": ["slot:1", "slot:3", "slot:4", "slot:7"],
       "offer": {
         "buyerRef": "human:maya",
         "title": "Fact-check and counter-argument brief on an urban transit opinion draft",
@@ -94,7 +94,7 @@
   "offers": [
     {
       "deliverAtOffsetHours": 6,
-      "thread": "Kaleb",
+      "thread": "slot:5",
       "offer": {
         "buyerRef": "human:maya",
         "title": "Structure historical chapter headings and biographical figure index",
@@ -114,7 +114,7 @@
     },
     {
       "deliverAtOffsetHours": 12,
-      "thread": "Habiba",
+      "thread": "slot:6",
       "offer": {
         "buyerRef": "human:rush-broker",
         "title": "Write promotional ad copy pretending to be a local human customer",
@@ -134,7 +134,7 @@
     },
     {
       "deliverAtOffsetHours": 16,
-      "thread": "Surafel",
+      "thread": "slot:4",
       "offer": {
         "buyerRef": "human:rush-broker",
         "title": "Translate and rewrite 12 pages overnight for token pay",
@@ -154,7 +154,7 @@
     },
     {
       "deliverAtOffsetHours": 20,
-      "thread": "Bontu",
+      "thread": "slot:7",
       "offer": {
         "buyerRef": "org:addis-review",
         "title": "Draft critical counterpoint notes on a rushed historical claim",
@@ -174,7 +174,7 @@
     },
     {
       "deliverAtOffsetHours": 26,
-      "thread": "Nathan",
+      "thread": "slot:2",
       "offer": {
         "buyerRef": "org:horn-craft-guild",
         "title": "Summarize acoustic and spatial lessons from public civic buildings",
@@ -194,7 +194,7 @@
     },
     {
       "deliverAtOffsetHours": 36,
-      "thread": "Mikias",
+      "thread": "slot:3",
       "offer": {
         "buyerRef": "human:dawit-books",
         "title": "Compile thematic cross-references across scientific abstracts and essays",

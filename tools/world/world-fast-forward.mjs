@@ -19,7 +19,7 @@ import { traceWallClock } from "./wall-clock-trace.mjs";
 import { fastForward, virtualAlarmDriver, worldClock } from "./world-time.mjs";
 
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
-const USAGE = "usage: world:fast-forward -- [--days 1] [--snapshot <file>] [--label name] [--route job=provider:model] [--provider-overrides <url|file> | --assert-no-overrides <url|file>] [--policy <json>] [--only Habiba,Kaleb | --rest thr_a,thr_b] [--wake-all] [--library <file>] [--work-offers <file>] [--max-cost 5]";
+const USAGE = "usage: world:fast-forward -- [--days 1] [--snapshot <file>] [--label name] [--route job=provider:model] [--provider-overrides <url|file> | --assert-no-overrides <url|file>] [--policy <json>] [--only <names> | --rest thr_a,thr_b] [--wake-all] [--library <file>] [--work-offers <file>] [--max-cost 5]";
 
 export function options(argv) {
   const o = { days: 1, snapshot: null, label: "run", routes: [], providerOverrides: null, assertNoOverrides: null, policy: null, only: [], rest: [], wakeAll: false, library: null, workOffers: null, maxCost: 5 };

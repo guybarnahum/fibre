@@ -168,17 +168,17 @@ test("a spoken turn is recorded as it was said once finished, and a turn cut sho
   const inner = { provider:"openai", modelId:"gpt-test", configuration:{},
     async *streamExpression() {
       yield { type:"expression_delta", text:"SAY: Hello " };
-      yield { type:"expression_delta", text:"again, Kadir." };
+      yield { type:"expression_delta", text:"again, Abel." };
       yield { type:"expression_complete", provenance:{ modelId:"gpt-test" } };
     } };
   const world = meteredReasoningIntegration(inner, { port:"encounter", captureDepths:["deep"],
     log:(line) => lines.push(JSON.parse(line)) });
   const turn = { clientRequestId:`social-live-turn_${"c".repeat(24)}`, depth:"deep", promptRef:"social.live-turn@13",
-    input:{ said:["Hi Habiba"] } };
+    input:{ said:["Hi Tigist"] } };
   for await (const event of world.streamExpression(turn)) void event;
   for await (const event of world.streamExpression(turn)) if (event.type === "expression_delta") break;
   const captured = lines.filter((line) => line.event === "model-capture").map((line) => JSON.parse(line.capture));
-  assert.deepEqual(captured.map((item) => [item.input.said[0], item.output.text]), [["Hi Habiba", "SAY: Hello again, Kadir."]],
+  assert.deepEqual(captured.map((item) => [item.input.said[0], item.output.text]), [["Hi Tigist", "SAY: Hello again, Abel."]],
     "the turn was not recorded whole, or one cut short was recorded");
 });
 

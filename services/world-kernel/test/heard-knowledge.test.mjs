@@ -62,7 +62,7 @@ test("by meaning where it is measured: words that never name the work still carr
 test("what was heard can be passed on in turn, book to Thread to Thread", async () => {
   const s = store({ thr_kaleb:[["jews", daysAgo(2)]] });
   await tell(s, "Josephus wrote a whole history of the Jews.", { at:daysAgo(1) });
-  await tell(s, "Kaleb told me about the history of the Jews.", { hearer:"thr_hassan", teller:"thr_habiba" });
+  await tell(s, "Dawit told me about the history of the Jews.", { hearer:"thr_hassan", teller:"thr_habiba" });
   assert.deepEqual(heard(s, "thr_hassan"), [["jews", "thread:thr_habiba"]], "heard knowledge was not passed on");
 });
 
@@ -72,8 +72,8 @@ test("discovery-grounded peer teaching lifts warmth, promise, trust, and bond fo
   const world = openWorldStore(storage);
   const exp = openLivedExperienceStore(storage);
   try {
-    world.seedThread({ ...SEED_THREAD, threadId: "thr_habiba", identity: { ...SEED_THREAD.identity, name: "Habiba" } });
-    world.seedThread({ ...SEED_THREAD, threadId: "thr_kaleb", identity: { ...SEED_THREAD.identity, name: "Kaleb" } });
+    world.seedThread({ ...SEED_THREAD, threadId: "thr_habiba", identity: { ...SEED_THREAD.identity, name: "Tigist" } });
+    world.seedThread({ ...SEED_THREAD, threadId: "thr_kaleb", identity: { ...SEED_THREAD.identity, name: "Dawit" } });
     const t0 = "2026-12-01T10:00:00.000Z";
     const t1 = "2026-12-01T11:00:00.000Z";
     const t14 = "2026-12-15T11:00:00.000Z";

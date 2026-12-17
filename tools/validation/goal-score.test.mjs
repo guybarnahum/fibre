@@ -31,7 +31,7 @@ test("goal:score computes G3-G5 leaves from World records and enforces the (R) 5
 
     db.prepare("INSERT INTO threads (thread_id, version, status, state_json, state_hash, last_event_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(
       "thr_kadir", 1, "active",
-      JSON.stringify({ threadId: "thr_kadir", identity: { name: "Kadir" }, genome: { urgeProjection: [] } }),
+      JSON.stringify({ threadId: "thr_kadir", identity: { name: "Abel" }, genome: { urgeProjection: [] } }),
       "sha256:state", "evt_1", t0, t0,
     );
     db.prepare("INSERT INTO current_situation_records (situation_id, thread_id, established_at, record_json, record_digest) VALUES (?, ?, ?, ?, ?)").run(
@@ -125,7 +125,7 @@ test("goal:score reads reading closure questions, rereads, set_aside, and their-
 
     db.prepare("INSERT INTO threads (thread_id, version, status, state_json, state_hash, last_event_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(
       "thr_kaleb", 1, "active",
-      JSON.stringify({ threadId: "thr_kaleb", identity: { name: "Kaleb" }, genome: { urgeProjection: [] } }),
+      JSON.stringify({ threadId: "thr_kaleb", identity: { name: "Dawit" }, genome: { urgeProjection: [] } }),
       "sha256:state", "evt_1", tBefore, tBefore,
     );
     db.prepare("INSERT INTO venue_holdings (holding_ref, venue_ref, section, position, work_json, recorded_at) VALUES (?, ?, ?, ?, ?, ?)").run(
@@ -192,7 +192,7 @@ test("goal:score reads reading closure questions, rereads, set_aside, and their-
 
     const reading = measureReadingLife({
       db,
-      living: [{ threadId: "thr_kaleb", name: "Kaleb" }],
+      living: [{ threadId: "thr_kaleb", name: "Dawit" }],
       from: t0,
       to: t3,
     });
@@ -228,7 +228,7 @@ test("goal:score reads reading closure questions, rereads, set_aside, and their-
     assert.match(lines, /Reading, Their-Shoes & Closure \(A\/B: control -> treatment\):/u);
     assert.match(lines, /rereads 4 -> 2 \(-2\) \(books 3->1, news 1->1\)/u);
     assert.match(lines, /answered 0 -> 1 \(\+1\) \(worked 1 \/ told 0\)/u);
-    assert.match(lines, /Kaleb\s+4 \/  2 \/  2\[1:1\] \/  1 \/  1 \| Q 3\/1\(avg 1\.5\)\/1\[1:0\]\/1 \| P 2\[1:0:1\]/u);
+    assert.match(lines, /Dawit\s+4 \/  2 \/  2\[1:1\] \/  1 \/  1 \| Q 3\/1\(avg 1\.5\)\/1\[1:0\]\/1 \| P 2\[1:0:1\]/u);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -28,7 +28,7 @@ function fixture(){
   const storage=installedWorldStateStorage(path);
   const world=openWorldStore(storage),lived=openLivedNowStore(storage);
   const experience=openLivedExperienceStore(storage);
-  for(const [threadId,name] of [[KADIR,"Kadir Ali"],[HABIBA,"Habiba Noor"]]){
+  for(const [threadId,name] of [[KADIR,"Abel Ali"],[HABIBA,"Tigist Noor"]]){
     const thread=structuredClone(seed);
     thread.threadId=threadId;thread.identity.name=name;thread.provenance.lastEventId="evt_"+threadId;
     world.seedThread(thread);

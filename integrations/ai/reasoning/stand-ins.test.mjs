@@ -3,7 +3,7 @@ import test from "node:test";
 import { standInsFor } from "./stand-ins.mjs";
 import { routedReasoningIntegration } from "#infra/deployments/routing/integration-selection.mjs";
 
-const THREAD = "thr_0d3f276016a51d102e04976ba1b8a206055f8f52", OTHER = "thr_f174ab75a7424d0e6ec3bb24c8bda128214ec803";
+const THREAD = "thr_1a2b000000000000000000000000000000000001", OTHER = "thr_2c3d000000000000000000000000000000000002";
 const MEMORY = "mem_9a8b7c6d5e4f30211203f4e5d6c7b8a9";
 
 // A model reads no opaque reference: each is a short stand-in made of its
@@ -11,13 +11,13 @@ const MEMORY = "mem_9a8b7c6d5e4f30211203f4e5d6c7b8a9";
 // and in every request, and what the model answers comes back with the
 // World's own references.
 test("the model sees short stand-ins for the World's references and its answer comes back with the real ones", () => {
-  const twin = "thr_0d3f99999999999999999999999999999999999a";
+  const twin = "thr_1a2b99999999999999999999999999999999999a";
   const input = { thread: { threadId: THREAD }, knownParties: [{ partyId: OTHER, factualRoleRefs: [MEMORY, MEMORY] }, { partyId: twin }],
     heardSoFar: { [OTHER]: { text: "Hello" } } };
   const seen = standInsFor(input);
   assert.doesNotMatch(JSON.stringify(seen.input), /[0-9a-f]{16,}/u, "an opaque reference reached the model");
   assert.equal(seen.input.knownParties[0].partyId, Object.keys(seen.input.heardSoFar)[0], "one reference became two different stand-ins");
-  assert.equal(seen.input.knownParties[0].partyId, "thr_f174", "a stand-in was not the reference's own short form");
+  assert.equal(seen.input.knownParties[0].partyId, "thr_2c3d", "a stand-in was not the reference's own short form");
   assert.notEqual(seen.input.thread.threadId, seen.input.knownParties[1].partyId, "two references that begin alike read the same");
   assert.deepEqual(seen.restore({ recipientPartyId: seen.input.knownParties[1].partyId, evidenceRefs: seen.input.knownParties[0].factualRoleRefs.slice(0, 1),
     text: "unrelated thr_abcd stays" }), { recipientPartyId: twin, evidenceRefs: [MEMORY], text: "unrelated thr_abcd stays" },

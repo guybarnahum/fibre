@@ -408,7 +408,7 @@ test("a witness sees someone it has met by name, a stranger stays described, and
   const ctx=setup();
   try{
     const {ids,threads,store,work,livedNowStore}=ctx;
-    threads.get(ids[0]).identity.name="Kadir Hundessa";
+    threads.get(ids[0]).identity.name="Abel Girma";
     // Only the reader has met the arriver before.
     const experienceStore=new Proxy(store,{get:(target,key)=>key==="hasMetEncounter"
       ?(observer,other)=>observer===ids[1]&&other===ids[0]
@@ -429,7 +429,7 @@ test("a witness sees someone it has met by name, a stranger stays described, and
       now:()=>AT,
     });
     assert.equal((await process.runOnce()).failed,0,"arrival attention did not settle");
-    assert.equal(seen[ids[1]].knownAs,"Kadir Hundessa","a witness did not recognize someone it has met");
+    assert.equal(seen[ids[1]].knownAs,"Abel Girma","a witness did not recognize someone it has met");
     assert.equal(seen[ids[2]].knownAs,undefined,"a stranger was recognized without having met");
     assert.ok(seen[ids[0]].items.every(item=>item.kind==="person"&&item.knownAs===undefined),
       "the arriver recognized people it has never met");
@@ -750,7 +750,7 @@ test("a library offers books by chance: a weekly display, the shelf a walk passe
     },
     listVenueReturns:({},{exceptThreadId})=>exceptThreadId==="thr_kadir"
       ?[{holdingRef:"hld_returned",venueRef:"venue_library",section:"shelf:science",position:0,
-        work:{...WORKS[0],sourceId:"returned",title:"Habiba's book on the stars"}}]:[],
+        work:{...WORKS[0],sourceId:"returned",title:"Tigist's book on the stars"}}]:[],
   };
   const asked=[];
   const catalogue={async listWorks(query){asked.push(query);
@@ -759,7 +759,7 @@ test("a library offers books by chance: a weekly display, the shelf a walk passe
   const reach=(threadId,at)=>booksWithinReach({venueRef:"venue_library",threadId,catalogue,experienceStore:store,at});
   const monday=await reach("thr_kadir","2026-11-23T10:00:00.000Z");
   assert.ok(LIBRARY_SHELVES.some(shelf=>monday.shelf.name===shelf.name),"no shelf was passed");
-  assert.equal(monday.returns[0]?.work.title,"Habiba's book on the stars","what another Thread read here did not reach the returns cart");
+  assert.equal(monday.returns[0]?.work.title,"Tigist's book on the stars","what another Thread read here did not reach the returns cart");
   const habiba=await reach("thr_habiba","2026-11-23T10:00:00.000Z");
   assert.deepEqual(habiba.shelf.holdings.map(item=>item.holdingRef),monday.shelf.holdings.map(item=>item.holdingRef),
     "two Threads on the same walk were offered different shelves: reach followed the person, not the place and moment");

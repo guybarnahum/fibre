@@ -135,18 +135,18 @@ test("birth geography repair is one replayable World identity event", () => {
 test("renaming keeps neutral self identity coherent without overwriting developed self-understanding", () => {
   withWorld(({ world, identity }) => {
     const source = structuredClone(fixture);
-    source.identity.name = "Luka Beridze";
-    source.currentState.selfModel = "I am Luka Beridze.";
+    source.identity.name = "Tornike Maisuria";
+    source.currentState.selfModel = "I am Tornike Maisuria.";
     const seeded = world.seedThread(source).thread;
 
     const renamed = identity.update(seeded, {
-      name:"Luka Mzechabuki",
+      name:"Tornike Kvaratskhelia",
       operationKey:"admin_name_luka_mzechabuki",
       changedAt:"2026-09-22T15:55:00.000Z",
     });
 
-    assert.equal(renamed.thread.identity.name, "Luka Mzechabuki");
-    assert.equal(renamed.thread.currentState.selfModel, "I am Luka Mzechabuki.",
+    assert.equal(renamed.thread.identity.name, "Tornike Kvaratskhelia");
+    assert.equal(renamed.thread.currentState.selfModel, "I am Tornike Kvaratskhelia.",
       "neutral self identity should follow an explicit rename");
     assert.deepEqual(world.replayThread(seeded.threadId), world.getThread(seeded.threadId),
       "renamed self identity must replay exactly");
@@ -154,18 +154,18 @@ test("renaming keeps neutral self identity coherent without overwriting develope
 
   withWorld(({ world, identity }) => {
     const source = structuredClone(fixture);
-    source.identity.name = "Luka Mzechabuki";
-    source.currentState.selfModel = "I am Luka Beridze.";
+    source.identity.name = "Tornike Kvaratskhelia";
+    source.currentState.selfModel = "I am Tornike Maisuria.";
     const seeded = world.seedThread(source).thread;
 
     const repaired = identity.update(seeded, {
-      name:"Luka Mzechabuki",
+      name:"Tornike Kvaratskhelia",
       operationKey:"admin_name_luka_repair_stale_self",
       changedAt:"2026-09-22T15:55:30.000Z",
     });
 
-    assert.equal(repaired.thread.identity.name, "Luka Mzechabuki");
-    assert.equal(repaired.thread.currentState.selfModel, "I am Luka Mzechabuki.",
+    assert.equal(repaired.thread.identity.name, "Tornike Kvaratskhelia");
+    assert.equal(repaired.thread.currentState.selfModel, "I am Tornike Kvaratskhelia.",
       "setting the current name again should repair a stale neutral name-model");
     assert.deepEqual(world.replayThread(seeded.threadId), world.getThread(seeded.threadId),
       "same-name self-model repair must replay exactly");
@@ -173,12 +173,12 @@ test("renaming keeps neutral self identity coherent without overwriting develope
 
   withWorld(({ world, identity }) => {
     const source = structuredClone(fixture);
-    source.identity.name = "Luka Beridze";
+    source.identity.name = "Tornike Maisuria";
     source.currentState.selfModel = "I am becoming more willing to trust my own judgment.";
     const seeded = world.seedThread(source).thread;
 
     const renamed = identity.update(seeded, {
-      name:"Luka Mzechabuki",
+      name:"Tornike Kvaratskhelia",
       operationKey:"admin_name_luka_keep_developed_self",
       changedAt:"2026-09-22T15:56:00.000Z",
     });

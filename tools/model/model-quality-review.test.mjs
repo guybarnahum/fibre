@@ -3,7 +3,7 @@ import test from "node:test";
 import { agreement, readReview, readVerdicts, REVIEW_KIND, verdictsFile } from "#apps/admin-dashboard/model-quality-review.mjs";
 
 const review = readReview({ kind: REVIEW_KIND, id: "encounter.attention-run1", prompt: "encounter.attention", items: [
-  { id: "a", model: "sol", answer: "Kaleb's greeting pulled me from the page.",
+  { id: "a", model: "sol", answer: "Dawit's greeting pulled me from the page.",
     judges: { claude: { acceptable: true, why: "fits" }, terra: { acceptable: false, why: "too long" } } },
   { id: "b", model: "terra", answer: "I said hello back.", judges: { claude: { acceptable: true, why: "fine" } } },
   { id: "c", model: "terra", answer: "I kept reading.", judges: { claude: { acceptable: null } } },

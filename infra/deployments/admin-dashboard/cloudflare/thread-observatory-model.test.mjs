@@ -14,7 +14,7 @@ import {
 
 test("mergeObservatoryWorldIdentity prefers newer authoritative World identity without adopting placeholder names", () => {
   const merged = mergeObservatoryWorldIdentity(
-    { displayName:"Kaleb Bekele", version:3, languages:["Amharic"] },
+    { displayName:"Dawit Lemma", version:3, languages:["Amharic"] },
     {
       thread:{
         version:5,
@@ -30,7 +30,7 @@ test("mergeObservatoryWorldIdentity prefers newer authoritative World identity w
       },
     },
   );
-  assert.equal(merged.displayName, "Kaleb Bekele", "placeholder World name must not overwrite finished displayName");
+  assert.equal(merged.displayName, "Dawit Lemma", "placeholder World name must not overwrite finished displayName");
   assert.equal(merged.version, 5);
   assert.deepEqual(merged.languages, ["Amharic", "English"]);
   assert.equal(merged.birthPlace, "Addis Ababa, Ethiopia");
@@ -71,7 +71,7 @@ test("memoryAgeLabel, portrait selection, FID publication projection, and debug 
   );
 
   const identity = {
-    displayName:"Kaleb Bekele",
+    displayName:"Dawit Lemma",
     assets:[
       { role:"portrait_thumbnail", url:"/api/thread-assets/thumb", mediaType:"image/webp", source:"current_public_presentation" },
       { role:"canonical_portrait", url:"/api/thread-assets/canon", mediaType:"image/png", source:"world_embodiment" },
@@ -95,6 +95,6 @@ test("memoryAgeLabel, portrait selection, FID publication projection, and debug 
 
   const snapshot = threadObservatoryDebugSnapshot({ threadId:"thr_kaleb", identity:updated });
   assert.equal(snapshot.threadId, "thr_kaleb");
-  assert.equal(snapshot.name, "Kaleb Bekele");
+  assert.equal(snapshot.name, "Dawit Lemma");
   assert.equal(snapshot.current, null);
 });

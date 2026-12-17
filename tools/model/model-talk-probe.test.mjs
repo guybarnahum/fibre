@@ -4,7 +4,7 @@ import { closes, leaner, onlyWorn, quiet, tiredAt, turnOf, withLeave } from "./m
 import { promptFor } from "#services/world-kernel/src/cognition-prompts.mjs";
 
 const input = { thread: { threadId: "thr_a" },
-  developedSelfEvidence: [{ kind: "interest", text: "Weighing claims" }, { kind: "semantic_state", text: "warm toward Bontu" },
+  developedSelfEvidence: [{ kind: "interest", text: "Weighing claims" }, { kind: "semantic_state", text: "warm toward Selamawit" },
     { kind: "livelihood", text: "Reading at the library" }, { kind: "skill", text: "Notes" }],
   liveInteraction: { body: ["Talking has begun to tire you a little.", "Time alone would restore you.", "You feel at ease with them."] } };
 

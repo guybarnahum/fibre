@@ -210,7 +210,7 @@ test("recovered birth geography is exposed as one explicit World identity repair
     readRegistry:async () => [{
       threadId:"thr_malformed_geo",
       fibreIdentityNumber:"FIN-GEO",
-      displayName:"Emily Grace Nguyen",
+      displayName:"Claire Lin Pham",
       sex:"female",
       status:"frozen",
       originOrientation:"original",

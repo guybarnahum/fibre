@@ -64,7 +64,7 @@ test("Cloudflare D1 catalog lists ordered prefix pages", async () => {
 
 test("Cloudflare D1 catalogs support long Thread-scoped and literal underscore prefixes", async () => {
   const catalog=createCloudflareCatalogPort(fakeD1());
-  const prefix="visual-age-anchor:admission:thr_4d134059fa4e966706315b134e23d2d1af5d5d0b:";
+  const prefix="visual-age-anchor:admission:thr_0000000000000000000000000000000000000001:";
   assert.ok(new TextEncoder().encode(prefix+"%").length>50);
   await catalog.upsert(prefix+"candidate_b",{age:35});
   await catalog.upsert(prefix+"candidate_a",{age:12});

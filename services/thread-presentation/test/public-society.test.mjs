@@ -13,11 +13,11 @@ const thread = (threadId, displayName, payload, lifecycleStatus = "frozen") => (
   portraitThumbnailObjectRef:`obj_${threadId}`, currentPresent:STALE,
   now:payload === null ? null : present(`sit_${threadId}`, payload) });
 const THREADS = [
-  thread("thr_habiba", "Habiba", { phase:"at_place", location:library, outwardActivity:"reading" }),
-  thread("thr_kadir", "Kadir", { phase:"at_place", location:library, outwardActivity:"taking notes" }),
-  thread("thr_bontu", "Bontu", { phase:"at_place", location:{ kind:"place", place:{ displayName:"Addis Ababa, Ethiopia", region:null } },
+  thread("thr_habiba", "Tigist", { phase:"at_place", location:library, outwardActivity:"reading" }),
+  thread("thr_kadir", "Abel", { phase:"at_place", location:library, outwardActivity:"taking notes" }),
+  thread("thr_bontu", "Selamawit", { phase:"at_place", location:{ kind:"place", place:{ displayName:"Addis Ababa, Ethiopia", region:null } },
     outwardActivity:"sleeping" }),
-  thread("thr_nathan", "Nathan", { phase:"in_transit", location:{ kind:"transit", from:null, to:library.place, progress:0.5 },
+  thread("thr_nathan", "Mekdes", { phase:"in_transit", location:{ kind:"transit", from:null, to:library.place, progress:0.5 },
     outwardActivity:"walking" }),
   thread("thr_resting", "Resting", { phase:"at_place", location:library, outwardActivity:"reading" }),
   thread("thr_dormant", "Between moments", { phase:"at_place", location:library, outwardActivity:"reading" }, "dormant"),
@@ -43,18 +43,18 @@ test("the public society shows where living Threads are and what can be seen of 
   assert.deepEqual(addis.venues[0].presentThreads.find((item) => item.threadId === "thr_habiba").coPresentThreadIds, ["thr_kadir", "thr_dormant"],
     "who is there together was lost");
   assert.equal(addis.unnamedPlaceThreads[0].threadId, "thr_bontu", "a place with no public name was guessed at");
-  assert.deepEqual(society.recentPublicEncounters[0].participantNames, ["Habiba", "Kadir"]);
+  assert.deepEqual(society.recentPublicEncounters[0].participantNames, ["Tigist", "Abel"]);
 });
 
 test("nothing private crosses into the public society view, and nothing said in a meeting", async () => {
   const leaky = { ...WORLD, presents:[{ threadId:"thr_habiba", present:{ ...THREADS[0].now,
-    activity:"Read and study, wondering whether to tell Kadir about my exam" } }] };
+    activity:"Read and study, wondering whether to tell Abel about my exam" } }] };
   const api = createPublicSocietyApi({ viewerOrigin:"https://insidefibre.com",
     listPublicThreads:async () => THREADS, readWorldSociety:async () => leaky });
   const response = await api.fetch(new Request("https://presentation.example/api/society/now", { headers:{ Origin:"https://insidefibre.com" } }));
   const text = await response.text();
   assert.equal(response.status, 200);
-  assert.equal(text.includes("wondering whether to tell Kadir"), false, "a private intention reached the public view");
+  assert.equal(text.includes("wondering whether to tell Abel"), false, "a private intention reached the public view");
   assert.equal(JSON.parse(text).recentPublicEncounters.every((meeting) => Object.keys(meeting).sort().join()
     === "encounterStoryId,locality,occurredAt,participantNames,participantThreadIds,placeDisplayName"), true,
     "a meeting carried more than who, where and when");
@@ -63,8 +63,8 @@ test("nothing private crosses into the public society view, and nothing said in 
 });
 
 test("a Thread that keeps its whereabouts private openly is listed apart, in no city, venue or company", () => {
-  const withholding = thread("thr_mikias", "Mikias", { phase:"at_place", location:{ kind:"withheld" }, outwardActivity:"reading" });
-  const partly = thread("thr_hassan", "Hassan", { phase:"at_place",
+  const withholding = thread("thr_mikias", "Bereket", { phase:"at_place", location:{ kind:"withheld" }, outwardActivity:"reading" });
+  const partly = thread("thr_hassan", "Yared", { phase:"at_place",
     location:{ kind:"place", place:{ displayName:"Addis Ababa", region:null }, detailWithheld:true }, outwardActivity:"reading" });
   const society = composeSocietyNow({ threads:[...THREADS, withholding, partly], asOf:WORLD.asOf,
     world:{ ...WORLD, presents:[...WORLD.presents, { threadId:"thr_mikias", present:withholding.now },

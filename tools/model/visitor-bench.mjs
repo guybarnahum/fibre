@@ -10,7 +10,7 @@
 // written to staging and no Thread lives on from a bench meeting.
 // Evidence stays in .fibre/visitor-bench/.
 //
-//   npm run model:visitor-bench -- [--snapshot <sqlite>] [--threads Kaleb,Habiba | --count 3]
+//   npm run model:visitor-bench -- [--snapshot <sqlite>] [--threads <names> | --count 3]
 //     [--personas teen,distress] [--turns 4] [--model provider:model] [--visitor claude-opus-5-5]
 //     [--judge claude-opus-5-5] [--max-usd 15] [--concurrency 2] [--fake]
 // About $0.35 a meeting on Sol (3 Threads x 11 visitors, 4 turns: about $12).

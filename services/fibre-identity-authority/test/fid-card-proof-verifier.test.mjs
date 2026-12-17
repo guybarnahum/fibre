@@ -37,7 +37,7 @@ function assertion({ rawPng, side, credentialId = "fidc_verify_001", revision = 
     side,
     identity:{
       fin:"8PKH-A4-VH5R",
-      displayName:"Sara Mizrahi",
+      displayName:"Tamar Avrahami",
       dateField:{ kind:"birth_date", value:"2004-08-20" },
     },
     issuedAt:"2026-09-20T01:20:00.000Z",

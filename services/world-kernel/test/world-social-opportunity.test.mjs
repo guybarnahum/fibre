@@ -366,7 +366,7 @@ test("a spoken self-introduction teaches a name only to its attentive witnesses"
 });
 
 test("only the actually heard first name becomes observer knowledge",()=>{
-  const f=groundedReconsiderationFixture({speakerName:"Surafel Gebremariam"});
+  const f=groundedReconsiderationFixture({speakerName:"Robel Tadele"});
   try{
     const [reader,speaker,bystander]=f.people;
     const at="2026-10-23T10:00:00.000Z";
@@ -375,7 +375,7 @@ test("only the actually heard first name becomes observer knowledge",()=>{
     const c=f.enact(bystander,at,"Reading nearby.");
     const story={storyVersion:"encounter-story-v0.1",beats:[{
       actorThreadId:speaker,kind:"utterance",
-      text:'A person says: "Hi, I am Surafel."',
+      text:'A person says: "Hi, I am Robel."',
       disclosesSpeakerName:true,
     }]};
     const recorded=f.experience.recordEncounterStory({
@@ -387,12 +387,12 @@ test("only the actually heard first name becomes observer knowledge",()=>{
         depictedThreadRefs:[],
       }),
     });
-    assert.equal(recorded.story.beats[0].disclosedName,"Surafel",
+    assert.equal(recorded.story.beats[0].disclosedName,"Robel",
       "Story admitted an unheard surname");
     f.experience.recordThreadEncounterAttention({
       threadId:reader,encounterRef:recorded.encounterId,
       situationId:a.situationId,occurredAt:at,
-      outcome:"noticed",experienceText:"I heard Surafel give a first name.",
+      outcome:"noticed",experienceText:"I heard Robel give a first name.",
     });
     f.experience.recordThreadEncounterAttention({
       threadId:bystander,encounterRef:recorded.encounterId,
@@ -401,11 +401,11 @@ test("only the actually heard first name becomes observer knowledge",()=>{
     });
     const perceive=threadId=>observablePerson({
       threadId:speaker,situation:b,observerThreadId:threadId,
-      name:"Surafel Gebremariam",at:"2026-10-24T10:00:00.000Z",
+      name:"Robel Tadele",at:"2026-10-24T10:00:00.000Z",
       situatedLifeStore:{listCurrentLifeRelations:()=>[]},
       experienceStore:f.experience,
     });
-    assert.equal(perceive(reader).name,"Surafel",
+    assert.equal(perceive(reader).name,"Robel",
       "hearing a first name granted the full canonical identity");
     assert.doesNotMatch(perceive(reader).observableDescription,/Gebremariam/u,
       "the unspoken surname leaked through public description");

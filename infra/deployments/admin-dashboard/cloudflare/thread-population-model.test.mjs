@@ -18,7 +18,7 @@ test("thread population model sorts, summarizes, and selects fieldless birth geo
   const threads = [
     {
       threadId:"thr_b",
-      identity:{ name:"Bontu", sex:"female", birthDate:"2001-05-01" },
+      identity:{ name:"Selamawit", sex:"female", birthDate:"2001-05-01" },
       health:"healthy",
       reconciliation:{ state:"complete" },
       lastActivityAt:"2026-12-14T08:00:00.000Z",
@@ -30,7 +30,7 @@ test("thread population model sorts, summarizes, and selects fieldless birth geo
     },
     {
       threadId:"thr_a",
-      identity:{ name:"Kaleb", sex:"male", birthDate:"1998-04-12" },
+      identity:{ name:"Dawit", sex:"male", birthDate:"1998-04-12" },
       health:"migration_required",
       reconciliation:{ state:"dead_letter", lastError:{ code:"timeout" } },
       lastActivityAt:"2026-12-14T10:00:00.000Z",

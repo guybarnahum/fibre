@@ -41,7 +41,7 @@ function payload(overrides = {}) {
     registrationId:"registration_proof",
     civilRegistrationDigest:CIVIL_DIGEST,
     requestedAt:"2026-09-20T00:00:00.000Z",
-    displayName:"Sara Mizrahi",
+    displayName:"Tamar Avrahami",
     dateField:{ kind:"birth_date", value:"2004-08-20" },
   };
   return {
@@ -101,7 +101,7 @@ test("FIN proof exposes only the public FIA facts bound to one rendered side", (
     side:"front",
     identity:{
       fin:"8PKH-A4-VH5R",
-      displayName:"Sara Mizrahi",
+      displayName:"Tamar Avrahami",
       dateField:{ kind:"birth_date", value:"2004-08-20" },
     },
     issuedAt:"2026-09-20T00:01:00.000Z",

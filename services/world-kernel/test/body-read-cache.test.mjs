@@ -116,7 +116,7 @@ test("pass-scoped Body read cache produces bit-for-bit identical regulation fram
       return seed;
     };
     const threadA = makeThread("thr_cache_a", "Abebe");
-    const threadB = makeThread("thr_cache_b", "Bontu");
+    const threadB = makeThread("thr_cache_b", "Selamawit");
     world.seedThread(threadA, { commandId: "cmd_seed_a", occurredAt: "2026-12-01T08:00:00.000Z" });
     world.seedThread(threadB, { commandId: "cmd_seed_b", occurredAt: "2026-12-01T08:00:00.000Z" });
     const seededA = world.getThread(threadA.threadId);
@@ -198,7 +198,7 @@ test("pass-scoped Body read cache produces bit-for-bit identical regulation fram
     const story = {
       storyVersion: "encounter-story-v0.1",
       beats: [
-        { actorThreadId: threadA.threadId, kind: "utterance", text: "Good morning Bontu." },
+        { actorThreadId: threadA.threadId, kind: "utterance", text: "Good morning Selamawit." },
         { actorThreadId: threadB.threadId, kind: "utterance", text: "Good morning Abebe." },
       ],
     };
@@ -230,7 +230,7 @@ test("pass-scoped Body read cache produces bit-for-bit identical regulation fram
       personThreadId: threadB.threadId,
       act: "credited",
       actorThreadId: threadB.threadId,
-      account: "Bontu credited my note.",
+      account: "Selamawit credited my note.",
       evidenceRefs: [enc.encounterId],
       sourceRef: enc.encounterId,
       asOf: "2026-12-10T10:05:00.000Z",

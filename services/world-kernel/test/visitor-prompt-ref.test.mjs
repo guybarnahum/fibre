@@ -14,7 +14,7 @@ test("a visitor reply carries its prompt's reference and the Thread's cache scop
   } };
   await respondToLivedEncounter({
     livedContext: {
-      thread: { threadId: "thr_visitor_prompt", identity: { selfDescription: "I am Kaleb." }, currentState: {} },
+      thread: { threadId: "thr_visitor_prompt", identity: { selfDescription: "I am Dawit." }, currentState: {} },
       situation: { situationId: "sit_visitor_prompt", threadId: "thr_visitor_prompt", establishedAt: "2026-12-07T18:00:00.000Z" },
       semanticStates: [],
       memories: [],

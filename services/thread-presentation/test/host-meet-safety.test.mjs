@@ -27,7 +27,7 @@ test("GET /api/threads/:id/present exposes unmistakable Thread name + FIN and or
     viewerOrigin: ORIGIN,
     isPublicThread: async (id) => id === THREAD_ID,
     readPublicThreadIdentity: async (id) => (id === THREAD_ID
-      ? { displayName: "Kaleb Bekele", fibreIdentityNumber: "FIN-2026-ET-0042" }
+      ? { displayName: "Dawit Lemma", fibreIdentityNumber: "FIN-2026-ET-0042" }
       : null),
     ensureCurrentPresent: async () => ({
       present: {
@@ -55,7 +55,7 @@ test("GET /api/threads/:id/present exposes unmistakable Thread name + FIN and or
   assert.equal(body.hostEntryPolicy.threadVoiceUnmodified, true);
   assert.deepEqual(body.threadIdentity, {
     threadId: THREAD_ID,
-    displayName: "Kaleb Bekele",
+    displayName: "Dawit Lemma",
     fibreIdentityNumber: "FIN-2026-ET-0042",
     isFibreAiIndividual: true,
   });
@@ -160,7 +160,7 @@ test("POST /api/threads/:id/conduct-reports persists reports durably and support
     viewerOrigin: ORIGIN,
     isPublicThread: async (id) => id === THREAD_ID,
     readPublicThreadIdentity: async () => ({
-      displayName: "Kaleb Bekele",
+      displayName: "Dawit Lemma",
       fibreIdentityNumber: "FIN-2026-ET-0042",
     }),
     ensureCurrentPresent: async () => { throw new Error("must not visit"); },
@@ -244,7 +244,7 @@ test("POST /api/threads/:id/conduct-reports persists reports durably and support
   assert.equal(listed.counts.open, 1);
   assert.equal(listed.reports.length, 1);
   assert.equal(listed.reports[0].reportId, created.reportId);
-  assert.equal(listed.reports[0].threadDisplayName, "Kaleb Bekele");
+  assert.equal(listed.reports[0].threadDisplayName, "Dawit Lemma");
   assert.equal(listed.reports[0].fibreIdentityNumber, "FIN-2026-ET-0042");
   assert.equal(listed.reports[0].visitorPrincipal, witness.visitorPrincipal);
   assert.equal(listed.reports[0].encounterStoryId, "story_claim_01");

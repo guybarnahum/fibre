@@ -26,9 +26,9 @@ test("token diet: contact.decision strips opaque story/venue hex provenance refs
     afterthoughts: [{ kind: "reflection", text: "Thinking about the essay." }],
     candidates: [
       {
-        partyId: "thr_0d3f276016a51d102e04976ba1b8a206055f8f52",
+        partyId: "thr_0000000000000000000000000000000000000006",
         recipientKind: "thread",
-        displayName: "Kadir Hundessa",
+        displayName: "Abel Girma",
         relationKind: "social_contact",
         factualRoleRefs: [
           "peer",
@@ -38,9 +38,9 @@ test("token diet: contact.decision strips opaque story/venue hex provenance refs
         relationshipFacts: ["Met at Abrehot Library."],
       },
       {
-        partyId: "thr_f174ab75a7424d0e6ec3bb24c8bda128214ec803",
+        partyId: "thr_0000000000000000000000000000000000000003",
         recipientKind: "thread",
-        displayName: "Habiba Duguma",
+        displayName: "Tigist Alemayehu",
         relationKind: "social_contact",
         factualRoleRefs: [
           "story_24587f7fc94c0918f59b75fa6cbfca5877a5e79e2eba1044",
@@ -88,8 +88,8 @@ test("token diet: interior.social-initiation strips unreferenced provenance arra
       "venue_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     ],
     observed: [{
-      threadId: "thr_0d3f276016a51d102e04976ba1b8a206055f8f52",
-      displayName: "Kadir",
+      threadId: "thr_0000000000000000000000000000000000000006",
+      displayName: "Abel",
       familiarity: {
         experiences: [{
           encounterRef: "enc_cccccccccccccccccccccccccccccccccccccccc",

@@ -12,17 +12,17 @@ import {
 
 test("memory ablation strips autobiographicalMemories, priorMemories, and memory evidence items while preserving Body and identity", () => {
   const input = {
-    threadName: "Habiba Duguma",
+    threadName: "Tigist Alemayehu",
     body: ["You feel calm and unhurried."],
     autobiographicalMemories: [
-      { memoryId: "mem_1", summary: "Kaleb warned me about the unreliable merchant at Merkato." },
+      { memoryId: "mem_1", summary: "Dawit warned me about the unreliable merchant at Merkato." },
     ],
     priorMemories: [
       { memoryId: "mem_2", summary: "Josephus headings felt overclaimed." },
     ],
     developedSelfEvidence: [
       { kind: "livelihood", text: "Catalogues manuscripts at Abrehot Library." },
-      { kind: "autobiographical_memory", ref: "mem_3", text: "Enjoyed quiet afternoon reading with Surafel." },
+      { kind: "autobiographical_memory", ref: "mem_3", text: "Enjoyed quiet afternoon reading with Robel." },
     ],
   };
 
@@ -35,7 +35,7 @@ test("memory ablation strips autobiographicalMemories, priorMemories, and memory
     { kind: "livelihood", text: "Catalogues manuscripts at Abrehot Library." },
   ]);
   assert.deepEqual(ablatedInput.body, input.body, "non-memory Body lines must stay untouched");
-  assert.equal(ablatedInput.threadName, "Habiba Duguma");
+  assert.equal(ablatedInput.threadName, "Tigist Alemayehu");
   assert.ok(memoryTerms.includes("merkato"), "unique memory terms must be extracted for citation attribution");
 });
 
@@ -50,9 +50,9 @@ test("memory counterfactual harness cleanly distinguishes memory-attributed mind
       capture: JSON.stringify({
         prompt: "contact.decision@v5",
         input: {
-          threadName: "Habiba",
+          threadName: "Tigist",
           autobiographicalMemories: [
-            { memoryId: "mem_merkato", summary: "Last week Kaleb brought a rare Merkato manuscript I promised to discuss." },
+            { memoryId: "mem_merkato", summary: "Last week Dawit brought a rare Merkato manuscript I promised to discuss." },
           ],
         },
         schema: { type: "object" },
@@ -62,7 +62,7 @@ test("memory counterfactual harness cleanly distinguishes memory-attributed mind
     const loaded = await loadRecordedCaptures(dir);
     assert.equal(loaded.length, 1);
 
-    // Causal mind: uses the recalled Merkato memory to decide to message Kaleb.
+    // Causal mind: uses the recalled Merkato memory to decide to message Dawit.
     const attributed = await runMemoryCounterfactual({
       captures: loaded,
       async invoke({ input }) {

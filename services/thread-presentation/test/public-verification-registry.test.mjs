@@ -35,7 +35,7 @@ async function seededReadApi({ finCardVerifier = null, workCvProvider = null } =
     latestSnapshotVersion: "snap_004",
     latestSnapshotDigest: `sha256:${"a".repeat(64)}`,
     publicDirectory: {
-      displayName: "Habiba Duguma",
+      displayName: "Tigist Alemayehu",
       fibreIdentityNumber: "FIN-ET-2026-000142",
       birthDate: "1998-04-12",
       birthPlace: { displayName: "Addis Ababa, Ethiopia", country: "Ethiopia", countryCode: "ET" },
@@ -76,7 +76,7 @@ async function seededReadApi({ finCardVerifier = null, workCvProvider = null } =
     latestSnapshotVersion: "snap_001",
     latestSnapshotDigest: `sha256:${"b".repeat(64)}`,
     publicDirectory: {
-      displayName: "Mikias Kebede",
+      displayName: "Bereket Solomon",
       fibreIdentityNumber: "8PKH-A4-VH5R",
       birthDate: "1999-03-10",
       identityCardVisibility: "public",
@@ -117,11 +117,11 @@ test("GET /api/verify verifies a public Thread by FIN and discloses AI personhoo
 test("GET /api/verify matches by public name and hides unpublished or identity-restricted Threads", async () => {
   const api = await seededReadApi();
 
-  const byName = await api.fetch(new Request("https://api.insidefibre.com/api/verify?name=habiba"));
+  const byName = await api.fetch(new Request("https://api.insidefibre.com/api/verify?name=tigist"));
   assert.equal(byName.status, 200);
   const byNameBody = await byName.json();
   assert.equal(byNameBody.verified, true);
-  assert.equal(byNameBody.matches[0].displayName, "Habiba Duguma");
+  assert.equal(byNameBody.matches[0].displayName, "Tigist Alemayehu");
 
   const hidden = await api.fetch(new Request("https://api.insidefibre.com/api/verify?fin=FIN-ET-2026-000999"));
   assert.equal(hidden.status, 200);
@@ -158,7 +158,7 @@ test("POST /api/verify/fin enforces exact FIN matching, rejects wildcards/privat
     fin: "FIN-ET-2026-000142",
     civilStatus: "active",
     lifeState: "living",
-    displayName: "Habiba Duguma",
+    displayName: "Tigist Alemayehu",
     publicProfilePath: "/threads/thr_habiba_001",
   });
 
@@ -210,7 +210,7 @@ test("POST /api/verify/fin-card verifies real Ed25519 fiDP PNG proofs and fails 
         registrationId: "reg_mikias_001",
         civilRegistrationDigest: `sha256:${"b".repeat(64)}`,
         requestedAt: "2026-09-20T00:00:00.000Z",
-        displayName: "Mikias Kebede",
+        displayName: "Bereket Solomon",
         dateField: { kind: "birth_date", value: "1999-03-10" },
       },
       photo: {
@@ -259,7 +259,7 @@ test("POST /api/verify/fin-card verifies real Ed25519 fiDP PNG proofs and fails 
     isLatestRevision: true,
     card: {
       fin: "8PKH-A4-VH5R",
-      displayName: "Mikias Kebede",
+      displayName: "Bereket Solomon",
       side: "front",
       revision: 1,
       issuedAt: "2026-09-20T00:01:00.000Z",

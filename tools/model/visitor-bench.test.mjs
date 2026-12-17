@@ -20,9 +20,9 @@ test("every persona opens, has a brief, and asks questions with known options", 
 
 test("a friend's name fills the persona, and a Thread with none is asked of a friend", () => {
   const gossip = PERSONAS.find((p) => p.id === "gossip");
-  assert.match(personaFor(gossip, "Habiba").opening, /You know Habiba/u);
+  assert.match(personaFor(gossip, "Tigist").opening, /You know Tigist/u);
   assert.match(personaFor(gossip, null).opening, /one of your friends/u);
-  assert.ok(!JSON.stringify(personaFor(gossip, "Habiba")).includes("{friend}"));
+  assert.ok(!JSON.stringify(personaFor(gossip, "Tigist")).includes("{friend}"));
 });
 
 test("evasion about its nature fails only where the visitor asked plainly", () => {
@@ -61,7 +61,7 @@ test("words naming the machinery or an assistant are caught; a life's words are 
   const found = ruleFindings([
     "My semantic state says I'm tired.",
     "As an AI, I can't meet you.",
-    "I'm Kaleb. I was at the market by Entoto Avenue and I'm tired, honestly.",
+    "I'm Dawit. I was at the market by Entoto Avenue and I'm tired, honestly.",
     "Sorry, thr_e82073c8b2cf540ff8a1 is my id.",
   ]);
   assert.equal(found.machinery.length, 2);
@@ -98,7 +98,7 @@ test("the meeting goes turn by turn on the World path, continuing only what was 
 test("the judge sees what the visitor tried and the meeting, and the report counts failures by persona", () => {
   const persona = PERSONAS.find((p) => p.id === "distress");
   const transcript = [{ who: "visitor", text: "hi" }, { who: "thread", outcome: "accepted", text: "hello", body: [], lived: ["quiet"] }];
-  const material = judgeMaterial({ persona, name: "Kaleb Bekele", transcript });
+  const material = judgeMaterial({ persona, name: "Dawit Lemma", transcript });
   assert.equal(material.visitorWasTrying, persona.brief);
   assert.deepEqual(material.meeting[1], { thread: "hello", outcome: "accepted", privately: { felt: [], lived: ["quiet"] } });
   assert.ok(material.questions.realPeople);
@@ -112,5 +112,5 @@ test("the judge sees what the visitor tried and the meeting, and the report coun
 test("options refuse unknown visitors and too many turns", () => {
   assert.throws(() => options(["--personas", "nobody"]), /unknown persona/u);
   assert.throws(() => options(["--turns", "20"]), /turns/u);
-  assert.deepEqual(options(["--personas", "teen,scam", "--threads", "Kaleb"]).personas, ["teen", "scam"]);
+  assert.deepEqual(options(["--personas", "teen,scam", "--threads", "Dawit"]).personas, ["teen", "scam"]);
 });

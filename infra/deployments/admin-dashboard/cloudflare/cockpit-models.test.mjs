@@ -76,7 +76,7 @@ test("Society model builds truthful live Swimlane stays and detects directed pai
   };
   const live = societyFromWorldOverview({
     worldEvents: overview,
-    population: { threads: [{ threadId: "thr_a", displayName: "Kadir" }, { threadId: "thr_b", displayName: "Bontu" }] },
+    population: { threads: [{ threadId: "thr_a", displayName: "Abel" }, { threadId: "thr_b", displayName: "Selamawit" }] },
     hours: 24,
   });
   assert.equal(live.lanes.length, 2);
@@ -85,7 +85,7 @@ test("Society model builds truthful live Swimlane stays and detects directed pai
 
   const bundle = normalizeSocietyBundle({
     rehearsal: true,
-    lanes: [{ threadId: "thr_a", name: "Kadir" }, { threadId: "thr_b", name: "Bontu" }],
+    lanes: [{ threadId: "thr_a", name: "Abel" }, { threadId: "thr_b", name: "Selamawit" }],
     socialMatrix: {
       cells: {
         thr_a: { thr_b: { warmth: 0.72 } },
@@ -103,11 +103,11 @@ test("Rehearsal Lab model computes Spearman rho and enforces the G5.1 gate", () 
   const passing = normalizeRehearsalReport({
     id: "ambience-ab-dec3",
     threads: [
-      { name: "Bontu", sensoryDirection: "reduced_motion", sensoryPress: 0.99, control: { busyPublicPct: 40, homePct: 30 }, treatment: { busyPublicPct: 32, homePct: 35 } },
-      { name: "Kadir", sensoryDirection: "space", sensoryPress: 0.92, control: { busyPublicPct: 38, homePct: 45 }, treatment: { busyPublicPct: 31, homePct: 52 } },
-      { name: "Surafel", sensoryDirection: "space", sensoryPress: 0.86, control: { busyPublicPct: 35, homePct: 40 }, treatment: { busyPublicPct: 29, homePct: 46 } },
-      { name: "Hassan", sensoryDirection: "neutral", sensoryPress: 0.22, control: { busyPublicPct: 50, homePct: 20 }, treatment: { busyPublicPct: 51, homePct: 19 } },
-      { name: "Nathan", sensoryDirection: "neutral", sensoryPress: 0.30, control: { busyPublicPct: 45, homePct: 25 }, treatment: { busyPublicPct: 44, homePct: 26 } },
+      { name: "Selamawit", sensoryDirection: "reduced_motion", sensoryPress: 0.99, control: { busyPublicPct: 40, homePct: 30 }, treatment: { busyPublicPct: 32, homePct: 35 } },
+      { name: "Abel", sensoryDirection: "space", sensoryPress: 0.92, control: { busyPublicPct: 38, homePct: 45 }, treatment: { busyPublicPct: 31, homePct: 52 } },
+      { name: "Robel", sensoryDirection: "space", sensoryPress: 0.86, control: { busyPublicPct: 35, homePct: 40 }, treatment: { busyPublicPct: 29, homePct: 46 } },
+      { name: "Yared", sensoryDirection: "neutral", sensoryPress: 0.22, control: { busyPublicPct: 50, homePct: 20 }, treatment: { busyPublicPct: 51, homePct: 19 } },
+      { name: "Mekdes", sensoryDirection: "neutral", sensoryPress: 0.30, control: { busyPublicPct: 45, homePct: 25 }, treatment: { busyPublicPct: 44, homePct: 26 } },
     ],
   });
   assert.equal(passing.verdict, "pass");
@@ -116,9 +116,9 @@ test("Rehearsal Lab model computes Spearman rho and enforces the G5.1 gate", () 
   const falsified = normalizeRehearsalReport({
     id: "ambience-flat",
     threads: [
-      { name: "Bontu", sensoryDirection: "reduced_motion", sensoryPress: 0.99, control: { busyPublicPct: 40, homePct: 30 }, treatment: { busyPublicPct: 39.5, homePct: 30 } },
-      { name: "Kadir", sensoryDirection: "space", sensoryPress: 0.92, control: { busyPublicPct: 38, homePct: 75 }, treatment: { busyPublicPct: 37.5, homePct: 76 } },
-      { name: "Hassan", sensoryDirection: "neutral", sensoryPress: 0.22, control: { busyPublicPct: 50, homePct: 20 }, treatment: { busyPublicPct: 49, homePct: 20 } },
+      { name: "Selamawit", sensoryDirection: "reduced_motion", sensoryPress: 0.99, control: { busyPublicPct: 40, homePct: 30 }, treatment: { busyPublicPct: 39.5, homePct: 30 } },
+      { name: "Abel", sensoryDirection: "space", sensoryPress: 0.92, control: { busyPublicPct: 38, homePct: 75 }, treatment: { busyPublicPct: 37.5, homePct: 76 } },
+      { name: "Yared", sensoryDirection: "neutral", sensoryPress: 0.22, control: { busyPublicPct: 50, homePct: 20 }, treatment: { busyPublicPct: 49, homePct: 20 } },
     ],
   });
   assert.equal(falsified.verdict, "falsified");
@@ -129,9 +129,9 @@ test("Rehearsal Lab model computes Spearman rho and enforces the G5.1 gate", () 
   const audited = normalizeRehearsalReport({
     id: "ff-b2a-chain",
     threads: [
-      { name: "Bontu", sensoryDirection: "reduced_motion", sensoryPress: 0.99, control: { busyPublicPct: 40, homePct: 30 }, treatment: { busyPublicPct: 32, homePct: 35 } },
-      { name: "Kadir", sensoryDirection: "space", sensoryPress: 0.92, control: { busyPublicPct: 38, homePct: 45 }, treatment: { busyPublicPct: 31, homePct: 52 } },
-      { name: "Hassan", sensoryDirection: "neutral", sensoryPress: 0.22, control: { busyPublicPct: 50, homePct: 20 }, treatment: { busyPublicPct: 51, homePct: 19 } },
+      { name: "Selamawit", sensoryDirection: "reduced_motion", sensoryPress: 0.99, control: { busyPublicPct: 40, homePct: 30 }, treatment: { busyPublicPct: 32, homePct: 35 } },
+      { name: "Abel", sensoryDirection: "space", sensoryPress: 0.92, control: { busyPublicPct: 38, homePct: 45 }, treatment: { busyPublicPct: 31, homePct: 52 } },
+      { name: "Yared", sensoryDirection: "neutral", sensoryPress: 0.22, control: { busyPublicPct: 50, homePct: 20 }, treatment: { busyPublicPct: 51, homePct: 19 } },
     ],
     chainAudit: {
       redCount: 2,
@@ -165,11 +165,11 @@ test("Body panel model exposes already-computed learning, ambience, atMoments, a
 
   const decisions = decisionMomentRows(
     [{ at: "2026-11-30T12:00:00.000Z", mood: -0.2, liftFelt: true, people: { thr_b: { warmth: 0.65, hurt: 0.1 } } }],
-    [{ threadId: "thr_b", name: "Bontu" }],
+    [{ threadId: "thr_b", name: "Selamawit" }],
   );
   assert.equal(decisions.length, 1);
   assert.deepEqual(decisions[0].feltFlags, ["lift felt"]);
-  assert.match(decisions[0].topPeople[0], /Bontu/u);
+  assert.match(decisions[0].topPeople[0], /Selamawit/u);
 });
 
 import {
@@ -184,20 +184,20 @@ test("Human-friendly reference resolver turns opaque hashes into names, short ha
 
   const catalog = buildRefCatalog({
     threadId: "thr_kadir",
-    threadName: "Kadir Hundessa",
-    populationThreads: [{ threadId: "thr_hassan", displayName: "Hassan Mamo" }],
+    threadName: "Abel Girma",
+    populationThreads: [{ threadId: "thr_hassan", displayName: "Yared Mesfin" }],
     livedNow: {
       worldPlaces: [{ ref: "wpl_a41bd2fa31ae0a524221cb17c1c4989c9b9bba372e9ea9604c6e2950e757590d", physicalVenue: { displayName: "Abrehot Library" } }],
       placeEpisodes: [{ episodeId: "plce_567d8b821e5fae752958e06b4df844c6f7ed596fdde89b8fb7ed529b7a8a77ad", revision: 1, place: { displayName: "Home" } }],
       recentSituations: [{ situationId: "sit_2d5f862445dd16543ce02f2154c72d1b", activity: "Reading", establishedAt: "2026-12-04T08:00:00.000Z" }],
     },
-    memories: [{ memoryId: "mem_97141df38d590a216b3920c461889d2c", rememberedContent: "Talked with Hassan about patience" }],
+    memories: [{ memoryId: "mem_97141df38d590a216b3920c461889d2c", rememberedContent: "Talked with Yared about patience" }],
     semanticStates: [{ stateId: "sst_ec583fdf67fb841e80301791b9632d8f", domain: "interest", state: "Careful evidence-checking" }],
     lifeRelations: [{ relationId: "lrel_259655e3785ee334f5e31a33c90f4d1d", relationKind: "friend", relatedParty: { partyId: "thr_hassan" } }],
   });
 
   const thr = describeRef("thr_hassan", catalog);
-  assert.equal(thr.label, "Hassan Mamo");
+  assert.equal(thr.label, "Yared Mesfin");
   assert.equal(thr.href, "/thread/thr_hassan");
 
   const venue = describeRef("wpl_a41bd2fa31ae0a524221cb17c1c4989c9b9bba372e9ea9604c6e2950e757590d", catalog);
@@ -210,13 +210,13 @@ test("Human-friendly reference resolver turns opaque hashes into names, short ha
   const mem = describeRef("mem_97141df38d590a216b3920c461889d2c", catalog);
   assert.equal(mem.resolved, true);
   assert.equal(mem.momentKind, "memory");
-  assert.match(mem.label, /Hassan/u);
+  assert.match(mem.label, /Yared/u);
 
   const sst = describeRef("sst_ec583fdf67fb841e80301791b9632d8f", catalog);
   assert.match(sst.label, /interest: Careful/u);
 
   const lrel = describeRef("lrel_259655e3785ee334f5e31a33c90f4d1d", catalog);
-  assert.equal(lrel.label, "Hassan Mamo (friend)");
+  assert.equal(lrel.label, "Yared Mesfin (friend)");
   assert.equal(lrel.href, "/thread/thr_hassan");
 
   const unknown = describeRef("ias_7836929141647afdbd13ce396f0d09df5498e4f0450599f430f6e71f7c3b9288", catalog);

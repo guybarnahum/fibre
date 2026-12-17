@@ -10,7 +10,7 @@ import { captures } from "./model-recorded-requests.mjs";
 
 test("a reflection recorded in the World's logs comes back as the very request a candidate model is judged on", async () => {
   const prompt = promptFor("experience.consolidation");
-  const input = { thread:{ identity:{ name:"Habiba" } }, experiences:[{ experienceText:"Kadir asked about my notes." }] };
+  const input = { thread:{ identity:{ name:"Tigist" } }, experiences:[{ experienceText:"Abel asked about my notes." }] };
   const lines = [];
   const world = meteredReasoningIntegration({ provider:"openai", modelId:"gpt-test", configuration:{},
     invoke:async () => ({ output:{ journal:"a quiet day" }, provenance:{ modelId:"gpt-test" } }) },

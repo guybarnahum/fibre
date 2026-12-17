@@ -15,7 +15,7 @@ import { installedWorldStateStorage } from "./support/world-state-storage-fixtur
 
 test("hearsay vicarious feelings deduplicate per entity and never leak opaque Thread IDs into felt Body words", () => {
   const at = "2026-12-12T12:00:00.000Z";
-  const opaqueEntity = "thread:thr_0d3f276016a51d102e04976ba1b8a206055f8f52";
+  const opaqueEntity = "thread:thr_0000000000000000000000000000000000000006";
   const experienceStore = {
     storyPeopleRead() { return []; },
     heardEncounters() {

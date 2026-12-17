@@ -29,14 +29,14 @@ test("readSocietyOverview projects bounded live Swimlane, canonical regard Socia
 
     const a = structuredClone(mina);
     a.threadId = "thr_soc_alpha";
-    a.identity.name = "Habiba Duguma";
+    a.identity.name = "Tigist Alemayehu";
     a.provenance = { ...a.provenance, lastEventId: "evt_seed_alpha" };
     world.seedThread(a);
     const eventA = world.listEvents(a.threadId)[0].eventId;
 
     const b = structuredClone(mina);
     b.threadId = "thr_soc_beta";
-    b.identity.name = "Kaleb Bekele";
+    b.identity.name = "Dawit Lemma";
     b.provenance = { ...b.provenance, lastEventId: "evt_seed_beta" };
     world.seedThread(b);
     const eventB = world.listEvents(b.threadId)[0].eventId;

@@ -183,14 +183,14 @@ test("prepare chooses a locally reasonable shared window without treating the cu
 
 
 test("Inside Fibre roster uses World identity and exposes a stale public name projection", () => {
-  const publicThread = { ...thread(), displayName:"Luka Beridze" };
+  const publicThread = { ...thread(), displayName:"Tornike Maisuria" };
   const world = observatory({
     mediatedContext:null,
     evidenceRefs:["evt_prior"],
   });
   world.thread = {
     identity:{
-      name:"Luka Mzechabuki",
+      name:"Tornike Kvaratskhelia",
       birthCity:"Tbilisi, Georgia",
     },
     genome:{ runtimeBaselines:{} },
@@ -203,8 +203,8 @@ test("Inside Fibre roster uses World identity and exposes a stale public name pr
     at:AT,
   });
 
-  assert.equal(entry.displayName, "Luka Mzechabuki", "public projection overrode authoritative World name");
-  assert.equal(entry.publicDisplayName, "Luka Beridze", "stale public projection was hidden");
+  assert.equal(entry.displayName, "Tornike Kvaratskhelia", "public projection overrode authoritative World name");
+  assert.equal(entry.publicDisplayName, "Tornike Maisuria", "stale public projection was hidden");
   assert.equal(entry.nameProjectionStale, true, "name projection mismatch was not surfaced");
 });
 

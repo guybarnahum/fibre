@@ -607,7 +607,7 @@ test("Admin conduct monitoring proxies conduct reports and injects authenticated
   const store = createConductReportStore(infra.catalog);
   const created = await store.create({
     threadId: "thr_kaleb_001",
-    threadDisplayName: "Kaleb Bekele",
+    threadDisplayName: "Dawit Lemma",
     fibreIdentityNumber: "FIN-2026-ET-0042",
     category: "harmful_advice",
     note: "Gave unsafe medical dosing advice.",

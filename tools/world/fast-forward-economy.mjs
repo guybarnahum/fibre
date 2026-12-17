@@ -23,8 +23,15 @@ const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 
 function matchThreadId(selector, livingThreads) {
+  if (Number.isSafeInteger(selector) && selector >= 0) {
+    return livingThreads[selector % Math.max(1, livingThreads.length)]?.threadId ?? null;
+  }
   const needle = String(selector ?? "").trim();
   if (!needle) throw new TypeError("work-offers entry requires a thread selector");
+  const slotMatch = /^slot:(\d+)$/iu.exec(needle);
+  if (slotMatch && livingThreads.length > 0) {
+    return livingThreads[Number(slotMatch[1]) % livingThreads.length]?.threadId ?? null;
+  }
   const low = needle.toLowerCase();
   const exactId = livingThreads.find((t) => t.threadId === needle);
   if (exactId) return exactId.threadId;

@@ -186,7 +186,7 @@ test("post-admission World outages cannot fail a Thread or bypass observation li
         newbornLocation:{locality:"Aswan",countryCode:"EG"},
         developmentRequest:{
           bornAt:"2004-03-01T00:00:00Z",
-          subjectIdentity:{femaleName:"Tasneem Jundī",maleName:"Tariq Jundī",
+          subjectIdentity:{femaleName:"Nadia Ḥaddād",maleName:"Tariq Jundī",
             birthCity:"Aswān, Egypt",languages:["Arabic","English"]},
           originMaterial:{selectionDigest:"sha256:sample"},
           worldSpec:{worldSpecId:"world_aswan"},
@@ -584,8 +584,8 @@ test("operator birth status is a bounded lifecycle projection, not a second auth
     stage:"complete",status:"published",
     threadId:"thr_visible",genesisId:"gen_visible",
     sex:"female",location:"United Kingdom/London",
-    data:{developmentRequest:{subjectIdentity:{femaleName:"Joanna Lewandowski"}}},
-    result:{name:"Joanna Lewandowski"},
+    data:{developmentRequest:{subjectIdentity:{femaleName:"Katarzyna Nowak"}}},
+    result:{name:"Katarzyna Nowak"},
     nextAttemptAt:null,
   });
   const visible=store.recentStatus({limit:2});
@@ -595,7 +595,7 @@ test("operator birth status is a bounded lifecycle projection, not a second auth
     name:visible[0].name,location:visible[0].location,
   },{
     stage:"complete",threadId:"thr_visible",
-    name:"Joanna Lewandowski",location:"United Kingdom/London",
+    name:"Katarzyna Nowak",location:"United Kingdom/London",
   },"Operator status did not reflect the completed lifecycle row");
   assert.equal(Object.hasOwn(visible[0],"data"),false,
     "Operator listing loaded a full Genesis development request");
