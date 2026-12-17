@@ -441,12 +441,47 @@ async function readEncounterAgeReferences({infra,presentationServer,threadId}){
   };
 }
 
+// ADR-0051 Rule 8: schedule lazy present depiction when a human opens a Thread
+// snapshot or /meet visit, without blocking or failing the read response.
+export function scheduleViewedPresentDepiction({
+  env,
+  ctx = null,
+  threadId,
+  present,
+  infra = null,
+  presentationServer = null,
+  activityRecorder = null,
+}) {
+  if (!env?.ASSET_GENERATION
+    || !env?.PRESENTATION_CATALOG
+    || !env?.PRESENTATION_OBJECTS
+    || !env?.PRESENTATION_CHANNELS) {
+    return null;
+  }
+  const effectiveInfra = infra ?? createInfra(env);
+  const effectiveServer = presentationServer ?? createThreadPresentationServer({ infra: effectiveInfra });
+  const effectiveActivity = activityRecorder ?? createCloudflareActivityRecorder({ env, service: "thread-presentation" });
+  const task = Promise.resolve()
+    .then(() => createVisualReconciler(env, effectiveInfra, effectiveServer, effectiveActivity)
+      .ensureCurrentPresentDepiction({ threadId, present }))
+    .catch((error) => {
+      console.warn(JSON.stringify({
+        event: "viewed-present-depiction-failed",
+        threadId,
+        situationId: present?.situationId ?? null,
+        message: error instanceof Error ? error.message : String(error),
+      }));
+    });
+  if (typeof ctx?.waitUntil === "function") ctx.waitUntil(task);
+  return task;
+}
+
 // ---------------------------------------------------------------------------
 // Cloudflare Worker Entry Points (HTTP Fetch & Asset Completion Queue)
 // ---------------------------------------------------------------------------
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/healthz"){
       const response=await HTTP_SERVICE.fetch(request);
@@ -536,6 +571,15 @@ export default {
       viewerOrigin: env.VIEWER_ORIGIN ?? null,
       finCardVerifier,
       workCvProvider,
+      onPresentViewed: ({ threadId, present }) => scheduleViewedPresentDepiction({
+        env,
+        ctx,
+        threadId,
+        present,
+        infra,
+        presentationServer,
+        activityRecorder,
+      }),
       openStream({ channelId, request: streamRequest }) { return env.PRESENTATION_CHANNELS.getByName(channelId).fetch(streamRequest); },
     });
     return api.fetch(request);

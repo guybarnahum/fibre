@@ -287,6 +287,7 @@ export function createPresentationReadApi({
   viewerOrigin = null,
   finCardVerifier = null,
   workCvProvider = null,
+  onPresentViewed = null,
 }) {
   if (!infra?.catalog || !infra?.objects || typeof infra.catalog.list !== "function") {
     throw new TypeError("presentation read API requires infra catalog and objects ports");
@@ -481,6 +482,18 @@ export function createPresentationReadApi({
             return json({ error: "not_found" }, { status: 404, headers: cors });
           }
           const currentPresent = await currentPublicPresent(infra, channelId, matched.threadId, publicChannel.record);
+          if (currentPresent !== null && typeof onPresentViewed === "function") {
+            const logFailure = (error) => console.warn(JSON.stringify({
+              event: "present-depiction-on-view-failed",
+              surface: "snapshot",
+              threadId: matched.threadId,
+              message: error instanceof Error ? error.message : String(error),
+            }));
+            try {
+              const pending = onPresentViewed({ threadId: matched.threadId, present: currentPresent.payload });
+              if (pending && typeof pending.catch === "function") pending.catch(logFailure);
+            } catch (error) { logFailure(error); }
+          }
           return json({ ...result, currentPresent }, {
             headers: {
               ...cors,

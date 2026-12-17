@@ -2,7 +2,7 @@
 // Projects privacy-bounded public Thread profiles, media, and visitor seams.
 import { THREAD_PRESENTATION_STREAM_VERSION } from "fibre/world-kernel/thread-presentation-contracts";
 import { planCurrentPresentDepiction } from "./current-present-depiction.mjs";
-import { normalizePublicWhereabouts } from "./current-present-projector.mjs";
+import { normalizePublicWhereabouts, publicPresentPayload } from "./current-present-projector.mjs";
 import { threadPresentationChannelId } from "./public-asset-resolver.mjs";
 import {readVisualAgeAnchorAdmissions} from "fibre/world-kernel/thread-presentation-contracts";
 
@@ -124,8 +124,6 @@ async function retainLatestPresent(catalog, channelId, event, channelRecord, pub
 async function publishCurrentPresent({
   infra,
   presentationServer,
-  selectProviderProfile,
-  demandService,
 }, { threadId, present, publicWhereabouts = null } = {}) {
   if (!infra?.catalog
     || typeof infra.catalog.get !== "function"
@@ -164,40 +162,90 @@ async function publishCurrentPresent({
   });
   await retainLatestPresent(infra.catalog, channelId, accepted.event, catalog, normalizePublicWhereabouts(publicWhereabouts));
 
+  // ADR-0051 Rule 8: publishing a present records its scene facts in the stream
+  // and catalog without requesting an image. The depiction is requested lazily
+  // only when a human first opens that present (`ensureCurrentPresentDepiction`).
+  return Object.freeze({
+    event:accepted.event,
+    duplicate:accepted.duplicate,
+    depiction:null,
+  });
+}
+
+// ADR-0051 Rule 8: request a present's scene depiction only when a human views
+// it, using the exact recorded scene facts stored when the situation was enacted.
+async function ensureCurrentPresentDepiction({
+  infra,
+  presentationServer,
+  selectProviderProfile,
+  demandService,
+}, { threadId, present = null } = {}) {
+  assertId("threadId", threadId);
+  if (!infra?.catalog || typeof infra.catalog.get !== "function") {
+    throw new TypeError("current present depiction requires presentation catalog access");
+  }
+  if (!presentationServer || typeof presentationServer.getSnapshot !== "function") {
+    throw new TypeError("current present depiction requires presentation snapshot access");
+  }
+
+  const channelId = threadPresentationChannelId(threadId);
+  const [current, catalog] = await Promise.all([
+    presentationServer.getSnapshot(channelId),
+    infra.catalog.get(channelId),
+  ]);
+  if (current === null || current.pointer.threadId !== threadId || catalog?.publiclyVisible !== true) {
+    return Object.freeze({ requested:false, reason:"thread_not_public", depiction:null });
+  }
+
+  const rawPresent = present ?? catalog?.currentPresent?.event?.payload ?? null;
+  if (!rawPresent || typeof rawPresent !== "object" || typeof rawPresent.situationId !== "string" || typeof rawPresent.depictionMediaId !== "string") {
+    return Object.freeze({ requested:false, reason:"no_current_present", depiction:null });
+  }
+
+  // Respect current public whereabouts (ADR-0040) when rendering lazily later.
+  const effectivePresent = publicPresentPayload(rawPresent, normalizePublicWhereabouts(catalog?.publicWhereabouts ?? null));
+  const scope = { entityKind:"experience", entityRef:effectivePresent.situationId };
+  const slotKey = `present:${effectivePresent.situationId}:media:${effectivePresent.depictionMediaId}`;
+
+  // Fast-path: if this present's depiction is already ready or dispatched, do
+  // not repeat R2 head/age-anchor/idempotency work on subsequent human views.
+  if (typeof demandService.get === "function") {
+    const existing = await demandService.get(scope);
+    const active = existing?.demands?.find((entry) => entry.demand.current && entry.demand.slotKey === slotKey) ?? null;
+    if (active !== null && (active.demand.state === "ready" || (active.demand.state === "pending" && active.dispatch !== null))) {
+      return Object.freeze({ requested:false, reason:"already_requested", depiction:existing });
+    }
+  }
+
   // Age anchors are presentation-only evidence. Resolve them from the same
   // admitted catalog and immutable object store as Observatory, at demand time.
-  const presentation=current.snapshot.presentation;
-  const canonicalRef=presentation.visualIdentity?.referenceObjectRefs?.length===1
-    ?presentation.visualIdentity.referenceObjectRefs[0]:null;
-  const admissions=canonicalRef!==null && presentation.subject?.birthDate
-    && typeof infra.catalog.list==="function"
-    ?await readVisualAgeAnchorAdmissions(infra.catalog,threadId):[];
-  const canonical=admissions.length>0
-    ?await infra.objects.head(canonicalRef):null;
-  if(admissions.length>0 && !canonical?.digest){
+  const presentation = current.snapshot.presentation;
+  const canonicalRef = presentation.visualIdentity?.referenceObjectRefs?.length === 1
+    ? presentation.visualIdentity.referenceObjectRefs[0] : null;
+  const admissions = canonicalRef !== null && presentation.subject?.birthDate
+    && typeof infra.catalog.list === "function"
+    ? await readVisualAgeAnchorAdmissions(infra.catalog, threadId) : [];
+  const canonical = admissions.length > 0
+    ? await infra.objects.head(canonicalRef) : null;
+  if (admissions.length > 0 && !canonical?.digest) {
     throw new Error("Admitted canonical portrait is unavailable for age-conditioned depiction");
   }
   const slot = planCurrentPresentDepiction({
-    present:accepted.event.payload,
+    present:effectivePresent,
     presentation,
     ageAnchorAdmissions:admissions,
-    canonicalReferenceDigest:canonical?.digest??null,
+    canonicalReferenceDigest:canonical?.digest ?? null,
   });
   const providerProfile = selectProviderProfile({
     requiresReferenceObjects:slot.referenceObjectRefs.length > 0,
   });
   const depiction = await demandService.reconcile({
-    scope:{ entityKind:"experience", entityRef:accepted.event.payload.situationId },
+    scope,
     slots:[slot],
-    requestedAt:accepted.event.payload.establishedAt,
+    requestedAt:effectivePresent.establishedAt,
     providerProfile,
   });
-
-  return Object.freeze({
-    event:accepted.event,
-    duplicate:accepted.duplicate,
-    depiction,
-  });
+  return Object.freeze({ requested:true, reason:"reconciled", depiction });
 }
 
 export function createThreadPresentationVisualPublicationReconciler({
@@ -309,6 +357,12 @@ export function createThreadPresentationVisualPublicationReconciler({
     },
     publishCurrentPresent(input = {}) {
       return publishCurrentPresent({
+        infra,
+        presentationServer,
+      }, input);
+    },
+    ensureCurrentPresentDepiction(input = {}) {
+      return ensureCurrentPresentDepiction({
         infra,
         presentationServer,
         selectProviderProfile,

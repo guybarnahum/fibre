@@ -1,7 +1,11 @@
 // Role in Fibre: Deployment composition (thread-presentation / cloudflare) for encounter worker.
 // Wires provider-neutral Fibre services to concrete runtime bindings and secrets.
 import { createCloudflareCatalogPort, createCloudflareInfraDriver } from "#infra/providers/cloudflare";
-import baseWorker, { FibreAdminLiveDurableObject, FibrePresentationChannelDurableObject } from "./worker.mjs";
+import baseWorker, {
+  FibreAdminLiveDurableObject,
+  FibrePresentationChannelDurableObject,
+  scheduleViewedPresentDepiction,
+} from "./worker.mjs";
 import { createCloudflareActivityRecorder } from "#infra/deployments/cloudflare/activity.mjs";
 import { bundledDeploymentManifest } from "#infra/deployments/environments/bundled.mjs";
 import { selectModerationRoute } from "#infra/deployments/routing/integration-selection.mjs";
@@ -390,6 +394,9 @@ export default {
       },
       ensureCurrentPresent(threadId){
         return worldCurrentPresent(env,activityRecorder,threadId);
+      },
+      onPresentViewed({ threadId, present }){
+        return scheduleViewedPresentDepiction({ env, ctx, threadId, present });
       },
       submitEncounter(threadId,input){
         return worldVisitorEncounter(env,activityRecorder,threadId,input);

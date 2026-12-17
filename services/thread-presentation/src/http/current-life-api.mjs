@@ -65,6 +65,7 @@ export function createPublicCurrentLifeApi({
   readPublicThreadIdentity = null,
   submitConductReport = null,
   classifyAcuteDistress = null,
+  onPresentViewed = null,
   viewerOrigin = null,
 } = {}) {
   if (typeof isPublicThread !== "function") throw new TypeError("public current-life API requires isPublicThread");
@@ -411,6 +412,21 @@ export function createPublicCurrentLifeApi({
       const present=admitted?.present??admitted;
       if(!present||typeof present!=="object"||Array.isArray(present)||typeof present.situationId!=="string"){
         return json({ error:"public_present_unavailable" },request,viewerOrigin,503);
+      }
+
+      // ADR-0051 Rule 8: a human opening /meet views this present, so request
+      // its scene depiction lazily (best-effort; canonical portrait shows meanwhile).
+      if(typeof onPresentViewed==="function"){
+        const logFailure=(error)=>console.warn(JSON.stringify({
+          event:"present-depiction-on-view-failed",
+          surface:"meet_present",
+          threadId,
+          message:error instanceof Error?error.message:String(error),
+        }));
+        try{
+          const pending=onPresentViewed({ threadId, present });
+          if(pending&&typeof pending.catch==="function")pending.catch(logFailure);
+        }catch(error){ logFailure(error); }
       }
 
       let identity=null;

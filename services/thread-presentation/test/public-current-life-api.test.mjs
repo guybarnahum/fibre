@@ -39,6 +39,7 @@ test("public visit observes the Thread's reconciled current life rather than cre
     },
   ];
   let ensureCalls=0;
+  const viewed=[];
   const api=createPublicCurrentLifeApi({
     viewerOrigin:"https://insidefibre.com",
     isPublicThread:async threadId=>threadId===THREAD_ID,
@@ -47,6 +48,7 @@ test("public visit observes the Thread's reconciled current life rather than cre
       const index=ensureCalls++;
       return { present:situations[index], localTimeZone:index===0?"America/Phoenix":null };
     },
+    onPresentViewed(entry){ viewed.push(entry); },
     submitEncounter:async()=>{ throw new Error("must not run"); },
   });
 
@@ -62,6 +64,8 @@ test("public visit observes the Thread's reconciled current life rather than cre
   assert.equal(transit.situationId,"sit_visit_afternoon");
   assert.equal(transit.localTimeZone,null,"unknown transit time must not be inferred");
   assert.equal(ensureCalls,2,"public revisit did not ask World for current life again");
+  assert.deepEqual(viewed.map((entry)=>entry.present.situationId),["sit_visit_morning","sit_visit_afternoon"],
+    "opening /meet must trigger lazy depiction for the visited present");
 });
 
 test("public visit cannot author life or reconcile a non-public Thread",async()=>{

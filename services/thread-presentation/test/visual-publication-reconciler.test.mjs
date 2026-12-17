@@ -119,7 +119,7 @@ test("visual reconciliation waits for newborn Presentation before issuing identi
   assert.equal(touched, false, "identity work ran before newborn Presentation existed");
 });
 
-test("an enacted public present becomes durable Presentation and can request a scene depiction", async () => {
+test("publishing a present stores scene facts without requesting an image until a human views it (ADR-0051 Rule 8)", async () => {
   const threadId = "thr_public_present_continuity";
   const present = {
     presentVersion:"thread-public-present-v0.1",
@@ -135,7 +135,9 @@ test("an enacted public present becomes durable Presentation and can request a s
   };
   let catalog = { publiclyVisible:true };
   let appended = null;
+  let reconcileCalls = 0;
   let demand = null;
+  let storedProjection = null;
 
   const reconciler = createThreadPresentationVisualPublicationReconciler({
     presentationServer:{
@@ -163,8 +165,16 @@ test("an enacted public present becomes durable Presentation and can request a s
     },
     createDemandService() {
       return {
+        async get() { return storedProjection; },
         async reconcile(input) {
+          reconcileCalls += 1;
           demand = input;
+          storedProjection = {
+            demands:[{
+              demand:{ current:true, slotKey:input.slots[0].slotKey, state:"pending" },
+              dispatch:{ instanceId:"wf_present_1" },
+            }],
+          };
           return { changed:true };
         },
       };
@@ -173,13 +183,26 @@ test("an enacted public present becomes durable Presentation and can request a s
     async ensureFid() { throw new Error("not reached"); },
   });
 
-  const result = await reconciler.publishCurrentPresent({ threadId, present });
+  const published = await reconciler.publishCurrentPresent({ threadId, present });
 
   assert.equal(appended.kind, "present.updated");
   assert.equal(catalog.currentPresent.event.payload.activity, present.activity);
+  assert.equal(published.event.sequence, 7);
+  assert.equal(published.depiction, null, "publishing a present must not eagerly request an image");
+  assert.equal(reconcileCalls, 0, "unobserved present publication must not invoke demandService");
+
+  // First human view draws from the exact recorded scene facts in catalog.
+  const firstView = await reconciler.ensureCurrentPresentDepiction({ threadId });
+  assert.equal(firstView.requested, true);
+  assert.equal(reconcileCalls, 1);
   assert.deepEqual(demand.scope, { entityKind:"experience", entityRef:present.situationId });
   assert.equal(demand.slots[0].role, "present_scene");
-  assert.equal(result.event.sequence, 7);
+
+  // Repeat human view once dispatched skips redundant reconciliation.
+  const secondView = await reconciler.ensureCurrentPresentDepiction({ threadId });
+  assert.equal(secondView.requested, false);
+  assert.equal(secondView.reason, "already_requested");
+  assert.equal(reconcileCalls, 1);
 });
 
 
@@ -292,6 +315,8 @@ test("admitted age portraits condition current scenes without changing canonical
     async ensureFid(){throw new Error("not reached");},
   });
   await reconciler.publishCurrentPresent({threadId,present});
+  assert.equal(recorded,undefined,"publishCurrentPresent must not trigger scene depiction before a human views it");
+  await reconciler.ensureCurrentPresentDepiction({threadId,present});
   const first=recorded.slots[0];
   assert.deepEqual(first.referenceObjectRefs,[rootRef,"age_35","age_40"],
     "Scene did not use nearest admitted ages with canonical identity first");
@@ -305,12 +330,12 @@ test("admitted age portraits condition current scenes without changing canonical
   // Later operator-approved portrait at the same age changes future demand,
   // never rewriting the original canonical root or prior depiction.
   approved=[...approved,admitted(35,"age_35_new",{admittedAt:"2026-10-20T00:00:00.000Z"})];
-  await reconciler.publishCurrentPresent({threadId,present});
+  await reconciler.ensureCurrentPresentDepiction({threadId,present});
   assert.deepEqual(recorded.slots[0].referenceObjectRefs,[rootRef,"age_35_new","age_40"]);
   assert.notEqual(recorded.slots[0].sourceDigest,firstDigest,
     "A newly admitted age likeness did not change future depiction identity");
   approved=[];
-  await reconciler.publishCurrentPresent({threadId,present});
+  await reconciler.ensureCurrentPresentDepiction({threadId,present});
   assert.deepEqual(recorded.slots[0].referenceObjectRefs,[rootRef],
     "With no anchors, existing canonical-only depiction changed");
 });

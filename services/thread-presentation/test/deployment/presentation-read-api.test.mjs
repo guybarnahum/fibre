@@ -226,3 +226,69 @@ test("read API rejects unapproved browser origins before revealing public presen
   assert.equal(accepted.status, 200);
   assert.equal(accepted.headers.get("Access-Control-Allow-Origin"), "https://insidefibre.com");
 });
+
+test("read API triggers lazy present depiction only when a human opens GET /snapshot, never on HEAD or roster scan", async () => {
+  const infra = createMemoryInfraDriver();
+  const presentationServer = createThreadPresentationServer({ infra });
+  const resolvedBundle = await p2Bundle();
+  const threadId = resolvedBundle.presentation.manifest.threadId;
+  const channelId = channelIdForThread(threadId);
+  await presentationServer.publishSnapshot({
+    channelId,
+    objectRef: "snapshot_lazy_view_v1",
+    snapshotVersion: "p3-api-v1",
+    bundle: resolvedBundle,
+    catalog: { publiclyVisible: true },
+  });
+  const accepted = await presentationServer.appendEvent({
+    streamVersion: THREAD_PRESENTATION_STREAM_VERSION,
+    eventId: "present_sit_lazy_view_01",
+    threadId,
+    channelId,
+    occurredAt: "2026-12-17T10:00:00Z",
+    emittedAt: "2026-12-17T10:00:00Z",
+    kind: "present.updated",
+    provenanceRef: "sit_lazy_view_01",
+    sourceReferences: ["sit_lazy_view_01"],
+    payload: {
+      presentVersion: "thread-public-present-v0.1",
+      situationId: "sit_lazy_view_01",
+      establishedAt: "2026-12-17T10:00:00Z",
+      phase: "at_place",
+      location: { kind: "place", place: { displayName: "Abrehot Library", region: "Addis Ababa" } },
+      mediatedContext: null,
+      activity: "Reading quietly.",
+      reason: null,
+      participants: [],
+      depictionMediaId: "media_present_sit_lazy_view_01",
+    },
+  });
+  const channel = await infra.catalog.get(channelId);
+  await infra.catalog.upsert(channelId, {
+    ...channel,
+    currentPresent: { sequence: accepted.event.sequence, event: accepted.event },
+  });
+
+  const viewed = [];
+  const api = createPresentationReadApi({
+    infra,
+    presentationServer,
+    viewerOrigin: "https://insidefibre.com",
+    onPresentViewed(entry) { viewed.push(entry); },
+    async openStream() { return new Response("stream", { status: 200 }); },
+  });
+
+  // HEAD /snapshot and GET /api/threads (roster) must NOT trigger scene depictions.
+  const headRes = await api.fetch(new Request(`https://api.insidefibre.com/api/threads/${threadId}/snapshot`, { method: "HEAD" }));
+  assert.equal(headRes.status, 200);
+  const rosterRes = await api.fetch(new Request("https://api.insidefibre.com/api/threads"));
+  assert.equal(rosterRes.status, 200);
+  assert.equal(viewed.length, 0, "HEAD check and directory roster must not trigger present depictions");
+
+  // GET /snapshot (opening the Thread page) triggers lazy depiction with the recorded present.
+  const getRes = await api.fetch(new Request(`https://api.insidefibre.com/api/threads/${threadId}/snapshot`));
+  assert.equal(getRes.status, 200);
+  assert.equal(viewed.length, 1);
+  assert.equal(viewed[0].threadId, threadId);
+  assert.equal(viewed[0].present.situationId, "sit_lazy_view_01");
+});
