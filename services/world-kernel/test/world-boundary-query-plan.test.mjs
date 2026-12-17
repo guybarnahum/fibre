@@ -139,6 +139,53 @@ test("World boundary indexes serve history, current presence and semantic heads"
         sql:`SELECT encounter_ref FROM thread_human_encounters
           WHERE thread_id=? AND visitor_principal=? AND occurred_at<=? ORDER BY occurred_at DESC LIMIT ?`,
         args:["thr_probe","person_probe","2026-10-22T12:00:00Z",16]},
+      {name:"shared-contact-messages-union",index:"idx_thread_contact_messages_pair",
+        sql:`SELECT at FROM (
+            SELECT sent_at AS at FROM thread_contact_messages
+            WHERE sender_thread_id=? AND recipient_party_id=? AND sent_at<?
+            ORDER BY sent_at DESC LIMIT ?
+          ) UNION ALL SELECT at FROM (
+            SELECT sent_at AS at FROM thread_contact_messages
+            WHERE sender_thread_id=? AND recipient_party_id=? AND sent_at<?
+            ORDER BY sent_at DESC LIMIT ?
+          )`,
+        args:["thr_a","thr_b","2026-10-22T12:00:00Z",64,"thr_b","thr_a","2026-10-22T12:00:00Z",64],
+        noTempBTree:true},
+      {name:"social-interactions-union",index:"idx_social_interaction_initiator_time",
+        sql:`SELECT * FROM (
+            SELECT interaction_id,occurred_at FROM social_interaction_records
+            WHERE initiator_thread_id=? ORDER BY occurred_at DESC, interaction_id DESC LIMIT ?
+          ) UNION ALL SELECT * FROM (
+            SELECT interaction_id,occurred_at FROM social_interaction_records
+            WHERE recipient_thread_id=? ORDER BY occurred_at DESC, interaction_id DESC LIMIT ?
+          )`,
+        args:["thr_probe",8,"thr_probe",8],
+        noTempBTree:true},
+      {name:"social-exposures-messages-union",index:"idx_thread_contact_messages_sender",
+        sql:`SELECT * FROM (
+            SELECT message_id,sent_at FROM thread_contact_messages
+            WHERE sender_thread_id=? AND sent_at BETWEEN ? AND ?
+            ORDER BY sent_at DESC,message_id DESC LIMIT ?
+          ) UNION ALL SELECT * FROM (
+            SELECT message_id,sent_at FROM thread_contact_messages
+            WHERE recipient_party_id=? AND sent_at BETWEEN ? AND ?
+              AND recipient_kind='thread' AND sender_thread_id<>?
+            ORDER BY sent_at DESC,message_id DESC LIMIT ?
+          )`,
+        args:["thr_probe","2026-10-21T00:00:00Z","2026-10-22T12:00:00Z",16,"thr_probe","2026-10-21T00:00:00Z","2026-10-22T12:00:00Z","thr_probe",16],
+        noTempBTree:true},
+      {name:"reciprocal-conversations-participation",index:"USING PRIMARY KEY",
+        sql:`SELECT own.encounter_ref,own.occurred_at
+          FROM thread_encounter_story_timeline own
+          JOIN encounter_story_participation p
+            ON p.encounter_ref=own.encounter_ref AND p.thread_id=own.thread_id AND p.utterances>0
+          WHERE own.thread_id=? AND own.occurred_at BETWEEN ? AND ?
+            AND EXISTS (SELECT 1 FROM encounter_story_participation other
+              WHERE other.encounter_ref=own.encounter_ref
+                AND other.thread_id<>own.thread_id AND other.utterances>0)
+          ORDER BY own.occurred_at DESC,own.encounter_ref DESC LIMIT ?`,
+        args:["thr_probe","2026-10-21T00:00:00Z","2026-10-22T12:00:00Z",8],
+        noTempBTree:true},
     ];
     const plans={};
     for(const {name,index,sql,args,noTempBTree=false} of candidates){

@@ -90,27 +90,69 @@ export function createSocialContactStoreMethods(database) {
       }
       if (typeof newestFirst !== "boolean") throw new TypeError("social interaction newestFirst must be boolean");
 
-      const rows = database.prepare(`
-        SELECT interaction_id,occurred_at,initiator_thread_id,recipient_thread_id,
-          initiator_situation_id,recipient_situation_id,request_text,response_decision,
-          response_expression,suggested_at
-        FROM social_interaction_records
-        WHERE (initiator_thread_id=? OR recipient_thread_id=?)
-          AND (? IS NULL OR initiator_thread_id=? OR recipient_thread_id=?)
-        ORDER BY occurred_at ${newestFirst?"DESC":"ASC"}, interaction_id ${newestFirst?"DESC":"ASC"}
-        LIMIT ?
-      `).all(threadId,threadId,withThreadId,withThreadId,withThreadId,limit).map((row) => ({
-        interactionId:row.interaction_id,
-        occurredAt:row.occurred_at,
-        initiatorThreadId:row.initiator_thread_id,
-        recipientThreadId:row.recipient_thread_id,
-        initiatorSituationId:row.initiator_situation_id,
-        recipientSituationId:row.recipient_situation_id,
-        requestText:row.request_text,
-        responseDecision:row.response_decision,
-        responseExpression:row.response_expression,
-        suggestedAt:row.suggested_at,
-      }));
+      const dir = newestFirst ? "DESC" : "ASC";
+      const rows = (withThreadId === null
+        ? database.prepare(`
+          SELECT * FROM (
+            SELECT interaction_id,occurred_at,initiator_thread_id,recipient_thread_id,
+              initiator_situation_id,recipient_situation_id,request_text,response_decision,
+              response_expression,suggested_at
+            FROM social_interaction_records
+            WHERE initiator_thread_id=?
+            ORDER BY occurred_at ${dir}, interaction_id ${dir}
+            LIMIT ?
+          )
+          UNION ALL
+          SELECT * FROM (
+            SELECT interaction_id,occurred_at,initiator_thread_id,recipient_thread_id,
+              initiator_situation_id,recipient_situation_id,request_text,response_decision,
+              response_expression,suggested_at
+            FROM social_interaction_records
+            WHERE recipient_thread_id=?
+            ORDER BY occurred_at ${dir}, interaction_id ${dir}
+            LIMIT ?
+          )
+        `).all(threadId, limit, threadId, limit)
+        : database.prepare(`
+          SELECT * FROM (
+            SELECT interaction_id,occurred_at,initiator_thread_id,recipient_thread_id,
+              initiator_situation_id,recipient_situation_id,request_text,response_decision,
+              response_expression,suggested_at
+            FROM social_interaction_records
+            WHERE initiator_thread_id=? AND recipient_thread_id=?
+            ORDER BY occurred_at ${dir}, interaction_id ${dir}
+            LIMIT ?
+          )
+          UNION ALL
+          SELECT * FROM (
+            SELECT interaction_id,occurred_at,initiator_thread_id,recipient_thread_id,
+              initiator_situation_id,recipient_situation_id,request_text,response_decision,
+              response_expression,suggested_at
+            FROM social_interaction_records
+            WHERE recipient_thread_id=? AND initiator_thread_id=?
+            ORDER BY occurred_at ${dir}, interaction_id ${dir}
+            LIMIT ?
+          )
+        `).all(threadId, withThreadId, limit, threadId, withThreadId, limit)
+      )
+        .sort((a, b) => {
+          const cmp = a.occurred_at.localeCompare(b.occurred_at)
+            || a.interaction_id.localeCompare(b.interaction_id);
+          return newestFirst ? -cmp : cmp;
+        })
+        .slice(0, limit)
+        .map((row) => ({
+          interactionId:row.interaction_id,
+          occurredAt:row.occurred_at,
+          initiatorThreadId:row.initiator_thread_id,
+          recipientThreadId:row.recipient_thread_id,
+          initiatorSituationId:row.initiator_situation_id,
+          recipientSituationId:row.recipient_situation_id,
+          requestText:row.request_text,
+          responseDecision:row.response_decision,
+          responseExpression:row.response_expression,
+          suggestedAt:row.suggested_at,
+        }));
       return rows;
     },
 
@@ -152,17 +194,15 @@ export function createSocialContactStoreMethods(database) {
       return database.prepare(`
         SELECT own.encounter_ref AS encounterRef,own.occurred_at AS occurredAt
         FROM thread_encounter_story_timeline own
-        JOIN encounter_story_records e ON e.encounter_id=own.encounter_ref
+        JOIN encounter_story_participation p
+          ON p.encounter_ref=own.encounter_ref AND p.thread_id=own.thread_id AND p.utterances>0
         WHERE own.thread_id=? AND own.occurred_at BETWEEN ? AND ?
-          AND EXISTS (SELECT 1 FROM json_each(e.story_json,'$.beats') beat
-            WHERE json_extract(beat.value,'$.kind')='utterance'
-              AND json_extract(beat.value,'$.actorThreadId')=?)
-          AND EXISTS (SELECT 1 FROM json_each(e.story_json,'$.beats') beat
-            WHERE json_extract(beat.value,'$.kind')='utterance'
-              AND json_extract(beat.value,'$.actorThreadId')<>?)
+          AND EXISTS (SELECT 1 FROM encounter_story_participation other
+            WHERE other.encounter_ref=own.encounter_ref
+              AND other.thread_id<>own.thread_id AND other.utterances>0)
         ORDER BY own.occurred_at DESC,own.encounter_ref DESC
         LIMIT ?
-      `).all(threadId,since,until,threadId,threadId,limit);
+      `).all(threadId,since,until,limit);
     },
 
     // Lived social exposure in a window, newest first: each conversation the
@@ -176,26 +216,35 @@ export function createSocialContactStoreMethods(database) {
       const talk=database.prepare(`
         SELECT own.encounter_ref AS ref,own.occurred_at AS at,e.story_json AS story
         FROM thread_encounter_story_timeline own
+        JOIN encounter_story_participation p
+          ON p.encounter_ref=own.encounter_ref AND p.thread_id=own.thread_id AND p.utterances>0
         JOIN encounter_story_records e ON e.encounter_id=own.encounter_ref
         WHERE own.thread_id=? AND own.occurred_at BETWEEN ? AND ?
-          AND EXISTS (SELECT 1 FROM json_each(e.story_json,'$.beats') beat
-            WHERE json_extract(beat.value,'$.kind')='utterance'
-              AND json_extract(beat.value,'$.actorThreadId')=?)
         ORDER BY own.occurred_at DESC,own.encounter_ref DESC LIMIT ?
-      `).all(threadId,since,until,threadId,limit).map(row=>{
+      `).all(threadId,since,until,limit).map(row=>{
         const spoken=JSON.parse(row.story).beats.filter(beat=>beat.kind==="utterance");
         const other=spoken.find(beat=>beat.actorThreadId!==threadId)??null;
         return {kind:"conversation",ref:row.ref,at:row.at,turns:spoken.length,
           otherThreadId:other?.actorThreadId??null};
       });
       const messages=!worldTableExists(database,"thread_contact_messages")?[]:database.prepare(`
-        SELECT message_id AS ref,sent_at AS at,sender_thread_id AS sender,recipient_party_id AS recipient,
-          recipient_kind AS recipientKind
-        FROM thread_contact_messages
-        WHERE (sender_thread_id=? OR (recipient_kind='thread' AND recipient_party_id=?))
-          AND sent_at BETWEEN ? AND ?
-        ORDER BY sent_at DESC,message_id DESC LIMIT ?
-      `).all(threadId,threadId,since,until,limit).map(row=>{
+        SELECT * FROM (
+          SELECT message_id AS ref,sent_at AS at,sender_thread_id AS sender,recipient_party_id AS recipient,
+            recipient_kind AS recipientKind
+          FROM thread_contact_messages
+          WHERE sender_thread_id=? AND sent_at BETWEEN ? AND ?
+          ORDER BY sent_at DESC,message_id DESC LIMIT ?
+        )
+        UNION ALL
+        SELECT * FROM (
+          SELECT message_id AS ref,sent_at AS at,sender_thread_id AS sender,recipient_party_id AS recipient,
+            recipient_kind AS recipientKind
+          FROM thread_contact_messages
+          WHERE recipient_party_id=? AND sent_at BETWEEN ? AND ?
+            AND recipient_kind='thread' AND sender_thread_id<>?
+          ORDER BY sent_at DESC,message_id DESC LIMIT ?
+        )
+      `).all(threadId,since,until,limit,threadId,since,until,threadId,limit).map(row=>{
         const other=row.sender===threadId?row.recipient:row.sender;
         return {kind:"message",ref:row.ref,at:row.at,turns:1,
           otherThreadId:other.startsWith("thr_")?other:null};
@@ -262,7 +311,9 @@ export function createSocialContactStoreMethods(database) {
         SELECT t.occurred_at AS at,
           COALESCE(own.utterances,0) AS mine,COALESCE(theirs_.utterances,0) AS theirs,
           COALESCE(own.interrupted,0) AS mineCut,COALESCE(theirs_.interrupted,0) AS theirsCut,
-          (SELECT COUNT(*) FROM encounter_story_thread_presence present WHERE present.encounter_ref=t.encounter_ref) AS present
+          CASE WHEN COALESCE(own.utterances,0)>0 AND COALESCE(theirs_.utterances,0)>0
+            THEN (SELECT COUNT(*) FROM encounter_story_thread_presence present WHERE present.encounter_ref=t.encounter_ref)
+            ELSE 0 END AS present
         FROM thread_encounter_story_timeline t
         JOIN encounter_story_thread_presence other
           ON other.encounter_ref=t.encounter_ref AND other.thread_id=?
@@ -273,7 +324,7 @@ export function createSocialContactStoreMethods(database) {
         LEFT JOIN thread_encounter_attention a
           ON a.encounter_ref=t.encounter_ref AND a.thread_id=t.thread_id
         WHERE t.thread_id=? AND t.occurred_at<?
-          AND (a.outcome='noticed' OR (mine>0 AND theirs>0))
+          AND (a.outcome='noticed' OR (COALESCE(own.utterances,0)>0 AND COALESCE(theirs_.utterances,0)>0))
         ORDER BY t.occurred_at DESC LIMIT ?
       `).all(otherThreadId,threadId,before,limit)
         .map(row=>row.mine>0&&row.theirs>0
@@ -281,11 +332,19 @@ export function createSocialContactStoreMethods(database) {
             interrupted:{me:row.mineCut,them:row.theirsCut},witnesses:Math.max(0,row.present-2)}
           :{at:row.at,kind:"noticed",turns:0});
       const messages=!worldTableExists(database,"thread_contact_messages")?[]:database.prepare(`
-        SELECT sent_at AS at FROM thread_contact_messages
-        WHERE ((sender_thread_id=? AND recipient_party_id=?) OR (sender_thread_id=? AND recipient_party_id=?))
-          AND sent_at<?
-        ORDER BY sent_at DESC LIMIT ?
-      `).all(threadId,otherThreadId,otherThreadId,threadId,before,limit).map(row=>({at:row.at,kind:"message",turns:1}));
+        SELECT at FROM (
+          SELECT sent_at AS at FROM thread_contact_messages
+          WHERE sender_thread_id=? AND recipient_party_id=? AND sent_at<?
+          ORDER BY sent_at DESC LIMIT ?
+        )
+        UNION ALL
+        SELECT at FROM (
+          SELECT sent_at AS at FROM thread_contact_messages
+          WHERE sender_thread_id=? AND recipient_party_id=? AND sent_at<?
+          ORDER BY sent_at DESC LIMIT ?
+        )
+      `).all(threadId,otherThreadId,before,limit,otherThreadId,threadId,before,limit)
+        .map(row=>({at:row.at,kind:"message",turns:1}));
       return Object.freeze([...stories,...messages].sort((a,b)=>b.at.localeCompare(a.at)).slice(0,limit)
         .map(item=>Object.freeze(item)));
     },
