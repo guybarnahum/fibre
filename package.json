@@ -161,6 +161,7 @@
     "dry-run:economic-work": "node --disable-warning=ExperimentalWarning tools/dry-run/economic-work.mjs",
     "dry-run:peer-teaching": "node --disable-warning=ExperimentalWarning tools/dry-run/peer-teaching.mjs",
     "dry-run:disclosure-dignity": "node --disable-warning=ExperimentalWarning tools/dry-run/disclosure-dignity.mjs",
+    "dry-run:being-used": "node --disable-warning=ExperimentalWarning tools/dry-run/being-used.mjs",
     "dry-run:public-visitor": "node --disable-warning=ExperimentalWarning tools/dry-run/public-visitor-loop.mjs",
     "library:keep": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/ops/library-keep.mjs",
     "library:fill": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/library/fill-library.mjs",
