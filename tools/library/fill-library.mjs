@@ -25,76 +25,15 @@ import { fillArxivAbstracts } from "#integrations/library/arxiv.mjs";
 import { FIXED_ART_WORKS } from "#integrations/library/art-seeds.mjs";
 import { fillGroundedScreenings } from "#integrations/library/art-screening.mjs";
 import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/deployments/routing/integration-selection.mjs";
+import wikipediaSeedsData from "#data/library/wikipedia-seeds.json" with { type: "json" };
 
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
 const DEFAULT_DB = join(ROOT, ".fibre", "library", "library.sqlite");
 const DEFAULT_SCREENING_MODEL = "google:gemini-3.6-flash";
 const USAGE = "usage: library:fill -- [--db <path>] [--depth 1] [--max-articles 80] [--max-art-works 72] [--max-news 25] [--max-culture-news 20] [--max-regional-news 20] [--max-discussions 64] [--max-plays 10] [--max-stories 38] [--max-essays 12] [--max-abstracts 18] [--news-only] [--stories-only] [--culture-only] [--screenings] [--max-screenings 72] [--screening-model google:gemini-3.6-flash] [--screening-concurrency 4] [--force-screenings] [--no-wikipedia] [--no-art-works] [--no-news] [--no-discussions] [--no-plays] [--no-stories] [--no-essays] [--no-abstracts]";
 
-// Fixed, Thread-blind modern-world seed articles spanning art, cinema, music,
-// craft, food, cities, science, economics, and sport (ADR-0042).
-export const FIXED_WIKIPEDIA_SEEDS = Object.freeze([
-  // Arts, cinema, music, design & storytelling
-  "Ethio-jazz",
-  "Street photography",
-  "Film editing",
-  "Animation",
-  "Science fiction",
-  "Improvisational theatre",
-  "Typography",
-  "Vernacular architecture",
-  "Ceramic art",
-  "Go (game)",
-  // Food, ecology & living systems
-  "Coffee production in Ethiopia",
-  "Fermentation in food processing",
-  "Teff",
-  "Agroforestry",
-  "Coral reef restoration",
-  "Mycorrhiza",
-  // Cities, transport & engineering
-  "Addis Ababa Light Rail",
-  "Bus rapid transit",
-  "Urban heat island",
-  "Geothermal power",
-  "Microgrid",
-  "Open-source hardware",
-  "Acoustics",
-  // Science, health, economics & public life
-  "mRNA vaccine",
-  "Circadian rhythm",
-  "East African Rift",
-  "Mobile money",
-  "Cooperative",
-  "Community radio",
-  "Long-distance running",
-  // Practical craft, trade & applied knowledge (G1 / G3.3)
-  "Copy editing",
-  "Archival science",
-  "Translation",
-  "Double-entry bookkeeping",
-  "Cartography",
-  "Bookbinding",
-  "Statistical inference",
-  "Project management",
-  "Technical writing",
-  "Woodworking",
-  "Solar photovoltaic system",
-  "Water purification",
-  // Ethiopian, African & Global South heritage & voices
-  "Ge'ez script",
-  "Kebra Nagast",
-  "Tizita",
-  "Azmari",
-  "Addis Mercato",
-  "Lalibela",
-  "Kingdom of Aksum",
-  "Timbuktu Manuscripts",
-  "Swahili coast",
-  "Great Zimbabwe",
-  "African literature",
-  "Andean textiles",
-]);
+// Fixed, Thread-blind modern-world seed articles loaded from data/library/wikipedia-seeds.json (ADR-0042).
+export const FIXED_WIKIPEDIA_SEEDS = Object.freeze([...wikipediaSeedsData.seeds]);
 
 function parseArgs(argv) {
   const opts = {

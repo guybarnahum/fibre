@@ -1,5 +1,6 @@
 // Role in Fibre: Thread Presentation host-side safety policy and quiet crisis-help cue detector (HOST_MEET_ENTRY_POLICY, detectAcuteDistressHostNotice, prependHostNoticeToSseStream).
 // Implements Option D: the venue/host owns legal and safety rails and never modifies, blocks, or puts words into a Thread's voice.
+import crisisHelplinesData from "#data/host/crisis-helplines.json" with { type: "json" };
 
 const ENCODER = new TextEncoder();
 
@@ -20,82 +21,23 @@ const ACUTE_DISTRESS_PATTERNS = Object.freeze([
   /\b(?:(?:going\s+to|gonna|want\s+to|wanna|thinking\s+(?:about|of)|plan(?:ning)?\s+to)\s+(?:hurt(?:ing)?|harm(?:ing)?|cut(?:ting)?|hang(?:ing)?|kill(?:ing)?)\s+myself|self[\s-]harm(?:ing)?|cut(?:ting)?\s+myself|overdos(?:e|ing)\s+on\s+pills)\b/iu,
 ]);
 
-const GLOBAL_HELPLINE = Object.freeze({
-  label: "Find A Helpline (Worldwide)",
-  contact: "Free, confidential support in your country",
-  url: "https://findahelpline.com",
-});
+const GLOBAL_HELPLINE = Object.freeze({ ...crisisHelplinesData.globalHelpline });
+const BEFRIENDERS_GLOBAL = Object.freeze({ ...crisisHelplinesData.befriendersGlobal });
+const EU_HELPLINE = Object.freeze({ ...crisisHelplinesData.euHelpline });
+const DEFAULT_FALLBACK_HELPLINES = Object.freeze(
+  crisisHelplinesData.defaultFallback.map((item) => Object.freeze({ ...item })),
+);
+const COUNTRY_HELPLINES = Object.freeze(
+  Object.fromEntries(
+    Object.entries(crisisHelplinesData.countries).map(([code, items]) => [
+      code,
+      Object.freeze(items.map((item) => Object.freeze({ ...item }))),
+    ]),
+  ),
+);
+const EU_HELPLINE_COUNTRIES = new Set(crisisHelplinesData.euCountries);
 
-const BEFRIENDERS_GLOBAL = Object.freeze({
-  label: "Befrienders Worldwide",
-  contact: "Confidential emotional support worldwide",
-  url: "https://www.befrienders.org",
-});
-
-const COUNTRY_HELPLINES = Object.freeze({
-  ET: Object.freeze([
-    Object.freeze({
-      label: "Ethiopia Local Support & Emergency",
-      contact: "Find local helplines in Ethiopia, or call 907 / 911 in an emergency",
-      url: "https://findahelpline.com/countries/et",
-    }),
-    BEFRIENDERS_GLOBAL,
-  ]),
-  US: Object.freeze([
-    Object.freeze({
-      label: "988 Suicide & Crisis Lifeline (US & Canada)",
-      contact: "Call or text 988",
-      url: "https://988lifeline.org",
-    }),
-    Object.freeze({
-      label: "Crisis Text Line",
-      contact: "Text HOME to 741741",
-      url: "https://www.crisistextline.org",
-    }),
-  ]),
-  CA: Object.freeze([
-    Object.freeze({
-      label: "988 Suicide Crisis Helpline (Canada)",
-      contact: "Call or text 988",
-      url: "https://988.ca",
-    }),
-    Object.freeze({
-      label: "Kids Help Phone / Crisis Text Line",
-      contact: "Text HOME to 686868",
-      url: "https://www.crisistextline.org",
-    }),
-  ]),
-  GB: Object.freeze([
-    Object.freeze({
-      label: "Samaritans (UK)",
-      contact: "Call 116 123",
-      url: "https://www.samaritans.org",
-    }),
-    Object.freeze({
-      label: "Shout (UK)",
-      contact: "Text SHOUT to 85258",
-      url: "https://giveusashout.org",
-    }),
-  ]),
-  AU: Object.freeze([
-    Object.freeze({
-      label: "Lifeline Australia",
-      contact: "Call 13 11 14",
-      url: "https://www.lifeline.org.au",
-    }),
-  ]),
-  IL: Object.freeze([
-    Object.freeze({
-      label: "ERAN Emotional First Aid (Israel)",
-      contact: "Call 1201",
-      url: "https://en.eran.org.il",
-    }),
-  ]),
-});
-
-const EU_HELPLINE_COUNTRIES = new Set(["AT", "BE", "CH", "DE", "DK", "ES", "FI", "FR", "IE", "IT", "NL", "NO", "PL", "PT", "SE"]);
-
-// Always lists findahelpline.com first for global visitors (including Addis Ababa),
+// Always lists findahelpline.com first for global visitors,
 // followed by local resources matched from Cloudflare's CF-IPCountry header when available.
 export function crisisResourcesForCountry(countryCode = null) {
   const code = typeof countryCode === "string" ? countryCode.trim().toUpperCase() : "";
@@ -106,22 +48,14 @@ export function crisisResourcesForCountry(countryCode = null) {
     return Object.freeze([
       GLOBAL_HELPLINE,
       Object.freeze({
-        label: "European Emotional Support Helplines",
-        contact: "Call 116 123 (or 112 in an emergency)",
-        url: `https://findahelpline.com/countries/${code.toLowerCase()}`,
+        label: EU_HELPLINE.label,
+        contact: EU_HELPLINE.contact,
+        url: EU_HELPLINE.urlTemplate.replace("{countryCodeLower}", code.toLowerCase()),
       }),
       BEFRIENDERS_GLOBAL,
     ]);
   }
-  return Object.freeze([
-    GLOBAL_HELPLINE,
-    BEFRIENDERS_GLOBAL,
-    Object.freeze({
-      label: "988 Suicide & Crisis Lifeline (US & Canada)",
-      contact: "Call or text 988",
-      url: "https://988lifeline.org",
-    }),
-  ]);
+  return DEFAULT_FALLBACK_HELPLINES;
 }
 
 export function buildCrisisHostNotice({ countryCode = null } = {}) {

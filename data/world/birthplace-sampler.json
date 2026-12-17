@@ -1,0 +1,491 @@
+{
+  "schema": "fibre-birthplace-sampler-v1",
+  "evidence": {
+    "weights": "Macro-region birth share weights grounded in UN World Population Prospects; 40 urban anchors + 60 smaller long-tail localities",
+    "populationUnits": "approximate metro/urban population in thousands (populationK), sub-linearly weighted by populationExponent"
+  },
+  "longTailShare": 0.34,
+  "localityPopulationExponent": 0.6,
+  "regions": [
+    {
+      "id": "south_asia",
+      "weight": 25,
+      "anchors": [
+        {
+          "place": "India/Mumbai",
+          "populationK": 21000
+        },
+        {
+          "place": "Pakistan/Lahore",
+          "populationK": 13000
+        },
+        {
+          "place": "Bangladesh/Dhaka",
+          "populationK": 23000
+        },
+        {
+          "place": "Nepal/Kathmandu",
+          "populationK": 1500
+        },
+        {
+          "place": "Sri Lanka/Colombo",
+          "populationK": 750
+        }
+      ],
+      "longTail": [
+        {
+          "place": "India/Udaipur",
+          "populationK": 450
+        },
+        {
+          "place": "India/Aizawl",
+          "populationK": 300
+        },
+        {
+          "place": "Pakistan/Abbottabad",
+          "populationK": 250
+        },
+        {
+          "place": "Bangladesh/Rangpur",
+          "populationK": 300
+        },
+        {
+          "place": "Nepal/Tansen",
+          "populationK": 30
+        },
+        {
+          "place": "Sri Lanka/Matara",
+          "populationK": 75
+        }
+      ]
+    },
+    {
+      "id": "east_asia",
+      "weight": 20,
+      "anchors": [
+        {
+          "place": "China/Chengdu",
+          "populationK": 16000
+        },
+        {
+          "place": "Japan/Osaka",
+          "populationK": 19000
+        },
+        {
+          "place": "South Korea/Busan",
+          "populationK": 3300
+        },
+        {
+          "place": "Taiwan/Kaohsiung",
+          "populationK": 2700
+        }
+      ],
+      "longTail": [
+        {
+          "place": "Japan/Takayama",
+          "populationK": 85
+        },
+        {
+          "place": "Japan/Matsue",
+          "populationK": 200
+        },
+        {
+          "place": "South Korea/Gangneung",
+          "populationK": 215
+        },
+        {
+          "place": "Taiwan/Taitung",
+          "populationK": 105
+        },
+        {
+          "place": "Taiwan/Hualien",
+          "populationK": 100
+        },
+        {
+          "place": "Mongolia/Erdenet",
+          "populationK": 100
+        }
+      ]
+    },
+    {
+      "id": "southeast_asia",
+      "weight": 9,
+      "anchors": [
+        {
+          "place": "Indonesia/Makassar",
+          "populationK": 1500
+        },
+        {
+          "place": "Philippines/Cebu",
+          "populationK": 1000
+        },
+        {
+          "place": "Vietnam/Da Nang",
+          "populationK": 1200
+        },
+        {
+          "place": "Thailand/Chiang Mai",
+          "populationK": 1300
+        }
+      ],
+      "longTail": [
+        {
+          "place": "Indonesia/Bukittinggi",
+          "populationK": 125
+        },
+        {
+          "place": "Indonesia/Salatiga",
+          "populationK": 200
+        },
+        {
+          "place": "Philippines/Dumaguete",
+          "populationK": 135
+        },
+        {
+          "place": "Philippines/Vigan",
+          "populationK": 55
+        },
+        {
+          "place": "Vietnam/Da Lat",
+          "populationK": 260
+        },
+        {
+          "place": "Thailand/Chiang Rai",
+          "populationK": 80
+        }
+      ]
+    },
+    {
+      "id": "sub_saharan_africa",
+      "weight": 15,
+      "anchors": [
+        {
+          "place": "Nigeria/Lagos",
+          "populationK": 16000
+        },
+        {
+          "place": "Ethiopia/Addis Ababa",
+          "populationK": 5500
+        },
+        {
+          "place": "Kenya/Nairobi",
+          "populationK": 5000
+        },
+        {
+          "place": "Tanzania/Dar Es Salaam",
+          "populationK": 7500
+        },
+        {
+          "place": "South Africa/Cape Town",
+          "populationK": 4800
+        }
+      ],
+      "longTail": [
+        {
+          "place": "Nigeria/Ilorin",
+          "populationK": 800
+        },
+        {
+          "place": "Kenya/Kisumu",
+          "populationK": 610
+        },
+        {
+          "place": "Ghana/Tamale",
+          "populationK": 375
+        },
+        {
+          "place": "Ghana/Cape Coast",
+          "populationK": 190
+        },
+        {
+          "place": "Tanzania/Arusha",
+          "populationK": 620
+        },
+        {
+          "place": "South Africa/Makhanda",
+          "populationK": 85
+        }
+      ]
+    },
+    {
+      "id": "west_asia_north_africa",
+      "weight": 7,
+      "anchors": [
+        {
+          "place": "Egypt/Alexandria",
+          "populationK": 5500
+        },
+        {
+          "place": "Turkey/Istanbul",
+          "populationK": 16000
+        },
+        {
+          "place": "Morocco/Fes",
+          "populationK": 1200
+        },
+        {
+          "place": "Israel/Jerusalem",
+          "populationK": 1000
+        }
+      ],
+      "longTail": [
+        {
+          "place": "Morocco/Chefchaouen",
+          "populationK": 45
+        },
+        {
+          "place": "Turkey/Mardin",
+          "populationK": 130
+        },
+        {
+          "place": "Jordan/Madaba",
+          "populationK": 85
+        },
+        {
+          "place": "Egypt/Aswan",
+          "populationK": 290
+        },
+        {
+          "place": "Oman/Nizwa",
+          "populationK": 75
+        },
+        {
+          "place": "Lebanon/Zahle",
+          "populationK": 100
+        }
+      ]
+    },
+    {
+      "id": "europe",
+      "weight": 9,
+      "anchors": [
+        {
+          "place": "United Kingdom/Manchester",
+          "populationK": 2800
+        },
+        {
+          "place": "Portugal/Lisbon",
+          "populationK": 3000
+        },
+        {
+          "place": "Germany/Berlin",
+          "populationK": 3800
+        },
+        {
+          "place": "Poland/Warsaw",
+          "populationK": 1900
+        },
+        {
+          "place": "Romania/Cluj Napoca",
+          "populationK": 300
+        }
+      ],
+      "longTail": [
+        {
+          "place": "Romania/Sibiu",
+          "populationK": 135
+        },
+        {
+          "place": "Estonia/Tartu",
+          "populationK": 100
+        },
+        {
+          "place": "Ireland/Galway",
+          "populationK": 85
+        },
+        {
+          "place": "Portugal/Braga",
+          "populationK": 200
+        },
+        {
+          "place": "Spain/Girona",
+          "populationK": 105
+        },
+        {
+          "place": "Bosnia and Herzegovina/Mostar",
+          "populationK": 105
+        }
+      ]
+    },
+    {
+      "id": "latin_america_caribbean",
+      "weight": 8,
+      "anchors": [
+        {
+          "place": "Mexico/Mexico City",
+          "populationK": 22000
+        },
+        {
+          "place": "Colombia/Bogota",
+          "populationK": 11000
+        },
+        {
+          "place": "Peru/Lima",
+          "populationK": 11000
+        },
+        {
+          "place": "Brazil/Recife",
+          "populationK": 4000
+        },
+        {
+          "place": "Argentina/Buenos Aires",
+          "populationK": 15000
+        }
+      ],
+      "longTail": [
+        {
+          "place": "Colombia/Pereira",
+          "populationK": 480
+        },
+        {
+          "place": "Ecuador/Loja",
+          "populationK": 215
+        },
+        {
+          "place": "Argentina/Salta",
+          "populationK": 620
+        },
+        {
+          "place": "Chile/Valdivia",
+          "populationK": 165
+        },
+        {
+          "place": "Mexico/Oaxaca",
+          "populationK": 300
+        },
+        {
+          "place": "Brazil/Paraty",
+          "populationK": 45
+        }
+      ]
+    },
+    {
+      "id": "north_america",
+      "weight": 5,
+      "anchors": [
+        {
+          "place": "United States/Chicago",
+          "populationK": 9000
+        },
+        {
+          "place": "Canada/Vancouver",
+          "populationK": 2700
+        },
+        {
+          "place": "United States/Honolulu",
+          "populationK": 350
+        }
+      ],
+      "longTail": [
+        {
+          "place": "United States/Santa Fe, New Mexico",
+          "populationK": 90
+        },
+        {
+          "place": "United States/Flagstaff, Arizona",
+          "populationK": 80
+        },
+        {
+          "place": "United States/Burlington, Vermont",
+          "populationK": 45
+        },
+        {
+          "place": "United States/Duluth, Minnesota",
+          "populationK": 85
+        },
+        {
+          "place": "Canada/Kelowna, British Columbia",
+          "populationK": 145
+        },
+        {
+          "place": "Canada/Whitehorse, Yukon",
+          "populationK": 30
+        }
+      ]
+    },
+    {
+      "id": "central_asia_caucasus",
+      "weight": 1,
+      "anchors": [
+        {
+          "place": "Georgia/Tbilisi",
+          "populationK": 1200
+        },
+        {
+          "place": "Kazakhstan/Almaty",
+          "populationK": 2200
+        }
+      ],
+      "longTail": [
+        {
+          "place": "Georgia/Kutaisi",
+          "populationK": 135
+        },
+        {
+          "place": "Armenia/Gyumri",
+          "populationK": 110
+        },
+        {
+          "place": "Kyrgyzstan/Karakol",
+          "populationK": 85
+        },
+        {
+          "place": "Tajikistan/Khujand",
+          "populationK": 200
+        },
+        {
+          "place": "Kyrgyzstan/Osh",
+          "populationK": 320
+        },
+        {
+          "place": "Kazakhstan/Turkistan",
+          "populationK": 220
+        }
+      ]
+    },
+    {
+      "id": "oceania",
+      "weight": 1,
+      "anchors": [
+        {
+          "place": "Australia/Hobart",
+          "populationK": 250
+        },
+        {
+          "place": "New Zealand/Auckland",
+          "populationK": 1700
+        },
+        {
+          "place": "Papua New Guinea/Port Moresby",
+          "populationK": 400
+        }
+      ],
+      "longTail": [
+        {
+          "place": "New Zealand/Dunedin",
+          "populationK": 130
+        },
+        {
+          "place": "New Zealand/Nelson",
+          "populationK": 55
+        },
+        {
+          "place": "Australia/Alice Springs",
+          "populationK": 25
+        },
+        {
+          "place": "Australia/Launceston",
+          "populationK": 90
+        },
+        {
+          "place": "Fiji/Suva",
+          "populationK": 95
+        },
+        {
+          "place": "Samoa/Apia",
+          "populationK": 40
+        }
+      ]
+    }
+  ]
+}

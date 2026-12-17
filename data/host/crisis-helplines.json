@@ -1,0 +1,120 @@
+{
+  "schema": "fibre-host-crisis-helplines-v1",
+  "evidence": {
+    "sources": "Publicly verified crisis helplines: findahelpline.com, Befrienders Worldwide, 988 (US/CA), Samaritans & Shout (GB), Lifeline (AU), ERAN (IL), EU 116 123 (ADR-0049 host-edge UI only)",
+    "verifiedAt": "2026-12-15"
+  },
+  "globalHelpline": {
+    "label": "Find A Helpline (Worldwide)",
+    "contact": "Free, confidential support in your country",
+    "url": "https://findahelpline.com"
+  },
+  "befriendersGlobal": {
+    "label": "Befrienders Worldwide",
+    "contact": "Confidential emotional support worldwide",
+    "url": "https://www.befrienders.org"
+  },
+  "euHelpline": {
+    "label": "European Emotional Support Helplines",
+    "contact": "Call 116 123 (or 112 in an emergency)",
+    "urlTemplate": "https://findahelpline.com/countries/{countryCodeLower}"
+  },
+  "euCountries": [
+    "AT",
+    "BE",
+    "CH",
+    "DE",
+    "DK",
+    "ES",
+    "FI",
+    "FR",
+    "IE",
+    "IT",
+    "NL",
+    "NO",
+    "PL",
+    "PT",
+    "SE"
+  ],
+  "defaultFallback": [
+    {
+      "label": "Find A Helpline (Worldwide)",
+      "contact": "Free, confidential support in your country",
+      "url": "https://findahelpline.com"
+    },
+    {
+      "label": "Befrienders Worldwide",
+      "contact": "Confidential emotional support worldwide",
+      "url": "https://www.befrienders.org"
+    },
+    {
+      "label": "988 Suicide & Crisis Lifeline (US & Canada)",
+      "contact": "Call or text 988",
+      "url": "https://988lifeline.org"
+    }
+  ],
+  "countries": {
+    "ET": [
+      {
+        "label": "Ethiopia Local Support & Emergency",
+        "contact": "Find local helplines in Ethiopia, or call 907 / 911 in an emergency",
+        "url": "https://findahelpline.com/countries/et"
+      },
+      {
+        "label": "Befrienders Worldwide",
+        "contact": "Confidential emotional support worldwide",
+        "url": "https://www.befrienders.org"
+      }
+    ],
+    "US": [
+      {
+        "label": "988 Suicide & Crisis Lifeline (US & Canada)",
+        "contact": "Call or text 988",
+        "url": "https://988lifeline.org"
+      },
+      {
+        "label": "Crisis Text Line",
+        "contact": "Text HOME to 741741",
+        "url": "https://www.crisistextline.org"
+      }
+    ],
+    "CA": [
+      {
+        "label": "988 Suicide Crisis Helpline (Canada)",
+        "contact": "Call or text 988",
+        "url": "https://988.ca"
+      },
+      {
+        "label": "Kids Help Phone / Crisis Text Line",
+        "contact": "Text HOME to 686868",
+        "url": "https://www.crisistextline.org"
+      }
+    ],
+    "GB": [
+      {
+        "label": "Samaritans (UK)",
+        "contact": "Call 116 123",
+        "url": "https://www.samaritans.org"
+      },
+      {
+        "label": "Shout (UK)",
+        "contact": "Text SHOUT to 85258",
+        "url": "https://giveusashout.org"
+      }
+    ],
+    "AU": [
+      {
+        "label": "Lifeline Australia",
+        "contact": "Call 13 11 14",
+        "url": "https://www.lifeline.org.au"
+      }
+    ],
+    "IL": [
+      {
+        "label": "ERAN Emotional First Aid (Israel)",
+        "contact": "Call 1201",
+        "url": "https://en.eran.org.il"
+      }
+    ]
+  }
+}

@@ -38,6 +38,7 @@
     "#infra/providers/cloudflare/channel-do": "./infra/providers/cloudflare/channel-do.mjs",
     "#infra/providers/cloudflare/portrait-thumbnail": "./infra/providers/cloudflare/portrait-thumbnail.mjs",
     "#infra/deployments/*": "./infra/deployments/*",
+    "#data/*": "./data/*",
     "#fixtures/*": "./fixtures/*",
     "#tools/*": "./tools/*",
     "#repo-root": "./tools/shared/repo-root.mjs"

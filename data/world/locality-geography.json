@@ -1,0 +1,574 @@
+{
+  "schema": "fibre-locality-geography-v1",
+  "evidence": {
+    "countryCodes": "ISO 3166-1 alpha-2 country codes",
+    "coordinates": "WGS84 locality centroids (GeoNames / OpenStreetMap reference records)",
+    "aliases": "Canonical spelling and state/country alias mappings for birthplace normalization"
+  },
+  "countryCodes": {
+    "Argentina": "AR",
+    "Armenia": "AM",
+    "Australia": "AU",
+    "Bangladesh": "BD",
+    "Bosnia and Herzegovina": "BA",
+    "Brazil": "BR",
+    "Canada": "CA",
+    "Chile": "CL",
+    "China": "CN",
+    "Colombia": "CO",
+    "Ecuador": "EC",
+    "Egypt": "EG",
+    "Estonia": "EE",
+    "Ethiopia": "ET",
+    "Fiji": "FJ",
+    "Georgia": "GE",
+    "Germany": "DE",
+    "Ghana": "GH",
+    "India": "IN",
+    "Indonesia": "ID",
+    "Ireland": "IE",
+    "Israel": "IL",
+    "Japan": "JP",
+    "Jordan": "JO",
+    "Kazakhstan": "KZ",
+    "Kenya": "KE",
+    "Kyrgyzstan": "KG",
+    "Lebanon": "LB",
+    "Mexico": "MX",
+    "Mongolia": "MN",
+    "Morocco": "MA",
+    "Nepal": "NP",
+    "New Zealand": "NZ",
+    "Nigeria": "NG",
+    "Norway": "NO",
+    "Oman": "OM",
+    "Pakistan": "PK",
+    "Papua New Guinea": "PG",
+    "Peru": "PE",
+    "Philippines": "PH",
+    "Poland": "PL",
+    "Portugal": "PT",
+    "Romania": "RO",
+    "Samoa": "WS",
+    "South Africa": "ZA",
+    "South Korea": "KR",
+    "Spain": "ES",
+    "Sri Lanka": "LK",
+    "Taiwan": "TW",
+    "Tajikistan": "TJ",
+    "Tanzania": "TZ",
+    "Thailand": "TH",
+    "Turkey": "TR",
+    "United Kingdom": "GB",
+    "United States": "US",
+    "Vietnam": "VN"
+  },
+  "localityCoordinates": {
+    "India/Mumbai": {
+      "lat": 19.07283,
+      "long": 72.88261
+    },
+    "Pakistan/Lahore": {
+      "lat": 31.558,
+      "long": 74.35071
+    },
+    "Bangladesh/Dhaka": {
+      "lat": 23.7104,
+      "long": 90.40744
+    },
+    "Nepal/Kathmandu": {
+      "lat": 27.70169,
+      "long": 85.3206
+    },
+    "Sri Lanka/Colombo": {
+      "lat": 6.93548,
+      "long": 79.84868
+    },
+    "India/Udaipur": {
+      "lat": 24.58584,
+      "long": 73.71346
+    },
+    "India/Aizawl": {
+      "lat": 23.72894,
+      "long": 92.71791
+    },
+    "Pakistan/Abbottabad": {
+      "lat": 34.1463,
+      "long": 73.21168
+    },
+    "Bangladesh/Rangpur": {
+      "lat": 25.74664,
+      "long": 89.25166
+    },
+    "Nepal/Tansen": {
+      "lat": 27.86655,
+      "long": 83.54587
+    },
+    "Sri Lanka/Matara": {
+      "lat": 5.94851,
+      "long": 80.53528
+    },
+    "China/Chengdu": {
+      "lat": 30.66667,
+      "long": 104.06667
+    },
+    "Japan/Tokyo": {
+      "lat": 35.6895,
+      "long": 139.69171
+    },
+    "Japan/Osaka": {
+      "lat": 34.69379,
+      "long": 135.50107
+    },
+    "South Korea/Busan": {
+      "lat": 35.10168,
+      "long": 129.03004
+    },
+    "Taiwan/Kaohsiung": {
+      "lat": 22.61626,
+      "long": 120.31333
+    },
+    "Japan/Takayama": {
+      "lat": 36.13333,
+      "long": 137.25
+    },
+    "Japan/Matsue": {
+      "lat": 35.48333,
+      "long": 133.05
+    },
+    "South Korea/Gangneung": {
+      "lat": 37.75266,
+      "long": 128.87239
+    },
+    "Taiwan/Taitung": {
+      "lat": 22.75991,
+      "long": 121.14457
+    },
+    "Taiwan/Hualien": {
+      "lat": 23.97694,
+      "long": 121.60444
+    },
+    "Mongolia/Erdenet": {
+      "lat": 49.03333,
+      "long": 104.08333
+    },
+    "Indonesia/Makassar": {
+      "lat": -5.14861,
+      "long": 119.43194
+    },
+    "Philippines/Cebu": {
+      "lat": 10.31672,
+      "long": 123.89071
+    },
+    "Vietnam/Da Nang": {
+      "lat": 16.06778,
+      "long": 108.22083
+    },
+    "Thailand/Chiang Mai": {
+      "lat": 18.79038,
+      "long": 98.98468
+    },
+    "Indonesia/Bukittinggi": {
+      "lat": -0.30907,
+      "long": 100.37055
+    },
+    "Indonesia/Salatiga": {
+      "lat": -7.33194,
+      "long": 110.49278
+    },
+    "Philippines/Dumaguete": {
+      "lat": 9.30646,
+      "long": 123.30769
+    },
+    "Philippines/Vigan": {
+      "lat": 17.57472,
+      "long": 120.38694
+    },
+    "Vietnam/Da Lat": {
+      "lat": 11.94646,
+      "long": 108.44193
+    },
+    "Thailand/Chiang Rai": {
+      "lat": 19.90858,
+      "long": 99.8325
+    },
+    "Nigeria/Lagos": {
+      "lat": 6.45407,
+      "long": 3.39467
+    },
+    "Ethiopia/Addis Ababa": {
+      "lat": 9.02497,
+      "long": 38.74689
+    },
+    "Kenya/Nairobi": {
+      "lat": -1.28333,
+      "long": 36.81667
+    },
+    "Tanzania/Dar Es Salaam": {
+      "lat": -6.82349,
+      "long": 39.26951
+    },
+    "South Africa/Cape Town": {
+      "lat": -33.92584,
+      "long": 18.42322
+    },
+    "Nigeria/Ilorin": {
+      "lat": 8.49664,
+      "long": 4.54214
+    },
+    "Kenya/Kisumu": {
+      "lat": -0.10221,
+      "long": 34.76171
+    },
+    "Ghana/Tamale": {
+      "lat": 9.40079,
+      "long": -0.8393
+    },
+    "Ghana/Cape Coast": {
+      "lat": 5.10535,
+      "long": -1.2466
+    },
+    "Tanzania/Arusha": {
+      "lat": -3.36667,
+      "long": 36.68333
+    },
+    "South Africa/Makhanda": {
+      "lat": -33.30422,
+      "long": 26.53276
+    },
+    "Egypt/Alexandria": {
+      "lat": 31.20176,
+      "long": 29.91582
+    },
+    "Turkey/Istanbul": {
+      "lat": 41.01384,
+      "long": 28.94966
+    },
+    "Morocco/Fes": {
+      "lat": 34.03313,
+      "long": -5.00028
+    },
+    "Israel/Jerusalem": {
+      "lat": 31.76904,
+      "long": 35.21633
+    },
+    "Morocco/Chefchaouen": {
+      "lat": 35.16878,
+      "long": -5.2636
+    },
+    "Turkey/Mardin": {
+      "lat": 37.31309,
+      "long": 40.74357
+    },
+    "Jordan/Madaba": {
+      "lat": 31.71599,
+      "long": 35.79392
+    },
+    "Egypt/Aswan": {
+      "lat": 24.09082,
+      "long": 32.89942
+    },
+    "Oman/Nizwa": {
+      "lat": 22.93333,
+      "long": 57.53333
+    },
+    "Lebanon/Zahle": {
+      "lat": 33.84675,
+      "long": 35.90203
+    },
+    "United Kingdom/London": {
+      "lat": 51.50853,
+      "long": -0.12574
+    },
+    "United Kingdom/Manchester": {
+      "lat": 53.48095,
+      "long": -2.23743
+    },
+    "Portugal/Lisbon": {
+      "lat": 38.72509,
+      "long": -9.1498
+    },
+    "Germany/Berlin": {
+      "lat": 52.52437,
+      "long": 13.41053
+    },
+    "Poland/Warsaw": {
+      "lat": 52.22977,
+      "long": 21.01178
+    },
+    "Romania/Cluj Napoca": {
+      "lat": 46.76667,
+      "long": 23.6
+    },
+    "Romania/Sibiu": {
+      "lat": 45.8,
+      "long": 24.15
+    },
+    "Estonia/Tartu": {
+      "lat": 58.38062,
+      "long": 26.72509
+    },
+    "Ireland/Galway": {
+      "lat": 53.27245,
+      "long": -9.05095
+    },
+    "Portugal/Braga": {
+      "lat": 41.5514,
+      "long": -8.42311
+    },
+    "Spain/Girona": {
+      "lat": 41.98311,
+      "long": 2.82493
+    },
+    "Bosnia and Herzegovina/Mostar": {
+      "lat": 43.34333,
+      "long": 17.80806
+    },
+    "Mexico/Mexico City": {
+      "lat": 19.42847,
+      "long": -99.12766
+    },
+    "Colombia/Bogota": {
+      "lat": 4.60971,
+      "long": -74.08175
+    },
+    "Peru/Lima": {
+      "lat": -12.04318,
+      "long": -77.02824
+    },
+    "Brazil/Recife": {
+      "lat": -8.05389,
+      "long": -34.88111
+    },
+    "Argentina/Buenos Aires": {
+      "lat": -34.61315,
+      "long": -58.37723
+    },
+    "Colombia/Pereira": {
+      "lat": 4.81428,
+      "long": -75.69488
+    },
+    "Ecuador/Loja": {
+      "lat": -3.99313,
+      "long": -79.20422
+    },
+    "Argentina/Salta": {
+      "lat": -24.80645,
+      "long": -65.41999
+    },
+    "Chile/Valdivia": {
+      "lat": -39.81422,
+      "long": -73.24589
+    },
+    "Mexico/Oaxaca": {
+      "lat": 17.06025,
+      "long": -96.72544
+    },
+    "Brazil/Paraty": {
+      "lat": -23.21778,
+      "long": -44.71306
+    },
+    "United States/Chicago": {
+      "lat": 41.85003,
+      "long": -87.65005
+    },
+    "Canada/Vancouver": {
+      "lat": 49.24966,
+      "long": -123.11934
+    },
+    "United States/Honolulu": {
+      "lat": 21.30694,
+      "long": -157.85833
+    },
+    "United States/Santa Fe, New Mexico": {
+      "lat": 35.68698,
+      "long": -105.9378
+    },
+    "United States/Flagstaff, Arizona": {
+      "lat": 35.19807,
+      "long": -111.65127
+    },
+    "United States/Burlington, Vermont": {
+      "lat": 44.47588,
+      "long": -73.21207
+    },
+    "United States/Duluth, Minnesota": {
+      "lat": 46.78327,
+      "long": -92.10658
+    },
+    "Canada/Kelowna, British Columbia": {
+      "lat": 49.88307,
+      "long": -119.48568
+    },
+    "Canada/Whitehorse, Yukon": {
+      "lat": 60.71611,
+      "long": -135.05375
+    },
+    "Georgia/Tbilisi": {
+      "lat": 41.69143,
+      "long": 44.83412
+    },
+    "Kazakhstan/Almaty": {
+      "lat": 43.25249,
+      "long": 76.9115
+    },
+    "Georgia/Kutaisi": {
+      "lat": 42.26791,
+      "long": 42.69459
+    },
+    "Armenia/Gyumri": {
+      "lat": 40.79305,
+      "long": 43.84635
+    },
+    "Kyrgyzstan/Karakol": {
+      "lat": 42.49047,
+      "long": 78.39197
+    },
+    "Tajikistan/Khujand": {
+      "lat": 40.28256,
+      "long": 69.62216
+    },
+    "Kyrgyzstan/Osh": {
+      "lat": 40.52828,
+      "long": 72.7985
+    },
+    "Kazakhstan/Turkistan": {
+      "lat": 43.29458,
+      "long": 68.25685
+    },
+    "Australia/Hobart": {
+      "lat": -42.87936,
+      "long": 147.32941
+    },
+    "New Zealand/Auckland": {
+      "lat": -36.84853,
+      "long": 174.76349
+    },
+    "Papua New Guinea/Port Moresby": {
+      "lat": -9.47723,
+      "long": 147.15089
+    },
+    "New Zealand/Dunedin": {
+      "lat": -45.87416,
+      "long": 170.50361
+    },
+    "New Zealand/Nelson": {
+      "lat": -41.27078,
+      "long": 173.28404
+    },
+    "Australia/Alice Springs": {
+      "lat": -23.69748,
+      "long": 133.88362
+    },
+    "Australia/Launceston": {
+      "lat": -41.43876,
+      "long": 147.13467
+    },
+    "Fiji/Suva": {
+      "lat": -18.13683,
+      "long": 178.42531
+    },
+    "Samoa/Apia": {
+      "lat": -13.83333,
+      "long": -171.76666
+    },
+    "United States/Los Angeles, California": {
+      "lat": 34.05223,
+      "long": -118.24368
+    },
+    "United States/Baltimore, Maryland": {
+      "lat": 39.29038,
+      "long": -76.61219
+    },
+    "United States/Atlanta, Georgia": {
+      "lat": 33.749,
+      "long": -84.38798
+    },
+    "United States/Boston, Massachusetts": {
+      "lat": 42.35843,
+      "long": -71.05977
+    },
+    "United States/Hilo, Hawaii": {
+      "lat": 19.70737,
+      "long": -155.08158
+    },
+    "United States/San Francisco, California": {
+      "lat": 37.77493,
+      "long": -122.41942
+    },
+    "Norway/Oslo": {
+      "lat": 59.91387,
+      "long": 10.75225
+    },
+    "Chile/Valparaíso": {
+      "lat": -33.04724,
+      "long": -71.61269
+    }
+  },
+  "aliases": [
+    [
+      "Los Angeles, California",
+      "United States/Los Angeles, California"
+    ],
+    [
+      "Baltimore, Maryland",
+      "United States/Baltimore, Maryland"
+    ],
+    [
+      "Atlanta, Georgia",
+      "United States/Atlanta, Georgia"
+    ],
+    [
+      "Boston, Massachusetts",
+      "United States/Boston, Massachusetts"
+    ],
+    [
+      "United States/Hilo",
+      "United States/Hilo, Hawaii"
+    ],
+    [
+      "Hilo, United States",
+      "United States/Hilo, Hawaii"
+    ],
+    [
+      "USA/Hilo",
+      "United States/Hilo, Hawaii"
+    ],
+    [
+      "Hilo Hawaii",
+      "United States/Hilo, Hawaii"
+    ],
+    [
+      "Hilo, Hawaii",
+      "United States/Hilo, Hawaii"
+    ],
+    [
+      "Hilo Hawaii, USA",
+      "United States/Hilo, Hawaii"
+    ],
+    [
+      "USA/Hilo Hawaii",
+      "United States/Hilo, Hawaii"
+    ],
+    [
+      "Oslo, Norway",
+      "Norway/Oslo"
+    ],
+    [
+      "San Francisco, California",
+      "United States/San Francisco, California"
+    ],
+    [
+      "San Francisco Califronia,",
+      "United States/San Francisco, California"
+    ],
+    [
+      "San Francisco Califronia, USA",
+      "United States/San Francisco, California"
+    ],
+    [
+      "USA/San Francisco Califronia,",
+      "United States/San Francisco, California"
+    ]
+  ]
+}

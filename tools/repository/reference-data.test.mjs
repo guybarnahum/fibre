@@ -1,0 +1,45 @@
+// Role in Fibre: Verifies static reference data under data/ carries schema and
+// evidence provenance and loads cleanly into every runtime consumer.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+import { FIBRE_LOCALITY_GEOGRAPHY, resolveLocalityGeography } from "#core/src/locality-geography.mjs";
+import { BIRTHPLACES, sampleBirthplace } from "#services/birth-center/src/birthplace-sampler.mjs";
+import { birthplacePhysicalMigrationSuggestion } from "#services/world-kernel/src/thread-appearance-defaults.mjs";
+import { crisisResourcesForCountry } from "#services/thread-presentation/src/host-crisis-support.mjs";
+import { VENUE_SHELF_IDS, resolveVenueShelf } from "#integrations/library/venue-shelves.mjs";
+import { FIXED_WIKIPEDIA_SEEDS } from "#tools/library/fill-library.mjs";
+
+const REPO_ROOT = resolve(fileURLToPath(new URL("../..", import.meta.url)));
+
+const REFERENCE_FILES = Object.freeze([
+  "data/world/locality-geography.json",
+  "data/world/birthplace-sampler.json",
+  "data/world/appearance-country-defaults.json",
+  "data/host/crisis-helplines.json",
+  "data/library/wikipedia-seeds.json",
+  "data/library/venue-shelves.json",
+]);
+
+test("every reference dataset under data/ declares schema and evidence provenance", () => {
+  for (const rel of REFERENCE_FILES) {
+    const parsed = JSON.parse(readFileSync(resolve(REPO_ROOT, rel), "utf8"));
+    assert.equal(typeof parsed.schema, "string", `${rel} must declare schema`);
+    assert.ok(parsed.schema.trim().length > 0, `${rel} schema must be non-empty`);
+    assert.ok(parsed.evidence && typeof parsed.evidence === "object", `${rel} must declare evidence provenance`);
+    assert.ok(Object.keys(parsed.evidence).length > 0, `${rel} evidence must not be empty`);
+  }
+});
+
+test("reference data consumers load complete tables cleanly from data/", () => {
+  assert.ok(FIBRE_LOCALITY_GEOGRAPHY.length >= 100);
+  assert.equal(resolveLocalityGeography("Ethiopia/Addis Ababa")?.countryCode, "ET");
+  assert.ok(BIRTHPLACES.length >= 90);
+  assert.ok(sampleBirthplace("req_ref_data_check").place.includes("/"));
+  assert.equal(birthplacePhysicalMigrationSuggestion({ birthPlace: { country: "Ethiopia" } })?.maternal.referencePopulation, "afr_east");
+  assert.equal(crisisResourcesForCountry("ET")[0].url, "https://findahelpline.com");
+  assert.ok(VENUE_SHELF_IDS.includes("library") && resolveVenueShelf("cafe")?.kinds.includes("news"));
+  assert.ok(FIXED_WIKIPEDIA_SEEDS.length >= 50);
+});

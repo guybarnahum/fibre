@@ -5,84 +5,25 @@
 // Each shelf defines what kinds of works naturally live in a physical place
 // (a café table, a museum reading corner, a public library, a living newsstand,
 // or a fiction/story shelf) without ever personalizing to any Thread.
+import venueShelvesData from "#data/library/venue-shelves.json" with { type: "json" };
 
 const DAY_MS = 86_400_000;
 
-export const VENUE_SHELF_PROFILES = Object.freeze({
-  library: Object.freeze({
-    id: "library",
-    label: "Public Library",
-    description: "Broad reading room: books, short stories, plays, reference articles, essays, science abstracts, and the newsstand.",
-    kinds: Object.freeze(["book", "story", "play", "article", "essay", "abstract", "news"]),
-    preferTopics: Object.freeze([]),
-    freshDays: null,
-  }),
-  cafe: Object.freeze({
-    id: "cafe",
-    label: "Coffee House & Café Table",
-    description: "Single-sitting reading for a lively café: newspapers, short stories, essays, and everyday culture discussions.",
-    kinds: Object.freeze(["news", "story", "essay", "discussion"]),
-    preferTopics: Object.freeze([
-      "coffee", "food", "cooking", "music", "cinema", "humor", "comedy",
-      "travel", "sports", "sport", "art", "culture", "short story",
-      "mystery", "detective", "games", "bicycles", "gardening", "outdoors",
+export const VENUE_SHELF_PROFILES = Object.freeze(
+  Object.fromEntries(
+    Object.entries(venueShelvesData.profiles).map(([key, profile]) => [
+      key,
+      Object.freeze({
+        id: profile.id,
+        label: profile.label,
+        description: profile.description,
+        kinds: Object.freeze([...profile.kinds]),
+        preferTopics: Object.freeze([...profile.preferTopics]),
+        freshDays: profile.freshDays ?? null,
+      }),
     ]),
-    freshDays: null,
-  }),
-  museum: Object.freeze({
-    id: "museum",
-    label: "Museum & Cultural Gallery",
-    description: "Cultural history, visual arts, drama, biographies, and narrative stories suited to a museum.",
-    kinds: Object.freeze(["essay", "play", "story", "article"]),
-    preferTopics: Object.freeze([
-      "history", "art", "culture", "architecture", "drama", "literature",
-      "cinema", "music", "biography", "society", "heritage", "archaeology",
-    ]),
-    freshDays: null,
-  }),
-  newsstand: Object.freeze({
-    id: "newsstand",
-    label: "Living Newsstand",
-    description: "Fresh open-licence world news and cultural dispatches ordered newest first before World now.",
-    kinds: Object.freeze(["news"]),
-    preferTopics: Object.freeze([]),
-    freshDays: 45,
-  }),
-  fiction: Object.freeze({
-    id: "fiction",
-    label: "Stories & Stage Plays",
-    description: "Complete narrative fiction and dramatic works with characters, stakes, mysteries, and endings.",
-    kinds: Object.freeze(["story", "play"]),
-    preferTopics: Object.freeze([]),
-    freshDays: null,
-  }),
-  workshop: Object.freeze({
-    id: "workshop",
-    label: "Craft, Trade & Applied Workshop",
-    description: "Practical craft, trade skills, editing, translation, archival work, statistics, economics, design, and engineering.",
-    kinds: Object.freeze(["discussion", "article", "abstract", "essay"]),
-    preferTopics: Object.freeze([
-      "craft", "writing craft", "software craft", "design", "graphic design", "typography",
-      "statistics", "analysis", "economics", "markets", "linguistics", "translation",
-      "archival", "bookbinding", "copy editing", "bookkeeping", "cartography",
-      "project management", "woodworking", "electronics", "repair", "engineering", "photography",
-    ]),
-    freshDays: null,
-  }),
-  regional: Object.freeze({
-    id: "regional",
-    label: "Africa & Global Voices",
-    description: "Ethiopian, African, Middle Eastern, Asian, and Latin American reporting, stories, fables, and heritage.",
-    kinds: Object.freeze(["news", "story", "article", "essay"]),
-    preferTopics: Object.freeze([
-      "ethiopia", "addis ababa", "africa", "east africa", "sub-saharan", "kenya", "nigeria",
-      "swahili", "timbuktu", "aksum", "lalibela", "ge'ez", "tizita", "azmari", "merkato",
-      "middle east", "arabian", "south asia", "india", "bengal", "east asia", "japan", "china",
-      "latin america", "andean", "folktale", "fable", "heritage",
-    ]),
-    freshDays: null,
-  }),
-});
+  ),
+);
 
 export const VENUE_SHELF_IDS = Object.freeze(Object.keys(VENUE_SHELF_PROFILES));
 

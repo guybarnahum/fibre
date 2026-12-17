@@ -1,0 +1,181 @@
+{
+  "schema": "fibre-appearance-country-defaults-v1",
+  "evidence": {
+    "mapping": "Coarse birth-country to physical reference-population priors matching core/src/human-appearance population hierarchy"
+  },
+  "countryDefaults": {
+    "Morocco": {
+      "populationId": "morocco",
+      "origin": "Moroccan family",
+      "referencePopulation": "afr_north.morocco"
+    },
+    "Algeria": {
+      "origin": "Algerian family",
+      "referencePopulation": "afr_north"
+    },
+    "Tunisia": {
+      "origin": "Tunisian family",
+      "referencePopulation": "afr_north"
+    },
+    "Libya": {
+      "origin": "Libyan family",
+      "referencePopulation": "afr_north"
+    },
+    "Egypt": {
+      "origin": "Egyptian family",
+      "referencePopulation": "middle_east.egypt"
+    },
+    "Nigeria": {
+      "origin": "Nigerian family",
+      "referencePopulation": "afr_west"
+    },
+    "Ghana": {
+      "origin": "Ghanaian family",
+      "referencePopulation": "afr_west"
+    },
+    "Ethiopia": {
+      "origin": "Ethiopian family",
+      "referencePopulation": "afr_east"
+    },
+    "Kenya": {
+      "origin": "Kenyan family",
+      "referencePopulation": "afr_east"
+    },
+    "Tanzania": {
+      "origin": "Tanzanian family",
+      "referencePopulation": "afr_east"
+    },
+    "South Africa": {
+      "origin": "South African family",
+      "referencePopulation": "afr_south"
+    },
+    "India": {
+      "origin": "Indian family",
+      "referencePopulation": "south_asia"
+    },
+    "Pakistan": {
+      "origin": "Pakistani family",
+      "referencePopulation": "south_asia"
+    },
+    "Bangladesh": {
+      "origin": "Bangladeshi family",
+      "referencePopulation": "south_asia"
+    },
+    "Nepal": {
+      "origin": "Nepali family",
+      "referencePopulation": "south_asia"
+    },
+    "Sri Lanka": {
+      "origin": "Sri Lankan family",
+      "referencePopulation": "south_asia"
+    },
+    "China": {
+      "origin": "Chinese family",
+      "referencePopulation": "east_asia"
+    },
+    "Japan": {
+      "origin": "Japanese family",
+      "referencePopulation": "east_asia.japanese"
+    },
+    "South Korea": {
+      "origin": "Korean family",
+      "referencePopulation": "east_asia.korean"
+    },
+    "Mongolia": {
+      "origin": "Mongolian family",
+      "referencePopulation": "east_asia.mongolian"
+    },
+    "Taiwan": {
+      "origin": "Taiwanese family",
+      "referencePopulation": "east_asia"
+    },
+    "Indonesia": {
+      "origin": "Indonesian family",
+      "referencePopulation": "southeast_asia"
+    },
+    "Philippines": {
+      "origin": "Filipino family",
+      "referencePopulation": "southeast_asia"
+    },
+    "Vietnam": {
+      "origin": "Vietnamese family",
+      "referencePopulation": "southeast_asia"
+    },
+    "Thailand": {
+      "origin": "Thai family",
+      "referencePopulation": "southeast_asia"
+    },
+    "Oman": {
+      "origin": "Omani family",
+      "referencePopulation": "middle_east.arabia"
+    },
+    "Jordan": {
+      "origin": "Jordanian family",
+      "referencePopulation": "middle_east.levant"
+    },
+    "Lebanon": {
+      "origin": "Lebanese family",
+      "referencePopulation": "middle_east.levant"
+    },
+    "Turkey": {
+      "origin": "Turkish family",
+      "referencePopulation": "middle_east.anatolia"
+    },
+    "Georgia": {
+      "origin": "Georgian family",
+      "referencePopulation": "west_asia"
+    },
+    "Armenia": {
+      "origin": "Armenian family",
+      "referencePopulation": "west_asia"
+    },
+    "Portugal": {
+      "origin": "Portuguese family",
+      "referencePopulation": "eur_south"
+    },
+    "Spain": {
+      "origin": "Spanish family",
+      "referencePopulation": "eur_south"
+    },
+    "Romania": {
+      "origin": "Romanian family",
+      "referencePopulation": "eur_south"
+    },
+    "Bosnia and Herzegovina": {
+      "origin": "Bosnian family",
+      "referencePopulation": "eur_south"
+    },
+    "Germany": {
+      "origin": "German family",
+      "referencePopulation": "eur_north"
+    },
+    "Poland": {
+      "origin": "Polish family",
+      "referencePopulation": "eur_north"
+    },
+    "Estonia": {
+      "origin": "Estonian family",
+      "referencePopulation": "eur_north"
+    },
+    "Ireland": {
+      "origin": "Irish family",
+      "referencePopulation": "eur_north"
+    },
+    "Norway": {
+      "origin": "Norwegian family",
+      "referencePopulation": "eur_north"
+    },
+    "Papua New Guinea": {
+      "origin": "Papua New Guinean family",
+      "referencePopulation": "oceania"
+    },
+    "Fiji": {
+      "origin": "Fijian family",
+      "referencePopulation": "oceania"
+    },
+    "Samoa": {
+      "origin": "Samoan family",
+      "referencePopulation": "oceania"
+    }
+  }
+}

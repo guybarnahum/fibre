@@ -1,0 +1,183 @@
+{
+  "schema": "fibre-library-venue-shelves-v1",
+  "evidence": {
+    "policy": "ADR-0042 Thread-blind physical venue reading shelf profiles and topic affinity keywords"
+  },
+  "profiles": {
+    "library": {
+      "id": "library",
+      "label": "Public Library",
+      "description": "Broad reading room: books, short stories, plays, reference articles, essays, science abstracts, and the newsstand.",
+      "kinds": [
+        "book",
+        "story",
+        "play",
+        "article",
+        "essay",
+        "abstract",
+        "news"
+      ],
+      "preferTopics": [],
+      "freshDays": null
+    },
+    "cafe": {
+      "id": "cafe",
+      "label": "Coffee House & Café Table",
+      "description": "Single-sitting reading for a lively café: newspapers, short stories, essays, and everyday culture discussions.",
+      "kinds": [
+        "news",
+        "story",
+        "essay",
+        "discussion"
+      ],
+      "preferTopics": [
+        "coffee",
+        "food",
+        "cooking",
+        "music",
+        "cinema",
+        "humor",
+        "comedy",
+        "travel",
+        "sports",
+        "sport",
+        "art",
+        "culture",
+        "short story",
+        "mystery",
+        "detective",
+        "games",
+        "bicycles",
+        "gardening",
+        "outdoors"
+      ],
+      "freshDays": null
+    },
+    "museum": {
+      "id": "museum",
+      "label": "Museum & Cultural Gallery",
+      "description": "Cultural history, visual arts, drama, biographies, and narrative stories suited to a museum.",
+      "kinds": [
+        "essay",
+        "play",
+        "story",
+        "article"
+      ],
+      "preferTopics": [
+        "history",
+        "art",
+        "culture",
+        "architecture",
+        "drama",
+        "literature",
+        "cinema",
+        "music",
+        "biography",
+        "society",
+        "heritage",
+        "archaeology"
+      ],
+      "freshDays": null
+    },
+    "newsstand": {
+      "id": "newsstand",
+      "label": "Living Newsstand",
+      "description": "Fresh open-licence world news and cultural dispatches ordered newest first before World now.",
+      "kinds": [
+        "news"
+      ],
+      "preferTopics": [],
+      "freshDays": 45
+    },
+    "fiction": {
+      "id": "fiction",
+      "label": "Stories & Stage Plays",
+      "description": "Complete narrative fiction and dramatic works with characters, stakes, mysteries, and endings.",
+      "kinds": [
+        "story",
+        "play"
+      ],
+      "preferTopics": [],
+      "freshDays": null
+    },
+    "workshop": {
+      "id": "workshop",
+      "label": "Craft, Trade & Applied Workshop",
+      "description": "Practical craft, trade skills, editing, translation, archival work, statistics, economics, design, and engineering.",
+      "kinds": [
+        "discussion",
+        "article",
+        "abstract",
+        "essay"
+      ],
+      "preferTopics": [
+        "craft",
+        "writing craft",
+        "software craft",
+        "design",
+        "graphic design",
+        "typography",
+        "statistics",
+        "analysis",
+        "economics",
+        "markets",
+        "linguistics",
+        "translation",
+        "archival",
+        "bookbinding",
+        "copy editing",
+        "bookkeeping",
+        "cartography",
+        "project management",
+        "woodworking",
+        "electronics",
+        "repair",
+        "engineering",
+        "photography"
+      ],
+      "freshDays": null
+    },
+    "regional": {
+      "id": "regional",
+      "label": "Africa & Global Voices",
+      "description": "Ethiopian, African, Middle Eastern, Asian, and Latin American reporting, stories, fables, and heritage.",
+      "kinds": [
+        "news",
+        "story",
+        "article",
+        "essay"
+      ],
+      "preferTopics": [
+        "ethiopia",
+        "addis ababa",
+        "africa",
+        "east africa",
+        "sub-saharan",
+        "kenya",
+        "nigeria",
+        "swahili",
+        "timbuktu",
+        "aksum",
+        "lalibela",
+        "ge'ez",
+        "tizita",
+        "azmari",
+        "merkato",
+        "middle east",
+        "arabian",
+        "south asia",
+        "india",
+        "bengal",
+        "east asia",
+        "japan",
+        "china",
+        "latin america",
+        "andean",
+        "folktale",
+        "fable",
+        "heritage"
+      ],
+      "freshDays": null
+    }
+  }
+}
