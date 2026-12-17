@@ -43,3 +43,14 @@ test("a reservoir fills with each event, never past full, and recovers between t
   assert.ok(bodyLevel({ at:AT + 6 * HOUR_MS, events:talk, cap:1, halfLife:90 * 60_000 }).level < 0.05,
     "the Body did not recover");
 });
+
+test("held fading and saturation are the one shape every Body level uses", async () => {
+  const { heldFade, saturate, fade, DAY_MS } = await import("../src/body-level.mjs");
+  assert.equal(heldFade(1, 5 * DAY_MS, 7 * DAY_MS, 21 * DAY_MS), 1, "a held level faded before its hold ended");
+  assert.equal(heldFade(1, 28 * DAY_MS, 7 * DAY_MS, 21 * DAY_MS), 0.5);
+  assert.equal(heldFade(1, -DAY_MS, 7 * DAY_MS, 21 * DAY_MS), 1);
+  assert.equal(saturate(0, 3), 0);
+  assert.equal(saturate(3, 3), 0.5);
+  assert.equal(saturate(-2, 3), 0, "a saturated level went below nothing");
+  assert.equal(fade(1, DAY_MS, DAY_MS), 0.5);
+});

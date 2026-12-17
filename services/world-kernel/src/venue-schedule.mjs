@@ -4,6 +4,7 @@
 //
 // These are attested facts about places, curated with their evidence. They
 // tell a Thread what is on; whether to go is its own choice.
+import { zoneOffsetMs } from "#core/src/civil-time.mjs";
 import { assertPlainObject } from "./persistence-common.mjs";
 
 const DAYS = Object.freeze(["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]);
@@ -79,15 +80,7 @@ export function normalizeVenueSchedule({ openingHours, programs } = {}) {
   return out;
 }
 
-// Offset of a time zone from UTC at an instant, in ms (local = utc + offset).
-function offsetAt(timeZone, ms) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
-    timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", second: "2-digit",
-  }).formatToParts(new Date(ms)).map((part) => [part.type, part.value]));
-  const local = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second);
-  return local - Math.floor(ms / 1000) * 1000;
-}
+const offsetAt = zoneOffsetMs;
 
 // Each sitting of each program that overlaps the horizon by at least an hour
 // (or `minimumMs`), as the venue's own day and clock, with its instants.

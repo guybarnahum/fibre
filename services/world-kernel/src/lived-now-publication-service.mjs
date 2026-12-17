@@ -1,5 +1,6 @@
 // Role in Fibre: Projects a Thread current enacted situation into its
 // privacy-bounded public present for Presentation delivery.
+import { isTimeZone } from "#core/src/civil-time.mjs";
 import { projectCurrentSituationPresent } from "fibre/thread-presentation/current-present";
 
 function requireMethod(owner, name) {
@@ -49,10 +50,7 @@ export function createLivedNowPublicationService({
       : null;
     let localTimeZone=livedNowStore.currentLocationTimeZone?.(situation.threadId)
       ??context?.timeZone??null;
-    if (localTimeZone !== null) {
-      try { new Intl.DateTimeFormat("en", { timeZone:localTimeZone }); }
-      catch { localTimeZone = null; }
-    }
+    if (localTimeZone !== null && !isTimeZone(localTimeZone)) localTimeZone = null;
     return Object.freeze({ situation, present, publication, localTimeZone });
   }
 

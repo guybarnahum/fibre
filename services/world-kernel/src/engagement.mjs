@@ -4,7 +4,7 @@
 // states the fact of repetition, by meaning where it can and by shared words
 // otherwise; the Thread reads what in an exchange was new to it, with its own
 // interests in view, so an enthusiast still finds the new in its subject.
-import { bodyLevel, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
+import { bodyLevel, HOUR_MS, inheritedHalfLife, saturate } from "#core/src/body-level.mjs";
 import { contentWords } from "./conversation-shape.mjs";
 import { meaningSameness } from "./meaning-vectors.mjs";
 
@@ -125,7 +125,6 @@ export function wearinessLevel({experienceStore,threadId,at,persistence=0}){
         size:(Math.min(...turns.map(item=>WEIGHT[item.reading]))+WEIGHT[turns.at(-1).reading])/2})),
       ...discoveries.map(item=>({at:item.at,size:WEIGHT.new}))],
     halfLife,baseline:{accumulate:{share:0,halfLife}},bound:{saturate:WEARINESS_SCALE}});
-  const saturated=(value)=>1-2**(-Math.max(0,value)/WEARINESS_SCALE);
-  return Object.freeze({level:Math.round(level.level*1e6)/1e6,baseline:Math.round(saturated(level.baseline)*1e6)/1e6});
+  return Object.freeze({level:Math.round(level.level*1e6)/1e6,baseline:Math.round(saturate(level.baseline,WEARINESS_SCALE)*1e6)/1e6});
 }
 export const wearinessOf=(options)=>wearinessLevel(options).level;

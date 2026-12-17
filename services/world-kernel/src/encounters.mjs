@@ -8,7 +8,7 @@
 // agent interaction (thread:, human:). U2 plugs subjective figure links,
 // hearsay (told_about), close-to-home damping, and place familiarity into this
 // same boundary without duplicating per-channel code.
-import { DAY_MS } from "#core/src/body-level.mjs";
+import { DAY_MS, fade } from "#core/src/body-level.mjs";
 import { knownPersonName } from "./world-observable-person.mjs";
 
 export const ENTITY_KINDS = Object.freeze(["thread", "human", "work", "figure", "place"]);
@@ -31,8 +31,7 @@ const WORK_PULL_FAMILIES = Object.freeze(["mastery_itch", "attachment_proximity"
 
 export const figureKey = (who) => String(who ?? "").trim().replace(/\s+/gu, " ").toLowerCase();
 export const figureLinkStrength = (confirmedAt, at) => {
-  const days = Math.max(0, (Date.parse(at) - Date.parse(confirmedAt)) / DAY_MS);
-  return Math.round((2 ** (-days / LINK_HALF_LIFE_DAYS)) * 1e6) / 1e6;
+  return Math.round(fade(1, Date.parse(at) - Date.parse(confirmedAt), LINK_HALF_LIFE_DAYS * DAY_MS) * 1e6) / 1e6;
 };
 
 // Canonical typed entity ref: thread:<id> | human:<id> | work:<ref> |

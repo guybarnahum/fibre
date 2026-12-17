@@ -1,5 +1,6 @@
 // Role in Fibre: Thread-owned daily Flight Plan formation grounded in Body
 // interoception, livelihood, appointments, city venues, and unfinished books.
+import { civilMoment, isTimeZone } from "#core/src/civil-time.mjs";
 import { projectDailyRhythm } from "./daily-rhythm.mjs";
 import {genesisPlaceLabel} from "./genesis-place-presentation.mjs";
 import {
@@ -97,34 +98,12 @@ function flightPlanAdapter({materializedAt,places}){
   };
 }
 
-function localCivilMoment(at, timeZone) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    weekday:"long",
-    year:"numeric",
-    month:"2-digit",
-    day:"2-digit",
-    hour:"2-digit",
-    minute:"2-digit",
-    hourCycle:"h23",
-  }).formatToParts(new Date(at))
-    .filter((part) => part.type !== "literal")
-    .map((part) => [part.type, part.value]));
-  return Object.freeze({
-    date:`${parts.year}-${parts.month}-${parts.day}`,
-    time:`${parts.hour}:${parts.minute}`,
-    weekday:parts.weekday,
-  });
-}
+const localCivilMoment = (at, timeZone) => civilMoment(at, timeZone);
 
 function normalizeTimeZone(value) {
   if (value === null) return null;
   assertNonEmpty("personal plan worldTimeZone", value);
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone:value }).format(new Date(0));
-  } catch {
-    throw new TypeError("personal plan worldTimeZone must be an IANA time zone");
-  }
+  if (!isTimeZone(value)) throw new TypeError("personal plan worldTimeZone must be an IANA time zone");
   return value;
 }
 

@@ -4,7 +4,7 @@
 // Mechanical and read-only, from World records alone; the Thread feels the
 // result through its own urge loci and decides for itself what to do.
 
-import { bodyLevel, DAY_MS, fade, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
+import { bodyLevel, DAY_MS, fade, heldFade, HOUR_MS, inheritedHalfLife, saturate } from "#core/src/body-level.mjs";
 import { talksOf, tookItsMind } from "./engagement.mjs";
 import { encountersOf, NON_MET_DOORS, normalizeEntity } from "./encounters.mjs";
 
@@ -72,7 +72,7 @@ function familiarityOf(contacts,at){
   const level=bodyLevel({at,events:contacts.map(contact=>({at:contact.at,toBaseline:depthOf(contact),size:1})),
     baseline:{accumulate:{halfLife:KNOWING_HALF_LIFE_DAYS*DAY_MS}},
     halfLife:CURRENT_HALF_LIFE_DAYS*DAY_MS,combine:"max"});
-  return {knowing:1-2**(-level.baseline/KNOWING_SCALE),current:level.deviation};
+  return {knowing:saturate(level.baseline,KNOWING_SCALE),current:level.deviation};
 }
 
 // The wounds one person left, lived in order: each harm by its severity,
@@ -89,7 +89,7 @@ function livedTrust({contacts,acts,at,weights,pace}){
   const wounds=[];
   let built=0,clock=null,revivedAt=null;
   const open=()=>wounds.reduce((sum,wound)=>sum+wound.scar+wound.healable,0);
-  const trustNow=()=>(1-2**(-built/TRUST_SCALE))*2**(-open());
+  const trustNow=()=>saturate(built,TRUST_SCALE)*(1-saturate(open(),1));
   const advance=(to)=>{
     if(clock!==null)for(const wound of wounds)
       wound.healable=fade(wound.healable,Date.parse(to)-Date.parse(clock),healingHalfLifeDays(wound.severity)*pace*DAY_MS);
@@ -118,7 +118,7 @@ function livedTrust({contacts,acts,at,weights,pace}){
   }
   advance(at);
   const held=open();
-  return {trust:(1-2**(-built/TRUST_SCALE))*2**(-held),hurt:1-2**(-held),
+  return {trust:saturate(built,TRUST_SCALE)*(1-saturate(held,1)),hurt:saturate(held,1),
     revived:revivedAt!==null&&days(revivedAt,at)<=REVIVED_FOR_DAYS};
 }
 
@@ -572,14 +572,14 @@ const NO_LONGING=Object.freeze({level:0,baseline:0,reminded:false});
 // bond for the first week, then easing toward what the bond keeps.
 export function missingKept({bond,apart,persistence=0,keeps=1}){
   const floor=Math.min(1,Math.max(0,keeps*bond**(2-persistence)));
-  return floor+(1-floor)*2**(-Math.max(0,apart-MISSING_HOLDS_DAYS)/(MISSING_EASES_DAYS*2**(2*persistence)));
+  return floor+(1-floor)*heldFade(1,apart*DAY_MS,MISSING_HOLDS_DAYS*DAY_MS,inheritedHalfLife(MISSING_EASES_DAYS*DAY_MS,persistence));
 }
 export function longingOf({bond,regard,orientation=null,persistence=0,keeps=1,at=null,reminders=[],absorbed=[]}){
   const reciprocal=orientation==="reciprocal_contact";
   const apart=reciprocal?regard.apartDays:regard.apartInPersonDays;
   if(bond===0||apart===null)return NO_LONGING;
   const held=bond*missingKept({bond,apart,persistence,keeps});
-  const baseline=held*(1-2**(-apart/3))**2;
+  const baseline=held*saturate(apart,3)**2;
   if(at===null)return Object.freeze({level:rounded(baseline),baseline:rounded(baseline),reminded:false});
   const parted=Date.parse(at)-apart*DAY_MS;
   const since=(times,size)=>times.filter(when=>Date.parse(when)>parted).map(when=>({at:when,size:size*held}));
@@ -599,7 +599,7 @@ export function longingOf({bond,regard,orientation=null,persistence=0,keeps=1,at
 export function reunionJoy({bond,regard,longing}){
   const apart=regard.apartInPersonDays??regard.apartDays;
   if(bond===0||apart===null)return 0;
-  return rounded(Math.min(1,bond*(1-2**(-apart))*(0.5+0.5*longing/bond)));
+  return rounded(Math.min(1,bond*saturate(apart,1)*(0.5+0.5*longing/bond)));
 }
 
 // Moments apart that bear on missing someone, from the last two days: when

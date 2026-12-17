@@ -1,6 +1,7 @@
 // Role in Fibre: Bridge from World facts to the Body regulation core.
 // Gathers enacted situations, social history, reading, vicarious fates, closure
 // questions, and mood feeders into percept frames for evaluateIntrinsicRegulation.
+import { civilParts } from "#core/src/civil-time.mjs";
 import {DEFAULT_ORGANISM_POLICY,normalizeOrganismPolicy} from "#core/src/organism-policy.mjs";
 import { evaluateIntrinsicRegulation, sensoryExposure } from "#core/src/intrinsic-regulation.mjs";
 import { selectRegulationAttention } from "#core/src/regulation-attention.mjs";
@@ -97,7 +98,7 @@ function ambiencePercept({thread,experienceStore,currentSituation,asOf}){
 // last there then (the dry run: a library calm in the morning is busy after
 // lunch), through the same core, and what earlier places left on it now.
 const partOfDay=(at,timeZone)=>{
-  const hour=Number(new Intl.DateTimeFormat("en-GB",{hour:"2-digit",hourCycle:"h23",timeZone:timeZone??"UTC"}).format(new Date(at)));
+  const hour=Number(civilParts(at,timeZone??"UTC").hour);
   return hour<12?"morning":hour<18?"afternoon":"evening";
 };
 // World keeps a venue's ambience under its physical venue, shared by all

@@ -1,5 +1,6 @@
 // Role in Fibre: Agreed meeting appointments between Threads — parsing
 // spoken proposals, local-time resolution, planning injection, and settlement.
+import { civilMomentText, instantOfLocal } from "#core/src/civil-time.mjs";
 import { promptRequest } from "./cognition-prompts.mjs";
 import { observablePerson } from "./world-observable-person.mjs";
 import { createEncounterVisualization } from "./lived-encounter-visualization.mjs";
@@ -60,31 +61,9 @@ export function meetingPlacesFor({livedNowStore,situatedLifeStore=null,threadId,
   return [...places.values()].slice(0,MEETING_PLACE_LIMIT);
 }
 
-function localParts(at,timeZone){
-  return Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone,year:"numeric",month:"2-digit",
-    day:"2-digit",hour:"2-digit",minute:"2-digit",weekday:"long",hourCycle:"h23"})
-    .formatToParts(new Date(at)).filter(part=>part.type!=="literal")
-    .map(part=>[part.type,part.value]));
-}
-
-export function localMoment(at,timeZone){
-  const p=localParts(at,timeZone);
-  return `${p.weekday} ${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
-}
-
-// The instant at which a local civil time ("2026-11-09T10:00") occurs in a zone.
-export function instantOfLocal(local,timeZone){
-  const match=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/u.exec(String(local??""));
-  if(match===null)return null;
-  const wanted=Date.UTC(+match[1],+match[2]-1,+match[3],+match[4],+match[5]);
-  let guess=wanted;
-  for(let step=0;step<2;step+=1){
-    const p=localParts(guess,timeZone);
-    const seen=Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute);
-    guess+=wanted-seen;
-  }
-  return new Date(guess).toISOString();
-}
+// Civil time is core's (civil-time.mjs); these names stay for their callers.
+export const localMoment=(at,timeZone)=>civilMomentText(at,timeZone);
+export { instantOfLocal };
 
 // The proposer turns its own spoken words into one of the places it knows and
 // a local time. Words it cannot ground stay just talk.

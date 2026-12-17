@@ -8,7 +8,7 @@
 // easing as missing eases while the work is set down; the joy of one lately
 // answered, more when it worked the answer out itself; and, once a work is
 // finished, the contentment that holds back missing it.
-import { bodyLevel, DAY_MS, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
+import { bodyLevel, DAY_MS, fade, heldFade, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
 import { regardOfOther } from "./social-body.mjs";
 
 // At most three held about a work; opening a fourth forgets the oldest.
@@ -24,7 +24,7 @@ const rounded=(value)=>Math.round(value*1e6)/1e6;
 
 // How much a finished work still contents it, from 1 at the ending, halving every month.
 export function contentmentOf({finishedAt,at}){
-  return rounded(2**(-Math.max(0,(Date.parse(at)-Date.parse(finishedAt))/DAY_MS)/CONTENTMENT_HALF_LIFE_DAYS));
+  return rounded(fade(1,Date.parse(at)-Date.parse(finishedAt),CONTENTMENT_HALF_LIFE_DAYS*DAY_MS));
 }
 
 // How much a question about a work pulls, by its warmth toward the work.
@@ -44,7 +44,7 @@ export function closureOf({experienceStore,threadId,at,closureLocus=null,attachm
   const works=[...byWork].map(([workRef,held])=>{
     const last=experienceStore.readingContacts?.(threadId,workRef,{before:at}).at(-1)?.at??held.at(-1).openedAt;
     const apart=Math.max(0,(Date.parse(at)-Date.parse(last))/DAY_MS);
-    const eases=2**(-Math.max(0,apart-HOLDS_DAYS)/(EASES_HALF_LIFE_DAYS*2**(2*persistence)));
+    const eases=heldFade(1,apart*DAY_MS,HOLDS_DAYS*DAY_MS,inheritedHalfLife(EASES_HALF_LIFE_DAYS*DAY_MS,persistence));
     return {workRef,pull:rounded(Math.min(1,held.length*tensionOf({experienceStore,threadId,workRef,at,attachmentLocus})*eases)),
       question:held.at(-1).question,evidenceRefs:held.map(item=>`question:${item.questionId}`)};
   }).filter(item=>item.pull>0).sort((a,b)=>b.pull-a.pull).slice(0,3);

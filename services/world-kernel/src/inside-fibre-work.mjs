@@ -1,5 +1,6 @@
 // Role in Fibre: Thread-owned work offer consideration, acceptance/refusal,
 // and credit settlement service (precursor to G1 external work markets).
+import { civilMoment } from "#core/src/civil-time.mjs";
 import {
   assertExactKeys,
   assertFiniteNumber,
@@ -65,26 +66,7 @@ function normalizeOffer({ startAt, endAt, fibreCredits }) {
   });
 }
 
-function localCivilMoment(at, timeZone) {
-  if (timeZone === null) return null;
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    weekday:"long",
-    year:"numeric",
-    month:"2-digit",
-    day:"2-digit",
-    hour:"2-digit",
-    minute:"2-digit",
-    hourCycle:"h23",
-  }).formatToParts(new Date(at))
-    .filter((part) => part.type !== "literal")
-    .map((part) => [part.type, part.value]));
-  return Object.freeze({
-    date:`${parts.year}-${parts.month}-${parts.day}`,
-    time:`${parts.hour}:${parts.minute}`,
-    weekday:parts.weekday,
-  });
-}
+const localCivilMoment = (at, timeZone) => timeZone === null ? null : civilMoment(at, timeZone);
 
 function requiredConstraintsDuring(livedNowStore, threadId, startAt, endAt) {
   const start = Date.parse(startAt);

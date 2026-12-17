@@ -1,5 +1,6 @@
 // Role in Fibre: Live World public place registry, venue admission, and
 // locality lookup grounding where Threads travel, gather, and work.
+import {isTimeZone} from "#core/src/civil-time.mjs";
 import {
   IntegrityError,assertId,assertNonEmpty,
   assertPlainObject,canonicalJson,sha256,
@@ -21,8 +22,7 @@ function coordinates(lat,long){
 }
 function timeZone(value){
   text("World place timeZone",value);
-  try{new Intl.DateTimeFormat("en",{timeZone:value});}
-  catch{throw new TypeError("World place timeZone must be an IANA zone");}
+  if(!isTimeZone(value))throw new TypeError("World place timeZone must be an IANA zone");
 }
 function stored(row,label,trusted=false){
   if(!row)return null;

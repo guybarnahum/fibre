@@ -30,6 +30,18 @@ export function fade(value,elapsedMs,halfLifeMs){
 // (already scaled by inherited spread).
 export const inheritedHalfLife=(halfLifeMs,persistence=0)=>halfLifeMs*2**(2*persistence);
 
+// What remains of a value that holds whole for a while and then fades:
+// missing someone for the first week, an unanswered question for a few days.
+export function heldFade(value,elapsedMs,holdMs,halfLifeMs){
+  return fade(value,Math.max(0,elapsedMs)-holdMs,halfLifeMs);
+}
+
+// A level that rises toward 1 and never past it, 1 − 2^(−x/k): knowing
+// someone, built trust, weariness. The one saturation every bound uses.
+export function saturate(value,scale){
+  return 1-2**(-Math.max(0,value)/scale);
+}
+
 // The spikes still felt at a moment: summed, or the strongest one.
 function spikesAt({events,now,halfLife,combine,cap}){
   if(cap!==null){
@@ -66,7 +78,7 @@ function baselineAt({baseline,events,now}){
 // The bound a state lives within: a clamp, or a saturation 1 − 2^(−x/k).
 function bounded(value,bound){
   if(bound===null)return value;
-  if(bound.saturate!==undefined)return 1-2**(-Math.max(0,value)/bound.saturate);
+  if(bound.saturate!==undefined)return saturate(value,bound.saturate);
   return Math.min(bound.max??Infinity,Math.max(bound.min??-Infinity,value));
 }
 
