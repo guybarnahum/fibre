@@ -152,7 +152,7 @@ test("someone new draws a Body inherited to seek new people, not one oriented el
   });
   const curious = gate(frame(seeker));
   assert.equal(curious.outcome, "salient", "curiosity did not make the stranger worth considering");
-  assert.ok(curious.anchors.includes("curious_about_unfamiliar_person"));
+  assert.ok(curious.anchors.includes("felt_toward_person"));
   assert.equal(gate(frame(homebody)).outcome, "background", "a Body not drawn to people was made to consider one");
 });
 
@@ -301,11 +301,16 @@ test("seeing a bonded friend again is a joy that grows with the missing, and a s
   const gate = evaluateSalience({ opportunity:{ kind:"actor_presence", subjectRefs:["thr_other"] },
     situatedPercept:{ observerThreadId:"thr_self", setting:{ mode:"co_present", participantRefs:[] }, recentEvents:[], observed:[] },
     regulationFrame:week });
-  assert.ok(gate.anchors.includes("reunion_with_missed_person"), "a missed friend was not worth considering");
+  assert.ok(gate.anchors.includes("felt_toward_person"), "a missed friend was not worth considering");
 
   assert.equal(attachment(await missing(thread, bondedStore({ contacts:[], doors:[] }))), undefined, "a stranger was missed");
-  assert.equal(attachment(await missing(thread, bondedStore({ contacts:talks([30]), doors:["conversation"] }))).pressure < 0.05, true,
-    "a passing acquaintance was missed like a friend");
+  const acquaintance = await missing(thread, bondedStore({ contacts:talks([30]), doors:["conversation"] }));
+  assert.equal(attachment(acquaintance).pressure < 0.05, true, "a passing acquaintance was missed like a friend");
+  assert.equal(attachment(acquaintance).pressing, false, "a passing acquaintance's faint gladness pressed like a reunion");
+  assert.equal(evaluateSalience({ opportunity:{ kind:"actor_presence", subjectRefs:["thr_other"] },
+    situatedPercept:{ observerThreadId:"thr_self", setting:{ mode:"co_present", participantRefs:[] }, recentEvents:[], observed:[] },
+    regulationFrame:acquaintance }).anchors.includes("felt_toward_person"), false,
+    "a passing acquaintance was made worth considering");
 });
 
 test("apart, a friend is missed by what the Body longs for: a message answers longing for the exchange, not for presence", async () => {

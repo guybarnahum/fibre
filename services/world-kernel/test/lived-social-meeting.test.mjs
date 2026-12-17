@@ -1388,14 +1388,17 @@ test("one social story discovers a silent co-present witness", async () => {
     "witness memory still formed on the social-meeting hot path");
 });
 
-test("inherited social deprivation changes attention without commanding an encounter", async () => {
+// The Body decides when its need for company presses (its own threshold,
+// Dec 17 audit C1): a Body not yet wanting company leaves others in the
+// background; one that presses makes them worth considering, never commanded.
+test("a social need that presses makes company worth considering without commanding an encounter", async () => {
   const opts={
     plannedCompanions:false,
     mediatedContext:null,
     observedSolitudeHours:12,
     initiationFor:()=> "none",
   };
-  const lessSensitive=fixture({...opts,inheritedSocialSensitivity:0.85});
+  const lessSensitive=fixture({...opts,observedSolitudeHours:0,inheritedSocialSensitivity:0.85});
   const moreSensitive=fixture({
     ...opts,inheritedSocialSensitivity:1.15,
     initiationFor:(_name,_evidence,context)=>{
@@ -1412,7 +1415,7 @@ test("inherited social deprivation changes attention without commanding an encou
     initiatorThreadId:mina.threadId,at:AT,
   }));
   assert.equal(low.outcome,"background",
-    "weak inherited social need incorrectly woke social cognition");
+    "a Body not wanting company was made to consider it");
   assert.equal(lessSensitive.modelCallCount(),0,
     "unremarkable co-presence wasted model cognition");
   assert.equal(high.salience.anchors.includes("social_contact_pressure"),true,

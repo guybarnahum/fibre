@@ -182,11 +182,13 @@ function feltUrges({drives,policy,urgeProjection,previousUrges=[],asOf,percept=n
     // One species threshold: position zero and genome-off match legacy
     // exactly. Attainment remains a positive signal even at zero pressure.
     const felt=pressure>=threshold||item.attained||settling;
+    // Pressing: strong enough, by this Body's own threshold, to move it now
+    // (a satisfaction is felt at any strength, but presses only past it).
     return {...item,pressure,urgency:Math.max(item.urgency,pressure),
       inheritedDirection:direction,
       targetAvailability:family.kind==="directional"?"unknown":"available",
       ...(settling?{attained:true,progressError:roundSigned(load)}:{}),
-      felt,
+      felt,pressing:pressure>=threshold,
     };
   });
 }

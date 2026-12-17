@@ -73,8 +73,20 @@ export function evaluateSalience({ opportunity, situatedPercept, regulationFrame
     anchors.push("recognized_person");
   }
 
-  const exploration = regulationFrame?.drives.find((drive) =>
-    drive.family === "exploration" && drive.pressure > 0);
+  // What the Body itself presses with decides (core marks each drive
+  // `pressing` by that family's inherited threshold); the gate names no
+  // family's number. Frames from before carry no `pressing` and are read as
+  // they always were.
+  const drives = regulationFrame?.drives ?? [];
+  const personOf = (drive) => drive.targetRef?.startsWith("person:") ? drive.targetRef.slice("person:".length) : null;
+  // Where an inherited direction names a kind of target (or none), a pull
+  // toward a person is this Body's only when that kind is people.
+  const TARGET_KINDS = new Set(["people", "places", "ideas", "things", "work", "world", "undirected"]);
+  const directedAtPeople = (drive) => !TARGET_KINDS.has(drive.inheritedDirection) || drive.inheritedDirection === "people";
+
+  // Restlessness channelled to someone new just noticed (a percept and a felt urge together).
+  const exploration = drives.find((drive) => drive.family === "exploration" && personOf(drive) === null
+    && drive.pressure > 0);
   const novelNoticedPerson=(situatedPercept.observed??[]).some(person=>
     subjectRefs.has(person.threadId)&&person.name===null
     &&(situatedPercept.recentEvents??[]).some(event=>
@@ -83,23 +95,19 @@ export function evaluateSalience({ opportunity, situatedPercept, regulationFrame
   if(exploration!==undefined&&novelNoticedPerson){
     anchors.push("novel_person_under_exploration_pressure");
   }
-  // Someone hardly known whom this Body, by its inherited orientation, is
-  // curious about: worth considering, never an obligation to approach.
-  const curious=regulationFrame?.drives.find(drive=>drive.family==="exploration"
-    &&drive.targetRef?.startsWith("person:")&&subjectRefs.has(drive.targetRef.slice("person:".length))
-    &&drive.felt!==false&&drive.pressure>0&&drive.inheritedDirection==="people");
-  if(curious!==undefined)anchors.push("curious_about_unfamiliar_person");
-  // Someone this Body has missed is here: worth considering, never an
-  // obligation to approach.
-  const missed=regulationFrame?.drives.find(drive=>drive.family==="attachment_proximity"
-    &&drive.targetRef?.startsWith("person:")&&subjectRefs.has(drive.targetRef.slice("person:".length))
-    &&drive.attained&&drive.pressure>=0.05);
-  if(missed!==undefined)anchors.push("reunion_with_missed_person");
-  // Ordinary weak pressure is background, not a reason to spend social cognition.
-  // Material Body interest earns consideration, never an obligation to approach.
-  const socialContact = regulationFrame?.drives.find((drive) =>
-    drive.family === "social_contact" && drive.orientation === "approach"
-      && drive.pressure >= 0.4);
+  // A pull toward someone here that presses, by any family that draws this
+  // Body to people (curiosity about them, missing them, where it stands with
+  // them): worth considering, never an obligation to approach. Wariness keeps
+  // away and earns nothing here.
+  const legacyPull = (drive) => drive.attained ? drive.pressure >= 0.05 : drive.felt !== false && drive.pressure > 0;
+  const towardPresent = drives.filter((drive) => subjectRefs.has(personOf(drive))
+    && drive.orientation === "approach" && directedAtPeople(drive)
+    && (drive.pressing === undefined ? legacyPull(drive) : drive.pressing));
+  if (towardPresent.length > 0) anchors.push("felt_toward_person");
+  // Its own need for company, when it presses.
+  const socialContact = drives.find((drive) => drive.family === "social_contact"
+    && drive.orientation === "approach" && personOf(drive) === null && drive.attained !== true
+    && (drive.pressing === undefined ? drive.pressure >= 0.4 : drive.pressing));
   if (socialContact !== undefined) {
     anchors.push("social_contact_pressure");
   }
@@ -107,17 +115,19 @@ export function evaluateSalience({ opportunity, situatedPercept, regulationFrame
   const regulationRefs = [
     ...(exploration?.evidenceRefs ?? []),
     ...(socialContact?.evidenceRefs ?? []),
-    ...(curious?.evidenceRefs ?? []),
+    ...towardPresent.flatMap((drive) => drive.evidenceRefs ?? []),
   ];
   // Preserve the actual mechanical inputs even when cognition was skipped.
   // Null means unavailable; an empty drive list means no relevant drive was present.
   const bodyAtGate=regulationFrame===null?null:Object.freeze({
     asOf:regulationFrame.asOf??null,
-    drives:Object.freeze(regulationFrame.drives
-      .filter(drive=>["social_contact","exploration"].includes(drive.family))
+    drives:Object.freeze(drives
+      .filter(drive=>["social_contact","exploration"].includes(drive.family)||subjectRefs.has(personOf(drive)))
       .map(drive=>Object.freeze({
         family:drive.family,orientation:drive.orientation,
         pressure:drive.pressure,
+        ...(drive.targetRef===undefined?{}:{targetRef:drive.targetRef}),
+        ...(drive.pressing===undefined?{}:{pressing:drive.pressing}),
         evidenceRefs:Object.freeze([...(drive.evidenceRefs??[])]),
       }))),
   });
