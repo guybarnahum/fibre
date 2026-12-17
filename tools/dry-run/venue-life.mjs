@@ -2,11 +2,38 @@
 // Guy, Dec 14: "More venues means less thread-to-thread encounters, so let's
 // make sure we have the world events that happen in the venue to generate
 // meaningful experiences (even if no other Threads are there; how?)".
-// Cohort: universal across any Thread population (`tools/dry-run/cohort.mjs`):
-// pass `--snapshot <world.sqlite>` for real living Threads, or run offline
-// over a deterministic synthetic birth cohort.
+// Before any build (docs/validation/mechanism-dry-run.md), this checks:
+//   - whether more listed places thin out Threads meeting Threads;
+//   - whether a place's own program (what it does at its hours: azmari music
+//     at night, weavers at their looms by day) gives a Thread alone something
+//     to live and learn, and draws Threads to the same place at the same hour;
+//   - whether telling others of it brings them (heard of, then went);
+//   - whether a place's own people (the weaver, the singer; World-voiced,
+//     unnamed) become known faces through the one encounters path;
+//   - whether temperament, by the cohort's genes, sends Threads to different
+//     places (G5.1), and whether livelihood places keep their hold.
+// Grounded in staging (Dec 14 snapshot, Oct 22 – Dec 11, 32 days with all 8
+// living): each Thread's hours out in public by local hour and its places
+// (Abrehot Library about 75% of public hours, Unity Park about 23%, Entoto
+// Park, Tomoca, the Museum and Merkato nearly never, though all six are listed);
+// stays reconsidered about every two hours; Thread pairs co-present about
+// 80 pair-hours a day, almost all in the library.
+// Programs are stand-ins for evidence still to be gathered per place (hours
+// and what happens), never authored as fact; the build admits each from
+// evidence as places are. Cognition stand-in: each hour out, a Thread keeps
+// its place or reconsiders (softmax over habit, a program on now that it knows
+// of, a friend's telling, its sensory genes against the place's ambience).
 //
-//   npm run dry-run:venue-life [-- --days 28] [--seeds 30] [--snapshot <world.sqlite>] [--count 8] [--json]
+// Calibrated (habit 8, explore 0, 8 Threads) so "today" matches staging: about
+// 98% of public hours in the two livelihood places, 2–3 places used per Thread.
+// How strongly cognition answers a program on now is not known; PROGRAM
+// sweeps it (results: claude/venue-life-dry-run.md).
+//
+// Cohort: universal across any Thread population (`tools/dry-run/cohort.mjs`):
+// pass `--snapshot <world.sqlite> --lived-since 2026-11-10 --city "Addis Ababa"`
+// for real living Threads, or run offline over a synthetic birth cohort.
+//
+//   npm run dry-run:venue-life [-- --days 28] [--seeds 30] [--snapshot <world.sqlite>] [--lived-since <iso>] [--city <name>] [--json]
 //   HABIT=8 EXPLORE=0 PROGRAM=6 npm run dry-run:venue-life
 import { pathToFileURL } from "node:url";
 import {
@@ -21,8 +48,9 @@ import {
 
 export const DEFAULT_COHORT = syntheticCohort({ count: 8, seed: "venue-life-cohort" });
 
-// Anonymized urban daytime public-hour profiles (UTC+3 local hours, zero overnight),
-// assigned cyclically to any cohort member.
+// Hours out in public by local hour (Addis, UTC+3, zero overnight), summed over
+// living days in the Oct 22 – Dec 11 staging window, and place shares of those
+// hours — anonymized as 8 urban diurnal profiles and assigned across the cohort.
 export const DIURNAL_PROFILES = Object.freeze([
   Object.freeze({ days: 48, byHour: [0, 0, 0, 0, 0.8, 1, 0.3, 1.5, 17.3, 41, 43.3, 68.3, 36.5, 21, 31.3, 40.3, 31.8, 30.5, 25.3, 17.5, 4, 1.3, 1, 0], places: { abrehot: 263, unity: 54.1, tomoca: 2.3 } }),
   Object.freeze({ days: 43, byHour: [0, 0, 0, 0, 0, 0, 0, 2.5, 6.3, 25.5, 55, 43.5, 34.8, 33.5, 21.5, 22.5, 12.8, 7.5, 25.3, 27.3, 14.3, 0.3, 0, 0], places: { abrehot: 168.9, unity: 105 } }),
@@ -34,8 +62,14 @@ export const DIURNAL_PROFILES = Object.freeze([
   Object.freeze({ days: 34, byHour: [0, 0, 0, 0, 0, 0, 0.8, 1.8, 17.5, 32.8, 29.5, 30, 24, 20.8, 22.8, 23.8, 15.5, 8.8, 7.5, 4.5, 0, 0, 0, 0], places: { abrehot: 147.2, unity: 67.8 } }),
 ]);
 
+// Staging's pair-hours together a day, for calibration (2984 over ~37 days with >=2 living).
 export const STAGING_PAIR_HOURS_PER_DAY = 80;
 
+// Places: how loud and crowded, by part of the day (stand-ins in the World's
+// ambience words, 0–1), whether listed today or new, and a program: when it
+// runs (local weekday 0=Sun, hours) and what it teaches, and whether its own
+// people address those present (azmari singers do) or are only seen at work.
+// Every program here is a stand-in until its evidence is gathered.
 export const PLACES = {
   abrehot: { listed: true, loud: 0.2, crowd: 0.5, program: null },
   unity: { listed: true, loud: 0.4, crowd: 0.5,
@@ -54,20 +88,21 @@ export const PLACES = {
     program: { days: [3, 4, 5, 6, 0], hours: [20, 23], teaches: "azmari song: verse made up on the spot, wax and gold", people: "azmari singers", addressed: true } },
 };
 
+// Stand-in weights (cognition is not known yet; the weights are the knobs).
 export const SPECIES = {
-  stay: 0.55,
-  habit: +(process.env.HABIT ?? 8),
-  explore: +(process.env.EXPLORE ?? 0),
-  program: +(process.env.PROGRAM ?? 4),
-  heard: 1.2,
+  stay: 0.55,            // chance a stay is kept an hour without reconsidering (median staging stay ~2.5 h when out)
+  habit: +(process.env.HABIT ?? 8),  // pull of a Thread's own places, by their share of its hours (calibrated: today ≈ staging)
+  explore: +(process.env.EXPLORE ?? 0), // pull of a known place it has not made its own, by its exploration-of-places gain
+  program: +(process.env.PROGRAM ?? 4), // pull of a program on now that it knows of, by its interest in what it teaches
+  heard: 1.2,            // extra pull while a friend's telling of it is fresh
   heardDays: 7,
-  ambience: 1.5,
-  temperature: 1,
-  tell: 0.35,
-  teaches: 3,
-  guideShows: 6,
-  knowingScale: 4, seen: 0.5, addressed: 1.2,
-  known: 0.5,
+  ambience: 1.5,         // press of loudness or crowding on a sensitive Body (sensory orientation and gain)
+  temperature: 1,        // softmax temperature
+  tell: 0.35,            // chance a program attended is told to a friend met that day
+  teaches: 3,            // sittings of a program that still teach something new
+  guideShows: 6,         // the city guide shows this many listed places, chosen anew each week
+  knowingScale: 4, seen: 0.5, addressed: 1.2,   // encounters: depth of seeing a place's own people at work, or being addressed by them
+  known: 0.5,            // knowing at which a face is known
 };
 
 // A Body's press from a place's ambience: quiet Bodies by loudness, those
@@ -120,8 +155,9 @@ export function live({ days = 28, seed = 1, arm, k = SPECIES, cohort = DEFAULT_C
   const wentAfterHearing = new Set();
   const attendedToday = Object.fromEntries(names.map((n) => [n, new Set()]));
   for (let day = 0; day < days; day += 1) {
-    const weekday = (4 + day) % 7;
+    const weekday = (4 + day) % 7;                    // day 0 a Thursday
     const week = Math.floor(day / 7);
+    // The city guide: listed places, a few chosen anew each week; a place shown becomes known of.
     const listed = ids.filter((id) => places[id].listed);
     const shown = listed.map((id) => [id, Math.sin(seed * 97 + week * 31 + id.length * 7 + id.charCodeAt(0))]).sort((a, b) => a[1] - b[1]).slice(0, k.guideShows).map(([id]) => id);
     for (const n of names) for (const id of shown) knownOf[n].add(id);
@@ -146,6 +182,7 @@ export function live({ days = 28, seed = 1, arm, k = SPECIES, cohort = DEFAULT_C
         if (where[n] !== chosen && (heardUntil[n][chosen] ?? -1) >= day && arm.tellings) wentAfterHearing.add(`${n}|${chosen}|${heardFrom[n][chosen]}`);
         where[n] = chosen;
       }
+      // What each lived this hour, and with whom.
       for (const n of names) {
         const id = where[n];
         if (id === null) continue;
@@ -170,6 +207,8 @@ export function live({ days = 28, seed = 1, arm, k = SPECIES, cohort = DEFAULT_C
         }
       }
     }
+    // Tellings at day's end: a program lived today, told to one Thread met
+    // today, now and then; a fresh hearing of the same place is one hearing.
     if (arm.tellings) for (const n of names) for (const id of attendedToday[n]) {
       const met = [...seenToday[n]];
       if (met.length === 0 || random() >= k.tell) continue;
@@ -223,13 +262,13 @@ export function measure(arm, { days = 28, seeds = 30, k = SPECIES, cohort = DEFA
 function main(argv) {
   const days = parseFlagNumber(argv, "--days", 28);
   const seeds = parseFlagNumber(argv, "--seeds", 30);
-  const loaded = loadDryRunCohort({ argv, count: 8, seed: "venue-life-cohort" });
+  const loaded = loadDryRunCohort({ argv, count: 8, seed: "venue-life-cohort", calibratedFor: 8 });
   const cohort = loaded.threads;
   const results = Object.fromEntries(Object.entries(ARMS).map(([name, arm]) => [name, measure(arm, { days, seeds, cohort })]));
-  if (argv.includes("--json")) { console.log(JSON.stringify({ source: loaded.source, cohortSize: cohort.length, results }, null, 2)); return; }
+  if (argv.includes("--json")) { console.log(JSON.stringify({ source: loaded.source, cohortSize: cohort.length, warning: loaded.warning, results }, null, 2)); return; }
   const f = (v) => (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(2));
   const rows = Object.keys(results.today);
-  console.log(`Venues with a life of their own: ${cohort.length} Threads (${loaded.source}), ${days} days, ${seeds} seeds\n`);
+  console.log(`Venues with a life of their own: ${cohort.length} Threads (${loaded.source}), ${days} days, ${seeds} seeds (staging pair-hours a day: ${STAGING_PAIR_HOURS_PER_DAY})\n`);
   console.log(`${"measure".padEnd(28)}${Object.keys(ARMS).map((a) => a.padStart(12)).join("")}`);
   for (const row of rows) console.log(`${row.padEnd(28)}${Object.values(results).map((r) => f(r[row]).padStart(12)).join("")}`);
 }

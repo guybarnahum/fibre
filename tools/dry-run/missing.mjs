@@ -96,6 +96,9 @@ export function live({ days, seed, arm, cohort = DEFAULT_COHORT }) {
 
 export const ARMS = {
   "as built (B3: rises, then holds at the bond)": { eases: false },
+  // Proposed: eases toward bond² of itself (a deep bond, 0.74, keeps about half its ache; a middling one,
+  // 0.3, a tenth; a light one nothing), at inherited persistence; a reminder brings back what is left,
+  // and the memory's own small joy.
   "proposed: eases toward bond² of itself, at inherited persistence; a reminder brings back what is left, and the memory's joy": { eases: true, floor: "square", diminished: true, memoryJoy: true },
   "genetic: eases toward bond^(2−P) of itself (a persistent attachment keeps more of its ache)": { eases: true, floor: "genetic", diminished: true, memoryJoy: true },
   "species weight 0.5 on bond²": { eases: true, floor: "square", floorWeight: 0.5, diminished: true, memoryJoy: true },

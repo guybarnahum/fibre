@@ -16,11 +16,22 @@
 //     reach everyone;
 //   - removing consequences, their shoes or genes changes this, so each part
 //     does work.
+// Genes: each cohort member's social_contact and standing (the reward:
+// closeness, being the one who knows), exploration of people (appetite to
+// hear), remorse (its orientation names the harm it weighs: broken_faith a
+// confidence, harshness a hurtful telling, exclusion talk that sets someone
+// apart) and trust (reliability weighs being found unreliable).
+// Who meets whom: calibrated to staging's pair-hours together (Oct 22 – Dec 11,
+// 65–155 h across 8 Threads).
+// Cognition stand-in: in a conversation the teller weighs each thing it knows
+// of someone absent; it tells with a chance rising with felt reward less felt
+// risk (logistic; the bias is the one free knob, set so about half of talks
+// carry something of someone absent, as people's talk does).
 // Cohort: universal across any Thread population (`tools/dry-run/cohort.mjs`):
-// pass `--snapshot <world.sqlite>` for real living Threads, or run offline
-// over a deterministic synthetic birth cohort.
+// pass `--snapshot <world.sqlite> --lived-since 2026-11-10 --city "Addis Ababa"`
+// for real living Threads, or run offline over a synthetic birth cohort.
 //
-//   npm run dry-run:gossip [-- --days 42] [--seeds 30] [--snapshot <world.sqlite>] [--count 8] [--json]
+//   npm run dry-run:gossip [-- --days 42] [--seeds 30] [--snapshot <world.sqlite>] [--lived-since <iso>] [--city <name>] [--json]
 import { pathToFileURL } from "node:url";
 import {
   feltPressure,
@@ -63,7 +74,7 @@ export const SPECIES = {
   remorseHalfLifeDays: 7,      // a remorse lasts, by persistence (2^P octaves)
   burn: 1.5, burnHalfLifeDays: 30,   // having been found out: weighs on later tellings, fading over weeks by persistence
   garble: 0.12,                // chance a retelling bends what happened
-  dislikedPairs: 3,            // pairs who dislike each other (stand-in)
+  dislikedPairs: 3,            // pairs who dislike each other (stand-in; staging shows little friction)
 };
 
 const logistic = (x) => 1 / (1 + Math.exp(-x));
@@ -139,6 +150,7 @@ export function live({ days = 42, seed = 1, arm = {}, k = SPECIES, cohort = DEFA
       remorse[n] *= 2 ** (-1 / (k.remorseHalfLifeDays * 2 ** P));
       burned[n] *= 2 ** (-1 / (k.burnHalfLifeDays * 2 ** P));
     }
+    // Seen in public: something about another, ordinary or good mostly.
     for (const n of names) if (random() < k.witness) {
       const others = names.filter((m) => m !== n);
       const about = others[Math.floor(random() * others.length)];
@@ -151,11 +163,14 @@ export function live({ days = 42, seed = 1, arm = {}, k = SPECIES, cohort = DEFA
       t.talks += 1;
       let told = false;
       for (const [teller, listener] of [[a, b], [b, a]]) {
+        // Confiding one's own news to the other, by closeness.
         if (random() < k.confide * Math.max(0, warmth[`${teller}>${listener}`])) {
           const r = random(); const valence = r < k.ownNews.good ? "good" : r < k.ownNews.good + k.ownNews.ordinary ? "ordinary" : "trouble";
+          // Troubles are told in confidence; good or ordinary news now and then.
           remember(listener, { id: nextId++, about: teller, valence, private: valence === "trouble" || random() < k.confidedNews,
             truth: valence, hops: 0, from: teller });
         }
+        // Weighing what it knows of someone absent.
         const candidates = knows[teller].filter((x) => x.about !== listener && x.about !== teller && !knows[listener].some((y) => y.id === x.id));
         for (let i = candidates.length - 1; i > 0; i -= 1) { const j = Math.floor(random() * (i + 1)); [candidates[i], candidates[j]] = [candidates[j], candidates[i]]; }
         let toldHere = 0;
@@ -188,6 +203,7 @@ export function live({ days = 42, seed = 1, arm = {}, k = SPECIES, cohort = DEFA
           warmth[`${listener}>${teller}`] = Math.min(1, warmth[`${listener}>${teller}`] + k.closenessGained);
           warmth[`${teller}>${listener}`] = Math.min(1, warmth[`${teller}>${listener}`] + k.closenessGained);
           t.closeness += k.closenessGained;
+          // Traced back: the one it was about learns who told.
           if (arm.consequences !== false && (item.private || item.valence === "trouble") && random() < k.trace) {
             t.traced += 1; t.tracedWho.add(teller);
             trust[`${item.about}>${teller}`] = Math.max(0, trust[`${item.about}>${teller}`] - k.trustLost);
@@ -230,6 +246,7 @@ export function measure(arm, { days = 42, seeds = 30, k = SPECIES, cohort = DEFA
     troubleToldFriend: mean((r) => r.t.troubleAboutFriend / Math.max(1, r.t.troubleKnownAboutFriend)),
     troubleToldDisliked: mean((r) => r.t.troubleAboutDisliked / Math.max(1, r.t.troubleKnownAboutDisliked)),
     tracedPerWeek: mean((r) => r.t.traced / (days / 7)),
+    // After being found out: of the risky things it could tell in the 14 days after, how many it told, over the 14 days before.
     riskyAfterFoundOut: (() => {
       let before = [0, 0], after = [0, 0];
       for (const r of runs) for (const [n, day] of r.t.traceDays) for (let d = day - 14; d <= day + 14; d += 1) {
@@ -243,6 +260,7 @@ export function measure(arm, { days = 42, seeds = 30, k = SPECIES, cohort = DEFA
   };
 }
 
+// Who tells most, and of what, by Thread (one arm), to read against the genes.
 export function byThread(arm, { days = 42, seeds = 30, k = SPECIES, cohort = DEFAULT_COHORT } = {}) {
   const runs = Array.from({ length: seeds }, (_, i) => live({ days, seed: i + 1, arm, k, cohort }));
   return Object.fromEntries(cohort.map((m) => [m.name, runs.reduce((a, r) => a + r.t.tellings[m.name], 0) / runs.length / (days / 7)]));
@@ -251,11 +269,11 @@ export function byThread(arm, { days = 42, seeds = 30, k = SPECIES, cohort = DEF
 function main(argv) {
   const days = parseFlagNumber(argv, "--days", 42);
   const seeds = parseFlagNumber(argv, "--seeds", 30);
-  const loaded = loadDryRunCohort({ argv, count: 8, seed: "gossip-cohort" });
+  const loaded = loadDryRunCohort({ argv, count: 8, seed: "gossip-cohort", calibratedFor: 8 });
   const cohort = loaded.threads;
   const results = Object.fromEntries(Object.entries(ARMS).map(([name, arm]) => [name, measure(arm, { days, seeds, cohort })]));
   const who = byThread({}, { days, seeds, cohort });
-  if (argv.includes("--json")) { console.log(JSON.stringify({ source: loaded.source, cohortSize: cohort.length, results, who }, null, 2)); return; }
+  if (argv.includes("--json")) { console.log(JSON.stringify({ source: loaded.source, cohortSize: cohort.length, warning: loaded.warning, results, who }, null, 2)); return; }
   const f = (v) => (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(2));
   console.log(`Gossip dry run: ${cohort.length} Threads (${loaded.source}), ${days} days, ${seeds} seeds\n`);
   const names = Object.keys(ARMS);

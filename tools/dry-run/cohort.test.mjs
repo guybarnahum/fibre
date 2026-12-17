@@ -69,14 +69,26 @@ test("snapshotCohort reads living Threads from any World SQLite snapshot and bac
         thread_id TEXT PRIMARY KEY,
         rested_at TEXT NOT NULL
       ) STRICT;
+      CREATE TABLE world_public_places (
+        place_ref TEXT PRIMARY KEY,
+        locality TEXT NOT NULL
+      ) STRICT;
+      CREATE TABLE current_situation_records (
+        situation_id TEXT PRIMARY KEY,
+        thread_id TEXT NOT NULL,
+        established_at TEXT NOT NULL,
+        record_json TEXT NOT NULL
+      ) STRICT;
     `);
-    const sample = syntheticCohort({ count: 3, seed: "snap-seed" });
-    // Thread 1: awake in City A, partial projection (tests late-expression backfill).
+    const sample = syntheticCohort({ count: 4, seed: "snap-seed" });
+    db.prepare("INSERT INTO world_public_places VALUES (?, ?)").run("wpl_addis_lib", "Addis Ababa");
+    db.prepare("INSERT INTO world_public_places VALUES (?, ?)").run("wpl_lisbon_cafe", "Lisbon");
+    // Thread 1: awake, born in Lisbon but actually lived in Addis Ababa in Dec (tests lived city + late backfill).
     db.prepare("INSERT INTO threads VALUES (?, ?, ?, ?)").run(
       "thr_alpha",
       "frozen",
       JSON.stringify({
-        identity: { name: "Alpha Person", birthPlace: { city: "Addis Ababa" } },
+        identity: { name: "Alpha Person", birthPlace: { city: "Lisbon" } },
         genome: { urgeProjection: sample[0].urgeProjection.slice(0, 5) },
       }),
       "2026-10-01T00:00:00.000Z",
@@ -86,29 +98,59 @@ test("snapshotCohort reads living Threads from any World SQLite snapshot and bac
       "thr_alpha",
       sample[0].genomeDigest,
     );
-    // Thread 2: resting in City B.
+    db.prepare("INSERT INTO current_situation_records VALUES (?, ?, ?, ?)").run(
+      "sit_alpha_1",
+      "thr_alpha",
+      "2026-12-05T10:00:00.000Z",
+      JSON.stringify({ phase: "at_place", location: { kind: "place", placeRef: "wpl_addis_lib" } }),
+    );
+    // Thread 2: resting since Dec 7, lived in Addis Ababa in Dec (included by --lived-since even though resting).
     db.prepare("INSERT INTO threads VALUES (?, ?, ?, ?)").run(
       "thr_beta",
       "frozen",
       JSON.stringify({
-        identity: { name: "Beta Person", birthPlace: { city: "Lisbon" } },
+        identity: { name: "Beta Person", birthPlace: { city: "Addis Ababa" } },
         genome: { urgeProjection: sample[1].urgeProjection },
       }),
       "2026-10-02T00:00:00.000Z",
     );
-    db.prepare("INSERT INTO thread_life_rest VALUES (?, ?)").run("thr_beta", "2026-12-01T00:00:00.000Z");
-    // Thread 3: retired (must be excluded).
+    db.prepare("INSERT INTO thread_life_rest VALUES (?, ?)").run("thr_beta", "2026-12-07T18:00:00.000Z");
+    db.prepare("INSERT INTO current_situation_records VALUES (?, ?, ?, ?)").run(
+      "sit_beta_1",
+      "thr_beta",
+      "2026-12-06T12:00:00.000Z",
+      JSON.stringify({ phase: "at_place", location: { kind: "place", placeRef: "wpl_addis_lib" } }),
+    );
+    // Thread 3: born in Addis Ababa, only lived in Oct (outside Nov-Dec window).
+    db.prepare("INSERT INTO threads VALUES (?, ?, ?, ?)").run(
+      "thr_gamma",
+      "frozen",
+      JSON.stringify({
+        identity: { name: "Gamma Person", birthPlace: { city: "Addis Ababa" } },
+        genome: { urgeProjection: sample[2].urgeProjection },
+      }),
+      "2026-10-03T00:00:00.000Z",
+    );
+    db.prepare("INSERT INTO current_situation_records VALUES (?, ?, ?, ?)").run(
+      "sit_gamma_1",
+      "thr_gamma",
+      "2026-10-29T12:00:00.000Z",
+      JSON.stringify({ phase: "at_place", location: { kind: "place", placeRef: "wpl_addis_lib" } }),
+    );
+    // Thread 4: retired (must be excluded).
     db.prepare("INSERT INTO threads VALUES (?, ?, ?, ?)").run(
       "thr_retired",
       "retired",
-      JSON.stringify({ identity: { name: "Retired" }, genome: { urgeProjection: sample[2].urgeProjection } }),
-      "2026-10-03T00:00:00.000Z",
+      JSON.stringify({ identity: { name: "Retired" }, genome: { urgeProjection: sample[3].urgeProjection } }),
+      "2026-10-04T00:00:00.000Z",
     );
     db.close();
 
     const all = snapshotCohort(dbPath);
-    assert.equal(all.length, 2);
+    assert.equal(all.length, 3);
     assert.equal(all[0].id, "thr_alpha");
+    assert.equal(all[0].city, "Addis Ababa", "lived city overrides birth city");
+    assert.equal(all[0].birthCity, "Lisbon");
     assert.equal(all[0].genomeDigest, sample[0].genomeDigest);
     assert.equal(all[0].urgeProjection.length, URGE_FAMILIES.length, "late-expressed families backfilled");
     assert.equal(all[0].resting, false);
@@ -116,12 +158,23 @@ test("snapshotCohort reads living Threads from any World SQLite snapshot and bac
 
     const awakeOnly = loadDryRunCohort({ argv: ["--snapshot", dbPath, "--awake"] });
     assert.equal(awakeOnly.source, "snapshot");
-    assert.equal(awakeOnly.threads.length, 1);
-    assert.equal(awakeOnly.threads[0].id, "thr_alpha");
+    assert.equal(awakeOnly.threads.length, 2);
 
-    const addisOnly = loadDryRunCohort({ argv: ["--snapshot", dbPath, "--city", "addis"] });
-    assert.equal(addisOnly.threads.length, 1);
-    assert.equal(addisOnly.threads[0].id, "thr_alpha");
+    // Window filter: includes resting Thread 2 that lived in Dec, excludes Thread 3 that stopped in Oct.
+    const decAddis = loadDryRunCohort({
+      argv: ["--snapshot", dbPath, "--lived-since", "2026-11-10", "--lived-until", "2026-12-12", "--city", "Addis Ababa"],
+      calibratedFor: 8,
+      quiet: true,
+    });
+    assert.deepEqual(decAddis.threads.map((m) => m.id), ["thr_alpha", "thr_beta"]);
+    assert.match(decAddis.warning ?? "", /cohort has 2 Threads, but this dry run is calibrated for 8/u);
+
+    const exact = loadDryRunCohort({
+      argv: ["--snapshot", dbPath, "--lived-since", "2026-11-10"],
+      calibratedFor: 2,
+      quiet: true,
+    });
+    assert.equal(exact.warning, null);
 
     const proposed = deriveProposedLocus(all[0].genomeDigest, "stability", [["people", 0.5, 0, 0], ["places", -0.5, 0, 0]]);
     assert.ok(Array.isArray(proposed) && proposed.length === 4);

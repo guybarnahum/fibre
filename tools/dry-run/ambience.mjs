@@ -262,6 +262,7 @@ export function measure(options, seeds) {
       for (const h of log) if (h.where !== "home") (byDay[h.day] ??= new Set()).add(h.where);
       m.venues.push(Object.values(byDay).reduce((s, v) => s + v.size, 0) / days);
       m.settled.push(p.settled / (options.days ?? 14));
+      // Camping: the share of its public hours spent at its one most-used venue.
       const out = log.filter((h) => h.where !== "home"), counts = {};
       for (const h of out) counts[h.where] = (counts[h.where] ?? 0) + 1;
       m.camp.push(out.length ? Math.max(...Object.values(counts)) / out.length : NaN);

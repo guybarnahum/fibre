@@ -28,7 +28,7 @@ function freezeLocus(entry) {
   });
 }
 
-function buildMember({ id, name, genomeDigest, urgeProjection, city = null, resting = false }) {
+function buildMember({ id, name, genomeDigest, urgeProjection, city = null, birthCity = null, resting = false, livedSituations = 0 }) {
   const normalized = Object.freeze(urgeProjection.map(freezeLocus));
   const loci = Object.freeze(Object.fromEntries(normalized.map((entry) => [entry.family, entry])));
   return Object.freeze({
@@ -36,7 +36,9 @@ function buildMember({ id, name, genomeDigest, urgeProjection, city = null, rest
     name,
     genomeDigest,
     city,
+    birthCity,
     resting,
+    livedSituations,
     urgeProjection: normalized,
     loci,
   });
@@ -75,7 +77,20 @@ export function syntheticCohort({ count = 12, seed = "fibre-dry-run-cohort" } = 
 // Load real living Threads from any Fibre World SQLite snapshot (read-only).
 // Backfills any late-expressed urge families/positions deterministically from
 // each Thread's own genome digest so older snapshots work seamlessly.
-export function snapshotCohort(snapshotPath, { city = null, onlyAwake = false, limit = null } = {}) {
+//
+// Filters:
+//   - `livedSince` / `livedUntil`: ISO timestamps/prefixes; keeps only Threads
+//     with `current_situation_records` in `[livedSince, livedUntil]`.
+//   - `city`: matches the city where the Thread actually lived (from its most
+//     recent resolved situation in the window via `world_public_places`,
+//     `world_private_place_locations`, or `place_episode_records`), falling
+//     back to `birthPlace.city` only when no lived situation resolves a city.
+//   - `onlyAwake`: excludes Threads currently listed in `thread_life_rest`.
+//   - `limit`: caps returned cohort size.
+export function snapshotCohort(
+  snapshotPath,
+  { city = null, onlyAwake = false, livedSince = null, livedUntil = null, limit = null } = {},
+) {
   if (typeof snapshotPath !== "string" || snapshotPath.trim() === "") {
     throw new TypeError("snapshotCohort requires a snapshot SQLite path");
   }
@@ -89,6 +104,60 @@ export function snapshotCohort(snapshotPath, { city = null, onlyAwake = false, l
     }
     const hasGenomes = tables.has("symbolic_genomes");
     const hasRest = tables.has("thread_life_rest");
+    const hasSituations = tables.has("current_situation_records");
+    const hasWindow = (typeof livedSince === "string" && livedSince.trim() !== "")
+      || (typeof livedUntil === "string" && livedUntil.trim() !== "");
+    if (hasWindow && !hasSituations) {
+      throw new Error(`snapshot ${snapshotPath} has no current_situation_records table for --lived-since/--lived-until`);
+    }
+
+    const livedCountByThread = new Map();
+    const livedCityByThread = new Map();
+    if (hasSituations) {
+      const pubCity = tables.has("world_public_places")
+        ? new Map(db.prepare("SELECT place_ref, locality FROM world_public_places WHERE locality IS NOT NULL").all().map((r) => [r.place_ref, r.locality]))
+        : new Map();
+      const privCity = tables.has("world_private_place_locations")
+        ? new Map(db.prepare("SELECT thread_id || '|' || place_ref AS k, json_extract(record_json, '$.locality') AS loc FROM world_private_place_locations WHERE json_extract(record_json, '$.locality') IS NOT NULL").all().map((r) => [r.k, r.loc]))
+        : new Map();
+      const epCity = tables.has("place_episode_records")
+        ? new Map(db.prepare("SELECT episode_id || ':' || revision AS k, json_extract(record_json, '$.place.locality') AS loc FROM place_episode_records WHERE json_extract(record_json, '$.place.locality') IS NOT NULL").all().map((r) => [r.k, r.loc]))
+        : new Map();
+
+      const resolvePlaceCity = (threadId, ref) => {
+        if (typeof ref !== "string" || ref === "") return null;
+        if (pubCity.has(ref)) return pubCity.get(ref);
+        if (privCity.has(`${threadId}|${ref}`)) return privCity.get(`${threadId}|${ref}`);
+        if (ref.startsWith("per:")) return epCity.get(ref.slice(4)) ?? null;
+        return null;
+      };
+
+      const whereClauses = [];
+      const params = [];
+      if (typeof livedSince === "string" && livedSince.trim() !== "") {
+        whereClauses.push("established_at >= ?");
+        params.push(livedSince.trim());
+      }
+      if (typeof livedUntil === "string" && livedUntil.trim() !== "") {
+        whereClauses.push("established_at <= ?");
+        params.push(livedUntil.trim());
+      }
+      const sitSql = `
+        SELECT thread_id AS threadId, record_json AS recordJson
+        FROM current_situation_records
+        ${whereClauses.length ? `WHERE ${whereClauses.join(" AND ")}` : ""}
+        ORDER BY established_at DESC, situation_id DESC
+      `;
+      for (const sit of db.prepare(sitSql).all(...params)) {
+        livedCountByThread.set(sit.threadId, (livedCountByThread.get(sit.threadId) ?? 0) + 1);
+        if (livedCityByThread.has(sit.threadId)) continue;
+        const record = JSON.parse(sit.recordJson);
+        const ref = record.location?.placeRef ?? record.location?.toPlaceRef ?? record.location?.fromPlaceRef ?? null;
+        const resolved = resolvePlaceCity(sit.threadId, ref);
+        if (resolved) livedCityByThread.set(sit.threadId, resolved);
+      }
+    }
+
     const sql = `
       SELECT t.thread_id AS threadId,
              t.status AS status,
@@ -107,8 +176,12 @@ export function snapshotCohort(snapshotPath, { city = null, onlyAwake = false, l
     for (const row of rows) {
       const resting = row.restedAt !== null && row.restedAt !== undefined;
       if (onlyAwake && resting) continue;
+      const livedSituations = livedCountByThread.get(row.threadId) ?? 0;
+      if (hasWindow && livedSituations === 0) continue;
       const state = JSON.parse(row.stateJson);
-      const threadCity = state.identity?.birthPlace?.city ?? state.identity?.birthCity ?? null;
+      const birthCity = state.identity?.birthPlace?.city ?? state.identity?.birthCity ?? null;
+      const livedCity = livedCityByThread.get(row.threadId) ?? null;
+      const threadCity = livedCity ?? (hasWindow ? null : birthCity);
       if (cityNeedle !== null && !String(threadCity ?? "").toLowerCase().includes(cityNeedle)) continue;
       const genomeDigest = typeof row.genomeDigest === "string" && /^sha256:[0-9a-f]{64}$/u.test(row.genomeDigest)
         ? row.genomeDigest
@@ -133,7 +206,9 @@ export function snapshotCohort(snapshotPath, { city = null, onlyAwake = false, l
         name: fullName,
         genomeDigest,
         city: threadCity,
+        birthCity,
         resting,
+        livedSituations,
         urgeProjection: [...mergedExisting, ...late],
       }));
       if (Number.isSafeInteger(limit) && limit > 0 && members.length >= limit) break;
@@ -159,6 +234,8 @@ export function parseFlagNumber(argv, flag, fallback) {
 
 // Unified entry point for all dry runs: reads `--snapshot <world.sqlite>` when
 // supplied, otherwise synthesizes a deterministic generic cohort of `count` Threads.
+// When `calibratedFor` is given and the loaded cohort size differs, emits a
+// warning on stderr and returns it in `warning`.
 export function loadDryRunCohort({
   argv = [],
   snapshotPath = null,
@@ -166,26 +243,46 @@ export function loadDryRunCohort({
   seed = "fibre-dry-run-cohort",
   city = null,
   onlyAwake = false,
+  livedSince = null,
+  livedUntil = null,
   limit = null,
+  calibratedFor = null,
+  quiet = false,
 } = {}) {
   const resolvedSnapshot = snapshotPath ?? parseFlagString(argv, "--snapshot", null);
   const resolvedCity = city ?? parseFlagString(argv, "--city", null);
   const resolvedAwake = onlyAwake || (Array.isArray(argv) && argv.includes("--awake"));
+  const resolvedLivedSince = livedSince ?? parseFlagString(argv, "--lived-since", null);
+  const resolvedLivedUntil = livedUntil ?? parseFlagString(argv, "--lived-until", null);
   const resolvedLimit = limit ?? parseFlagNumber(argv, "--limit", null);
+  let source = "synthetic";
+  let threads;
   if (resolvedSnapshot) {
-    const threads = snapshotCohort(resolvedSnapshot, {
+    source = "snapshot";
+    threads = snapshotCohort(resolvedSnapshot, {
       city: resolvedCity,
       onlyAwake: resolvedAwake,
+      livedSince: resolvedLivedSince,
+      livedUntil: resolvedLivedUntil,
       limit: resolvedLimit,
     });
-    return Object.freeze({ source: "snapshot", snapshotPath: resolvedSnapshot, threads });
+  } else {
+    const resolvedCount = parseFlagNumber(argv, "--count", count);
+    const resolvedSeed = parseFlagString(argv, "--seed", seed);
+    threads = syntheticCohort({ count: resolvedCount, seed: resolvedSeed });
   }
-  const resolvedCount = parseFlagNumber(argv, "--count", count);
-  const resolvedSeed = parseFlagString(argv, "--seed", seed);
+  let warning = null;
+  if (Number.isSafeInteger(calibratedFor) && calibratedFor > 0 && threads.length !== calibratedFor) {
+    warning = `cohort has ${threads.length} Thread${threads.length === 1 ? "" : "s"}, `
+      + `but this dry run is calibrated for ${calibratedFor} `
+      + `(use --lived-since/--lived-until, --city, or --limit ${calibratedFor} to match)`;
+    if (!quiet) process.stderr.write(`warning: ${warning}\n`);
+  }
   return Object.freeze({
-    source: "synthetic",
-    snapshotPath: null,
-    threads: syntheticCohort({ count: resolvedCount, seed: resolvedSeed }),
+    source,
+    snapshotPath: resolvedSnapshot ?? null,
+    threads,
+    warning,
   });
 }
 

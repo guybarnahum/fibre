@@ -126,6 +126,7 @@ export function run({ days = 21, seed = 1, k = SPECIES, voice = 1, narrowed = tr
     const g = genesOf(m);
     return [m.name, stubborn ? g : { ...g, standing: [...g.standing.slice(0, 5), 0] }];
   }));
+  // Acts each perceived from each, oldest first; pairs meet at staging's rates.
   const heard = Object.fromEntries(names.map((a) => [a, Object.fromEntries(names.filter((b) => b !== a).map((b) => [b, []]))]));
   const pairs = names.flatMap((a, i) => names.slice(i + 1).map((b) => [a, b]));
   const rate = new Map(pairs.map((pair) => [pair.join("|"), k.pairRate[Math.floor(rand() * k.pairRate.length)]]));
@@ -134,6 +135,7 @@ export function run({ days = 21, seed = 1, k = SPECIES, voice = 1, narrowed = tr
   if (narrowed) { base.ordinary += base.credited * k.agreementShare; base.credited *= 1 - k.agreementShare; }
   for (let day = 0; day < days; day += 1) {
     for (const [a, b] of pairs) {
+      // Seeking someone out: a withdrawing Body in rivalry seeks them less.
       const seek = (x, y) => { const f = feltToward(heard[x][y], genes[x], { perPerson, k });
         return provocation && genes[x].provocation[0] === "withdraw" && f.rivalry > 0 ? 1 - Math.min(0.8, f.rivalry) : 1; };
       const times = Math.floor(rate.get(`${a}|${b}`) * seek(a, b) * seek(b, a) + rand());
@@ -146,11 +148,15 @@ export function run({ days = 21, seed = 1, k = SPECIES, voice = 1, narrowed = tr
           const answer = !provocation ? "confront" : g.provocation[0];
           const contest = answer === "confront" ? f.rivalry : answer === "deflect" ? 0.2 * f.rivalry : 0;
           const defer = (answer === "appease" ? f.rivalry : 0) + f.regard;
+          // The voice takes a stance as the Body answers what it feels toward
+          // this person (softmax over pulls, at staging's own odds when
+          // nothing is felt), then an act of that stance in staging's mix.
           const stance = draw(rand, { contest: (STANCE.contest + k.disagreement) * Math.exp(voice * contest / k.temperature),
             defer: STANCE.defer * Math.exp(voice * defer / k.temperature), along: STANCE.along });
           const act = draw(rand, Object.fromEntries(Object.entries(base).filter(([act]) => STANCE_OF[act] === stance)));
           heard[listener][speaker].push(act);
           log.push({ day, speaker, listener, act, rivalry: f.rivalry, regard: f.regard });
+          // A withdrawing Body in rivalry ends the talk.
           if (provocation && answer === "withdraw" && f.rivalry > 0 && rand() < f.rivalry) break;
           speaker = listener;
         }
@@ -170,6 +176,7 @@ export function measure(options, seeds) {
   const pairRivalry = new Map(), rivalTalks = [], otherTalks = [];
   for (let seed = 1; seed <= seeds; seed += 1) {
     const { log, final, pairs, talks, rate } = run({ ...options, seed, cohort });
+    // Talks a rival pair kept up, against what its rate would give.
     for (const [a, b] of pairs) {
       const expected = rate.get(`${a}|${b}`) * ((options.days ?? 21) - 7);
       if (expected === 0) continue;
@@ -224,6 +231,14 @@ function report({ days, seeds, voice, cohort, source }) {
     ["genes: rivalry felt rises with self-regard (ρ > 0.3)", spearmanRho(self, rivalry) > 0.3, `ρ ${r2(spearmanRho(self, rivalry))}`],
     ["genes: a pair's rivalry rises with its lower self-regard (ρ > 0.3)", spearmanRho(pairSelf, Object.values(m.pairRivalry)) > 0.3,
       `ρ ${r2(spearmanRho(pairSelf, Object.values(m.pairRivalry)))}`],
+    // Stubbornness only keeps a high self-view from being revised away: among
+    // Bodies that hold themselves high, the most stubborn feels most rivalry.
+    ["genes: among high self-regard (≥ 0.5), the most stubborn feels most rivalry",
+      (() => {
+        const high = names.filter((n) => genesByName[n].standing[4] >= 0.5).sort((a, b) => genesByName[b].standing[5] - genesByName[a].standing[5]);
+        return high.length <= 1 || high.every((n) => m.perThread[high[0]].rivalry >= m.perThread[n].rivalry);
+      })(),
+      names.filter((n) => genesByName[n].standing[4] >= 0.5).map((n) => `${n} stub ${genesByName[n].standing[5]} → ${r2(m.perThread[n].rivalry)}`).join(", ") || "none"],
     ["those who hold each other above stay out of rivalry (no mutual rivalry in a pair below 0.5 self-regard)",
       Object.entries(m.pairRivalry).every(([key, v]) => { const [a, b] = key.split("–"); return Math.min(genesByName[a].standing[4], genesByName[b].standing[4]) >= 0.5 || v < 0.05; }),
       Object.entries(m.pairRivalry).filter(([key, v]) => { const [a, b] = key.split("–"); return Math.min(genesByName[a].standing[4], genesByName[b].standing[4]) < 0.5 && v >= 0.05; }).map(([key]) => key).join(", ") || "none"],
@@ -251,7 +266,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const days = parseFlagNumber(argv, "--days", 21);
   const seeds = parseFlagNumber(argv, "--seeds", 30);
   const voice = parseFlagNumber(argv, "--voice", 1);
-  const loaded = loadDryRunCohort({ argv, count: 8, seed: "rivalry-cohort" });
+  const loaded = loadDryRunCohort({ argv, count: 8, seed: "rivalry-cohort", calibratedFor: 8 });
   const o = { days, seeds, voice, cohort: loaded.threads, source: loaded.source };
   report(o);
   ablations(o);
