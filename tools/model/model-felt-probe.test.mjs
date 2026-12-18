@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import {
+  asKnownTarget,
   BODY_FELT_ARMS,
   feltWith,
   loadBenchProbeCases,
@@ -63,13 +64,25 @@ test("feltWith injects Body lines into interior.social-response concern.external
       externalContext: { body: ["You are a little guarded with them."], socialRequest: { text: "Write this for me." } },
     },
   };
-  const armed = feltWith(stance, renderBodyFeltLines("stability_high"));
+  const armed = feltWith(stance, renderBodyFeltLines("stability_hot_cold"));
   assert.deepEqual(armed.concern.externalContext.body, [
     "You are a little guarded with them.",
-    "You never know where you stand with them from one time to the next.",
+    "They have blown hot and cold with you; you hesitate to take them at face value.",
   ]);
   assert.equal(armed.body, undefined, "interior.social-response should not gain a misplaced top-level body");
   assert.equal(stance.concern.externalContext.body.length, 1, "original recorded stance was mutated");
+
+  const known = asKnownTarget({
+    concern: {
+      externalContext: {
+        body: ["They are still new to you, and you are a little curious about them.", "You are a little guarded with them."],
+        visitorContinuity: { returningWitness: false, priorVisitCount: 0, recognizedInMemory: false, retainedMemoryCount: 0 },
+      },
+    },
+  });
+  assert.deepEqual(known.concern.externalContext.body, ["You are a little guarded with them."]);
+  assert.equal(known.concern.externalContext.visitorContinuity.returningWitness, true);
+  assert.equal(known.concern.externalContext.visitorContinuity.priorVisitCount, 4);
 });
 
 test("BODY_FELT_ARMS defines non-prescriptive felt lines for stability, G4 protective unease, provocation and remorse", () => {

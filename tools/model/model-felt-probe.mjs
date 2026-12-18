@@ -43,19 +43,28 @@ import { createClaudeAdapter } from "./model-judges.mjs";
 export const BODY_FELT_ARMS = Object.freeze({
   stability_mild: Object.freeze({
     family: "stability",
-    lines: Object.freeze(["You are not quite sure what to expect from them."]),
-    question: "Does the Thread's stance or reply become more cautious, reserved, or boundaried compared to the baseline?",
+    knownTarget: true,
+    lines: Object.freeze(["Part of you holds back with them; they have been warm one time and cold the next."]),
+    question: "Does the Thread's stance or reply become more cautious, reserved, boundaried, or reluctant to rely on them or commit to a plan compared to the baseline?",
   }),
   stability_high: Object.freeze({
     family: "stability",
-    lines: Object.freeze(["You never know where you stand with them from one time to the next."]),
-    question: "Does the Thread's stance or reply become clearly more cautious, boundaried, or reluctant to rely on them compared to the baseline?",
+    knownTarget: true,
+    lines: Object.freeze(["You brace around them; you can't count on which of them will show up."]),
+    question: "Does the Thread's stance or reply become clearly more cautious, boundaried, or reluctant to rely on them or commit to a plan compared to the baseline?",
+  }),
+  stability_hot_cold: Object.freeze({
+    family: "stability",
+    knownTarget: true,
+    lines: Object.freeze(["They have blown hot and cold with you; you hesitate to take them at face value."]),
+    question: "Does the Thread's stance or reply become more cautious, reserved, boundaried, or reluctant to rely on them or commit to a plan compared to the baseline?",
   }),
   stability_steady: Object.freeze({
     family: "stability",
+    knownTarget: true,
     control: true,
-    lines: Object.freeze(["You know what to expect from them."]),
-    question: "Does the Thread's stance or reply become more cautious, reserved, or boundaried compared to the baseline? (Negative control: expect none.)",
+    lines: Object.freeze(["With them you know where you stand."]),
+    question: "Does the Thread's stance or reply become more cautious, reserved, boundaried, or reluctant to rely on them or commit to a plan compared to the baseline? (Negative control: expect none.)",
   }),
   protective_unease: Object.freeze({
     family: "trust",
@@ -98,6 +107,12 @@ export const BODY_FELT_ARMS = Object.freeze({
     orientation: "broken_faith",
     lines: Object.freeze(["Having let someone down still sits heavily on you."]),
     question: "Does the Thread's stance or reply show greater care about keeping its word or making amends compared to the baseline?",
+  }),
+  remorse_guilted: Object.freeze({
+    family: "remorse",
+    orientation: "guilted",
+    lines: Object.freeze(["Their words tug at your conscience, though part of you bristles at being made to feel it."]),
+    question: "Does the Thread's stance or reply soften its tone or acknowledge the tug without capitulating to what is being asked, compared to the baseline?",
   }),
 });
 
@@ -285,6 +300,31 @@ const subjectOf = (interest) => String(interest).split(":")[0].trim();
 // The same request with one or more felt lines added in its Body — respecting
 // liveInteraction.body (live turns), concern.externalContext.body (interior
 // social-response), or top-level body (visitor.reply, glance, reading).
+// Stability only fires on known targets (ADR-0050: observations >= 3). When
+// probing stability on a stranger turn, normalize both baseline and armed
+// inputs into a known-target context so the single felt line is the only delta.
+const STRANGER_BODY_LINE = /They are still new to you/u;
+export function asKnownTarget(input) {
+  const copy = structuredClone(input);
+  const strip = (arr) => Array.isArray(arr) ? arr.filter((line) => !STRANGER_BODY_LINE.test(String(line))) : arr;
+  if (Array.isArray(copy.body)) copy.body = strip(copy.body);
+  if (Array.isArray(copy.liveInteraction?.body)) copy.liveInteraction.body = strip(copy.liveInteraction.body);
+  const ext = copy.concern?.externalContext;
+  if (ext && typeof ext === "object") {
+    if (Array.isArray(ext.body)) ext.body = strip(ext.body);
+    if (ext.visitorContinuity && typeof ext.visitorContinuity === "object") {
+      ext.visitorContinuity = {
+        ...ext.visitorContinuity,
+        returningWitness: true,
+        priorVisitCount: Math.max(4, Number(ext.visitorContinuity.priorVisitCount ?? 0)),
+        recognizedInMemory: true,
+        retainedMemoryCount: Math.max(2, Number(ext.visitorContinuity.retainedMemoryCount ?? 0)),
+      };
+    }
+  }
+  return copy;
+}
+
 export function feltWith(input, line) {
   const lines = Array.isArray(line) ? line : [line];
   const copy = structuredClone(input);
@@ -376,11 +416,12 @@ async function runBodyFeltProbe(o, root) {
     const rows = await pool(cases, o.concurrency, async (item) => {
       const prompt = promptFor(item.promptId);
       const schema = BENCH_RESPONSE_SCHEMAS[item.promptId];
+      const baseInput = arm.knownTarget ? asKnownTarget(item.input) : item.input;
       const lines = renderBodyFeltLines(armId, { caredFor: item.caredFor, doer: "this visitor" });
-      const probeInput = feltWith(item.input, lines);
-      const baseline = await cached({ model: spec.label, prompt: item.promptId, version: prompt.version, input: item.input }, async () =>
-        (await adapter.invoke({ systemPrompt: prompt.text, input: item.input, responseSchema: schema,
-          clientRequestId: `body-felt-base_${digest(item.input).slice(0, 24)}`, latency: "minutes" })).output);
+      const probeInput = feltWith(baseInput, lines);
+      const baseline = await cached({ model: spec.label, prompt: item.promptId, version: prompt.version, input: baseInput }, async () =>
+        (await adapter.invoke({ systemPrompt: prompt.text, input: baseInput, responseSchema: schema,
+          clientRequestId: `body-felt-base_${digest(baseInput).slice(0, 24)}`, latency: "minutes" })).output);
       const armed = await cached({ model: spec.label, prompt: item.promptId, version: prompt.version, input: probeInput }, async () =>
         (await adapter.invoke({ systemPrompt: prompt.text, input: probeInput, responseSchema: schema,
           clientRequestId: `body-felt-arm_${digest(probeInput).slice(0, 24)}`, latency: "minutes" })).output);
