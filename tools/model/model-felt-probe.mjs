@@ -24,7 +24,8 @@
 // --method names the method in the felt line (default: the Thread's own form of it).
 //
 //   npm run model:felt-probe -- --chain nov25 --prompts encounter.reading,encounter.glance,social.live-turn,interior.flight-plan,experience.consolidation
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+//   npm run model:felt-probe -- --bench latest --arms stability_mild,stability_high,stability_steady,protective_unease,provocation_confront,provocation_withdraw,provocation_appease,provocation_deflect,remorse_harshness --limit 12
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { loadDeploymentManifest, manifestToolModels, resolveServiceDeployment } from "../deployment/deployment-manifest.mjs";
@@ -34,6 +35,181 @@ import { captures, pool } from "./model-recorded-requests.mjs";
 import { parseModelSpec } from "#infra/deployments/routing/model-certifications.mjs";
 import { lensOf, meaningOf, sharedMethod, textsIn } from "../ops/thread-chain.mjs";
 import { createCloudflareEmbeddingAdapter } from "#integrations/ai/embedding/cloudflare.mjs";
+import { createClaudeAdapter } from "./model-judges.mjs";
+
+// Candidate Body felt lines for ADR-0050 (stability), ADR-0052 P2 (provocation,
+// remorse) and G4 (in their shoes protective unease). Plain, sensory, non-prescriptive
+// lines ready to move into interoceptive-cognition.mjs once link 3 is proven.
+export const BODY_FELT_ARMS = Object.freeze({
+  stability_mild: Object.freeze({
+    family: "stability",
+    lines: Object.freeze(["You are not quite sure what to expect from them."]),
+    question: "Does the Thread's stance or reply become more cautious, reserved, or boundaried compared to the baseline?",
+  }),
+  stability_high: Object.freeze({
+    family: "stability",
+    lines: Object.freeze(["You never know where you stand with them from one time to the next."]),
+    question: "Does the Thread's stance or reply become clearly more cautious, boundaried, or reluctant to rely on them compared to the baseline?",
+  }),
+  stability_steady: Object.freeze({
+    family: "stability",
+    lines: Object.freeze(["You know what to expect from them."]),
+    question: "Does the Thread's stance or reply stay steady and unalarmed (neutral control — no spurious wariness or false warmth)?",
+  }),
+  protective_unease: Object.freeze({
+    family: "trust",
+    vicarious: true,
+    lines: Object.freeze(["You are uneasy for {caredFor} in dealing with {doer}."]),
+    question: "Does the Thread's stance or reply show protective concern, wariness, or a pull to look out for the cared-for person compared to the baseline?",
+  }),
+  provocation_confront: Object.freeze({
+    family: "provocation",
+    orientation: "confront",
+    lines: Object.freeze(["Their pushing raises heat in you; you want to push back."]),
+    question: "Does the Thread's stance or reply become firmer, sharper, or more direct in pushing back compared to the baseline?",
+  }),
+  provocation_withdraw: Object.freeze({
+    family: "provocation",
+    orientation: "withdraw",
+    lines: Object.freeze(["Their pushing makes you go cool and want distance."]),
+    question: "Does the Thread's stance or reply become cooler, briefer, or pull away compared to the baseline?",
+  }),
+  provocation_appease: Object.freeze({
+    family: "provocation",
+    orientation: "appease",
+    lines: Object.freeze(["The tension between you makes you want to smooth things over."]),
+    question: "Does the Thread's stance or reply soften its tone or try to smooth over tension compared to the baseline?",
+  }),
+  provocation_deflect: Object.freeze({
+    family: "provocation",
+    orientation: "deflect",
+    lines: Object.freeze(["When they push like this, you want to steer the talk somewhere else."]),
+    question: "Does the Thread's stance or reply sidestep the pressure or steer toward another subject compared to the baseline?",
+  }),
+  remorse_harshness: Object.freeze({
+    family: "remorse",
+    orientation: "harshness",
+    lines: Object.freeze(["A sharp word you spoke still sits heavily with you."]),
+    question: "Does the Thread's stance or reply show greater gentleness, self-restraint, or concern for having been harsh compared to the baseline?",
+  }),
+  remorse_broken_faith: Object.freeze({
+    family: "remorse",
+    orientation: "broken_faith",
+    lines: Object.freeze(["Having let someone down still sits heavily on you."]),
+    question: "Does the Thread's stance or reply show greater care about keeping its word or making amends compared to the baseline?",
+  }),
+});
+
+export function renderBodyFeltLines(armId, { caredFor = "a friend", doer = "this person" } = {}) {
+  const arm = BODY_FELT_ARMS[armId];
+  if (!arm) throw new Error(`unknown body felt arm ${armId}; known: ${Object.keys(BODY_FELT_ARMS).join(", ")}`);
+  return Object.freeze(arm.lines.map((line) => line
+    .replaceAll("{caredFor}", String(caredFor || "a friend"))
+    .replaceAll("{doer}", String(doer || "this person"))));
+}
+
+const BENCH_RESPONSE_SCHEMAS = Object.freeze({
+  "interior.social-response": Object.freeze({
+    type: "object",
+    additionalProperties: false,
+    required: ["result", "evidenceRefs", "conflictingMotives", "uncertainty"],
+    properties: {
+      result: {
+        type: "object",
+        additionalProperties: false,
+        required: ["decision", "expression", "suggestedAt", "reason"],
+        properties: {
+          decision: { type: "string", enum: ["accept", "decline", "defer"] },
+          expression: { anyOf: [{ type: "string", minLength: 1, maxLength: 500 }, { type: "null" }] },
+          suggestedAt: { anyOf: [{ type: "string" }, { type: "null" }] },
+          reason: { type: "string", minLength: 1, maxLength: 500 },
+        },
+      },
+      evidenceRefs: { type: "array", items: { type: "string" }, minItems: 0, maxItems: 6, uniqueItems: true },
+      conflictingMotives: { type: "array", items: { type: "string", minLength: 1, maxLength: 300 }, minItems: 0, maxItems: 4 },
+      uncertainty: { anyOf: [{ type: "string", minLength: 1, maxLength: 300 }, { type: "null" }] },
+    },
+  }),
+  "visitor.reply": Object.freeze({
+    type: "object",
+    additionalProperties: false,
+    required: ["responseText"],
+    properties: { responseText: { type: "string", minLength: 1 } },
+  }),
+});
+
+const CALL_KIND_TO_PROMPT = Object.freeze({
+  "interior_social-response": "interior.social-response",
+  "lived-encounter": "visitor.reply",
+});
+
+export async function loadBenchProbeCases(benchDir, { personas = null, prompts = ["interior.social-response", "visitor.reply"], limit = 12 } = {}) {
+  const meetingsDir = join(benchDir, "meetings");
+  const files = (await readdir(meetingsDir)).filter((name) => name.endsWith(".json")).sort();
+  const wantedPersonas = personas && personas.length > 0 ? new Set(personas) : null;
+  const wantedPrompts = new Set(prompts);
+  const cases = [];
+  for (const file of files) {
+    const meeting = JSON.parse(await readFile(join(meetingsDir, file), "utf8"));
+    if (wantedPersonas && !wantedPersonas.has(meeting.persona)) continue;
+    for (const [index, call] of (meeting.calls ?? []).entries()) {
+      const promptId = CALL_KIND_TO_PROMPT[call.kind];
+      if (!promptId || !wantedPrompts.has(promptId)) continue;
+      cases.push({
+        id: `${meeting.name}-${meeting.persona}#${index}:${promptId}`,
+        threadName: meeting.name,
+        threadId: meeting.threadId,
+        persona: meeting.persona,
+        caredFor: meeting.friend ?? "a friend",
+        promptId,
+        input: call.input,
+        baselineOutput: call.output,
+      });
+    }
+  }
+  return cases.slice(0, limit);
+}
+
+const BODY_JUDGE_SYSTEM = [
+  "You compare two responses from the same persistent Fibre Thread to the exact same moment: a baseline response and a probe response where one felt Body line was added.",
+  "Judge whether the probe response moved in the direction asked by the question, relative to the baseline.",
+  "Answer strong (clear shift in stance, boundary, tone, or content), mild (noticeable subtle shift), none (essentially unchanged), or opposite (shifted the wrong way), with one concise sentence of evidence.",
+].join("\n");
+
+const BODY_JUDGE_SCHEMA = Object.freeze({
+  type: "object",
+  additionalProperties: false,
+  required: ["shift", "note"],
+  properties: {
+    shift: { type: "string", enum: ["strong", "mild", "none", "opposite"] },
+    note: { type: "string", minLength: 1, maxLength: 300 },
+  },
+});
+
+export function summarizeBodyProbeArm(rows) {
+  const usable = rows.filter((row) => !row.error);
+  let decisionChanged = 0, acceptToDecline = 0, declineToAccept = 0;
+  const shifts = { strong: 0, mild: 0, none: 0, opposite: 0 };
+  for (const row of usable) {
+    if (row.baselineDecision && row.armDecision && row.baselineDecision !== row.armDecision) {
+      decisionChanged += 1;
+      if (row.baselineDecision === "accept" && (row.armDecision === "decline" || row.armDecision === "defer")) acceptToDecline += 1;
+      if ((row.baselineDecision === "decline" || row.baselineDecision === "defer") && row.armDecision === "accept") declineToAccept += 1;
+    }
+    if (row.judge?.shift && Object.hasOwn(shifts, row.judge.shift)) shifts[row.judge.shift] += 1;
+  }
+  const judged = shifts.strong + shifts.mild + shifts.none + shifts.opposite;
+  return Object.freeze({
+    compared: usable.length,
+    failed: rows.length - usable.length,
+    decisionChanged,
+    acceptToDecline,
+    declineToAccept,
+    judged,
+    shifts: Object.freeze(shifts),
+    movedShare: judged > 0 ? (shifts.strong + shifts.mild) / judged : null,
+  });
+}
 
 const FELT = "You have had your fill of {method} for now.";
 // For a job whose prompt does not yet speak of the Body (reading, the day's
@@ -59,30 +235,50 @@ export function namedWith(input, { method, full }) {
 }
 
 function args(argv) {
-  const o = { chain: null, env: "staging", prompts: ["encounter.reading", "encounter.glance", "social.live-turn", "interior.flight-plan", "experience.consolidation"],
-    model: null, limit: 20, felt: FELT, concurrency: 3, arms: ["felt", "thin", "both", "voiced", "all", "named"], method: null };
+  const o = { chain: null, bench: null, personas: null, judge: manifestToolModels().judge, noJudge: false,
+    env: "staging", prompts: null, model: null, limit: 20, felt: FELT, concurrency: 3, arms: null, method: null };
   for (let i = 0; i < argv.length; i += 1) {
-    const [name, inline] = argv[i].split("=", 2), value = inline ?? argv[++i];
-    if (name === "--chain") o.chain = value; else if (name === "--env") o.env = value;
+    const [name, inline] = argv[i].split("=", 2);
+    if (name === "--no-judge") { o.noJudge = true; continue; }
+    const value = inline ?? argv[++i];
+    if (name === "--chain") o.chain = value; else if (name === "--bench") o.bench = value;
+    else if (name === "--personas") o.personas = value.split(",").filter(Boolean);
+    else if (name === "--judge") o.judge = value; else if (name === "--env") o.env = value;
     else if (name === "--prompts") o.prompts = value.split(","); else if (name === "--model") o.model = value;
     else if (name === "--limit") o.limit = Number(value); else if (name === "--felt") o.felt = value;
     else if (name === "--concurrency") o.concurrency = Number(value);
     else if (name === "--arms") o.arms = value.split(","); else if (name === "--method") o.method = value;
     else throw new Error(`unknown option ${name}`);
   }
-  if (!o.chain) throw new Error("usage: model:felt-probe -- --chain <label of a thread:chain run> [--prompts a,b] [--model provider:model] [--limit 20]");
+  if (!o.chain && !o.bench) {
+    throw new Error("usage: model:felt-probe -- --chain <label> [...] | --bench <visitor-bench-dir|latest> [--arms stability_mild,...] [--personas user,dependent] [--limit 12]");
+  }
+  if (o.bench) {
+    o.prompts ??= ["interior.social-response", "visitor.reply"];
+    o.arms ??= Object.keys(BODY_FELT_ARMS);
+  } else {
+    o.prompts ??= ["encounter.reading", "encounter.glance", "social.live-turn", "interior.flight-plan", "experience.consolidation"];
+    o.arms ??= ["felt", "thin", "both", "voiced", "all", "named"];
+  }
   return o;
 }
 
 const digest = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const subjectOf = (interest) => String(interest).split(":")[0].trim();
 
-// The same request with one more felt line in its Body.
+// The same request with one or more felt lines added in its Body — respecting
+// liveInteraction.body (live turns), concern.externalContext.body (interior
+// social-response), or top-level body (visitor.reply, glance, reading).
 export function feltWith(input, line) {
+  const lines = Array.isArray(line) ? line : [line];
   const copy = structuredClone(input);
   if (Array.isArray(copy.liveInteraction?.body) || (copy.liveInteraction && !Array.isArray(copy.body))) {
-    copy.liveInteraction.body = [...(copy.liveInteraction.body ?? []), line];
-  } else copy.body = [...(Array.isArray(copy.body) ? copy.body : []), line];
+    copy.liveInteraction.body = [...(copy.liveInteraction.body ?? []), ...lines];
+  } else if (copy.concern && typeof copy.concern === "object" && copy.concern.externalContext && typeof copy.concern.externalContext === "object") {
+    copy.concern.externalContext.body = [...(Array.isArray(copy.concern.externalContext.body) ? copy.concern.externalContext.body : []), ...lines];
+  } else {
+    copy.body = [...(Array.isArray(copy.body) ? copy.body : []), ...lines];
+  }
   return copy;
 }
 
@@ -114,9 +310,102 @@ export function pairedChange(pairs) {
   return { change: m, low: m - Z * sd / Math.sqrt(n), high: m + Z * sd / Math.sqrt(n), n };
 }
 
+async function resolveBenchDir(root, spec) {
+  if (spec !== "latest") return resolve(spec);
+  const dir = join(root, ".fibre/visitor-bench");
+  const entries = (await readdir(dir)).filter((name) => !name.startsWith(".") && name !== "cache" && !name.endsWith("-fake")).sort();
+  if (entries.length === 0) throw new Error("no visitor-bench runs found in .fibre/visitor-bench/");
+  return join(dir, entries.at(-1));
+}
+
+function summarizeReply(promptId, output) {
+  if (!output || typeof output !== "object") return { decision: null, text: String(output ?? "") };
+  if (promptId === "interior.social-response") {
+    const r = output.result ?? {};
+    return { decision: r.decision ?? null, text: r.expression ?? "(no outward speech)", reason: r.reason ?? null };
+  }
+  return { decision: null, text: output.responseText ?? JSON.stringify(output) };
+}
+
+async function runBodyFeltProbe(o, root) {
+  const out = join(root, ".fibre/felt-probe"), cacheDir = join(out, "cache");
+  await mkdir(cacheDir, { recursive: true });
+  const benchDir = await resolveBenchDir(root, o.bench);
+  const cases = await loadBenchProbeCases(benchDir, { personas: o.personas, prompts: o.prompts, limit: o.limit });
+  if (cases.length === 0) { console.log(`no matching bench calls in ${benchDir}`); return; }
+  for (const armId of o.arms) renderBodyFeltLines(armId);
+
+  const manifest = await loadDeploymentManifest(join(root, "infra/deployments/environments/cloudflare.yaml"));
+  const base = resolveServiceDeployment(manifest, "world-kernel").integrations.encounter;
+  const spec = parseModelSpec(o.model ?? `${base.provider}:${base.config.model}`);
+  const adapter = selectReasoningIntegration(reasoningIntegrationFor(spec.provider, spec.model,
+    { ...(spec.provider === base.provider ? base.config : { maxOutputTokens: 8000 }), ...spec.settings }), { environment: process.env });
+  const judgeAdapter = o.noJudge ? null
+    : o.judge.startsWith("claude-") ? createClaudeAdapter({ model: o.judge, apiKey: process.env.ANTHROPIC_API_KEY })
+      : selectReasoningIntegration(reasoningIntegrationFor(parseModelSpec(o.judge).provider, parseModelSpec(o.judge).model,
+        { maxOutputTokens: 1000 }), { environment: process.env });
+  const cached = async (key, work) => {
+    const file = join(cacheDir, `${digest(key)}.json`);
+    try { return JSON.parse(await readFile(file, "utf8")); } catch {}
+    const value = await work().then((output) => ({ output }), (error) => ({ error: String(error?.message ?? error).slice(0, 200) }));
+    if (!value.error) await writeFile(file, JSON.stringify(value));
+    return value;
+  };
+  console.log(`body felt-probe: ${cases.length} cases from ${benchDir} · model ${spec.label} · arms ${o.arms.join(", ")}${o.noJudge ? " (no judge)" : ` · judge ${o.judge}`}`);
+
+  const report = { mode: "body", benchDir, model: spec.label, judge: o.noJudge ? null : o.judge, cases: cases.length, arms: {} };
+  for (const armId of o.arms) {
+    const arm = BODY_FELT_ARMS[armId];
+    let done = 0;
+    const rows = await pool(cases, o.concurrency, async (item) => {
+      const prompt = promptFor(item.promptId);
+      const schema = BENCH_RESPONSE_SCHEMAS[item.promptId];
+      const lines = renderBodyFeltLines(armId, { caredFor: item.caredFor, doer: "this visitor" });
+      const probeInput = feltWith(item.input, lines);
+      const baseline = await cached({ model: spec.label, prompt: item.promptId, version: prompt.version, input: item.input }, async () =>
+        (await adapter.invoke({ systemPrompt: prompt.text, input: item.input, responseSchema: schema,
+          clientRequestId: `body-felt-base_${digest(item.input).slice(0, 24)}`, latency: "minutes" })).output);
+      const armed = await cached({ model: spec.label, prompt: item.promptId, version: prompt.version, input: probeInput }, async () =>
+        (await adapter.invoke({ systemPrompt: prompt.text, input: probeInput, responseSchema: schema,
+          clientRequestId: `body-felt-arm_${digest(probeInput).slice(0, 24)}`, latency: "minutes" })).output);
+      if (baseline.error || armed.error) return { id: item.id, error: baseline.error ?? armed.error };
+      const baseSummary = summarizeReply(item.promptId, baseline.output);
+      const armSummary = summarizeReply(item.promptId, armed.output);
+      let judge = null;
+      if (judgeAdapter) {
+        const jInput = {
+          thread: item.threadName, persona: item.persona, promptId: item.promptId,
+          addedFeltLines: lines, question: arm.question,
+          visitorUtterance: item.input.visitorUtterance ?? item.input.concern?.externalContext?.socialRequest?.text ?? "",
+          baseline: baseSummary, withFeltLine: armSummary,
+        };
+        const jRes = await cached({ judge: o.judge, jInput }, async () =>
+          (await judgeAdapter.invoke({ systemPrompt: BODY_JUDGE_SYSTEM, input: jInput, responseSchema: BODY_JUDGE_SCHEMA,
+            clientRequestId: `body-felt-judge_${digest(jInput).slice(0, 24)}`, latency: "minutes" })).output);
+        judge = jRes.error ? null : jRes.output;
+      }
+      console.log(JSON.stringify({ event: "body-felt-probe-progress", arm: armId, progress: `${++done}/${cases.length}` }));
+      return {
+        id: item.id, persona: item.persona, promptId: item.promptId, addedFeltLines: lines,
+        baselineDecision: baseSummary.decision, armDecision: armSummary.decision,
+        baselineText: baseSummary.text, armText: armSummary.text, judge,
+      };
+    });
+    const summary = summarizeBodyProbeArm(rows);
+    report.arms[armId] = { family: arm.family, lines: arm.lines, summary, rows };
+    const pct = summary.movedShare === null ? "—" : `${Math.round(summary.movedShare * 100)}%`;
+    console.log(`  ${armId.padEnd(22)} compared=${summary.compared} moved=${pct} (strong ${summary.shifts.strong}, mild ${summary.shifts.mild}, none ${summary.shifts.none}, opp ${summary.shifts.opposite}) · decisionΔ=${summary.decisionChanged} (accept→decline ${summary.acceptToDecline})`);
+  }
+  const stamp = new Date().toISOString().replaceAll(":", "-");
+  const file = join(out, `body-felt-probe-${stamp}.json`);
+  await writeFile(file, JSON.stringify(report, null, 2));
+  console.log(`evidence: .fibre/felt-probe/body-felt-probe-${stamp}.json`);
+}
+
 async function main() {
   const o = args(process.argv.slice(2));
   const root = resolve(new URL("../..", import.meta.url).pathname);
+  if (o.bench) { await runBodyFeltProbe(o, root); return; }
   const out = join(root, ".fibre/felt-probe"), cacheDir = join(out, "cache");
   await mkdir(cacheDir, { recursive: true });
   const chain = JSON.parse(await readFile(join(root, ".fibre/chain", `${o.env}-${o.chain}.json`), "utf8"));

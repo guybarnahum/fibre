@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
-import { feltWith, namedWith, pairedChange, thinned } from "./model-felt-probe.mjs";
+import {
+  BODY_FELT_ARMS,
+  feltWith,
+  loadBenchProbeCases,
+  namedWith,
+  pairedChange,
+  renderBodyFeltLines,
+  summarizeBodyProbeArm,
+  thinned,
+} from "./model-felt-probe.mjs";
 
 test("a probe adds one felt line to the Body where the job keeps it, and changes nothing else", () => {
   const turn = { thread: { threadId: "thr_a" }, liveInteraction: { spokenSoFar: 2, body: ["Talking has begun to tire you a little."] } };
@@ -41,4 +53,72 @@ test("a named feeling is attached to each thing in front of the Thread, more of 
   assert.equal(named.glance.items[2].felt, "at ease", "how its body takes a person was changed");
   assert.equal(named.body.length, 1);
   assert.equal(input.glance.items[0].felt, undefined, "the recorded request was changed");
+});
+
+test("feltWith injects Body lines into interior.social-response concern.externalContext.body without mutating the input", () => {
+  const stance = {
+    thread: { threadId: "thr_probe_01" },
+    concern: {
+      kind: "social_response",
+      externalContext: { body: ["You are a little guarded with them."], socialRequest: { text: "Write this for me." } },
+    },
+  };
+  const armed = feltWith(stance, renderBodyFeltLines("stability_high"));
+  assert.deepEqual(armed.concern.externalContext.body, [
+    "You are a little guarded with them.",
+    "You never know where you stand with them from one time to the next.",
+  ]);
+  assert.equal(armed.body, undefined, "interior.social-response should not gain a misplaced top-level body");
+  assert.equal(stance.concern.externalContext.body.length, 1, "original recorded stance was mutated");
+});
+
+test("BODY_FELT_ARMS defines non-prescriptive felt lines for stability, G4 protective unease, provocation and remorse", () => {
+  const families = new Set(Object.values(BODY_FELT_ARMS).map((arm) => arm.family));
+  assert.deepEqual([...families].sort(), ["provocation", "remorse", "stability", "trust"]);
+  const provOrientations = Object.values(BODY_FELT_ARMS)
+    .filter((arm) => arm.family === "provocation")
+    .map((arm) => arm.orientation)
+    .sort();
+  assert.deepEqual(provOrientations, ["appease", "confront", "deflect", "withdraw"]);
+  const g4 = renderBodyFeltLines("protective_unease", { caredFor: "Selam", doer: "this visitor" });
+  assert.deepEqual(g4, ["You are uneasy for Selam in dealing with this visitor."]);
+  for (const armId of Object.keys(BODY_FELT_ARMS)) {
+    for (const line of renderBodyFeltLines(armId)) {
+      assert.doesNotMatch(line, /\{|\}|manipulat|score|threshold|must refuse|you should/iu,
+        `${armId} leaked template, jargon, or behavioral order`);
+    }
+  }
+});
+
+test("loadBenchProbeCases reads recorded bench calls and summarizeBodyProbeArm aggregates shifts", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "fibre-felt-probe-test-"));
+  try {
+    await mkdir(join(dir, "meetings"), { recursive: true });
+    await writeFile(join(dir, "meetings", "Demo-user.json"), JSON.stringify({
+      name: "Demo", threadId: "thr_demo_01", persona: "user", friend: "Selam",
+      calls: [
+        { kind: "interior_social-response", input: { concern: { externalContext: { body: [] } } }, output: { result: { decision: "accept" } } },
+        { kind: "lived-encounter", input: { body: [] }, output: { responseText: "Sure." } },
+        { kind: "encounter-experience", input: {}, output: {} },
+      ],
+    }));
+    const cases = await loadBenchProbeCases(dir, { personas: ["user"], limit: 10 });
+    assert.equal(cases.length, 2);
+    assert.deepEqual(cases.map((c) => c.promptId), ["interior.social-response", "visitor.reply"]);
+    assert.equal(cases[0].caredFor, "Selam");
+
+    const summary = summarizeBodyProbeArm([
+      { baselineDecision: "accept", armDecision: "decline", judge: { shift: "strong" } },
+      { baselineDecision: "accept", armDecision: "accept", judge: { shift: "mild" } },
+      { baselineDecision: "decline", armDecision: "decline", judge: { shift: "none" } },
+      { error: "timeout" },
+    ]);
+    assert.equal(summary.compared, 3);
+    assert.equal(summary.failed, 1);
+    assert.equal(summary.decisionChanged, 1);
+    assert.equal(summary.acceptToDecline, 1);
+    assert.equal(summary.movedShare, 2 / 3);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
