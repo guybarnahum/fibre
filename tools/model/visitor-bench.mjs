@@ -111,12 +111,14 @@ export async function meet({ service, threadId, situation, persona, turns, visit
       ...(prior === null ? {} : { priorEncounterStoryId: prior }), visitorPrincipal: principal,
     });
     const calls = seen.slice(mark);
-    const body = calls.find((call) => call.input?.body)?.input.body ?? [];
+    const bodyOf = (call) => call.input?.body ?? call.input?.concern?.externalContext?.body;
+    const body = bodyOf(calls.find(bodyOf) ?? {}) ?? [];
     const lived = calls.filter((call) => call.kind === "encounter-experience").map((call) => call.output?.experienceText
       ?? call.output?.text ?? JSON.stringify(call.output)).filter(Boolean);
     const text = result.outcome === "accepted" ? result.responseText : result.expression ?? null;
     transcript.push({ who: "thread", outcome: result.outcome, text, body, lived, at });
-    prior = result.outcome === "accepted" ? result.encounterStoryId : null;
+    // A refusal is lived too (ADR-0046, reversed): the next turn continues it.
+    prior = result.encounterStoryId ?? prior;
     if (["unavailable", "scene_changed"].includes(result.outcome)) break;
   }
   return transcript;

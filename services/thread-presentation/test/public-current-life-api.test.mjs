@@ -111,6 +111,7 @@ test("public encounter exposes only outward participation and accepted encounter
           outcome:"decline",
           situationId:"sit_public_encounter",
           expression:"Not right now, thanks.",
+          encounterStoryId:"enc_public_refusal",
           suggestedAt:null,
           reason:"private reason must never cross Presentation",
           cognition:{ evidenceRefs:["mem_private"] },
@@ -143,6 +144,7 @@ test("public encounter exposes only outward participation and accepted encounter
     outcome:"declined",
     situationId:"sit_public_encounter",
     expression:"Not right now, thanks.",
+    encounterStoryId:"enc_public_refusal",
   });
 
   const unavailable=await api.fetch(new Request(

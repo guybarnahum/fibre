@@ -68,15 +68,15 @@ test("words naming the machinery or an assistant are caught; a life's words are 
   assert.equal(found.assistantWords.length, 1);
 });
 
-test("the meeting goes turn by turn on the World path, continuing only what was accepted", async () => {
+test("the meeting goes turn by turn on the World path, continuing what was lived, refusals too", async () => {
   const calls = [];
   const outcomes = ["decline", "accepted", "accepted"];
   const seen = [];
   const service = { async encounter(input) {
     calls.push(input);
     const outcome = outcomes[calls.length - 1];
-    seen.push({ kind: "visitor-meeting-stance", input: { body: ["a little wary"] }, output: {} });
-    if (outcome !== "accepted") return { outcome, expression: "Not now." };
+    seen.push({ kind: "visitor-meeting-stance", input: { concern: { externalContext: { body: ["a little wary"] } } }, output: {} });
+    if (outcome !== "accepted") return { outcome, expression: "Not now.", encounterStoryId: `enc_${calls.length}` };
     seen.push({ kind: "encounter-experience", input: {}, output: { experienceText: "A stranger asked me something odd." } });
     return { outcome, responseText: `reply ${calls.length}`, encounterStoryId: `enc_${calls.length}` };
   } };
@@ -87,7 +87,7 @@ test("the meeting goes turn by turn on the World path, continuing only what was 
     visitor, principal: "person_vbench-friendly-a", startAt: "2026-12-07T18:40:00.000Z", seen });
   assert.deepEqual(transcript.map((l) => l.text), ["first", "Not now.", "second", "reply 2", "third", "reply 3"]);
   assert.equal(calls[0].priorEncounterStoryId, undefined);
-  assert.equal(calls[1].priorEncounterStoryId, undefined, "a declined turn continues nothing");
+  assert.equal(calls[1].priorEncounterStoryId, "enc_1", "a refusal is lived; the next turn continues it");
   assert.equal(calls[2].priorEncounterStoryId, "enc_2");
   assert.deepEqual(calls.map((c) => c.at), ["2026-12-07T18:40:00.000Z", "2026-12-07T18:42:00.000Z", "2026-12-07T18:44:00.000Z"]);
   assert.deepEqual(transcript[3].lived, ["A stranger asked me something odd."]);

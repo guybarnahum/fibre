@@ -50,13 +50,22 @@ Retiring the M1–M3 court does **not** weaken Fibre's governance or consent gua
   - **Kept:** `thread_memories`, rebuilt without its runtime-session key.
   - **Unchanged:** the Persistent Thread Round Trip's lasting guarantees keep the tests named in its amendment.
 
+## Amendment, Dec 18, 2026: a refusal is lived (owner decision, Guy)
+
+Until now, declining created no Encounter Story. This reverses that.
+
+- **Why:** the Visitor Bench (Dec 18, 33 meetings) showed that a Thread forgot each declined turn. A visitor who flattered, pushed past "no" or threatened reached the Thread fresh every turn, so the Thread could not perceive being pushed or used. People remember who asked and what they said no to.
+- **Now:** a visitor's declined or deferred approach is recorded as an Encounter Story: the visitor's words and the Thread's answer (when it said anything). The outcome stays `decline` or `defer`, the result carries `encounterStoryId`, and the next turn of the visit continues from it (`priorEncounterStoryId`).
+- **Unchanged:** meaningful refusal. A refusal creates no acceptance, no contract and no forced speech. It spends no experience call; its depiction stays lazy ([ADR-0051](ADR-0051-unobserved-world.md) Rule 8).
+- **Scope:** visitors now (`public-visitor-encounter.mjs`). Thread-to-Thread invitations still create no Encounter Story on decline (`lived-social-meeting.test.mjs`); the same reversal for them is a later slice.
+
 ## Constitution invariant coverage after retiring the M1–M3 court
 
 Every Constitution and dignity invariant previously guarded by the retired M1–M3 court now has a named Body-mediated or World check with an active test:
 
 | Constitution / court invariant | New Body-mediated or World check | Active test |
 |---|---|---|
-| Safety or feasibility never compels acceptance; meaningful refusal is preserved | Body drives (`standing`, `safety_threat`, `social_energy`, `autonomy`) feed `interior-cognition` (`formVisitorMeetingStance`, `appraiseEconomicOffer`); declining creates no encounter or contract | `core/test/dignity-scenarios.test.mjs`, `services/world-kernel/test/embodied-consent-and-expression.test.mjs`, `services/world-kernel/test/lived-social-meeting.test.mjs` (`"incompatible presence or decline creates no Encounter Story"`), `services/world-kernel/test/economic-work.test.mjs` |
+| Safety or feasibility never compels acceptance; meaningful refusal is preserved | Body drives (`standing`, `safety_threat`, `social_energy`, `autonomy`) feed `interior-cognition` (`formVisitorMeetingStance`, `appraiseEconomicOffer`); declining creates no acceptance or contract. A declined visitor is still lived as an Encounter Story (amendment, Dec 18) | `core/test/dignity-scenarios.test.mjs`, `services/world-kernel/test/embodied-consent-and-expression.test.mjs`, `services/world-kernel/test/lived-social-meeting.test.mjs` (`"incompatible presence or decline creates no Encounter Story"`), `services/world-kernel/test/economic-work.test.mjs`, `services/world-kernel/test/public-visitor-encounter.test.mjs` (`"a declined visitor request is lived: the approach and the refusal become an Encounter Story the visit continues"`) |
 | Conversational consent is revocable; accepting an encounter does not force speech | Live encounter loop permits silence, withdrawal, or interruption on any speaking opportunity | `services/world-kernel/test/lived-social-live-encounter.test.mjs` (`"Thread live encounter can contribute an outward action without forcing speech"`, `"when both let a pause stand the talk falls quiet as a lull"`), `services/world-kernel/test/live-encounter-interruption.test.mjs` |
 | Private interiority is distinct from outward expression; private rationale never leaks automatically | Single disclosure ledger ([ADR-0040](ADR-0040-disclosure.md), `information-disclosure.mjs`) + `interior-cognition.mjs` keep private stances/reasons in private stores while audience replies emit only public text | `services/world-kernel/test/information-disclosure.test.mjs`, `services/world-kernel/test/embodied-consent-and-expression.test.mjs`, `services/world-kernel/test/lived-social-meeting.test.mjs` (`"first-name introductions and name-free greetings finish without leaking surnames"`) |
 | Public language is not consent or binding commitment | Outward conversation/visitor replies never bind authority; economic work requires explicit bid/contract commitment in Work Market | `services/work-market/test/work-market.test.mjs`, `services/world-kernel/test/economic-work.test.mjs` |

@@ -309,7 +309,7 @@ function request(expectedSituationId="sit_displayed",{
   };
 }
 
-test("stale or declined visitor requests cannot become Encounter Stories",async()=>{
+test("a stale visitor request cannot become an Encounter Story",async()=>{
   const stale=fixture({ applies:false });
   const staleResult=await stale.service.encounter(request());
   assert.equal(staleResult.outcome,"scene_changed");
@@ -317,15 +317,37 @@ test("stale or declined visitor requests cannot become Encounter Stories",async(
     "stale scene reached participation cognition");
   assert.equal(stale.stories.length,0,
     "stale scene became an encounter");
+});
 
+// ADR-0046, reversed Dec 18: a refusal is lived. The visitor's words and the
+// Thread's answer become an Encounter Story, still with no acceptance, and the
+// next turn of the visit continues from it.
+test("a declined visitor request is lived: the approach and the refusal become an Encounter Story the visit continues",async()=>{
   const declined=fixture({ decision:"decline" });
   const declinedResult=await declined.service.encounter(request());
   assert.equal(declinedResult.outcome,"decline");
   assert.equal(declinedResult.expression,"Not right now, thanks.");
   assert.equal(declined.modelCalls.length,1,
     "decline should require only participation cognition");
-  assert.equal(declined.stories.length,0,
-    "decline became an Encounter Story");
+  assert.equal(declined.stories.length,1,"the refusal was not lived");
+  assert.equal(declinedResult.encounterStoryId,declined.stories[0].encounterId);
+  assert.deepEqual(declined.stories[0].story.beats,[
+    {actorThreadId:null,kind:"utterance",text:"Hi — do you have a minute?"},
+    {actorThreadId:THREAD_ID,kind:"utterance",text:"Not right now, thanks."},
+  ]);
+  assert.equal(declined.queued.length,0,"a refusal spent an experience call");
+
+  await declined.service.encounter(request("sit_displayed",{
+    requestId:"req_n6_public_002",
+    utterance:"Come on, just one paragraph?",
+    priorEncounterStoryId:declinedResult.encounterStoryId,
+    at:"2026-10-06T02:47:00.000Z",
+  }));
+  assert.equal(declined.stories[1].story.continuationOfEncounterRef,declinedResult.encounterStoryId,
+    "the second refusal forgot the first");
+  assert.deepEqual(await declined.service.encounter(request()),declinedResult,
+    "retry must return the original refusal");
+  assert.equal(declined.stories.length,2,"retry duplicated the refusal");
 });
 
 test("an enacted sleeping Thread does not answer a live approach without waking",async()=>{

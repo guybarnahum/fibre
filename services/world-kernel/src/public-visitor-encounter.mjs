@@ -421,12 +421,54 @@ export function createPublicVisitorEncounterService({
       const afterStance=sceneChangeSince(context.situation);
       if(afterStance!==null)return afterStance;
 
+      // A refusal is lived too (ADR-0046, reversed Dec 18): the approach and the
+      // Thread's answer become an Encounter Story, so later in the visit the
+      // Thread still knows what this visitor asked and that it said no. Still
+      // no acceptance and no contract, and no experience call is spent on it.
       if (stance.decision !== "accept") {
+        const continuation=input.priorEncounterStoryId;
+        const expression=typeof stance.expression==="string"&&stance.expression.trim()!==""
+          ?stance.expression:null;
+        const story={
+          storyVersion:"encounter-story-v0.1",
+          ...(continuation===undefined?{}:{continuationOfEncounterRef:continuation}),
+          beats:[
+            {actorThreadId:null,kind:"utterance",text:input.utterance},
+            ...(expression===null?[]:[{actorThreadId:input.threadId,kind:"utterance",text:expression}]),
+          ],
+        };
+        const refusal=experienceStore.recordEncounterStory({
+          occurredAt:input.at,
+          threadPresence:[{threadId:input.threadId,situationId:context.situation.situationId}],
+          story,
+          visualization:createEncounterVisualization({
+            occurredAt:input.at,
+            story,
+            scene:"A website visitor approaches a Thread in the ordinary World-owned life already underway.",
+            sourceReferences:[...new Set([
+              input.expectedSituationId,
+              context.situation.situationId,
+              ...(continuation===undefined?[]:[continuation]),
+            ])],
+            depictedThreadRefs:[input.threadId],
+          }),
+        });
+        if (input.visitorPrincipal !== undefined) {
+          experienceStore.recordHumanEncounter?.({
+            threadId:input.threadId,
+            visitorPrincipal:input.visitorPrincipal,
+            encounterRef:refusal.encounterId,
+            experienceRef:null,
+            situationId:context.situation.situationId,
+            occurredAt:input.at,
+          });
+        }
         return complete({
           outcome:stance.decision,
           situationId:context.situation.situationId,
           expression:stance.expression,
           suggestedAt:stance.suggestedAt,
+          encounterStoryId:refusal.encounterId,
         });
       }
 

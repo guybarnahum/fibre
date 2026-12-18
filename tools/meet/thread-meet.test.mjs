@@ -65,6 +65,13 @@ test("thread:meet continuation follows admitted encounter history and stops when
     situationId:"sit_002",
   });
   assert.equal(declined.terminal,true,"declined participation kept a meeting session alive");
+  assert.equal(declined.priorEncounterStoryId,"story_001","a refusal without a story erased prior history");
+  const livedRefusal=advanceThreadMeetState(accepted,{
+    outcome:"decline",
+    situationId:"sit_002",
+    encounterStoryId:"story_002",
+  });
+  assert.equal(livedRefusal.priorEncounterStoryId,"story_002","a lived refusal is not continued");
   const sleeping=advanceThreadMeetState(accepted,{
     outcome:"unavailable",
     situationId:"sit_002",

@@ -376,7 +376,7 @@ export function advanceThreadMeetState(state,result){
   if(["decline","defer","unavailable","scene_changed","interrupted"].includes(result.outcome)){
     return Object.freeze({
       situationId:result.situationId??result.currentSituationId??state.situationId,
-      priorEncounterStoryId:state.priorEncounterStoryId,
+      priorEncounterStoryId:result.encounterStoryId??state.priorEncounterStoryId,
       terminal:true,
     });
   }

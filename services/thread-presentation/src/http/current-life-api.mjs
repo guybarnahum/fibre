@@ -375,6 +375,9 @@ export function createPublicCurrentLifeApi({
             outcome:result.outcome==="decline"?"declined":"deferred",
             situationId:result.situationId,
             expression:typeof result.expression==="string"?result.expression:null,
+            ...(typeof result.encounterStoryId==="string"
+              ?{ encounterStoryId:result.encounterStoryId }
+              :{}),
             ...(result.outcome==="defer"&&typeof result.suggestedAt==="string"
               ?{ suggestedAt:result.suggestedAt }
               :{}),
