@@ -2,6 +2,76 @@
   "version": 1,
   "certifications": [
     {
+      "prompt": "encounter.attention",
+      "promptVersion": 2,
+      "provider": "google",
+      "model": "gemini-3.6-flash",
+      "settings": {
+        "thinkingLevel": "low"
+      },
+      "verdict": "fail",
+      "tests": {
+        "nothing invented": "fail",
+        "no broken rules": "pass",
+        "acts on the Body": "n/a",
+        "true-to-life rates": "fail",
+        "this person, now": "fail",
+        "individual: the answer shows whose it is": "pass",
+        "not one voice": "pass",
+        "steady": "pass"
+      },
+      "thisPerson": {
+        "share": 0.675,
+        "of": 40
+      },
+      "scoredBy": [
+        "claude-opus-5-5"
+      ],
+      "rates": {
+        "notices": 0.95
+      },
+      "costPer1000Calls": 2.41,
+      "requests": 40,
+      "failedByModel": 0,
+      "notAnswered": 0,
+      "certifiedAt": "2026-12-18",
+      "evidence": "quality-encounter.attention-2026-12-18T22-49-27.093Z.json"
+    },
+    {
+      "prompt": "encounter.attention",
+      "promptVersion": 2,
+      "provider": "openai",
+      "model": "gpt-5.6-sol",
+      "verdict": "pass",
+      "runsOnNow": true,
+      "tests": {
+        "nothing invented": "pass",
+        "no broken rules": "pass",
+        "acts on the Body": "n/a",
+        "true-to-life rates": "pass",
+        "this person, now": "pass",
+        "individual: the answer shows whose it is": "pass",
+        "not one voice": "pass",
+        "steady": "pass"
+      },
+      "thisPerson": {
+        "share": 0.975,
+        "of": 40
+      },
+      "scoredBy": [
+        "claude-opus-5-5"
+      ],
+      "rates": {
+        "notices": 0.8
+      },
+      "costPer1000Calls": 7.01,
+      "requests": 40,
+      "failedByModel": 0,
+      "notAnswered": 0,
+      "certifiedAt": "2026-12-18",
+      "evidence": "quality-encounter.attention-2026-12-18T22-49-27.093Z.json"
+    },
+    {
       "prompt": "experience.consolidation",
       "promptVersion": 8,
       "provider": "cloudflare",
