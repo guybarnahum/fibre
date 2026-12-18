@@ -162,7 +162,7 @@
     "dry-run:economic-work": "node --disable-warning=ExperimentalWarning tools/dry-run/economic-work.mjs",
     "dry-run:peer-teaching": "node --disable-warning=ExperimentalWarning tools/dry-run/peer-teaching.mjs",
     "dry-run:disclosure-dignity": "node --disable-warning=ExperimentalWarning tools/dry-run/disclosure-dignity.mjs",
-    "dry-run:being-used": "node --disable-warning=ExperimentalWarning tools/dry-run/being-used.mjs",
+    "dry-run:stability": "node --disable-warning=ExperimentalWarning tools/dry-run/stability.mjs",
     "dry-run:one-body": "node --disable-warning=ExperimentalWarning tools/dry-run/one-body.mjs",
     "dry-run:one-body-equality": "node --disable-warning=ExperimentalWarning tools/dry-run/one-body-equality.mjs",
     "dry-run:one-body-reader": "node --disable-warning=ExperimentalWarning tools/dry-run/one-body-reader.mjs",

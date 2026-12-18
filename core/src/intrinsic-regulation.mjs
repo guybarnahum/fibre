@@ -125,6 +125,16 @@ function outsideBand(value, low, high, shoulder) {
   return 0;
 }
 
+// What a place's temperature presses on the skin: how far outside species
+// comfort, and only on the side of warmth this Body inherited to turn from.
+export function thermalExposure(environment, direction = null) {
+  const temperatureC = environment?.temperatureC;
+  if (temperatureC === undefined) return null;
+  const [low, high] = THREAD_SPECIES_PROFILE.thermalComfortC;
+  if ((direction === "warmth" && temperatureC > high) || (direction === "cooling" && temperatureC < low)) return 0;
+  return outsideBand(temperatureC, low, high, THREAD_SPECIES_PROFILE.thermalShoulderC);
+}
+
 // A place felt by the direction this Body inherited (ambience, Nov 30): its
 // own sensory channels at the sensitive limits, and only the side of warmth
 // it turns from. A calm place while what earlier places left drains is
@@ -149,10 +159,7 @@ function enmityTurnAt(urgeProjection, policy) {
 function inheritedPlacePressure(item,direction,percept,sensitivity){
   if(percept===null||direction===null)return item.pressure;
   if(item.family==="sensory_load")return (sensoryExposure(percept.environment,direction)??0)*sensitivity.sensory;
-  if(item.family==="thermal_comfort"){
-    const t=percept.environment.temperatureC,[low,high]=THREAD_SPECIES_PROFILE.thermalComfortC;
-    if((direction==="warmth"&&t>high)||(direction==="cooling"&&t<low))return 0;
-  }
+  if(item.family==="thermal_comfort")return (thermalExposure(percept.environment,direction)??0)*sensitivity.thermal;
   if(item.family==="stability"){
     return item.pressure*(STABILITY_DOMAIN_FOR[item.targetKind]===direction?1.15:0.85);
   }
@@ -246,13 +253,9 @@ function basalDrives(percept, profile, { theirShoesAttitude = false, turnAt = EN
   const { environment, internal, exploration, evidenceRefs } = percept;
   const drives = [];
 
-  if (environment.temperatureC !== undefined) {
-    const thermalPressure = outsideBand(
-      environment.temperatureC,
-      species.thermalComfortC[0],
-      species.thermalComfortC[1],
-      species.thermalShoulderC,
-    ) * profile.sensitivity.thermal;
+  const thermal = thermalExposure(environment);
+  if (thermal !== null) {
+    const thermalPressure = thermal * profile.sensitivity.thermal;
     drives.push({...drive({
       family:"thermal_comfort",
       targetRef:"self:thermal-comfort",

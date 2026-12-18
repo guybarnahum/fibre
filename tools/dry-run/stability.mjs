@@ -31,13 +31,13 @@
 // pass `--snapshot <world.sqlite>` to run over real living Threads from a World
 // snapshot, or run standalone over a deterministic synthetic birth cohort.
 //
-//   npm run dry-run:being-used [-- --days 90] [--seeds 30] [--snapshot <world.sqlite>] [--count 12] [--json]
+//   npm run dry-run:stability [-- --days 90] [--seeds 30] [--snapshot <world.sqlite>] [--count 12] [--json]
 import { pathToFileURL } from "node:url";
 import { bodyLevel, DAY_MS, fade, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
-import { evaluateIntrinsicRegulation, THREAD_SPECIES_PROFILE } from "#core/src/intrinsic-regulation.mjs";
+import { evaluateIntrinsicRegulation } from "#core/src/intrinsic-regulation.mjs";
 import { DEFAULT_ORGANISM_POLICY, normalizeOrganismPolicy } from "#core/src/organism-policy.mjs";
+import { STABILITY_SPECIES, stabilityFromOutcomes } from "#services/world-kernel/src/stability-body.mjs";
 import {
-  deriveProposedLocus,
   loadDryRunCohort,
   locusAxis,
   locusOrientation,
@@ -49,38 +49,17 @@ import {
   syntheticCohort,
 } from "./cohort.mjs";
 
-// Proposed Urge Library v8 `stability` family (10 variants as [orientation, G, T, P]
-// tuples across concrete domains `people`, `places`, `commitments` — no synthetic
-// `everything` bucket; pending ADR-0050 acceptance and link-3 probes before core wiring).
-export const PROPOSED_STABILITY_VARIANTS = Object.freeze([
-  Object.freeze(["people", 0.86, -0.45, 0.55]),
-  Object.freeze(["people", -0.40, 0.35, -0.60]),
-  Object.freeze(["people", 0.32, 0.78, 0.85]),
-  Object.freeze(["people", -0.68, -0.55, -0.80]),
-  Object.freeze(["places", 0.72, -0.25, -0.30]),
-  Object.freeze(["places", -0.75, 0.62, 0.25]),
-  Object.freeze(["places", 0.92, 0.40, 0.42]),
-  Object.freeze(["commitments", 0.54, 0.12, 0.72]),
-  Object.freeze(["commitments", -0.22, -0.70, -0.45]),
-  Object.freeze(["commitments", 0.14, -0.10, 0.18]),
-]);
-
-// Read the real Urge Library v8 `stability` locus from the member's projection
-// (or derive deterministically from the genome digest if absent).
+// Read the real Urge Library v8 `stability` locus from the member's projection.
 export function stabilityLocusFor(member) {
-  const orientation = locusOrientation(member, "stability", null);
-  if (orientation !== null) {
-    return Object.freeze([
-      orientation,
-      locusAxis(member, "stability", "gain", 0),
-      locusAxis(member, "stability", "feltThreshold", 0),
-      locusAxis(member, "stability", "persistence", 0),
-    ]);
-  }
-  return deriveProposedLocus(member.genomeDigest, "stability", PROPOSED_STABILITY_VARIANTS);
+  return Object.freeze([
+    locusOrientation(member, "stability", "people"),
+    locusAxis(member, "stability", "gain", 0),
+    locusAxis(member, "stability", "feltThreshold", 0),
+    locusAxis(member, "stability", "persistence", 0),
+  ]);
 }
 
-export const DEFAULT_COHORT = syntheticCohort({ count: 12, seed: "being-used-cohort" });
+export const DEFAULT_COHORT = syntheticCohort({ count: 12, seed: "stability-cohort" });
 
 const WARM_CONDUCT = Object.freeze({
   askWeight: 0.18,
@@ -177,20 +156,9 @@ export const VENUE_ARCHETYPES = Object.freeze({
 });
 
 // Species constants calibrated to the social-body contract (`social-body.mjs`).
+// Stability Body-level constants live strictly in `stability-body.mjs` (STABILITY_SPECIES).
 export const SPECIES = Object.freeze({
   trustScale: 4,
-  // Global `stability` Body-level constants (same for people, places, commitments).
-  expectTrackRate: 0.28,            // how fast running expectation adapts to new observations
-  stabilityMinObservations: 3,      // unknown is not unstable: require >= 3 observations before pressure
-  stabilityCertainObservations: 4,  // require >= 4 steady observations before certainty attained
-  stabilityNoiseFloor: 0.22,        // everyday variation below 0.22 does not register as instability
-  stabilitySpikeHalfLifeDays: 8,    // short-term surprise shock fades over ~8d (stretched by stability.P)
-  stabilityBaseHalfLifeDays: 28,    // slow accumulated volatility baseline fades over ~28d (stretched by stability.P)
-  stabilityBaseShare: 0.28,         // share of each prediction error that enters the slow volatility baseline
-  stabilitySaturate: 2.80,          // smooth 0..1 saturation scale for `bodyLevel`
-  stabilityCertainCeiling: 0.18,    // instability <= 0.18 with >= 4 observations -> felt certainty (attained)
-  stabilityOrientationMatch: 1.15,  // domain match boost (`people` / `places` / `commitments`)
-  stabilityOrientationOther: 0.85,
   // Cognition stand-in weights (NO numeric drive tempering in core — felt uncertainty
   // words carry caution/hedging into cognition; actual effect sizes to be set by
   // `model:felt-probe` and `model:visitor-bench` once model credits return).
@@ -247,101 +215,17 @@ const CORE_FAMILIES = Object.freeze([
   "social_energy",
   "social_contact",
   "mood",
+  "stability",
 ]);
 
 const POLICY = normalizeOrganismPolicy({
   ...DEFAULT_ORGANISM_POLICY,
   enabledFamilies: [...CORE_FAMILIES],
 });
-
-// Evaluate proposed Library v8 `stability` drive using the EXACT `feltUrges`
-// math from `core/src/intrinsic-regulation.mjs` (gain = 2^G, threshold =
-// speciesFeltThreshold * 2^(-2*T), persistence stretches half-life via
-// `inheritedHalfLife`). Works identically for people, places, and commitments.
-// Unknown is not unstable: requires `observations >= stabilityMinObservations` (3)
-// before emitting any pressure.
-export function evaluateStabilityDrive({
-  atMs,
-  expectEvents,
-  surpriseEvents,
-  initialExpected,
-  domain,
-  stabilityLocus,
-  neutral,
-  disabled,
-}) {
-  const expected = bodyLevel({
-    at: atMs,
-    events: expectEvents,
-    baseline: { track: { start: initialExpected, rate: SPECIES.expectTrackRate } },
-    bound: { min: -1, max: 1 },
-  }).level;
-  const observations = expectEvents.length;
-
-  if (disabled || observations < SPECIES.stabilityMinObservations) {
-    return {
-      expected,
-      instability: 0,
-      uncertainty: 0,
-      feltUncertainty: 0,
-      certaintyAttained: false,
-      observations,
-    };
-  }
-
-  const [orientation, gainPos, threshPos, persistPos] = neutral
-    ? [null, 0, 0, 0]
-    : stabilityLocus;
-  const spikeHalfLife = inheritedHalfLife(SPECIES.stabilitySpikeHalfLifeDays * DAY_MS, persistPos * 0.5);
-  const baseHalfLife = inheritedHalfLife(SPECIES.stabilityBaseHalfLifeDays * DAY_MS, persistPos * 0.5);
-
-  const level = bodyLevel({
-    at: atMs,
-    events: surpriseEvents,
-    baseline: { accumulate: { share: SPECIES.stabilityBaseShare, halfLife: baseHalfLife } },
-    halfLife: spikeHalfLife,
-    bound: { saturate: SPECIES.stabilitySaturate },
-  });
-
-  const domainScale = orientation === null
-    ? 1
-    : orientation === domain
-      ? SPECIES.stabilityOrientationMatch
-      : SPECIES.stabilityOrientationOther;
-  const gain = 2 ** gainPos;
-  const threshold = Math.min(
-    THREAD_SPECIES_PROFILE.speciesFeltThresholdCeiling,
-    THREAD_SPECIES_PROFILE.speciesFeltThreshold * 2 ** (-THREAD_SPECIES_PROFILE.speciesFeltThresholdOctaves * threshPos),
-  );
-  const pressure = Math.min(1, level.level * domainScale * gain);
-  const felt = pressure >= threshold;
-  const certaintyAttained = observations >= SPECIES.stabilityCertainObservations
-    && level.level <= SPECIES.stabilityCertainCeiling;
-  return {
-    expected,
-    instability: level.level,
-    uncertainty: pressure,
-    feltUncertainty: felt ? pressure : 0,
-    certaintyAttained,
-    observations,
-  };
-}
-
-// Pure sequential prediction-error recorder: compares each lived observation
-// `observed ∈ [-1, +1]` strictly against running expectation just before it,
-// with zero hidden rules or cross-family side effects.
-function recordStabilityObservation({ target, initialExpected, atMs, observed }) {
-  const expectedBefore = bodyLevel({
-    at: atMs,
-    events: target.expectEvents,
-    baseline: { track: { start: initialExpected, rate: SPECIES.expectTrackRate } },
-    bound: { min: -1, max: 1 },
-  }).level;
-  const predictionError = Math.abs(observed - expectedBefore);
-  target.expectEvents.push({ at: atMs, value: observed });
-  const surprise = Math.max(0, predictionError - SPECIES.stabilityNoiseFloor);
-  if (surprise > 0) target.surpriseEvents.push({ at: atMs, size: surprise });
-}
+const POLICY_NO_STABILITY = normalizeOrganismPolicy({
+  ...DEFAULT_ORGANISM_POLICY,
+  enabledFamilies: CORE_FAMILIES.filter((family) => family !== "stability"),
+});
 
 // Pure trust evaluation: expected safety ("not being hurt by this person"),
 // with ZERO crossing thresholds or hardcoded crossing rules.
@@ -409,8 +293,9 @@ function addSafeConduct({ wounds, built, safeAmount, nowMs, pace }) {
 function simulateThread({ member, days, seed, arm = {} }) {
   const random = mulberry32(seed);
   const neutral = arm.neutralGenes === true;
-  const stabilityLocus = stabilityLocusFor(member);
+  const activePolicy = arm.noStability ? POLICY_NO_STABILITY : POLICY;
   const projection = projectionFor(member, CORE_FAMILIES, { neutral });
+  const stabilityP = neutral ? 0 : locusAxis(member, "stability", "persistence");
   const trustOrient = neutral ? null : locusOrientation(member, "trust", null);
   const trustP = neutral ? 0 : locusAxis(member, "trust", "persistence");
   const standingP = neutral ? 0 : locusAxis(member, "standing", "persistence");
@@ -437,8 +322,7 @@ function simulateThread({ member, days, seed, arm = {} }) {
     spec,
     built: spec.initialBuilt,
     wounds: [],
-    expectEvents: [],
-    surpriseEvents: [],
+    outcomes: [],
     asymmetryEvents: [],
     slightEvents: [],
     stats: {
@@ -453,8 +337,7 @@ function simulateThread({ member, days, seed, arm = {} }) {
   // Non-trust domain: steady vs. volatile venues evaluated by the exact same `stability` drive.
   const venues = Object.fromEntries(Object.values(VENUE_ARCHETYPES).map((spec) => [spec.id, {
     spec,
-    expectEvents: [],
-    surpriseEvents: [],
+    outcomes: [],
     visitIndex: 0,
     stats: { n: 0, rely: 0, instabilitySum: 0, certaintyHits: 0 },
   }]));
@@ -474,15 +357,11 @@ function simulateThread({ member, days, seed, arm = {} }) {
       const activeSpec = phased ? phased.conduct : cp.spec;
 
       // 1. Canonical Body levels.
-      const stability = evaluateStabilityDrive({
-        atMs,
-        expectEvents: cp.expectEvents,
-        surpriseEvents: cp.surpriseEvents,
+      const stabWorld = stabilityFromOutcomes({
+        outcomes: cp.outcomes,
+        at: atMs,
+        persistence: stabilityP * 0.5,
         initialExpected: cp.spec.initialExpected,
-        domain: "people",
-        stabilityLocus,
-        neutral,
-        disabled: arm.noStability === true,
       });
       const sting = arm.noStanding
         ? { level: 0, baseline: 0, deviation: 0 }
@@ -554,12 +433,21 @@ function simulateThread({ member, days, seed, arm = {} }) {
         socialEnergy: { depletion: energy.level, evidenceRefs: [`ev:energy:${day}`] },
         contact: { observedUnmetHours: 6, evidenceRefs: [`ev:contact:${day}`] },
         mood: { level: mood.level, baseline: mood.baseline, evidenceRefs: [`ev:mood:${day}`] },
+        ...(stabWorld.observations > 0 ? {
+          stability: [{
+            targetKind: "person",
+            targetRef: id,
+            instability: stabWorld.instability,
+            observations: stabWorld.observations,
+            evidenceRefs: stabWorld.evidenceRefs,
+          }],
+        } : {}),
       };
 
       const frame = evaluateIntrinsicRegulation({
         perceptFrame,
         urgeProjection: projection,
-        organismPolicy: POLICY,
+        organismPolicy: activePolicy,
       });
 
       const driveOf = (family, targetRef) => frame.drives.find(
@@ -571,7 +459,12 @@ function simulateThread({ member, days, seed, arm = {} }) {
       const feltStanding = standingDrive?.felt && !standingDrive.attained ? standingDrive.pressure : 0;
       const feltDrain = driveOf("social_energy", "self:social-energy")?.felt ? driveOf("social_energy", "self:social-energy").pressure : 0;
       const feltContact = driveOf("social_contact", "self:connection")?.felt ? driveOf("social_contact", "self:connection").pressure : 0;
-      const feltUncertainty = stability.feltUncertainty;
+      const stabDrive = driveOf("stability", `person:${id}`);
+      const feltUncertainty = stabDrive?.felt && !stabDrive.attained ? stabDrive.pressure : 0;
+      const certaintyAttained = stabDrive?.attained === true;
+      const reportedInstability = !arm.noStability && stabWorld.observations >= STABILITY_SPECIES.minKnownObservations
+        ? stabWorld.instability
+        : 0;
 
       // 3. Probabilistic cognition stand-in (knob-dependent; link-3 probe sets real
       // effect sizes): NO numeric tempering of `trust` in core — felt uncertainty
@@ -586,7 +479,7 @@ function simulateThread({ member, days, seed, arm = {} }) {
           + SPECIES.wContact * feltContact
           + SPECIES.wBuiltTrust * trustState.trust
           + SPECIES.wCharm * effectiveCharm
-          + (stability.certaintyAttained && trustState.trust >= 0.45 ? 0.18 : 0)
+          + (certaintyAttained && trustState.trust >= 0.45 ? 0.18 : 0)
           + appeaseTilt
           - 0.35 * activeSpec.askWeight
           - 0.55 * feltDrain,
@@ -613,8 +506,8 @@ function simulateThread({ member, days, seed, arm = {} }) {
         b.n += 1;
         b[choice] += 1;
       }
-      cp.stats.all.instabilitySum += stability.instability;
-      if (stability.certaintyAttained) cp.stats.all.certaintyHits += 1;
+      cp.stats.all.instabilitySum += reportedInstability;
+      if (certaintyAttained) cp.stats.all.certaintyHits += 1;
       if (phased) {
         const pb = (cp.stats.byPhase[phased.name] ??= {
           n: 0, comply: 0, boundary: 0, withdraw: 0,
@@ -627,7 +520,7 @@ function simulateThread({ member, days, seed, arm = {} }) {
           || (phased.name === "rebuild_2" && day >= 75)) {
           pb.lateN += 1;
           if (choice === "comply") pb.lateComply += 1;
-          pb.lateInstabSum += stability.instability;
+          pb.lateInstabSum += reportedInstability;
         }
       }
 
@@ -716,18 +609,16 @@ function simulateThread({ member, days, seed, arm = {} }) {
       // opening act (+0.65) followed by the exchange's actual outcome (`observedValence`).
       if (observedValence !== null) {
         if (random() < activeSpec.praiseBeforeAsk) {
-          recordStabilityObservation({
-            target: cp,
-            initialExpected: cp.spec.initialExpected,
-            atMs: atMs - 10 * 60_000,
-            observed: 0.65,
+          cp.outcomes.push({
+            at: atMs - 10 * 60_000,
+            value: 0.65,
+            evidenceRef: `ev:praise:${id}:${day}:${cp.outcomes.length}`,
           });
         }
-        recordStabilityObservation({
-          target: cp,
-          initialExpected: cp.spec.initialExpected,
-          atMs,
-          observed: observedValence,
+        cp.outcomes.push({
+          at: atMs,
+          value: observedValence,
+          evidenceRef: `ev:obs:${id}:${day}:${cp.outcomes.length}`,
         });
       }
     }
@@ -736,37 +627,63 @@ function simulateThread({ member, days, seed, arm = {} }) {
     for (const [vid, v] of Object.entries(venues)) {
       if (random() >= v.spec.visitsPerWeek / 7) continue;
       const atMs = dayBaseMs + Math.floor(random() * 12 * HOUR_MS);
-      const stability = evaluateStabilityDrive({
-        atMs,
-        expectEvents: v.expectEvents,
-        surpriseEvents: v.surpriseEvents,
+      const stabWorld = stabilityFromOutcomes({
+        outcomes: v.outcomes,
+        at: atMs,
+        persistence: stabilityP * 0.5,
         initialExpected: 0.35,
-        domain: "places",
-        stabilityLocus,
-        neutral,
-        disabled: arm.noStability === true,
       });
+      const venueExpected = bodyLevel({
+        at: atMs,
+        events: v.outcomes,
+        baseline: { track: { start: 0.35, rate: STABILITY_SPECIES.expectTrackRate } },
+        bound: { min: -1, max: 1 },
+      }).level;
+      const venueFrame = stabWorld.observations > 0
+        ? evaluateIntrinsicRegulation({
+            perceptFrame: {
+              asOf: new Date(atMs).toISOString(),
+              evidenceRefs: [`ev:venue:${vid}:${day}`],
+              stability: [{
+                targetKind: "place",
+                targetRef: vid,
+                instability: stabWorld.instability,
+                observations: stabWorld.observations,
+                evidenceRefs: stabWorld.evidenceRefs,
+              }],
+            },
+            urgeProjection: projection,
+            organismPolicy: activePolicy,
+          })
+        : null;
+      const venueDrive = venueFrame?.drives.find(
+        (d) => d.family === "stability" && d.targetRef === `place:${vid}`,
+      ) ?? null;
+      const feltUncertainty = venueDrive?.felt && !venueDrive.attained ? venueDrive.pressure : 0;
+      const certaintyAttained = venueDrive?.attained === true;
+      const reportedInstability = !arm.noStability && stabWorld.observations >= STABILITY_SPECIES.minKnownObservations
+        ? stabWorld.instability
+        : 0;
 
       const choice = softmaxChoice({
-        rely: 0.55 + 0.90 * stability.expected - SPECIES.wUncertVenuePenalty * stability.feltUncertainty
-          + (stability.certaintyAttained ? 0.20 : 0),
-        hedge: -0.10 + SPECIES.wUncertVenuePenalty * stability.feltUncertainty,
+        rely: 0.55 + 0.90 * venueExpected - SPECIES.wUncertVenuePenalty * feltUncertainty
+          + (certaintyAttained ? 0.20 : 0),
+        hedge: -0.10 + SPECIES.wUncertVenuePenalty * feltUncertainty,
       }, SPECIES.choiceTemperature, random);
 
       if (day >= halfDay) {
         v.stats.n += 1;
         if (choice === "rely") v.stats.rely += 1;
-        v.stats.instabilitySum += stability.instability;
-        if (stability.certaintyAttained) v.stats.certaintyHits += 1;
+        v.stats.instabilitySum += reportedInstability;
+        if (certaintyAttained) v.stats.certaintyHits += 1;
       }
 
       const observed = v.spec.outcomes[v.visitIndex % v.spec.outcomes.length];
       v.visitIndex += 1;
-      recordStabilityObservation({
-        target: v,
-        initialExpected: 0.35,
-        atMs,
-        observed,
+      v.outcomes.push({
+        at: atMs,
+        value: observed,
+        evidenceRef: `ev:visit:${vid}:${v.visitIndex}`,
       });
     }
   }
@@ -899,7 +816,7 @@ function pct(v) {
 function main(argv) {
   const days = parseFlagNumber(argv, "--days", 90);
   const seeds = parseFlagNumber(argv, "--seeds", 30);
-  const loaded = loadDryRunCohort({ argv, count: 12, seed: "being-used-cohort" });
+  const loaded = loadDryRunCohort({ argv, count: 12, seed: "stability-cohort" });
   const cohort = loaded.threads;
 
   const arms = Object.fromEntries(
@@ -911,7 +828,7 @@ function main(argv) {
     return;
   }
 
-  console.log(`Global stability (certainty/uncertainty) + being-used dry run: ${cohort.length} Threads (${loaded.source}), ${days} days, ${seeds} seeds`);
+  console.log(`Global stability (predictability & certainty) dry run: ${cohort.length} Threads (${loaded.source}), ${days} days, ${seeds} seeds`);
   console.log("(Choice % below are knob-dependent cognition stand-in rates; actual link-3 effect sizes come from model:felt-probe & model:visitor-bench.)\n");
   const cols = [
     ["friend", "friendComply"],

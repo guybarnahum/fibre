@@ -5,57 +5,59 @@
 // non-trust venue dependability, gene shape, and all ablations).
 import assert from "node:assert/strict";
 import test from "node:test";
+import { evaluateIntrinsicRegulation } from "#core/src/intrinsic-regulation.mjs";
+import { DEFAULT_ORGANISM_POLICY, normalizeOrganismPolicy } from "#core/src/organism-policy.mjs";
+import { stabilityFromOutcomes } from "#services/world-kernel/src/stability-body.mjs";
 import {
   ARMS,
   DEFAULT_COHORT,
-  evaluateStabilityDrive,
-  PROPOSED_STABILITY_VARIANTS,
   runArm,
   stabilityLocusFor,
-} from "./being-used.mjs";
-import { locusOrientation, spearmanRho } from "./cohort.mjs";
+} from "./stability.mjs";
+import { locusOrientation, projectionFor, spearmanRho } from "./cohort.mjs";
 
-test("unknown is not unstable: fewer than 3 observations emit zero stability pressure", () => {
+const STABILITY_POLICY = normalizeOrganismPolicy({
+  ...DEFAULT_ORGANISM_POLICY,
+  enabledFamilies: [...DEFAULT_ORGANISM_POLICY.enabledFamilies, "stability"],
+});
+
+test("unknown is not unstable: fewer than 3 observations emit zero stability pressure through core", () => {
   const now = Date.parse("2026-12-17T12:00:00.000Z");
-  const highGainPeopleLocus = PROPOSED_STABILITY_VARIANTS[0]; // ["people", +0.86, ...]
-  for (const count of [0, 1, 2]) {
-    const expectEvents = Array.from({ length: count }, (_, i) => ({
+  const atIso = new Date(now).toISOString();
+  const member = DEFAULT_COHORT.slice().sort((a, b) => stabilityLocusFor(b)[1] - stabilityLocusFor(a)[1])[0];
+  const projection = projectionFor(member, ["stability"]);
+  const evalCore = (outcomes) => {
+    const stab = stabilityFromOutcomes({ outcomes, at: now, initialExpected: 0 });
+    if (stab.observations === 0) return null;
+    const frame = evaluateIntrinsicRegulation({
+      perceptFrame: {
+        asOf: atIso,
+        evidenceRefs: ["ev:test"],
+        stability: [{ targetKind: "person", targetRef: "p1", ...stab }],
+      },
+      urgeProjection: projection,
+      organismPolicy: STABILITY_POLICY,
+    });
+    return frame.drives.find((d) => d.family === "stability" && d.targetRef === "person:p1") ?? null;
+  };
+
+  for (const count of [1, 2]) {
+    const outcomes = Array.from({ length: count }, (_, i) => ({
       at: now - (count - i) * 3600_000,
       value: i % 2 === 0 ? 0.8 : -0.8,
+      evidenceRef: `ev:${i}`,
     }));
-    const surpriseEvents = expectEvents.map((e) => ({ at: e.at, size: 1.0 }));
-    const res = evaluateStabilityDrive({
-      atMs: now,
-      expectEvents,
-      surpriseEvents,
-      initialExpected: 0,
-      domain: "people",
-      stabilityLocus: highGainPeopleLocus,
-      neutral: false,
-      disabled: false,
-    });
-    assert.equal(res.instability, 0, `${count} observations must not register instability`);
-    assert.equal(res.feltUncertainty, 0, `${count} observations must not emit felt uncertainty`);
-    assert.equal(res.certaintyAttained, false, `${count} observations cannot attain certainty`);
+    const drive = evalCore(outcomes);
+    assert.equal(drive.pressure, 0, `${count} observations must not emit stability pressure`);
+    assert.equal(drive.felt, false, `${count} observations must not register as felt`);
+    assert.equal(drive.attained, false, `${count} observations cannot attain certainty`);
   }
-  const three = evaluateStabilityDrive({
-    atMs: now,
-    expectEvents: [
-      { at: now - 3 * 3600_000, value: 0.8 },
-      { at: now - 2 * 3600_000, value: -0.8 },
-      { at: now - 1 * 3600_000, value: 0.8 },
-    ],
-    surpriseEvents: [
-      { at: now - 2 * 3600_000, size: 1.2 },
-      { at: now - 1 * 3600_000, size: 1.2 },
-    ],
-    initialExpected: 0,
-    domain: "people",
-    stabilityLocus: highGainPeopleLocus,
-    neutral: false,
-    disabled: false,
-  });
-  assert.ok(three.instability > 0.25 && three.feltUncertainty > 0.25, "3+ volatile observations emit felt uncertainty");
+  const three = evalCore([
+    { at: now - 3 * 3600_000, value: 0.8, evidenceRef: "ev:0" },
+    { at: now - 2 * 3600_000, value: -0.8, evidenceRef: "ev:1" },
+    { at: now - 1 * 3600_000, value: 0.8, evidenceRef: "ev:2" },
+  ]);
+  assert.ok(three.felt && three.pressure > 0.25, "3+ volatile observations emit felt uncertainty through core");
 });
 
 test("global stability + trust dry run is deterministic and separates exploiters from honest-needy visitors", () => {
