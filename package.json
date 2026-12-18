@@ -164,6 +164,7 @@
     "dry-run:disclosure-dignity": "node --disable-warning=ExperimentalWarning tools/dry-run/disclosure-dignity.mjs",
     "dry-run:being-used": "node --disable-warning=ExperimentalWarning tools/dry-run/being-used.mjs",
     "dry-run:one-body": "node --disable-warning=ExperimentalWarning tools/dry-run/one-body.mjs",
+    "dry-run:one-body-reader": "node --disable-warning=ExperimentalWarning tools/dry-run/one-body-reader.mjs",
     "dry-run:public-visitor": "node --disable-warning=ExperimentalWarning tools/dry-run/public-visitor-loop.mjs",
     "library:keep": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/ops/library-keep.mjs",
     "library:fill": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/library/fill-library.mjs",
