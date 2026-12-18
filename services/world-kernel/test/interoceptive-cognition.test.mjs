@@ -5,7 +5,12 @@ import test from "node:test";
 
 import { evaluateIntrinsicRegulation } from "#core/src/intrinsic-regulation.mjs";
 import {
+  feltForOthers,
+  feltSocialBody,
+  feltStabilityOf,
+  feltTowardPeople,
   interpretIntrinsicRegulation,
+  liveTurnSocialBody,
   projectInteroception,
 } from "../src/interoceptive-cognition.mjs";
 import {
@@ -243,4 +248,41 @@ test("legacy and position-zero newborn feel the same evidence at the species thr
   });
   assert.equal(result.cognition,null);
   assert.equal(cognition.invocations.length,0);
+});
+
+test("ADR-0050 and ADR-0052 felt lines render stability, provocation, remorse, and G4 protective unease from drives only", () => {
+  const frame = {
+    asOf: "2026-12-18T12:00:00.000Z",
+    otherNames: {
+      "other:thread:thr_friend": { who: "Selam" },
+      "human:person_x": { who: "this visitor" },
+    },
+    drives: [
+      { family: "stability", targetRef: "person:human_a", pressure: 0.6, attained: false, felt: true },
+      { family: "stability", targetRef: "person:human_steady", pressure: 0, attained: true, felt: true },
+      { family: "stability", targetRef: "place:wpl_cafe", pressure: 0.6, attained: false, felt: true },
+      { family: "stability", targetRef: "commitment:wk_1", pressure: 0.8, attained: false, felt: true },
+      { family: "provocation", targetRef: "person:human_a", pressure: 0.5, inheritedDirection: "withdraw", felt: true },
+      { family: "remorse", targetRef: "person:human_a", triggerKind: "guilted", pressure: 0.4, felt: true },
+      { family: "remorse", targetRef: "self:urge:remorse:harshness", triggerKind: "harshness", pressure: 0.5, felt: true },
+      { family: "trust", targetRef: "other:thread:thr_friend", doerRef: "human:person_x", vicarious: true, attitude: 0.7, pressure: 0.35, progressError: -0.35, felt: true },
+    ],
+  };
+
+  const toward = feltTowardPeople(frame);
+  assert.deepEqual(toward.get("human_a"), [
+    "They have blown hot and cold with you; you hesitate to take them at face value.",
+    "Their pushing makes you go cool and want distance.",
+    "Their words tug at your conscience, though part of you bristles at being made to feel it.",
+  ]);
+  assert.deepEqual(toward.get("human_steady"), ["With them you know where you stand."]);
+  assert.equal(feltStabilityOf(frame, "place").get("wpl_cafe"), "That place is hit or miss; you never quite know how it will feel.");
+  assert.equal(feltStabilityOf(frame, "commitment").get("wk_1"), "You cannot count on this turning out the way it is promised.");
+  assert.deepEqual(feltForOthers(frame), ["You are uneasy for Selam in dealing with this visitor."]);
+
+  const body = feltSocialBody(frame);
+  assert.ok(body.includes("A sharp word you spoke still sits heavily with you."));
+  const live = liveTurnSocialBody([...body, "People value you more than you expected.", "Discovering something new has lit you up."]);
+  assert.ok(!live.includes("With them you know where you stand."), "calm steady control does not crowd live talk");
+  assert.ok(live.includes("They have blown hot and cold with you; you hesitate to take them at face value."));
 });

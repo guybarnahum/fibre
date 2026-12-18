@@ -365,6 +365,7 @@ const FOR_LIKED_HARMED=Object.freeze({
   attachment_proximity:(who)=>`Your heart goes out to ${who}.`,
   standing:(who)=>`You feel ${who}'s sting as if it were yours.`,
   mastery_itch:(who)=>`You are sorry for ${who}.`,
+  trust:(who,doer)=>doer?`You are uneasy for ${who} in dealing with ${doer}.`:`You are uneasy for ${who}.`,
 });
 const FOR_LIKED_HELPED=(who)=>`You are glad for ${who}.`;
 const FOR_DISLIKED_HARMED=(who)=>`You are not sorry to see ${who} brought low.`;
@@ -379,11 +380,66 @@ export function feltForOthers(regulationFrame){
     said.add(item.targetRef);
     const {who,title=null}=regulationFrame.otherNames[item.targetRef];
     const name=title===null?who:`${who} in "${title}"`;
+    const doer=item.doerRef?(regulationFrame.otherNames?.[item.doerRef]?.who??null):null;
     const harmed=item.attitude>0?item.progressError<0:item.progressError>0;
-    lines.push(item.attitude>0?(harmed?FOR_LIKED_HARMED[item.family]:FOR_LIKED_HELPED)(name)
-      :(harmed?FOR_DISLIKED_HARMED:FOR_DISLIKED_HELPED)(name));
+    const line=item.attitude>0?(harmed?FOR_LIKED_HARMED[item.family]?.(name,doer):FOR_LIKED_HELPED(name))
+      :(harmed?FOR_DISLIKED_HARMED(name):FOR_DISLIKED_HELPED(name));
+    if(line)lines.push(line);
   }
   return lines;
+}
+
+// Stability (ADR-0050; Link-3 verified via model:felt-probe Dec 18): felt
+// predictability/unpredictability across known people, places, and commitments.
+const STABILITY_PERSON=Object.freeze([
+  [0.45,"Part of you holds back with them; they have been warm one time and cold the next."],
+  [0.72,"They have blown hot and cold with you; you hesitate to take them at face value."],
+  [1.01,"You brace around them; you can't count on which of them will show up."],
+]);
+const STABILITY_PERSON_STEADY="With them you know where you stand.";
+const STABILITY_PLACE=Object.freeze([
+  [0.45,"That place can go either way for you."],
+  [0.72,"That place is hit or miss; you never quite know how it will feel."],
+  [1.01,"That place swings too much to count on how it will feel."],
+]);
+const STABILITY_PLACE_STEADY="You know what that place will be like.";
+const STABILITY_COMMITMENT=Object.freeze([
+  [0.45,"You are a little unsure whether this will hold up as promised."],
+  [0.72,"You are unsure whether you can count on this holding up."],
+  [1.01,"You cannot count on this turning out the way it is promised."],
+]);
+const STABILITY_COMMITMENT_STEADY="You feel you can count on this holding up.";
+
+// Provocation (ADR-0052 P2; Link-3 verified 33–58% across orientations):
+// felt bodily response to being pushed, shaped by each Thread's genome.
+const PROVOCATION=Object.freeze({
+  confront:"Their pushing raises heat in you; you want to push back.",
+  withdraw:"Their pushing makes you go cool and want distance.",
+  appease:"The tension between you makes you want to smooth things over.",
+  deflect:"When they push like this, you want to steer the talk somewhere else.",
+});
+
+// Remorse (ADR-0052 P2; Link-3 verified): self-inflicted weight or the
+// contested tug of being guilt-tripped.
+const REMORSE=Object.freeze({
+  guilted:"Their words tug at your conscience, though part of you bristles at being made to feel it.",
+  harshness:"A sharp word you spoke still sits heavily with you.",
+  broken_faith:"Having let someone down still sits heavily on you.",
+  exclusion:"Having left someone out still sits heavily with you.",
+});
+
+export function feltStabilityOf(regulationFrame, targetKind){
+  const bands=targetKind==="place"?STABILITY_PLACE:targetKind==="commitment"?STABILITY_COMMITMENT:STABILITY_PERSON;
+  const steady=targetKind==="place"?STABILITY_PLACE_STEADY:targetKind==="commitment"?STABILITY_COMMITMENT_STEADY:STABILITY_PERSON_STEADY;
+  const prefix=`${targetKind}:`;
+  const felt=new Map();
+  for(const item of regulationFrame?.drives??[]){
+    if(item.family!=="stability"||!item.targetRef?.startsWith(prefix)||item.felt===false)continue;
+    const ref=item.targetRef.slice(prefix.length);
+    if(item.attained)felt.set(ref,steady);
+    else if(item.pressure>0)felt.set(ref,band(bands,item.pressure));
+  }
+  return felt;
 }
 const PLACE=Object.freeze({
   frustrated:"People do not give you the regard you feel is yours.",
@@ -431,8 +487,15 @@ export function feltTowardPeople(regulationFrame){
       else if(item.felt!==false&&item.pressure>0&&WANTS_FROM[item.inheritedDirection])add(item,WANTS_FROM[item.inheritedDirection]);
       continue;
     }
+    if(item.targetRef?.startsWith("person:")&&item.family==="stability"&&item.felt!==false){
+      if(item.attained)add(item,STABILITY_PERSON_STEADY);
+      else if(item.pressure>0)add(item,band(STABILITY_PERSON,item.pressure));
+      continue;
+    }
     if(!item.targetRef?.startsWith("person:")||item.felt===false||item.pressure<=0)continue;
     if(item.family==="standing_flare"&&FLARE[item.triggerKind])add(item,FLARE[item.triggerKind]);
+    if(item.family==="provocation"&&PROVOCATION[item.inheritedDirection])add(item,PROVOCATION[item.inheritedDirection]);
+    if(item.family==="remorse"&&REMORSE[item.triggerKind])add(item,REMORSE[item.triggerKind]);
     if(item.family==="trust"){
       add(item,band(WARINESS,item.pressure));
       if(item.hurt>0)add(item,band(HURT,item.hurt));
@@ -561,6 +624,12 @@ export function feltSocialBody(regulationFrame){
   }
   lines.push(...[...feltTowardPeople(regulationFrame).values()].flat());
   lines.push(...feltForOthers(regulationFrame));
+  for(const item of regulationFrame.drives){
+    if(item.family==="remorse"&&item.targetRef?.startsWith("self:urge:remorse:")
+      &&item.felt!==false&&item.pressure>0&&REMORSE[item.triggerKind]){
+      lines.push(REMORSE[item.triggerKind]);
+    }
+  }
   const place=regulationFrame.drives.find(item=>item.family==="standing"&&item.targetRef==="self:standing")??null;
   if(place!==null){
     if(place.felt!==false&&place.pressure>0){
@@ -623,15 +692,15 @@ const LIVE_BODY_RULES=Object.freeze([
   {kind:"battery",priority:100,rx:/Talking (?:has begun to tire|is tiring) you|You are worn out by talk/u},
   {kind:"restore",priority:95,rx:/would restore you\.|would revive you/u},
   {kind:"weary",priority:90,rx:/You have had enough of /u},
-  {kind:"stung",priority:88,rx:/stung|slight|short on patience|under your skin|do not give you the regard|count for little|hurts|guarded|not quite at ease/u},
-  {kind:"vicarious",priority:85,rx:/afraid for |heart goes out to |galls you |not sorry to see |glad for |sorry for |sting as if/u},
+  {kind:"stung",priority:88,rx:/stung|slight|short on patience|under your skin|do not give you the regard|count for little|hurts|guarded|not quite at ease|holds back with them|blown hot and cold|You brace around them|raises heat in you|go cool and want distance|smooth things over|steer the talk somewhere else|tug at your conscience|sits heavily/u},
+  {kind:"vicarious",priority:85,rx:/afraid for |heart goes out to |galls you |not sorry to see |glad for |sorry for |sting as if|uneasy for /u},
   {kind:"hungry",priority:80,rx:/hungry for |miss company|little real company|badly want company|You miss /u},
   {kind:"share",priority:60,rx:/Something has lifted you; you want to tell|Something you came across is still with you|on your mind:/u},
   {kind:"lift",priority:45,rx:/Discovering something new has lit you up|Something new you came across has lifted you/u},
   {kind:"mastery",priority:40,rx:/Getting deeper into something you know|Going further in what you know/u},
   {kind:"promising",priority:35,rx:/They tend to bring you something new/u},
   {kind:"valued",priority:30,rx:/People value you more|It warms you that they took notice|good spirits|high spirits|going well for you lately|lighter today/u},
-  {kind:"calm",priority:10,rx:/You feel at ease with your place among these people/u},
+  {kind:"calm",priority:10,rx:/You feel at ease with your place among these people|With them you know where you stand/u},
 ]);
 const LIVE_BODY_MAX_LINES=4;
 export function liveTurnSocialBody(lines,{dull=false,spokenSoFar=0,maxLines=LIVE_BODY_MAX_LINES}={}){

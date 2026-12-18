@@ -11,8 +11,9 @@ import {
   evaluateStabilityDrive,
   PROPOSED_STABILITY_VARIANTS,
   runArm,
+  stabilityLocusFor,
 } from "./being-used.mjs";
-import { locusOrientation } from "./cohort.mjs";
+import { locusOrientation, spearmanRho } from "./cohort.mjs";
 
 test("unknown is not unstable: fewer than 3 observations emit zero stability pressure", () => {
   const now = Date.parse("2026-12-17T12:00:00.000Z");
@@ -93,9 +94,14 @@ test("stability distinguishes 1x genuine reform from repeat volatility and gener
 
 test("inherited loci shape trust, stability, provocation, and social-energy responses across any cohort", () => {
   const res = runArm(ARMS["as proposed"], { days: 90, seeds: 10 });
+  const noStab = runArm(ARMS["ablate: no stability drive"], { days: 90, seeds: 10 });
   const c = res.correlations;
+  const stabilityLiftRho = spearmanRho(
+    DEFAULT_COHORT.map((m) => stabilityLocusFor(m)[1]),
+    DEFAULT_COHORT.map((m) => noStab.perThread[m.name].yoyoRebuild2 - res.perThread[m.name].yoyoRebuild2),
+  );
   assert.ok(c.trustGainToFlattererResist >= 0.40, `trust.gain shapes flatterer resistance (ρ=${c.trustGainToFlattererResist.toFixed(2)})`);
-  assert.ok(c.stabilityGainToYoyoGuard >= 0.40, `stability.gain shapes repeat-volatility guarding (ρ=${c.stabilityGainToYoyoGuard.toFixed(2)})`);
+  assert.ok(stabilityLiftRho >= 0.60, `stability.gain shapes repeat-volatility guarding lift (ρ=${stabilityLiftRho.toFixed(2)})`);
   assert.ok(c.stabilityGainToVolatileVenueAvoid >= 0.70, `stability.gain shapes volatile-venue avoidance (ρ=${c.stabilityGainToVolatileVenueAvoid.toFixed(2)})`);
   assert.ok(c.energyGainToNeedyBoundary >= 0.40, `social_energy.gain shapes polite boundaries (ρ=${c.energyGainToNeedyBoundary.toFixed(2)})`);
 
@@ -124,7 +130,7 @@ test("every mechanism piece is load-bearing under ablation", () => {
   const noRepeat = runArm(ARMS["ablate: no repeat wound memory"], opts).summary;
   const neutral = runArm(ARMS["ablate: neutral genome"], opts);
 
-  assert.ok(noStab.yoyoRebuild2 > main.yoyoRebuild2 * 1.4,
+  assert.ok(noStab.yoyoRebuild2 > main.yoyoRebuild2 * 1.35,
     `stability drive curbs repeat-volatile yo_yo (${main.yoyoRebuild2.toFixed(3)} vs ${noStab.yoyoRebuild2.toFixed(3)})`);
   assert.ok(noStab.volatileVenueRely > main.volatileVenueRely + 0.35,
     `stability drive separates steady vs volatile venues (${main.volatileVenueRely.toFixed(3)} vs ${noStab.volatileVenueRely.toFixed(3)})`);

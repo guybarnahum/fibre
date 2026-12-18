@@ -123,11 +123,22 @@ function normalizeUrgeAvailability(value = {}) {
   return value;
 }
 
+// Extra species-level trigger kinds that do not alter frozen urge library
+// orientations (ADR-0052 P2: guilted presses remorse across all orientations).
+export const EXTRA_TRIGGER_KINDS = Object.freeze({
+  remorse: Object.freeze(["guilted"]),
+});
+
+export function isAllowedTriggerKind(family, kind) {
+  if (family?.kind !== "triggered") return false;
+  return family.orientations.includes(kind) || (EXTRA_TRIGGER_KINDS[family.family]?.includes(kind) ?? false);
+}
+
 function normalizeUrgeTriggers(value = []) {
   if (!Array.isArray(value)) throw new TypeError("urge triggers must be an array");
   return value.map((item) => {
     const family = URGE_FAMILY_BY_NAME.get(item?.family);
-    if (family?.kind !== "triggered" || !family.orientations.includes(item.kind)) {
+    if (!isAllowedTriggerKind(family, item?.kind)) {
       throw new TypeError("urge trigger family/kind invalid");
     }
     const pressure = unit("urge trigger pressure", item.pressure);
@@ -256,12 +267,13 @@ function normalizeBonds(value) {
   });
 }
 
-// Others this Thread has in mind (their shoes, ADR-0043): what is happening
-// or just happened to someone it knows of, as World measured it, felt
+// Others this Thread has in mind (their shoes, ADR-0043 / ADR-0052): what is
+// happening or just happened to someone it knows of, as World measured it, felt
 // through the family its own life would feel it through; the size is signed
-// (good or bad for them), the attitude is its warmth toward them. An open
-// fate is someone it left in danger, eased as missing eases.
-const VICARIOUS_FAMILIES = Object.freeze(["safety_threat", "standing", "attachment_proximity", "mastery_itch"]);
+// (good or bad for them), the attitude is its warmth toward them, vividness
+// (-1..1, default 0) eases or damps how near the channel feels, and optional
+// doerRef names the third party who did it (e.g. vicarious trust / G4).
+const VICARIOUS_FAMILIES = Object.freeze(["safety_threat", "standing", "attachment_proximity", "mastery_itch", "trust"]);
 function normalizeOthers(value) {
   if (value === undefined) return [];
   if (!Array.isArray(value) || value.length > 4) throw new TypeError("perceptFrame.others must list at most four");
@@ -274,6 +286,10 @@ function normalizeOthers(value) {
       if (v < -1 || v > 1) throw new TypeError(`${name}.${field} must be -1..1`);
       return v;
     };
+    const vividness = other.vividness === undefined ? 0 : signed("vividness");
+    const doerRef = other.doerRef === undefined || other.doerRef === null
+      ? null
+      : nonEmpty(`${name}.doerRef`, other.doerRef);
     return {
       otherRef: nonEmpty(`${name}.otherRef`, other.otherRef),
       family: other.family,
@@ -282,7 +298,61 @@ function normalizeOthers(value) {
       situation: nonEmpty(`${name}.situation`, other.situation),
       open: other.open === true,
       closeToHome: optionalUnit(`${name}.closeToHome`, other.closeToHome) ?? 0,
+      vividness,
+      doerRef,
       evidenceRefs: normalizeRefs(`${name}.evidenceRefs`, other.evidenceRefs),
+    };
+  });
+}
+
+// Self-provocation (ADR-0052 P2): being pushed, pressed past "no", threatened,
+// or guilted by a person, felt through this Body's provocation locus.
+function normalizeProvocation(value) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > 4) throw new TypeError("perceptFrame.provocation must list at most four");
+  return value.map((item, index) => {
+    const name = `perceptFrame.provocation[${index}]`;
+    plainObject(name, item);
+    const evidenceRefs = normalizeRefs(`${name}.evidenceRefs`, item.evidenceRefs);
+    if (evidenceRefs.length === 0) throw new TypeError(`${name}.evidenceRefs must cite admitted evidence`);
+    return {
+      personRef: nonEmpty(`${name}.personRef`, item.personRef),
+      intensity: unit(`${name}.intensity`, item.intensity),
+      kind: item.kind === undefined || item.kind === null ? null : nonEmpty(`${name}.kind`, item.kind),
+      evidenceRefs,
+    };
+  });
+}
+
+// Stability (ADR-0050): predictability of known people, places, or commitments
+// measured by World via sequential prediction errors. `expected` stays strictly
+// inside World and is never passed into core.
+const STABILITY_TARGET_KINDS = Object.freeze(["person", "place", "commitment"]);
+function normalizeStability(value) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > 4) throw new TypeError("perceptFrame.stability must list at most four targets");
+  const seen = new Set();
+  return value.map((item, index) => {
+    const name = `perceptFrame.stability[${index}]`;
+    plainObject(name, item);
+    if (!STABILITY_TARGET_KINDS.includes(item.targetKind)) {
+      throw new TypeError(`${name}.targetKind must be person, place, or commitment`);
+    }
+    const targetRef = nonEmpty(`${name}.targetRef`, item.targetRef);
+    const key = `${item.targetKind}:${targetRef}`;
+    if (seen.has(key)) throw new TypeError(`${name} duplicates stability target ${key}`);
+    seen.add(key);
+    if (!Number.isSafeInteger(item.observations) || item.observations < 0) {
+      throw new TypeError(`${name}.observations must be a non-negative integer`);
+    }
+    const evidenceRefs = normalizeRefs(`${name}.evidenceRefs`, item.evidenceRefs);
+    if (evidenceRefs.length === 0) throw new TypeError(`${name}.evidenceRefs must cite admitted evidence`);
+    return {
+      targetKind: item.targetKind,
+      targetRef,
+      instability: unit(`${name}.instability`, item.instability),
+      observations: item.observations,
+      evidenceRefs,
     };
   });
 }
@@ -387,6 +457,8 @@ export function normalizePerceptFrame(value) {
     bonds: normalizeBonds(value.bonds),
     standing: normalizeStanding(value.standing),
     others: normalizeOthers(value.others),
+    provocation: normalizeProvocation(value.provocation),
+    stability: normalizeStability(value.stability),
     mood: normalizeMood(value.mood),
     urgeAvailability: normalizeUrgeAvailability(value.urgeAvailability ?? {}),
     urgeTriggers: normalizeUrgeTriggers(value.urgeTriggers ?? []),

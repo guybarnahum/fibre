@@ -65,7 +65,18 @@ export const PROPOSED_STABILITY_VARIANTS = Object.freeze([
   Object.freeze(["commitments", 0.14, -0.10, 0.18]),
 ]);
 
+// Read the real Urge Library v8 `stability` locus from the member's projection
+// (or derive deterministically from the genome digest if absent).
 export function stabilityLocusFor(member) {
+  const orientation = locusOrientation(member, "stability", null);
+  if (orientation !== null) {
+    return Object.freeze([
+      orientation,
+      locusAxis(member, "stability", "gain", 0),
+      locusAxis(member, "stability", "feltThreshold", 0),
+      locusAxis(member, "stability", "persistence", 0),
+    ]);
+  }
   return deriveProposedLocus(member.genomeDigest, "stability", PROPOSED_STABILITY_VARIANTS);
 }
 

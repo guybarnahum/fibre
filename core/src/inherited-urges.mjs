@@ -5,7 +5,7 @@ import {createHash} from "node:crypto";
 // Every published library stays immutable birth authority for the Threads
 // born from it. v3 changed only exploration_01's text; v4 adds the social
 // Body's two families (ADR-0036); v7 adds mood (ADR-0038 B5). Births draw from the current version.
-export const URGE_LIBRARY_VERSION="7";
+export const URGE_LIBRARY_VERSION="8";
 export const URGE_LIBRARY_V2_FAMILIES=Object.freeze([
   Object.freeze({
     family:"social_contact",kind:"directional",
@@ -345,7 +345,29 @@ const MOOD_FAMILY=Object.freeze({
     Object.freeze({variantId:"mood_10",orientation:"everything",text:"The body's general tone shifts with each small event of the day and then drifts back.",positions:Object.freeze({gain:0.2,feltThreshold:-0.33,persistence:0.55})}),
   ]),
 });
-export const URGE_FAMILIES=Object.freeze([...URGE_LIBRARY_V6_FAMILIES,MOOD_FAMILY]);
+const URGE_LIBRARY_V7_FAMILIES=Object.freeze([...URGE_LIBRARY_V6_FAMILIES,MOOD_FAMILY]);
+// Library v8 (ADR-0050, Guy, December 17): stability, the global Body sense of
+// predictability and dependability across known people, places and commitments.
+// Unknown is not unstable: stability responds strictly to sequential surprise
+// in an already-observed target. G is how strongly unpredictability unsettles,
+// T how small a swing registers, P how slowly uncertainty settles back.
+const STABILITY_FAMILY=Object.freeze({
+  family:"stability",kind:"directional",
+  orientations:Object.freeze(["people","places","commitments"]),
+  variants:Object.freeze([
+    Object.freeze({variantId:"stability_01",orientation:"people",text:"When someone swings between warmth and coldness, the body tightens quickly and stays guarded long after.",positions:Object.freeze({gain:0.9,feltThreshold:-0.45,persistence:0.55})}),
+    Object.freeze({variantId:"stability_02",orientation:"people",text:"Changes in how someone shows up unsettle the body only lightly and pass quickly once they settle.",positions:Object.freeze({gain:-0.5,feltThreshold:0.25,persistence:-0.6})}),
+    Object.freeze({variantId:"stability_03",orientation:"people",text:"Small shifts in another person go unnoticed, yet repeated swings leave a lasting hesitation to rely on them.",positions:Object.freeze({gain:0.3,feltThreshold:0.88,persistence:0.86})}),
+    Object.freeze({variantId:"stability_04",orientation:"people",text:"The body catches uneven conduct early yet takes changeable people in stride without holding on to unease.",positions:Object.freeze({gain:-0.65,feltThreshold:-0.55,persistence:-0.88})}),
+    Object.freeze({variantId:"stability_05",orientation:"places",text:"A place whose atmosphere shifts from calm to harsh unsettles the body lightly and passes quickly once it steadies.",positions:Object.freeze({gain:-0.5,feltThreshold:0.25,persistence:-0.6})}),
+    Object.freeze({variantId:"stability_06",orientation:"places",text:"Even small swings in how a familiar place feels put the body on edge until it steadies again.",positions:Object.freeze({gain:0.72,feltThreshold:-0.9,persistence:0.25})}),
+    Object.freeze({variantId:"stability_07",orientation:"places",text:"Unpredictable surroundings rarely disturb the body unless a place swings sharply again and again.",positions:Object.freeze({gain:-0.35,feltThreshold:0.62,persistence:0.42})}),
+    Object.freeze({variantId:"stability_08",orientation:"commitments",text:"When promises and arrangements turn erratic, the body grows cautious and slow to count on them again.",positions:Object.freeze({gain:0.55,feltThreshold:0.12,persistence:0.72})}),
+    Object.freeze({variantId:"stability_09",orientation:"commitments",text:"The body takes uneven follow-through in stride and recovers its footing quickly once things steady.",positions:Object.freeze({gain:-0.88,feltThreshold:0.4,persistence:-0.45})}),
+    Object.freeze({variantId:"stability_10",orientation:"commitments",text:"Uneven follow-through registers steadily in the body and gradually eases when dependability returns.",positions:Object.freeze({gain:0.25,feltThreshold:-0.35,persistence:0.18})}),
+  ]),
+});
+export const URGE_FAMILIES=Object.freeze([...URGE_LIBRARY_V7_FAMILIES,STABILITY_FAMILY]);
 const libraryDigest=families=>"sha256:"+createHash("sha256")
   .update(JSON.stringify(families)).digest("hex");
 export const URGE_LIBRARY_V2_DIGEST=libraryDigest(URGE_LIBRARY_V2_FAMILIES);
@@ -356,7 +378,8 @@ export const URGE_LIBRARIES=Object.freeze({
   "4":Object.freeze({families:URGE_LIBRARY_V4_FAMILIES,digest:libraryDigest(URGE_LIBRARY_V4_FAMILIES)}),
   "5":Object.freeze({families:URGE_LIBRARY_V5_FAMILIES,digest:libraryDigest(URGE_LIBRARY_V5_FAMILIES)}),
   "6":Object.freeze({families:URGE_LIBRARY_V6_FAMILIES,digest:libraryDigest(URGE_LIBRARY_V6_FAMILIES)}),
-  "7":Object.freeze({families:URGE_FAMILIES,digest:URGE_LIBRARY_DIGEST}),
+  "7":Object.freeze({families:URGE_LIBRARY_V7_FAMILIES,digest:libraryDigest(URGE_LIBRARY_V7_FAMILIES)}),
+  "8":Object.freeze({families:URGE_FAMILIES,digest:URGE_LIBRARY_DIGEST}),
 });
 export const URGE_FAMILY_BY_NAME=new Map(URGE_FAMILIES.map(family=>[family.family,family]));
 export const SPECIES_STANDARD_ORIENTATION=Object.freeze(Object.fromEntries(

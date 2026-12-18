@@ -5,26 +5,20 @@
 // No other module in Fibre may compute felt needs, satisfactions, or rewards.
 import {URGE_FAMILY_BY_NAME,SPECIES_STANDARD_ORIENTATION} from "./inherited-urges.mjs";
 import {normalizeOrganismPolicy,organismPolicyDigest,legacySensitivity} from "./organism-policy.mjs";
+import {ENMITY_TURN,attitudeFor} from "./happening.mjs";
 import {
   finite,
-  nonEmpty,
+  isAllowedTriggerKind,
   normalizePerceptFrame,
-  normalizeRefs,
   plainObject,
-  unit,
 } from "./percept-frame-normalization.mjs";
+import {
+  normalizeTarget,
+  presenceDrive,
+  socialResonance,
+} from "./presence-regulation.mjs";
 
 export { normalizePerceptFrame };
-const ORIENTATIONS = new Set(["approach", "avoid", "maintain"]);
-const TARGET_KINDS = new Set(["place", "entity", "mediated", "activity", "obligation"]);
-const PRESENCE_RELATIONS = new Set([
-  "at",
-  "with",
-  "near",
-  "away_from",
-  "connected_to",
-  "available_for",
-]);
 
 const DEFAULT_SENSITIVITY = Object.freeze({
   thermal: 1,
@@ -135,12 +129,32 @@ function outsideBand(value, low, high, shoulder) {
 // own sensory channels at the sensitive limits, and only the side of warmth
 // it turns from. A calm place while what earlier places left drains is
 // settling, felt as relief by how much is draining.
+const STABILITY_DOMAIN_FOR = Object.freeze({ person: "people", place: "places", commitment: "commitments" });
+const PROVOCATION_TURN_WEIGHT = Object.freeze({ confront: 1, deflect: 0, withdraw: 0, appease: -1 });
+
+// Genetic enmity turn point (ADR-0052 P2; Guy, Dec 18): derived strictly inside
+// the regulation core from the Thread's provocation locus. Confront turns
+// sooner (toward -0.3), appease holds compassion longer (toward -0.8); neutral
+// -0.55 when inheritedSpread is 0 or no provocation locus is present.
+function enmityTurnAt(urgeProjection, policy) {
+  if (policy === null || policy.inheritedSpread === 0) return ENMITY_TURN.species;
+  const locus = (urgeProjection ?? []).find((item) => item.family === "provocation") ?? null;
+  if (locus === null) return ENMITY_TURN.species;
+  const orient = PROVOCATION_TURN_WEIGHT[locus.orientation] ?? 0;
+  const gain = locus.positions?.gain ?? 0;
+  const raw = ENMITY_TURN.species + ENMITY_TURN.range * (0.5 * orient + 0.5 * gain) * policy.inheritedSpread;
+  return Math.max(ENMITY_TURN.min, Math.min(ENMITY_TURN.max, raw));
+}
+
 function inheritedPlacePressure(item,direction,percept,sensitivity){
   if(percept===null||direction===null)return item.pressure;
   if(item.family==="sensory_load")return (sensoryExposure(percept.environment,direction)??0)*sensitivity.sensory;
   if(item.family==="thermal_comfort"){
     const t=percept.environment.temperatureC,[low,high]=THREAD_SPECIES_PROFILE.thermalComfortC;
     if((direction==="warmth"&&t>high)||(direction==="cooling"&&t<low))return 0;
+  }
+  if(item.family==="stability"){
+    return item.pressure*(STABILITY_DOMAIN_FOR[item.targetKind]===direction?1.15:0.85);
   }
   return item.pressure;
 }
@@ -213,41 +227,6 @@ export function threadRegulatorProfile(runtimeBaselines = {}) {
   return { species: THREAD_SPECIES_PROFILE.species, sensitivity };
 }
 
-function normalizeTarget(value, index) {
-  const name = `targets[${index}]`;
-  plainObject(name, value);
-  const targetKind = nonEmpty(`${name}.targetKind`, value.targetKind);
-  if (!TARGET_KINDS.has(targetKind)) throw new TypeError(`${name}.targetKind is invalid`);
-  const orientation = nonEmpty(`${name}.orientation`, value.orientation);
-  if (!ORIENTATIONS.has(orientation)) throw new TypeError(`${name}.orientation is invalid`);
-  const relation = nonEmpty(`${name}.relation`, value.relation);
-  if (!PRESENCE_RELATIONS.has(relation)) throw new TypeError(`${name}.relation is invalid`);
-
-  const actualSatisfaction = value.actualSatisfaction === undefined || value.actualSatisfaction === null
-    ? null
-    : unit(`${name}.actualSatisfaction`, value.actualSatisfaction);
-  if (actualSatisfaction === null && targetKind !== "entity") {
-    throw new TypeError(`${name}.actualSatisfaction is required unless presence is sensed from an entity`);
-  }
-  const predictedSatisfaction = value.predictedSatisfaction === undefined || value.predictedSatisfaction === null
-    ? null
-    : unit(`${name}.predictedSatisfaction`, value.predictedSatisfaction);
-
-  return {
-    targetId: nonEmpty(`${name}.targetId`, value.targetId),
-    family: "presence",
-    targetKind,
-    targetRef: nonEmpty(`${name}.targetRef`, value.targetRef),
-    relation,
-    orientation,
-    actualSatisfaction,
-    expectedSatisfaction: unit(`${name}.expectedSatisfaction`, value.expectedSatisfaction),
-    predictedSatisfaction,
-    urgency: unit(`${name}.urgency`, value.urgency),
-    evidenceRefs: normalizeRefs(`${name}.evidenceRefs`, value.evidenceRefs),
-  };
-}
-
 function drive({ family, targetRef, orientation, pressure, urgency, progressError = 0, predictionError = 0, attained = false, evidenceRefs }) {
   return {
     family,
@@ -262,7 +241,7 @@ function drive({ family, targetRef, orientation, pressure, urgency, progressErro
   };
 }
 
-function basalDrives(percept, profile) {
+function basalDrives(percept, profile, { theirShoesAttitude = false, turnAt = ENMITY_TURN.species } = {}) {
   const species = THREAD_SPECIES_PROFILE;
   const { environment, internal, exploration, evidenceRefs } = percept;
   const drives = [];
@@ -529,17 +508,20 @@ function basalDrives(percept, profile) {
       ...(person.recognition===null?{}:{recognition:person.recognition.act})});
   }
 
-  // In their shoes (ADR-0043): what happens to someone else is felt as if it
-  // were happening to it, damped (it is not), through the same family and
-  // the same inherited genes; a liked one's pain is its pain, a disliked
-  // one's fall satisfies (the sign turns with attitude). When the Thread has
-  // lately lived the same family itself ("close to home", ADR-0043 row 4 /
-  // ADR-0045 §6.2), damping eases smoothly from 1/2 toward 1 without ever
-  // exceeding first-person intensity. Never attained: it is not its own need met.
+  // In their shoes (ADR-0043 / ADR-0052): what happens to someone else is felt
+  // as if it were happening to it, damped (it is not), through the same family
+  // and inherited genes. Vividness (-1..1, default 0) eases or damps how near
+  // the channel feels; at vividness 0 this reproduces today's damping exactly.
+  // When organismPolicy.theirShoesAttitude is on (P5+), attitudeFor applies the
+  // empathy floor and genetic enmity turn point.
   for (const other of percept.others) {
-    const damping = VICARIOUS_DAMPING + (1 - VICARIOUS_DAMPING) * other.closeToHome;
-    const pressure = Math.min(1, Math.abs(other.size) * Math.abs(other.attitude) * damping);
-    const valence = Math.sign(other.size) * Math.sign(other.attitude);
+    const effectiveAttitude = theirShoesAttitude
+      ? attitudeFor(other.family, other.attitude, { turnAt })
+      : other.attitude;
+    const damping = (VICARIOUS_DAMPING + (1 - VICARIOUS_DAMPING) * Math.max(other.closeToHome, Math.max(other.vividness, 0)))
+      * (1 + Math.min(other.vividness, 0));
+    const pressure = Math.min(1, Math.abs(other.size) * Math.abs(effectiveAttitude) * damping);
+    const valence = Math.sign(other.size) * Math.sign(effectiveAttitude);
     drives.push({...drive({
       family:other.family,
       targetRef:`other:${other.otherRef}`,
@@ -548,9 +530,45 @@ function basalDrives(percept, profile) {
       urgency:pressure,
       progressError:valence * pressure,
       evidenceRefs:[...new Set([...evidenceRefs,...other.evidenceRefs])],
-    }), vicarious:true, attitude:other.attitude, situation:other.situation,
+    }), vicarious:true, attitude:effectiveAttitude, situation:other.situation,
       ...(other.open ? {open:true} : {}),
-      ...(other.closeToHome > 0 ? {closeToHome:other.closeToHome} : {})});
+      ...(other.closeToHome > 0 ? {closeToHome:other.closeToHome} : {}),
+      ...(other.vividness !== 0 ? {vividness:other.vividness} : {}),
+      ...(other.doerRef !== null ? {doerRef:other.doerRef} : {})});
+  }
+
+  // Self-provocation (ADR-0052 P2): being pushed, pressed past "no", threatened,
+  // or guilted by a person; inherited orientation (confront/withdraw/appease/
+  // deflect) and gain/threshold are shaped in feltUrges.
+  for (const item of percept.provocation) {
+    drives.push({...drive({
+      family:"provocation",
+      targetRef:`person:${item.personRef}`,
+      orientation:"maintain",
+      pressure:item.intensity,
+      urgency:item.intensity,
+      evidenceRefs:[...new Set([...evidenceRefs,...item.evidenceRefs])],
+    }), ...(item.kind === null ? {} : {provocationKind:item.kind})});
+  }
+
+  // Stability (ADR-0050): predictability of known people, places, or commitments.
+  // Unknown is not unstable: fewer than 3 observations emit zero pressure.
+  // Steady known targets (>= 4 observations, instability <= 0.18) emit attained.
+  // Never rescales trust or any other drive in core.
+  for (const item of percept.stability) {
+    const known = item.observations >= 3;
+    const attained = item.observations >= 4 && item.instability <= 0.18;
+    const pressure = !known || attained ? 0 : item.instability;
+    drives.push({...drive({
+      family:"stability",
+      targetRef:`${item.targetKind}:${item.targetRef}`,
+      orientation:"maintain",
+      pressure,
+      urgency:pressure,
+      progressError:attained ? 1 - item.instability : 0,
+      attained,
+      evidenceRefs:[...new Set([...evidenceRefs,...item.evidenceRefs])],
+    }), targetKind:item.targetKind, observations:item.observations});
   }
 
   // A mood is the Body's general tone, felt as sour or light whatever caused
@@ -603,82 +621,6 @@ function basalDrives(percept, profile) {
   return drives;
 }
 
-function sensedEntityPresence(target, percept) {
-  const cue = percept.social.find((item) => item.entityRef === target.targetRef);
-  if (cue === undefined) {
-    return {
-      satisfaction: target.relation === "away_from" ? 1 : 0,
-      evidenceRefs: [],
-    };
-  }
-  let satisfaction;
-  if (target.relation === "away_from") satisfaction = 1 - cue.proximity;
-  else if (target.relation === "with") satisfaction = Math.max(cue.proximity, cue.contact);
-  else satisfaction = cue.proximity;
-  return { satisfaction, evidenceRefs: cue.evidenceRefs };
-}
-
-function presenceDrive(target, percept, profile) {
-  const sensed = target.targetKind === "entity" ? sensedEntityPresence(target, percept) : null;
-  const actualSatisfaction = target.actualSatisfaction ?? sensed?.satisfaction;
-  const predictedSatisfaction = target.predictedSatisfaction ?? actualSatisfaction;
-  const currentGap = 1 - actualSatisfaction;
-  const futureGap = 1 - predictedSatisfaction;
-  const progressError = actualSatisfaction - target.expectedSatisfaction;
-  const predictionError = predictedSatisfaction - 1;
-  const behindPenalty = Math.max(0, -progressError);
-  const urgencyWeight = 0.5 + (0.5 * target.urgency);
-  const pressure = (
-    (0.4 * currentGap) +
-    (0.4 * futureGap) +
-    (0.2 * behindPenalty)
-  ) * urgencyWeight * profile.sensitivity.presence;
-
-  return drive({
-    family: target.family,
-    targetRef: target.targetRef,
-    orientation: target.orientation,
-    pressure,
-    urgency: target.urgency,
-    progressError,
-    predictionError,
-    attained: actualSatisfaction >= 0.95,
-    evidenceRefs: [...new Set([...target.evidenceRefs, ...(sensed?.evidenceRefs ?? [])])],
-  });
-}
-
-function socialResonance(percept, profile) {
-  let activation = 0;
-  let affiliative = 0;
-  let distress = 0;
-  const evidenceRefs = new Set();
-
-  for (const cue of percept.social) {
-    cue.evidenceRefs.forEach((ref) => evidenceRefs.add(ref));
-    const closeness = 0.35 + (0.65 * cue.proximity);
-    const familiarWeight = 0.6 + (0.4 * cue.familiarity);
-    activation = Math.max(
-      activation,
-      Math.max(cue.agitation, cue.crying * 0.8, cue.laughter * 0.45) * closeness,
-    );
-    affiliative = Math.max(
-      affiliative,
-      Math.max(cue.laughter, cue.calm * 0.6, cue.contact) * closeness * familiarWeight,
-    );
-    distress = Math.max(
-      distress,
-      Math.max(cue.crying, cue.agitation) * closeness,
-    );
-  }
-
-  return {
-    activation: round(activation * profile.sensitivity.social),
-    affiliative: round(affiliative * profile.sensitivity.social),
-    distress: round(distress * profile.sensitivity.social),
-    evidenceRefs: [...evidenceRefs],
-  };
-}
-
 // Mood-congruent appraisal (ADR-0038 B5): a sour mood makes people and the
 // new less inviting and others' guardedness weigh more; a good one the
 // reverse. It scales the pulls toward people and the new, and wariness the
@@ -723,20 +665,27 @@ export function evaluateIntrinsicRegulation({
     ]),
   );
   const profile=threadRegulatorProfile(baselines);
+  const turnAt=enmityTurnAt(urgeProjection,policy);
   const basal=[
-    ...basalDrives(percept, profile),
-    ...normalizedTargets.map((target) => presenceDrive(target, percept, profile)),
+    ...basalDrives(percept, profile, { theirShoesAttitude: policy?.theirShoesAttitude === true, turnAt }),
+    ...normalizedTargets.map((target) => presenceDrive(target, percept, profile, drive)),
   ];
   const triggered=policy===null?[]:percept.urgeTriggers.map(event=>drive({
     family:event.family,targetRef:event.personRef===null?`self:urge:${event.family}:${event.kind}`:`person:${event.personRef}`,
     orientation:"maintain",pressure:event.pressure,urgency:event.pressure,
     evidenceRefs:event.evidenceRefs,
-  })).map((item,index)=>({...item,triggerKind:percept.urgeTriggers[index].kind}));
+  })).map((item,index)=>{
+    const event=percept.urgeTriggers[index];
+    return {
+      ...item,
+      triggerKind:event.kind,
+      ...(event.family==="remorse"&&event.kind==="guilted"?{anyOrientation:true}:{}),
+    };
+  });
   const rememberedTriggers=policy===null?[]:previousUrges
     .filter(previous=>{
       const family=URGE_FAMILY_BY_NAME.get(previous?.family);
-      return family?.kind==="triggered"
-        &&family.orientations.includes(previous.triggerKind)
+      return isAllowedTriggerKind(family,previous?.triggerKind)
         &&previous.partiallySatisfied===true
         &&Number.isFinite(previous.pressure)
         &&previous.pressure>0
@@ -751,6 +700,7 @@ export function evaluateIntrinsicRegulation({
         orientation:"maintain",pressure:0,urgency:0,
         evidenceRefs:previous.evidenceRefs}),
       triggerKind:previous.triggerKind,
+      ...(previous.family==="remorse"&&previous.triggerKind==="guilted"?{anyOrientation:true}:{}),
     }));
   const untinted=policy===null?basal:basal.concat(triggered,rememberedTriggers)
     .filter(item=>policy.enabledFamilies.includes(item.family));
