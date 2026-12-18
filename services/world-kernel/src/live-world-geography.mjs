@@ -8,6 +8,7 @@ import {
 import { resolveLivePhysicalVenue,resolveLiveWorldPlace } from "./live-world-place.mjs";
 import {worldSchemaReady} from "./world-state-storage.mjs";
 import {normalizeVenueSchedule} from "./venue-schedule.mjs";
+import {normalizeShelves} from "./venue-shelves.mjs";
 
 const WORLD_PLACE_AUTHORITY="world-public-place-v1";
 const PRIVATE_PLACE_AUTHORITY="world-private-place-v1";
@@ -326,8 +327,8 @@ export function setWorldPublicPlaceDiscovery(db,{placeRef,discovery}={}){
     const keys=Object.keys(discovery);
     const required=["description","lastRecommendedAt","listed"];
     if(required.some(key=>!keys.includes(key))
-      ||keys.some(key=>!required.includes(key)&&!["openingHours","programs"].includes(key))){
-      throw new TypeError("discovery requires listed, description and lastRecommendedAt (and may add openingHours and programs)");
+      ||keys.some(key=>!required.includes(key)&&!["openingHours","programs","shelves"].includes(key))){
+      throw new TypeError("discovery requires listed, description and lastRecommendedAt (and may add openingHours, programs and shelves)");
     }
     if(typeof discovery.listed!=="boolean")throw new TypeError("discovery listed must be boolean");
     text("discovery description",discovery.description);
@@ -339,6 +340,8 @@ export function setWorldPublicPlaceDiscovery(db,{placeRef,discovery}={}){
   }
   // Opening hours and programs are curated World facts read in the venue's own clock.
   const schedule=discovery===null?{}:normalizeVenueSchedule(discovery);
+  // What it keeps to read, as the Library's shelf profiles (venue-shelves.mjs).
+  if(discovery?.shelves!==undefined)schedule.shelves=normalizeShelves(discovery.shelves);
   const json=discovery===null?"null":canonicalJson({
     listed:discovery.listed,description:discovery.description.trim(),
     lastRecommendedAt:discovery.lastRecommendedAt,...schedule,

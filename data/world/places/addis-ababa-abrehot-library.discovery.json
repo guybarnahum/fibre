@@ -18,6 +18,10 @@
         "from": "08:00",
         "to": "02:00"
       }
+    ],
+    "shelves": [
+      "library",
+      "fiction"
     ]
   }
 }

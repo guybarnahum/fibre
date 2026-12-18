@@ -4,6 +4,7 @@
 // up one, wherever it falls. Everything else was seen and passed. World
 // orders the list by the scene and the moment, never by what this Thread
 // cares about.
+import { LIBRARY_SHELF, SHELF_PROFILES, shelvesOf } from "./venue-shelves.mjs";
 import { situationInMind } from "./situation-in-mind.mjs";
 import { memoryInMind } from "./memory-in-mind.mjs";
 import { promptRequest } from "./cognition-prompts.mjs";
@@ -42,21 +43,15 @@ const MODERN_SECTIONS=Object.freeze([
 ].map(Object.freeze));
 const WHAT=Object.freeze({article:"an article",news:"a news piece",abstract:"a paper's abstract",transcript:"a talk, written down",
   story:"a short story",essay:"an essay",play:"a play",discussion:"a discussion, written down"});
-// The rack a place keeps by what it is (ADR-0042 venue shelves): a café its
-// reading rack of news, stories, essays and talk; a library its stories and
-// plays. By the place, never by the Thread.
-const VENUE_RACKS=Object.freeze([
-  {when:(affordances)=>affordances.includes("Coffee"),shelf:"cafe",where:"on the café's reading rack"},
-  {when:()=>true,shelf:"fiction",where:"on the stories and plays shelf"},
-].map(Object.freeze));
 const RETURNS_DAYS=7;
 const BOOKS_IN_REACH=4;
 const MAX_ITEMS=6;
 const CATALOGUE_PAGES=60;
 
-// A venue whose admitted affordances include reading has shelves.
-export function holdsBooks(place){
-  return typeof place?.physicalVenue?.ref==="string"&&(place.affordances??[]).includes("Reading");
+// A venue keeps reading when it has shelves (a World fact on the place;
+// venue-shelves.mjs), never by what people are said to do there.
+export function holdsBooks(place,{log=null}={}){
+  return shelvesOf(place,{log}).length>0;
 }
 
 // Fill a section once from the catalogue and keep it. If the catalogue cannot
@@ -90,29 +85,33 @@ export async function displayHoldings({venueRef,catalogue,experienceStore,at,war
 // What is within reach on one visit (W1): the week's display, the one shelf
 // this walk happens to pass (by the venue and the moment, never by what the
 // Thread cares about), and the returns cart of books others read here lately.
-export async function booksWithinReach({venueRef,threadId,catalogue,experienceStore,at,affordances=[],warn=console.warn}){
-  const display=await displayHoldings({venueRef,catalogue,experienceStore,at,warn});
-  const shelf=LIBRARY_SHELVES[pick([venueRef,at,"shelf"],LIBRARY_SHELVES.length)];
-  const shelved=await sectionHoldings({venueRef,section:`shelf:${shelf.topic}`,
-    query:{page:1+pick([venueRef,shelf.topic],SHELF_PAGES),topic:shelf.topic},catalogue,experienceStore,at,warn});
-  const returns=experienceStore.listVenueReturns?.(venueRef,{exceptThreadId:threadId,
-    since:new Date(Date.parse(at)-RETURNS_DAYS*DAY_MS).toISOString()})??[];
+export async function booksWithinReach({venueRef,threadId,catalogue,experienceStore,at,shelves=[LIBRARY_SHELF,"fiction"],warn=console.warn}){
   const week=weekOf(at);
+  const kinds=catalogue?.kinds??[];
+  // A library: the display, the shelf this walk passes, the returns cart and its modern corners.
+  const library=shelves.includes(LIBRARY_SHELF);
+  const display=library?await displayHoldings({venueRef,catalogue,experienceStore,at,warn}):[];
+  const topic=library?LIBRARY_SHELVES[pick([venueRef,at,"shelf"],LIBRARY_SHELVES.length)]:null;
+  const shelf=topic===null?null:Object.freeze({name:topic.name,holdings:await sectionHoldings({venueRef,section:`shelf:${topic.topic}`,
+    query:{page:1+pick([venueRef,topic.topic],SHELF_PAGES),topic:topic.topic},catalogue,experienceStore,at,warn})});
+  const returns=library?experienceStore.listVenueReturns?.(venueRef,{exceptThreadId:threadId,
+    since:new Date(Date.parse(at)-RETURNS_DAYS*DAY_MS).toISOString()})??[]:[];
   const modern=[];
-  for(const corner of MODERN_SECTIONS){
-    if(!(catalogue?.kinds??[]).includes(corner.kind))continue;
+  if(library)for(const corner of MODERN_SECTIONS){
+    if(!kinds.includes(corner.kind))continue;
     const holdings=await sectionHoldings({venueRef,section:corner.section(week),
       query:{page:1+pick([venueRef,corner.kind,week],corner.pages),kind:corner.kind},catalogue,experienceStore,at,warn});
     modern.push(Object.freeze({where:corner.where,holdings}));
   }
-  // And the rack this kind of place keeps, when the catalogue holds stories.
-  if((catalogue?.kinds??[]).includes("story")){
-    const rack=VENUE_RACKS.find(item=>item.when(affordances));
-    const holdings=await sectionHoldings({venueRef,section:`rack:${rack.shelf}:week-${week}`,
-      query:{page:1+pick([venueRef,rack.shelf,week],4),shelf:rack.shelf},catalogue,experienceStore,at,warn});
-    modern.push(Object.freeze({where:rack.where,holdings}));
+  // And each other shelf it keeps, its own rack, when the catalogue holds what that rack is for.
+  for(const id of shelves){
+    const profile=SHELF_PROFILES[id];
+    if(id===LIBRARY_SHELF||profile===undefined||!profile.kinds.some(kind=>kind!=="book"&&kinds.includes(kind)))continue;
+    const holdings=await sectionHoldings({venueRef,section:`rack:${id}:week-${week}`,
+      query:{page:1+pick([venueRef,id,week],4),shelf:id},catalogue,experienceStore,at,warn});
+    modern.push(Object.freeze({where:profile.where,holdings}));
   }
-  return Object.freeze({display,shelf:Object.freeze({name:shelf.name,holdings:shelved}),returns,modern:Object.freeze(modern)});
+  return Object.freeze({display,shelf,returns,modern:Object.freeze(modern)});
 }
 
 const order=(seed,key)=>sha256(canonicalJson([seed,key]));

@@ -789,15 +789,16 @@ test("a place keeps the rack its kind of place keeps: a café its reading rack, 
   const asked=[];
   const catalogue={kinds:["book","story"],async listWorks(query){asked.push(query);return query.shelf?[0,1].map(story):WORKS;}};
   const at="2026-11-23T10:00:00.000Z";
-  const cafe=await booksWithinReach({venueRef:"venue_cafe",threadId:"thr_kadir",catalogue,experienceStore:store,at,affordances:["Coffee","Reading"]});
-  const library=await booksWithinReach({venueRef:"venue_library",threadId:"thr_kadir",catalogue,experienceStore:store,at,affordances:["Reading"]});
+  const cafe=await booksWithinReach({venueRef:"venue_cafe",threadId:"thr_kadir",catalogue,experienceStore:store,at,shelves:["cafe"]});
+  const library=await booksWithinReach({venueRef:"venue_library",threadId:"thr_kadir",catalogue,experienceStore:store,at,shelves:["library","fiction"]});
+  assert.deepEqual([cafe.display,cafe.shelf,cafe.returns],[[],null,[]],"a café was given a library's display, shelf and returns cart");
   assert.deepEqual(asked.filter(query=>query.shelf).map(query=>query.shelf),["cafe","fiction"],"a place's rack was not the one its kind of place keeps");
   assert.deepEqual([cafe.modern.at(-1).where,library.modern.at(-1).where],["on the café's reading rack","on the stories and plays shelf"]);
   const items=Array.from({length:24},(_,h)=>glanceItems({venueRef:"venue_cafe",at:`2026-11-23T${String(h).padStart(2,"0")}:00:00.000Z`,
     holdings:cafe.display,shelf:cafe.shelf,returns:[],modern:cafe.modern})).flat();
   assert.equal(items.find(item=>item.where==="on the café's reading rack")?.what,"a short story","a story on the rack was met as a book");
   const plain=await booksWithinReach({venueRef:"venue_plain",threadId:"thr_kadir",catalogue:{kinds:["book"],async listWorks(){return WORKS;}},
-    experienceStore:store,at,affordances:["Coffee"]});
+    experienceStore:store,at,shelves:["cafe"]});
   assert.deepEqual(plain.modern,[],"a catalogue without stories gave a place a rack of them");
 });
 

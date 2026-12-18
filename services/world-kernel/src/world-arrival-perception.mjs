@@ -1,9 +1,10 @@
 // Role in Fibre: Runs scene glances when a Thread arrives at a place,
 // surfacing co-present people and library/venue holdings (ADR-0035).
 import {admitEncounterAttention,recognitionFor} from "./lived-encounter-attention.mjs";
-import {admitGlance,appraiseGlance,bookInHand,knownBooks,ownBooksFelt,booksWithinReach,glanceItems,holdsBooks,keepBookText,
+import {admitGlance,appraiseGlance,bookInHand,knownBooks,ownBooksFelt,booksWithinReach,glanceItems,keepBookText,
   keepOneMoreBook,readHolding}
   from "./scene-glance.mjs";
+import { shelvesOf } from "./venue-shelves.mjs";
 import {createEncounterVisualization} from "./lived-encounter-visualization.mjs";
 import {assertIsoTimestamp} from "./persistence-common.mjs";
 import {observablePerson} from "./world-observable-person.mjs";
@@ -102,11 +103,11 @@ export function createWorldArrivalPerception({
           const fresh=Date.parse(at)-Date.parse(obligation.dueAt)<=FRESH_ATTENTION_MS;
           // Books within reach are there whether or not anyone else is: the
           // week's display, the shelf this walk passes, the returns cart.
-          const reach=eligible&&fresh&&holdsBooks(place)
-            ?await booksWithinReach({venueRef:obligation.venueRef,threadId:arrival.threadId,catalogue,experienceStore,at,
-              affordances:place.affordances??[]})
+          const shelves=eligible&&fresh?shelvesOf(place,{log}):[];
+          const reach=shelves.length>0
+            ?await booksWithinReach({venueRef:obligation.venueRef,threadId:arrival.threadId,catalogue,experienceStore,at,shelves})
             :null;
-          const holdings=reach===null?[]:[...reach.display,...reach.shelf.holdings,...reach.returns,
+          const holdings=reach===null?[]:[...reach.display,...(reach.shelf?.holdings??[]),...reach.returns,
             ...reach.modern.flatMap(corner=>corner.holdings)];
           const describe=situation=>{
             const identity=worldReader.getThread(situation.threadId,{

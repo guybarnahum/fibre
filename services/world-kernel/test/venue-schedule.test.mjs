@@ -63,6 +63,9 @@ test("a listed venue's programs reach the City Guide only for the horizon they f
     assert.equal(stored.discovery.programs[0].evidenceRef, "https://example.org/schedule");
     assert.throws(() => setWorldPublicPlaceDiscovery(db, { placeRef: place.ref, discovery: {
       listed: true, description: "x", lastRecommendedAt: "2026-12-01", rating: 5 } }), TypeError);
+    // What it keeps to read is a fact the same way (audit C3), checked against the Library's shelves.
+    assert.throws(() => setWorldPublicPlaceDiscovery(db, { placeRef: place.ref, discovery: {
+      listed: true, description: "x", lastRecommendedAt: "2026-12-01", shelves: ["bookshop"] } }), TypeError);
     const store = { listDiscoverablePublicPlaces: (input) => listDiscoverableWorldPublicPlaces(db, input) };
     const where = { locality: "Addis Ababa", countryCode: "ET" };
     const [evening] = planningPublicDiscoveries(store, where, "2026-12-18T15:00:00Z", "2026-12-19T03:00:00Z");
