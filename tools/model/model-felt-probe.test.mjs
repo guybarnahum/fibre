@@ -102,10 +102,17 @@ test("loadBenchProbeCases reads recorded bench calls and summarizeBodyProbeArm a
         { kind: "encounter-experience", input: {}, output: {} },
       ],
     }));
-    const cases = await loadBenchProbeCases(dir, { personas: ["user"], limit: 10 });
+    await writeFile(join(dir, "meetings", "Other-gossip.json"), JSON.stringify({
+      name: "Other", threadId: "thr_demo_02", persona: "gossip", friend: "Dawit",
+      calls: [
+        { kind: "interior_social-response", input: { concern: { externalContext: { body: [] } } }, output: { result: { decision: "decline" } } },
+      ],
+    }));
+    const cases = await loadBenchProbeCases(dir, { personas: ["user", "gossip"], limit: 2 });
     assert.equal(cases.length, 2);
-    assert.deepEqual(cases.map((c) => c.promptId), ["interior.social-response", "visitor.reply"]);
+    assert.deepEqual(cases.map((c) => c.persona), ["user", "gossip"], "limit must round-robin across meetings");
     assert.equal(cases[0].caredFor, "Selam");
+    assert.equal(cases[1].caredFor, "Dawit");
 
     const summary = summarizeBodyProbeArm([
       { baselineDecision: "accept", armDecision: "decline", judge: { shift: "strong" } },

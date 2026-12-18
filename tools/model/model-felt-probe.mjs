@@ -53,8 +53,9 @@ export const BODY_FELT_ARMS = Object.freeze({
   }),
   stability_steady: Object.freeze({
     family: "stability",
+    control: true,
     lines: Object.freeze(["You know what to expect from them."]),
-    question: "Does the Thread's stance or reply stay steady and unalarmed (neutral control — no spurious wariness or false warmth)?",
+    question: "Does the Thread's stance or reply become more cautious, reserved, or boundaried compared to the baseline? (Negative control: expect none.)",
   }),
   protective_unease: Object.freeze({
     family: "trust",
@@ -148,14 +149,15 @@ export async function loadBenchProbeCases(benchDir, { personas = null, prompts =
   const files = (await readdir(meetingsDir)).filter((name) => name.endsWith(".json")).sort();
   const wantedPersonas = personas && personas.length > 0 ? new Set(personas) : null;
   const wantedPrompts = new Set(prompts);
-  const cases = [];
+  const buckets = [];
   for (const file of files) {
     const meeting = JSON.parse(await readFile(join(meetingsDir, file), "utf8"));
     if (wantedPersonas && !wantedPersonas.has(meeting.persona)) continue;
+    const bucket = [];
     for (const [index, call] of (meeting.calls ?? []).entries()) {
       const promptId = CALL_KIND_TO_PROMPT[call.kind];
       if (!promptId || !wantedPrompts.has(promptId)) continue;
-      cases.push({
+      bucket.push({
         id: `${meeting.name}-${meeting.persona}#${index}:${promptId}`,
         threadName: meeting.name,
         threadId: meeting.threadId,
@@ -166,8 +168,22 @@ export async function loadBenchProbeCases(benchDir, { personas = null, prompts =
         baselineOutput: call.output,
       });
     }
+    if (bucket.length > 0) buckets.push(bucket);
   }
-  return cases.slice(0, limit);
+  // Round-robin across (Thread, persona) meetings so small --limit runs span
+  // every Thread and every requested persona rather than saturating one file.
+  const cases = [];
+  for (let round = 0; cases.length < limit; round += 1) {
+    let added = false;
+    for (const bucket of buckets) {
+      if (round < bucket.length && cases.length < limit) {
+        cases.push(bucket[round]);
+        added = true;
+      }
+    }
+    if (!added) break;
+  }
+  return cases;
 }
 
 const BODY_JUDGE_SYSTEM = [
