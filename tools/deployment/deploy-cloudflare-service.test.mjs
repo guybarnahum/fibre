@@ -336,3 +336,46 @@ test("world-kernel deploy automatically binds WORK_MARKET and BANKING when econo
     rmSync(repoRoot, { recursive: true, force: true });
   }
 });
+
+test("thread-presentation deploy automatically binds WORK_MARKET when economic services are deployed", async () => {
+  const repoRoot = mkdtempSync(join(tmpdir(), "fibre-service-deploy-pres-econ-"));
+  const writes = [];
+  try {
+    await deployCloudflareService({
+      repoRoot,
+      environment: "staging",
+      service: "thread-presentation",
+      async resolveSource() { return SHA; },
+      async resolveConfig() {
+        return {
+          sourceConfigPath: "infra/deployments/thread-presentation/cloudflare/wrangler.jsonc",
+          config: {
+            name: "fibre-thread-presentation-staging",
+            main: "./encounter-worker.mjs",
+            vars: { FIBRE_ENVIRONMENT: "staging" },
+            services: [{ binding: "WORLD_KERNEL", service: "fibre-world-kernel-staging" }],
+          },
+        };
+      },
+      async readFileImpl(path) {
+        if (String(path).endsWith("economy-deployment.json")) {
+          return JSON.stringify({ services: { "work-market": { workerName: "fibre-work-market-staging" } } });
+        }
+        throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+      },
+      async writeFileImpl(path, content) { writes.push([path, JSON.parse(content)]); },
+      async ensureD1MigrationsImpl() {},
+      async acceptServiceRevisionImpl() { return { baseUrl: "https://api.staging.insidefibre.com" }; },
+      print: () => {},
+      async runner() { return { stdout: "deployed", stderr: "" }; },
+    });
+
+    assert.equal(writes.length, 1);
+    assert.deepEqual(writes[0][1].services, [
+      { binding: "WORLD_KERNEL", service: "fibre-world-kernel-staging" },
+      { binding: "WORK_MARKET", service: "fibre-work-market-staging" },
+    ]);
+  } finally {
+    rmSync(repoRoot, { recursive: true, force: true });
+  }
+});

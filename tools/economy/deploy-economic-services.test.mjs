@@ -103,3 +103,41 @@ test("economy:deploy deploys banking, work-market, and payments in order, syncs 
     rmSync(tempRoot, { recursive: true, force: true });
   }
 });
+
+test("deployEconomicServices retries transient 404 edge propagation on /healthz", async () => {
+  const tempRoot = mkdtempSync(join(tmpdir(), "fibre-econ-retry-"));
+  let healthAttempts = 0;
+  try {
+    const evidence = await deployEconomicServices({
+      repoRoot: tempRoot,
+      environment: "staging",
+      services: ["payments"],
+      privateToken: "tok_secret",
+      async resolveSource() { return { gitSha: SHA }; },
+      async runner(args) {
+        if (args[0] === "deploy") return { stdout: "https://fibre-payments-staging.example.workers.dev\n", stderr: "" };
+        return { stdout: "", stderr: "" };
+      },
+      async readFileImpl(p) {
+        if (String(p).endsWith("economy-deployment.json")) throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+        return JSON.stringify({ name: "fibre-payments", main: "./worker.mjs", vars: {} });
+      },
+      async writeFileImpl() {},
+      async mkdirImpl() {},
+      async sleep() {},
+      async fetchImpl(url) {
+        if (String(url).endsWith("/healthz")) {
+          healthAttempts += 1;
+          if (healthAttempts < 3) return new Response("propagating", { status: 404 });
+          return Response.json({ ok: true, service: "payments" });
+        }
+        return Response.json({ ok: true, stateChecked: true });
+      },
+      print() {},
+    });
+    assert.equal(healthAttempts, 3);
+    assert.equal(evidence.services.payments.workerName, "fibre-payments-staging");
+  } finally {
+    rmSync(tempRoot, { recursive: true, force: true });
+  }
+});

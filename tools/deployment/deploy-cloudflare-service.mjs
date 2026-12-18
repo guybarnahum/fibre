@@ -209,6 +209,19 @@ export async function deployCloudflareService({
       deployConfig.services=services;
     }catch{}
   }
+  if(serviceId==="thread-presentation"){
+    try{
+      const econEvidence=JSON.parse(await readFileImpl(resolve(root,".fibre","cloudflare",env,"economy-deployment.json"),"utf8"));
+      const workerName=econEvidence?.services?.["work-market"]?.workerName;
+      if(typeof workerName==="string"&&workerName.trim()){
+        const services=[...(deployConfig.services??[])];
+        if(!services.some(s=>s.binding==="WORK_MARKET")){
+          services.push({binding:"WORK_MARKET",service:workerName.trim()});
+          deployConfig.services=services;
+        }
+      }
+    }catch{}
+  }
   relocateWranglerMain(deployConfig, {
     repoRoot:root,
     sourceConfigPath:current.sourceConfigPath,

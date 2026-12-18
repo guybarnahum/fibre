@@ -86,6 +86,7 @@ export async function deployEconomicServices({
   readFileImpl = readFile,
   writeFileImpl = writeFile,
   mkdirImpl = mkdir,
+  sleep = (ms) => new Promise((done) => setTimeout(done, ms)),
   print = console.log,
 }) {
   const normalizedEnv = normalizeCloudflareEnvironment(environment);
@@ -134,7 +135,12 @@ export async function deployEconomicServices({
       input: `${token}\n`,
     });
 
-    const healthzRes = await fetchImpl(`${baseUrl}/healthz`, { headers: { Accept: "application/json" } });
+    let healthzRes = null;
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      healthzRes = await fetchImpl(`${baseUrl}/healthz`, { headers: { Accept: "application/json" } });
+      if (healthzRes.ok || ![404, 502, 503].includes(healthzRes.status) || attempt === 3) break;
+      await sleep(2_000);
+    }
     if (!healthzRes.ok) throw new Error(`${serviceId} /healthz returned HTTP ${healthzRes.status}`);
     const healthz = await healthzRes.json();
     if (healthz.ok !== true || healthz.service !== serviceId) {

@@ -238,6 +238,17 @@ export async function writeResolvedCloudflareAppConfigs({ repoRoot, environment,
           }
         }
       } catch {}
+      try {
+        const econEvidence = JSON.parse(await readFile(resolve(repoRoot, ".fibre", "cloudflare", environment, "economy-deployment.json"), "utf8"));
+        const services = Array.isArray(resolvedConfig.services) ? [...resolvedConfig.services] : [];
+        for (const [svcKey, bindingName] of [["work-market", "WORK_MARKET"], ["banking", "BANKING"], ["payments", "PAYMENTS"]]) {
+          const workerName = econEvidence?.services?.[svcKey]?.workerName;
+          if (typeof workerName === "string" && workerName.trim() && !services.some((s) => s?.binding === bindingName)) {
+            services.push({ binding: bindingName, service: workerName.trim() });
+          }
+        }
+        resolvedConfig.services = services;
+      } catch {}
     }
     if(!/^[0-9a-f]{40}$/u.test(sourceGitSha??""))throw new Error("app deployment needs exact Git revision");
     resolvedConfig.vars.FIBRE_DEPLOYMENT_GIT_SHA=sourceGitSha;
