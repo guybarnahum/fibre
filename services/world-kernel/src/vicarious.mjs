@@ -14,21 +14,19 @@
 // almost nothing; npm run dry-run:their-shoes). A later reading of them safe,
 // or of their loss or failure, settles it.
 import { bodyLevel, DAY_MS, HOUR_MS, fade } from "#core/src/body-level.mjs";
+import { HAPPENINGS, TONES } from "#core/src/happening.mjs";
 import { READING_DOORS, bondOf, missingKept, regardOfOther } from "./social-body.mjs";
+import { happeningsOf, otherOf, otherRefOf } from "./happenings.mjs";
 
 // What happened to someone, the urge family its own life would feel it
-// through, and how much, signed: good or bad for them.
-export const HAPPENED=Object.freeze({
-  credited:Object.freeze(["standing",0.5]),asked_advice:Object.freeze(["standing",0.4]),
-  corrected:Object.freeze(["standing",-0.4]),overlooked:Object.freeze(["standing",-0.4]),
-  humiliated_publicly:Object.freeze(["standing",-0.8]),left_out:Object.freeze(["standing",-0.6]),
-  lost_someone:Object.freeze(["attachment_proximity",-0.8]),parted_from_loved:Object.freeze(["attachment_proximity",-0.5]),
-  reunited_with_loved:Object.freeze(["attachment_proximity",0.6]),
-  in_danger:Object.freeze(["safety_threat",-0.7]),safe_again:Object.freeze(["safety_threat",0.7]),
-  achieved:Object.freeze(["mastery_itch",0.5]),failed:Object.freeze(["mastery_itch",-0.5]),
-});
-export const HAPPENED_WORDS=Object.freeze([...Object.keys(HAPPENED),"nothing_much"]);
-export const STRUCK_WORDS=Object.freeze(["admire","ordinary","dislike"]);
+// through, and how much, signed: good or bad for them (core/src/happening.mjs).
+const feltAs=(happened)=>{
+  const item=HAPPENINGS[happened];
+  return item?.other&&!item.proposed&&!item.otherProposed?item.other:undefined;
+};
+// The words a reading may say of someone, and how their doings struck it.
+export const HAPPENED_WORDS=Object.freeze([...Object.keys(HAPPENINGS).filter(word=>feltAs(word)),"nothing_much"]);
+export const STRUCK_WORDS=Object.freeze(Object.keys(TONES.struck));
 
 const FRESH_FOR_MS=24*HOUR_MS;
 const FRESH_HALF_LIFE_MS=3*HOUR_MS;
@@ -67,140 +65,76 @@ export function latelyLivedByFamily({experienceStore=null,threadId=null,at,self=
   return Object.freeze({standing,attachment_proximity:attachment,safety_threat:safety,mastery_itch:mastery});
 }
 
-// Those in stories still with this Thread at `at`, strongest first: who, in
-// which work, what of them it feels (the family and its signed size) and its
-// attitude toward them (warmth, as toward anyone it knows).
+// Those still with this Thread at `at`, strongest first, whatever the channel
+// it came to know them by (ADR-0052: a story read, someone heard of): who,
+// what of them it feels (the family and its signed size) and its attitude
+// toward them (warmth, as toward anyone it knows; for someone only heard of
+// and not yet warmed to, the tone it was told with).
 export function othersInMind({experienceStore,threadId,at,attachmentLocus=null,keeps=1,lately={}}){
   if(typeof experienceStore?.storyPeopleRead!=="function")return [];
   const since=(ms)=>new Date(Date.parse(at)-ms).toISOString();
-  // Whoever it read of today, and whoever it read of in danger in the months before.
-  const rows=[...experienceStore.storyPeopleRead(threadId,{since:since(REMEMBERED_DAYS*DAY_MS),until:at,endangered:true}),
-    ...experienceStore.storyPeopleRead(threadId,{since:since(FRESH_FOR_MS),until:at})];
-  const byWho=new Map();
-  for(const row of rows.sort((a,b)=>Date.parse(a.at)-Date.parse(b.at))){
-    const key=`${row.workRef}\u0000${row.whoKey}`,seen=byWho.get(key)??[];
-    if(!seen.some(item=>item.sittingId===row.sittingId))byWho.set(key,[...seen,row]);
+  // Whoever it met with today, and whoever was in danger in the months before.
+  const happenings=[...happeningsOf({experienceStore,threadId,since:since(REMEMBERED_DAYS*DAY_MS),until:at,endangered:true}),
+    ...happeningsOf({experienceStore,threadId,since:since(FRESH_FOR_MS),until:at})];
+  const bySubject=new Map();
+  for(const h of happenings.sort((a,b)=>Date.parse(a.at)-Date.parse(b.at))){
+    const seen=bySubject.get(h.subject)??[];
+    if(!seen.some(item=>item.source===h.source))bySubject.set(h.subject,[...seen,h]);
   }
   const felt=[];
-  for(const seen of byWho.values()){
+  for(const seen of bySubject.values()){
     const last=seen.at(-1);
-    const danger=seen.findLastIndex(row=>row.happened==="in_danger");
-    const open=danger>=0&&seen.slice(danger+1).every(row=>unsettled(row.happened));
+    const danger=seen.findLastIndex(h=>h.happened==="in_danger");
+    const open=danger>=0&&seen.slice(danger+1).every(h=>unsettled(h.happened));
     const fresh=Date.parse(at)-Date.parse(last.at)<=FRESH_FOR_MS&&!unsettled(last.happened)?last:null;
     if(!open&&fresh===null)continue;
-    const regard=regardOfOther({experienceStore,threadId,other:{kind:"story",workRef:last.workRef,who:last.who},at,attachmentLocus});
-    if(regard.warmth===0)continue;
-    const other={otherRef:`story:${last.workRef}:${last.whoKey}`,who:last.who,workRef:last.workRef,attitude:regard.warmth};
+    const regard=regardOfOther({experienceStore,threadId,other:otherOf(last),at,attachmentLocus});
+    const attitude=regard.warmth!==0?regard.warmth:(last.tone??0);
+    if(attitude===0)continue;
+    const other={otherRef:otherRefOf(last),who:last.subjectName,workRef:last.workRef??null,attitude};
     if(open){
       const held=missingKept({bond:bondOf({regard,doors:READING_DOORS}),apart:(Date.parse(at)-Date.parse(last.at))/DAY_MS,
         persistence:attachmentLocus?.persistence??0,keeps});
       const closeToHome=lately.safety_threat??0;
-      felt.push({...other,family:"safety_threat",size:round(HAPPENED.in_danger[1]*held),situation:"in_danger",open:true,
-        ...(closeToHome>0?{closeToHome}:{}),evidenceRefs:[`sitting:${seen[danger].sittingId}`]});
+      felt.push({...other,family:"safety_threat",size:round(feltAs("in_danger")[1]*held),situation:"in_danger",open:true,
+        ...(closeToHome>0?{closeToHome}:{}),evidenceRefs:[seen[danger].source]});
     }
-    if(fresh!==null){
-      const [family,size]=HAPPENED[fresh.happened];
+    if(fresh!==null&&feltAs(fresh.happened)){
+      const [family,size]=feltAs(fresh.happened);
       const closeToHome=lately[family]??0;
       felt.push({...other,family,size:round(fade(size,Date.parse(at)-Date.parse(fresh.at),FRESH_HALF_LIFE_MS)),
-        situation:fresh.happened,open:false,...(closeToHome>0?{closeToHome}:{}),evidenceRefs:[`sitting:${fresh.sittingId}`]});
+        situation:fresh.happened,open:false,...(closeToHome>0?{closeToHome}:{}),evidenceRefs:[fresh.source]});
     }
-  }
-  // Hearsay vicarious feelings (ADR-0043 row 3 / ADR-0045 §6.1): what was heard
-  // lately about another entity, felt through the same family & genes.
-  // Deduplicate by entity (strongest faded feeling wins) and never leak raw
-  // opaque thread:thr_... IDs into felt Body words.
-  if(typeof experienceStore?.heardEncounters==="function"){
-    const heard=experienceStore.heardEncounters(threadId,{since:since(FRESH_FOR_MS),until:at,limit:24});
-    const bestHeardByEntity=new Map();
-    for(const item of heard){
-      const entry=HAPPENED[item.happened];
-      if(entry===undefined)continue;
-      const regard=regardOfOther({experienceStore,threadId,other:item.entity,at,attachmentLocus});
-      const attitude=regard.warmth!==0?regard.warmth:item.tone;
-      if(attitude===0)continue;
-      const [family,size]=entry;
-      const closeToHome=lately[family]??0;
-      const faded=round(fade(size,Date.parse(at)-Date.parse(item.at),FRESH_HALF_LIFE_MS));
-      if(faded===0)continue;
-      const candidate={
-        otherRef:`heard:${item.entity}`,
-        who:readableHeardEntity(item.entity),
-        workRef:null,
-        attitude,
-        family,
-        size:faded,
-        situation:item.happened,
-        open:false,
-        ...(closeToHome>0?{closeToHome}:{}),
-        evidenceRefs:[item.sourceRef],
-      };
-      const prior=bestHeardByEntity.get(item.entity);
-      const score=(x)=>Math.abs(x.size*x.attitude)*(0.5+0.5*(x.closeToHome??0));
-      if(prior===undefined||score(candidate)>score(prior))bestHeardByEntity.set(item.entity,candidate);
-    }
-    felt.push(...bestHeardByEntity.values());
   }
   const weight=(item)=>Math.abs(item.size*item.attitude)*(0.5+0.5*(item.closeToHome??0));
   return felt.filter(item=>item.size!==0)
     .sort((a,b)=>weight(b)-weight(a)).slice(0,OTHERS_FELT);
 }
 
-function readableHeardEntity(entity){
-  const raw=String(entity??"").trim();
-  if(raw.startsWith("figure:")||raw.startsWith("human:")){
-    const label=raw.slice(raw.indexOf(":")+1).replace(/[_-]+/g," ").trim();
-    if(label&&!/^(?:thr|hum|fig)_[0-9a-f]{12,}$/i.test(label))return label;
-  }
-  if(raw.startsWith("thread:")){
-    const id=raw.slice("thread:".length).trim();
-    if(id&&!/^thr_[0-9a-f]{12,}$/i.test(id))return id;
-    return "someone you heard about";
-  }
-  return /^(?:thr|hum|fig|work)_[0-9a-f]{12,}$/i.test(raw)?"someone you heard about":raw;
-}
-
 // Vicarious moments from the last week that spill into mood (ADR-0043,
-// ADR-0038 B5; dry-run:mood-feeders): what happened to someone followed in a
-// story or heard of in hearsay, damped to half strength (eased toward 1 when
-// close to home, or 0.75 when settling an open danger fate in relief or grief)
-// and signed by attitude.
+// ADR-0038 B5; dry-run:mood-feeders): what happened to someone, read of or
+// heard of alike, damped to half strength (eased toward 1 when close to
+// home, or 0.75 when settling an open danger fate in relief or grief) and
+// signed by attitude.
 export function vicariousMoodMoments({experienceStore,threadId,at,attachmentLocus=null,lately={}}){
   const since=new Date(Date.parse(at)-MOOD_WINDOW_DAYS*DAY_MS).toISOString();
   const moments=[];
-  if(typeof experienceStore?.storyPeopleRead==="function"){
-    const rows=experienceStore.storyPeopleRead(threadId,{since,until:at})
-      .slice().sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
-    const inDanger=new Set();
-    for(const row of rows){
-      const key=`${row.workRef}\u0000${row.whoKey}`;
-      const entry=HAPPENED[row.happened];
-      if(entry===undefined)continue;
-      const afterRead=new Date(Date.parse(row.at)+1).toISOString();
-      const regard=regardOfOther({experienceStore,threadId,other:{kind:"story",workRef:row.workRef,who:row.who},at:afterRead,attachmentLocus});
-      if(regard.warmth===0)continue;
-      const closing=inDanger.has(key)&&closesDanger(row.happened);
-      if(row.happened==="in_danger")inDanger.add(key);
-      else if(closing)inDanger.delete(key);
-      const close=lately[entry[0]]??0;
-      const baseScale=closing?FATE_CLOSE_MOOD:VICARIOUS_MOOD;
-      const scale=baseScale+(1-baseScale)*close;
-      const value=round(entry[1]*regard.warmth*scale);
-      if(value!==0)moments.push(Object.freeze({at:row.at,value}));
-    }
-  }
-  if(typeof experienceStore?.heardEncounters==="function"){
-    for(const item of experienceStore.heardEncounters(threadId,{since,until:at,limit:24})){
-      const entry=HAPPENED[item.happened];
-      if(entry===undefined)continue;
-      const afterHeard=new Date(Date.parse(item.at)+1).toISOString();
-      const regard=regardOfOther({experienceStore,threadId,other:item.entity,at:afterHeard,attachmentLocus});
-      const attitude=regard.warmth!==0?regard.warmth:item.tone;
-      if(attitude===0)continue;
-      const close=lately[entry[0]]??0;
-      const scale=VICARIOUS_MOOD+(1-VICARIOUS_MOOD)*close;
-      const value=round(entry[1]*attitude*scale);
-      if(value!==0)moments.push(Object.freeze({at:item.at,value}));
-    }
+  const inDanger=new Set();
+  for(const h of happeningsOf({experienceStore,threadId,since,until:at})){
+    const entry=feltAs(h.happened);
+    if(entry===undefined)continue;
+    const after=new Date(Date.parse(h.at)+1).toISOString();
+    const regard=regardOfOther({experienceStore,threadId,other:otherOf(h),at:after,attachmentLocus});
+    const attitude=regard.warmth!==0?regard.warmth:(h.tone??0);
+    if(attitude===0)continue;
+    const closing=inDanger.has(h.subject)&&closesDanger(h.happened);
+    if(h.happened==="in_danger")inDanger.add(h.subject);
+    else if(closing)inDanger.delete(h.subject);
+    const close=lately[entry[0]]??0;
+    const baseScale=closing?FATE_CLOSE_MOOD:VICARIOUS_MOOD;
+    const scale=baseScale+(1-baseScale)*close;
+    const value=round(entry[1]*attitude*scale);
+    if(value!==0)moments.push(Object.freeze({at:h.at,value}));
   }
   return Object.freeze(moments.sort((a,b)=>a.at.localeCompare(b.at)));
 }

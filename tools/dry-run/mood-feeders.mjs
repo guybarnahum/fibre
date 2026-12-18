@@ -25,7 +25,7 @@ import { bodyLevel, DAY_MS, HOUR_MS, inheritedHalfLife } from "#core/src/body-le
 import { evaluateIntrinsicRegulation } from "#core/src/intrinsic-regulation.mjs";
 import { normalizeOrganismPolicy } from "#core/src/organism-policy.mjs";
 import { moodOf, selfStanding, regardOfOther } from "#services/world-kernel/src/social-body.mjs";
-import { HAPPENED } from "#services/world-kernel/src/vicarious.mjs";
+import { HAPPENINGS } from "#core/src/happening.mjs";
 import { learningMoments } from "#services/world-kernel/src/knowledge.mjs";
 import { openWorldStore } from "#services/world-kernel/src/persistence.mjs";
 import { openLivedExperienceStore } from "#services/world-kernel/src/lived-experience-store.mjs";
@@ -431,7 +431,7 @@ function replayRun(dir, policy) {
     const vicariousMoments = [];
     for (const row of storyRows) {
       const key = `${row.work_ref}\u0000${row.who_key}`;
-      const entry = HAPPENED[row.happened];
+      const entry = HAPPENINGS[row.happened]?.other ?? undefined;
       if (!entry) continue;
       const afterRead = new Date(Date.parse(row.read_at) + 1).toISOString();
       const regard = regardOfOther({ experienceStore: exp, threadId, other: { kind: "story", workRef: row.work_ref, who: row.who }, at: afterRead, attachmentLocus: loci.attachment });

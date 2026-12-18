@@ -14,10 +14,7 @@ const WORDS = HAPPENING_WORDS.join("|");
 const FAMILIES = URGE_FAMILIES.map((family) => family.family).join("|");
 const MAPS_WORD = new RegExp(`\\b(${WORDS})\\s*:\\s*(?:Object\\.freeze\\()?\\[\\s*"(${FAMILIES})"\\s*,\\s*-?[0-9.]`, "u");
 const TABLE = /\b(?:export\s+)?const\s+(HAPPENED|LIFT|BEARS_ON|VALUED_BY|PUBLIC_ACTS|SEVERITY|SPECIES_WEIGHTS|SAFE_ACTS|STRUCK_TONE|FELT_WITH|STING|MEMORY_JOY)\s*=/u;
-const LEGACY = new Map([
-  ["services/world-kernel/src/vicarious.mjs", ["HAPPENED"]],
-  ["services/world-kernel/src/lived-now-regulation.mjs", ["MEMORY_JOY"]],
-]);
+const LEGACY = new Map();
 
 function sources(directory) {
   return readdirSync(directory).flatMap((name) => {

@@ -12,6 +12,7 @@
 //   - those in stories still with it, and what they did to its mood.
 //
 //   node tools/dry-run/one-body-equality.mjs --snapshot <S> --lived-since <d> --lived-until <d> [--city <c>] [--step-hours 6] --out <file.json>
+//   node tools/dry-run/one-body-equality.mjs --fixture --out <file.json>   (stories and hearsay the snapshot lacks)
 //   node tools/dry-run/one-body-equality.mjs --compare <before.json> <after.json>
 import { constants } from "node:fs";
 import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -74,6 +75,54 @@ export async function bodyRecords({ snapshot, threadIds, since, until, stepHours
   return Object.fromEntries(Object.entries(records).map(([key, value]) => [key, { digest: digest(value), value }]));
 }
 
+// A synthetic World with what the snapshot lacks (people in stories, things
+// heard), lived over three weeks, so the their-shoes feeders are compared on
+// real store reads too: fates opened and settled, fresh doings, hearsay.
+export async function fixtureRecords({ stepHours = 3, seed = "one-body-equality", heard = true } = {}) {
+  const { readFileSync } = await import("node:fs");
+  const { mulberry32 } = await import("./cohort.mjs");
+  const { openWorldStore } = await import("#services/world-kernel/src/persistence.mjs");
+  const { openLivedExperienceStore } = await import("#services/world-kernel/src/lived-experience-store.mjs");
+  const { installedWorldStateStorage } = await import("#services/world-kernel/test/support/world-state-storage-fixture.mjs");
+  const { othersInMind, vicariousMoodMoments } = await import("#services/world-kernel/src/vicarious.mjs");
+  const dir = await mkdtemp(join(tmpdir(), "fibre-one-body-fixture-"));
+  const records = {};
+  try {
+    const storage = installedWorldStateStorage(join(dir, "world.sqlite"));
+    const world = openWorldStore(storage), exp = openLivedExperienceStore(storage);
+    const seedThread = JSON.parse(readFileSync(new URL("../../fixtures/threads/mina.thread.json", import.meta.url), "utf8"));
+    const self = structuredClone(seedThread); self.threadId = "thr_fixture_self"; self.provenance.lastEventId = "evt_fixture_self";
+    world.seedThread(self);
+    const random = mulberry32(seed);
+    const pick = (items) => items[Math.floor(random() * items.length)];
+    const WORDS = ["credited", "corrected", "humiliated_publicly", "left_out", "lost_someone", "parted_from_loved", "reunited_with_loved",
+      "in_danger", "in_danger", "safe_again", "achieved", "failed", "nothing_much"];
+    const WHO = ["Moses", "Aaron", "Miriam", "Pharaoh", "Joseph"];
+    const start = Date.parse("2026-11-01T08:00:00.000Z");
+    for (let day = 0; day < 21; day += 1) {
+      const at = new Date(start + day * 24 * HOUR + Math.floor(random() * 10) * HOUR).toISOString();
+      if (random() < 0.8) {
+        const workRef = pick(["book:exodus", "book:genesis", "book:josephus"]);
+        const who = [...new Set([pick(WHO), pick(WHO)])];
+        exp.recordStoryPeople({ threadId: self.threadId, workRef, sittingId: `sit_fx_${day}`, at,
+          people: who.map((name) => ({ who: name, wants: "to live", fears: "the end", happened: pick(WORDS), struck: pick(["admire", "ordinary", "dislike"]) })) });
+      }
+      if (random() < 0.5 && heard) {
+        exp.recordHeardEncounter({ threadId: self.threadId, entity: pick(["figure:marta_bekele", "figure:the_baker", "human:person_neighbour01"]),
+          tellerThreadId: self.threadId, at: new Date(Date.parse(at) + HOUR).toISOString(), tone: Math.round((random() * 2 - 1) * 10) / 10,
+          happened: pick(WORDS.filter((word) => word !== "nothing_much")), sourceRef: `enc_fx_${day}` });
+      }
+    }
+    for (let t = start; t <= start + 24 * 24 * HOUR; t += stepHours * HOUR) {
+      const at = new Date(t).toISOString();
+      records[`fixture@${at}:othersInMind`] = othersInMind({ experienceStore: exp, threadId: self.threadId, at });
+      records[`fixture@${at}:vicariousMood`] = vicariousMoodMoments({ experienceStore: exp, threadId: self.threadId, at });
+    }
+    exp.close?.(); world.close?.();
+  } finally { await rm(dir, { recursive: true, force: true }); }
+  return Object.fromEntries(Object.entries(records).map(([key, value]) => [key, { digest: digest(value), value }]));
+}
+
 export function compareRecords(before, after) {
   const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
   const differ = [...keys].filter((key) => before[key]?.digest !== after[key]?.digest);
@@ -95,6 +144,11 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     console.log(JSON.stringify({ records: result.records, differ: result.differ, byKind: result.byKind }, null, 1));
     if (result.differ > 0) console.log(JSON.stringify(result.first, null, 1).slice(0, 4000));
     process.exitCode = result.differ === 0 ? 0 : 1;
+  } else if (argv.includes("--fixture")) {
+    const records = await fixtureRecords({ stepHours: parseFlagNumber(argv, "--step-hours", 3), heard: !argv.includes("--no-heard") });
+    await writeFile(parseFlagString(argv, "--out", "one-body-fixture.json"), JSON.stringify(records));
+    const felt = Object.values(records).filter((item) => Array.isArray(item.value) && item.value.length > 0).length;
+    console.log(`${Object.keys(records).length} fixture records, ${felt} with something felt`);
   } else {
     const snapshot = resolve(parseFlagString(argv, "--snapshot", ""));
     const cohort = loadDryRunCohort({ argv, quiet: true });

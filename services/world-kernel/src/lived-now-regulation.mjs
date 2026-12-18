@@ -232,7 +232,8 @@ function selfOf({thread,experienceStore,at,readCache=null}){
 // (standing, recalled memory joy B3, lived talk engagement, vicarious story &
 // fate feelings ADR-0043) and in what it did (learning, closure answer joy
 // ADR-0044), that spilled into a general tone (dry-run:mood-feeders).
-const MEMORY_JOY=0.15;
+// A memory of someone brings back a little of the joy of them (core's reminded_of).
+const REMINDED_JOY=HAPPENINGS.reminded_of.self.joy;
 function moodFor({thread,experienceStore,at,self,memoryJoy=[],lately={}}){
   const attachmentLocus=locusOf(thread,"attachment_proximity");
   const mood=moodOf({
@@ -347,7 +348,7 @@ function peoplePercept({thread,people=[],experienceStore,memoryStore=null,at,kno
       }
     }
     const reminders=apart?.remindersOf(person.threadId)??[];
-    for(const when of reminders)memoryJoy.push({at:when,value:rounded(MEMORY_JOY*bond)});
+    for(const when of reminders)memoryJoy.push({at:when,value:rounded(REMINDED_JOY*bond)});
     const longing=longingOf({bond,regard,orientation:attachment?.orientation??null,
       persistence:attachment?.persistence??0,keeps:missingKeeps(),at,absorbed:apart?.absorbed??[],
       reminders});

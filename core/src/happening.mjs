@@ -76,6 +76,9 @@ export const HAPPENINGS = Object.freeze({
   flattered: entry({ self: { valued: 0.15 }, proposed: true }),
   harmed: entry({ other: ["safety_threat", -0.8], trust: { harm: 2, weight: 2 }, proposed: true }),
   held_close: entry({ other: ["attachment_proximity", 0.6], self: { valued: 0.3 }, proposed: true }),
+  // Recalled (B3): a memory of someone brings back a little of the joy of
+  // them, as much as the bond holds.
+  reminded_of: entry({ self: { joy: 0.15 } }),
 });
 export const HAPPENING_WORDS = Object.freeze(Object.keys(HAPPENINGS));
 

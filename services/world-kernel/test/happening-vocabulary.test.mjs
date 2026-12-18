@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { HAPPENINGS, SLIGHTS, TONES, TRUST_KINDS } from "#core/src/happening.mjs";
-import { HAPPENED } from "../src/vicarious.mjs";
 import { REGARD_ACTS } from "../src/perceived-regard.mjs";
 import { RELATIONAL_ACTS } from "../src/relationship-doors.mjs";
 
@@ -9,6 +8,11 @@ import { RELATIONAL_ACTS } from "../src/relationship-doors.mjs";
 // held, unchanged. The tables retired at P3 are kept here as they were, so a
 // change to a size is a decision, never an accident.
 const RETIRED = Object.freeze({
+  other: { credited: ["standing", 0.5], asked_advice: ["standing", 0.4], corrected: ["standing", -0.4], overlooked: ["standing", -0.4],
+    humiliated_publicly: ["standing", -0.8], left_out: ["standing", -0.6], lost_someone: ["attachment_proximity", -0.8],
+    parted_from_loved: ["attachment_proximity", -0.5], reunited_with_loved: ["attachment_proximity", 0.6],
+    in_danger: ["safety_threat", -0.7], safe_again: ["safety_threat", 0.7], achieved: ["mastery_itch", 0.5], failed: ["mastery_itch", -0.5] },
+  memoryJoy: 0.15,
   lift: { talked_over: 1, corrected_publicly: 1, left_out: 1, corrected: 0.5, overlooked: 0.5,
     held_ground: 0.5, ordinary: 0, gave_way: -1, credited: -0.5, asked_advice: -0.5 },
   bearsOn: { talked_over: "deference", held_ground: "deference", gave_way: "deference", corrected: "competence",
@@ -24,7 +28,8 @@ const RETIRED = Object.freeze({
 });
 
 test("core's happenings carry every number the per-feeder tables held", () => {
-  for (const [word, mapping] of Object.entries(HAPPENED)) assert.deepEqual(HAPPENINGS[word].other, [...mapping], word);
+  for (const [word, mapping] of Object.entries(RETIRED.other)) assert.deepEqual(HAPPENINGS[word].other, mapping, word);
+  assert.equal(HAPPENINGS.reminded_of.self.joy, RETIRED.memoryJoy);
   for (const word of [...REGARD_ACTS, "ordinary"]) {
     const self = HAPPENINGS[word].self;
     assert.equal(self.lift, RETIRED.lift[word], `${word} lift`);
@@ -41,6 +46,6 @@ test("core's happenings carry every number the per-feeder tables held", () => {
   assert.deepEqual({ ...TONES.talk }, RETIRED.talk);
   assert.deepEqual({ ...TONES.struck }, RETIRED.struck);
   for (const [word, item] of Object.entries(HAPPENINGS)) {
-    if (item.other && !HAPPENED[word]) assert.ok(item.proposed || item.otherProposed, `${word} is felt for others without a proposal`);
+    if (item.other && !RETIRED.other[word]) assert.ok(item.proposed || item.otherProposed, `${word} is felt for others without a proposal`);
   }
 });
