@@ -37,10 +37,12 @@ const WINDOW_MS=12*3_600_000;
 // the wounds they left. Built safety never expires. Four units of it make a
 // person half-trusted.
 const TRUST_SCALE=4;
-const SAFE_ACTS=Object.freeze(["accepted","kept","opened","repaired","taught","received_teaching"]);
+// Exported for dry-run:one-body (ADR-0052 P1); retires into core/src/happening.mjs at P3.
+export const SAFE_ACTS=Object.freeze(["accepted","kept","opened","repaired","taught","received_teaching"]);
 // What counts as evidence of safety, and how much a harm weighs, is
 // inherited (the trust locus's orientation); without one, the species way.
-const SPECIES_WEIGHTS=Object.freeze({contact:1,accepted:1,kept:1,opened:1,repaired:1,
+// Exported for dry-run:one-body (ADR-0052 P1); retires into core/src/happening.mjs at P3.
+export const SPECIES_WEIGHTS=Object.freeze({contact:1,accepted:1,kept:1,opened:1,repaired:1,
   taught:0.5,received_teaching:0.3,declined:1,broken:2,closed:2,
   slighted:1,slighted_publicly:2});
 const TRUST_WEIGHTS=Object.freeze({
@@ -54,7 +56,8 @@ const TRUST_WEIGHTS=Object.freeze({
 // scar nothing heals; the rest heals over a time that grows with severity.
 // A slight this Thread perceived (ADR-0037) is a harm too: trivial when it
 // was private, and moderate before others, where it cost it standing.
-const SEVERITY=Object.freeze({declined:1,slighted:1,broken:2,slighted_publicly:2,closed:4});
+// Exported for dry-run:one-body (ADR-0052 P1); retires into core/src/happening.mjs at P3.
+export const SEVERITY=Object.freeze({declined:1,slighted:1,broken:2,slighted_publicly:2,closed:4});
 // A private slight spared one a worse one: that consideration is safety too.
 const SPARED=0.5;
 const SCAR=Object.freeze({1:0,2:0,4:0.25,8:0.6});
@@ -137,12 +140,15 @@ const NO_ONE=Object.freeze({knowing:0,staleness:0,trust:0,warmth:0,promise:0,hur
 // the slights it feels, come from held. Neither fades with absence.
 // Each act lifts its actor above the other (+) or the other above its actor
 // (−); ordinary regard lifts no one.
-const LIFT=Object.freeze({talked_over:1,corrected_publicly:1,left_out:1,corrected:0.5,overlooked:0.5,
+// Exported for dry-run:one-body (ADR-0052 P1); retires into core/src/happening.mjs at P3.
+export const LIFT=Object.freeze({talked_over:1,corrected_publicly:1,left_out:1,corrected:0.5,overlooked:0.5,
   held_ground:0.5,ordinary:0,gave_way:-1,credited:-0.5,asked_advice:-0.5});
-const BEARS_ON=Object.freeze({talked_over:"deference",held_ground:"deference",gave_way:"deference",
+// Exported for dry-run:one-body (ADR-0052 P1); retires into core/src/happening.mjs at P3.
+export const BEARS_ON=Object.freeze({talked_over:"deference",held_ground:"deference",gave_way:"deference",
   corrected:"competence",corrected_publicly:"competence",asked_advice:"competence",
   left_out:"belonging",overlooked:"recognition",credited:"recognition"});
-const PUBLIC_ACTS=Object.freeze(["corrected_publicly","left_out"]);
+// Exported for dry-run:one-body (ADR-0052 P1); retires into core/src/happening.mjs at P3.
+export const PUBLIC_ACTS=Object.freeze(["corrected_publicly","left_out"]);
 const LEARNING=0.2;
 const SELF_VIEW=0.4;
 const REVISED_SPECIES=0.5,REVISED_RANGE=0.4;
@@ -363,8 +369,10 @@ const TEACHING_HALF_LIFE_MS=14*DAY_MS;
 const TEACHING_HEARER_WARMTH=0.36;
 const TEACHING_TELLER_WARMTH=0.24;
 const TEACHING_PROMISE=0.75;
-const FELT_WITH=Object.freeze({new:1,some_new:0.5,nothing_new:-0.3});
-const VALUED_BY=Object.freeze({credited:0.3,asked_advice:0.3});
+// Exported for dry-run:one-body (ADR-0052 P1); retires into core/src/happening.mjs at P3.
+export const FELT_WITH=Object.freeze({new:1,some_new:0.5,nothing_new:-0.3});
+// Exported for dry-run:one-body (ADR-0052 P1); retires into core/src/happening.mjs at P3.
+export const VALUED_BY=Object.freeze({credited:0.3,asked_advice:0.3});
 function talksFelt({experienceStore,threadId,contacts,at}){
   const together=new Set(contacts.filter(contact=>contact.kind!=="message").map(contact=>contact.at));
   if(together.size===0)return [];

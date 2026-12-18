@@ -231,7 +231,8 @@ function selfOf({thread,experienceStore,at,readCache=null}){
 // (standing, recalled memory joy B3, lived talk engagement, vicarious story &
 // fate feelings ADR-0043) and in what it did (learning, closure answer joy
 // ADR-0044), that spilled into a general tone (dry-run:mood-feeders).
-const MEMORY_JOY=0.15;
+// Exported for dry-run:one-body (ADR-0052 P1); retires into core/src/happening.mjs at P3.
+export const MEMORY_JOY=0.15;
 function moodFor({thread,experienceStore,at,self,memoryJoy=[],lately={}}){
   const attachmentLocus=locusOf(thread,"attachment_proximity");
   const mood=moodOf({
@@ -252,7 +253,8 @@ const moodFrame=(mood,self)=>mood===null?{}:{mood:{level:mood.level,baseline:moo
 // others, left out, or refused by someone close stings at once.
 // Each sting or warmth fades back at the Body's standing persistence (body
 // levels B2): the gap an act opened, faded by the time since.
-const STING=Object.freeze({corrected_publicly:"public_correction",left_out:"exclusion"});
+// Exported for dry-run:one-body (ADR-0052 P1); retires into core/src/happening.mjs at P3.
+export const STING=Object.freeze({corrected_publicly:"public_correction",left_out:"exclusion"});
 function standingPercept({regards,bonds,self,at,standingLocus=null}){
   const bondFor=(personRef)=>bonds.find(item=>item.personRef===personRef)?.bond??0;
   const halfLife=stingHalfLife(standingLocus);
