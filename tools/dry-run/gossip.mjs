@@ -16,6 +16,17 @@
 //     reach everyone;
 //   - removing consequences, their shoes or genes changes this, so each part
 //     does work.
+// And (Dec 17, more true to life; Robbins & Karan 2019: most talk about the
+// absent is neutral, a real share judges conduct; Dunbar: gossip polices those
+// who let others down): when someone lets a Thread down, what it knows of their
+// conduct may be told, never by rule, only as felt through the Body:
+//   - their shoes for the listener: how it would land on someone it cares for
+//     who deals with them (safety_threat, by the listener's exposure);
+//   - its own sting, toward a warm ear (standing), which being heard eases;
+//   - against: how it lands on the one told of, being found out, remorse.
+// A hearer learns at second hand, as far as it trusts the teller, and seeks
+// less the company of those it trusts less; a retelling may pin it on the
+// wrong person, as rumour does.
 // Genes: each cohort member's social_contact and standing (the reward:
 // closeness, being the one who knows), exploration of people (appetite to
 // hear), remorse (its orientation names the harm it weighs: broken_faith a
@@ -36,6 +47,7 @@ import { DAY_MS, fade, inheritedHalfLife } from "#core/src/body-level.mjs";
 import { inheritedFelt } from "#core/src/intrinsic-regulation.mjs";
 import { pathToFileURL } from "node:url";
 import {
+  feltOf,
   feltPressure,
   loadDryRunCohort,
   locusAxis,
@@ -77,12 +89,23 @@ export const SPECIES = {
   burn: 1.5, burnHalfLifeDays: 30,   // having been found out: weighs on later tellings, fading over weeks by persistence
   garble: 0.12,                // chance a retelling bends what happened
   dislikedPairs: 3,            // pairs who dislike each other (stand-in; staging shows little friction)
+  // Conduct (World behaviour stand-in, never genes): a few let others down
+  // often, anyone now and then (a broken promise, a slight), when they talk.
+  conduct: { unreliable: 2, letDownByUnreliable: 0.12, letDownByOthers: 0.015 },
+  letDownTrust: 0.2, letDownWarmth: 0.2,   // what being let down costs the one let down
+  flareHalfLifeDays: 10,       // the sting of it fades, stretched by standing persistence (core)
+  protect: 0.9,                // their shoes for the listener: how it would land on them, dealing with this person
+  vent: 0.6,                   // its own sting, felt toward a warm listener
+  heardEases: 0.5,             // being heard eases the sting by this share
+  secondhand: 0.12,            // a hearer's trust in the one told of, lost by what it heard, by its trust in the teller
+  wary: 1,                     // how much less a pair seeks each other's company as trust between them falls (cognition stand-in)
 };
 
 const logistic = (x) => 1 / (1 + Math.exp(-x));
 
 // What one telling is worth to this Body, and what it costs it, as felt.
-export function weigh(tellerMember, { item, listenerMember, warmth, remorseNow, burned = 0 }, { k = SPECIES, genes = true, shoes = true } = {}) {
+export function weigh(tellerMember, { item, listenerMember, warmth, remorseNow, burned = 0, listenerWarmth = 0, exposure = 0, sting = 0 },
+  { k = SPECIES, genes = true, shoes = true, protect = true, vent = true } = {}) {
   const cOrient = genes ? locusOrientation(tellerMember, "social_contact", "") : "";
   const cGain = genes ? locusAxis(tellerMember, "social_contact", "gain") : 0;
   const cT = genes ? locusAxis(tellerMember, "social_contact", "feltThreshold") : 0;
@@ -97,7 +120,16 @@ export function weigh(tellerMember, { item, listenerMember, warmth, remorseNow, 
     : sOrient === "belonging" ? feltPressure(k.reward.belonging, sGain, sT) : 0;
   const lExploreT = genes && listenerMember ? locusAxis(listenerMember, "exploration", "feltThreshold") : 0;
   const appetite = lExploreOrient === "people" ? feltPressure(k.reward.appetite, lExploreGain, lExploreT) : 0;
-  const reward = closenessPull + knowingPull + appetite;
+  // What it knows of someone's conduct: how it would land on this listener,
+  // who deals with them (their shoes for the listener: the same Body sense of
+  // danger to someone it cares for), and its own sting toward a warm ear.
+  const conduct = item.valence === "misconduct";
+  const protecting = conduct && protect && shoes && genes
+    ? feltOf(tellerMember, "safety_threat", k.protect * Math.max(0, listenerWarmth) * exposure)
+    : conduct && protect && shoes ? feltPressure(k.protect * Math.max(0, listenerWarmth) * exposure, 0, 0) : 0;
+  const venting = conduct && item.own && vent
+    ? (genes ? feltOf(tellerMember, "standing", k.vent * sting * Math.max(0, listenerWarmth)) : feltPressure(k.vent * sting * Math.max(0, listenerWarmth), 0, 0)) : 0;
+  const reward = closenessPull + knowingPull + appetite + protecting + venting;
 
   const rOrient = genes ? locusOrientation(tellerMember, "remorse", "") : "";
   const rGain = genes ? locusAxis(tellerMember, "remorse", "gain") : 0;
@@ -106,16 +138,16 @@ export function weigh(tellerMember, { item, listenerMember, warmth, remorseNow, 
   const tGain = genes ? locusAxis(tellerMember, "trust", "gain") : 0;
   const tT = genes ? locusAxis(tellerMember, "trust", "feltThreshold") : 0;
 
-  const harm = (item.private ? 1 : 0) + (item.valence === "trouble" ? 1 : 0);
+  const harm = (item.private ? 1 : 0) + (item.valence === "trouble" || conduct ? 1 : 0);
   const weighs = (rOrient === "broken_faith" && item.private) || (rOrient === "harshness" && item.valence === "trouble")
-    || (rOrient === "exclusion" && item.valence === "trouble");
+    || (rOrient === "exclusion" && (item.valence === "trouble" || conduct));
   const own = weighs ? feltPressure(rOrient === "broken_faith" ? k.risk.confidence : rOrient === "harshness" ? k.risk.hurtful : k.risk.apart, rGain, rT) : 0;
   // Their shoes: how it would land on them, felt as much as one cares for them.
   const landing = shoes && harm > 0 ? k.risk.shoes * Math.max(0, warmth) * harm : 0;
   // Being found out: weighed by a Body that prizes being reliable, and more
   // after it has been found out before (lived, fading over weeks).
   const traced = harm > 0 ? (tOrient === "reliability" ? feltPressure(k.risk.traced, tGain, tT) : k.risk.traced * 0.5) * (1 + k.burn * burned) : 0;
-  return { reward, risk: own + landing + traced + remorseNow * harm };
+  return { reward, risk: own + landing + traced + remorseNow * harm, protecting, venting };
 }
 
 export function live({ days = 42, seed = 1, arm = {}, k = SPECIES, cohort = DEFAULT_COHORT }) {
@@ -134,14 +166,20 @@ export function live({ days = 42, seed = 1, arm = {}, k = SPECIES, cohort = DEFA
     const [a, b] = pairs[Math.floor(random() * pairs.length)].split("\0");
     warmth[`${a}>${b}`] = -0.3; warmth[`${b}>${a}`] = -0.3;
   }
+  const baseTrust = { ...trust };
+  // Who lets others down often (conduct, a World behaviour stand-in).
+  const unreliable = new Set(arm.conduct === false ? [] : [...names].sort((a, b) => random() - 0.5).slice(0, k.conduct.unreliable));
+  const sting = {};                // its sting toward one who let it down
   const knows = Object.fromEntries(names.map((n) => [n, []]));
   const remorse = Object.fromEntries(names.map((n) => [n, 0]));
   const burned = Object.fromEntries(names.map((n) => [n, 0]));
   let nextId = 0;
   const reach = {};
   const t = {
-    talks: 0, talksWithTelling: 0, tellings: Object.fromEntries(names.map((n) => [n, 0])), byKind: { good: 0, ordinary: 0, trouble: 0 },
+    talks: 0, talksWithTelling: 0, tellings: Object.fromEntries(names.map((n) => [n, 0])), byKind: { good: 0, ordinary: 0, trouble: 0, misconduct: 0 },
     privateTold: 0, troubleAboutFriend: 0, troubleAboutDisliked: 0, troubleKnownAboutFriend: 0, troubleKnownAboutDisliked: 0,
+    tracedRisky: 0, letDowns: 0, misconductTold: 0, misconductAboutUnreliable: 0, misattributed: 0, secondhandLost: 0, innocentLost: 0,
+    protectingTold: 0, ventingTold: 0, eased: 0,
     traced: 0, trustLost: 0, early: Object.fromEntries(names.map((n) => [n, 0])), late: Object.fromEntries(names.map((n) => [n, 0])),
     considered: { early: Object.fromEntries(names.map((n) => [n, 0])), late: Object.fromEntries(names.map((n) => [n, 0])) },
     daily: Object.fromEntries(names.map((n) => [n, {}])), traceDays: [],
@@ -154,6 +192,8 @@ export function live({ days = 42, seed = 1, arm = {}, k = SPECIES, cohort = DEFA
       // A day's fading, at the half-lives this Body's remorse persistence stretches (core).
       remorse[n] = fade(remorse[n], DAY_MS, inheritedHalfLife(k.remorseHalfLifeDays * DAY_MS, P));
       burned[n] = fade(burned[n], DAY_MS, inheritedHalfLife(k.burnHalfLifeDays * DAY_MS, P));
+      const S = arm.genes === false ? 0 : locusAxis(byName[n], "standing", "persistence");
+      for (const key of Object.keys(sting)) if (key.startsWith(`${n}>`)) sting[key] = fade(sting[key], DAY_MS, inheritedHalfLife(k.flareHalfLifeDays * DAY_MS, S));
     }
     // Seen in public: something about another, ordinary or good mostly.
     for (const n of names) if (random() < k.witness) {
@@ -163,9 +203,20 @@ export function live({ days = 42, seed = 1, arm = {}, k = SPECIES, cohort = DEFA
       remember(n, { id: nextId++, about, valence, private: false, truth: valence, hops: 0 });
     }
     for (const key of pairs) {
-      if (random() >= k.talkPerPairDay * pairHours[key] / maxHours) continue;
       const [a, b] = key.split("\0");
+      // Wariness: a pair seeks each other's company less as trust between them falls.
+      const wary = arm.wary === false ? 1 : Math.min(1, ((trust[`${a}>${b}`] + trust[`${b}>${a}`]) / Math.max(1e-6, baseTrust[`${a}>${b}`] + baseTrust[`${b}>${a}`])) ** k.wary);
+      if (random() >= k.talkPerPairDay * pairHours[key] / maxHours * wary) continue;
       t.talks += 1;
+      // Conduct: one may let the other down when they are together.
+      for (const [x, y] of [[a, b], [b, a]]) {
+        if (random() >= (unreliable.has(x) ? k.conduct.letDownByUnreliable : k.conduct.letDownByOthers)) continue;
+        t.letDowns += 1;
+        trust[`${y}>${x}`] = Math.max(0, trust[`${y}>${x}`] - k.letDownTrust);
+        warmth[`${y}>${x}`] = Math.max(-1, warmth[`${y}>${x}`] - k.letDownWarmth);
+        sting[`${y}>${x}`] = (sting[`${y}>${x}`] ?? 0) + 1;
+        remember(y, { id: nextId++, about: x, culprit: x, valence: "misconduct", private: false, truth: "misconduct", hops: 0, own: true });
+      }
       let told = false;
       for (const [teller, listener] of [[a, b], [b, a]]) {
         // Confiding one's own news to the other, by closeness.
@@ -187,10 +238,12 @@ export function live({ days = 42, seed = 1, arm = {}, k = SPECIES, cohort = DEFA
           const third = day < days / 3 ? "early" : day >= 2 * days / 3 ? "late" : null;
           if (risky && third) t.considered[third][teller] += 1;
           if (risky) { const d = (t.daily[teller][day] ??= [0, 0]); d[0] += 1; }
-          const { reward, risk } = weigh(
+          const { reward, risk, protecting, venting } = weigh(
             byName[teller],
-            { item, listenerMember: byName[listener], warmth: w, remorseNow: remorse[teller], burned: arm.burn === false ? 0 : burned[teller] },
-            { k, genes: arm.genes !== false, shoes: arm.shoes !== false },
+            { item, listenerMember: byName[listener], warmth: w, remorseNow: remorse[teller], burned: arm.burn === false ? 0 : burned[teller],
+              listenerWarmth: warmth[`${teller}>${listener}`], exposure: pairHours[pairKey(listener, item.about)] / maxHours,
+              sting: sting[`${teller}>${item.about}`] ?? 0 },
+            { k, genes: arm.genes !== false, shoes: arm.shoes !== false, protect: arm.protect !== false, vent: arm.vent !== false },
           );
           if (random() >= logistic(k.bias + reward - (arm.consequences === false && arm.feltRisk === false ? 0 : risk))) continue;
           told = true;
@@ -202,15 +255,34 @@ export function live({ days = 42, seed = 1, arm = {}, k = SPECIES, cohort = DEFA
           if (item.private) t.privateTold += 1;
           if (item.valence === "trouble") { if (w >= 0.5) t.troubleAboutFriend += 1; if (w < 0) t.troubleAboutDisliked += 1; }
           const bent = random() < k.garble;
-          const passed = { ...item, valence: bent ? (item.valence === "trouble" ? "ordinary" : "trouble") : item.valence, hops: item.hops + 1, from: teller };
+          const conduct = item.valence === "misconduct";
+          // A retold conduct bends by being pinned on someone else; other news by its kind.
+          const misplaced = bent && conduct ? names.filter((m) => m !== listener && m !== teller && m !== item.about) : [];
+          const passed = conduct
+            ? { ...item, about: misplaced.length > 0 ? misplaced[Math.floor(random() * misplaced.length)] : item.about, own: false, hops: item.hops + 1, from: teller }
+            : { ...item, valence: bent ? (item.valence === "trouble" ? "ordinary" : "trouble") : item.valence, hops: item.hops + 1, from: teller };
+          if (conduct) {
+            t.misconductTold += 1;
+            if (unreliable.has(item.about)) t.misconductAboutUnreliable += 1;
+            if (passed.about !== passed.culprit) t.misattributed += 1;
+            if (protecting > 0) t.protectingTold += 1;
+            if (venting > 0) { t.ventingTold += 1; sting[`${teller}>${item.about}`] *= 1 - k.heardEases; t.eased += 1; }
+            // What the hearer learns of them: trust lost at second hand, as far as it trusts the teller.
+            if (arm.vicarious !== false) {
+              const lost = Math.min(trust[`${listener}>${passed.about}`], k.secondhand * trust[`${listener}>${teller}`]);
+              trust[`${listener}>${passed.about}`] -= lost;
+              t.secondhandLost += lost;
+              if (passed.about !== passed.culprit) t.innocentLost += lost;
+            }
+          }
           remember(listener, passed);
-          if (passed.hops >= 2) { t.heard += 1; if (passed.valence === item.truth) t.heardTrue += 1; }
+          if (passed.hops >= 2) { t.heard += 1; if (conduct ? passed.about === passed.culprit : passed.valence === item.truth) t.heardTrue += 1; }
           warmth[`${listener}>${teller}`] = Math.min(1, warmth[`${listener}>${teller}`] + k.closenessGained);
           warmth[`${teller}>${listener}`] = Math.min(1, warmth[`${teller}>${listener}`] + k.closenessGained);
           t.closeness += k.closenessGained;
           // Traced back: the one it was about learns who told.
-          if (arm.consequences !== false && (item.private || item.valence === "trouble") && random() < k.trace) {
-            t.traced += 1; t.tracedWho.add(teller);
+          if (arm.consequences !== false && (item.private || item.valence === "trouble" || conduct) && random() < k.trace) {
+            t.traced += 1; t.tracedWho.add(teller); if (!conduct) t.tracedRisky += 1;
             trust[`${item.about}>${teller}`] = Math.max(0, trust[`${item.about}>${teller}`] - k.trustLost);
             warmth[`${item.about}>${teller}`] = Math.max(-1, warmth[`${item.about}>${teller}`] - k.warmthLost);
             t.trustLost += k.trustLost;
@@ -228,11 +300,17 @@ export function live({ days = 42, seed = 1, arm = {}, k = SPECIES, cohort = DEFA
     const item = Object.values(knows).flat().find((x) => x.id === Number(id) && x.private && x.hops === 0);
     return item !== undefined;
   }).map(([, holders]) => holders.size);
-  return { t, confidences };
+  // Where trust stands at the end: toward those who let others down, and toward the rest.
+  const trustToward = (group) => { const v = []; for (const x of names) for (const y of names) if (x !== y && group(y)) v.push(trust[`${x}>${y}`] / Math.max(1e-6, baseTrust[`${x}>${y}`])); return v.length ? v.reduce((p, q) => p + q, 0) / v.length : 1; };
+  return { t, confidences, trustInUnreliable: trustToward((y) => unreliable.has(y)), trustInOthers: trustToward((y) => !unreliable.has(y)) };
 }
 
 export const ARMS = {
   "as proposed": {},
+  "ablate: no one often lets others down": { conduct: false },
+  "ablate: no protecting the listener": { protect: false },
+  "ablate: no venting": { vent: false },
+  "ablate: no learning at second hand": { vicarious: false },
   "ablate: no consequences (never traced)": { consequences: false },
   "ablate: no their shoes": { shoes: false },
   "ablate: remorse only (found out not remembered)": { burn: false },
@@ -247,10 +325,19 @@ export function measure(arm, { days = 42, seeds = 30, k = SPECIES, cohort = DEFA
     talksWithTelling: mean((r) => r.t.talksWithTelling / Math.max(1, r.t.talks)),
     tellingsPerThreadWeek: mean((r) => sum(r.t.tellings) / cohort.length / (days / 7)),
     troubleShare: mean((r) => r.t.byKind.trouble / Math.max(1, sum(r.t.byKind))),
+    conductShare: mean((r) => (r.t.byKind.misconduct ?? 0) / Math.max(1, sum(r.t.byKind))),
+    conductAboutUnreliable: mean((r) => r.t.misconductAboutUnreliable / Math.max(1, r.t.misconductTold)),
+    conductTellingsProtecting: mean((r) => r.t.protectingTold / Math.max(1, r.t.misconductTold)),
+    conductTellingsVenting: mean((r) => r.t.ventingTold / Math.max(1, r.t.misconductTold)),
+    letDownsPerThreadWeek: mean((r) => r.t.letDowns / cohort.length / (days / 7)),
+    trustInUnreliableEnd: mean((r) => r.trustInUnreliable),
+    trustInOthersEnd: mean((r) => r.trustInOthers),
+    misplacedTrustLostShare: mean((r) => r.t.innocentLost / Math.max(1e-6, r.t.secondhandLost)),
     confidenceShare: mean((r) => r.t.privateTold / Math.max(1, sum(r.t.tellings))),
     troubleToldFriend: mean((r) => r.t.troubleAboutFriend / Math.max(1, r.t.troubleKnownAboutFriend)),
     troubleToldDisliked: mean((r) => r.t.troubleAboutDisliked / Math.max(1, r.t.troubleKnownAboutDisliked)),
     tracedPerWeek: mean((r) => r.t.traced / (days / 7)),
+    troubleOrConfidenceTracedPerWeek: mean((r) => r.t.tracedRisky / (days / 7)),
     // After being found out: of the risky things it could tell in the 14 days after, how many it told, over the 14 days before.
     riskyAfterFoundOut: (() => {
       let before = [0, 0], after = [0, 0];

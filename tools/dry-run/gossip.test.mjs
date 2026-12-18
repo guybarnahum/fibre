@@ -15,7 +15,7 @@ test("their shoes holds the tongue about a friend's trouble more than about some
   assert.ok(proposed.troubleToldFriend < proposed.troubleToldDisliked);
   const noShoes = measure(ARMS["ablate: no their shoes"], opts);
   assert.ok(noShoes.troubleToldFriend > 1.5 * proposed.troubleToldFriend);
-  assert.ok(noShoes.tracedPerWeek > 1.5 * proposed.tracedPerWeek);
+  assert.ok(noShoes.troubleOrConfidenceTracedPerWeek > 1.5 * proposed.troubleOrConfidenceTracedPerWeek);
 });
 
 test("being found out makes a Thread tell less of that kind after, and more lastingly when it is remembered", () => {
@@ -48,4 +48,14 @@ test("each remorse orientation weighs its own harm", () => {
 
 test("a run is fixed by its seed", () => {
   assert.deepEqual(live({ days: 14, seed: 5 }).t.tellings, live({ days: 14, seed: 5 }).t.tellings);
+});
+
+test("what one learns of someone's conduct travels to those who deal with them, mostly true, and the group comes to trust the unreliable less", () => {
+  assert.ok(proposed.conductAboutUnreliable > 0.5, `${proposed.conductAboutUnreliable}`);
+  assert.ok(proposed.trustInUnreliableEnd < proposed.trustInOthersEnd - 0.15);
+  assert.ok(proposed.misplacedTrustLostShare > 0 && proposed.misplacedTrustLostShare < 0.4, "rumour never misplaced blame, or mostly did");
+  const noProtect = measure(ARMS["ablate: no protecting the listener"], opts);
+  assert.ok(noProtect.conductShare < proposed.conductShare, "their shoes for the listener did no work in warnings");
+  const noSecondHand = measure(ARMS["ablate: no learning at second hand"], opts);
+  assert.ok(noSecondHand.trustInUnreliableEnd > proposed.trustInUnreliableEnd, "hearing taught nothing about whom to trust");
 });
