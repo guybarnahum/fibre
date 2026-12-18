@@ -5,6 +5,7 @@ import { civilParts } from "#core/src/civil-time.mjs";
 import {DEFAULT_ORGANISM_POLICY,normalizeOrganismPolicy} from "#core/src/organism-policy.mjs";
 import { evaluateIntrinsicRegulation, sensoryExposure } from "#core/src/intrinsic-regulation.mjs";
 import { selectRegulationAttention } from "#core/src/regulation-attention.mjs";
+import { HAPPENINGS } from "#core/src/happening.mjs";
 import { bodyLevel, fade, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
 import {
   assessFlightPlanPresence,
@@ -231,8 +232,7 @@ function selfOf({thread,experienceStore,at,readCache=null}){
 // (standing, recalled memory joy B3, lived talk engagement, vicarious story &
 // fate feelings ADR-0043) and in what it did (learning, closure answer joy
 // ADR-0044), that spilled into a general tone (dry-run:mood-feeders).
-// Exported for dry-run:one-body (ADR-0052 P1); retires into core/src/happening.mjs at P3.
-export const MEMORY_JOY=0.15;
+const MEMORY_JOY=0.15;
 function moodFor({thread,experienceStore,at,self,memoryJoy=[],lately={}}){
   const attachmentLocus=locusOf(thread,"attachment_proximity");
   const mood=moodOf({
@@ -253,8 +253,8 @@ const moodFrame=(mood,self)=>mood===null?{}:{mood:{level:mood.level,baseline:moo
 // others, left out, or refused by someone close stings at once.
 // Each sting or warmth fades back at the Body's standing persistence (body
 // levels B2): the gap an act opened, faded by the time since.
-// Exported for dry-run:one-body (ADR-0052 P1); retires into core/src/happening.mjs at P3.
-export const STING=Object.freeze({corrected_publicly:"public_correction",left_out:"exclusion"});
+// The sting an act leaves is the act's own (core/src/happening.mjs).
+const stingOf=(act)=>HAPPENINGS[act]?.self?.sting;
 function standingPercept({regards,bonds,self,at,standingLocus=null}){
   const bondFor=(personRef)=>bonds.find(item=>item.personRef===personRef)?.bond??0;
   const halfLife=stingHalfLife(standingLocus);
@@ -268,7 +268,7 @@ function standingPercept({regards,bonds,self,at,standingLocus=null}){
     const slight=acts.filter(item=>item.gap< -SLIGHT_GAP).sort((a,b)=>a.gap-b.gap)[0]??null;
     const recognition=acts.filter(item=>item.gap>SLIGHT_GAP).sort((a,b)=>b.gap-a.gap)[0]??null;
     const evidenceRefs=[person.evidenceRef];
-    if(slight!==null&&STING[slight.act])triggers.push({family:"standing_flare",kind:STING[slight.act],
+    if(slight!==null&&stingOf(slight.act))triggers.push({family:"standing_flare",kind:stingOf(slight.act),
       personRef:person.threadId,pressure:Math.min(1,-slight.gap),evidenceRefs});
     const refusal=regard.refusedAt?fade(bond,since(regard.refusedAt),halfLife):0;
     if(bond>0.3&&refusal>SLIGHT_GAP)triggers.push({family:"standing_flare",kind:"refusal_by_close_person",

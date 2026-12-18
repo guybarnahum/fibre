@@ -21,8 +21,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
-import { FELT_WITH, LIFT, SAFE_ACTS, SEVERITY } from "#services/world-kernel/src/social-body.mjs";
-import { HAPPENED } from "#services/world-kernel/src/vicarious.mjs";
+import { HAPPENINGS, TONES, happeningOutcome } from "#core/src/happening.mjs";
 import { parseFlagString } from "./cohort.mjs";
 
 const DIRECT = new Set(["met", "messaged", "witnessed"]);
@@ -33,20 +32,9 @@ const sides = (threadId, actorThreadId, otherThreadId) => (actorThreadId === thr
   ? { subject: ref("thread", otherThreadId), by: "self" }
   : { subject: "self", by: ref("thread", otherThreadId) });
 
-// The good or bad of a happening for its subject (prototype of core's
-// happeningOutcome): perceived regard as ADR-0050 reads it (−LIFT), talk tone
-// (FELT_WITH), relational acts by safety or harm, a story person's lot.
-export function happeningOutcome(h) {
-  const clamp = (v) => Math.max(-1, Math.min(1, v));
-  if (h.tone !== undefined) return clamp(h.tone);
-  if (LIFT[h.happened] !== undefined) return clamp(-LIFT[h.happened]);
-  if (SEVERITY[h.happened] !== undefined) return -Math.min(1, 0.25 + 0.25 * SEVERITY[h.happened]);
-  if (SAFE_ACTS.includes(h.happened)) return 0.5;
-  if (HAPPENED[h.happened]) return clamp(HAPPENED[h.happened][1]);
-  if (h.happened === "kept_appointment") return 0.7;
-  if (h.happened === "missed_appointment") return -0.8;
-  return 0;
-}
+// The good or bad of a happening for its subject is core's happeningOutcome.
+export { happeningOutcome };
+const liftOf = (word) => HAPPENINGS[word]?.self?.lift;
 
 // ---- One source at a time: to a happening, and back ----
 
@@ -90,8 +78,8 @@ export const SOURCES = Object.freeze({
       JOIN thread_encounter_story_timeline t ON t.thread_id=r.thread_id AND t.occurred_at=r.at
       JOIN encounter_story_thread_presence p ON p.encounter_ref=t.encounter_ref AND p.thread_id<>r.thread_id
       WHERE r.source_kind<>'sitting'`,
-    toHappening: (row) => (FELT_WITH[row.reading] === undefined ? null : { threadId: row.thread_id, at: row.at, channel: "met",
-      subject: ref("thread", row.other), by: null, happened: "time_together", tone: FELT_WITH[row.reading], reading: row.reading,
+    toHappening: (row) => (TONES.talk[row.reading] === undefined ? null : { threadId: row.thread_id, at: row.at, channel: "met",
+      subject: ref("thread", row.other), by: null, happened: "time_together", tone: TONES.talk[row.reading], reading: row.reading,
       source: `reading:${row.reading_id}`, sourceKind: row.source_kind, sourceRef: row.source_ref, note: row.note }),
     back: (h) => ({ reading: h.reading, sourceKind: h.sourceKind, sourceRef: h.sourceRef, at: h.at, note: h.note }),
     store: (stores, h) => stores.experienceStore.listEngagementReadings(h.threadId, { since: h.at, until: new Date(Date.parse(h.at) + 1).toISOString(), limit: 96 })
@@ -166,7 +154,7 @@ export async function readerDryRun({ snapshot, stores = null, maxChecks = 4000 }
           const v = happeningOutcome(h);
           if (!(v >= -1 && v <= 1)) result.outcome.outOfRange += 1;
           if (typeof h.source !== "string" || h.source.length < 3) result.outcome.noSource += 1;
-          if (LIFT[h.happened] !== undefined && Math.sign(v) !== Math.sign(-LIFT[h.happened])) result.outcome.signMismatch += 1;
+          if (liftOf(h.happened) !== undefined && Math.sign(v) !== Math.sign(-liftOf(h.happened))) result.outcome.signMismatch += 1;
         }
       }
       if (stores && source.back && source.store) {

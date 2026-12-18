@@ -16,9 +16,7 @@ const MAPS_WORD = new RegExp(`\\b(${WORDS})\\s*:\\s*(?:Object\\.freeze\\()?\\[\\
 const TABLE = /\b(?:export\s+)?const\s+(HAPPENED|LIFT|BEARS_ON|VALUED_BY|PUBLIC_ACTS|SEVERITY|SPECIES_WEIGHTS|SAFE_ACTS|STRUCK_TONE|FELT_WITH|STING|MEMORY_JOY)\s*=/u;
 const LEGACY = new Map([
   ["services/world-kernel/src/vicarious.mjs", ["HAPPENED"]],
-  ["services/world-kernel/src/social-body.mjs", ["LIFT", "BEARS_ON", "VALUED_BY", "PUBLIC_ACTS", "SEVERITY", "SPECIES_WEIGHTS", "SAFE_ACTS", "FELT_WITH"]],
-  ["services/world-kernel/src/encounters.mjs", ["STRUCK_TONE"]],
-  ["services/world-kernel/src/lived-now-regulation.mjs", ["STING", "MEMORY_JOY"]],
+  ["services/world-kernel/src/lived-now-regulation.mjs", ["MEMORY_JOY"]],
 ]);
 
 function sources(directory) {

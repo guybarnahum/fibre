@@ -10,6 +10,7 @@
 // same boundary without duplicating per-channel code.
 import { DAY_MS, fade } from "#core/src/body-level.mjs";
 import { knownPersonName } from "./world-observable-person.mjs";
+import { TONES } from "#core/src/happening.mjs";
 
 export const ENTITY_KINDS = Object.freeze(["thread", "human", "work", "figure", "place"]);
 export const ENTITY_CHANNELS = Object.freeze(["met", "messaged", "witnessed", "read", "watched", "heard_of", "told_about"]);
@@ -20,8 +21,9 @@ export const NON_MET_DOORS = Object.freeze(["conversation"]);
 export const LINK_HALF_LIFE_DAYS = 30;
 // Hearsay adds half-depth knowing and faint tone, unweighted by teller trust (U0).
 export const HEARSAY_DEPTH = 0.5;
-// How the doings of someone in a story struck the reader, as a tone of time with them.
-export const STRUCK_TONE = Object.freeze({ admire: 1, ordinary: 0.1, dislike: -1 });
+// How the doings of someone in a story struck the reader, as a tone of time
+// with them (core/src/happening.mjs).
+const STRUCK = TONES.struck;
 // Historical work recognition phrases (distinct from active `yours` pulls; ADR-0045 §4).
 export const READ_BEFORE_TEXT = Object.freeze({
   finished: "You have read this through already.",
@@ -111,7 +113,7 @@ function mapStoryAppearances(entityRef, rows, weight = 1) {
     at: item.at,
     depth: 1,
     ...(weight < 1 ? { weight: Math.round(weight * 1e6) / 1e6 } : {}),
-    ...(STRUCK_TONE[item.struck] !== undefined ? { tone: Math.round(STRUCK_TONE[item.struck] * weight * 1e6) / 1e6 } : {}),
+    ...(STRUCK[item.struck] !== undefined ? { tone: Math.round(STRUCK[item.struck] * weight * 1e6) / 1e6 } : {}),
     ...(item.happened ? { happened: item.happened } : {}),
   }));
 }

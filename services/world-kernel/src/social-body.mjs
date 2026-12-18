@@ -7,6 +7,7 @@
 import { bodyLevel, DAY_MS, fade, heldFade, HOUR_MS, inheritedHalfLife, saturate } from "#core/src/body-level.mjs";
 import { talksOf, tookItsMind } from "./engagement.mjs";
 import { encountersOf, NON_MET_DOORS, normalizeEntity } from "./encounters.mjs";
+import { HAPPENINGS, TONES, TRUST_KINDS, slightOf } from "#core/src/happening.mjs";
 
 const days=(from,to)=>(Date.parse(to)-Date.parse(from))/DAY_MS;
 
@@ -37,27 +38,25 @@ const WINDOW_MS=12*3_600_000;
 // the wounds they left. Built safety never expires. Four units of it make a
 // person half-trusted.
 const TRUST_SCALE=4;
-// Exported for dry-run:one-body (ADR-0052 P1); retires into core/src/happening.mjs at P3.
-export const SAFE_ACTS=Object.freeze(["accepted","kept","opened","repaired","taught","received_teaching"]);
 // What counts as evidence of safety, and how much a harm weighs, is
-// inherited (the trust locus's orientation); without one, the species way.
-// Exported for dry-run:one-body (ADR-0052 P1); retires into core/src/happening.mjs at P3.
-export const SPECIES_WEIGHTS=Object.freeze({contact:1,accepted:1,kept:1,opened:1,repaired:1,
-  taught:0.5,received_teaching:0.3,declined:1,broken:2,closed:2,
-  slighted:1,slighted_publicly:2});
+// inherited (the trust locus's orientation); without one, the species way:
+// each happening's own weight (ADR-0052, core/src/happening.mjs), and time
+// together, the safety of exposure, at 1.
+const SPECIES_TRUST=Object.freeze({contact:1,
+  ...Object.fromEntries(Object.entries(TRUST_KINDS).map(([kind,item])=>[kind,item.safe??item.weight]))});
 const TRUST_WEIGHTS=Object.freeze({
-  reliability:Object.freeze({...SPECIES_WEIGHTS,contact:0.5,accepted:2,kept:3,broken:3}),
-  warmth:Object.freeze({...SPECIES_WEIGHTS,contact:1.5,declined:2,slighted:1.5,slighted_publicly:3}),
-  reciprocity:Object.freeze({...SPECIES_WEIGHTS,accepted:2,opened:2,taught:0.8,received_teaching:0.5,declined:1.5}),
-  familiarity:Object.freeze({...SPECIES_WEIGHTS,contact:2,broken:1,closed:1}),
+  reliability:Object.freeze({...SPECIES_TRUST,contact:0.5,accepted:2,kept:3,broken:3}),
+  warmth:Object.freeze({...SPECIES_TRUST,contact:1.5,declined:2,slighted:1.5,slighted_publicly:3}),
+  reciprocity:Object.freeze({...SPECIES_TRUST,accepted:2,opened:2,taught:0.8,received_teaching:0.5,declined:1.5}),
+  familiarity:Object.freeze({...SPECIES_TRUST,contact:2,broken:1,closed:1}),
 });
-// A harm's severity: trivial, moderate, serious (grave harms arrive with the
-// confidence, care and commitment doors). Grave and serious wounds leave a
-// scar nothing heals; the rest heals over a time that grows with severity.
-// A slight this Thread perceived (ADR-0037) is a harm too: trivial when it
-// was private, and moderate before others, where it cost it standing.
-// Exported for dry-run:one-body (ADR-0052 P1); retires into core/src/happening.mjs at P3.
-export const SEVERITY=Object.freeze({declined:1,slighted:1,broken:2,slighted_publicly:2,closed:4});
+// A harm's severity (core/src/happening.mjs): trivial, moderate, serious
+// (grave harms arrive with the confidence, care and commitment doors). Grave
+// and serious wounds leave a scar nothing heals; the rest heals over a time
+// that grows with severity. A slight this Thread perceived (ADR-0037) is a
+// harm too: trivial when it was private, and moderate before others, where
+// it cost it standing.
+const severityOf=(kind)=>TRUST_KINDS[kind]?.harm;
 // A private slight spared one a worse one: that consideration is safety too.
 const SPARED=0.5;
 const SCAR=Object.freeze({1:0,2:0,4:0.25,8:0.6});
@@ -85,9 +84,9 @@ function familiarityOf(contacts,at){
 // had healed.
 function livedTrust({contacts,acts,at,weights,pace}){
   const events=[...contacts.map(contact=>({at:contact.at,safe:depthOf(contact)*weights.contact})),
-    ...acts.flatMap(act=>SEVERITY[act.kind]!==undefined
+    ...acts.flatMap(act=>severityOf(act.kind)!==undefined
       ?[{at:act.occurredAt,harm:act.kind},...(act.kind==="slighted"?[{at:act.occurredAt,safe:SPARED}]:[])]
-      :SAFE_ACTS.includes(act.kind)?[{at:act.occurredAt,safe:weights[act.kind]}]:[])]
+      :TRUST_KINDS[act.kind]?.safe!==undefined?[{at:act.occurredAt,safe:weights[act.kind]}]:[])]
     .sort((a,b)=>a.at.localeCompare(b.at));
   const wounds=[];
   let built=0,clock=null,revivedAt=null;
@@ -107,9 +106,9 @@ function livedTrust({contacts,acts,at,weights,pace}){
         wound.healable*=1-Math.min(1,0.1*event.safe*(1-(wound.scar+wound.healable)/wound.weight));
       continue;
     }
-    const severity=SEVERITY[event.harm];
+    const severity=severityOf(event.harm);
     const repeats=wounds.filter(wound=>wound.kind===event.harm&&days(wound.at,event.at)<=REPEAT_WITHIN_DAYS).length;
-    const weight=severity*(weights[event.harm]/SPECIES_WEIGHTS[event.harm])*(1+trustNow())/4
+    const weight=severity*(weights[event.harm]/SPECIES_TRUST[event.harm])*(1+trustNow())/4
       *1.5**repeats*(1+0.5*open());
     for(const wound of wounds){
       const healed=wound.weight-wound.scar-wound.healable;
@@ -139,16 +138,9 @@ const NO_ONE=Object.freeze({knowing:0,staleness:0,trust:0,warmth:0,promise:0,hur
 // The Body behaves as if what it holds is shared, so its expectations, and
 // the slights it feels, come from held. Neither fades with absence.
 // Each act lifts its actor above the other (+) or the other above its actor
-// (−); ordinary regard lifts no one.
-// Exported for dry-run:one-body (ADR-0052 P1); retires into core/src/happening.mjs at P3.
-export const LIFT=Object.freeze({talked_over:1,corrected_publicly:1,left_out:1,corrected:0.5,overlooked:0.5,
-  held_ground:0.5,ordinary:0,gave_way:-1,credited:-0.5,asked_advice:-0.5});
-// Exported for dry-run:one-body (ADR-0052 P1); retires into core/src/happening.mjs at P3.
-export const BEARS_ON=Object.freeze({talked_over:"deference",held_ground:"deference",gave_way:"deference",
-  corrected:"competence",corrected_publicly:"competence",asked_advice:"competence",
-  left_out:"belonging",overlooked:"recognition",credited:"recognition"});
-// Exported for dry-run:one-body (ADR-0052 P1); retires into core/src/happening.mjs at P3.
-export const PUBLIC_ACTS=Object.freeze(["corrected_publicly","left_out"]);
+// (−); ordinary regard lifts no one. How far, and what it bears on, is the
+// act's own (core/src/happening.mjs).
+const liftOf=(act)=>HAPPENINGS[act]?.self?.lift;
 const LEARNING=0.2;
 const SELF_VIEW=0.4;
 const REVISED_SPECIES=0.5,REVISED_RANGE=0.4;
@@ -191,8 +183,8 @@ function regardActs({records,contacts,at,otherThreadId}){
 // first), oldest to newest.
 function treatedOf(acts,orientation){
   return bodyLevel({at:Infinity,baseline:{track:{start:0}},
-    events:[...acts].reverse().map(act=>({at:act.at,value:LIFT[act.act]*(act.by==="them"?1:-1),
-      rate:LEARNING*(BEARS_ON[act.act]===orientation?2:1)}))}).baseline;
+    events:[...acts].reverse().map(act=>({at:act.at,value:liftOf(act.act)*(act.by==="them"?1:-1),
+      rate:LEARNING*(HAPPENINGS[act.act]?.self?.bearsOn===orientation?2:1)}))}).baseline;
 }
 // Where I hold that they stand: my self-view, revised toward how I am treated
 // as far as my stubbornness lets it (half way for the species; from 0.9 for
@@ -209,7 +201,7 @@ export function expectedRegard({status=0,bond=0,self=0}){
   return 0.5*(-status)+0.3*bond+0.2*self;
 }
 // The regard an act toward this Thread shows.
-export const regardShown=(act)=>-LIFT[act];
+export const regardShown=(act)=>-liftOf(act);
 
 // Where this Thread feels it stands in general (ADR-0037): what it holds of
 // everyone it has lived regard with, each weighed by how much, lowered by
@@ -252,7 +244,7 @@ export function selfStanding({experienceStore,threadId,at,standingLocus=null}){
     const weight=Math.min(1,acts.length/5);
     weighed+=weight;base+=weight*(-held);
     acts.forEach((act,index)=>{
-      if(act.by==="them"&&LIFT[act.act]>0&&act.witnesses>0)
+      if(act.by==="them"&&liftOf(act.act)>0&&act.witnesses>0)
         loss+=WITNESS_LOSS*Math.min(4,act.witnesses)*2**(-index/20);
     });
     const recent=acts.filter(act=>act.by==="them"&&days(act.at,at)<=CHRONIC_DAYS).length;
@@ -369,19 +361,23 @@ const TEACHING_HALF_LIFE_MS=14*DAY_MS;
 const TEACHING_HEARER_WARMTH=0.36;
 const TEACHING_TELLER_WARMTH=0.24;
 const TEACHING_PROMISE=0.75;
-// Exported for dry-run:one-body (ADR-0052 P1); retires into core/src/happening.mjs at P3.
-export const FELT_WITH=Object.freeze({new:1,some_new:0.5,nothing_new:-0.3});
-// Exported for dry-run:one-body (ADR-0052 P1); retires into core/src/happening.mjs at P3.
-export const VALUED_BY=Object.freeze({credited:0.3,asked_advice:0.3});
+const TALK_TONE=TONES.talk;
+const valuedBy=(act)=>HAPPENINGS[act]?.self?.valued;
+// The slights among the acts it perceived (ADR-0037): harms to trust, public
+// when others saw or the act is public by nature (core's slightOf).
+const slightsOf=(regard)=>regard.filter(act=>act.by==="them"&&act.perceived).flatMap(act=>{
+  const kind=slightOf(act.act,{witnesses:act.witnesses});
+  return kind===null?[]:[{kind,occurredAt:act.at}];
+});
 function talksFelt({experienceStore,threadId,contacts,at}){
   const together=new Set(contacts.filter(contact=>contact.kind!=="message").map(contact=>contact.at));
   if(together.size===0)return [];
   const since=[...together].reduce((first,when)=>when<first?when:first,at);
   const readings=(experienceStore.listEngagementReadings?.(threadId,{since,until:at,limit:96})??[])
-    .filter(item=>together.has(item.at)&&FELT_WITH[item.reading]!==undefined);
+    .filter(item=>together.has(item.at)&&TALK_TONE[item.reading]!==undefined);
   return talksOf(readings).map(({at:when,readings:turns})=>{
-    const peak=Math.max(...turns.map(item=>FELT_WITH[item.reading]));
-    const end=FELT_WITH[turns.at(-1).reading];
+    const peak=Math.max(...turns.map(item=>TALK_TONE[item.reading]));
+    const end=TALK_TONE[turns.at(-1).reading];
     return {at:when,peak,tone:(peak+end)/2};
   });
 }
@@ -398,7 +394,7 @@ export function warmthOf({experienceStore,threadId,contacts,regard,extraFelt=[],
   const talks=talksFelt({experienceStore,threadId,contacts,at});
   const felt=[...talks,...extraFelt].sort((a,b)=>a.at.localeCompare(b.at));
   const valued=[
-    ...regard.filter(act=>act.by==="them"&&VALUED_BY[act.act]).map(act=>({at:act.at,size:VALUED_BY[act.act]})),
+    ...regard.filter(act=>act.by==="them"&&valuedBy(act.act)).map(act=>({at:act.at,size:valuedBy(act.act)})),
     ...extraValued,
   ];
   const warmth=warmthFrom({felt,valued,at,attachmentLocus});
@@ -427,8 +423,7 @@ export function regardOf({experienceStore,threadId,otherThreadId,at,trustLocus=n
   const heard=experienceStore.heardEncounters?.(threadId,{entity:`thread:${otherThreadId}`,until:at,limit:16})??[];
   const regard=regardActs({contacts,at,otherThreadId,
     records:experienceStore.listPerceivedRegard?.(threadId,otherThreadId,{before:at})??[]});
-  const slights=regard.filter(act=>act.by==="them"&&LIFT[act.act]>0&&act.perceived)
-    .map(act=>({kind:act.witnesses>0||PUBLIC_ACTS.includes(act.act)?"slighted_publicly":"slighted",occurredAt:act.at}));
+  const slights=slightsOf(regard);
   const teachingSince=new Date(Date.parse(at)-TEACHING_WINDOW_MS).toISOString();
   const learnedFromOther=contacts.length>0&&typeof experienceStore.listPairTeaching==="function"
     ?experienceStore.listPairTeaching({hearerThreadId:threadId,tellerThreadId:otherThreadId,since:teachingSince,until:at})
@@ -453,7 +448,7 @@ export function regardOf({experienceStore,threadId,otherThreadId,at,trustLocus=n
   const latest=(items)=>items.reduce((when,contact)=>when===null||contact.at>when?contact.at:when,null);
   const last=latest(contacts),lastInPerson=latest(contacts.filter(contact=>contact.kind!=="message"));
   // ADR-0045 §3: interpersonal safety trust runs strictly on direct contacts, never hearsay.
-  const lived=livedTrust({contacts,acts,at,weights:TRUST_WEIGHTS[trustLocus?.orientation]??SPECIES_WEIGHTS,
+  const lived=livedTrust({contacts,acts,at,weights:TRUST_WEIGHTS[trustLocus?.orientation]??SPECIES_TRUST,
     pace:2**(2*(trustLocus?.persistence??0))});
   return Object.freeze({knowing:rounded(knowing),staleness:rounded(knowing*(1-current)),
     trust:rounded(lived.trust),hurt:rounded(lived.hurt),revived:lived.revived,
@@ -507,15 +502,14 @@ export function regardOfOther({experienceStore,livedNowStore=null,threadId,other
   const directContacts=target.kind==="human"
     ?encounters.filter(item=>item.channel==="met").map(item=>({at:item.at,kind:"conversation",turns:item.depth}))
     :contacts;
-  const weights=target.kind==="human"?(TRUST_WEIGHTS[trustLocus?.orientation]??SPECIES_WEIGHTS):SPECIES_WEIGHTS;
+  const weights=target.kind==="human"?(TRUST_WEIGHTS[trustLocus?.orientation]??SPECIES_TRUST):SPECIES_TRUST;
   const pace=target.kind==="human"?2**(2*(trustLocus?.persistence??0)):1;
   const regard=target.kind==="human"
     ?regardActs({contacts:directContacts,at,otherThreadId:target.humanId,
       records:experienceStore?.listPerceivedRegard?.(threadId,target.humanId,{before:at})??[]})
     :[];
   const slights=target.kind==="human"
-    ?regard.filter(act=>act.by==="them"&&LIFT[act.act]>0&&act.perceived)
-      .map(act=>({kind:act.witnesses>0||PUBLIC_ACTS.includes(act.act)?"slighted_publicly":"slighted",occurredAt:act.at}))
+    ?slightsOf(regard)
     :[];
   const lived=livedTrust({contacts:directContacts,acts:slights,at,weights,pace});
   const apart=rounded(days(contacts.at(-1).at,at));

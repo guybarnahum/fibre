@@ -1,22 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HAPPENED } from "#services/world-kernel/src/vicarious.mjs";
-import { REGARD_ACTS } from "#services/world-kernel/src/perceived-regard.mjs";
-import { LIFT, SEVERITY } from "#services/world-kernel/src/social-body.mjs";
+import { HAPPENINGS } from "#core/src/happening.mjs";
 import { syntheticCohort } from "./cohort.mjs";
 import {
   EMPATHY_FLOOR, PROPOSED, TURN_AT, ablations, attitudeFor, channelEquivalence, prototypeHappenings, turnAtFor, vividness,
 } from "./one-body.mjs";
 
-// ADR-0052 P1: the one vocabulary keeps every number today's tables hold;
-// only the proposed words are new.
-test("the prototype vocabulary carries today's tables unchanged and marks what is proposed", () => {
+// ADR-0052: the dry run measures core's one vocabulary, and marks what is proposed.
+test("the dry run measures core's vocabulary and marks what is proposed", () => {
   const entries = prototypeHappenings();
-  for (const [word, [family, size]] of Object.entries(HAPPENED)) assert.deepEqual(entries[word].other, [family, size], word);
-  for (const word of REGARD_ACTS) assert.equal(entries[word].self.lift, LIFT[word] ?? 0, word);
-  for (const [word, severity] of Object.entries(SEVERITY)) {
-    if (entries[word]) assert.equal(entries[word].trust.harm, severity, word);
-  }
+  assert.deepEqual(Object.keys(entries).sort(), Object.keys(HAPPENINGS).sort());
+  for (const [word, item] of Object.entries(HAPPENINGS)) assert.deepEqual(entries[word].other, item.other, word);
   for (const word of Object.keys(PROPOSED)) assert.equal(entries[word].proposed, true, word);
   assert.equal(Object.values(entries).filter((entry) => entry.proposed).length, Object.keys(PROPOSED).length);
 });

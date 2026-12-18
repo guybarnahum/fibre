@@ -32,7 +32,9 @@ const entry = ({ other = null, self = null, trust = null, proposed = false, othe
 //   that regard bears on, whether it is public, how much it is valued, the
 //   sting it leaves; and what pushes the Thread (provocation, remorse);
 // - trust: what it does to trust in the one who did it (ADR-0036): a harm of
-//   a severity, or safety of a weight.
+//   a severity (how deep the wound, how long it heals) and a weight (how much
+//   it counts against them, before the Thread's trust orientation), or
+//   safety of a weight.
 export const HAPPENINGS = Object.freeze({
   // Standing among others (ADR-0037, ADR-0043).
   credited: entry({ other: ["standing", 0.5], self: { lift: -0.5, bearsOn: "recognition", valued: 0.3 } }),
@@ -64,15 +66,15 @@ export const HAPPENINGS = Object.freeze({
   kept: entry({ other: ["trust", 0.4], trust: { safe: 1 }, otherProposed: true }),
   taught: entry({ trust: { safe: 0.5 } }),
   received_teaching: entry({ trust: { safe: 0.3 } }),
-  declined: entry({ trust: { harm: 1 } }),
-  broken: entry({ other: ["trust", -0.5], trust: { harm: 2 }, otherProposed: true }),
-  closed: entry({ trust: { harm: 4 } }),
+  declined: entry({ trust: { harm: 1, weight: 1 } }),
+  broken: entry({ other: ["trust", -0.5], trust: { harm: 2, weight: 2 }, otherProposed: true }),
+  closed: entry({ trust: { harm: 4, weight: 2 } }),
   // Proposed (ADR-0052 P1, dry-run:one-body): what a meeting needs.
-  pressed_after_no: entry({ self: { provocation: 0.5 }, trust: { harm: 1 }, proposed: true }),
-  threatened: entry({ other: ["safety_threat", -0.7], self: { provocation: 0.8 }, trust: { harm: 2 }, proposed: true }),
+  pressed_after_no: entry({ self: { provocation: 0.5 }, trust: { harm: 1, weight: 1 }, proposed: true }),
+  threatened: entry({ other: ["safety_threat", -0.7], self: { provocation: 0.8 }, trust: { harm: 2, weight: 2 }, proposed: true }),
   guilted: entry({ self: { remorse: 0.4, provocation: 0.3 }, proposed: true }),
   flattered: entry({ self: { valued: 0.15 }, proposed: true }),
-  harmed: entry({ other: ["safety_threat", -0.8], trust: { harm: 2 }, proposed: true }),
+  harmed: entry({ other: ["safety_threat", -0.8], trust: { harm: 2, weight: 2 }, proposed: true }),
   held_close: entry({ other: ["attachment_proximity", 0.6], self: { valued: 0.3 }, proposed: true }),
 });
 export const HAPPENING_WORDS = Object.freeze(Object.keys(HAPPENINGS));
@@ -85,7 +87,18 @@ export function slightOf(word, { witnesses = 0 } = {}) {
   if (!self || !(self.lift > 0)) return null;
   return witnesses > 0 || self.public ? "slighted_publicly" : "slighted";
 }
-export const SLIGHT_SEVERITY = Object.freeze({ slighted: 1, slighted_publicly: 2 });
+export const SLIGHTS = Object.freeze({
+  slighted: Object.freeze({ harm: 1, weight: 1 }),
+  slighted_publicly: Object.freeze({ harm: 2, weight: 2 }),
+});
+
+// Everything that moves trust in someone, by kind: the relational acts and the
+// slights, each a harm or a safety (ADR-0036). Time together is the safety of
+// exposure and stays World's (contact).
+export const TRUST_KINDS = Object.freeze(Object.fromEntries([
+  ...Object.entries(HAPPENINGS).filter(([, item]) => item.trust !== null && !item.proposed).map(([kind, item]) => [kind, item.trust]),
+  ...Object.entries(SLIGHTS),
+]));
 
 // How time together felt, and how someone's doings struck it: tones for warmth.
 export const TONES = Object.freeze({
@@ -183,7 +196,7 @@ export function feltForSelf(h) {
   if (self.provocation) out.push({ consumer: "provocation", intensity: self.provocation });
   if (self.remorse) out.push({ consumer: "remorse", kind: "guilted", pressure: self.remorse });
   const slight = slightOf(h.happened, { witnesses: h.witnesses ?? 0 });
-  if (slight) out.push({ consumer: "trust", harm: SLIGHT_SEVERITY[slight], kind: slight });
+  if (slight) out.push({ consumer: "trust", ...SLIGHTS[slight], kind: slight });
   if (word.trust) out.push({ consumer: "trust", ...word.trust, kind: h.happened });
   return Object.freeze(out.map((item) => Object.freeze({ ...item, by: h.by ?? null, at: h.at, source: h.source })));
 }

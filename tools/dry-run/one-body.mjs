@@ -29,124 +29,46 @@ import { evaluateIntrinsicRegulation, inheritedFelt } from "#core/src/intrinsic-
 import { DEFAULT_ORGANISM_POLICY } from "#core/src/organism-policy.mjs";
 import { URGE_FAMILIES } from "#core/src/inherited-urges.mjs";
 import { saturate } from "#core/src/body-level.mjs";
-import { HAPPENED } from "#services/world-kernel/src/vicarious.mjs";
-import { STRUCK_TONE } from "#services/world-kernel/src/encounters.mjs";
-import { REGARD_ACTS } from "#services/world-kernel/src/perceived-regard.mjs";
 import {
-  BEARS_ON, FELT_WITH, LIFT, PUBLIC_ACTS, SAFE_ACTS, SEVERITY, SPECIES_WEIGHTS, VALUED_BY,
-} from "#services/world-kernel/src/social-body.mjs";
-import { MEMORY_JOY, STING } from "#services/world-kernel/src/lived-now-regulation.mjs";
+  EMPATHY_FLOOR, ENMITY_TURN, HAPPENINGS, TONES, VIVIDNESS, attitudeFor as coreAttitudeFor, vividness,
+} from "#core/src/happening.mjs";
 import { loadDryRunCohort, locusAxis, locusOrientation, projectionFor, spearmanRho } from "./cohort.mjs";
 
-// ---- The prototype vocabulary (moves to core/src/happening.mjs at P2) ----
+// ---- The one vocabulary (core/src/happening.mjs since P2) ----
 
-// Trust kinds derived from a perceived act (a slight), not words of their own.
-const DERIVED_TRUST = new Set(["slighted", "slighted_publicly"]);
-// Time together is exposure (ADR-0052 §Consequences), not an appraised happening.
-const EXPOSURE = new Set(["contact"]);
+export { EMPATHY_FLOOR, VIVIDNESS, vividness };
+export const TURN_AT = Object.freeze({ neutral: ENMITY_TURN.species, range: ENMITY_TURN.range, min: ENMITY_TURN.min, max: ENMITY_TURN.max });
+export const PROPOSED = Object.freeze(Object.fromEntries(Object.entries(HAPPENINGS).filter(([, item]) => item.proposed)));
 
-// What the meeting needs that no table holds (proposed; each must earn its place).
-export const PROPOSED = Object.freeze({
-  pressed_after_no: Object.freeze({ self: { provocation: 0.5 }, trust: { harm: 1 } }),
-  threatened: Object.freeze({ other: ["safety_threat", -0.7], self: { provocation: 0.8 }, trust: { harm: 2 } }),
-  guilted: Object.freeze({ self: { remorse: 0.4, provocation: 0.3 } }),
-  flattered: Object.freeze({ self: { valued: 0.15 } }),
-  harmed: Object.freeze({ other: ["safety_threat", -0.8], trust: { harm: 2 } }),
-  held_close: Object.freeze({ other: ["attachment_proximity", 0.6], self: { valued: 0.3 } }),
-});
-// Words that exist today and are felt only for itself, now also for another
-// (Gemini, Dec 18: no let_down/kept_faith synonyms of broken/kept).
-export const OTHER_ADDED = Object.freeze({ broken: Object.freeze(["trust", -0.5]), kept: Object.freeze(["trust", 0.4]) });
-
-// One entry per word: every consumer it reaches today, copied, never resized.
+// Core's happenings, one entry per word, as this run measures them.
 export function prototypeHappenings() {
-  const words = new Set([
-    ...Object.keys(HAPPENED), ...REGARD_ACTS,
-    ...Object.keys(SPECIES_WEIGHTS).filter((kind) => !DERIVED_TRUST.has(kind) && !EXPOSURE.has(kind)),
-  ]);
-  const entries = {};
-  for (const word of [...words].sort()) {
-    const regard = REGARD_ACTS.includes(word);
-    entries[word] = Object.freeze({
-      word,
-      other: HAPPENED[word] ? Object.freeze([...HAPPENED[word]]) : OTHER_ADDED[word] ?? null,
-      ...(OTHER_ADDED[word] ? { otherProposed: true } : {}),
-      self: regard ? Object.freeze({
-        lift: LIFT[word] ?? 0,
-        bearsOn: BEARS_ON[word] ?? null,
-        public: PUBLIC_ACTS.includes(word),
-        valued: VALUED_BY[word] ?? 0,
-        sting: STING[word] ?? null,
-      }) : null,
-      trust: SEVERITY[word] !== undefined ? Object.freeze({ harm: SEVERITY[word] })
-        : SAFE_ACTS.includes(word) ? Object.freeze({ safe: SPECIES_WEIGHTS[word] }) : null,
-      proposed: false,
-    });
-  }
-  for (const [word, entry] of Object.entries(PROPOSED)) {
-    if (entries[word]) throw new TypeError(`proposed word ${word} already exists`);
-    entries[word] = Object.freeze({ word, other: entry.other ?? null, self: entry.self ?? null, trust: entry.trust ?? null, proposed: true });
-  }
-  return Object.freeze(entries);
+  return Object.freeze(Object.fromEntries(Object.entries(HAPPENINGS).map(([word, item]) =>
+    [word, Object.freeze({ word, other: item.other, self: item.self, trust: item.trust, proposed: item.proposed === true,
+      ...(item.otherProposed ? { otherProposed: true } : {}) })])));
 }
 
-// Vividness by channel (decided Dec 18: an easing of the their-shoes
-// damping, like close to home, never a scale on size, so nothing clamps and
-// nothing is felt past first-person strength). 0 is reading and hearsay, as
-// today (P3 keeps them equal); toward 1 is as near as its own; below 0 is
-// fainter than reading. The values are proposals for P5, to be tuned.
-export const VIVIDNESS = Object.freeze({
-  read: 0, told_about: 0,
-  met: 0.5, witnessed: 0.5, seen: 0.3, watched: 0.3, messaged: 0.2,
-  recalled: -0.5,
-});
-const RECALL_HALF_LIFE_DAYS = 30;
-export function vividness(channel, ageDays = 0) {
-  const base = VIVIDNESS[channel];
-  if (base === undefined) throw new TypeError(`unknown channel ${channel}`);
-  return channel === "recalled" ? -1 + (1 + base) * 2 ** (-ageDays / RECALL_HALF_LIFE_DAYS) : base;
-}
-
-// Who is felt for (decided by Guy, Dec 18):
-// - empathy floor: harm, danger, loss or betrayal to anyone is felt at least
-//   as for someone met in passing (0.3), however little it is known;
-// - dislike turns the feeling into satisfaction at once only for standing
-//   and success (a rival humiliated, failing);
-// - for harm, danger, loss or betrayal, dislike first cools the feeling from
-//   the floor to nothing at the Thread's own enmity turn point, and only past
-//   it does the sign turn, as much as it is past it: mild annoyance never
-//   becomes satisfaction, earned enmity can.
-export const EMPATHY_FLOOR = 0.3;
-const TURNS_WITH_DISLIKE = new Set(["standing", "mastery_itch"]);
-export const TURN_AT = Object.freeze({ neutral: -0.55, range: 0.25, min: -0.8, max: -0.3 });
-const HARSHNESS = Object.freeze({ confront: 1, deflect: 0, withdraw: 0, appease: -1 });
-// The enmity turn point from genes the Thread already has (no new family): a
+// The enmity turn point from genes the Thread already has (ADR-0052 §2): a
 // Body whose provocation leans to confront, and strongly, turns sooner; one
-// that leans to appease turns late. Neutral genes give the species' −0.55.
+// that leans to appease turns late. In the World the regulation core sets it;
+// this run reads the cohort's loci the same way.
+const HARSHNESS = Object.freeze({ confront: 1, deflect: 0, withdraw: 0, appease: -1 });
 export function turnAtFor(member, { neutral = false } = {}) {
   if (neutral) return TURN_AT.neutral;
   const harsh = 0.5 * (HARSHNESS[locusOrientation(member, "provocation")] ?? 0) + 0.5 * locusAxis(member, "provocation", "gain");
   return Math.max(TURN_AT.min, Math.min(TURN_AT.max, TURN_AT.neutral + TURN_AT.range * harsh));
 }
+// Who is felt for, as decided (core's attitudeFor), or as today (undecided).
 export function attitudeFor(family, attitude, { decided = true, turnAt = TURN_AT.neutral } = {}) {
-  if (!decided || TURNS_WITH_DISLIKE.has(family)) return attitude;
-  if (attitude >= 0) return Math.max(attitude, EMPATHY_FLOOR);
-  if (attitude >= turnAt) return EMPATHY_FLOOR * (1 - attitude / turnAt);
-  return attitude - turnAt;
+  return decided ? coreAttitudeFor(family, attitude, { turnAt }) : attitude;
 }
 
-// The feeling function for a happening to another (their shoes), as the
-// regulation core's `others` percept: the same shape books feed today. The
-// core's damping is 1/2 + 1/2 closeToHome; a vivid channel eases it the same
-// way, and a faint one lessens the size by the same factor (equal in the
-// core's math, which is linear in both).
+// The regulation core's `others` percept, with the channel's vividness as the
+// core reads it (an easing of the their-shoes damping).
 export function feltForOther(entry, { channel, attitude, ageDays = 0, scaled = true, decided = false, turnAt = TURN_AT.neutral }) {
   if (entry.other === null) return null;
   const [family, size] = entry.other;
-  const ease = scaled ? vividness(channel, ageDays) : 0;
-  return { otherRef: `proto:${entry.word}`, family, size: ease < 0 ? size * (1 + ease) : size,
-    attitude: attitudeFor(family, attitude, { decided, turnAt }), situation: entry.word, open: false,
-    ...(ease > 0 ? { closeToHome: ease } : {}), evidenceRefs: [`proto:${channel}`] };
+  return { otherRef: `proto:${entry.word}`, family, size, attitude: attitudeFor(family, attitude, { decided, turnAt }),
+    situation: entry.word, vividness: scaled ? vividness(channel, ageDays) : 0, evidenceRefs: [`proto:${channel}`] };
 }
 
 // ---- Measures ----
@@ -179,14 +101,12 @@ export function vocabularyAudit(entries = prototypeHappenings()) {
   const shared = today.filter((entry) => entry.other !== null && entry.self !== null)
     .map((entry) => ({ word: entry.word, otherSize: entry.other[1], selfLift: entry.self.lift }));
   return {
-    tables: { happened: Object.keys(HAPPENED).length, regardActs: REGARD_ACTS.length,
-      trustKinds: Object.keys(SPECIES_WEIGHTS).length, struckTone: Object.keys(STRUCK_TONE).length,
-      feltWith: Object.keys(FELT_WITH).length, sting: Object.keys(STING).length, memoryJoy: MEMORY_JOY },
     words: today.length,
     proposed: list.length - today.length,
     shared,
     otherOnly: today.filter((entry) => entry.other !== null && entry.self === null && entry.trust === null).map((entry) => entry.word),
     selfOnly: today.filter((entry) => entry.other === null && (entry.self !== null || entry.trust !== null)).map((entry) => entry.word),
+    feltByNothing: today.filter((entry) => entry.other === null && entry.self === null && entry.trust === null).map((entry) => entry.word),
   };
 }
 
@@ -217,7 +137,7 @@ export function channelEquivalence(threads, entries = prototypeHappenings(), { a
   return { words: words.length, notInCore, familyChanges, byChannel, rankReadVsMet: r3(rho) };
 }
 
-export const ATTITUDES = Object.freeze({ stranger: STRUCK_TONE.ordinary * 0.4, acquaintance: 0.2, friend: 0.6, disliked: -0.5, enemy: -0.9 });
+export const ATTITUDES = Object.freeze({ stranger: TONES.struck.ordinary * 0.4, acquaintance: 0.2, friend: 0.6, disliked: -0.5, enemy: -0.9 });
 
 export function attitudeReach(threads, entries = prototypeHappenings(), { channel = "met", decided = false } = {}) {
   const result = {};
@@ -291,11 +211,11 @@ export function oneBodyDryRun({ threads }) {
 function print(result, source) {
   const v = result.vocabulary;
   const lines = [`One Body path dry run (ADR-0052 P1): ${result.threads} Threads (${source})`, "",
-    `A. Vocabulary today: HAPPENED ${v.tables.happened}, regard acts ${v.tables.regardActs}, trust kinds ${v.tables.trustKinds}, struck tones ${v.tables.struckTone}, talk words ${v.tables.feltWith}, stings ${v.tables.sting}, memory joy ${v.tables.memoryJoy}`,
-    `   One vocabulary: ${v.words} words today + ${v.proposed} proposed`,
+    `A. One vocabulary (core/src/happening.mjs): ${v.words} words today + ${v.proposed} proposed`,
     `   Felt both ways today (other size / self lift): ${v.shared.map((s) => `${s.word} ${s.otherSize}/${s.selfLift}`).join(", ")}`,
     `   Felt only for another: ${v.otherOnly.join(", ")}`,
-    `   Felt only for itself: ${v.selfOnly.join(", ")}`, "",
+    `   Felt only for itself: ${v.selfOnly.join(", ")}`,
+    `   Felt by nothing: ${v.feltByNothing.join(", ") || "none"}`, "",
     `B. Channels (a liked one, attitude 0.6; ${result.channels.words} words; family changes ${result.channels.familyChanges}; rank read vs met ρ ${result.channels.rankReadVsMet})`,
     `   Not felt for others by the core today: ${result.channels.notInCore.join(", ") || "none"}`];
   for (const [channel, row] of Object.entries(result.channels.byChannel)) {

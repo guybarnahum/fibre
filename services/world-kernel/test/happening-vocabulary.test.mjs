@@ -1,37 +1,45 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { HAPPENINGS, SLIGHT_SEVERITY, TONES } from "#core/src/happening.mjs";
+import { HAPPENINGS, SLIGHTS, TONES, TRUST_KINDS } from "#core/src/happening.mjs";
 import { HAPPENED } from "../src/vicarious.mjs";
-import { STRUCK_TONE } from "../src/encounters.mjs";
 import { REGARD_ACTS } from "../src/perceived-regard.mjs";
-import {
-  BEARS_ON, FELT_WITH, LIFT, PUBLIC_ACTS, SAFE_ACTS, SEVERITY, SPECIES_WEIGHTS, VALUED_BY,
-} from "../src/social-body.mjs";
-import { STING } from "../src/lived-now-regulation.mjs";
 import { RELATIONAL_ACTS } from "../src/relationship-doors.mjs";
 
-// ADR-0052 P2: core's one vocabulary carries every number today's per-feeder
-// tables hold, unchanged, until P3 rewrites the feeders on it and retires them.
-test("core's happenings equal today's per-feeder tables word for word", () => {
+// ADR-0052: core's one vocabulary carries every number the per-feeder tables
+// held, unchanged. The tables retired at P3 are kept here as they were, so a
+// change to a size is a decision, never an accident.
+const RETIRED = Object.freeze({
+  lift: { talked_over: 1, corrected_publicly: 1, left_out: 1, corrected: 0.5, overlooked: 0.5,
+    held_ground: 0.5, ordinary: 0, gave_way: -1, credited: -0.5, asked_advice: -0.5 },
+  bearsOn: { talked_over: "deference", held_ground: "deference", gave_way: "deference", corrected: "competence",
+    corrected_publicly: "competence", asked_advice: "competence", left_out: "belonging", overlooked: "recognition", credited: "recognition" },
+  public: ["corrected_publicly", "left_out"],
+  valued: { credited: 0.3, asked_advice: 0.3 },
+  sting: { corrected_publicly: "public_correction", left_out: "exclusion" },
+  severity: { declined: 1, slighted: 1, broken: 2, slighted_publicly: 2, closed: 4 },
+  speciesTrust: { accepted: 1, kept: 1, opened: 1, repaired: 1, taught: 0.5, received_teaching: 0.3,
+    declined: 1, broken: 2, closed: 2, slighted: 1, slighted_publicly: 2 },
+  talk: { new: 1, some_new: 0.5, nothing_new: -0.3 },
+  struck: { admire: 1, ordinary: 0.1, dislike: -1 },
+});
+
+test("core's happenings carry every number the per-feeder tables held", () => {
   for (const [word, mapping] of Object.entries(HAPPENED)) assert.deepEqual(HAPPENINGS[word].other, [...mapping], word);
   for (const word of [...REGARD_ACTS, "ordinary"]) {
     const self = HAPPENINGS[word].self;
-    assert.equal(self.lift, LIFT[word] ?? 0, `${word} lift`);
-    assert.equal(self.bearsOn ?? null, BEARS_ON[word] ?? null, `${word} bears on`);
-    assert.equal(self.public === true, PUBLIC_ACTS.includes(word), `${word} public`);
-    assert.equal(self.valued ?? 0, VALUED_BY[word] ?? 0, `${word} valued`);
-    assert.equal(self.sting ?? null, STING[word] ?? null, `${word} sting`);
+    assert.equal(self.lift, RETIRED.lift[word], `${word} lift`);
+    assert.equal(self.bearsOn ?? undefined, RETIRED.bearsOn[word], `${word} bears on`);
+    assert.equal(self.public === true, RETIRED.public.includes(word), `${word} public`);
+    assert.equal(self.valued, RETIRED.valued[word], `${word} valued`);
+    assert.equal(self.sting, RETIRED.sting[word], `${word} sting`);
   }
-  for (const [kind, severity] of Object.entries(SEVERITY)) {
-    if (SLIGHT_SEVERITY[kind] !== undefined) assert.equal(SLIGHT_SEVERITY[kind], severity, kind);
-    else assert.equal(HAPPENINGS[kind].trust.harm, severity, kind);
-  }
-  for (const kind of SAFE_ACTS) assert.equal(HAPPENINGS[kind].trust.safe, SPECIES_WEIGHTS[kind], kind);
+  for (const [kind, severity] of Object.entries(RETIRED.severity)) assert.equal(TRUST_KINDS[kind].harm, severity, kind);
+  for (const [kind, weight] of Object.entries(RETIRED.speciesTrust)) assert.equal(TRUST_KINDS[kind].safe ?? TRUST_KINDS[kind].weight, weight, kind);
+  assert.deepEqual(Object.keys(TRUST_KINDS).sort(), Object.keys(RETIRED.speciesTrust).sort());
+  assert.deepEqual(Object.keys(SLIGHTS).sort(), ["slighted", "slighted_publicly"]);
   for (const kind of RELATIONAL_ACTS) assert.ok(HAPPENINGS[kind], `relational act ${kind}`);
-  assert.deepEqual({ ...TONES.talk }, { ...FELT_WITH });
-  assert.deepEqual({ ...TONES.struck }, { ...STRUCK_TONE });
-  // Only these are new beyond today's tables: the proposed words, and their
-  // shoes for a promise kept or broken.
+  assert.deepEqual({ ...TONES.talk }, RETIRED.talk);
+  assert.deepEqual({ ...TONES.struck }, RETIRED.struck);
   for (const [word, item] of Object.entries(HAPPENINGS)) {
     if (item.other && !HAPPENED[word]) assert.ok(item.proposed || item.otherProposed, `${word} is felt for others without a proposal`);
   }
