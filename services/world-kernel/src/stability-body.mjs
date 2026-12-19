@@ -213,20 +213,104 @@ export function personStabilityOf({ experienceStore, threadId, otherThreadId, at
     observations: result.observations, evidenceRefs: result.evidenceRefs });
 }
 
-// The stability percept for a moment: the people perceived, and the place it
-// is in, at most four known targets (selectStabilityTargets).
-export function stabilityPercept({ experienceStore, livedNowStore = null, threadId, people = [], placeRef = null, at,
-  persistence = 0, sensoryOrientation = null, thermalOrientation = null, toEnvironment = null }) {
-  const entries = [];
-  for (const person of people.slice(0, 4)) {
-    if (typeof person?.threadId !== "string" || person.threadId.includes(":") || person.threadId === threadId) continue;
-    const item = personStabilityOf({ experienceStore, threadId, otherThreadId: person.threadId, at, persistence });
-    if (item !== null) entries.push(item);
+export const BUYER_VERDICT_OUTCOMES = Object.freeze({
+  accepted: 0.8,
+  revision_requested: -0.2,
+  rejected: -0.8,
+  disputed: -1.0,
+});
+
+export const APPOINTMENT_OUTCOMES = Object.freeze({
+  kept: 0.7,
+  broken: -0.8,
+});
+
+// Commitment stability (ADR-0050 Phase 3): predictability of a known buyer or
+// commitment partner from lived `work_outcomes` verdicts and settled
+// `thread_appointment_outcomes`, fed through the single `stabilityFromOutcomes`
+// Body level. Self-only appointment absences do not penalize the counterparty.
+export function commitmentStabilityOf({
+  targetRef,
+  workOutcomes = [],
+  appointments = [],
+  threadId = null,
+  counterpartyThreadId = null,
+  at,
+  persistence = 0,
+}) {
+  if (typeof targetRef !== "string" || targetRef.trim() === "") return null;
+  const now = ms(at);
+  if (!Number.isFinite(now)) throw new TypeError("commitment stability requires a valid timestamp");
+  const floor = now - STABILITY_SPECIES.windowDays * DAY_MS;
+  const outcomes = [];
+
+  for (const item of workOutcomes ?? []) {
+    const value = BUYER_VERDICT_OUTCOMES[item?.verdict];
+    const when = ms(item?.recordedAt ?? item?.at);
+    if (value === undefined || !Number.isFinite(when) || when < floor || when > now) continue;
+    const ref = typeof item.outcomeId === "string" && item.outcomeId.trim() !== ""
+      ? `outcome:${item.outcomeId}`
+      : null;
+    outcomes.push({ at: when, value, evidenceRef: ref });
   }
-  if (typeof placeRef === "string" && placeRef !== "") {
-    const place = placeStabilityOf({ experienceStore, livedNowStore, threadId, placeRef, at, sensoryOrientation,
-      thermalOrientation, persistence, toEnvironment });
-    if (place !== null) entries.push(place);
+
+  for (const appt of appointments ?? []) {
+    const value = APPOINTMENT_OUTCOMES[appt?.outcome];
+    const when = ms(appt?.settledAt);
+    if (value === undefined || !Number.isFinite(when) || when < floor || when > now) continue;
+    const parties = [appt.proposerThreadId, appt.partnerThreadId].filter(Boolean);
+    if (counterpartyThreadId !== null && !parties.includes(counterpartyThreadId)) continue;
+    if (appt.outcome === "broken") {
+      const absent = Array.isArray(appt.absent) ? appt.absent : [];
+      if (counterpartyThreadId !== null && !absent.includes(counterpartyThreadId)) continue;
+      if (counterpartyThreadId === null && threadId !== null && absent.length > 0 && absent.every((id) => id === threadId)) continue;
+    }
+    const ref = typeof appt.appointmentId === "string" && appt.appointmentId.trim() !== ""
+      ? `appointment:${appt.appointmentId}`
+      : null;
+    outcomes.push({ at: when, value, evidenceRef: ref });
+  }
+
+  const result = stabilityFromOutcomes({ outcomes, at: now, persistence });
+  if (result.observations === 0 || result.evidenceRefs.length === 0) return null;
+  return Object.freeze({
+    targetKind: "commitment",
+    targetRef,
+    instability: result.instability,
+    observations: result.observations,
+    evidenceRefs: result.evidenceRefs,
+  });
+}
+
+// The stability percept for a moment: the people perceived, the place it is
+// in, and any active commitments, at most four known targets (selectStabilityTargets).
+export function stabilityPercept({ experienceStore = null, livedNowStore = null, threadId, people = [], placeRef = null,
+  commitments = [], at, persistence = 0, sensoryOrientation = null, thermalOrientation = null, toEnvironment = null }) {
+  const entries = [];
+  if (experienceStore !== null) {
+    for (const person of people.slice(0, 4)) {
+      if (typeof person?.threadId !== "string" || person.threadId.includes(":") || person.threadId === threadId) continue;
+      const item = personStabilityOf({ experienceStore, threadId, otherThreadId: person.threadId, at, persistence });
+      if (item !== null) entries.push(item);
+    }
+    if (typeof placeRef === "string" && placeRef !== "") {
+      const place = placeStabilityOf({ experienceStore, livedNowStore, threadId, placeRef, at, sensoryOrientation,
+        thermalOrientation, persistence, toEnvironment });
+      if (place !== null) entries.push(place);
+    }
+  }
+  for (const commitment of commitments ?? []) {
+    if (!commitment || typeof commitment !== "object") continue;
+    const item = commitmentStabilityOf({
+      targetRef: commitment.targetRef,
+      workOutcomes: commitment.workOutcomes,
+      appointments: commitment.appointments,
+      threadId,
+      counterpartyThreadId: commitment.counterpartyThreadId ?? null,
+      at,
+      persistence,
+    });
+    if (item !== null) entries.push(item);
   }
   return selectStabilityTargets(entries);
 }

@@ -19,7 +19,7 @@ import {
 import { requireMethod } from "./http-common.mjs";
 import { runInteriorCognition } from "./interior-cognition.mjs";
 import { livedRegulationForLivedHistory } from "./lived-now-regulation.mjs";
-import { feltSocialBody } from "./interoceptive-cognition.mjs";
+import { feltSocialBody, feltStabilityOf } from "./interoceptive-cognition.mjs";
 
 const EXTERNAL_WORK_ADAPTER = Object.freeze({
   id: "external-work-offer",
@@ -147,17 +147,25 @@ export function createEconomicWorkService({
       const currentSituation = livedNowStore.getCurrentSituation(threadId);
       const currentPlan = livedNowStore.latestPlan(threadId, "personal", { at });
 
-      // Compute the Thread's felt Body on the one canonical Body path (ADR-0046).
-      const body = currentSituation !== null && typeof livedNowStore.listRecentSituations === "function"
-        ? feltSocialBody(livedRegulationForLivedHistory({
+      // Compute the Thread's felt Body on the one canonical Body path (ADR-0046, ADR-0050).
+      const regulationFrame = currentSituation !== null && typeof livedNowStore.listRecentSituations === "function"
+        ? livedRegulationForLivedHistory({
           thread,
           livedNowStore,
           currentSituation,
           experienceStore,
           memoryStore,
+          commitments: [{
+            targetRef: offer.buyerRef,
+            workOutcomes: buyerHistoryForThread.recentOutcomes ?? [],
+          }],
           asOf: at,
-        }))
-        : [];
+        })
+        : null;
+      const commitmentLine = feltStabilityOf(regulationFrame, "commitment").get(offer.buyerRef) ?? null;
+      const body = regulationFrame === null
+        ? []
+        : [...feltSocialBody(regulationFrame), ...(commitmentLine === null ? [] : [commitmentLine])];
 
       const cognition = await runInteriorCognition({
         threadId,

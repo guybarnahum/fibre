@@ -646,10 +646,10 @@ export class WorkMarketStore {
     }
     const recentRows = normalizedActor === null
       ? this.#database.prepare(
-        "SELECT verdict, record_json FROM work_outcomes WHERE buyer_ref=? ORDER BY recorded_at DESC LIMIT 3",
+        "SELECT outcome_id, verdict, recorded_at, record_json FROM work_outcomes WHERE buyer_ref=? ORDER BY recorded_at DESC LIMIT 32",
       ).all(normalizedBuyer)
       : this.#database.prepare(
-        "SELECT verdict, record_json FROM work_outcomes WHERE buyer_ref=? AND actor_ref=? ORDER BY recorded_at DESC LIMIT 3",
+        "SELECT outcome_id, verdict, recorded_at, record_json FROM work_outcomes WHERE buyer_ref=? AND actor_ref=? ORDER BY recorded_at DESC LIMIT 32",
       ).all(normalizedBuyer, normalizedActor);
     return Object.freeze({
       buyerRef: normalizedBuyer,
@@ -659,10 +659,15 @@ export class WorkMarketStore {
       rejected,
       disputed,
       totalSettledCredits,
-      recentFeedback: Object.freeze(recentRows.map((r) => {
+      recentFeedback: Object.freeze(recentRows.slice(0, 3).map((r) => {
         const parsed = JSON.parse(r.record_json);
         return Object.freeze({ verdict: r.verdict, feedback: parsed.feedback, recordedAt: parsed.recordedAt });
       })),
+      recentOutcomes: Object.freeze(recentRows.map((r) => Object.freeze({
+        outcomeId: r.outcome_id,
+        verdict: r.verdict,
+        recordedAt: r.recorded_at,
+      }))),
     });
   }
 

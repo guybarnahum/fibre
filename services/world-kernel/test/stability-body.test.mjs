@@ -10,10 +10,12 @@ import { ambienceEnvironment } from "../src/lived-now-regulation.mjs";
 import {
   STABILITY_SPECIES,
   ambienceFitOf,
+  commitmentStabilityOf,
   placeStabilityOf,
   selectStabilityTargets,
   stabilityFromHappenings,
   stabilityFromOutcomes,
+  stabilityPercept,
 } from "../src/stability-body.mjs";
 
 const AT = "2026-12-18T12:00:00.000Z";
@@ -217,4 +219,75 @@ test("selectStabilityTargets omits unknown (<3 obs), deduplicates, prioritizes i
     picked.map((item) => `${item.targetKind}:${item.targetRef}`),
     ["commitment:flaky_buyer", "person:flatterer", "person:yoyo", "place:volatile_cafe"],
   );
+});
+
+test("commitmentStabilityOf separates steady and flaky buyers and ignores self-only missed appointments", () => {
+  const steadyBuyer = commitmentStabilityOf({
+    targetRef: "org:steady_press",
+    at: AT,
+    workOutcomes: [14, 10, 6, 2].map((d, i) => ({
+      outcomeId: `out_s_${i}`,
+      verdict: "accepted",
+      recordedAt: daysAgo(d),
+    })),
+  });
+  const flakyBuyer = commitmentStabilityOf({
+    targetRef: "org:flaky_press",
+    at: AT,
+    workOutcomes: [
+      { outcomeId: "out_f_0", verdict: "accepted", recordedAt: daysAgo(12) },
+      { outcomeId: "out_f_1", verdict: "rejected", recordedAt: daysAgo(9) },
+      { outcomeId: "out_f_2", verdict: "accepted", recordedAt: daysAgo(6) },
+      { outcomeId: "out_f_3", verdict: "disputed", recordedAt: daysAgo(2) },
+    ],
+  });
+  assert.equal(steadyBuyer.targetKind, "commitment");
+  assert.equal(steadyBuyer.instability, 0);
+  assert.equal(steadyBuyer.observations, 4);
+  assert.ok(flakyBuyer.instability > 0.45, `flaky buyer verdicts register high instability (${flakyBuyer.instability})`);
+
+  // Self-only appointment absence must not penalize the counterparty's dependability.
+  const partnerReliability = commitmentStabilityOf({
+    targetRef: "thr_partner",
+    threadId: "thr_self",
+    counterpartyThreadId: "thr_partner",
+    at: AT,
+    appointments: [
+      { appointmentId: "appt_1", proposerThreadId: "thr_self", partnerThreadId: "thr_partner", outcome: "kept", absent: [], settledAt: daysAgo(15) },
+      { appointmentId: "appt_2", proposerThreadId: "thr_self", partnerThreadId: "thr_partner", outcome: "broken", absent: ["thr_self"], settledAt: daysAgo(10) },
+      { appointmentId: "appt_3", proposerThreadId: "thr_self", partnerThreadId: "thr_partner", outcome: "kept", absent: [], settledAt: daysAgo(6) },
+      { appointmentId: "appt_4", proposerThreadId: "thr_self", partnerThreadId: "thr_partner", outcome: "kept", absent: [], settledAt: daysAgo(2) },
+    ],
+  });
+  assert.equal(partnerReliability.observations, 3, "self-only missed appointment is excluded");
+  assert.equal(partnerReliability.instability, 0, "counterparty who kept every attended plan reads steady");
+
+  // Feed through stabilityPercept -> core regulation -> commitment felt words.
+  const percept = stabilityPercept({
+    threadId: "thr_self",
+    at: AT,
+    commitments: [
+      {
+        targetRef: "org:steady_press",
+        workOutcomes: [14, 10, 6, 2].map((d, i) => ({ outcomeId: `out_s_${i}`, verdict: "accepted", recordedAt: daysAgo(d) })),
+      },
+      {
+        targetRef: "org:flaky_press",
+        workOutcomes: [
+          { outcomeId: "out_f_0", verdict: "accepted", recordedAt: daysAgo(12) },
+          { outcomeId: "out_f_1", verdict: "rejected", recordedAt: daysAgo(9) },
+          { outcomeId: "out_f_2", verdict: "accepted", recordedAt: daysAgo(6) },
+          { outcomeId: "out_f_3", verdict: "disputed", recordedAt: daysAgo(2) },
+        ],
+      },
+    ],
+  });
+  const frame = evaluateIntrinsicRegulation({
+    perceptFrame: { asOf: AT, evidenceRefs: ["offer:1"], stability: percept },
+    urgeProjection: stabilityProjection("commitments", "high"),
+    organismPolicy: STABILITY_POLICY,
+  });
+  const felt = feltStabilityOf(frame, "commitment");
+  assert.equal(felt.get("org:steady_press"), "You feel you can count on this holding up.");
+  assert.match(felt.get("org:flaky_press") ?? "", /unsure|cannot count on/u);
 });

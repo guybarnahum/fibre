@@ -475,7 +475,7 @@ const withTitles=(frame,{titles={},lately=null,others=[],closure=null}={},ground
 // No extra model call, time tick, or family-specific consumer path.
 export function livedRegulationForLivedHistory({
   thread,livedNowStore,currentSituation,experienceStore=null,memoryStore=null,
-  asOf=currentSituation?.establishedAt,perceivedPeople=[],readCache=null,
+  asOf=currentSituation?.establishedAt,perceivedPeople=[],commitments=[],readCache=null,
 }) {
   if(currentSituation===null)return null;
   if(thread?.threadId!==currentSituation.threadId){
@@ -515,9 +515,9 @@ export function livedRegulationForLivedHistory({
   const {novelty=continuity.grounded?0:undefined,competence,unfinished,lately,bookBonds=[],closure=null,titles={}}=learningOf({thread,experienceStore:store,at:asOf});
   const ambience=store===null?null:ambiencePercept({thread,experienceStore:store,currentSituation,asOf});
   const others=store===null?[]:othersFor({thread,experienceStore:store,at:asOf,lately:livedLately});
-  // How predictable the people here and this place have been (ADR-0050).
-  const stability=store===null?[]:stabilityPercept({experienceStore:store,livedNowStore,threadId:thread.threadId,
-    people:perceivedPeople,placeRef:currentSituation.location?.placeRef??null,at:asOf,
+  // How predictable the people here, this place, and active commitments have been (ADR-0050).
+  const stability=store===null&&commitments.length===0?[]:stabilityPercept({experienceStore:store,livedNowStore,threadId:thread.threadId,
+    people:perceivedPeople,placeRef:currentSituation.location?.placeRef??null,commitments,at:asOf,
     persistence:locusOf(thread,"stability")?.persistence??0,sensoryOrientation:locusOf(thread,"sensory_load")?.orientation??null,
     thermalOrientation:locusOf(thread,"thermal_comfort")?.orientation??null,toEnvironment:ambienceEnvironment});
   if(!continuity.grounded&&contact===null&&socialEnergy===null&&people===null&&self?.gap==null
