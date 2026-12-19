@@ -499,14 +499,20 @@ export const failedBy = (code) => MODEL_OWN_FAILURES.has(code) ? "model" : "adap
 // until they are fixed and asked again.
 const NOT_THE_MODELS = 0.1;
 
+// Two model labels name the same underlying model when their bare model id
+// matches (ignoring `provider:` prefix and `+key=value` settings), so a judge
+// never scores its own provider-prefixed or effort-tuned candidate.
+const bareModelId = (label) => String(label ?? "").split("+")[0].replace(/^[^:]+:/u, "");
+export const sameJudgeModel = (a, b) => bareModelId(a) === bareModelId(b);
+
 // Every candidate is scored by the same judges: those that read every model
 // compared. A judge that is itself a candidate never reads its own answers, so
 // letting it score the others would hold them to more judges than itself.
 // Its verdicts are still shown. With no such judge, each model falls back to
 // the judges that read it.
 export function scoringJudges(judges, candidates, model) {
-  const readers = judges.filter((judge) => judge !== model);
-  const panel = judges.filter((judge) => !candidates.includes(judge));
+  const readers = judges.filter((judge) => !sameJudgeModel(judge, model));
+  const panel = judges.filter((judge) => !candidates.some((candidate) => sameJudgeModel(judge, candidate)));
   return panel.length === 0 ? readers : panel;
 }
 

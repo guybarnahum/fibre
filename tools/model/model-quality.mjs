@@ -27,7 +27,7 @@ import { captures, costOf, mean, pool } from "./model-recorded-requests.mjs";
 import { CERTIFICATIONS_PATH, EMPTY_CERTIFICATIONS, cognitionSettings, parseModelSpec, recordCertifications } from "#infra/deployments/routing/model-certifications.mjs";
 import { judgesFor } from "./model-judges.mjs";
 import { bodyLineup, bodyOf, dayAlarms, decision, defectText, goodEnough, interval, jobOf, lineup, modelCaused, otherBody,
-  failedBy, perturbed, ratesOf, scopeOf, scoringJudges, SHOWN_WITHOUT_ANSWER, steadyDecision, withBody, withoutBody } from "./model-quality-criteria.mjs";
+  failedBy, perturbed, ratesOf, sameJudgeModel, scopeOf, scoringJudges, SHOWN_WITHOUT_ANSWER, steadyDecision, withBody, withoutBody } from "./model-quality-criteria.mjs";
 import { centroid, closenessToOthers, meaningOf } from "../ops/thread-chain.mjs";
 import { createCloudflareEmbeddingAdapter } from "#integrations/ai/embedding/cloudflare.mjs";
 import { manifestToolModels } from "../deployment/deployment-manifest.mjs";
@@ -126,7 +126,7 @@ async function main() {
   const { found } = await captures(resolve(repoRoot, options.evidence), options.prompt);
   const requests = found.slice(-options.limit);
   console.log(`${options.prompt}: ${requests.length} recorded requests · reference ${reference.model} · candidates ${options.models.slice(1).map((m) => m.model).join(", ") || "none"} · judges ${judges.map((j) => j.model).join(", ")}`);
-  const panel = judges.map((j) => j.model).filter((name) => !options.models.some((m) => m.model === name));
+  const panel = judges.map((j) => j.model).filter((name) => !options.models.some((m) => sameJudgeModel(name, m.model)));
   console.log(panel.length ? `scored by the judges that read every model: ${panel.join(", ")}`
     : "no judge reads every model: each model is scored by the judges that read it");
   if (requests.length === 0) return;
@@ -230,7 +230,7 @@ async function main() {
     const notTheModels = failed - ownFailures;
     const scorers = scoringJudges(judges.map((judge) => judge.model), options.models.map((m) => m.model), model);
     // Only judges whose verdicts count are asked, unless every reading is wanted.
-    const readers = judges.filter((judge) => judge.model !== model && (options.allJudges || scorers.includes(judge.model)));
+    const readers = judges.filter((judge) => !sameJudgeModel(judge.model, model) && (options.allJudges || scorers.includes(judge.model)));
     const items = answered.flatMap((item) => job.items(item.input, item.output)
       .filter((entry) => entry.text).map((entry) => ({ ...entry, request: item })));
     const defects = answered.map((item) => job.defects(item.input, item.output));

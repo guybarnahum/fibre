@@ -182,6 +182,10 @@ test("every compared model is scored by the same judges, never by a rival alone"
     "a candidate was held to more judges than the model it is compared with");
   assert.deepEqual(scoringJudges(["gpt-5.6-sol"], candidates, "@cf/google/gemma-4-26b-a4b-it"), ["gpt-5.6-sol"],
     "with no independent judge, a model lost the judges that read it");
+  const anthropicCandidates = ["gpt-5.6-sol", "anthropic:claude-opus-5-5+reasoningEffort=low"];
+  assert.deepEqual(scoringJudges(judges, anthropicCandidates, "anthropic:claude-opus-5-5+reasoningEffort=low"), ["gpt-5.6-sol"],
+    "a judge must never score its own provider-prefixed or effort-tuned candidate");
+  assert.deepEqual(scoringJudges(judges, anthropicCandidates, "gpt-5.6-sol"), ["claude-opus-5-5"]);
 });
 
 test("a job without criteria of its own is judged by its own instructions, as the Thread that answered", () => {
