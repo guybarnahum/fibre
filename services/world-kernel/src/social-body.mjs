@@ -8,6 +8,7 @@ import { bodyLevel, DAY_MS, fade, heldFade, HOUR_MS, inheritedHalfLife, saturate
 import { talksOf, tookItsMind } from "./engagement.mjs";
 import { encountersOf, NON_MET_DOORS, normalizeEntity } from "./encounters.mjs";
 import { HAPPENINGS, TONES, TRUST_KINDS, slightOf } from "#core/src/happening.mjs";
+import { episodes, personHappenings, regardHappenings, regardShownHappenings, talkHappenings } from "./happenings.mjs";
 
 const days=(from,to)=>(Date.parse(to)-Date.parse(from))/DAY_MS;
 
@@ -153,30 +154,12 @@ const STING_HALF_LIFE_MS=12*HOUR_MS;
 const STING_DAYS=7;
 export const stingHalfLife=(standingLocus)=>inheritedHalfLife(STING_HALF_LIFE_MS,standingLocus?.persistence??0);
 
-// An impression forms per episode, not per sentence: the same act by the
-// same person toward the same person within a day counts once. A run of
-// messages, each reflected on, then weighs no more than one conversation.
-const EPISODE_DAYS=1;
-function episodes(records){
-  const kept=[];
-  for(const record of [...records].sort((a,b)=>a.asOf.localeCompare(b.asOf)))
-    if(!kept.some(item=>item.act===record.act&&item.actorThreadId===record.actorThreadId
-      &&item.personThreadId===record.personThreadId&&days(item.asOf,record.asOf)<EPISODE_DAYS))kept.push(record);
-  return kept;
-}
-
-// The acts of regard between this Thread and one person, newest first: what
-// it perceived in reflection, and each interruption in their conversations.
-function regardActs({records,contacts,at,otherThreadId}){
-  const perceived=episodes(records).map(record=>({act:record.act,by:record.actorThreadId===otherThreadId?"them":"me",
-    at:record.asOf,witnesses:record.witnesses??0,perceived:true}));
-  const cut=contacts.filter(contact=>contact.interrupted).flatMap(contact=>[
-    ...Array.from({length:contact.interrupted.me},()=>({act:"talked_over",by:"them",at:contact.at,
-      witnesses:contact.witnesses??0,perceived:false})),
-    ...Array.from({length:contact.interrupted.them},()=>({act:"talked_over",by:"me",at:contact.at,
-      witnesses:contact.witnesses??0,perceived:false})),
-  ]);
-  return [...perceived,...cut].filter(act=>act.at<=at).sort((a,b)=>b.at.localeCompare(a.at));
+// The acts of regard between this Thread and one person, newest first, from
+// the happenings between them (happenings.mjs): what it perceived in
+// reflection, and each interruption in their conversations.
+function regardActsOf(happenings,at){
+  return happenings.filter(h=>h.at<=at).map(h=>({act:h.happened,by:h.by==="self"?"me":"them",at:h.at,
+    witnesses:h.witnesses??0,perceived:h.perceived})).sort((a,b)=>b.at.localeCompare(a.at));
 }
 
 // Where their treatment places them relative to me, from the acts (newest
@@ -231,7 +214,7 @@ export function selfStanding({experienceStore,threadId,at,standingLocus=null}){
   const spikes=[];
   const selfView=-priorOf(standingLocus);
   for(const [person,items] of people){
-    const acts=regardActs({records:items,contacts:[],at,otherThreadId:person});
+    const acts=regardActsOf(regardHappenings({records:items,threadId}),at);
     const treated=treatedOf(acts,orientation),held=heldOf(treated,standingLocus);
     // Each act of theirs lately, against what was held of them just before it.
     acts.forEach((act,index)=>{
@@ -369,18 +352,9 @@ const slightsOf=(regard)=>regard.filter(act=>act.by==="them"&&act.perceived).fla
   const kind=slightOf(act.act,{witnesses:act.witnesses});
   return kind===null?[]:[{kind,occurredAt:act.at}];
 });
-function talksFelt({experienceStore,threadId,contacts,at}){
-  const together=new Set(contacts.filter(contact=>contact.kind!=="message").map(contact=>contact.at));
-  if(together.size===0)return [];
-  const since=[...together].reduce((first,when)=>when<first?when:first,at);
-  const readings=(experienceStore.listEngagementReadings?.(threadId,{since,until:at,limit:96})??[])
-    .filter(item=>together.has(item.at)&&TALK_TONE[item.reading]!==undefined);
-  return talksOf(readings).map(({at:when,readings:turns})=>{
-    const peak=Math.max(...turns.map(item=>TALK_TONE[item.reading]));
-    const end=TALK_TONE[turns.at(-1).reading];
-    return {at:when,peak,tone:(peak+end)/2};
-  });
-}
+// How each talk with them felt, as time-together happenings (happenings.mjs).
+const talksFelt=({experienceStore,threadId,contacts,at})=>talkHappenings({experienceStore,threadId,contacts,at,
+  subject:null,tones:TALK_TONE,talksOf}).map(h=>({at:h.at,peak:h.peak,tone:h.tone}));
 // How time with someone felt, as a tracked level: each moment's tone moves it
 // part of the way (more slowly the more persistent the attachment locus),
 // and being valued by them lifts it a while. One track for anyone, whatever
@@ -421,24 +395,20 @@ export function regardOf({experienceStore,threadId,otherThreadId,at,trustLocus=n
   if(otherThreadId===null||otherThreadId===threadId)return NO_ONE;
   const contacts=experienceStore.listSharedContact(threadId,otherThreadId,{before:at});
   const heard=experienceStore.heardEncounters?.(threadId,{entity:`thread:${otherThreadId}`,until:at,limit:16})??[];
-  const regard=regardActs({contacts,at,otherThreadId,
-    records:experienceStore.listPerceivedRegard?.(threadId,otherThreadId,{before:at})??[]});
-  const slights=slightsOf(regard);
   const teachingSince=new Date(Date.parse(at)-TEACHING_WINDOW_MS).toISOString();
-  const learnedFromOther=contacts.length>0&&typeof experienceStore.listPairTeaching==="function"
-    ?experienceStore.listPairTeaching({hearerThreadId:threadId,tellerThreadId:otherThreadId,since:teachingSince,until:at})
-    :[];
-  const taughtOther=contacts.length>0&&typeof experienceStore.listPairTeaching==="function"
-    ?experienceStore.listPairTeaching({hearerThreadId:otherThreadId,tellerThreadId:threadId,since:teachingSince,until:at})
-    :[];
+  // What happened between them, lived first-hand (happenings.mjs).
+  const between=personHappenings({experienceStore,threadId,otherThreadId,at,contacts,teachingSince});
+  const regard=regardActsOf(between.regard,at);
+  const slights=slightsOf(regard);
+  const learnedFromOther=between.learned.map(h=>h.at);
+  const taughtOther=between.taught.map(h=>h.at);
   const teachingHalfLife=inheritedHalfLife(TEACHING_HALF_LIFE_MS,attachmentLocus?.persistence??0);
   const teachingValued=[
     ...learnedFromOther.map(when=>({at:when,size:TEACHING_HEARER_WARMTH,halfLife:teachingHalfLife})),
     ...taughtOther.map(when=>({at:when,size:TEACHING_TELLER_WARMTH,halfLife:teachingHalfLife})),
   ];
   const teachingPromise=learnedFromOther.map(when=>({at:when,size:TEACHING_PROMISE}));
-  const acts=[...experienceStore.listPairActs(threadId,otherThreadId,{before:at})
-    .filter(act=>act.actorThreadId===otherThreadId),
+  const acts=[...between.ledger.filter(h=>h.by===`thread:${otherThreadId}`).map(h=>({kind:h.happened,occurredAt:h.at})),
     ...slights,
     ...learnedFromOther.map(when=>({kind:"taught",occurredAt:when})),
     ...taughtOther.map(when=>({kind:"received_teaching",occurredAt:when}))];
@@ -505,8 +475,8 @@ export function regardOfOther({experienceStore,livedNowStore=null,threadId,other
   const weights=target.kind==="human"?(TRUST_WEIGHTS[trustLocus?.orientation]??SPECIES_TRUST):SPECIES_TRUST;
   const pace=target.kind==="human"?2**(2*(trustLocus?.persistence??0)):1;
   const regard=target.kind==="human"
-    ?regardActs({contacts:directContacts,at,otherThreadId:target.humanId,
-      records:experienceStore?.listPerceivedRegard?.(threadId,target.humanId,{before:at})??[]})
+    ?regardActsOf(regardShownHappenings({contacts:directContacts,threadId,person:`human:${target.humanId}`,
+      records:experienceStore?.listPerceivedRegard?.(threadId,target.humanId,{before:at})??[]}),at)
     :[];
   const slights=target.kind==="human"
     ?slightsOf(regard)

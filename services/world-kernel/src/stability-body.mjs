@@ -8,7 +8,9 @@
 // Never reads genome gain or feltThreshold, never stores a manipulation label or
 // trust-crossing rule, and never exposes internal running `expected` to core.
 import { bodyLevel, DAY_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
-import { DIRECT_CHANNELS, happeningOutcome } from "#core/src/happening.mjs";
+import { DIRECT_CHANNELS, TONES, happeningOutcome } from "#core/src/happening.mjs";
+import { talksOf } from "./engagement.mjs";
+import { personHappenings, talkHappenings } from "./happenings.mjs";
 import { sensoryExposure, thermalExposure } from "#core/src/intrinsic-regulation.mjs";
 
 export const STABILITY_SPECIES = Object.freeze({
@@ -183,4 +185,44 @@ export function selectStabilityTargets(entries = [], { max = STABILITY_SPECIES.m
       })
       .slice(0, max),
   );
+}
+
+// Person stability (ADR-0050, ADR-0052 P3c): what this person did to this
+// Thread, lived first-hand, read through the one reader (happenings.mjs): the
+// regard they showed, their relational acts, teaching, and how each talk with
+// them felt. Unknown is not unstable: under three observations it stays silent.
+export function personStabilityOf({ experienceStore, threadId, otherThreadId, at, persistence = 0 }) {
+  if (typeof experienceStore?.listSharedContact !== "function") return null;
+  const now = ms(at);
+  const before = new Date(now).toISOString();
+  const since = new Date(now - STABILITY_SPECIES.windowDays * DAY_MS).toISOString();
+  const contacts = experienceStore.listSharedContact(threadId, otherThreadId, { before });
+  const person = `thread:${otherThreadId}`;
+  const between = personHappenings({ experienceStore, threadId, otherThreadId, at: before, contacts, teachingSince: since });
+  const byThem = [...between.regard, ...between.ledger, ...between.learned, ...between.taught]
+    .filter((h) => h.subject === "self" && h.by === person && h.at >= since && typeof h.source === "string");
+  const talks = talkHappenings({ experienceStore, threadId, contacts, at: before, subject: person, tones: TONES.talk, talksOf })
+    .filter((h) => h.at >= since);
+  const result = stabilityFromHappenings({ happenings: [...byThem, ...talks], at: now, persistence });
+  if (result.observations === 0 || result.evidenceRefs.length === 0) return null;
+  return Object.freeze({ targetKind: "person", targetRef: otherThreadId, instability: result.instability,
+    observations: result.observations, evidenceRefs: result.evidenceRefs });
+}
+
+// The stability percept for a moment: the people perceived, and the place it
+// is in, at most four known targets (selectStabilityTargets).
+export function stabilityPercept({ experienceStore, livedNowStore = null, threadId, people = [], placeRef = null, at,
+  persistence = 0, sensoryOrientation = null, thermalOrientation = null, toEnvironment = null }) {
+  const entries = [];
+  for (const person of people.slice(0, 4)) {
+    if (typeof person?.threadId !== "string" || person.threadId.includes(":") || person.threadId === threadId) continue;
+    const item = personStabilityOf({ experienceStore, threadId, otherThreadId: person.threadId, at, persistence });
+    if (item !== null) entries.push(item);
+  }
+  if (typeof placeRef === "string" && placeRef !== "") {
+    const place = placeStabilityOf({ experienceStore, livedNowStore, threadId, placeRef, at, sensoryOrientation,
+      thermalOrientation, persistence, toEnvironment });
+    if (place !== null) entries.push(place);
+  }
+  return selectStabilityTargets(entries);
 }

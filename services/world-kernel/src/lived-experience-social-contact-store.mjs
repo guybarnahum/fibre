@@ -265,7 +265,8 @@ export function createSocialContactStoreMethods(database) {
       if(threadId===otherThreadId||!worldTableExists(database,"relationship_ledger"))return Object.freeze([]);
       const [a,b]=threadId<otherThreadId?[threadId,otherThreadId]:[otherThreadId,threadId];
       return Object.freeze(database.prepare(`
-        SELECT door,kind,actor_thread_id AS actorThreadId,occurred_at AS occurredAt FROM relationship_ledger
+        SELECT door,kind,actor_thread_id AS actorThreadId,occurred_at AS occurredAt,
+          'ledger:'||thread_a||':'||thread_b||':'||door||':'||seq AS source FROM relationship_ledger
         WHERE thread_a=? AND thread_b=? AND occurred_at<?
         ORDER BY occurred_at DESC LIMIT ?
       `).all(a,b,before,limit).map(row=>Object.freeze({...row})));
@@ -308,7 +309,7 @@ export function createSocialContactStoreMethods(database) {
       assertIsoTimestamp("shared contact before",before);
       if(!Number.isSafeInteger(limit)||limit<1||limit>96)throw new TypeError("shared contact must be bounded");
       const stories=database.prepare(`
-        SELECT t.occurred_at AS at,
+        SELECT t.occurred_at AS at,t.encounter_ref AS encounterRef,
           COALESCE(own.utterances,0) AS mine,COALESCE(theirs_.utterances,0) AS theirs,
           COALESCE(own.interrupted,0) AS mineCut,COALESCE(theirs_.interrupted,0) AS theirsCut,
           CASE WHEN COALESCE(own.utterances,0)>0 AND COALESCE(theirs_.utterances,0)>0
@@ -329,8 +330,8 @@ export function createSocialContactStoreMethods(database) {
       `).all(otherThreadId,threadId,before,limit)
         .map(row=>row.mine>0&&row.theirs>0
           ?{at:row.at,kind:"conversation",turns:row.mine+row.theirs,
-            interrupted:{me:row.mineCut,them:row.theirsCut},witnesses:Math.max(0,row.present-2)}
-          :{at:row.at,kind:"noticed",turns:0});
+            interrupted:{me:row.mineCut,them:row.theirsCut},witnesses:Math.max(0,row.present-2),source:`encounter:${row.encounterRef}`}
+          :{at:row.at,kind:"noticed",turns:0,source:`encounter:${row.encounterRef}`});
       const messages=!worldTableExists(database,"thread_contact_messages")?[]:database.prepare(`
         SELECT at FROM (
           SELECT sent_at AS at FROM thread_contact_messages

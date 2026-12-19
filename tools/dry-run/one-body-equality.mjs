@@ -28,10 +28,11 @@ const digest = (value) => createHash("sha256").update(JSON.stringify(value)).dig
 async function openWorld(snapshot) {
   const root = resolve(new URL("../..", import.meta.url).pathname);
   const [{ localWorldStateStorage }, { openWorldStore }, { openLivedExperienceStore }, { openAutobiographicalMemoryStore },
-    { installWorldSchemas }, { readWorldSchemaDigest }] = await Promise.all([
+    { installWorldSchemas }, { readWorldSchemaDigest }, { openLivedNowStore }] = await Promise.all([
     import("../shared/local-world-state.mjs"), import("#services/world-kernel/src/persistence.mjs"),
     import("#services/world-kernel/src/lived-experience-store.mjs"), import("#services/world-kernel/src/autobiographical-memory-store.mjs"),
     import("#services/world-kernel/src/world-schema-installation.mjs"), import("../deployment/world-schema-digest.mjs"),
+    import("#services/world-kernel/src/lived-now-store.mjs"),
   ]);
   const dir = await mkdtemp(join(tmpdir(), "fibre-one-body-equality-"));
   const copy = join(dir, "world.sqlite");
@@ -40,12 +41,19 @@ async function openWorld(snapshot) {
     { schemaDigest: await readWorldSchemaDigest({ repoRoot: root }), installedAt: "2026-12-14T00:00:00.000Z" });
   const storage = { ...localWorldStateStorage(copy, { driverId: "sqlite-one-body-equality" }), schemaReady: true };
   const stores = { worldStore: openWorldStore(storage), experienceStore: openLivedExperienceStore(storage),
-    memoryStore: openAutobiographicalMemoryStore(storage) };
+    memoryStore: openAutobiographicalMemoryStore(storage), livedNowStore: openLivedNowStore(storage) };
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(copy, { readOnly: true });
+  const situations = db.prepare("SELECT thread_id,established_at,record_json FROM current_situation_records ORDER BY established_at")
+    .all().map((row) => ({ threadId: row.thread_id, at: row.established_at, situation: JSON.parse(row.record_json) }));
+  db.close();
+  // The situation a Thread was living at a moment: its latest established before it.
+  stores.situationAt = (threadId, at) => situations.filter((item) => item.threadId === threadId && item.at <= at).at(-1)?.situation ?? null;
   return { stores, close: async () => { for (const store of Object.values(stores)) store.close?.(); await rm(dir, { recursive: true, force: true }); } };
 }
 
 export async function bodyRecords({ snapshot, threadIds, since, until, stepHours = 6 }) {
-  const { socialBodyLoci, bodyTowardPeople } = await import("#services/world-kernel/src/lived-now-regulation.mjs");
+  const { socialBodyLoci, bodyTowardPeople, livedRegulationForLivedHistory } = await import("#services/world-kernel/src/lived-now-regulation.mjs");
   const { regardOf, selfStanding, talkMoodMoments } = await import("#services/world-kernel/src/social-body.mjs");
   const { othersInMind, vicariousMoodMoments } = await import("#services/world-kernel/src/vicarious.mjs");
   const { stores, close } = await openWorld(snapshot);
@@ -66,6 +74,13 @@ export async function bodyRecords({ snapshot, threadIds, since, until, stepHours
         const toward = bodyTowardPeople({ thread, experienceStore: stores.experienceStore, memoryStore: stores.memoryStore, asOf: at,
           people: others.slice(0, 4).map((other) => ({ threadId: other.threadId, present: true, evidenceRef: `cohort:${other.threadId}` })) });
         records[`${key}:toward`] = toward === null ? null : { drives: toward.drives, intrinsicAffect: toward.intrinsicAffect };
+        const situation = stores.situationAt(thread.threadId, at);
+        if (situation !== null) {
+          const frame = livedRegulationForLivedHistory({ thread, livedNowStore: stores.livedNowStore, currentSituation: situation,
+            experienceStore: stores.experienceStore, memoryStore: stores.memoryStore, asOf: at,
+            perceivedPeople: others.slice(0, 4).map((other) => ({ threadId: other.threadId, present: true, evidenceRef: `cohort:${other.threadId}` })) });
+          records[`${key}:frame`] = frame === null ? null : { drives: frame.drives, intrinsicAffect: frame.intrinsicAffect };
+        }
         records[`${key}:talkMood`] = talkMoodMoments({ experienceStore: stores.experienceStore, threadId: thread.threadId, at });
         records[`${key}:othersInMind`] = othersInMind({ experienceStore: stores.experienceStore, threadId: thread.threadId, at, attachmentLocus: loci.attachment });
         records[`${key}:vicariousMood`] = vicariousMoodMoments({ experienceStore: stores.experienceStore, threadId: thread.threadId, at, attachmentLocus: loci.attachment });

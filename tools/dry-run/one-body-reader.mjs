@@ -63,7 +63,7 @@ export const SOURCES = Object.freeze({
       return { threadId, at: row.occurred_at, channel: "met", ...sides(threadId, row.actor_thread_id, other),
         happened: row.kind, door: row.door, source: `ledger:${row.thread_a}:${row.thread_b}:${row.door}:${row.seq}` };
     }),
-    back: (h) => ({ door: h.door, kind: h.happened, actorThreadId: h.by === "self" ? h.threadId : h.by.slice(7), occurredAt: h.at }),
+    back: (h) => ({ door: h.door, kind: h.happened, actorThreadId: h.by === "self" ? h.threadId : h.by.slice(7), occurredAt: h.at, source: h.source }),
     store: (stores, h) => {
       const other = (h.subject === "self" ? h.by : h.subject).slice(7);
       const acts = stores.experienceStore.listPairActs(h.threadId, other, { before: new Date(Date.parse(h.at) + 1).toISOString(), limit: 96 });
@@ -81,7 +81,7 @@ export const SOURCES = Object.freeze({
     toHappening: (row) => (TONES.talk[row.reading] === undefined ? null : { threadId: row.thread_id, at: row.at, channel: "met",
       subject: ref("thread", row.other), by: null, happened: "time_together", tone: TONES.talk[row.reading], reading: row.reading,
       source: `reading:${row.reading_id}`, sourceKind: row.source_kind, sourceRef: row.source_ref, note: row.note }),
-    back: (h) => ({ reading: h.reading, sourceKind: h.sourceKind, sourceRef: h.sourceRef, at: h.at, note: h.note }),
+    back: (h) => ({ reading: h.reading, sourceKind: h.sourceKind, sourceRef: h.sourceRef, at: h.at, note: h.note, readingId: h.source.slice(8) }),
     store: (stores, h) => stores.experienceStore.listEngagementReadings(h.threadId, { since: h.at, until: new Date(Date.parse(h.at) + 1).toISOString(), limit: 96 })
       .find((item) => item.at === h.at && item.reading === h.reading && item.sourceRef === h.sourceRef) ?? null,
   },

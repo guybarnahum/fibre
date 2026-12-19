@@ -31,6 +31,7 @@ import {
   explorationContinuityForLivedHistory,
 } from "./lived-now-regulation-evidence.mjs";
 import { cachedExperienceStore, createBodyReadCache } from "./body-read-cache.mjs";
+import { stabilityPercept } from "./stability-body.mjs";
 
 export { classifyExplorationContinuity, createBodyReadCache, explorationContinuityForLivedHistory };
 
@@ -514,9 +515,15 @@ export function livedRegulationForLivedHistory({
   const {novelty=continuity.grounded?0:undefined,competence,unfinished,lately,bookBonds=[],closure=null,titles={}}=learningOf({thread,experienceStore:store,at:asOf});
   const ambience=store===null?null:ambiencePercept({thread,experienceStore:store,currentSituation,asOf});
   const others=store===null?[]:othersFor({thread,experienceStore:store,at:asOf,lately:livedLately});
+  // How predictable the people here and this place have been (ADR-0050).
+  const stability=store===null?[]:stabilityPercept({experienceStore:store,livedNowStore,threadId:thread.threadId,
+    people:perceivedPeople,placeRef:currentSituation.location?.placeRef??null,at:asOf,
+    persistence:locusOf(thread,"stability")?.persistence??0,sensoryOrientation:locusOf(thread,"sensory_load")?.orientation??null,
+    thermalOrientation:locusOf(thread,"thermal_comfort")?.orientation??null,toEnvironment:ambienceEnvironment});
   if(!continuity.grounded&&contact===null&&socialEnergy===null&&people===null&&self?.gap==null
     &&weariness===0&&novelty===undefined&&competence===0&&unfinished.length===0&&mood===null&&ambience===null
-    &&others.length===0&&bookBonds.length===0&&(closure===null||(closure.works.length===0&&closure.understood===0)))return null;
+    &&others.length===0&&bookBonds.length===0&&(closure===null||(closure.works.length===0&&closure.understood===0))
+    &&stability.length===0)return null;
   const frame=evaluateIntrinsicRegulation({
     perceptFrame:{
       asOf,
@@ -543,6 +550,7 @@ export function livedRegulationForLivedHistory({
       ...(others.length===0?{}:{others:others.map(({otherRef,family,size,attitude,situation,open,closeToHome,evidenceRefs})=>
         ({otherRef,family,size,attitude,situation,open,...(closeToHome?{closeToHome}:{}),evidenceRefs}))}),
       ...moodFrame(mood,self),
+      ...(stability.length===0?{}:{stability}),
       ...(contact===null?{}:{contact}),
       ...(socialEnergy===null?{}:{socialEnergy}),
     },

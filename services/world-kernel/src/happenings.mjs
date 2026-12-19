@@ -48,3 +48,83 @@ export function happeningsOf({experienceStore,threadId,since,until,endangered=fa
 // in, or as heard of. The regard it holds of them is read the same two ways.
 export const otherRefOf=(h)=>h.workRef?`story:${h.workRef}:${h.whoKey}`:`heard:${h.subject}`;
 export const otherOf=(h)=>h.workRef?{kind:"story",workRef:h.workRef,who:h.subjectName}:h.subject;
+
+// ---- What happened between this Thread and one person, lived first-hand ----
+// (P3c: the one reader for regard, trust, warmth and ADR-0050 stability.)
+
+const DAY=86_400_000;
+// An impression forms per episode, not per sentence: the same act by the
+// same person toward the same person within a day counts once. A run of
+// messages, each reflected on, then weighs no more than one conversation.
+const EPISODE_DAYS=1;
+export function episodes(records){
+  const kept=[];
+  for(const record of [...records].sort((a,b)=>a.asOf.localeCompare(b.asOf)))
+    if(!kept.some(item=>item.act===record.act&&item.actorThreadId===record.actorThreadId
+      &&item.personThreadId===record.personThreadId&&(Date.parse(record.asOf)-Date.parse(item.asOf))/DAY<EPISODE_DAYS))kept.push(record);
+  return kept;
+}
+
+// Regard it perceived in reflection (ADR-0037), one happening per episode,
+// in the order the impressions formed.
+export function regardHappenings({records,threadId}){
+  return episodes(records).map(record=>{
+    const person=`thread:${record.personThreadId}`;
+    return Object.freeze({at:record.asOf,channel:"met",
+      ...(record.actorThreadId===threadId?{subject:person,by:"self"}:{subject:"self",by:person}),
+      happened:record.act,witnesses:record.witnesses??0,perceived:true,source:`regard:${record.regardId}`});
+  });
+}
+
+// The regard shown between this Thread and one person: what it perceived in
+// reflection, then each time one talked over the other in their talks.
+export function regardShownHappenings({records,contacts,threadId,person}){
+  const cut=contacts.filter(contact=>contact.interrupted).flatMap(contact=>[
+    ...Array.from({length:contact.interrupted.me},()=>Object.freeze({at:contact.at,channel:"met",subject:"self",by:person,
+      happened:"talked_over",witnesses:contact.witnesses??0,perceived:false,source:contact.source??null})),
+    ...Array.from({length:contact.interrupted.them},()=>Object.freeze({at:contact.at,channel:"met",subject:person,by:"self",
+      happened:"talked_over",witnesses:contact.witnesses??0,perceived:false,source:contact.source??null})),
+  ]);
+  return Object.freeze([...regardHappenings({records,threadId}),...cut]);
+}
+
+// How each talk with them felt (S5b readings), as a tone of time together:
+// the peak and the end, a talk counting once (peak-end).
+export function talkHappenings({experienceStore,threadId,contacts,at,subject,tones,talksOf}){
+  const together=new Set(contacts.filter(contact=>contact.kind!=="message").map(contact=>contact.at));
+  if(together.size===0)return [];
+  const since=[...together].reduce((first,when)=>when<first?when:first,at);
+  const readings=(experienceStore.listEngagementReadings?.(threadId,{since,until:at,limit:96})??[])
+    .filter(item=>together.has(item.at)&&tones[item.reading]!==undefined);
+  return talksOf(readings).map(({at:when,readings:turns})=>{
+    const peak=Math.max(...turns.map(item=>tones[item.reading]));
+    const end=tones[turns.at(-1).reading];
+    return Object.freeze({at:when,channel:"met",subject,by:null,happened:"time_together",tone:(peak+end)/2,peak,
+      source:turns.at(-1).readingId?`reading:${turns.at(-1).readingId}`:`talk:${threadId}:${when}`});
+  });
+}
+
+// Everything lived first-hand between this Thread and `otherThreadId` before
+// `at`: the regard each showed, each time one talked over the other, the
+// relational acts (ADR-0036 ledger), teaching within `teachingSince`. Each
+// carries `subject` and `by` from this Thread's side. Talk tone is read with
+// the contacts the caller already holds (talkHappenings).
+export function personHappenings({experienceStore,threadId,otherThreadId,at,contacts,teachingSince=null}){
+  const person=`thread:${otherThreadId}`;
+  const sides=(actorThreadId)=>actorThreadId===threadId?{subject:person,by:"self"}:{subject:"self",by:person};
+  const regard=regardShownHappenings({threadId,person,contacts,
+    records:experienceStore.listPerceivedRegard?.(threadId,otherThreadId,{before:at})??[]});
+  const ledger=(experienceStore.listPairActs?.(threadId,otherThreadId,{before:at})??[]).map(act=>Object.freeze({
+    at:act.occurredAt,channel:"met",...sides(act.actorThreadId),happened:act.kind,door:act.door,source:act.source}));
+  // Teaching (ADR-0041): what it learned from them, and what they took from it.
+  const teaching=(hearer,teller,happened)=>teachingSince===null||contacts.length===0
+    ||typeof experienceStore.listPairTeaching!=="function"?[]
+    :experienceStore.listPairTeaching({hearerThreadId:hearer,tellerThreadId:teller,since:teachingSince,until:at})
+      .map(when=>Object.freeze({at:when,channel:"met",subject:"self",by:person,happened,source:`teaching:${hearer}:${teller}:${when}`}));
+  return Object.freeze({
+    regard,
+    ledger:Object.freeze(ledger),
+    learned:Object.freeze(teaching(threadId,otherThreadId,"taught")),
+    taught:Object.freeze(teaching(otherThreadId,threadId,"received_teaching")),
+  });
+}
