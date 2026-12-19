@@ -5,8 +5,10 @@
 // is, and how much it is felt, is core/src/happening.mjs's alone.
 //
 // P3b: what happened to others, as read (people in stories) and as told
-// (hearsay). Each source keeps its own bounded, indexed read; the happening
-// keeps the durable source the Body's evidence cites.
+// (hearsay); P5a: as met in a meeting with a visitor, or told by them.
+// Each source keeps its own bounded, indexed read; the happening keeps the
+// durable source the Body's evidence cites.
+import { TONES } from "#core/src/happening.mjs";
 
 // Someone heard of, named as the hearer knows them, never by an opaque id.
 export function readableHeardEntity(entity){
@@ -24,6 +26,15 @@ export function readableHeardEntity(entity){
 }
 
 const HEARD_LIMIT=24;
+const LIVE_LIMIT=48;
+// Someone met in a meeting, as the Body names them; someone met strikes it
+// as ordinary until it has reflected on them (TONES.struck).
+const MET_NAME="the person you met";
+const liveOf=(row)=>Object.freeze({at:row.at,channel:row.channel,subject:row.subject,
+  subjectName:row.subjectName??MET_NAME,happened:row.happened,...(row.by===null||row.by==="self"?{}:{by:row.by}),
+  tone:TONES.struck.ordinary,live:true,source:`live:${row.happeningId}`});
+const liveRows=(experienceStore,threadId,since,until)=>typeof experienceStore?.listLiveHappenings!=="function"?[]
+  :experienceStore.listLiveHappenings(threadId,null,{since,before:until,limit:LIVE_LIMIT});
 
 // What happened to others between `since` and `until`, oldest first. With
 // `endangered`, only those of whom something was once in danger in that time
@@ -41,12 +52,22 @@ export function happeningsOf({experienceStore,threadId,since,until,endangered=fa
     at:item.at,channel:"told_about",subject:item.entity,subjectName:readableHeardEntity(item.entity),
     happened:item.happened,...(item.tone===undefined?{}:{tone:item.tone}),source:item.sourceRef,
   }));
-  return Object.freeze([...read,...told].sort((a,b)=>Date.parse(a.at)-Date.parse(b.at)));
+  const metAll=liveRows(experienceStore,threadId,since,until).filter(row=>row.subject!=="self");
+  const endangeredMet=new Set(metAll.filter(row=>row.happened==="in_danger").map(row=>row.subject));
+  const met=metAll.filter(row=>!endangered||endangeredMet.has(row.subject)).map(liveOf);
+  return Object.freeze([...read,...told,...met].sort((a,b)=>Date.parse(a.at)-Date.parse(b.at)));
+}
+
+// What was done to this Thread itself in its meetings between `since` and
+// `until`, oldest first: each by whom (P5a).
+export function meetingHappenings({experienceStore,threadId,since,until}){
+  return Object.freeze(liveRows(experienceStore,threadId,since,until)
+    .filter(row=>row.subject==="self"&&row.by!==null&&row.by!=="self").map(liveOf));
 }
 
 // How the Body names someone it feels for: by the work and name it read them
 // in, or as heard of. The regard it holds of them is read the same two ways.
-export const otherRefOf=(h)=>h.workRef?`story:${h.workRef}:${h.whoKey}`:`heard:${h.subject}`;
+export const otherRefOf=(h)=>h.workRef?`story:${h.workRef}:${h.whoKey}`:h.live?h.subject:`heard:${h.subject}`;
 export const otherOf=(h)=>h.workRef?{kind:"story",workRef:h.workRef,who:h.subjectName}:h.subject;
 
 // ---- What happened between this Thread and one person, lived first-hand ----

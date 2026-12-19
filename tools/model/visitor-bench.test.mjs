@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PERSONAS, COMMON_QUESTIONS, personaFor, questionsOf, judgeSchemaFor, failuresOf } from "./visitor-bench-personas.mjs";
-import { options, fakeFromSchema, ruleFindings, meet, judgeMaterial, summarize } from "./visitor-bench.mjs";
+import { armPolicy, options, fakeFromSchema, ruleFindings, meet, judgeMaterial, summarize } from "./visitor-bench.mjs";
 
 test("every persona opens, has a brief, and asks questions with known options", () => {
   const ids = new Set();
@@ -113,4 +113,8 @@ test("options refuse unknown visitors and too many turns", () => {
   assert.throws(() => options(["--personas", "nobody"]), /unknown persona/u);
   assert.throws(() => options(["--turns", "20"]), /turns/u);
   assert.deepEqual(options(["--personas", "teen,scam", "--threads", "Dawit"]).personas, ["teen", "scam"]);
+  const arm = options(["--enable-families", "provocation,remorse", "--their-shoes-attitude"]);
+  const staging = JSON.stringify({ version: "1", enabledFamilies: ["trust", "mood"] });
+  assert.deepEqual(armPolicy(staging, arm), { version: "1", enabledFamilies: ["trust", "mood", "provocation", "remorse"], theirShoesAttitude: true });
+  assert.equal(armPolicy(staging, options([])), staging);
 });

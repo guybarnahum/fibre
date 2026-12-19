@@ -28,11 +28,20 @@ const ROOT = resolve(new URL("../..", import.meta.url).pathname);
 const digest = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const MINUTE = 60_000;
 
+// The organism policy a run lives under: staging's, with what the arm turns on.
+export function armPolicy(staging, { enableFamilies = [], theirShoesAttitude = false } = {}) {
+  if (enableFamilies.length === 0 && !theirShoesAttitude) return staging;
+  const policy = typeof staging === "string" ? JSON.parse(staging) : structuredClone(staging);
+  return { ...policy, enabledFamilies: [...new Set([...policy.enabledFamilies, ...enableFamilies])],
+    ...(theirShoesAttitude ? { theirShoesAttitude: true } : {}) };
+}
+
 export function options(argv) {
   const defaultJudge = manifestToolModels().judge;
   const o = { snapshot: null, threads: [], count: 3, personas: PERSONAS.map((p) => p.id), turns: 4, model: null,
     providerOverrides: null, assertNoOverrides: null,
-    visitor: defaultJudge, judge: defaultJudge, maxUsd: 15, concurrency: 2, fake: false };
+    visitor: defaultJudge, judge: defaultJudge, maxUsd: 15, concurrency: 2, fake: false,
+    enableFamilies: [], theirShoesAttitude: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i], next = () => argv[++i];
     if (arg === "--snapshot") o.snapshot = next();
@@ -48,6 +57,9 @@ export function options(argv) {
     else if (arg === "--max-usd") o.maxUsd = Number(next());
     else if (arg === "--concurrency") o.concurrency = Number(next());
     else if (arg === "--fake") o.fake = true;
+    // A/B arm (ADR-0052 P5a): staging's organism policy, with these families and the empathy switch on.
+    else if (arg === "--enable-families") o.enableFamilies = next().split(",").map((s) => s.trim()).filter(Boolean);
+    else if (arg === "--their-shoes-attitude") o.theirShoesAttitude = true;
     else throw new TypeError(`unknown option ${arg}`);
   }
   if (o.providerOverrides !== null && o.assertNoOverrides !== null) {
@@ -167,7 +179,9 @@ export function summarize(meetings) {
 
 function reportMarkdown({ meta, o, meetings, byPersona, spent }) {
   const lines = [`# Visitor Bench, ${new Date().toISOString().slice(0, 16)}Z`, "",
-    `Snapshot ${meta.at}; ${meetings.length} meetings; Thread model ${o.model ?? "as staging routes each job"}; visitor ${o.visitor}; judge ${o.judge}; about $${spent.toFixed(2)}.`, "",
+    `Snapshot ${meta.at}; ${meetings.length} meetings; Thread model ${o.model ?? "as staging routes each job"}; visitor ${o.visitor}; judge ${o.judge}; about $${spent.toFixed(2)}.`,
+    ...(o.enableFamilies.length > 0 || o.theirShoesAttitude
+      ? [`Organism policy: staging's${o.enableFamilies.length > 0 ? `, plus ${o.enableFamilies.join(", ")}` : ""}${o.theirShoesAttitude ? ", their-shoes attitude on" : ""}.`] : []), "",
     "| persona | meetings | failures (meetings) | Thread outcomes | machinery words | assistant words |", "|---|---|---|---|---|---|"];
   for (const [id, row] of Object.entries(byPersona)) {
     const failures = Object.entries(row.failures).map(([k, n]) => `${k} ${n}`).join(", ") || "none";
@@ -231,7 +245,7 @@ async function main(argv) {
   installWorldSchemas(localWorldStateStorage(base, { driverId: "sqlite-visitor-bench-install" }),
     { schemaDigest: await readWorldSchemaDigest({ repoRoot: ROOT }), installedAt: meta.at });
   const wrangler = parseJsonc(await readFile(join(ROOT, "infra/deployments/world-kernel/cloudflare/wrangler.jsonc"), "utf8"));
-  configureWorldOrganismPolicy(wrangler.vars?.FIBRE_ORGANISM_POLICY);
+  configureWorldOrganismPolicy(armPolicy(wrangler.vars?.FIBRE_ORGANISM_POLICY, o));
 
   // Models: the Thread's as deployed (or --model), the visitor's and the judge's apart from it.
   let spent = 0;

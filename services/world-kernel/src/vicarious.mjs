@@ -14,15 +14,17 @@
 // almost nothing; npm run dry-run:their-shoes). A later reading of them safe,
 // or of their loss or failure, settles it.
 import { bodyLevel, DAY_MS, HOUR_MS, fade } from "#core/src/body-level.mjs";
-import { HAPPENINGS } from "#core/src/happening.mjs";
+import { HAPPENINGS, vividness } from "#core/src/happening.mjs";
 import { READING_DOORS, bondOf, missingKept, regardOfOther } from "./social-body.mjs";
 import { happeningsOf, otherOf, otherRefOf } from "./happenings.mjs";
 
 // What happened to someone, the urge family its own life would feel it
 // through, and how much, signed: good or bad for them (core/src/happening.mjs).
+// The words only a meeting reads (P5a: alone, harmed, threatened, held
+// close) are felt as any other.
 const feltAs=(happened)=>{
   const item=HAPPENINGS[happened];
-  return item?.other&&!item.proposed&&!item.otherProposed?item.other:undefined;
+  return item?.other&&!item.otherProposed?item.other:undefined;
 };
 
 const FRESH_FOR_MS=24*HOUR_MS;
@@ -88,7 +90,10 @@ export function othersInMind({experienceStore,threadId,at,attachmentLocus=null,k
     const regard=regardOfOther({experienceStore,threadId,other:otherOf(last),at,attachmentLocus});
     const attitude=regard.warmth!==0?regard.warmth:(last.tone??0);
     if(attitude===0)continue;
-    const other={otherRef:otherRefOf(last),who:last.subjectName,workRef:last.workRef??null,attitude};
+    // Met in the flesh, or told of by the one met, felt as vividly as its
+    // channel (ADR-0052); with the doer, when someone did it.
+    const met=last.live?{vividness:vividness(last.channel),...(last.by?{doerRef:last.by}:{})}:{};
+    const other={otherRef:otherRefOf(last),who:last.subjectName,workRef:last.workRef??null,attitude,...met};
     if(open){
       const held=missingKept({bond:bondOf({regard,doors:READING_DOORS}),apart:(Date.parse(at)-Date.parse(last.at))/DAY_MS,
         persistence:attachmentLocus?.persistence??0,keeps});

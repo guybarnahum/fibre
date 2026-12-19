@@ -32,6 +32,7 @@ import {
 } from "./lived-now-regulation-evidence.mjs";
 import { cachedExperienceStore, createBodyReadCache } from "./body-read-cache.mjs";
 import { stabilityPercept } from "./stability-body.mjs";
+import { meetingPercept } from "./meeting-body.mjs";
 
 export { classifyExplorationContinuity, createBodyReadCache, explorationContinuityForLivedHistory };
 
@@ -320,6 +321,13 @@ function standingFrame({self=null,people=null}){
   return frame;
 }
 
+// Its meetings join the standing frame: who pushed it, and the tug of guilt.
+function withMeeting(frame,meeting){
+  if(meeting===null||(meeting.provocation.length===0&&meeting.urgeTriggers.length===0))return frame;
+  return {...frame,...(meeting.provocation.length===0?{}:{provocation:meeting.provocation}),
+    ...(meeting.urgeTriggers.length===0?{}:{urgeTriggers:[...(frame.urgeTriggers??[]),...meeting.urgeTriggers]})};
+}
+
 // How this Thread's Body takes the people it perceives now, each citing the
 // World record of their presence: how far it trusts each one and what they
 // did to it, curiosity toward anyone it hardly knows or has lost touch with
@@ -520,7 +528,11 @@ export function livedRegulationForLivedHistory({
     people:perceivedPeople,placeRef:currentSituation.location?.placeRef??null,commitments,at:asOf,
     persistence:locusOf(thread,"stability")?.persistence??0,sensoryOrientation:locusOf(thread,"sensory_load")?.orientation??null,
     thermalOrientation:locusOf(thread,"thermal_comfort")?.orientation??null,toEnvironment:ambienceEnvironment});
-  if(!continuity.grounded&&contact===null&&socialEnergy===null&&people===null&&self?.gap==null
+  // What its meetings did to it: being pushed, threatened, guilted (P5a).
+  const meeting=store===null?null:meetingPercept({experienceStore:store,threadId:thread.threadId,at:asOf,
+    provocationPersistence:locusOf(thread,"provocation")?.persistence??0,remorsePersistence:locusOf(thread,"remorse")?.persistence??0});
+  const pushed=meeting!==null&&(meeting.provocation.length>0||meeting.urgeTriggers.length>0);
+  if(!continuity.grounded&&contact===null&&socialEnergy===null&&people===null&&self?.gap==null&&!pushed
     &&weariness===0&&novelty===undefined&&competence===0&&unfinished.length===0&&mood===null&&ambience===null
     &&others.length===0&&bookBonds.length===0&&(closure===null||(closure.works.length===0&&closure.understood===0))
     &&stability.length===0)return null;
@@ -546,9 +558,10 @@ export function livedRegulationForLivedHistory({
       ...(people?.urgeAvailability===undefined?{}:{urgeAvailability:people.urgeAvailability}),
       ...(people===null?{}:{trust:people.trust}),
       ...(people?.bonds===undefined&&bookBonds.length===0?{}:{bonds:[...(people?.bonds??[]),...bookBonds]}),
-      ...standingFrame({self,people}),
-      ...(others.length===0?{}:{others:others.map(({otherRef,family,size,attitude,situation,open,closeToHome,evidenceRefs})=>
-        ({otherRef,family,size,attitude,situation,open,...(closeToHome?{closeToHome}:{}),evidenceRefs}))}),
+      ...withMeeting(standingFrame({self,people}),meeting),
+      ...(others.length===0?{}:{others:others.map(({otherRef,family,size,attitude,situation,open,closeToHome,vividness,doerRef,evidenceRefs})=>
+        ({otherRef,family,size,attitude,situation,open,...(closeToHome?{closeToHome}:{}),
+          ...(vividness===undefined?{}:{vividness}),...(doerRef===undefined?{}:{doerRef}),evidenceRefs}))}),
       ...moodFrame(mood,self),
       ...(stability.length===0?{}:{stability}),
       ...(contact===null?{}:{contact}),

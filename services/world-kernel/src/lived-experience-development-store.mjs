@@ -209,18 +209,19 @@ export function createDevelopmentStoreMethods(database) {
     return Object.freeze(admitted);
   },
 
-  // A meeting's happenings with one visitor in a window, oldest first.
+  // A meeting's happenings in a window, with one visitor or with any
+  // (party null), oldest first.
   listLiveHappenings(threadId,party,{since,before,limit=48}){
     assertId("live threadId",threadId);
-    assertId("live party",party);
+    if(party!==null)assertId("live party",party);
     assertIsoTimestamp("live since",since);
     assertIsoTimestamp("live before",before);
     if(!Number.isSafeInteger(limit)||limit<1||limit>96)throw new TypeError("live happenings must be bounded");
     return Object.freeze(database.prepare(`
-      SELECT happening_id,channel,at,subject,subject_name,happened,by_ref,via_ref,account,source_ref
-      FROM thread_happenings WHERE thread_id=? AND reading='live' AND party=? AND at>=? AND at<?
-      ORDER BY at DESC,happening_id LIMIT ?`).all(threadId,party,since,before,limit).reverse()
-      .map(row=>Object.freeze({happeningId:row.happening_id,channel:row.channel,at:row.at,subject:row.subject,
+      SELECT happening_id,party,channel,at,subject,subject_name,happened,by_ref,via_ref,account,source_ref
+      FROM thread_happenings WHERE thread_id=? AND reading='live' ${party===null?"":"AND party=?"} AND at>=? AND at<?
+      ORDER BY at DESC,happening_id LIMIT ?`).all(threadId,...(party===null?[]:[party]),since,before,limit).reverse()
+      .map(row=>Object.freeze({happeningId:row.happening_id,party:row.party,channel:row.channel,at:row.at,subject:row.subject,
         subjectName:row.subject_name,happened:row.happened,by:row.by_ref,via:row.via_ref,account:row.account,
         sourceRef:row.source_ref})));
   },
