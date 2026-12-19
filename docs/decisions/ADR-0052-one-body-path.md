@@ -104,6 +104,7 @@ P1–P4 change no behaviour; P5 is where new feeling begins.
 ## Progress
 
 - **P1–P3 (Dec 18–19):** one vocabulary in core (`happening.mjs`), one reader in World (`happenings.mjs`), every Body feeder rewritten on them, and the per-feeder tables retired. Each step was gated by `tools/dry-run/one-body-equality.mjs`: Body records and full regulation frames for the snapshot cohort, before against after, 0 differ.
+- **P4b (Dec 19):** one module for every reading's words, schema, keeping and admission (`happening-readings.mjs`); `perceived-regard.mjs` and the per-cognition schema code retired. The schemas the model answers in are byte-identical to before, so no cognition changed what it is asked; one item shape for all readings comes with the live channel (P5), behind a probe.
 - **P4a (Dec 19):** one store. Perceived regard, people in stories and hearsay live in `thread_happenings` (`happenings-schema.mjs`). The three old tables are migrated in at install, counted, and dropped.
 
 ## Consequences

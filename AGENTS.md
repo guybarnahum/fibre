@@ -224,7 +224,7 @@ Design flaws caught there cost nothing.
 |---|---|
 | Who knows what, and telling | the disclosure ledger ([ADR-0040](docs/decisions/ADR-0040-disclosure.md)): `information-disclosure*.mjs` |
 | What a Thread has come to know | knowledge events ([ADR-0041](docs/decisions/ADR-0041-knowing.md)): `knowledge.mjs` |
-| Regard and standing between people | perceived regard ([ADR-0037](docs/decisions/ADR-0037-status-and-conflict.md)): `perceived-regard.mjs` |
+| Regard and standing between people | perceived regard ([ADR-0037](docs/decisions/ADR-0037-status-and-conflict.md)): `happening-readings.mjs` (what a reflection may say), `core/src/happening.mjs` (what it does to the Body) |
 | A cognitive job | a prompt file and `promptRequest` (below) |
 | A model call | the reasoning integrations through `selectReasoningIntegration` |
 

@@ -14,7 +14,7 @@
 // almost nothing; npm run dry-run:their-shoes). A later reading of them safe,
 // or of their loss or failure, settles it.
 import { bodyLevel, DAY_MS, HOUR_MS, fade } from "#core/src/body-level.mjs";
-import { HAPPENINGS, TONES } from "#core/src/happening.mjs";
+import { HAPPENINGS } from "#core/src/happening.mjs";
 import { READING_DOORS, bondOf, missingKept, regardOfOther } from "./social-body.mjs";
 import { happeningsOf, otherOf, otherRefOf } from "./happenings.mjs";
 
@@ -24,9 +24,6 @@ const feltAs=(happened)=>{
   const item=HAPPENINGS[happened];
   return item?.other&&!item.proposed&&!item.otherProposed?item.other:undefined;
 };
-// The words a reading may say of someone, and how their doings struck it.
-export const HAPPENED_WORDS=Object.freeze([...Object.keys(HAPPENINGS).filter(word=>feltAs(word)),"nothing_much"]);
-export const STRUCK_WORDS=Object.freeze(Object.keys(TONES.struck));
 
 const FRESH_FOR_MS=24*HOUR_MS;
 const FRESH_HALF_LIFE_MS=3*HOUR_MS;

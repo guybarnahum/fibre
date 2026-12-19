@@ -12,7 +12,7 @@ import {
   interestsInReflection,
 } from "./thread-interests.mjs";
 import { MOMENT_SCHEMA, normalizeMoments } from "./felt-expertise.mjs";
-import { REGARD_SCHEMA, normalizeRegard } from "./perceived-regard.mjs";
+import { keptRegard, readingSchema } from "./happening-readings.mjs";
 import { ENGAGEMENT_READINGS, RECORDED_READINGS } from "./engagement.mjs";
 import {
   assertFiniteNumber,
@@ -96,7 +96,7 @@ export function normalizeConsolidationDecision(output) {
       standing: item.standing ?? null,
     })));
   const moments = normalizeMoments(output.moments);
-  const regard = normalizeRegard(output.regard);
+  const regard = keptRegard(output.regard);
   // How these experiences held this Thread, in its own reading (S5b);
   // decisions recorded before readings existed have none.
   const engagement = RECORDED_READINGS.includes(output.engagement) ? output.engagement : null;
@@ -248,7 +248,7 @@ export async function formConsolidationDecision({
         },
         interests: INTEREST_CHANGE_SCHEMA,
         moments: MOMENT_SCHEMA,
-        regard: REGARD_SCHEMA,
+        regard: readingSchema("regard"),
         engagement: { anyOf: [{ type: "string", enum: [...ENGAGEMENT_READINGS] }, { type: "null" }] },
         newToIt: { anyOf: [{ type: "string", minLength: 1, maxLength: 200 }, { type: "null" }] },
         stances: {

@@ -17,7 +17,7 @@ import { readSitting, sittingBytes } from "./reading-sitting.mjs";
 import { regardOfOther } from "./social-body.mjs";
 import { socialBodyLoci } from "./lived-now-regulation.mjs";
 import { ENGAGEMENT_READINGS } from "./engagement.mjs";
-import { HAPPENED_WORDS, STRUCK_WORDS } from "./vicarious.mjs";
+import { keptStoryPeople, readingSchema } from "./happening-readings.mjs";
 import { HELD_QUESTIONS } from "./reading-closure.mjs";
 import { recognitionOf } from "./encounters.mjs";
 
@@ -391,21 +391,6 @@ export function questionsAfter({held,questions,ended}){
   return {opened,closed:[...closed.values()]};
 }
 
-// Those a reading followed, as World records them: named, in its words, each once.
-function followedIn(people,knownFigures=[]){
-  if(!Array.isArray(people))return [];
-  const named=new Set();
-  return people.slice(0,3).flatMap(person=>{
-    const who=typeof person?.who==="string"?person.who.trim().replace(/\s+/gu," "):"";
-    const key=who.toLowerCase();
-    if(!who||who.length>60||named.has(key)||!HAPPENED_WORDS.includes(person.happened)||!STRUCK_WORDS.includes(person.struck))return [];
-    named.add(key);
-    const words=(value)=>typeof value==="string"?value.trim().slice(0,160):"";
-    const sameAs=Number.isInteger(person.sameAs)&&person.sameAs>=0&&person.sameAs<knownFigures.length?person.sameAs:null;
-    return [{who,wants:words(person.wants),fears:words(person.fears),happened:person.happened,struck:person.struck,sameAs}];
-  });
-}
-
 // Reading a book one has taken up: World supplies the actual pages it reaches,
 // from where this Thread left off; what it makes of them is its own. Its place
 // in the book is kept, with whether it means to go on. If the pages cannot be
@@ -458,18 +443,13 @@ export async function readHolding({thread,situation,holdingRef,describeSelf,cata
     ...(Object.keys(storyContext).length===0?{}:{story:storyContext}),
   };
   const index={type:"integer",minimum:0,maximum:HELD_QUESTIONS-1};
-  const personRequired=["who","wants","fears","happened","struck",...(knownFigures.length>0?["sameAs"]:[])];
-  const personProperties={who:{type:"string",minLength:1,maxLength:60},wants:{type:"string",maxLength:160},fears:{type:"string",maxLength:160},
-    happened:{type:"string",enum:[...HAPPENED_WORDS]},struck:{type:"string",enum:[...STRUCK_WORDS]},
-    ...(knownFigures.length>0?{sameAs:{anyOf:[{type:"integer",minimum:0,maximum:knownFigures.length-1},{type:"null"}]}}:{})};
   const invocation=await modelAdapter.invoke({
     ...promptRequest("encounter.reading",{threadId:thread.threadId}),
     cacheThrough:"autobiographicalMemories",
     input,
     responseSchema:{type:"object",additionalProperties:false,required:["experienceText","engagement","people","questions","keepReading"],
       properties:{experienceText:{type:"string",minLength:1,maxLength:1200},engagement:{type:"string",enum:[...ENGAGEMENT_READINGS]},
-        people:{type:"array",maxItems:3,items:{type:"object",additionalProperties:false,required:personRequired,
-          properties:personProperties}},
+        people:readingSchema("story",{knownFigures:knownFigures.length}),
         questions:{type:"object",additionalProperties:false,required:["answered","opened","goneCold"],properties:{
           answered:{type:"array",maxItems:HELD_QUESTIONS,items:{type:"object",additionalProperties:false,required:["index","answer","how"],
             properties:{index,answer:{type:"string",minLength:1,maxLength:160},how:{type:"string",enum:["worked_out","told"]}}}},
@@ -514,7 +494,7 @@ export async function readHolding({thread,situation,holdingRef,describeSelf,cata
   // them in words World does not use, follows no one. Any Thread-authored
   // cross-work recognition (`sameAs`, ADR-0045 §5) is recorded as an
   // append-only subjective link.
-  const followed=followedIn(output.people,knownFigures);
+  const followed=keptStoryPeople(output.people,knownFigures);
   experienceStore.recordStoryPeople?.({threadId:thread.threadId,workRef,sittingId,at,people:followed});
   for(const person of followed){
     if(person.sameAs!==null){

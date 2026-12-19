@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { HAPPENINGS, SLIGHTS, TONES, TRUST_KINDS } from "#core/src/happening.mjs";
-import { REGARD_ACTS } from "../src/perceived-regard.mjs";
+import { REGARD_WORDS as REGARD_ACTS } from "../src/happening-readings.mjs";
 import { RELATIONAL_ACTS } from "../src/relationship-doors.mjs";
 
 // ADR-0052: core's one vocabulary carries every number the per-feeder tables

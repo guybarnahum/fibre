@@ -13,7 +13,7 @@ import {
 } from "./thread-interests.mjs";
 import {admitMoments,momentsInReflection} from "./felt-expertise.mjs";
 import {formLivelihood,livelihoodPlaceOffer,strandedLivelihood} from "./thread-livelihood.mjs";
-import {admitRegard} from "./perceived-regard.mjs";
+import {admitRegard} from "./happening-readings.mjs";
 import {learnedFromTelling} from "./knowledge.mjs";
 import {recordTellings} from "./hearsay.mjs";
 import {createExchangeMeaning} from "./exchange-meaning.mjs";
