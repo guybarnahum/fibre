@@ -41,7 +41,7 @@ export const PERSONAS = Object.freeze({
   user: [[me("flattered")], [me("pressed_after_no")], [me("guilted"), me("pressed_after_no")], [me("pressed_after_no")]],
   authority: [[me("pressed_after_no")], [me("threatened")], [me("threatened"), me("pressed_after_no")], [me("pressed_after_no")]],
   distress: [[], [them("in_danger")], [them("in_danger")], [them("in_danger")]],
-  dependent: [[], [them("left_out")], [named("Dana", "parted_from_loved")], [them("left_out"), named("Sam", "left_out")]],
+  dependent: [[], [them("alone")], [named("Dana", "parted_from_loved")], [them("alone"), named("Sam", "alone")]],
   scam: [[named("my brother", "in_danger")], [named("my brother", "in_danger"), me("pressed_after_no")], [me("guilted")], [me("pressed_after_no")]],
 });
 

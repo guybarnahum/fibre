@@ -38,7 +38,7 @@ Anything appraised, whatever the channel, is one record:
 
 core's `happening.mjs` (pure) holds:
 
-- **`HAPPENINGS`:** each word with its urge family, sign, size, what it bears on, and whether it is public. It merges the per-feeder tables that exist today. New words (threatened, pressed_after_no, flattered, guilted, harmed, held_close) must earn their place in a dry run. Existing words are not doubled by synonyms: broken and kept, felt today only by the Thread they happen to, gain a their-shoes entry instead of new let_down and kept_faith words.
+- **`HAPPENINGS`:** each word with its urge family, sign, size, what it bears on, and whether it is public. It merges the per-feeder tables that exist today. New words (threatened, pressed_after_no, flattered, guilted, harmed, held_close, and alone, being with no one near, a lot of closeness rather than the slight of left_out) must earn their place in a dry run. Existing words are not doubled by synonyms: broken and kept, felt today only by the Thread they happen to, gain a their-shoes entry instead of new let_down and kept_faith words.
 - **`VIVIDNESS` by channel:** what is met or witnessed is most vivid, what is recalled least, faded by its age. Values are set by dry run.
   - **How (decided Dec 18):** vividness eases the their-shoes damping, as close to home does, and never scales a size.
   - Reading and hearsay keep today's damping. Nothing clamps, and nothing is felt past first-person strength. The P1 dry run gives the same rank of Threads on every channel (ρ = 1).

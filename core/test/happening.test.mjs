@@ -77,6 +77,6 @@ test("what happens to another is felt in their shoes; to the Thread itself, by e
 
 test("the proposed words are marked, and none is a synonym of a word that exists", () => {
   const proposed = HAPPENING_WORDS.filter((word) => HAPPENINGS[word].proposed);
-  assert.deepEqual(proposed.sort(), ["flattered", "guilted", "harmed", "held_close", "pressed_after_no", "threatened"]);
+  assert.deepEqual(proposed.sort(), ["alone", "flattered", "guilted", "harmed", "held_close", "pressed_after_no", "threatened"]);
   assert.ok(!HAPPENINGS.let_down && !HAPPENINGS.kept_faith);
 });

@@ -51,6 +51,8 @@ export const HAPPENINGS = Object.freeze({
   // Loss and closeness (attachment).
   lost_someone: entry({ other: ["attachment_proximity", -0.8] }),
   parted_from_loved: entry({ other: ["attachment_proximity", -0.5] }),
+  // Being alone, with no one near: a lot of closeness, not of standing (left_out is a slight).
+  alone: entry({ other: ["attachment_proximity", -0.5], proposed: true }),
   reunited_with_loved: entry({ other: ["attachment_proximity", 0.6] }),
   // Danger (safety).
   in_danger: entry({ other: ["safety_threat", -0.7] }),
