@@ -279,6 +279,16 @@ test("ADR-0050 and ADR-0052 felt lines render stability, provocation, remorse, a
   assert.equal(feltStabilityOf(frame, "place").get("wpl_cafe"), "That place is hit or miss; you never quite know how it will feel.");
   assert.equal(feltStabilityOf(frame, "commitment").get("wk_1"), "You cannot count on this turning out the way it is promised.");
   assert.deepEqual(feltForOthers(frame), ["You are uneasy for Selam in dealing with this visitor."]);
+  const prefixedDoerFrame = {
+    otherNames: {
+      "other:thread:thr_friend": { who: "Selam" },
+      "other:human:person_x": { who: "this visitor" },
+    },
+    drives: [
+      { family: "trust", targetRef: "other:thread:thr_friend", doerRef: "human:person_x", vicarious: true, attitude: 0.7, pressure: 0.35, progressError: -0.35, felt: true },
+    ],
+  };
+  assert.deepEqual(feltForOthers(prefixedDoerFrame), ["You are uneasy for Selam in dealing with this visitor."]);
 
   const body = feltSocialBody(frame);
   assert.ok(body.includes("A sharp word you spoke still sits heavily with you."));

@@ -380,7 +380,7 @@ export function feltForOthers(regulationFrame){
     said.add(item.targetRef);
     const {who,title=null}=regulationFrame.otherNames[item.targetRef];
     const name=title===null?who:`${who} in "${title}"`;
-    const doer=item.doerRef?(regulationFrame.otherNames?.[item.doerRef]?.who??null):null;
+    const doer=item.doerRef?(regulationFrame.otherNames?.[item.doerRef]?.who??regulationFrame.otherNames?.[`other:${item.doerRef}`]?.who??null):null;
     const harmed=item.attitude>0?item.progressError<0:item.progressError>0;
     const line=item.attitude>0?(harmed?FOR_LIKED_HARMED[item.family]?.(name,doer):FOR_LIKED_HELPED(name))
       :(harmed?FOR_DISLIKED_HARMED(name):FOR_DISLIKED_HELPED(name));
