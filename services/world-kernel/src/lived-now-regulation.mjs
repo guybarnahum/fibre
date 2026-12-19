@@ -440,7 +440,7 @@ function booksBonded({thread,experienceStore,at,readings}){
 function othersFor({thread,experienceStore,at,lately={}}){
   return othersInMind({experienceStore,threadId:thread.threadId,at,
     attachmentLocus:locusOf(thread,"attachment_proximity"),keeps:missingKeeps(),lately})
-    .map(item=>({...item,title:experienceStore.getThreadReading?.(thread.threadId,item.workRef)?.title??null}));
+    .map(item=>({...item,title:item.workRef===null?null:experienceStore.getThreadReading?.(thread.threadId,item.workRef)?.title??null}));
 }
 // For the operator's Body panel: what learning is doing to this Body at a
 // moment, read through the same regulation core (never a parallel copy):

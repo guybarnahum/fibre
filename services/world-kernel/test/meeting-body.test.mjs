@@ -19,6 +19,8 @@ const row = (minute, subject, happened, by, extra = {}) => ({ happeningId:`h_${m
 const store = (rows) => ({
   listLiveHappenings:(threadId, party, { since, before }) => rows.filter((r) => r.at >= since && r.at < before),
   storyPeopleRead:() => [], heardEncounters:() => [],
+  // As the store does: a reading is of a work.
+  getThreadReading:(threadId, workRef) => { if (!workRef) throw new TypeError("reading work is required"); return null; },
   listSocialInteractions:() => [], listAcceptedHumanMeetings:() => [], listReciprocalConversations:() => [],
   listSocialExposures:() => [], listEngagementReadings:() => [], listAmbience:() => [],
 });
