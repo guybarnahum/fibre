@@ -13,6 +13,7 @@ import {
   canonicalJson,
   sha256,
 } from "./persistence-common.mjs";
+import { THREAD_NATURE } from "./thread-nature.mjs";
 
 const MAX_ENCOUNTER_MEMORIES = 6;
 
@@ -139,6 +140,7 @@ function livedEncounterResponseInput({
   const input = {
     thread: {
       threadId: activeThread.threadId,
+      nature: [...THREAD_NATURE],
       selfDescription: activeThread.identity?.selfDescription ?? "",
       selfModel: activeThread.currentState?.selfModel ?? "",
       unresolvedIntentions: [...(activeThread.currentState?.unresolvedIntentions ?? [])],

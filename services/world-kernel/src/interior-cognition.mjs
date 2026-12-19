@@ -16,6 +16,7 @@ import {
   canonicalJson,
   sha256,
 } from "./persistence-common.mjs";
+import { THREAD_NATURE } from "./thread-nature.mjs";
 
 export const INTERIOR_COGNITION_PROFILE = Object.freeze({
   id:"interior-cognition-single-episode",
@@ -474,6 +475,7 @@ export async function runInteriorCognition({
     thread:Object.freeze({
       threadId,
       name:thread.identity?.name ?? null,
+      nature:THREAD_NATURE,
       currentState,
     }),
     // Stable self and evidence first; the moment and its question last.
