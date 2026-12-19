@@ -84,9 +84,10 @@ test("stabilityFromOutcomes separates steady, consistently hostile, reformed, an
   assert.ok(highPersist.instability < repeatSwings.instability, "repeated swings remain more unstable than one past breach");
 });
 
-test("stabilityFromHappenings counts only direct first-hand channels and reads outcomes through core/happening.mjs", () => {
+test("stabilityFromHappenings counts only direct first-hand channels, skips non-moving nulls, and keeps ordinary conduct steady", () => {
   const happenings = [
     { at: daysAgo(10), channel: "met", subject: "self", by: "thread:p1", happened: "credited", source: "reg:1" },
+    { at: daysAgo(9), channel: "met", subject: "self", by: "thread:p1", happened: "offered", source: "led:0" },
     { at: daysAgo(9), channel: "told_about", subject: "self", by: "thread:p1", happened: "broken", source: "hear:1" },
     { at: daysAgo(8), channel: "read", subject: "self", by: "thread:p1", happened: "humiliated_publicly", source: "read:1" },
     { at: daysAgo(7), channel: "recalled", subject: "self", by: "thread:p1", happened: "broken", source: "mem:1" },
@@ -95,9 +96,25 @@ test("stabilityFromHappenings counts only direct first-hand channels and reads o
     { at: daysAgo(1), channel: "witnessed", subject: "self", by: "thread:p1", happened: "broken", source: "act:4" },
   ];
   const result = stabilityFromHappenings({ happenings, at: AT });
-  assert.equal(result.observations, 4, "hearsay, reading, and recalled memory never count toward stability");
+  assert.equal(result.observations, 4, "hearsay, reading, recalled memory, and non-moving offered never count toward stability");
   assert.deepEqual(result.evidenceRefs, ["reg:1", "reg:2", "reg:3", "act:4"]);
-  assert.ok(result.instability > 0.35, "direct credited <-> slight/broken swings register instability");
+  assert.ok(result.instability > 0.30, "direct credited <-> slight/broken swings register instability");
+
+  const friendly = [
+    { at: daysAgo(12), channel: "met", subject: "self", by: "thread:f1", happened: "credited", source: "reg:f1" },
+    { at: daysAgo(10), channel: "met", subject: "self", by: "thread:f1", happened: "offered", source: "led:f0" },
+    { at: daysAgo(9), channel: "met", subject: "self", by: "thread:f1", happened: "ordinary", source: "reg:f2" },
+    { at: daysAgo(7), channel: "met", subject: "self", by: "thread:f1", happened: "gave_way", source: "reg:f3" },
+    { at: daysAgo(5), channel: "met", subject: "self", by: "thread:f1", happened: "accepted", source: "led:f4" },
+    { at: daysAgo(3), channel: "met", subject: "self", by: "thread:f1", happened: "ordinary", source: "reg:f5" },
+    { at: daysAgo(1), channel: "met", subject: "self", by: "thread:f1", happened: "credited", source: "reg:f6" },
+  ];
+  const steady = stabilityFromHappenings({ happenings: friendly, at: AT });
+  assert.equal(steady.observations, 6, "ordinary counts as a real observation while offered is skipped");
+  assert.ok(
+    steady.instability <= STABILITY_SPECIES.steadyCeiling,
+    `ordinary friendly mix stays within steady ceiling (${steady.instability})`,
+  );
 });
 
 test("placeStabilityOf reuses core sensory/thermal exposure so venue volatility is felt strictly through this Body's directions", () => {

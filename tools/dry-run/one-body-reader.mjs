@@ -139,7 +139,7 @@ const sorted = (value) => JSON.stringify(value, Object.keys(value ?? {}).sort())
 export async function readerDryRun({ snapshot, stores = null, maxChecks = 4000 }) {
   const db = new DatabaseSync(snapshot, { readOnly: true });
   const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((row) => row.name));
-  const result = { sources: {}, outcome: { direct: 0, outOfRange: 0, noSource: 0, signMismatch: 0 }, vocabulary: {} };
+  const result = { sources: {}, outcome: { direct: 0, neutralNull: 0, outOfRange: 0, noSource: 0, signMismatch: 0 }, vocabulary: {} };
   try {
     for (const [name, source] of Object.entries(SOURCES)) {
       const table = source.sql.match(/FROM (\w+)/u)[1];
@@ -151,9 +151,10 @@ export async function readerDryRun({ snapshot, stores = null, maxChecks = 4000 }
         result.vocabulary[h.happened] = (result.vocabulary[h.happened] ?? 0) + 1;
         if (DIRECT.has(h.channel) && h.subject === "self") {
           result.outcome.direct += 1;
-          const v = happeningOutcome(h);
-          if (!(v >= -1 && v <= 1)) result.outcome.outOfRange += 1;
           if (typeof h.source !== "string" || h.source.length < 3) result.outcome.noSource += 1;
+          const v = happeningOutcome(h);
+          if (v === null) { result.outcome.neutralNull += 1; continue; }
+          if (!(v >= -1 && v <= 1)) result.outcome.outOfRange += 1;
           if (liftOf(h.happened) !== undefined && Math.sign(v) !== Math.sign(-liftOf(h.happened))) result.outcome.signMismatch += 1;
         }
       }
@@ -196,7 +197,7 @@ function print(result) {
     for (const d of s.differences) lines.push(`   differs ${d.source}: rebuilt ${JSON.stringify(d.rebuilt)} store ${JSON.stringify(d.store)}`);
   }
   const o = result.outcome;
-  lines.push("", `Stability (direct, to the Thread itself): ${o.direct} happenings; outcome out of [−1, 1]: ${o.outOfRange}; without a source: ${o.noSource}; sign unlike −LIFT: ${o.signMismatch}`);
+  lines.push("", `Stability (direct, to the Thread itself): ${o.direct} happenings (${o.neutralNull} non-moving null); outcome out of [−1, 1]: ${o.outOfRange}; without a source: ${o.noSource}; sign unlike −LIFT: ${o.signMismatch}`);
   lines.push(`Words seen: ${Object.entries(result.vocabulary).sort((a, b) => b[1] - a[1]).map(([w, n]) => `${w} ${n}`).join(", ")}`);
   return lines.join("\n");
 }

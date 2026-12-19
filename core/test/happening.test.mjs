@@ -29,14 +29,23 @@ test("who is felt for: an empathy floor; dislike turns standing and success at o
   assert.throws(() => attitudeFor("standing", 2));
 });
 
-test("every happening's outcome lies in [-1, 1]; perceived regard reads as -lift, a tone as itself", () => {
+test("every happening's outcome lies in [-1, 1] or is null for words felt by nothing; perceived regard matches -lift sign, a tone reads as itself", () => {
   for (const word of HAPPENING_WORDS) {
+    const entry = HAPPENINGS[word];
     const v = happeningOutcome({ happened: word });
-    assert.ok(v >= -1 && v <= 1, word);
+    const movesNothing = entry.other === null && entry.self === null && entry.trust === null;
+    if (movesNothing) assert.equal(v, null, `${word} moves nothing and must yield null`);
+    else assert.ok(typeof v === "number" && v >= -1 && v <= 1, word);
   }
-  assert.equal(happeningOutcome({ happened: "credited" }), 0.5);
+  assert.equal(happeningOutcome({ happened: "offered" }), null);
+  assert.equal(happeningOutcome({ happened: "unknown_word" }), null);
+  assert.equal(happeningOutcome({ happened: "ordinary" }), 0);
+  assert.equal(happeningOutcome({ happened: "credited" }), 0.4);
+  assert.equal(happeningOutcome({ happened: "gave_way" }), 0.4);
   assert.equal(happeningOutcome({ happened: "talked_over" }), -1);
   assert.equal(happeningOutcome({ happened: "time_together", tone: -0.3 }), -0.3);
+  assert.ok(happeningOutcome({ happened: "flattered" }) > 0);
+  assert.ok(happeningOutcome({ happened: "guilted" }) < 0);
   assert.ok(happeningOutcome({ happened: "closed" }) < happeningOutcome({ happened: "declined" }));
 });
 

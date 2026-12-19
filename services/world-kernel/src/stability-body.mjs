@@ -8,9 +8,8 @@
 // Never reads genome gain or feltThreshold, never stores a manipulation label or
 // trust-crossing rule, and never exposes internal running `expected` to core.
 import { bodyLevel, DAY_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
-import { DIRECT_CHANNELS, TONES, happeningOutcome } from "#core/src/happening.mjs";
-import { talksOf } from "./engagement.mjs";
-import { personHappenings, talkHappenings } from "./happenings.mjs";
+import { DIRECT_CHANNELS, happeningOutcome } from "#core/src/happening.mjs";
+import { personHappenings } from "./happenings.mjs";
 import { sensoryExposure, thermalExposure } from "#core/src/intrinsic-regulation.mjs";
 
 export const STABILITY_SPECIES = Object.freeze({
@@ -97,9 +96,13 @@ export function stabilityFromOutcomes({ outcomes = [], at, persistence = 0, init
 // channels (met, messaged, witnessed — never hearsay, books, or recalled memory)
 // and reads each outcome through `core/src/happening.mjs`.
 export function stabilityFromHappenings({ happenings = [], at, persistence = 0 }) {
-  const outcomes = happenings
-    .filter((item) => item && DIRECT_CHANNELS.includes(item.channel))
-    .map((item) => ({ at: item.at, value: happeningOutcome(item), evidenceRef: item.source ?? null }));
+  const outcomes = [];
+  for (const item of happenings) {
+    if (!item || !DIRECT_CHANNELS.includes(item.channel)) continue;
+    const value = happeningOutcome(item);
+    if (value === null) continue;
+    outcomes.push({ at: item.at, value, evidenceRef: item.source ?? null });
+  }
   return stabilityFromOutcomes({ outcomes, at, persistence });
 }
 
@@ -189,8 +192,11 @@ export function selectStabilityTargets(entries = [], { max = STABILITY_SPECIES.m
 
 // Person stability (ADR-0050, ADR-0052 P3c): what this person did to this
 // Thread, lived first-hand, read through the one reader (happenings.mjs): the
-// regard they showed, their relational acts, teaching, and how each talk with
-// them felt. Unknown is not unstable: under three observations it stays silent.
+// regard they showed, their relational acts, and teaching. Talk engagement
+// readings (`new`/`nothing_new`) measure topic novelty/weariness rather than
+// interpersonal conduct and are intentionally excluded so routine chats between
+// steady friends do not register as unpredictability. Unknown is not unstable:
+// under three observations it stays silent.
 export function personStabilityOf({ experienceStore, threadId, otherThreadId, at, persistence = 0 }) {
   if (typeof experienceStore?.listSharedContact !== "function") return null;
   const now = ms(at);
@@ -201,9 +207,7 @@ export function personStabilityOf({ experienceStore, threadId, otherThreadId, at
   const between = personHappenings({ experienceStore, threadId, otherThreadId, at: before, contacts, teachingSince: since });
   const byThem = [...between.regard, ...between.ledger, ...between.learned, ...between.taught]
     .filter((h) => h.subject === "self" && h.by === person && h.at >= since && typeof h.source === "string");
-  const talks = talkHappenings({ experienceStore, threadId, contacts, at: before, subject: person, tones: TONES.talk, talksOf })
-    .filter((h) => h.at >= since);
-  const result = stabilityFromHappenings({ happenings: [...byThem, ...talks], at: now, persistence });
+  const result = stabilityFromHappenings({ happenings: byThem, at: now, persistence });
   if (result.observations === 0 || result.evidenceRefs.length === 0) return null;
   return Object.freeze({ targetKind: "person", targetRef: otherThreadId, instability: result.instability,
     observations: result.observations, evidenceRefs: result.evidenceRefs });

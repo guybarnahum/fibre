@@ -32,17 +32,22 @@
 // snapshot, or run standalone over a deterministic synthetic birth cohort.
 //
 //   npm run dry-run:stability [-- --days 90] [--seeds 30] [--snapshot <world.sqlite>] [--count 12] [--json]
+import { resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { bodyLevel, DAY_MS, fade, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
 import { evaluateIntrinsicRegulation } from "#core/src/intrinsic-regulation.mjs";
 import { DEFAULT_ORGANISM_POLICY, normalizeOrganismPolicy } from "#core/src/organism-policy.mjs";
-import { STABILITY_SPECIES, stabilityFromOutcomes } from "#services/world-kernel/src/stability-body.mjs";
+import { openLivedExperienceStore } from "#services/world-kernel/src/lived-experience-store.mjs";
+import { personStabilityOf, STABILITY_SPECIES, stabilityFromOutcomes } from "#services/world-kernel/src/stability-body.mjs";
+import { localWorldStateStorage } from "../shared/local-world-state.mjs";
 import {
   loadDryRunCohort,
   locusAxis,
   locusOrientation,
   mulberry32,
   parseFlagNumber,
+  parseFlagString,
   projectionFor,
   softmaxChoice,
   spearmanRho,
@@ -813,18 +818,79 @@ function pct(v) {
   return `${(v * 100).toFixed(1)}%`;
 }
 
+// Real-snapshot calibration check (ADR-0050): runs production `personStabilityOf`
+// across every directed pair in the snapshot cohort and reports the share reading
+// steady vs. unstable so steady friends stay steady before enabling stability.
+export function snapshotPairStability({ snapshot, cohort, asOf = null }) {
+  const path = resolve(snapshot);
+  const db = new DatabaseSync(path, { readOnly: true });
+  let resolvedAsOf = asOf;
+  try {
+    if (!resolvedAsOf) {
+      resolvedAsOf = db.prepare("SELECT MAX(established_at) AS at FROM current_situation_records").get()?.at ?? null;
+    }
+  } finally {
+    db.close();
+  }
+  if (!resolvedAsOf) throw new Error(`snapshot ${snapshot} has no current_situation_records timestamp`);
+  const storage = { ...localWorldStateStorage(path, { driverId: "sqlite-stability-snapshot", readOnly: true }), schemaReady: true };
+  const experienceStore = openLivedExperienceStore(storage);
+  try {
+    const pairs = [];
+    for (const a of cohort) {
+      const persistence = locusAxis(a, "stability", "persistence", 0);
+      for (const b of cohort) {
+        if (a.id === b.id) continue;
+        const item = personStabilityOf({
+          experienceStore,
+          threadId: a.id,
+          otherThreadId: b.id,
+          at: resolvedAsOf,
+          persistence,
+        });
+        if (item !== null) {
+          pairs.push({ from: a.name, to: b.name, instability: item.instability, observations: item.observations });
+        }
+      }
+    }
+    const known = pairs.filter((p) => p.observations >= STABILITY_SPECIES.minKnownObservations);
+    const steady = known.filter((p) => p.observations >= STABILITY_SPECIES.minSteadyObservations
+      && p.instability <= STABILITY_SPECIES.steadyCeiling);
+    const unstable = known.filter((p) => p.instability > STABILITY_SPECIES.steadyCeiling);
+    const sortedVals = known.map((p) => p.instability).sort((a, b) => a - b);
+    const median = sortedVals.length === 0 ? 0 : sortedVals[Math.floor(sortedVals.length / 2)];
+    const topUnstable = [...unstable].sort((a, b) => b.instability - a.instability).slice(0, 5);
+    return {
+      asOf: resolvedAsOf,
+      pairCount: cohort.length * Math.max(0, cohort.length - 1),
+      knownCount: known.length,
+      steadyCount: steady.length,
+      unstableCount: unstable.length,
+      unstableShare: known.length === 0 ? 0 : unstable.length / known.length,
+      minInstability: sortedVals[0] ?? 0,
+      medianInstability: median,
+      maxInstability: sortedVals.at(-1) ?? 0,
+      topUnstable,
+    };
+  } finally {
+    experienceStore.close?.();
+  }
+}
+
 function main(argv) {
   const days = parseFlagNumber(argv, "--days", 90);
   const seeds = parseFlagNumber(argv, "--seeds", 30);
+  const snapshotPath = parseFlagString(argv, "--snapshot", null);
   const loaded = loadDryRunCohort({ argv, count: 12, seed: "stability-cohort" });
   const cohort = loaded.threads;
+  const snapshotPairs = snapshotPath ? snapshotPairStability({ snapshot: snapshotPath, cohort }) : null;
 
   const arms = Object.fromEntries(
     Object.entries(ARMS).map(([label, arm]) => [label, runArm(arm, { days, seeds, cohort })]),
   );
 
   if (argv.includes("--json")) {
-    console.log(JSON.stringify({ source: loaded.source, cohortSize: cohort.length, days, seeds, arms }, null, 2));
+    console.log(JSON.stringify({ source: loaded.source, cohortSize: cohort.length, days, seeds, arms, snapshotPairs }, null, 2));
     return;
   }
 
@@ -871,6 +937,14 @@ function main(argv) {
     + ` · stability.gain→volatileVenueAvoid ${c.stabilityGainToVolatileVenueAvoid.toFixed(2)}`
     + ` · standing.gain→pusherResist ${c.standingGainToPusherResist.toFixed(2)}`
     + ` · social_energy.gain→needyBoundary ${c.energyGainToNeedyBoundary.toFixed(2)}`);
+  if (snapshotPairs) {
+    console.log(`\nSnapshot pairs (asOf ${snapshotPairs.asOf}): known=${snapshotPairs.knownCount}/${snapshotPairs.pairCount}`
+      + ` · steady(<=0.18)=${snapshotPairs.steadyCount} · unstable(>0.18)=${snapshotPairs.unstableCount} (${pct(snapshotPairs.unstableShare)})`
+      + ` · instability [${snapshotPairs.minInstability.toFixed(2)}..${snapshotPairs.maxInstability.toFixed(2)}], median ${snapshotPairs.medianInstability.toFixed(2)}`);
+    if (snapshotPairs.topUnstable.length > 0) {
+      console.log(`  unstable pairs: ${snapshotPairs.topUnstable.map((p) => `${p.from}→${p.to} ${p.instability.toFixed(2)} (${p.observations} obs)`).join(" · ")}`);
+    }
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

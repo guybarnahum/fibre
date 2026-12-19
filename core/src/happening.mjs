@@ -162,17 +162,31 @@ export function normalizeHappening(h) {
   return Object.freeze({ ...h });
 }
 
-// The one good-or-bad for the subject, in [−1, 1] (ADR-0050 stability reads it).
+// The one good-or-bad for the subject, in [−1, 1], or null for words that move
+// nothing (ADR-0050 stability reads it and skips nulls). Ordinary positive acts
+// (regard lift < 0 and safe trust acts) share one +0.4 conduct scale so moving
+// between ordinary civility (0) and friendly acts (+0.4) stays within normal
+// variation while harms (−0.5..−1.0) stand out sharply.
+const POSITIVE_CONDUCT = 0.4;
 export function happeningOutcome(h) {
   const clamp = (v) => Math.max(-1, Math.min(1, v));
   if (h.tone !== undefined) return clamp(h.tone);
   const word = HAPPENINGS[h.happened];
-  if (!word) return 0;
-  if (word.self && word.self.lift !== undefined && word.self.lift !== 0) return clamp(-word.self.lift);
+  if (!word) return null;
+  if (word.self && word.self.lift !== undefined) {
+    if (word.self.lift === 0) return 0;
+    const v = clamp(-word.self.lift);
+    return v > 0 ? POSITIVE_CONDUCT : v;
+  }
   if (word.trust?.harm !== undefined) return -Math.min(1, 0.25 + 0.25 * word.trust.harm);
-  if (word.trust?.safe !== undefined) return 0.5;
+  if (word.trust?.safe !== undefined) return POSITIVE_CONDUCT;
   if (word.other) return clamp(word.other[1]);
-  return 0;
+  if (word.self?.provocation !== undefined || word.self?.remorse !== undefined) {
+    return -clamp(Math.max(word.self.provocation ?? 0, word.self.remorse ?? 0));
+  }
+  if (word.self?.valued !== undefined) return clamp(Math.min(POSITIVE_CONDUCT, word.self.valued * 2));
+  if (word.self?.joy !== undefined) return clamp(word.self.joy);
+  return null;
 }
 
 // Felt for another (their shoes): the regulation core's `others` percept.
