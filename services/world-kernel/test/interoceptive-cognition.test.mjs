@@ -295,4 +295,10 @@ test("ADR-0050 and ADR-0052 felt lines render stability, provocation, remorse, a
   const live = liveTurnSocialBody([...body, "People value you more than you expected.", "Discovering something new has lit you up."]);
   assert.ok(!live.includes("With them you know where you stand."), "calm steady control does not crowd live talk");
   assert.ok(live.includes("They have blown hot and cold with you; you hesitate to take them at face value."));
+  const appeaseToward = feltTowardPeople({
+    drives: [{ family: "provocation", targetRef: "person:human_a", pressure: 0.5, inheritedDirection: "appease", felt: true }],
+  });
+  assert.deepEqual(appeaseToward.get("human_a"), ["Their pushing makes you uneasy; you want to keep things calm rather than clash."]);
+  assert.ok(liveTurnSocialBody(["Their pushing makes you uneasy; you want to keep things calm rather than clash.", "You are in good spirits."])
+    .includes("Their pushing makes you uneasy; you want to keep things calm rather than clash."));
 });

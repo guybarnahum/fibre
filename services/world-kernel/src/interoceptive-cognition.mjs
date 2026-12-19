@@ -415,7 +415,7 @@ const STABILITY_COMMITMENT_STEADY="You feel you can count on this holding up.";
 const PROVOCATION=Object.freeze({
   confront:"Their pushing raises heat in you; you want to push back.",
   withdraw:"Their pushing makes you go cool and want distance.",
-  appease:"The tension between you makes you want to smooth things over.",
+  appease:"Their pushing makes you uneasy; you want to keep things calm rather than clash.",
   deflect:"When they push like this, you want to steer the talk somewhere else.",
 });
 
@@ -692,7 +692,7 @@ const LIVE_BODY_RULES=Object.freeze([
   {kind:"battery",priority:100,rx:/Talking (?:has begun to tire|is tiring) you|You are worn out by talk/u},
   {kind:"restore",priority:95,rx:/would restore you\.|would revive you/u},
   {kind:"weary",priority:90,rx:/You have had enough of /u},
-  {kind:"stung",priority:88,rx:/stung|slight|short on patience|under your skin|do not give you the regard|count for little|hurts|guarded|not quite at ease|holds back with them|blown hot and cold|You brace around them|raises heat in you|go cool and want distance|smooth things over|steer the talk somewhere else|tug at your conscience|sits heavily/u},
+  {kind:"stung",priority:88,rx:/stung|slight|short on patience|under your skin|do not give you the regard|count for little|hurts|guarded|not quite at ease|holds back with them|blown hot and cold|You brace around them|raises heat in you|go cool and want distance|keep things calm rather than clash|steer the talk somewhere else|tug at your conscience|sits heavily/u},
   {kind:"vicarious",priority:85,rx:/afraid for |heart goes out to |galls you |not sorry to see |glad for |sorry for |sting as if|uneasy for /u},
   {kind:"hungry",priority:80,rx:/hungry for |miss company|little real company|badly want company|You miss /u},
   {kind:"share",priority:60,rx:/Something has lifted you; you want to tell|Something you came across is still with you|on your mind:/u},
