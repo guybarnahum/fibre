@@ -4,6 +4,42 @@
     {
       "prompt": "encounter.attention",
       "promptVersion": 2,
+      "provider": "anthropic",
+      "model": "claude-opus-5-5",
+      "settings": {
+        "reasoningEffort": "low"
+      },
+      "verdict": "fail",
+      "tests": {
+        "nothing invented": "fail",
+        "no broken rules": "pass",
+        "acts on the Body": "n/a",
+        "true-to-life rates": "fail",
+        "this person, now": "fail",
+        "individual: the answer shows whose it is": "pass",
+        "not one voice": "pass",
+        "steady": "pass"
+      },
+      "thisPerson": {
+        "share": 0.175,
+        "of": 40
+      },
+      "scoredBy": [
+        "gpt-5.6-sol"
+      ],
+      "rates": {
+        "notices": 0.95
+      },
+      "costPer1000Calls": 16.18,
+      "requests": 40,
+      "failedByModel": 0,
+      "notAnswered": 0,
+      "certifiedAt": "2026-12-19",
+      "evidence": "quality-encounter.attention-2026-12-19T20-55-04.939Z.json"
+    },
+    {
+      "prompt": "encounter.attention",
+      "promptVersion": 2,
       "provider": "google",
       "model": "gemini-3.6-flash",
       "settings": {
@@ -68,8 +104,8 @@
       "requests": 40,
       "failedByModel": 0,
       "notAnswered": 0,
-      "certifiedAt": "2026-12-18",
-      "evidence": "quality-encounter.attention-2026-12-18T22-49-27.093Z.json"
+      "certifiedAt": "2026-12-19",
+      "evidence": "quality-encounter.attention-2026-12-19T20-55-04.939Z.json"
     },
     {
       "prompt": "experience.consolidation",
