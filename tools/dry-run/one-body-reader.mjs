@@ -40,10 +40,16 @@ const liftOf = (word) => HAPPENINGS[word]?.self?.lift;
 
 export const SOURCES = Object.freeze({
   regard: {
+    table: "thread_perceived_regard",
     sql: `SELECT r.regard_id,r.thread_id,r.person_thread_id,r.act,r.actor_thread_id,r.account,r.evidence_refs_json,r.source_ref,r.as_of,
       (SELECT COUNT(*) FROM thread_encounter_experiences e JOIN encounter_story_thread_presence p ON p.encounter_ref=e.encounter_ref
         WHERE e.experience_id=json_extract(r.evidence_refs_json,'$[0]')) AS present
       FROM thread_perceived_regard r`,
+    happeningsSql: `SELECT r.happening_id AS regard_id,r.thread_id,r.party AS person_thread_id,r.happened AS act,
+      CASE WHEN r.by_ref='self' THEN r.thread_id ELSE r.party END AS actor_thread_id,r.account,r.evidence_refs_json,r.source_ref,r.at AS as_of,
+      (SELECT COUNT(*) FROM thread_encounter_experiences e JOIN encounter_story_thread_presence p ON p.encounter_ref=e.encounter_ref
+        WHERE e.experience_id=json_extract(r.evidence_refs_json,'$[0]')) AS present
+      FROM thread_happenings r WHERE r.reading='regard'`,
     toHappening: (row) => ({ threadId: row.thread_id, at: row.as_of, channel: "met",
       ...sides(row.thread_id, row.actor_thread_id, row.person_thread_id), happened: row.act,
       witnesses: Math.max(0, Number(row.present) - 2), account: row.account,
@@ -113,6 +119,8 @@ export const SOURCES = Object.freeze({
   },
   storyPeople: {
     sql: `SELECT sitting_id,thread_id,work_ref,who_key,who,happened,struck,read_at FROM thread_story_people`,
+    happeningsSql: `SELECT source_ref AS sitting_id,thread_id,work_ref,who_key,subject_name AS who,happened,appraisal AS struck,at AS read_at
+      FROM thread_happenings WHERE reading='story'`,
     toHappening: (row) => ({ threadId: row.thread_id, at: row.read_at, channel: "read", subject: `figure:${row.work_ref}:${row.who_key}`,
       subjectName: row.who, by: null, happened: row.happened, struck: row.struck, source: `sitting:${row.sitting_id}` }),
     back: (h) => {
@@ -142,9 +150,11 @@ export async function readerDryRun({ snapshot, stores = null, maxChecks = 4000 }
   const result = { sources: {}, outcome: { direct: 0, neutralNull: 0, outOfRange: 0, noSource: 0, signMismatch: 0 }, vocabulary: {} };
   try {
     for (const [name, source] of Object.entries(SOURCES)) {
-      const table = source.sql.match(/FROM (\w+)/u)[1];
-      if (!tables.has(table)) { result.sources[name] = { table, missing: true }; continue; }
-      const rows = db.prepare(source.sql).all();
+      const table = source.table ?? source.sql.match(/FROM (\w+)/u)[1];
+      // Since ADR-0052 §4 regard and story people live in thread_happenings.
+      const sql = !tables.has(table) && source.happeningsSql && tables.has("thread_happenings") ? source.happeningsSql : source.sql;
+      if (sql === source.sql && !tables.has(table)) { result.sources[name] = { table, missing: true }; continue; }
+      const rows = db.prepare(sql).all();
       const happenings = rows.flatMap((row) => [source.toHappening(row)].flat()).filter(Boolean);
       const entry = { rows: rows.length, happenings: happenings.length, checked: 0, equal: 0, notFound: 0, differences: [] };
       for (const h of happenings) {

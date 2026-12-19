@@ -12,32 +12,21 @@
 //    work frontier (`thread_encounter_attention`, `thread_encounter_experiences`,
 //    `thread_experience_consolidation*`, `thread_experience_pending_work`, `thread_journal_entries`).
 // 4. Thread self-development, regard, engagement & semantic ground (`thread_interests`,
-//    `thread_social_moments`, `thread_skills`, `thread_livelihood`, `thread_perceived_regard`,
+//    `thread_social_moments`, `thread_skills`, `thread_livelihood`,
 //    `thread_engagement_readings`, `exchange_meanings`, `thread_repeated_ground`).
 // 5. Reading, closure, their-shoes, appointments & ADR-0045 unified cross-channel encounters
 //    (`venue_holdings`, `library_book_texts*`, `thread_glances`, `thread_knowledge_events`, `thread_hearsay`, `world_place_marks`,
-//    `thread_readings`, `thread_reading_sittings`, `thread_story_people`, `thread_reading_questions`,
-//    `thread_figure_links`, `thread_heard_encounters`, `thread_human_encounters`, `thread_appointments*`).
-// 6. Append-only triggers & one-time install migrations (`widenEngagementReadings`,
-//    `thread_perceived_regard` widening, additive columns, and one-time K5/pending-work backfills).
+//    `thread_readings`, `thread_reading_sittings`, `thread_reading_questions`,
+//    `thread_figure_links`, `thread_human_encounters`, `thread_appointments*`).
+// 6. What a Thread perceived happen (ADR-0052 §4): `thread_happenings` (happenings-schema.mjs),
+//    into which perceived regard, people in stories and hearsay moved once.
+// 7. Append-only triggers & one-time install migrations (`widenEngagementReadings`,
+//    additive columns, and one-time K5/pending-work backfills).
 //
-// Note for next scheduled schema deploy: `thread_reading_sittings`, `thread_story_people`, and
+// Note for next scheduled schema deploy: `thread_reading_sittings` and
 // `thread_reading_questions` currently enforce `_no_update` triggers and should gain matching
 // `_no_delete` triggers when the next staging schema digest bump is planned.
-const regardTableSql=`
-    CREATE TABLE IF NOT EXISTS thread_perceived_regard (
-      regard_id TEXT PRIMARY KEY,
-      thread_id TEXT NOT NULL,
-      person_thread_id TEXT NOT NULL,
-      act TEXT NOT NULL CHECK (act IN ('credited','overlooked','asked_advice','corrected',
-        'corrected_publicly','talked_over','gave_way','held_ground','left_out','ordinary')),
-      actor_thread_id TEXT NOT NULL CHECK (actor_thread_id IN (thread_id,person_thread_id)),
-      account TEXT NOT NULL,
-      evidence_refs_json TEXT NOT NULL CHECK (json_valid(evidence_refs_json)),
-      source_ref TEXT NOT NULL,
-      as_of TEXT NOT NULL,
-      FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
-    ) STRICT;`;
+import { createHappeningsTable } from "./happenings-schema.mjs";
 
 const readingsTableSql=`
     CREATE TABLE IF NOT EXISTS thread_engagement_readings (
@@ -447,11 +436,6 @@ export function createLivedExperienceTables(database) {
       FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
     ) STRICT;
 
-    -- Regard a Thread perceived between itself and one person, in its own
-    -- reflection (ADR-0037): who did what to whom, as it saw it. Append-only;
-    -- its perception, never a fact about the other.
-    ${regardTableSql}
-
     -- How an exchange held a Thread, in its own reading (S5b): absorbed,
     -- engaged, going through the motions, or weary. Its perception, read by
     -- its Body as the stuff boredom is made of. Append-only.
@@ -674,28 +658,8 @@ export function createLivedExperienceTables(database) {
     CREATE TRIGGER IF NOT EXISTS thread_reading_sittings_no_update
       BEFORE UPDATE ON thread_reading_sittings
       BEGIN SELECT RAISE(ABORT,'thread_reading_sittings is append-only'); END;
-    -- Those a reader followed in a sitting (their shoes, ADR-0043): who, what
-    -- it read them to want and fear, what just happened to them in its own
-    -- words, and how their doings struck it.
-    CREATE TABLE IF NOT EXISTS thread_story_people (
-      sitting_id TEXT NOT NULL,
-      who_key TEXT NOT NULL,
-      thread_id TEXT NOT NULL,
-      work_ref TEXT NOT NULL,
-      read_at TEXT NOT NULL,
-      who TEXT NOT NULL CHECK (length(who) BETWEEN 1 AND 60),
-      wants TEXT NOT NULL CHECK (length(wants)<=160),
-      fears TEXT NOT NULL CHECK (length(fears)<=160),
-      happened TEXT NOT NULL,
-      struck TEXT NOT NULL CHECK (struck IN ('admire','ordinary','dislike')),
-      PRIMARY KEY (sitting_id,who_key),
-      FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
-    ) STRICT;
-    CREATE INDEX IF NOT EXISTS idx_thread_story_people_read ON thread_story_people(thread_id,read_at);
-    CREATE INDEX IF NOT EXISTS idx_thread_story_people_who ON thread_story_people(thread_id,work_ref,who_key,read_at);
-    CREATE TRIGGER IF NOT EXISTS thread_story_people_no_update
-      BEFORE UPDATE ON thread_story_people
-      BEGIN SELECT RAISE(ABORT,'thread_story_people is append-only'); END;
+    -- Those a reader followed in a sitting (their shoes, ADR-0043) live in
+    -- thread_happenings (reading 'story', ADR-0052 §4).
     -- What a reader is waiting to understand about a work (closure, ADR-0044):
     -- each question as it was opened, and what became of it: answered (worked
     -- out or told), gone cold, left hanging at the ending, or forgotten for a
@@ -744,30 +708,8 @@ export function createLivedExperienceTables(database) {
     CREATE TRIGGER IF NOT EXISTS thread_figure_links_no_delete
       BEFORE DELETE ON thread_figure_links
       BEGIN SELECT RAISE(ABORT,'thread_figure_links is append-only'); END;
-    -- Private hearsay readings (ADR-0045 §2, §6.1 / ADR-0043 row 3): what a
-    -- listener heard about another entity from a teller, unweighted by teller
-    -- trust (dry-run:encounters). Never leaks face-to-name visual recognition
-    -- (ADR-0029) and never inflates interpersonal safety trust (ADR-0036).
-    CREATE TABLE IF NOT EXISTS thread_heard_encounters (
-      heard_id TEXT PRIMARY KEY,
-      thread_id TEXT NOT NULL,
-      entity TEXT NOT NULL CHECK (length(entity) BETWEEN 3 AND 180),
-      teller_thread_id TEXT NOT NULL,
-      disclosure_ref TEXT,
-      at TEXT NOT NULL,
-      tone REAL NOT NULL CHECK (tone BETWEEN -1 AND 1),
-      happened TEXT NOT NULL,
-      source_ref TEXT NOT NULL,
-      FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
-    ) STRICT;
-    CREATE INDEX IF NOT EXISTS idx_thread_heard_encounters_entity ON thread_heard_encounters(thread_id,entity,at);
-    CREATE INDEX IF NOT EXISTS idx_thread_heard_encounters_at ON thread_heard_encounters(thread_id,at);
-    CREATE TRIGGER IF NOT EXISTS thread_heard_encounters_no_update
-      BEFORE UPDATE ON thread_heard_encounters
-      BEGIN SELECT RAISE(ABORT,'thread_heard_encounters is append-only'); END;
-    CREATE TRIGGER IF NOT EXISTS thread_heard_encounters_no_delete
-      BEFORE DELETE ON thread_heard_encounters
-      BEGIN SELECT RAISE(ABORT,'thread_heard_encounters is append-only'); END;
+    -- Hearsay readings (ADR-0045 §6.1) live in thread_happenings (reading
+    -- 'heard', ADR-0052 §4).
     -- Opt-in returning human visitor encounters (K2 / N7.10 / ADR-0045 human:):
     -- World routing link between a Thread's admitted public encounter and a
     -- Presentation-verified visitor principal (person_<id>). Routing identity
@@ -1036,31 +978,10 @@ export function createLivedExperienceTables(database) {
         SELECT RAISE(ABORT, 'thread_journal_entries is append-only');
       END;
   `);
-  // Install-only migration (ADR-0037 C3b): perceived regard may be ordinary,
-  // read turn by turn. SQLite cannot widen a CHECK in place, so the table is
-  // rebuilt once with every row kept as it was.
-  const regardSql=database.prepare(
-    "SELECT sql FROM sqlite_master WHERE type='table' AND name='thread_perceived_regard'").get()?.sql??"";
-  // (No ALTER ... RENAME: World storage rebuilds by create, copy and drop.)
-  if(!regardSql.includes("'ordinary'")){
-    const kept=regardTableSql.replace("thread_perceived_regard (","thread_perceived_regard_kept (");
-    database.exec(`
-      DROP TABLE IF EXISTS thread_perceived_regard_kept;
-      ${kept}
-      INSERT INTO thread_perceived_regard_kept SELECT * FROM thread_perceived_regard;
-      DROP TABLE thread_perceived_regard;
-      ${regardTableSql}
-      INSERT INTO thread_perceived_regard SELECT * FROM thread_perceived_regard_kept;
-      DROP TABLE thread_perceived_regard_kept;
-    `);
-  }
-  database.exec(`
-    DROP INDEX IF EXISTS thread_perceived_regard_by_pair;
-    CREATE INDEX IF NOT EXISTS idx_thread_perceived_regard_recent
-      ON thread_perceived_regard(thread_id,as_of DESC,regard_id);
-    CREATE INDEX IF NOT EXISTS idx_thread_perceived_regard_pair_recent
-      ON thread_perceived_regard(thread_id,person_thread_id,as_of DESC,regard_id);
-  `);
+  // One store of what a Thread perceived happen (ADR-0052 §4): perceived
+  // regard, people in stories and hearsay move into thread_happenings once,
+  // counted, and their tables are dropped.
+  createHappeningsTable(database);
   // Install-only additive migration: earlier immutable attention rows have no
   // reason, and their original record digests remain unchanged.
   if(!database.prepare("PRAGMA table_info(thread_encounter_attention)").all()

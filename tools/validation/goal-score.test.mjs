@@ -184,11 +184,15 @@ test("goal:score reads reading closure questions, rereads, set_aside, and their-
     insQ.run("q3", "opened", "thr_kaleb", "gutenberg:2848", "sit_r2", t2, "How does the covenant hold?", "[]", "", null);
 
     // Their shoes: Moses admired & in_danger; Nimrod disliked & achieved.
-    const insP = db.prepare(`INSERT INTO thread_story_people
-      (sitting_id, who_key, thread_id, work_ref, read_at, who, wants, fears, happened, struck)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-    insP.run("sit_r1", "moses", "thr_kaleb", "gutenberg:2848", t1, "Moses", "lead people to safety", "capture", "in_danger", "admire");
-    insP.run("sit_r2", "nimrod", "thr_kaleb", "gutenberg:2848", t2, "Nimrod", "dominion", "revolt", "achieved", "dislike");
+    // (ADR-0052 §4: people read of in a story are happenings in thread_happenings.)
+    const insP = db.prepare(`INSERT INTO thread_happenings
+      (happening_id, thread_id, reading, channel, at, party, subject, subject_name, happened, appraisal, wants, fears,
+        work_ref, who_key, source_ref, evidence_refs_json)
+      VALUES (?, ?, 'story', 'read', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]')`);
+    const person = (sitting, key, at, who, wants, fears, happened, struck) => insP.run(`${sitting}:${key}`, "thr_kaleb", at,
+      `figure:gutenberg:2848:${key}`, `figure:gutenberg:2848:${key}`, who, happened, struck, wants, fears, "gutenberg:2848", key, sitting);
+    person("sit_r1", "moses", t1, "Moses", "lead people to safety", "capture", "in_danger", "admire");
+    person("sit_r2", "nimrod", t2, "Nimrod", "dominion", "revolt", "achieved", "dislike");
 
     const reading = measureReadingLife({
       db,

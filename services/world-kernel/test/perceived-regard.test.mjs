@@ -88,7 +88,7 @@ test("each Thread records regard as it perceived it, and two Threads take the sa
   }
 });
 
-test("a World installed before ordinary regard keeps every perceived act and admits ordinary regard, through portable storage", async () => {
+test("a World installed with perceived regard in its old table keeps every act, moved once into the one store", async () => {
   const { DatabaseSync } = await import("node:sqlite");
   const directory = mkdtempSync(join(tmpdir(), "fibre-regard-ordinary-"));
   const path = join(directory, "world.sqlite");
@@ -98,7 +98,7 @@ test("a World installed before ordinary regard keeps every perceived act and adm
     world.seedThread({ ...seed, threadId:"thr_a" });
     world.close();
     const before = new DatabaseSync(path);
-    before.exec(`PRAGMA foreign_keys=OFF; DROP TABLE thread_perceived_regard;
+    before.exec(`PRAGMA foreign_keys=OFF;
       CREATE TABLE thread_perceived_regard (regard_id TEXT PRIMARY KEY, thread_id TEXT NOT NULL, person_thread_id TEXT NOT NULL,
         act TEXT NOT NULL CHECK (act IN ('credited','overlooked','asked_advice','corrected','corrected_publicly','talked_over',
           'gave_way','held_ground','left_out')),
@@ -109,10 +109,11 @@ test("a World installed before ordinary regard keeps every perceived act and adm
     before.close();
     installedWorldStateStorage(path);
     const after = new DatabaseSync(path);
-    after.exec("PRAGMA foreign_keys=OFF");
-    after.prepare(`INSERT INTO thread_perceived_regard VALUES ('reg_new','thr_a','thr_b','ordinary','thr_b','How I took it.','["e"]','s','2026-11-13T00:00:00Z')`).run();
-    assert.deepEqual(after.prepare("SELECT regard_id FROM thread_perceived_regard ORDER BY regard_id").all().map((row) => row.regard_id),
-      ["reg_new", "reg_old"], "an earlier perceived act was lost, or ordinary regard was refused");
+    // ADR-0052 §4: the perceived act moved into the one store, the old table is gone.
+    assert.deepEqual(after.prepare(`SELECT happening_id,reading,channel,party,subject,happened,by_ref,account FROM thread_happenings
+      WHERE reading='regard'`).all().map((row) => ({ ...row })), [{ happening_id:"reg_old", reading:"regard", channel:"met", party:"thr_b",
+      subject:"self", happened:"credited", by_ref:"thread:thr_b", account:"As I saw it." }], "an earlier perceived act was lost");
+    assert.equal(after.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='thread_perceived_regard'").get(), undefined);
     after.close();
   } finally { rmSync(directory, { recursive:true, force:true }); }
 });

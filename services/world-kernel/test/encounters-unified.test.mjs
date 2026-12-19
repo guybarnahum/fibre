@@ -220,8 +220,8 @@ test("unified encounters: subjective figure links carry cross-work knowing/warmt
     const raw = new DatabaseSync(dbPath);
     assert.throws(() => raw.prepare("UPDATE thread_figure_links SET target_entity='x'").run(), /append-only/u);
     assert.throws(() => raw.prepare("DELETE FROM thread_figure_links").run(), /append-only/u);
-    assert.throws(() => raw.prepare("UPDATE thread_heard_encounters SET tone=0").run(), /append-only/u);
-    assert.throws(() => raw.prepare("DELETE FROM thread_heard_encounters").run(), /append-only/u);
+    assert.throws(() => raw.prepare("UPDATE thread_happenings SET tone=0").run(), /append-only/u);
+    assert.throws(() => raw.prepare("DELETE FROM thread_happenings").run(), /append-only/u);
     raw.close();
 
     exp.close();

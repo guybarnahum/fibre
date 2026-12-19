@@ -240,10 +240,16 @@ export function createReadingStoreMethods(database) {
     assertNonEmpty("story people sitting",sittingId);
     assertIsoTimestamp("story people at",at);
     if(!Array.isArray(people)||people.length>3)throw new TypeError("a sitting follows at most three people");
-    const insert=database.prepare(`INSERT INTO thread_story_people(sitting_id,who_key,thread_id,work_ref,read_at,
-      who,wants,fears,happened,struck) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(sitting_id,who_key) DO NOTHING`);
-    for(const {who,wants,fears,happened,struck} of people)
-      insert.run(sittingId,storyWhoKey(who),threadId,workRef,at,who.trim(),wants,fears,happened,struck);
+    // Each one a happening in the one store (ADR-0052 §4), read of in this work.
+    const insert=database.prepare(`INSERT INTO thread_happenings(happening_id,thread_id,reading,channel,at,party,subject,
+      subject_name,happened,appraisal,wants,fears,work_ref,who_key,source_ref,evidence_refs_json)
+      VALUES (?,?,'story','read',?,?,?,?,?,?,?,?,?,?,?,'[]') ON CONFLICT(happening_id) DO NOTHING`);
+    for(const {who,wants,fears,happened,struck} of people){
+      const whoKey=storyWhoKey(who),figure=`figure:${workRef}:${whoKey}`;
+      if(who.trim().length<1||who.trim().length>60)throw new TypeError("a person in a story is named in 1-60 characters");
+      if(!["admire","ordinary","dislike"].includes(struck))throw new TypeError("how their doings struck it is admire, ordinary or dislike");
+      insert.run(`${sittingId}:${whoKey}`,threadId,at,figure,figure,who.trim(),happened,struck,wants,fears,workRef,whoKey,sittingId);
+    }
   },
 
   // Each time someone in a story was read of before `before`, oldest first:
@@ -252,8 +258,8 @@ export function createReadingStoreMethods(database) {
     assertId("story appearances threadId",threadId);
     assertNonEmpty("story appearances work",workRef);
     assertIsoTimestamp("story appearances before",before);
-    return Object.freeze(database.prepare(`SELECT read_at,struck,happened FROM thread_story_people
-      WHERE thread_id=? AND work_ref=? AND who_key=? AND read_at<? ORDER BY read_at DESC LIMIT ?`)
+    return Object.freeze(database.prepare(`SELECT at AS read_at,appraisal AS struck,happened FROM thread_happenings
+      WHERE thread_id=? AND work_ref=? AND who_key=? AND at<? ORDER BY at DESC LIMIT ?`)
       .all(threadId,workRef,storyWhoKey(who),before,READING_CONTACTS_KEPT).reverse()
       .map(row=>Object.freeze({at:row.read_at,struck:row.struck,happened:row.happened})));
   },
@@ -265,12 +271,13 @@ export function createReadingStoreMethods(database) {
     assertIsoTimestamp("story people since",since);
     assertIsoTimestamp("story people until",until);
     if(!Number.isSafeInteger(limit)||limit<1||limit>480)throw new TypeError("story people must be bounded");
-    return Object.freeze(database.prepare(`SELECT work_ref,who_key,who,happened,struck,read_at,sitting_id
-      FROM thread_story_people AS seen WHERE thread_id=? AND read_at>=? AND read_at<?
-      ${endangered?`AND EXISTS (SELECT 1 FROM thread_story_people AS danger WHERE danger.thread_id=seen.thread_id
-        AND danger.work_ref=seen.work_ref AND danger.who_key=seen.who_key AND danger.happened='in_danger'
-        AND danger.read_at>=? AND danger.read_at<?)`:""}
-      ORDER BY read_at DESC LIMIT ?`)
+    return Object.freeze(database.prepare(`SELECT work_ref,who_key,subject_name AS who,happened,appraisal AS struck,
+        at AS read_at,source_ref AS sitting_id
+      FROM thread_happenings AS seen WHERE thread_id=? AND reading='story' AND at>=? AND at<?
+      ${endangered?`AND EXISTS (SELECT 1 FROM thread_happenings AS danger WHERE danger.thread_id=seen.thread_id
+        AND danger.reading='story' AND danger.party=seen.party AND danger.happened='in_danger'
+        AND danger.at>=? AND danger.at<?)`:""}
+      ORDER BY at DESC LIMIT ?`)
       .all(threadId,since,until,...(endangered?[since,until]:[]),limit).reverse().map(row=>Object.freeze({workRef:row.work_ref,whoKey:row.who_key,
         who:row.who,happened:row.happened,struck:row.struck,at:row.read_at,sittingId:row.sitting_id})));
   },
@@ -372,11 +379,11 @@ export function createReadingStoreMethods(database) {
     assertId("known figures threadId",threadId);
     assertIsoTimestamp("known figures before",before);
     if(!Number.isSafeInteger(limit)||limit<1||limit>12)throw new TypeError("known figures must be bounded");
-    return Object.freeze(database.prepare(`SELECT sp.work_ref,sp.who_key,MAX(sp.who) AS who,
-        COUNT(*) AS appearances,MAX(sp.read_at) AS last_at,COALESCE(tr.title,sp.work_ref) AS work_title
-      FROM thread_story_people AS sp
+    return Object.freeze(database.prepare(`SELECT sp.work_ref,sp.who_key,MAX(sp.subject_name) AS who,
+        COUNT(*) AS appearances,MAX(sp.at) AS last_at,COALESCE(tr.title,sp.work_ref) AS work_title
+      FROM thread_happenings AS sp
       LEFT JOIN thread_readings AS tr ON tr.thread_id=sp.thread_id AND tr.work_ref=sp.work_ref
-      WHERE sp.thread_id=? AND sp.read_at<? ${excludeWorkRef===null?"":"AND sp.work_ref<>?"}
+      WHERE sp.thread_id=? AND sp.reading='story' AND sp.at<? ${excludeWorkRef===null?"":"AND sp.work_ref<>?"}
       GROUP BY sp.work_ref,sp.who_key
       ORDER BY appearances DESC,last_at DESC LIMIT ?`)
       .all(threadId,before,...(excludeWorkRef===null?[]:[excludeWorkRef]),limit)
@@ -395,10 +402,12 @@ export function createReadingStoreMethods(database) {
     if(!Number.isFinite(clamped))throw new TypeError("heard tone must be finite");
     const target=String(entity).trim();
     const heardId=`heard_${sha256(canonicalJson({threadId,target,tellerThreadId,at,sourceRef,happened})).slice(0,32)}`;
-    database.prepare(`INSERT INTO thread_heard_encounters
-      (heard_id,thread_id,entity,teller_thread_id,disclosure_ref,at,tone,happened,source_ref)
-      VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(heard_id) DO NOTHING`)
-      .run(heardId,threadId,target,tellerThreadId,disclosureRef??null,at,clamped,String(happened||"nothing_much"),sourceRef);
+    if(target.length<3||target.length>180)throw new TypeError("heard entity must be 3-180 characters");
+    // A happening heard of, in the one store (ADR-0052 §4), through its teller.
+    database.prepare(`INSERT INTO thread_happenings(happening_id,thread_id,reading,channel,at,party,subject,happened,
+      via_ref,tone,disclosure_ref,source_ref,evidence_refs_json)
+      VALUES (?,?,'heard','told_about',?,?,?,?,?,?,?,?,'[]') ON CONFLICT(happening_id) DO NOTHING`)
+      .run(heardId,threadId,at,target,target,String(happened||"nothing_much"),`thread:${tellerThreadId}`,clamped,disclosureRef??null,sourceRef);
     return heardId;
   },
 
@@ -408,13 +417,13 @@ export function createReadingStoreMethods(database) {
     assertIsoTimestamp("heard until",until);
     if(since!==null)assertIsoTimestamp("heard since",since);
     if(!Number.isSafeInteger(limit)||limit<1||limit>120)throw new TypeError("heard encounters must be bounded");
-    if(!worldTableExists(database,"thread_heard_encounters"))return Object.freeze([]);
-    const clauses=["thread_id=?","at<?"];
+    const clauses=["thread_id=?","reading='heard'","at<?"];
     const params=[threadId,until];
-    if(entity!==null){clauses.push("entity=?");params.push(String(entity).trim());}
+    if(entity!==null){clauses.push("party=?");params.push(String(entity).trim());}
     if(since!==null){clauses.push("at>=?");params.push(since);}
-    return Object.freeze(database.prepare(`SELECT heard_id,entity,teller_thread_id,disclosure_ref,at,tone,happened,source_ref
-      FROM thread_heard_encounters WHERE ${clauses.join(" AND ")} ORDER BY at DESC LIMIT ?`)
+    return Object.freeze(database.prepare(`SELECT happening_id AS heard_id,party AS entity,substr(via_ref,8) AS teller_thread_id,
+        disclosure_ref,at,tone,happened,source_ref
+      FROM thread_happenings WHERE ${clauses.join(" AND ")} ORDER BY at DESC LIMIT ?`)
       .all(...params,limit).reverse()
       .map(row=>Object.freeze({heardId:row.heard_id,entity:row.entity,tellerThreadId:row.teller_thread_id,
         disclosureRef:row.disclosure_ref,at:row.at,tone:row.tone,happened:row.happened,sourceRef:row.source_ref})));

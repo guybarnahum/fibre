@@ -275,14 +275,17 @@ export function measureReadingLife({ db, living, from, to }) {
   }
 
   // People followed (their shoes, ADR-0043).
-  const hasStoryPeople = tableExists(db, "thread_story_people");
+  // Since ADR-0052 §4 they are happenings read in a story (thread_happenings);
+  // older snapshots keep them in thread_story_people.
+  const storyPeopleSql = tableExists(db, "thread_happenings")
+    ? "SELECT thread_id, happened, appraisal AS struck FROM thread_happenings WHERE reading = 'story' AND at > ? AND at <= ?"
+    : tableExists(db, "thread_story_people")
+      ? "SELECT thread_id, happened, struck FROM thread_story_people WHERE read_at > ? AND read_at <= ?"
+      : null;
+  const hasStoryPeople = storyPeopleSql !== null;
   const totalHappened = {};
   if (hasStoryPeople) {
-    const pRows = db.prepare(`
-      SELECT thread_id, happened, struck
-      FROM thread_story_people
-      WHERE read_at > ? AND read_at <= ?
-    `).all(from, to);
+    const pRows = db.prepare(storyPeopleSql).all(from, to);
     for (const r of pRows) {
       const entry = get(r.thread_id);
       if (!entry) continue;
@@ -537,7 +540,12 @@ export function scoreWorldRun({
           }
         }
         let humanRegardCount = 0;
-        if (tableExists(db, "thread_perceived_regard")) {
+        if (tableExists(db, "thread_happenings")) {
+          humanRegardCount = db.prepare(`
+            SELECT COUNT(*) AS n FROM thread_happenings
+            WHERE reading = 'regard' AND party LIKE 'person_%' AND at <= ?
+          `).get(to).n;
+        } else if (tableExists(db, "thread_perceived_regard")) {
           humanRegardCount = db.prepare(`
             SELECT COUNT(*) AS n FROM thread_perceived_regard
             WHERE person_thread_id LIKE 'person_%' AND as_of <= ?

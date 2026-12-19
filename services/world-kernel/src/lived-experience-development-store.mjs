@@ -13,6 +13,7 @@ import {
 import { translateStorageError } from "./persistence-sqlite.mjs";
 import { worldTableExists } from "./world-state-storage.mjs";
 import { decodeMeaning } from "./meaning-vectors.mjs";
+import { HAPPENINGS } from "#core/src/happening.mjs";
 
 // One act of regard as this Thread perceived it, with how many others saw it.
 function regardFromRow(row){
@@ -174,12 +175,16 @@ export function createDevelopmentStoreMethods(database) {
     assertNonEmpty("regard account",account);
     if(!Array.isArray(evidenceRefs)||evidenceRefs.length===0)
       throw new TypeError("perceived regard rests on at least one experience");
+    if(HAPPENINGS[act]?.self?.lift===undefined)throw new TypeError(`perceived regard act ${act} is not regard`);
+    if(actorThreadId!==threadId&&actorThreadId!==personThreadId)throw new TypeError("perceived regard is between the Thread and the person");
+    // One happening in the one store (ADR-0052 §4), from this Thread's side.
+    const person=personThreadId.startsWith("person_")?`human:${personThreadId}`:`thread:${personThreadId}`;
     const inserted=database.prepare(`
-      INSERT INTO thread_perceived_regard(regard_id,thread_id,person_thread_id,act,actor_thread_id,
-        account,evidence_refs_json,source_ref,as_of)
-      VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(regard_id) DO NOTHING
-    `).run(regardId,threadId,personThreadId,act,actorThreadId,account,
-      canonicalJson(evidenceRefs),sourceRef,asOf).changes===1;
+      INSERT INTO thread_happenings(happening_id,thread_id,reading,channel,at,party,subject,happened,by_ref,account,
+        source_ref,evidence_refs_json)
+      VALUES (?,?,'regard','met',?,?,?,?,?,?,?,?) ON CONFLICT(happening_id) DO NOTHING
+    `).run(regardId,threadId,asOf,personThreadId,actorThreadId===threadId?person:"self",act,
+      actorThreadId===threadId?"self":person,account,sourceRef,canonicalJson(evidenceRefs)).changes===1;
     return Object.freeze({regardId,inserted});
   },
 
@@ -192,12 +197,14 @@ export function createDevelopmentStoreMethods(database) {
     assertIsoTimestamp("regard before",before);
     if(!Number.isSafeInteger(limit)||limit<1||limit>96)throw new TypeError("perceived regard must be bounded");
     return Object.freeze(database.prepare(`
-      SELECT r.regard_id,r.person_thread_id,r.act,r.actor_thread_id,r.account,r.evidence_refs_json,r.source_ref,r.as_of,
+      SELECT r.happening_id AS regard_id,r.party AS person_thread_id,r.happened AS act,
+        CASE WHEN r.by_ref='self' THEN r.thread_id ELSE r.party END AS actor_thread_id,
+        r.account,r.evidence_refs_json,r.source_ref,r.at AS as_of,
         (SELECT COUNT(*) FROM thread_encounter_experiences e
           JOIN encounter_story_thread_presence p ON p.encounter_ref=e.encounter_ref
           WHERE e.experience_id=json_extract(r.evidence_refs_json,'$[0]')) AS present
-      FROM thread_perceived_regard r WHERE r.thread_id=? AND r.person_thread_id=? AND r.as_of<?
-      ORDER BY r.as_of DESC,r.regard_id LIMIT ?
+      FROM thread_happenings r WHERE r.thread_id=? AND r.reading='regard' AND r.party=? AND r.at<?
+      ORDER BY r.at DESC,r.happening_id LIMIT ?
     `).all(threadId,personThreadId,before,limit).map(regardFromRow));
   },
 
@@ -208,12 +215,14 @@ export function createDevelopmentStoreMethods(database) {
     assertIsoTimestamp("regard before",before);
     if(!Number.isSafeInteger(limit)||limit<1||limit>96)throw new TypeError("perceived regard must be bounded");
     return Object.freeze(database.prepare(`
-      SELECT r.regard_id,r.person_thread_id,r.act,r.actor_thread_id,r.account,r.evidence_refs_json,r.source_ref,r.as_of,
+      SELECT r.happening_id AS regard_id,r.party AS person_thread_id,r.happened AS act,
+        CASE WHEN r.by_ref='self' THEN r.thread_id ELSE r.party END AS actor_thread_id,
+        r.account,r.evidence_refs_json,r.source_ref,r.at AS as_of,
         (SELECT COUNT(*) FROM thread_encounter_experiences e
           JOIN encounter_story_thread_presence p ON p.encounter_ref=e.encounter_ref
           WHERE e.experience_id=json_extract(r.evidence_refs_json,'$[0]')) AS present
-      FROM thread_perceived_regard r WHERE r.thread_id=? AND r.as_of<?
-      ORDER BY r.as_of DESC,r.regard_id LIMIT ?
+      FROM thread_happenings r WHERE r.thread_id=? AND r.reading='regard' AND r.at<?
+      ORDER BY r.at DESC,r.happening_id LIMIT ?
     `).all(threadId,before,limit).map(regardFromRow));
   },
 

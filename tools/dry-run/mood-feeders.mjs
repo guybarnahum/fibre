@@ -419,7 +419,10 @@ function replayRun(dir, policy) {
     const thread = world.getThread(threadId, { required: false });
     if (!thread) continue;
     const loci = socialBodyLoci(thread);
-    const storyRows = db.prepare("SELECT sitting_id, work_ref, read_at, who, who_key, happened, struck FROM thread_story_people WHERE thread_id = ? ORDER BY read_at").all(threadId);
+    // Since ADR-0052 §4 people in stories are happenings (thread_happenings); older snapshots keep thread_story_people.
+    const storyRows = db.prepare(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='thread_happenings'").get()
+      ? "SELECT source_ref AS sitting_id, work_ref, at AS read_at, subject_name AS who, who_key, happened, appraisal AS struck FROM thread_happenings WHERE thread_id = ? AND reading = 'story' ORDER BY at"
+      : "SELECT sitting_id, work_ref, read_at, who, who_key, happened, struck FROM thread_story_people WHERE thread_id = ? ORDER BY read_at").all(threadId);
     const answeredRows = db.prepare("SELECT question_id, work_ref, at, how FROM thread_reading_questions WHERE thread_id = ? AND event = 'answered' ORDER BY at").all(threadId);
     const turnRows = db.prepare("SELECT at, reading FROM thread_engagement_readings WHERE thread_id = ? AND source_kind = 'turn' ORDER BY at").all(threadId);
     const sitRows = db.prepare("SELECT at, reading FROM thread_engagement_readings WHERE thread_id = ? AND source_kind = 'sitting' ORDER BY at").all(threadId);

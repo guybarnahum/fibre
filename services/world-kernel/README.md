@@ -19,7 +19,7 @@ Every module under `services/world-kernel/src/` carries a `// Role in Fibre:` he
 ## Persistence & K5 invariants
 
 - All authoritative World state crosses `InfraDriver.state` (`local` SQLite in development/tests, Cloudflare Durable Object SQLite in staging/production).
-- Historical tables (`thread_events`, `lived_now_plans`, `current_situation_records`, `thread_encounter_experiences`, `thread_knowledge_events`, `thread_story_people`, `thread_reading_questions`, etc.) are strictly append-only.
+- Historical tables (`thread_events`, `lived_now_plans`, `current_situation_records`, `thread_encounter_experiences`, `thread_knowledge_events`, `thread_happenings`, `thread_reading_questions`, etc.) are strictly append-only.
 - Live ticks read indexed frontiers (`current_situation_frontier`, `lived_now_next_boundaries`, partial due-work indexes) rather than scanning history. Schema installation happens explicitly via `world-schema-installation.mjs` (`POST /internal/world-schema/migrate`), never on hot runtime requests.
 - The standalone legacy M1–M3 Goal Guardian / Dignity Guardian court was retired under [ADR-0046](../../docs/decisions/ADR-0046-embodied-dignity.md); dignity and consent are embodied directly in the Body regulation loop and living cognition.
 
