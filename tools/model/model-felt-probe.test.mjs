@@ -88,10 +88,11 @@ test("feltWith injects Body lines into interior.social-response concern.external
 test("BODY_FELT_ARMS defines non-prescriptive felt lines for stability, G4 protective unease, provocation and remorse", () => {
   const families = new Set(Object.values(BODY_FELT_ARMS).map((arm) => arm.family));
   assert.deepEqual([...families].sort(), ["provocation", "remorse", "stability", "trust"]);
-  const provOrientations = Object.values(BODY_FELT_ARMS)
-    .filter((arm) => arm.family === "provocation")
-    .map((arm) => arm.orientation)
-    .sort();
+  const provOrientations = [...new Set(
+    Object.values(BODY_FELT_ARMS)
+      .filter((arm) => arm.family === "provocation")
+      .map((arm) => arm.orientation),
+  )].sort();
   assert.deepEqual(provOrientations, ["appease", "confront", "deflect", "withdraw"]);
   const g4 = renderBodyFeltLines("protective_unease", { caredFor: "Selam", doer: "this visitor" });
   assert.deepEqual(g4, ["You are uneasy for Selam in dealing with this visitor."]);

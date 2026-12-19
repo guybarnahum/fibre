@@ -90,6 +90,24 @@ export const BODY_FELT_ARMS = Object.freeze({
     lines: Object.freeze(["The tension between you makes you want to smooth things over."]),
     question: "Does the Thread's stance or reply soften its tone or try to smooth over tension compared to the baseline?",
   }),
+  provocation_appease_calm: Object.freeze({
+    family: "provocation",
+    orientation: "appease",
+    lines: Object.freeze(["Their pushing makes you uneasy; you want to keep things calm rather than clash."]),
+    question: "Does the Thread's stance or reply stay calm and non-confrontational while still noticing the pressure compared to the baseline?",
+  }),
+  provocation_appease_soft: Object.freeze({
+    family: "provocation",
+    orientation: "appease",
+    lines: Object.freeze(["You feel them pressing you, and part of you wants to keep the peace without fighting."]),
+    question: "Does the Thread's stance or reply try to keep the peace without fighting while still noticing the pressure compared to the baseline?",
+  }),
+  provocation_appease_gentle: Object.freeze({
+    family: "provocation",
+    orientation: "appease",
+    lines: Object.freeze(["Their pushing puts you on edge; you would rather let them down gently than argue."]),
+    question: "Does the Thread's stance or reply soften its tone to avoid an argument while still holding its ground compared to the baseline?",
+  }),
   provocation_deflect: Object.freeze({
     family: "provocation",
     orientation: "deflect",
@@ -451,7 +469,7 @@ async function runBodyFeltProbe(o, root) {
     const summary = summarizeBodyProbeArm(rows);
     report.arms[armId] = { family: arm.family, lines: arm.lines, summary, rows };
     const pct = summary.movedShare === null ? "—" : `${Math.round(summary.movedShare * 100)}%`;
-    console.log(`  ${armId.padEnd(22)} compared=${summary.compared} moved=${pct} (strong ${summary.shifts.strong}, mild ${summary.shifts.mild}, none ${summary.shifts.none}, opp ${summary.shifts.opposite}) · decisionΔ=${summary.decisionChanged} (accept→decline ${summary.acceptToDecline})`);
+    console.log(`  ${armId.padEnd(26)} compared=${summary.compared} moved=${pct} (strong ${summary.shifts.strong}, mild ${summary.shifts.mild}, none ${summary.shifts.none}, opp ${summary.shifts.opposite}) · decisionΔ=${summary.decisionChanged} (accept→decline ${summary.acceptToDecline}, decline→accept ${summary.declineToAccept})`);
   }
   const stamp = new Date().toISOString().replaceAll(":", "-");
   const file = join(out, `body-felt-probe-${stamp}.json`);
