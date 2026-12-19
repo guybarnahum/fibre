@@ -164,6 +164,7 @@
     "dry-run:disclosure-dignity": "node --disable-warning=ExperimentalWarning tools/dry-run/disclosure-dignity.mjs",
     "dry-run:stability": "node --disable-warning=ExperimentalWarning tools/dry-run/stability.mjs",
     "dry-run:one-body": "node --disable-warning=ExperimentalWarning tools/dry-run/one-body.mjs",
+    "dry-run:live-meeting": "node --disable-warning=ExperimentalWarning tools/dry-run/live-meeting.mjs",
     "dry-run:one-body-equality": "node --disable-warning=ExperimentalWarning tools/dry-run/one-body-equality.mjs",
     "dry-run:one-body-reader": "node --disable-warning=ExperimentalWarning tools/dry-run/one-body-reader.mjs",
     "dry-run:public-visitor": "node --disable-warning=ExperimentalWarning tools/dry-run/public-visitor-loop.mjs",
