@@ -1,6 +1,6 @@
 // Role in Fibre: Reasoning model integration adapter for retry policy (parseRetryAfterMs, httpRetryGuidance, isClearlyTransientTransportError, shouldOpenProviderCircuit).
 // Connects Fibre cognition prompts to replaceable LLM providers with caching and retry.
-const TRANSIENT_HTTP_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
+const TRANSIENT_HTTP_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504, 529]);
 const TRANSIENT_TRANSPORT_CODES = new Set([
   "ECONNRESET",
   "ETIMEDOUT",

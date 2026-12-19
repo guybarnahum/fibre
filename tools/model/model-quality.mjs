@@ -59,7 +59,7 @@ function args(argv) {
     else throw new Error(`unknown option ${name}`);
   }
   if (!options.prompt || jobOf(options.prompt) === null) {
-    throw new Error("usage: model:quality -- --prompt <job> [--models openai:<model>,google:<model>,cloudflare:<@cf model>] [--reference <model>] [--judges <model,...>] [--fresh <model,...>]");
+    throw new Error("usage: model:quality -- --prompt <job> [--models openai:<model>,google:<model>,anthropic:<model>,cloudflare:<@cf model>] [--reference <model>] [--judges <model,...>] [--fresh <model,...>]");
   }
   return options;
 }

@@ -14,6 +14,7 @@ const cloudflareDeploymentUrl = new URL("infra/deployments/environments/cloudfla
 const integrationImplementations = Object.freeze([
   new URL("ai/reasoning/openai.mjs", integrationsRoot),
   new URL("ai/reasoning/google.mjs", integrationsRoot),
+  new URL("ai/reasoning/anthropic.mjs", integrationsRoot),
   new URL("ai/image/openai.mjs", integrationsRoot),
   new URL("ai/image/bfl.mjs", integrationsRoot),
 ]);
@@ -28,17 +29,20 @@ const retiredSelectionPaths = Object.freeze([
 
 const serviceConcreteSelectionPattern = new RegExp([
   "#infra/providers/",
-  "#integrations/ai/reasoning/(?:openai|google)\\.mjs",
+  "#integrations/ai/reasoning/(?:openai|google|anthropic)\\.mjs",
   "#integrations/ai/image/",
   "createOpenAIModelAdapter",
   "createGoogleModelAdapter",
+  "createAnthropicModelAdapter",
   "createOpenAIImageProvider",
   "createBflFluxImageProvider",
   "OPENAI_API_KEY",
   "GEMINI_API_KEY",
+  "ANTHROPIC_API_KEY",
   "BFL_API_KEY",
   "api\\.openai\\.com",
   "generativelanguage\\.googleapis\\.com",
+  "api\\.anthropic\\.com",
   "api\\.bfl\\.ai",
 ].join("|"), "u");
 

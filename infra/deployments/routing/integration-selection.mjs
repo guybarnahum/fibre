@@ -8,6 +8,7 @@ import { assertModerationProvider } from "#integrations/ai/moderation/contract.m
 import { createCloudflareModerationProvider } from "#integrations/ai/moderation/cloudflare.mjs";
 import { createFallbackModerationClassifier } from "#integrations/ai/moderation/fallback.mjs";
 import { createOpenAIModerationProvider } from "#integrations/ai/moderation/openai.mjs";
+import { createAnthropicModelAdapter } from "#integrations/ai/reasoning/anthropic.mjs";
 import { createCloudflareModelAdapter } from "#integrations/ai/reasoning/cloudflare.mjs";
 import { createGoogleModelAdapter } from "#integrations/ai/reasoning/google.mjs";
 import { createOpenAIModelAdapter } from "#integrations/ai/reasoning/openai.mjs";
@@ -421,6 +422,24 @@ export const DEFAULT_AI_PROVIDER_REGISTRY = createProviderRegistry({
         observer,
       });
     },
+    anthropic(chosen, { environment, fetchImpl, observer }) {
+      const modelId = configured("reasoning integration config.model", chosen.config?.model);
+      const apiKey = environmentValue("reasoning integration secrets", chosen.secrets, "apiKey", environment);
+      return createAnthropicModelAdapter({
+        environment: { ...environment, ANTHROPIC_API_KEY: apiKey },
+        modelId,
+        maxOutputTokens: chosen.config?.maxOutputTokens,
+        timeoutMs: chosen.config?.timeoutMs,
+        retryLimit: chosen.config?.retryLimit,
+        retryDelayMs: chosen.config?.retryDelayMs,
+        reasoningEffort: chosen.config?.reasoningEffort ?? null,
+        temperature: chosen.config?.temperature ?? null,
+        topP: chosen.config?.topP ?? null,
+        cacheMode: chosen.config?.cacheMode,
+        fetchImpl,
+        observer,
+      });
+    },
   },
   "ai.embedding": {
     cloudflare(chosen, { environment, fetchImpl }) {
@@ -468,6 +487,7 @@ export function selectReasoningIntegration(value, {
 const PROVIDER_CREDENTIALS = Object.freeze({
   openai: Object.freeze({ secrets: { apiKey: "OPENAI_API_KEY" } }),
   google: Object.freeze({ secrets: { apiKey: "GEMINI_API_KEY" } }),
+  anthropic: Object.freeze({ secrets: { apiKey: "ANTHROPIC_API_KEY" } }),
   cloudflare: Object.freeze({ secrets: { apiToken: "CLOUDFLARE_AI_API_TOKEN" }, environment: { accountId: "CLOUDFLARE_ACCOUNT_ID" } }),
 });
 export function reasoningIntegrationFor(provider, model, config = {}) {

@@ -23,7 +23,7 @@ const INTEGRATIONS_YAML = readFileSync(new URL("../environments/integrations.yam
 
 test("unified AI provider registry covers all four kinds and extends immutably for new clouds such as AWS", () => {
   const summary = DEFAULT_AI_PROVIDER_REGISTRY.list();
-  assert.deepEqual(summary["ai.reasoning"], ["cloudflare", "openai", "google"]);
+  assert.deepEqual(summary["ai.reasoning"], ["cloudflare", "openai", "google", "anthropic"]);
   assert.deepEqual(summary["ai.embedding"], ["cloudflare"]);
   assert.deepEqual(summary["ai.image"], ["openai", "bfl"]);
   assert.deepEqual(summary["ai.moderation"], ["openai", "cloudflare"]);
