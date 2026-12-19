@@ -13,6 +13,7 @@ import { runInteriorCognition } from "./interior-cognition.mjs";
 import { remainingPlanForCognition } from "./lived-plan-cognition.mjs";
 import { spokenNameDisclosure } from "./spoken-name.mjs";
 import { spokenWords } from "./live-encounter-expression.mjs";
+import { keptLive, readingSchema } from "./happening-readings.mjs";
 
 const DECISIONS = Object.freeze(["accept", "decline", "defer"]);
 const SOCIAL_ACTS = Object.freeze(["none","acknowledge","greet","remark","invite_conversation"]);
@@ -240,9 +241,16 @@ async function formSocialResponse({
   socialRequest,
   observedContext,
   body = [],
+  perceives = false,
   sourceStores,
   modelAdapter,
 }) {
+  // A meeting with a visitor is also perceived (ADR-0052 P5a): what happened
+  // this turn, read on the same call.
+  const schema=SOCIAL_RESPONSE_ADAPTER.resultSchema;
+  const adapter=perceives?Object.freeze({...SOCIAL_RESPONSE_ADAPTER,resultSchema:{...schema,
+    required:[...schema.required,"happenings"],properties:{...schema.properties,happenings:readingSchema("live")}}})
+    :SOCIAL_RESPONSE_ADAPTER;
   const cognition = await runInteriorCognition({
     threadId,
     at,
@@ -261,14 +269,14 @@ async function formSocialResponse({
         remainingFlightPlan:remainingPlanForCognition(plan,at),
       },
     },
-    adapter:SOCIAL_RESPONSE_ADAPTER,
+    adapter,
     sourceStores,
     modelAdapter,
   });
 
   assertPlainObject("meeting stance output", cognition.result);
   assertExactKeys("meeting stance output", cognition.result, [
-    "decision","expression","suggestedAt","reason",
+    "decision","expression","suggestedAt","reason",...(perceives?["happenings"]:[]),
   ]);
   if (!DECISIONS.includes(cognition.result.decision)) {
     throw new TypeError("meeting stance decision is invalid");
@@ -297,6 +305,7 @@ async function formSocialResponse({
     expression:cognition.result.expression,
     suggestedAt:cognition.result.suggestedAt,
     reason:cognition.result.reason,
+    ...(perceives?{happenings:keptLive(cognition.result.happenings)}:{}),
     cognition:Object.freeze({
       provider:cognition.provenance.provider,
       modelId:cognition.provenance.modelId,
@@ -392,6 +401,7 @@ export async function formVisitorMeetingStance({
       ...(visitorContinuity === null ? {} : { visitorContinuity:structuredClone(visitorContinuity) }),
     },
     body,
+    perceives:true,
     sourceStores,
     modelAdapter,
   });

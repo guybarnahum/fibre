@@ -188,6 +188,43 @@ export function createDevelopmentStoreMethods(database) {
     return Object.freeze({regardId,inserted});
   },
 
+  // What happened in one turn of a meeting with a visitor, as this Thread
+  // read it (ADR-0052 P5a), once per turn and position.
+  recordLiveHappenings({threadId,party,at,sourceRef,evidenceRefs,happenings}){
+    assertId("live threadId",threadId);
+    assertId("live party",party);
+    assertId("live sourceRef",sourceRef);
+    assertIsoTimestamp("live at",at);
+    if(!Array.isArray(evidenceRefs)||evidenceRefs.length===0)throw new TypeError("a meeting's happenings rest on its situation");
+    const insert=database.prepare(`
+      INSERT INTO thread_happenings(happening_id,thread_id,reading,channel,at,party,subject,subject_name,happened,by_ref,via_ref,
+        account,who_key,source_ref,evidence_refs_json)
+      VALUES (?,?,'live',?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(happening_id) DO NOTHING`);
+    const admitted=[];
+    for(const item of happenings){
+      if(!HAPPENINGS[item.happened])throw new TypeError(`live happening ${item.happened} is not a happening`);
+      if(insert.run(item.happeningId,threadId,item.channel,at,party,item.subject,item.subjectName,item.happened,item.byRef,
+        item.viaRef,item.account,item.whoKey,sourceRef,canonicalJson(evidenceRefs)).changes===1)admitted.push(item.happeningId);
+    }
+    return Object.freeze(admitted);
+  },
+
+  // A meeting's happenings with one visitor in a window, oldest first.
+  listLiveHappenings(threadId,party,{since,before,limit=48}){
+    assertId("live threadId",threadId);
+    assertId("live party",party);
+    assertIsoTimestamp("live since",since);
+    assertIsoTimestamp("live before",before);
+    if(!Number.isSafeInteger(limit)||limit<1||limit>96)throw new TypeError("live happenings must be bounded");
+    return Object.freeze(database.prepare(`
+      SELECT happening_id,channel,at,subject,subject_name,happened,by_ref,via_ref,account,source_ref
+      FROM thread_happenings WHERE thread_id=? AND reading='live' AND party=? AND at>=? AND at<?
+      ORDER BY at DESC,happening_id LIMIT ?`).all(threadId,party,since,before,limit).reverse()
+      .map(row=>Object.freeze({happeningId:row.happening_id,channel:row.channel,at:row.at,subject:row.subject,
+        subjectName:row.subject_name,happened:row.happened,by:row.by_ref,via:row.via_ref,account:row.account,
+        sourceRef:row.source_ref})));
+  },
+
   // The regard this Thread perceived with one person before a time, newest
   // first, each with how many others witnessed it (others present in the
   // Story its experience belongs to).

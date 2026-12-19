@@ -13,6 +13,7 @@ import { sameEnactedScene } from "./lived-now-service.mjs";
 import { createEncounterVisualization } from "./lived-encounter-visualization.mjs";
 import { formThreadEncounterExperience } from "./lived-thread-experience-cognition.mjs";
 import { queueThreadExperienceConsolidation } from "./lived-experience-consolidation-queue.mjs";
+import { admitLive } from "./happening-readings.mjs";
 import {
   assertExactKeys,
   assertId,
@@ -420,6 +421,15 @@ export function createPublicVisitorEncounterService({
 
       const afterStance=sceneChangeSince(context.situation);
       if(afterStance!==null)return afterStance;
+
+      // What happened this turn, as the Thread read it, joins the one store
+      // (ADR-0052 P5a), whatever it answered.
+      if(input.visitorPrincipal!==undefined&&stance.happenings?.length>0
+        &&typeof experienceStore.recordLiveHappenings==="function"){
+        admitLive({experienceStore,threadId:input.threadId,visitorPrincipal:input.visitorPrincipal,
+          happenings:stance.happenings,sourceRef:`visit_turn_${input.requestId}`,
+          evidenceRefs:[context.situation.situationId],at:input.at});
+      }
 
       // A refusal is lived too (ADR-0046, reversed Dec 18): the approach and the
       // Thread's answer become an Encounter Story, so later in the visit the

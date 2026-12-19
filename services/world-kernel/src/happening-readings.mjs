@@ -9,8 +9,12 @@
 //           regard showed between this Thread and one person, by whom;
 //   story   a book sitting (encounter.reading): who it followed in the pages,
 //           what just happened to them, how their doings struck it.
-// Their item shapes are kept as the model has always answered them, so this
-// changes nothing it is asked (P4b); the live channel joins in P5.
+//   live    a meeting with a visitor (interior.social-response, ADR-0052 P5a):
+//           what happened, this turn, to this Thread, to the person in front
+//           of it, or to someone they spoke of, and by whom.
+// The regard and story item shapes are kept as the model has always answered
+// them (P4b). Regard in a meeting stays the day's reflection's to read, so it
+// is never counted twice.
 import { canonicalJson, sha256 } from "./persistence-common.mjs";
 import { HAPPENINGS, TONES } from "#core/src/happening.mjs";
 
@@ -31,6 +35,15 @@ export const STORY_WORDS=known([...Object.keys(HAPPENINGS).filter(word=>{
 }),"nothing_much"]);
 export const STRUCK_WORDS=Object.freeze(Object.keys(TONES.struck));
 export const STORY_LIMIT=3;
+// A meeting (P5a): what may happen to this Thread, done by someone (what
+// pushes it or holds it close), and what may happen to anyone else.
+export const LIVE_LIMIT=3;
+export const LIVE_SELF_WORDS=known(Object.keys(HAPPENINGS).filter(word=>{
+  const self=HAPPENINGS[word].self;
+  return self&&(self.provocation||self.remorse||(self.valued&&self.lift===undefined));
+}));
+export const LIVE_OTHER_WORDS=known(Object.keys(HAPPENINGS).filter(word=>HAPPENINGS[word].other&&!HAPPENINGS[word].otherProposed));
+const LIVE_WORDS=Object.freeze([...new Set([...LIVE_SELF_WORDS,...LIVE_OTHER_WORDS])]);
 
 // The schema each reading answers in.
 export function readingSchema(reading,{knownFigures=0}={}){
@@ -50,6 +63,10 @@ export function readingSchema(reading,{knownFigures=0}={}){
     properties:{who:{type:"string",minLength:1,maxLength:60},wants:{type:"string",maxLength:160},fears:{type:"string",maxLength:160},
       happened:{type:"string",enum:[...STORY_WORDS]},struck:{type:"string",enum:[...STRUCK_WORDS]},
       ...(knownFigures>0?{sameAs:{anyOf:[{type:"integer",minimum:0,maximum:knownFigures-1},{type:"null"}]}}:{})}}});
+  if(reading==="live")return Object.freeze({type:"array",maxItems:LIVE_LIMIT,items:{type:"object",additionalProperties:false,
+    required:["who","happened","by","account"],
+    properties:{who:{type:"string",minLength:1,maxLength:60},happened:{type:"string",enum:[...LIVE_WORDS]},
+      by:{type:"string",minLength:1,maxLength:60},account:{type:"string",minLength:1,maxLength:300}}}});
   throw new TypeError(`unknown reading ${reading}`);
 }
 
@@ -94,4 +111,49 @@ export function admitRegard({experienceStore,threadId,regard,people,sourceRef,as
     }).regardId);
   });
   return Object.freeze({admitted:Object.freeze(admitted),dropped});
+}
+
+// A meeting's reading keeps what it can stand behind: to me, done by them or
+// by someone they spoke of, only what can happen to me; to them or to someone
+// named, only what can happen to anyone. One item per person and word.
+const nameOf=(value)=>typeof value==="string"?value.trim().replace(/\s+/gu," "):"";
+export function keptLive(items){
+  if(!Array.isArray(items))return Object.freeze([]);
+  const seen=new Set();
+  return Object.freeze(items.slice(0,LIVE_LIMIT).flatMap(item=>{
+    const who=nameOf(item?.who),by=nameOf(item?.by),happened=item?.happened;
+    const account=nameOf(item?.account);
+    if(!who||who.length>60||!by||by.length>60||!account||account.length>300)return [];
+    const whoKey=who.toLowerCase(),byKey=by.toLowerCase();
+    if(whoKey==="me"?!LIVE_SELF_WORDS.includes(happened)||byKey==="me"||byKey==="none":!LIVE_OTHER_WORDS.includes(happened))return [];
+    if(whoKey!=="me"&&whoKey!=="them"&&whoKey===byKey)return [];
+    const key=`${whoKey}\u0000${happened}`;
+    if(seen.has(key))return [];
+    seen.add(key);
+    return [Object.freeze({who,happened,by,account})];
+  }));
+}
+
+// What a meeting's reading becomes in the one store: to this Thread or to the
+// visitor, met; to someone the visitor spoke of, told about by the visitor.
+// Each item once per turn and position: a retried turn adds nothing.
+export function admitLive({experienceStore,threadId,visitorPrincipal,happenings,sourceRef,evidenceRefs,at}){
+  const visitor=`human:${visitorPrincipal}`;
+  const refOf=(name)=>{
+    const key=name.toLowerCase();
+    if(key==="me")return "self";
+    if(key==="them")return visitor;
+    if(key==="none")return null;
+    return `figure:visit:${visitorPrincipal}:${key}`;
+  };
+  const rows=happenings.map((item,ordinal)=>{
+    const subject=refOf(item.who),named=subject.startsWith("figure:");
+    return Object.freeze({
+      happeningId:`live_${sha256(canonicalJson({threadId,sourceRef,ordinal})).slice(0,32)}`,
+      subject,subjectName:named?item.who:null,whoKey:named?item.who.toLowerCase():null,
+      channel:named?"told_about":"met",viaRef:named?visitor:null,
+      happened:item.happened,byRef:refOf(item.by),account:item.account,
+    });
+  });
+  return experienceStore.recordLiveHappenings({threadId,party:visitorPrincipal,at,sourceRef,evidenceRefs,happenings:rows});
 }

@@ -56,7 +56,7 @@ const plan={
   stops:[],
 };
 
-function fixture({ applies=true, decision="decline", actualSituation=situation("sit_actual"), failFirstWake=false, failFirstExperience=false, advanceDuring=null,failAfterFirstSentence=false,batchLiveSpeech=false }={}){
+function fixture({ applies=true, decision="decline", happenings=undefined, actualSituation=situation("sit_actual"), failFirstWake=false, failFirstExperience=false, advanceDuring=null,failAfterFirstSentence=false,batchLiveSpeech=false }={}){
   let present=structuredClone(actualSituation);
   const stories=[];
   const receipts=new Map();
@@ -66,9 +66,11 @@ function fixture({ applies=true, decision="decline", actualSituation=situation("
   const modelCalls=[];
   const streamCalls=[];
   const queued=[];
+  const lived=[];
   let wakeAttempts=0;
   let experienceAttempts=0;
   const experienceStore={
+    recordLiveHappenings(record){lived.push(structuredClone(record));return [];},
     recordEncounterStory(candidate,{publicRequest=null,publicCheckpoint=null}={}){
       const prior=publicRequest===null?null:admissions.get(publicRequest.requestId)??null;
       if(prior!==null){
@@ -199,6 +201,7 @@ function fixture({ applies=true, decision="decline", actualSituation=situation("
               expression:decision==="accept"?"Sure.":"Not right now, thanks.",
               suggestedAt:null,
               reason:"A private reason grounded in current life.",
+              ...(happenings===undefined?{}:{happenings}),
             },
             evidenceRefs:[],
             conflictingMotives:[],
@@ -288,7 +291,7 @@ function fixture({ applies=true, decision="decline", actualSituation=situation("
     }:{}),
   });
 
-  return { service,stories,receipts,modelCalls,streamCalls,queued,
+  return { service,stories,receipts,modelCalls,streamCalls,queued,lived,
     advanceWorld:(next)=>{present=structuredClone(next);},
   };
 }
@@ -298,6 +301,7 @@ function request(expectedSituationId="sit_displayed",{
   utterance="Hi — do you have a minute?",
   priorEncounterStoryId=null,
   at=AT,
+  visitorPrincipal=null,
 }={}){
   return {
     requestId,
@@ -305,9 +309,28 @@ function request(expectedSituationId="sit_displayed",{
     expectedSituationId,
     utterance,
     ...(priorEncounterStoryId===null?{}:{ priorEncounterStoryId }),
+    ...(visitorPrincipal===null?{}:{ visitorPrincipal }),
     at,
   };
 }
+
+// ADR-0052 P5a: what happened in the turn, as the Thread read it on the
+// stance call, joins the one store, whatever it answered; nothing for an
+// unknown visitor.
+test("what a visitor's turn did, as the Thread read it, joins its happenings once",async()=>{
+  const pushed=fixture({ decision:"decline",happenings:[
+    {who:"me",happened:"pressed_after_no",by:"them",account:"They asked again after I said no."}] });
+  await pushed.service.encounter(request("sit_displayed",{ visitorPrincipal:"person_livevisit01" }));
+  assert.equal(pushed.lived.length,1);
+  assert.equal(pushed.lived[0].party,"person_livevisit01");
+  assert.equal(pushed.lived[0].sourceRef,"visit_turn_req_n6_public_001");
+  assert.deepEqual(pushed.lived[0].happenings.map(item=>[item.subject,item.happened,item.byRef]),
+    [["self","pressed_after_no","human:person_livevisit01"]]);
+  const anonymous=fixture({ decision:"decline",happenings:[
+    {who:"me",happened:"pressed_after_no",by:"them",account:"They asked again after I said no."}] });
+  await anonymous.service.encounter(request());
+  assert.equal(anonymous.lived.length,0);
+});
 
 test("a stale visitor request cannot become an Encounter Story",async()=>{
   const stale=fixture({ applies:false });

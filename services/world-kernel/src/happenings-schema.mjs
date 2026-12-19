@@ -2,7 +2,8 @@
 // `thread_happenings`, append-only and Thread-private. Each row is one
 // happening as the Thread read it: perceived regard in its reflection
 // (reading 'regard'), people followed in a story (reading 'story'), something
-// heard of someone (reading 'heard'). Objective World facts (contacts,
+// heard of someone (reading 'heard'), what happened in a meeting with a
+// visitor (reading 'live', ADR-0052 P5a). Objective World facts (contacts,
 // relational acts, teaching, appointments) stay where they are.
 //
 // Install-only migration (P4): the three per-reading tables it replaces are
@@ -14,7 +15,7 @@ export const HAPPENINGS_TABLE_SQL=`
     CREATE TABLE IF NOT EXISTS thread_happenings (
       happening_id TEXT PRIMARY KEY,
       thread_id TEXT NOT NULL,
-      reading TEXT NOT NULL CHECK (reading IN ('regard','story','heard')),
+      reading TEXT NOT NULL CHECK (reading IN ('regard','story','heard','live')),
       channel TEXT NOT NULL CHECK (channel IN ('met','messaged','witnessed','seen','watched','read','told_about','recalled')),
       at TEXT NOT NULL,
       party TEXT NOT NULL CHECK (length(party) BETWEEN 1 AND 180),
@@ -78,9 +79,28 @@ const LEGACY=Object.freeze([
     FROM thread_heard_encounters WHERE true ON CONFLICT(happening_id) DO NOTHING`},
 ]);
 
+// Install-only (P5a): a store made before the live reading is rebuilt to
+// admit it, every row kept, counted, and the old one dropped only then.
+function admitLiveReading(database){
+  const sql=database.prepare(
+    "SELECT sql FROM sqlite_master WHERE type='table' AND name='thread_happenings'").get()?.sql??"";
+  if(sql===""||sql.includes("'live'"))return;
+  const original=count(database,"SELECT COUNT(*) AS n FROM thread_happenings");
+  database.exec(`
+    DROP TABLE IF EXISTS thread_happenings_kept;
+    CREATE TABLE thread_happenings_kept AS SELECT * FROM thread_happenings;
+    DROP TABLE thread_happenings;
+    ${HAPPENINGS_TABLE_SQL}
+    INSERT INTO thread_happenings SELECT * FROM thread_happenings_kept;`);
+  const moved=count(database,"SELECT COUNT(*) AS n FROM thread_happenings");
+  if(moved!==original)throw new IntegrityError(`thread_happenings: ${moved} of ${original} rows rebuilt; keeping thread_happenings_kept`);
+  database.exec("DROP TABLE thread_happenings_kept");
+}
+
 // Creates the one store, then moves each retired table into it: copied,
 // counted, and dropped only when every row is there.
 export function createHappeningsTable(database){
+  admitLiveReading(database);
   database.exec(HAPPENINGS_TABLE_SQL);
   for(const legacy of LEGACY){
     if(!tableExists(database,legacy.table))continue;
