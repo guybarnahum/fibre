@@ -123,21 +123,30 @@ test("placeStabilityOf reuses core sensory/thermal exposure so venue volatility 
   assert.equal(thermalExposure({ temperatureC: 34 }, "warmth"), 0, "warmth-seeking Body is not strained by heat");
   assert.ok(thermalExposure({ temperatureC: 34 }, "cooling") > 0.5, "cooling-seeking Body is strained by heat");
   assert.ok(ambienceFitOf(ambienceEnvironment({ sound: "quiet", crowding: "few", light: "soft", warmth: "mild" }), { sensoryOrientation: "quiet" }) === 1);
-  assert.ok(ambienceFitOf(ambienceEnvironment({ sound: "lively", crowding: "some", light: "soft", warmth: "mild" }), { sensoryOrientation: "quiet" }) < 0.4);
+  assert.ok(ambienceFitOf(ambienceEnvironment({ sound: "loud", crowding: "crowded", light: "soft", warmth: "mild" }), { sensoryOrientation: "quiet" }) < 0.3);
   assert.equal(ambienceFitOf(ambienceEnvironment({ sound: "lively", crowding: "some", light: "soft", warmth: "mild" }), { sensoryOrientation: "dimness" }), 1);
 
-  const venueRecords = [
-    { at: daysAgo(1), placeRef: "venue_cafe", situationId: "sit_5", sound: "lively", crowding: "some", light: "soft", warmth: "mild" },
+  const volatileRecords = [
+    { at: daysAgo(1), placeRef: "venue_cafe", situationId: "sit_5", sound: "loud", crowding: "crowded", light: "soft", warmth: "mild" },
     { at: daysAgo(3), placeRef: "venue_cafe", situationId: "sit_4", sound: "quiet", crowding: "few", light: "soft", warmth: "mild" },
-    { at: daysAgo(5), placeRef: "venue_cafe", situationId: "sit_3", sound: "lively", crowding: "some", light: "soft", warmth: "mild" },
+    { at: daysAgo(5), placeRef: "venue_cafe", situationId: "sit_3", sound: "loud", crowding: "crowded", light: "soft", warmth: "mild" },
     { at: daysAgo(7), placeRef: "venue_cafe", situationId: "sit_2", sound: "quiet", crowding: "few", light: "soft", warmth: "mild" },
-    { at: daysAgo(9), placeRef: "venue_cafe", situationId: "sit_1", sound: "lively", crowding: "some", light: "soft", warmth: "mild" },
+    { at: daysAgo(9), placeRef: "venue_cafe", situationId: "sit_1", sound: "loud", crowding: "crowded", light: "soft", warmth: "mild" },
+  ];
+  const diurnalHomeRecords = [
+    { at: daysAgo(1), placeRef: "per:home", situationId: "sit_h5", sound: "quiet", crowding: "alone", light: "dim", warmth: "cool" },
+    { at: daysAgo(2), placeRef: "per:home", situationId: "sit_h4", sound: "quiet", crowding: "alone", light: "soft", warmth: "mild" },
+    { at: daysAgo(3), placeRef: "per:home", situationId: "sit_h3", sound: "quiet", crowding: "alone", light: "dim", warmth: "cool" },
+    { at: daysAgo(4), placeRef: "per:home", situationId: "sit_h2", sound: "quiet", crowding: "alone", light: "soft", warmth: "mild" },
+    { at: daysAgo(5), placeRef: "per:home", situationId: "sit_h1", sound: "quiet", crowding: "alone", light: "dim", warmth: "cool" },
   ];
   let requestedSince = null;
   const experienceStore = {
     listAmbienceAt(threadId, placeRef, opts) {
       requestedSince = opts.since;
-      return placeRef === "venue_cafe" ? venueRecords : [];
+      if (placeRef === "venue_cafe") return volatileRecords;
+      if (placeRef === "per:home") return diurnalHomeRecords;
+      return [];
     },
   };
   const livedNowStore = {
@@ -153,13 +162,13 @@ test("placeStabilityOf reuses core sensory/thermal exposure so venue volatility 
     sensoryOrientation: "quiet",
     toEnvironment: ambienceEnvironment,
   });
-  const dimnessBody = placeStabilityOf({
+  const steadyHome = placeStabilityOf({
     experienceStore,
     livedNowStore,
     threadId: "thr_self",
-    placeRef: "wpl_cafe",
+    placeRef: "per:home",
     at: AT,
-    sensoryOrientation: "dimness",
+    sensoryOrientation: "quiet",
     toEnvironment: ambienceEnvironment,
   });
 
@@ -169,9 +178,12 @@ test("placeStabilityOf reuses core sensory/thermal exposure so venue volatility 
   assert.equal(quietBody.observations, 5);
   assert.ok(
     quietBody.instability > STABILITY_SPECIES.steadyCeiling,
-    `quiet-seeking Body feels quiet/lively café above steady ceiling (${quietBody.instability})`,
+    `quiet-seeking Body feels quiet/loud café above steady ceiling (${quietBody.instability})`,
   );
-  assert.equal(dimnessBody.instability, 0, "dimness-seeking Body feels steady soft light as completely stable");
+  assert.ok(
+    steadyHome.instability <= STABILITY_SPECIES.steadyCeiling,
+    `routine cool/mild diurnal home stays steady (${steadyHome.instability})`,
+  );
 
   // Feed both percepts straight through core regulation + interoceptive words.
   const projection = stabilityProjection("places", "high");
@@ -180,28 +192,28 @@ test("placeStabilityOf reuses core sensory/thermal exposure so venue volatility 
     urgeProjection: projection,
     organismPolicy: STABILITY_POLICY,
   });
-  const dimFrame = evaluateIntrinsicRegulation({
-    perceptFrame: { asOf: AT, evidenceRefs: ["sit_5"], stability: selectStabilityTargets([dimnessBody]) },
+  const homeFrame = evaluateIntrinsicRegulation({
+    perceptFrame: { asOf: AT, evidenceRefs: ["sit_h5"], stability: selectStabilityTargets([steadyHome]) },
     urgeProjection: projection,
     organismPolicy: STABILITY_POLICY,
   });
 
   const quietDrive = quietFrame.drives.find((d) => d.family === "stability");
-  const dimDrive = dimFrame.drives.find((d) => d.family === "stability");
+  const homeDrive = homeFrame.drives.find((d) => d.family === "stability");
   assert.equal(quietDrive.felt, true);
   assert.equal(quietDrive.attained, false);
-  assert.equal(dimDrive.attained, true);
+  assert.equal(homeDrive.attained, true);
   assert.match(
     feltStabilityOf(quietFrame, "place").get("wpl_cafe") ?? "",
     /go either way|hit or miss|swings too much/u,
     "unstable venue reaches felt stability words",
   );
   assert.equal(
-    feltStabilityOf(dimFrame, "place").get("wpl_cafe"),
+    feltStabilityOf(homeFrame, "place").get("per:home"),
     "You know what that place will be like.",
-    "steady venue reaches quiet-certainty felt words",
+    "steady diurnal place reaches quiet-certainty felt words",
   );
-  assert.equal(feltTowardPeople(dimFrame, { names: {} }).size, 0, "place stability never leaks into person felt lines");
+  assert.equal(feltTowardPeople(homeFrame, { names: {} }).size, 0, "place stability never leaks into person felt lines");
 });
 
 test("selectStabilityTargets omits unknown (<3 obs), deduplicates, prioritizes instability, and caps at 4", () => {

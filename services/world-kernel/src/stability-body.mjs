@@ -106,16 +106,17 @@ export function stabilityFromHappenings({ happenings = [], at, persistence = 0 }
   return stabilityFromOutcomes({ outcomes, at, persistence });
 }
 
-// Felt ambience fit for this Body in [-1, +1] (+1 comfortable, -1 maximal
-// strain), reusing the regulation core's sensory and thermal exposure limits
-// with this Thread's inherited sensory/thermal directions (never gain/threshold).
+// Felt ambience fit for this Body in [0, +1] (+1 comfortable, 0 maximal
+// strain), reusing the regulation core's [0, 1] sensory and thermal exposure
+// scale directly (unstretched) so routine diurnal cool/mild shifts stay within
+// ordinary variation while genuinely volatile quiet/loud venues stand out.
 export function ambienceFitOf(environment, { sensoryOrientation = null, thermalOrientation = null } = {}) {
   if (environment === null || typeof environment !== "object") return null;
   const sensory = sensoryExposure(environment, sensoryOrientation);
   const thermal = thermalExposure(environment, thermalOrientation);
   if (sensory === null && thermal === null) return null;
   const load = Math.max(sensory ?? 0, thermal ?? 0);
-  return rounded(clampSigned(1 - 2 * load));
+  return rounded(clampSigned(1 - load));
 }
 
 // Place stability from recorded `world_ambience_records`: resolves a venue's

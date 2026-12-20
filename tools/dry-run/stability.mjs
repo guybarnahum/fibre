@@ -39,7 +39,8 @@ import { bodyLevel, DAY_MS, fade, HOUR_MS, inheritedHalfLife } from "#core/src/b
 import { evaluateIntrinsicRegulation } from "#core/src/intrinsic-regulation.mjs";
 import { DEFAULT_ORGANISM_POLICY, normalizeOrganismPolicy } from "#core/src/organism-policy.mjs";
 import { openLivedExperienceStore } from "#services/world-kernel/src/lived-experience-store.mjs";
-import { personStabilityOf, STABILITY_SPECIES, stabilityFromOutcomes } from "#services/world-kernel/src/stability-body.mjs";
+import { ambienceEnvironment } from "#services/world-kernel/src/lived-now-regulation.mjs";
+import { personStabilityOf, placeStabilityOf, STABILITY_SPECIES, stabilityFromOutcomes } from "#services/world-kernel/src/stability-body.mjs";
 import { localWorldStateStorage } from "../shared/local-world-state.mjs";
 import {
   loadDryRunCohort,
@@ -819,15 +820,38 @@ function pct(v) {
 }
 
 // Real-snapshot calibration check (ADR-0050): runs production `personStabilityOf`
-// across every directed pair in the snapshot cohort and reports the share reading
-// steady vs. unstable so steady friends stay steady before enabling stability.
+// and `placeStabilityOf` through the real regulation core (`evaluateIntrinsicRegulation`)
+// with each Thread's own genome to report both raw instability and which Threads
+// actually feel unsettled (and toward whom/where) before enabling stability.
 export function snapshotPairStability({ snapshot, cohort, asOf = null }) {
   const path = resolve(snapshot);
   const db = new DatabaseSync(path, { readOnly: true });
   let resolvedAsOf = asOf;
+  const visitedPlacesByThread = new Map();
+  const placeNames = new Map();
   try {
     if (!resolvedAsOf) {
       resolvedAsOf = db.prepare("SELECT MAX(established_at) AS at FROM current_situation_records").get()?.at ?? null;
+    }
+    const hasAmbience = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='world_ambience_records'").get();
+    if (hasAmbience) {
+      for (const row of db.prepare("SELECT DISTINCT thread_id, place_ref FROM world_ambience_records").all()) {
+        if (!visitedPlacesByThread.has(row.thread_id)) visitedPlacesByThread.set(row.thread_id, []);
+        visitedPlacesByThread.get(row.thread_id).push(row.place_ref);
+      }
+    }
+    const hasPlaces = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='world_places'").get();
+    if (hasPlaces) {
+      for (const row of db.prepare("SELECT place_ref, record_json FROM world_places").all()) {
+        const parsed = JSON.parse(row.record_json);
+        const label = parsed?.name ?? parsed?.label ?? null;
+        if (label) {
+          placeNames.set(row.place_ref, label);
+          if (typeof parsed?.physicalVenue?.ref === "string") {
+            placeNames.set(parsed.physicalVenue.ref, label);
+          }
+        }
+      }
     }
   } finally {
     db.close();
@@ -836,9 +860,33 @@ export function snapshotPairStability({ snapshot, cohort, asOf = null }) {
   const storage = { ...localWorldStateStorage(path, { driverId: "sqlite-stability-snapshot", readOnly: true }), schemaReady: true };
   const experienceStore = openLivedExperienceStore(storage);
   try {
+    const evalFelt = (member, item) => {
+      if (item.observations < STABILITY_SPECIES.minKnownObservations) {
+        return { feltUnsettled: false, feltSteady: false, pressure: 0 };
+      }
+      const frame = evaluateIntrinsicRegulation({
+        perceptFrame: {
+          asOf: resolvedAsOf,
+          evidenceRefs: [...item.evidenceRefs],
+          stability: [item],
+        },
+        urgeProjection: projectionFor(member, ["stability"]),
+        organismPolicy: POLICY,
+      });
+      const drive = frame.drives.find((d) => d.family === "stability" && d.targetRef === `${item.targetKind}:${item.targetRef}`) ?? null;
+      return {
+        feltUnsettled: Boolean(drive && drive.felt !== false && drive.pressure > 0),
+        feltSteady: Boolean(drive && drive.felt !== false && drive.attained === true),
+        pressure: drive?.pressure ?? 0,
+      };
+    };
+
     const pairs = [];
+    const places = [];
     for (const a of cohort) {
       const persistence = locusAxis(a, "stability", "persistence", 0);
+      const sensoryOrientation = locusOrientation(a, "sensory_load", null);
+      const thermalOrientation = locusOrientation(a, "thermal_comfort", null);
       for (const b of cohort) {
         if (a.id === b.id) continue;
         const item = personStabilityOf({
@@ -849,28 +897,76 @@ export function snapshotPairStability({ snapshot, cohort, asOf = null }) {
           persistence,
         });
         if (item !== null) {
-          pairs.push({ from: a.name, to: b.name, instability: item.instability, observations: item.observations });
+          const felt = evalFelt(a, item);
+          pairs.push({
+            from: a.name,
+            to: b.name,
+            instability: item.instability,
+            observations: item.observations,
+            ...felt,
+          });
+        }
+      }
+      for (const placeRef of visitedPlacesByThread.get(a.id) ?? []) {
+        const item = placeStabilityOf({
+          experienceStore,
+          threadId: a.id,
+          placeRef,
+          at: resolvedAsOf,
+          sensoryOrientation,
+          thermalOrientation,
+          persistence,
+          toEnvironment: ambienceEnvironment,
+        });
+        if (item !== null) {
+          const felt = evalFelt(a, item);
+          places.push({
+            from: a.name,
+            to: placeNames.get(placeRef) ?? placeRef,
+            placeRef,
+            instability: item.instability,
+            observations: item.observations,
+            ...felt,
+          });
         }
       }
     }
-    const known = pairs.filter((p) => p.observations >= STABILITY_SPECIES.minKnownObservations);
-    const steady = known.filter((p) => p.observations >= STABILITY_SPECIES.minSteadyObservations
-      && p.instability <= STABILITY_SPECIES.steadyCeiling);
-    const unstable = known.filter((p) => p.instability > STABILITY_SPECIES.steadyCeiling);
-    const sortedVals = known.map((p) => p.instability).sort((a, b) => a - b);
-    const median = sortedVals.length === 0 ? 0 : sortedVals[Math.floor(sortedVals.length / 2)];
-    const topUnstable = [...unstable].sort((a, b) => b.instability - a.instability).slice(0, 5);
+    const summarize = (items) => {
+      const known = items.filter((p) => p.observations >= STABILITY_SPECIES.minKnownObservations);
+      const steady = known.filter((p) => p.observations >= STABILITY_SPECIES.minSteadyObservations
+        && p.instability <= STABILITY_SPECIES.steadyCeiling);
+      const unstable = known.filter((p) => p.instability > STABILITY_SPECIES.steadyCeiling);
+      const feltUnsettled = known.filter((p) => p.feltUnsettled);
+      const feltSteady = known.filter((p) => p.feltSteady);
+      const sortedVals = known.map((p) => p.instability).sort((a, b) => a - b);
+      const median = sortedVals.length === 0 ? 0 : sortedVals[Math.floor(sortedVals.length / 2)];
+      return {
+        knownCount: known.length,
+        steadyCount: steady.length,
+        unstableCount: unstable.length,
+        unstableShare: known.length === 0 ? 0 : unstable.length / known.length,
+        feltUnsettledCount: feltUnsettled.length,
+        feltUnsettledShare: known.length === 0 ? 0 : feltUnsettled.length / known.length,
+        feltUnsettledThreads: [...new Set(feltUnsettled.map((p) => p.from))],
+        feltSteadyCount: feltSteady.length,
+        minInstability: sortedVals[0] ?? 0,
+        medianInstability: median,
+        maxInstability: sortedVals.at(-1) ?? 0,
+        topUnstable: [...unstable].sort((a, b) => b.instability - a.instability).slice(0, 5),
+        topFeltUnsettled: [...feltUnsettled].sort((a, b) => b.pressure - a.pressure || b.instability - a.instability).slice(0, 8),
+      };
+    };
+    const pairSummary = summarize(pairs);
+    const placeSummary = summarize(places);
+    const allFeltThreads = new Set([...pairSummary.feltUnsettledThreads, ...placeSummary.feltUnsettledThreads]);
     return {
       asOf: resolvedAsOf,
+      cohortCount: cohort.length,
       pairCount: cohort.length * Math.max(0, cohort.length - 1),
-      knownCount: known.length,
-      steadyCount: steady.length,
-      unstableCount: unstable.length,
-      unstableShare: known.length === 0 ? 0 : unstable.length / known.length,
-      minInstability: sortedVals[0] ?? 0,
-      medianInstability: median,
-      maxInstability: sortedVals.at(-1) ?? 0,
-      topUnstable,
+      ...pairSummary,
+      places: placeSummary,
+      feltUnsettledThreadCount: allFeltThreads.size,
+      feltUnsettledThreadShare: cohort.length === 0 ? 0 : allFeltThreads.size / cohort.length,
     };
   } finally {
     experienceStore.close?.();
@@ -940,10 +1036,22 @@ function main(argv) {
   if (snapshotPairs) {
     console.log(`\nSnapshot pairs (asOf ${snapshotPairs.asOf}): known=${snapshotPairs.knownCount}/${snapshotPairs.pairCount}`
       + ` · steady(<=0.18)=${snapshotPairs.steadyCount} · unstable(>0.18)=${snapshotPairs.unstableCount} (${pct(snapshotPairs.unstableShare)})`
+      + ` · feltUnsettled=${snapshotPairs.feltUnsettledCount} (${pct(snapshotPairs.feltUnsettledShare)}) · feltSteady=${snapshotPairs.feltSteadyCount}`
       + ` · instability [${snapshotPairs.minInstability.toFixed(2)}..${snapshotPairs.maxInstability.toFixed(2)}], median ${snapshotPairs.medianInstability.toFixed(2)}`);
     if (snapshotPairs.topUnstable.length > 0) {
-      console.log(`  unstable pairs: ${snapshotPairs.topUnstable.map((p) => `${p.from}→${p.to} ${p.instability.toFixed(2)} (${p.observations} obs)`).join(" · ")}`);
+      console.log(`  raw unstable pairs: ${snapshotPairs.topUnstable.map((p) => `${p.from}→${p.to} ${p.instability.toFixed(2)} (${p.observations} obs)`).join(" · ")}`);
     }
+    if (snapshotPairs.topFeltUnsettled.length > 0) {
+      console.log(`  felt unsettled pairs: ${snapshotPairs.topFeltUnsettled.map((p) => `${p.from}→${p.to} instab=${p.instability.toFixed(2)} p=${p.pressure.toFixed(2)} (${p.observations} obs)`).join(" · ")}`);
+    }
+    const pl = snapshotPairs.places;
+    console.log(`Snapshot places: known=${pl.knownCount} · steady(<=0.18)=${pl.steadyCount} · unstable(>0.18)=${pl.unstableCount} (${pct(pl.unstableShare)})`
+      + ` · feltUnsettled=${pl.feltUnsettledCount} (${pct(pl.feltUnsettledShare)}) · feltSteady=${pl.feltSteadyCount}`
+      + ` · instability [${pl.minInstability.toFixed(2)}..${pl.maxInstability.toFixed(2)}], median ${pl.medianInstability.toFixed(2)}`);
+    if (pl.topFeltUnsettled.length > 0) {
+      console.log(`  felt unsettled places: ${pl.topFeltUnsettled.map((p) => `${p.from}@${p.to} instab=${p.instability.toFixed(2)} p=${p.pressure.toFixed(2)} (${p.observations} obs)`).join(" · ")}`);
+    }
+    console.log(`Snapshot Threads feeling unsettled (people or places): ${snapshotPairs.feltUnsettledThreadCount}/${snapshotPairs.cohortCount} (${pct(snapshotPairs.feltUnsettledThreadShare)})`);
   }
 }
 
