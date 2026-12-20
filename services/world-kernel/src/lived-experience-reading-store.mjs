@@ -3,6 +3,7 @@
 // reading sittings (ADR-0041/0042), story people & closure questions
 // (ADR-0043/0044), figure links, hearsay & human encounters (ADR-0045),
 // scene glances, and agreed appointments.
+import { cleanCatalogueTitle } from "#core/src/catalogue-title.mjs";
 import {
   assertId,
   assertIsoTimestamp,
@@ -23,8 +24,15 @@ const PASSAGE_TEXT_LIMIT=1_500;
 const READING_CONTACTS_KEPT=24;
 const storyWhoKey=(who)=>String(who).trim().replace(/\s+/gu," ").toLowerCase();
 
+const cleanTitle=(raw)=>typeof raw==="string"?cleanCatalogueTitle(raw)??raw:raw;
+
+function workFromJson(json){
+  const work=JSON.parse(json);
+  return Object.freeze(typeof work?.title==="string"?{...work,title:cleanTitle(work.title)}:work);
+}
+
 function readingFromRow(row){
-  return Object.freeze({threadId:row.thread_id,workRef:row.work_ref,holdingRef:row.holding_ref,title:row.title,
+  return Object.freeze({threadId:row.thread_id,workRef:row.work_ref,holdingRef:row.holding_ref,title:cleanTitle(row.title),
     nextByte:row.next_byte,status:row.status,lastReadAt:row.last_read_at});
 }
 
@@ -78,7 +86,7 @@ export function createReadingStoreMethods(database) {
     return Object.freeze(database.prepare(`SELECT * FROM venue_holdings
       WHERE venue_ref=? AND section=? ORDER BY position`).all(venueRef,section)
       .map(row=>Object.freeze({holdingRef:row.holding_ref,venueRef:row.venue_ref,section:row.section,
-        position:row.position,work:Object.freeze(JSON.parse(row.work_json))})));
+        position:row.position,work:workFromJson(row.work_json)})));
   },
 
   // Books others read here lately and put back: what is on the returns cart.
@@ -92,7 +100,7 @@ export function createReadingStoreMethods(database) {
         WHERE r.thread_id<>? AND r.last_read_at>=?)
       ORDER BY h.holding_ref LIMIT ?`).all(venueRef,exceptThreadId,since,limit)
       .map(row=>Object.freeze({holdingRef:row.holding_ref,venueRef:row.venue_ref,section:row.section,
-        position:row.position,work:Object.freeze(JSON.parse(row.work_json))})));
+        position:row.position,work:workFromJson(row.work_json)})));
   },
 
   // A library's own copy of a book (keptBookText): its length and a way to
@@ -169,7 +177,7 @@ export function createReadingStoreMethods(database) {
     assertId("holding",holdingRef);
     const row=database.prepare("SELECT * FROM venue_holdings WHERE holding_ref=?").get(holdingRef);
     return row===undefined?null:Object.freeze({holdingRef:row.holding_ref,venueRef:row.venue_ref,
-      section:row.section,position:row.position,work:Object.freeze(JSON.parse(row.work_json))});
+      section:row.section,position:row.position,work:workFromJson(row.work_json)});
   },
 
   getThreadReading(threadId,workRef){

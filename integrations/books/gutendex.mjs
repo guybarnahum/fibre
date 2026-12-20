@@ -1,10 +1,14 @@
 // Project Gutenberg's public-domain catalogue, through the Gutendex API.
 // A work is returned only when the catalogue attests it is out of copyright
 // and offers its plain text; nothing about a work is inferred.
+import { cleanCatalogueTitle } from "#core/src/catalogue-title.mjs";
+
 const GUTENDEX_URL = "https://gutendex.com/books/";
 
 const text = (value) => typeof value === "string" && value.trim() ? value.trim() : null;
 const year = (value) => Number.isSafeInteger(value) ? value : null;
+
+export { cleanCatalogueTitle };
 
 // "Thoreau, Henry David" reads as "Henry David Thoreau".
 function personName(name) {
@@ -15,7 +19,7 @@ function personName(name) {
 export function publicDomainWork(entry) {
   const textUrl = Object.entries(entry?.formats ?? {})
     .find(([mime, url]) => mime.startsWith("text/plain") && typeof url === "string" && !url.endsWith(".zip"))?.[1] ?? null;
-  const title = text(entry?.title);
+  const title = cleanCatalogueTitle(entry?.title);
   if (entry?.copyright !== false || !Number.isSafeInteger(entry?.id) || title === null || textUrl === null) return null;
   return Object.freeze({
     source: "gutenberg",

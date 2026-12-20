@@ -45,7 +45,7 @@ test("the reader turns story people, teaching and perceived regard into happenin
 });
 
 test("a happening's outcome is ADR-0050's: regard as −LIFT, talk tone, harm and safety, a story person's lot", () => {
-  assert.equal(happeningOutcome({ happened: "credited" }), 0.4);
+  assert.equal(happeningOutcome({ happened: "credited" }), 0.22);
   assert.equal(happeningOutcome({ happened: "offered" }), null);
   assert.equal(happeningOutcome({ happened: "talked_over" }), -1);
   assert.equal(happeningOutcome({ happened: "time_together", tone: -0.3 }), -0.3);

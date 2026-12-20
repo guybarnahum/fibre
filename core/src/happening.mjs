@@ -166,10 +166,10 @@ export function normalizeHappening(h) {
 
 // The one good-or-bad for the subject, in [−1, 1], or null for words that move
 // nothing (ADR-0050 stability reads it and skips nulls). Ordinary positive acts
-// (regard lift < 0 and safe trust acts) share one +0.4 conduct scale so moving
-// between ordinary civility (0) and friendly acts (+0.4) stays within normal
-// variation while harms (−0.5..−1.0) stand out sharply.
-const POSITIVE_CONDUCT = 0.4;
+// (regard lift < 0 and safe trust acts) sit at +0.22 (at stability's noise floor
+// above ordinary 0) so routine switches between ordinary civility and friendly
+// acts produce zero surprise while harms (−0.5..−1.0) stand out sharply.
+const POSITIVE_CONDUCT = 0.22;
 export function happeningOutcome(h) {
   const clamp = (v) => Math.max(-1, Math.min(1, v));
   if (h.tone !== undefined) return clamp(h.tone);

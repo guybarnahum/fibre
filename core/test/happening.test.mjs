@@ -40,8 +40,8 @@ test("every happening's outcome lies in [-1, 1] or is null for words felt by not
   assert.equal(happeningOutcome({ happened: "offered" }), null);
   assert.equal(happeningOutcome({ happened: "unknown_word" }), null);
   assert.equal(happeningOutcome({ happened: "ordinary" }), 0);
-  assert.equal(happeningOutcome({ happened: "credited" }), 0.4);
-  assert.equal(happeningOutcome({ happened: "gave_way" }), 0.4);
+  assert.equal(happeningOutcome({ happened: "credited" }), 0.22);
+  assert.equal(happeningOutcome({ happened: "gave_way" }), 0.22);
   assert.equal(happeningOutcome({ happened: "talked_over" }), -1);
   assert.equal(happeningOutcome({ happened: "time_together", tone: -0.3 }), -0.3);
   assert.ok(happeningOutcome({ happened: "flattered" }) > 0);
