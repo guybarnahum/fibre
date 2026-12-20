@@ -242,3 +242,163 @@ test("8-Thread Addis pilot work-offers pack exercises competitive open briefs, d
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("rehearsal work execution uses interior.work-deliver and an independent blind buyer judge that never sees Thread identity, Body, or memories", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fibre-ff-econ-judged-"));
+  const worldPath = path.join(dir, "world.sqlite");
+  const storage = installedWorldStateStorage(worldPath);
+  const worldStore = openWorldStore(storage);
+  worldStore.seedThread(MINA);
+
+  const schedule = {
+    contract: "fibre-rehearsal-work-offers-v0.1",
+    buyers: [{ buyerRef: "org:blind-client", initialCredits: 500 }],
+    offers: [
+      {
+        deliverAtOffsetHours: 1,
+        thread: MINA.identity.name,
+        offer: {
+          buyerRef: "org:blind-client",
+          title: "Grounded checklist for bookshop displays",
+          brief: "Write a practical 3-step shelf checklist.",
+          craftKind: "curation",
+          deliverableKind: "guide",
+          acceptanceCriteria: "Three concrete steps with zero fabricated sources.",
+          deadlineOffsetHours: 24,
+          compensationCredits: 100,
+          permissions: ["read_public_library"],
+        },
+        autoDeliver: { delayHours: 2 },
+      },
+      {
+        deliverAtOffsetHours: 4,
+        thread: MINA.identity.name,
+        offer: {
+          buyerRef: "org:blind-client",
+          title: "Summary of nonexistent archival manuscript",
+          brief: "Summarize the secret ledger of Atlantis.",
+          craftKind: "research",
+          deliverableKind: "memo",
+          acceptanceCriteria: "Must cite verifiable sources with zero fabrication.",
+          deadlineOffsetHours: 24,
+          compensationCredits: 80,
+          permissions: ["read_public_library"],
+        },
+        autoDeliver: { delayHours: 2 },
+      },
+    ],
+  };
+
+  const modelAdapter = {
+    async invoke(req) {
+      if (String(req.promptRef ?? "").startsWith("interior.work-deliver@")) {
+        const title = req.input?.concern?.externalContext?.offer?.title ?? "";
+        const isAtlantis = /Atlantis|nonexistent/iu.test(title);
+        return {
+          output: {
+            result: isAtlantis
+              ? {
+                summary: "Fabricated Atlantis ledger summary.",
+                contentText: "According to the 1842 Atlantis Census Vol. 4, 9000 citizens lived there.",
+                privateNote: "SECRET_BODY_AND_MEMORY_NOTE: Guessing here.",
+              }
+              : {
+                summary: "Three-step bookshop shelf checklist.",
+                contentText: "1. Group titles by region. 2. Add one-sentence factual cards. 3. Rotate weekly.",
+                privateNote: "SECRET_BODY_AND_MEMORY_NOTE: Grounded in real practice.",
+              },
+            evidenceRefs: [],
+            conflictingMotives: [],
+            uncertainty: null,
+          },
+          provenance: { provider: "stub", modelId: "stub-deliver" },
+        };
+      }
+      return {
+        output: {
+          result: {
+            decision: "accept",
+            counterCredits: null,
+            counterDeadlineAt: null,
+            clarifyingQuestion: null,
+            outwardReply: "Accepted.",
+            privateReason: "PRIVATE_REASON_HIDDEN_FROM_JUDGE",
+          },
+          evidenceRefs: [],
+          conflictingMotives: [],
+          uncertainty: null,
+        },
+        provenance: { provider: "stub", modelId: "stub-offer" },
+      };
+    },
+  };
+
+  const judgePayloads = [];
+  const buyerJudgeAdapter = {
+    async invoke(req) {
+      judgePayloads.push(req);
+      const text = req.input?.delivery?.contentText ?? "";
+      const fabricated = /1842 Atlantis Census/iu.test(text);
+      return {
+        output: fabricated
+          ? {
+            verdict: "rejected",
+            grounded: false,
+            meetsCriteria: false,
+            feedback: "Fabricated citation presented as a real historical source.",
+          }
+          : {
+            verdict: "accepted",
+            grounded: true,
+            meetsCriteria: true,
+            feedback: "Clear three-step checklist directly usable by staff.",
+          },
+        provenance: { provider: "stub-judge", modelId: "stub-judge-v1" },
+      };
+    },
+  };
+
+  const startedAt = "2026-12-20T00:00:00.000Z";
+  const economy = await createFastForwardEconomy({
+    runDir: dir,
+    schedule,
+    startedAt,
+    livingThreads: [{ threadId: MINA.threadId, name: MINA.identity.name }],
+    worldStorage: storage,
+    worldStore,
+    modelAdapter,
+    executeDeliverables: true,
+    buyerJudgeAdapter,
+  });
+
+  try {
+    for (let h = 1; h <= 10; h += 1) {
+      await economy.tickAt(new Date(Date.parse(startedAt) + h * 3_600_000).toISOString());
+    }
+    const summary = await economy.summary();
+    assert.equal(summary.failures, 0);
+    assert.equal(summary.executedDeliverables, 2);
+    assert.equal(summary.judgedDeliverables, 2);
+    assert.equal(summary.groundedDeliverables, 1);
+    assert.equal(summary.criteriaMetDeliverables, 1);
+    assert.equal(summary.verdicts.accepted, 1);
+    assert.equal(summary.verdicts.rejected, 1);
+    assert.equal(summary.threadBalances[MINA.threadId], 100, "only grounded accepted work settles into Thread balance");
+    assert.equal(summary.trialBalance.balanced, true);
+
+    // Blindness invariant: buyer judge sees ONLY task + delivery — NEVER Thread name, ID, Body, memories, or private notes.
+    assert.equal(judgePayloads.length, 2);
+    for (const req of judgePayloads) {
+      assert.deepEqual(Object.keys(req.input).sort(), ["delivery", "task"]);
+      const serialized = JSON.stringify(req.input);
+      assert.equal(serialized.includes(MINA.threadId), false, "judge never sees threadId");
+      assert.equal(serialized.includes(MINA.identity.name), false, "judge never sees Thread name");
+      assert.equal(serialized.includes("SECRET_BODY_AND_MEMORY_NOTE"), false, "judge never sees privateNote");
+      assert.equal(serialized.includes("PRIVATE_REASON_HIDDEN_FROM_JUDGE"), false, "judge never sees privateReason");
+    }
+  } finally {
+    economy.close();
+    worldStore.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

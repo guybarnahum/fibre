@@ -46,6 +46,64 @@ const EXTERNAL_WORK_ADAPTER = Object.freeze({
   },
 });
 
+export const EXTERNAL_WORK_DELIVER_SCHEMA = Object.freeze({
+  type: "object",
+  additionalProperties: false,
+  required: ["summary", "contentText", "privateNote"],
+  properties: {
+    summary: { type: "string", minLength: 1, maxLength: 400 },
+    contentText: { type: "string", minLength: 1, maxLength: 8000 },
+    privateNote: { type: "string", minLength: 1, maxLength: 500 },
+  },
+});
+
+const EXTERNAL_WORK_DELIVER_ADAPTER = Object.freeze({
+  id: "external-work-deliver",
+  prompt: "interior.work-deliver",
+  resultSchema: EXTERNAL_WORK_DELIVER_SCHEMA,
+});
+
+function workMaterialForThread({ experienceStore, threadId, at }) {
+  if (experienceStore === null) {
+    return Object.freeze({ readings: Object.freeze([]), learnedSubjects: Object.freeze([]) });
+  }
+  let excerptBudget = 4;
+  const rawReadings = typeof experienceStore.listThreadReadings === "function"
+    ? experienceStore.listThreadReadings(threadId, { limit: 12 })
+    : [];
+  const readings = rawReadings.map((reading) => {
+    const excerpts = [];
+    if (excerptBudget > 0 && typeof experienceStore.listReadingSittings === "function") {
+      const sittings = experienceStore.listReadingSittings(threadId, reading.workRef, { limit: 2 });
+      for (const sitting of sittings) {
+        if (excerptBudget <= 0) break;
+        const firstPassage = (sitting.passagesRead ?? []).find((p) => typeof p === "string" && p.trim() !== "");
+        if (!firstPassage) continue;
+        const trimmed = firstPassage.trim();
+        excerpts.push(trimmed.length > 360 ? `${trimmed.slice(0, 357).trimEnd()}…` : trimmed);
+        excerptBudget -= 1;
+      }
+    }
+    return Object.freeze({
+      title: reading.title,
+      status: reading.status,
+      lastReadAt: reading.lastReadAt,
+      ...(excerpts.length > 0 ? { excerpts: Object.freeze(excerpts) } : {}),
+    });
+  });
+  const learnedSubjects = typeof experienceStore.knowledgeSources === "function"
+    ? experienceStore.knowledgeSources(threadId, { until: at, limit: 24 }).map((item) => Object.freeze({
+      subject: item.subject,
+      sourceKind: item.sourceKind,
+      lastAt: item.lastAt,
+    }))
+    : [];
+  return Object.freeze({
+    readings: Object.freeze(readings),
+    learnedSubjects: Object.freeze(learnedSubjects),
+  });
+}
+
 function cognitionWitness(cognition) {
   return Object.freeze({
     provider: cognition.provenance.provider,
@@ -410,6 +468,121 @@ export function createEconomicWorkService({
         },
         at,
         parentContractId,
+      });
+    },
+
+    // Execute a bound contract through Thread-owned interior cognition (`interior.work-deliver`, G1.1).
+    // Draws strictly from this Thread's own readings, learned knowledge, memories,
+    // craft, and felt Body; keeps `privateNote` and felt Body Thread-side while
+    // submitting only `summary` and `contentText` to Work Market.
+    async executeContract({ contractId, threadId, at }) {
+      assertNonEmpty("execute contractId", contractId);
+      assertId("execute threadId", threadId);
+      assertIsoTimestamp("execute at", at);
+      const actorRef = threadActorRef(threadId);
+      const contract = await workMarketClient.getContract(contractId);
+      if (contract === null) throw new TypeError(`contract ${contractId} was not found`);
+      if (contract.actorRef !== actorRef) {
+        throw new TypeError(`contract ${contractId} does not belong to Thread ${threadId}`);
+      }
+      const offer = await workMarketClient.getOffer(contract.offerId);
+      if (offer === null) throw new TypeError(`work offer ${contract.offerId} was not found`);
+      if (offer.offerDigest !== contract.offerDigest) {
+        throw new TypeError(`contract ${contractId} digest mismatch against offer ${contract.offerId}`);
+      }
+      const thread = worldReader.getThread(threadId, { required: false });
+      if (thread === null || thread === undefined) {
+        throw new TypeError(`Thread ${threadId} was not found`);
+      }
+
+      const [buyerHistoryForThread, currentSituation] = await Promise.all([
+        workMarketClient.buyerTrackRecord(contract.buyerRef, { actorRef }),
+        Promise.resolve(livedNowStore.getCurrentSituation(threadId)),
+      ]);
+      const regulationFrame = currentSituation !== null && typeof livedNowStore.listRecentSituations === "function"
+        ? livedRegulationForLivedHistory({
+          thread,
+          livedNowStore,
+          currentSituation,
+          experienceStore,
+          memoryStore,
+          commitments: [{
+            targetRef: contract.buyerRef,
+            workOutcomes: buyerHistoryForThread.recentOutcomes ?? [],
+          }],
+          asOf: at,
+        })
+        : null;
+      const commitmentLine = feltStabilityOf(regulationFrame, "commitment").get(contract.buyerRef) ?? null;
+      const body = regulationFrame === null
+        ? []
+        : [...feltSocialBody(regulationFrame), ...(commitmentLine === null ? [] : [commitmentLine])];
+      const { readings, learnedSubjects } = workMaterialForThread({ experienceStore, threadId, at });
+
+      const cognition = await runInteriorCognition({
+        threadId,
+        at,
+        concern: {
+          kind: "external_work_deliver",
+          question: `Produce the contracted deliverable for "${offer.title}" using only your real craft, readings, and knowledge.`,
+          externalContext: {
+            contract: Object.freeze({
+              contractId: contract.contractId,
+              offerId: contract.offerId,
+              offerDigest: contract.offerDigest,
+              buyerRef: contract.buyerRef,
+              agreedCredits: contract.agreedCredits,
+              agreedDeadlineAt: contract.agreedDeadlineAt,
+              acceptedAt: contract.acceptedAt,
+            }),
+            offer: structuredClone(offer),
+            readings,
+            learnedSubjects,
+            currentSituation: currentSituation === null ? null : structuredClone(currentSituation),
+            ...(body.length > 0 ? { body: [...body] } : {}),
+          },
+        },
+        adapter: EXTERNAL_WORK_DELIVER_ADAPTER,
+        sourceStores,
+        modelAdapter,
+      });
+
+      assertPlainObject("external work delivery result", cognition.result);
+      assertExactKeys("external work delivery result", cognition.result, [
+        "summary",
+        "contentText",
+        "privateNote",
+      ]);
+      assertNonEmpty("external work delivery summary", cognition.result.summary);
+      assertNonEmpty("external work delivery contentText", cognition.result.contentText);
+      assertNonEmpty("external work delivery privateNote", cognition.result.privateNote);
+
+      const summary = cognition.result.summary.trim();
+      const contentText = cognition.result.contentText.trim();
+      const deliverable = await workMarketClient.recordDeliverable({
+        contractId: contract.contractId,
+        actorRef,
+        summary,
+        contentText,
+        submittedAt: at,
+      });
+
+      const privateDelivery = Object.freeze({
+        contractId: contract.contractId,
+        deliverableId: deliverable.deliverableId,
+        offerDigest: contract.offerDigest,
+        threadId,
+        privateNote: cognition.result.privateNote.trim(),
+        feltBody: Object.freeze([...body]),
+        cognition: cognitionWitness(cognition),
+        deliveredAt: at,
+      });
+
+      return Object.freeze({
+        deliverable,
+        contract,
+        offer,
+        privateDelivery,
       });
     },
 

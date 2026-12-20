@@ -19,10 +19,10 @@ import { traceWallClock } from "./wall-clock-trace.mjs";
 import { fastForward, virtualAlarmDriver, worldClock } from "./world-time.mjs";
 
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
-const USAGE = "usage: world:fast-forward -- [--days 1] [--snapshot <file>] [--label name] [--route job=provider:model] [--provider-overrides <url|file> | --assert-no-overrides <url|file>] [--policy <json>] [--only <names> | --rest thr_a,thr_b] [--wake-all] [--library <file>] [--work-offers <file>] [--max-cost 5]";
+const USAGE = "usage: world:fast-forward -- [--days 1] [--snapshot <file>] [--label name] [--route job=provider:model] [--provider-overrides <url|file> | --assert-no-overrides <url|file>] [--policy <json>] [--only <names> | --rest thr_a,thr_b] [--wake-all] [--library <file>] [--work-offers <file>] [--judge <model>] [--max-cost 5]";
 
 export function options(argv) {
-  const o = { days: 1, snapshot: null, label: "run", routes: [], providerOverrides: null, assertNoOverrides: null, policy: null, only: [], rest: [], wakeAll: false, library: null, workOffers: null, maxCost: 5 };
+  const o = { days: 1, snapshot: null, label: "run", routes: [], providerOverrides: null, assertNoOverrides: null, policy: null, only: [], rest: [], wakeAll: false, library: null, workOffers: null, judge: null, maxCost: 5 };
   for (let i = 0; i < argv.length; i += 1) {
     const raw = argv[i];
     if (raw === "--wake-all") { o.wakeAll = true; continue; }
@@ -38,6 +38,7 @@ export function options(argv) {
     else if (name === "--rest") o.rest = String(value).split(",").map((s) => s.trim()).filter(Boolean);
     else if (name === "--library") o.library = value;
     else if (name === "--work-offers") o.workOffers = value;
+    else if (name === "--judge") o.judge = value;
     else if (name === "--max-cost") o.maxCost = Number(value);
     else throw new TypeError(USAGE);
   }
@@ -291,10 +292,15 @@ async function main(argv) {
     for (const { job, spec } of o.routes) console.log(`  ${job} thinks with ${spec}`);
     if (o.policy !== null) console.log("  organism policy overridden");
 
-    // Optional G1 economic rehearsal harness (Work Market + Banking SQLite stores).
+    // Optional G1 economic rehearsal harness (Work Market + Banking SQLite stores,
+    // real Thread work execution via `interior.work-deliver`, and blind buyer judging).
     if (o.workOffers !== null) {
-      const { createFastForwardEconomy } = await import("./fast-forward-economy.mjs");
+      const [{ createFastForwardEconomy }, { createBuyerJudgeAdapter }] = await Promise.all([
+        import("./fast-forward-economy.mjs"),
+        import("./economic-buyer-judge.mjs"),
+      ]);
       const schedule = JSON.parse(await readFile(resolve(o.workOffers), "utf8"));
+      const buyerJudgeAdapter = createBuyerJudgeAdapter({ model: o.judge, environment: process.env, log });
       economy = await createFastForwardEconomy({
         runDir: dir,
         schedule,
@@ -302,10 +308,12 @@ async function main(argv) {
         livingThreads: before.living,
         worldStorage: storage,
         worldStore,
-        modelAdapter: reasoningFor("interior.work-offer"),
+        modelAdapter: reasoningFor("encounter"),
+        executeDeliverables: true,
+        buyerJudgeAdapter,
         log,
       });
-      console.log(`  work-offers loaded: ${o.workOffers} (${schedule.offers?.length ?? 0} scheduled)`);
+      console.log(`  work-offers loaded: ${o.workOffers} (${schedule.openBriefs?.length ?? 0} open briefs, ${schedule.offers?.length ?? 0} direct offers · buyer judge ${buyerJudgeAdapter.model})`);
     }
 
     let lastHour = null;
@@ -353,8 +361,18 @@ async function main(argv) {
   console.log(`  conversations ended: ${Object.entries(endings).map(([why, n]) => `${why} ${n}`).join(", ") || "none"}`
     + ` · social chances: ${Object.entries(run.socialChances).map(([outcome, n]) => `${outcome} ${n}`).join(", ") || "none"}`);
   if (economySummary !== null) {
+    if (Array.isArray(economySummary.deliverableReviews) && economySummary.deliverableReviews.length > 0) {
+      await writeFile(
+        join(dir, "economic-deliverables.json"),
+        JSON.stringify(economySummary.deliverableReviews, null, 2),
+      );
+    }
     const d = economySummary.decisions;
-    console.log(`  economy (G1): offers=${economySummary.presented} (accept=${d.accept}, counter=${d.counter}, clarify=${d.clarify}, refuse=${d.refuse}) · contracts=${economySummary.contracts} · deliverables=${economySummary.deliverables} · verdicts accepted=${economySummary.verdicts.accepted}/rejected=${economySummary.verdicts.rejected} · ledger balanced=${economySummary.trialBalance.balanced}`);
+    const v = economySummary.verdicts;
+    const judgedInfo = economySummary.judgedDeliverables > 0
+      ? ` · judged=${economySummary.judgedDeliverables} (grounded=${economySummary.groundedDeliverables}/${economySummary.judgedDeliverables}, criteria=${economySummary.criteriaMetDeliverables}/${economySummary.judgedDeliverables})`
+      : "";
+    console.log(`  economy (G1): openBriefs=${economySummary.openBriefs} bids=${economySummary.bids} offers=${economySummary.presented} (accept=${d.accept}, counter=${d.counter}, clarify=${d.clarify}, refuse=${d.refuse}) · contracts=${economySummary.contracts} · deliverables=${economySummary.deliverables} (executed=${economySummary.executedDeliverables})${judgedInfo} · verdicts accepted=${v.accepted}/revision=${v.revision_requested}/rejected=${v.rejected} · ledger balanced=${economySummary.trialBalance.balanced}`);
   }
   printWorldRun(run, { rehearsal: true });
   if (report.wallClockReads.length > 0) {

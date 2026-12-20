@@ -513,3 +513,129 @@ test("multi-Thread open bidding, winning-bid escrow, peer subcontract delegation
     env.close();
   }
 });
+
+test("executeContract runs Thread-owned interior.work-deliver on the bound contract, hides privateNote from Work Market, and blocks non-owner delivery", async () => {
+  const env = setupFourServices();
+  try {
+    const threadId = THREAD_FIXTURE.threadId;
+    const otherThread = structuredClone(THREAD_FIXTURE);
+    otherThread.threadId = "thr_other_contractor_0001";
+    otherThread.identity.name = "Desta Girma";
+    otherThread.provenance = { ...otherThread.provenance, lastEventId: "evt_seed_other_01" };
+    env.worldStore.seedThread(otherThread);
+
+    await env.bankingClient.deposit({
+      accountRef: "org:civic_archive",
+      amount: 300,
+      refId: "seed_exec_buyer_01",
+      occurredAt: "2026-12-20T08:00:00.000Z",
+      note: "Buyer funding",
+    });
+
+    const seenRequests = [];
+    const modelAdapter = {
+      async invoke(req) {
+        seenRequests.push(req);
+        if (String(req.promptRef ?? "").startsWith("interior.work-deliver@")) {
+          return {
+            output: {
+              result: {
+                summary: "Delivered structured notes grounded in civic archive readings.",
+                contentText: "Civic Reading Notes:\n1. Grounded synthesis based on my actual readings.\n2. Clear recommendations without invented sources.",
+                privateNote: "PRIVATE_INTERNAL_NOTE: Felt steady and focused on this brief.",
+              },
+              evidenceRefs: [],
+              conflictingMotives: [],
+              uncertainty: null,
+            },
+            provenance: {
+              provider: "stub-work",
+              modelId: "stub-work-v1",
+              providerRequestId: "req_deliver_01",
+            },
+          };
+        }
+        return {
+          output: {
+            result: {
+              decision: "accept",
+              counterCredits: null,
+              counterDeadlineAt: null,
+              clarifyingQuestion: null,
+              outwardReply: "Accepted; I will write and submit the notes.",
+              privateReason: "Fits my craft.",
+            },
+            evidenceRefs: [],
+            conflictingMotives: [],
+            uncertainty: null,
+          },
+          provenance: {
+            provider: "stub-work",
+            modelId: "stub-work-v1",
+            providerRequestId: "req_offer_01",
+          },
+        };
+      },
+    };
+
+    const service = createEconomicWorkService({
+      worldReader: env.worldStore,
+      livedNowStore: env.livedNowStore,
+      identityStore: env.identityStore,
+      semanticStateStore: env.semanticStateStore,
+      memoryStore: env.memoryStore,
+      situatedLifeStore: env.situatedLifeStore,
+      experienceStore: env.experienceStore,
+      workMarketClient: env.workMarketClient,
+      bankingClient: env.bankingClient,
+      modelAdapter,
+    });
+
+    const accepted = await service.considerOffer({
+      threadId,
+      offer: {
+        buyerRef: "org:civic_archive",
+        title: "Civic reading notes on public libraries",
+        brief: "Write grounded notes summarizing civic reading practices.",
+        craftKind: "writing",
+        deliverableKind: "memo",
+        acceptanceCriteria: "Grounded, usable, zero fabricated sources.",
+        deadlineAt: "2026-12-22T18:00:00.000Z",
+        compensationCredits: 120,
+        permissions: ["read_public_library"],
+      },
+      at: "2026-12-20T09:00:00.000Z",
+    });
+    assert.equal(accepted.decision, "accept");
+
+    // Non-owner Thread cannot execute another Thread's bound contract.
+    await assert.rejects(
+      () => service.executeContract({
+        contractId: accepted.contract.contractId,
+        threadId: otherThread.threadId,
+        at: "2026-12-20T14:00:00.000Z",
+      }),
+      /does not belong to Thread/u,
+    );
+
+    const executed = await service.executeContract({
+      contractId: accepted.contract.contractId,
+      threadId,
+      at: "2026-12-20T15:00:00.000Z",
+    });
+    const deliverReq = seenRequests.find((r) => String(r.promptRef ?? "").startsWith("interior.work-deliver@"));
+    assert.ok(deliverReq, "executeContract invokes interior.work-deliver with promptRef");
+    assert.equal(deliverReq.input.concern.externalContext.contract.offerDigest, accepted.contract.offerDigest);
+    assert.ok(Array.isArray(deliverReq.input.concern.externalContext.readings));
+    assert.ok(Array.isArray(deliverReq.input.concern.externalContext.learnedSubjects));
+
+    // Public deliverable in Work Market holds ONLY public summary/contentText — never privateNote.
+    assert.equal(executed.deliverable.summary, "Delivered structured notes grounded in civic archive readings.");
+    assert.match(executed.deliverable.contentText, /Civic Reading Notes:/u);
+    assert.equal(executed.privateDelivery.privateNote, "PRIVATE_INTERNAL_NOTE: Felt steady and focused on this brief.");
+    const storedWorkMarket = JSON.stringify(env.workMarketStore.overview());
+    assert.equal(storedWorkMarket.includes("PRIVATE_INTERNAL_NOTE"), false);
+  } finally {
+    env.close();
+  }
+});

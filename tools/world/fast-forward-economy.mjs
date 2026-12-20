@@ -18,6 +18,7 @@ import { openAutobiographicalMemoryStore } from "#services/world-kernel/src/auto
 import { openSituatedLifeStore } from "#services/world-kernel/src/situated-life-store.mjs";
 import { openLivedExperienceStore } from "#services/world-kernel/src/lived-experience-store.mjs";
 import { threadActorRef } from "#core/src/economic-contracts.mjs";
+import { evaluateBuyerDeliverable } from "./economic-buyer-judge.mjs";
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
@@ -49,6 +50,8 @@ export async function createFastForwardEconomy({
   worldStorage,
   worldStore,
   modelAdapter,
+  executeDeliverables = false,
+  buyerJudgeAdapter = null,
   log = () => {},
 }) {
   if (!schedule || typeof schedule !== "object") {
@@ -123,6 +126,8 @@ export async function createFastForwardEconomy({
       : 0;
     const chargedDays = new Set();
 
+    const shouldExecute = Boolean(executeDeliverables || buyerJudgeAdapter !== null);
+    const deliverableReviews = [];
     const pendingOffers = [];
     const pendingOpenBriefs = [];
     const pendingDeliveries = [];
@@ -135,6 +140,10 @@ export async function createFastForwardEconomy({
       decisions: { accept: 0, counter: 0, clarify: 0, refuse: 0 },
       contracts: 0,
       deliverables: 0,
+      executedDeliverables: 0,
+      judgedDeliverables: 0,
+      groundedDeliverables: 0,
+      criteriaMetDeliverables: 0,
       verdicts: { accepted: 0, revision_requested: 0, rejected: 0, disputed: 0 },
       livingCostDebits: 0,
       taxWithheldCredits: 0,
@@ -315,39 +324,102 @@ export async function createFastForwardEconomy({
       }
     }
 
-    // 2. Process scripted deliverables & buyer verdicts for accepted contracts.
+    // 2. Process Thread-authored deliverables (or legacy scripted stubs) and
+    // independent buyer verdicts (or scripted verdicts) for accepted contracts.
     for (const delivery of pendingDeliveries) {
       if (delivery.done || delivery.dueMs > nowMs) continue;
       delivery.done = true;
       try {
-        const submitted = await economicWork.submitDeliverable({
-          contractId: delivery.contractId,
-          threadId: delivery.threadId,
-          summary: delivery.autoDeliver.summary ?? `Completed deliverable for ${delivery.title}`,
-          contentText: delivery.autoDeliver.contentText
-            ?? `Deliverable prepared by ${delivery.threadId} for "${delivery.title}" during rehearsal.`,
-          at: isoNow,
-        });
+        let submitted;
+        let executedContract = null;
+        let executedOffer = null;
+        let privateNote = null;
+        if (shouldExecute) {
+          const executed = await economicWork.executeContract({
+            contractId: delivery.contractId,
+            threadId: delivery.threadId,
+            at: isoNow,
+          });
+          submitted = executed.deliverable;
+          executedContract = executed.contract;
+          executedOffer = executed.offer;
+          privateNote = executed.privateDelivery.privateNote;
+          stats.executedDeliverables += 1;
+        } else {
+          submitted = await economicWork.submitDeliverable({
+            contractId: delivery.contractId,
+            threadId: delivery.threadId,
+            summary: delivery.autoDeliver.summary ?? `Completed deliverable for ${delivery.title}`,
+            contentText: delivery.autoDeliver.contentText
+              ?? `Deliverable prepared by ${delivery.threadId} for "${delivery.title}" during rehearsal.`,
+            at: isoNow,
+          });
+        }
         stats.deliverables += 1;
-        const verdict = delivery.autoDeliver.verdict ?? "accepted";
+
+        let verdict = delivery.autoDeliver.verdict ?? "accepted";
+        let feedback = delivery.autoDeliver.feedback ?? `Rehearsal buyer verdict: ${verdict}.`;
+        let grounded = null;
+        let meetsCriteria = null;
+        if (buyerJudgeAdapter !== null) {
+          const contractForJudge = executedContract ?? await workMarketClient.getContract(delivery.contractId);
+          const offerForJudge = executedOffer ?? (contractForJudge ? await workMarketClient.getOffer(contractForJudge.offerId) : null);
+          const judged = await evaluateBuyerDeliverable({
+            judgeAdapter: buyerJudgeAdapter,
+            offer: offerForJudge,
+            contract: contractForJudge,
+            deliverable: submitted,
+          });
+          verdict = judged.verdict;
+          feedback = judged.feedback;
+          grounded = judged.grounded;
+          meetsCriteria = judged.meetsCriteria;
+          stats.judgedDeliverables += 1;
+          if (grounded) stats.groundedDeliverables += 1;
+          if (meetsCriteria) stats.criteriaMetDeliverables += 1;
+        }
+
         const outcome = await economicWork.recordBuyerOutcome({
           contractId: delivery.contractId,
           deliverableId: submitted.deliverableId,
           buyerRef: delivery.buyerRef,
           verdict,
-          feedback: delivery.autoDeliver.feedback ?? `Rehearsal buyer verdict: ${verdict}.`,
+          feedback,
           taxRate: corporateTaxRate,
           at: isoNow,
         });
         stats.verdicts[verdict] = (stats.verdicts[verdict] ?? 0) + 1;
         stats.taxWithheldCredits += outcome.taxWithheldCredits ?? 0;
+        deliverableReviews.push(Object.freeze({
+          contractId: delivery.contractId,
+          deliverableId: submitted.deliverableId,
+          threadId: delivery.threadId,
+          buyerRef: delivery.buyerRef,
+          title: delivery.title,
+          submittedAt: submitted.submittedAt,
+          executedByThread: shouldExecute,
+          judgedByBuyerModel: buyerJudgeAdapter !== null,
+          summary: submitted.summary,
+          contentText: submitted.contentText,
+          privateNote,
+          verdict,
+          grounded,
+          meetsCriteria,
+          feedback,
+          workerBalance: outcome.workerBalance,
+          buyerBalance: outcome.buyerBalance,
+        }));
         log(JSON.stringify({
           event: "economic-work-outcome",
           at: isoNow,
           threadId: delivery.threadId,
           contractId: delivery.contractId,
           deliverableId: submitted.deliverableId,
+          executedByThread: shouldExecute,
+          judgedByBuyerModel: buyerJudgeAdapter !== null,
           verdict,
+          grounded,
+          meetsCriteria,
           workerBalance: outcome.workerBalance,
           buyerBalance: outcome.buyerBalance,
         }));
@@ -377,6 +449,7 @@ export async function createFastForwardEconomy({
       ...stats,
       trialBalance,
       threadBalances,
+      deliverableReviews: Object.freeze([...deliverableReviews]),
     });
   }
 

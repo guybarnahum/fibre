@@ -11,6 +11,7 @@ import {
   projectOpenAIStructuredOutputSchema,
 } from "#integrations/ai/reasoning/openai.mjs";
 import { WORK_DECISIONS } from "#core/src/economic-contracts.mjs";
+import { EXTERNAL_WORK_DELIVER_SCHEMA } from "../src/economic-work.mjs";
 
 const SRC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src");
 
@@ -71,6 +72,7 @@ test("key world-kernel structured output schemas satisfy strict OpenAI schema pr
         privateReason: { type: "string", minLength: 1, maxLength: 500 },
       },
     }],
+    ["interior.work-deliver", EXTERNAL_WORK_DELIVER_SCHEMA],
     ["contact.decision", {
       type: "object",
       additionalProperties: false,
