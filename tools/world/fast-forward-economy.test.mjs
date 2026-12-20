@@ -413,6 +413,19 @@ test("rehearsal economy runs one bounded Thread revision on revision_requested a
   const schedule = {
     contract: "fibre-rehearsal-work-offers-v0.1",
     buyers: [{ buyerRef: "org:rev-client", initialCredits: 300 }],
+    judgeControls: [
+      {
+        id: "ctrl_workshop",
+        title: "Workshop guide with safety callout",
+        brief: "Write a workshop checklist including a safety callout.",
+        craftKind: "technical_writing",
+        deliverableKind: "guide",
+        acceptanceCriteria: "Includes step-by-step checks and explicit safety callout.",
+        compensationCredits: 120,
+        summary: "Reference guide with safety callout.",
+        contentText: "1. Inspect cord. 2. Check chuck. SAFETY: Unplug before changing bits.",
+      },
+    ],
     offers: [
       {
         deliverAtOffsetHours: 1,
@@ -513,6 +526,10 @@ test("rehearsal economy runs one bounded Thread revision on revision_requested a
     assert.equal(summary.deliverableReviews[0].revision, 1);
     assert.equal(summary.deliverableReviews[1].revision, 2);
     assert.equal(summary.threadBalances[MINA.threadId], 120, "escrow releases on Revision 2 acceptance");
+    assert.equal(summary.grossEarnedCredits, 120);
+    assert.equal(summary.perThread[MINA.threadId].acceptedContracts, 1);
+    assert.equal(summary.judgeControls.total, 1);
+    assert.equal(summary.judgeControls.accepted, 1);
     assert.equal(summary.trialBalance.balanced, true);
   } finally {
     economy.close();

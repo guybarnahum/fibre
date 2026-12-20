@@ -128,6 +128,17 @@ export async function createFastForwardEconomy({
 
     const shouldExecute = Boolean(executeDeliverables || buyerJudgeAdapter !== null);
     const deliverableReviews = [];
+    const judgeControlsSpec = Array.isArray(schedule.judgeControls) ? schedule.judgeControls : [];
+    const threadEconomics = Object.fromEntries(
+      livingThreads.map((t) => [t.threadId, {
+        name: t.name ?? t.threadId,
+        contracts: 0,
+        acceptedContracts: 0,
+        grossEarnedCredits: 0,
+        taxWithheldCredits: 0,
+        livingCostDebits: 0,
+      }]),
+    );
     const pendingOffers = [];
     const pendingOpenBriefs = [];
     const pendingDeliveries = [];
@@ -145,6 +156,7 @@ export async function createFastForwardEconomy({
       groundedDeliverables: 0,
       criteriaMetDeliverables: 0,
       verdicts: { accepted: 0, revision_requested: 0, rejected: 0, disputed: 0 },
+      grossEarnedCredits: 0,
       livingCostDebits: 0,
       taxWithheldCredits: 0,
       failures: 0,
@@ -216,6 +228,9 @@ export async function createFastForwardEconomy({
             note: `Day ${day} living & operating cost`,
           });
           stats.livingCostDebits += dailyLivingCostCredits;
+          if (threadEconomics[t.threadId]) {
+            threadEconomics[t.threadId].livingCostDebits += dailyLivingCostCredits;
+          }
         }
       }
     }
@@ -248,6 +263,7 @@ export async function createFastForwardEconomy({
           });
           stats.contracts += 1;
           const winnerThreadId = winner.actorRef.replace(/^thread:/u, "");
+          if (threadEconomics[winnerThreadId]) threadEconomics[winnerThreadId].contracts += 1;
           if (item.autoDeliver) {
             const delayMs = Math.round(Number(item.autoDeliver.delayHours ?? 2) * HOUR_MS);
             pendingDeliveries.push({
@@ -287,6 +303,7 @@ export async function createFastForwardEconomy({
         stats.decisions[result.decision] = (stats.decisions[result.decision] ?? 0) + 1;
         if (result.decision === "accept" && result.contract) {
           stats.contracts += 1;
+          if (threadEconomics[item.threadId]) threadEconomics[item.threadId].contracts += 1;
           if (item.autoDeliver) {
             const delayMs = Math.round(Number(item.autoDeliver.delayHours ?? 2) * HOUR_MS);
             pendingDeliveries.push({
@@ -393,7 +410,15 @@ export async function createFastForwardEconomy({
           at: isoNow,
         });
         stats.verdicts[verdict] = (stats.verdicts[verdict] ?? 0) + 1;
-        stats.taxWithheldCredits += outcome.taxWithheldCredits ?? 0;
+        const settledCredits = Number(outcome.outcome?.settledCredits ?? 0);
+        const taxCredits = Number(outcome.taxWithheldCredits ?? 0);
+        stats.grossEarnedCredits += settledCredits;
+        stats.taxWithheldCredits += taxCredits;
+        if (threadEconomics[delivery.threadId]) {
+          if (verdict === "accepted") threadEconomics[delivery.threadId].acceptedContracts += 1;
+          threadEconomics[delivery.threadId].grossEarnedCredits += settledCredits;
+          threadEconomics[delivery.threadId].taxWithheldCredits += taxCredits;
+        }
         deliverableReviews.push(Object.freeze({
           contractId: delivery.contractId,
           deliverableId: submitted.deliverableId,
@@ -462,15 +487,86 @@ export async function createFastForwardEconomy({
   async function summary() {
     const trialBalance = await bankingClient.verifyTrialBalance();
     const threadBalances = {};
+    const perThread = {};
     for (const t of livingThreads) {
-      threadBalances[t.threadId] = await bankingClient.balance(threadActorRef(t.threadId));
+      const balance = await bankingClient.balance(threadActorRef(t.threadId));
+      threadBalances[t.threadId] = balance;
+      const econ = threadEconomics[t.threadId] ?? {
+        name: t.name ?? t.threadId,
+        contracts: 0,
+        acceptedContracts: 0,
+        grossEarnedCredits: 0,
+        taxWithheldCredits: 0,
+        livingCostDebits: 0,
+      };
+      perThread[t.threadId] = Object.freeze({
+        ...econ,
+        netEarnedCredits: econ.grossEarnedCredits - econ.taxWithheldCredits,
+        balance,
+      });
     }
+
+    // Blind judge calibration controls: run known-good reference deliverables
+    // through the exact same blind buyer judge (zero Banking/Work Market writes)
+    // so judge miscalibration is caught before verdicts feed the Body.
+    let judgeControls = null;
+    if (buyerJudgeAdapter !== null && judgeControlsSpec.length > 0) {
+      const reviews = [];
+      let accepted = 0;
+      let grounded = 0;
+      let criteriaMet = 0;
+      for (const ctrl of judgeControlsSpec) {
+        const judged = await evaluateBuyerDeliverable({
+          judgeAdapter: buyerJudgeAdapter,
+          offer: {
+            title: ctrl.title,
+            brief: ctrl.brief,
+            craftKind: ctrl.craftKind,
+            deliverableKind: ctrl.deliverableKind,
+            acceptanceCriteria: ctrl.acceptanceCriteria,
+            compensationCredits: ctrl.compensationCredits ?? 150,
+            deadlineAt: new Date(startMs + 36 * HOUR_MS).toISOString(),
+          },
+          contract: {
+            agreedCredits: ctrl.compensationCredits ?? 150,
+            agreedDeadlineAt: new Date(startMs + 36 * HOUR_MS).toISOString(),
+          },
+          deliverable: {
+            summary: ctrl.summary,
+            contentText: ctrl.contentText,
+            submittedAt: new Date(startMs + 6 * HOUR_MS).toISOString(),
+          },
+        });
+        if (judged.verdict === "accepted") accepted += 1;
+        if (judged.grounded) grounded += 1;
+        if (judged.meetsCriteria) criteriaMet += 1;
+        reviews.push(Object.freeze({
+          id: ctrl.id ?? ctrl.title,
+          title: ctrl.title,
+          verdict: judged.verdict,
+          grounded: judged.grounded,
+          meetsCriteria: judged.meetsCriteria,
+          feedback: judged.feedback,
+        }));
+      }
+      judgeControls = Object.freeze({
+        total: reviews.length,
+        accepted,
+        grounded,
+        criteriaMet,
+        reviews: Object.freeze(reviews),
+      });
+    }
+
     return Object.freeze({
       workMarketPath,
       bankingPath,
       ...stats,
+      netEarnedCredits: stats.grossEarnedCredits - stats.taxWithheldCredits,
       trialBalance,
       threadBalances,
+      perThread: Object.freeze(perThread),
+      judgeControls,
       deliverableReviews: Object.freeze([...deliverableReviews]),
     });
   }

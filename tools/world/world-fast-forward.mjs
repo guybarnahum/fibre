@@ -345,9 +345,30 @@ async function main(argv) {
     .filter((line) => line.startsWith('{"event":"model-capture"')).map((line) => JSON.parse(line));
   const run = readWorldRun({ path, from: startedAt, to: clock.iso(), captures });
   const days = (clock.ms() - Date.parse(startedAt)) / 86_400_000;
+  const judgeCost = jobs["economic.buyer-judge"]?.cost ?? 0;
+  const threadOperatingCost = Math.max(0, cost - judgeCost);
+  const threadCostPerDay = run.living.length && days > 0 ? threadOperatingCost / (run.living.length * days) : null;
+  const solvency = economySummary === null ? null : {
+    days,
+    totalModelCostUsd: cost,
+    buyerJudgeCostUsd: judgeCost,
+    threadOperatingCostUsd: threadOperatingCost,
+    costPerThreadDayUsd: threadCostPerDay,
+    grossEarnedCredits: economySummary.grossEarnedCredits,
+    netEarnedCredits: economySummary.netEarnedCredits,
+    taxWithheldCredits: economySummary.taxWithheldCredits,
+    livingCostDebits: economySummary.livingCostDebits,
+    perThread: Object.fromEntries(
+      Object.entries(economySummary.perThread ?? {}).map(([id, item]) => [id, {
+        ...item,
+        estimatedModelCostPerDayUsd: threadCostPerDay,
+      }]),
+    ),
+  };
   const report = { snapshot: { at: meta.at, gitSha: meta.gitSha }, label: o.label, routes: o.routes, policy: o.policy,
     library: libraryStats === null ? null : { path: o.library, ...libraryStats },
     economy: economySummary,
+    solvency,
     rested: appliedRest, woken: appliedWake, from: startedAt, to: clock.iso(), passes: result.passes, stopped: result.stopped,
     modelCalls: calls, cost, costPerThreadDay: run.living.length && days > 0 ? cost / (run.living.length * days) : null,
     jobs, endings, socialChances: run.socialChances, failures, threads: run.living, wallClockReads: trace.sites() };
@@ -373,6 +394,15 @@ async function main(argv) {
       ? ` · judged=${economySummary.judgedDeliverables} (grounded=${economySummary.groundedDeliverables}/${economySummary.judgedDeliverables}, criteria=${economySummary.criteriaMetDeliverables}/${economySummary.judgedDeliverables})`
       : "";
     console.log(`  economy (G1): openBriefs=${economySummary.openBriefs} bids=${economySummary.bids} offers=${economySummary.presented} (accept=${d.accept}, counter=${d.counter}, clarify=${d.clarify}, refuse=${d.refuse}) · contracts=${economySummary.contracts} · deliverables=${economySummary.deliverables} (executed=${economySummary.executedDeliverables})${judgedInfo} · verdicts accepted=${v.accepted}/revision=${v.revision_requested}/rejected=${v.rejected} · ledger balanced=${economySummary.trialBalance.balanced}`);
+    if (economySummary.judgeControls !== null) {
+      const jc = economySummary.judgeControls;
+      console.log(`  judge controls (blind known-good): ${jc.accepted}/${jc.total} accepted (grounded=${jc.grounded}/${jc.total}, criteria=${jc.criteriaMet}/${jc.total})`);
+    }
+    const rateStr = threadCostPerDay === null ? "n/a" : `$${threadCostPerDay.toFixed(2)}/Thread-day`;
+    console.log(`  solvency: earned=${economySummary.grossEarnedCredits} FCR gross (post-tax ${economySummary.netEarnedCredits} FCR, tax ${economySummary.taxWithheldCredits} FCR, living -${economySummary.livingCostDebits} FCR) · Thread model cost $${threadOperatingCost.toFixed(2)} (${rateStr}; judge $${judgeCost.toFixed(2)})`);
+    for (const item of Object.values(economySummary.perThread ?? {})) {
+      console.log(`    ${item.name}: earned=${item.grossEarnedCredits} FCR (net ${item.netEarnedCredits}, living -${item.livingCostDebits}, bal ${item.balance} FCR) · contracts=${item.acceptedContracts}/${item.contracts} · cost ~${rateStr}`);
+    }
   }
   printWorldRun(run, { rehearsal: true });
   if (report.wallClockReads.length > 0) {
