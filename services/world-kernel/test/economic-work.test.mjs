@@ -624,6 +624,10 @@ test("executeContract runs Thread-owned interior.work-deliver on the bound contr
       at: "2026-12-20T15:00:00.000Z",
     });
     const deliverReq = seenRequests.find((r) => String(r.promptRef ?? "").startsWith("interior.work-deliver@"));
+    const offerReq = seenRequests.find((r) => String(r.promptRef ?? "").startsWith("interior.work-offer@"));
+    assert.ok(offerReq, "considerOffer invokes interior.work-offer with promptRef");
+    assert.ok(Array.isArray(offerReq.input.concern.externalContext.myWorkMaterial.readings));
+    assert.ok(Array.isArray(offerReq.input.concern.externalContext.myWorkMaterial.learnedSubjects));
     assert.ok(deliverReq, "executeContract invokes interior.work-deliver with promptRef");
     assert.equal(deliverReq.input.concern.externalContext.contract.offerDigest, accepted.contract.offerDigest);
     assert.ok(Array.isArray(deliverReq.input.concern.externalContext.readings));
@@ -635,6 +639,33 @@ test("executeContract runs Thread-owned interior.work-deliver on the bound contr
     assert.equal(executed.privateDelivery.privateNote, "PRIVATE_INTERNAL_NOTE: Felt steady and focused on this brief.");
     const storedWorkMarket = JSON.stringify(env.workMarketStore.overview());
     assert.equal(storedWorkMarket.includes("PRIVATE_INTERNAL_NOTE"), false);
+
+    // Revision round: buyer requests revision -> Thread revises with buyerFeedback -> submits revision 2.
+    await service.recordBuyerOutcome({
+      contractId: accepted.contract.contractId,
+      deliverableId: executed.deliverable.deliverableId,
+      buyerRef: "org:civic_archive",
+      verdict: "revision_requested",
+      feedback: "Please add a concise concluding recommendation.",
+      at: "2026-12-20T16:00:00.000Z",
+    });
+    const revised = await service.executeContract({
+      contractId: accepted.contract.contractId,
+      threadId,
+      revisionFeedback: "Please add a concise concluding recommendation.",
+      priorDeliverable: executed.deliverable,
+      at: "2026-12-20T18:00:00.000Z",
+    });
+    assert.equal(revised.deliverable.revision, 2);
+    const revReq = seenRequests.at(-1);
+    assert.equal(
+      revReq.input.concern.externalContext.revision.buyerFeedback,
+      "Please add a concise concluding recommendation.",
+    );
+    assert.equal(
+      revReq.input.concern.externalContext.revision.priorSummary,
+      executed.deliverable.summary,
+    );
   } finally {
     env.close();
   }

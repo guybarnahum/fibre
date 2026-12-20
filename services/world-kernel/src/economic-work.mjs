@@ -52,7 +52,7 @@ export const EXTERNAL_WORK_DELIVER_SCHEMA = Object.freeze({
   required: ["summary", "contentText", "privateNote"],
   properties: {
     summary: { type: "string", minLength: 1, maxLength: 400 },
-    contentText: { type: "string", minLength: 1, maxLength: 8000 },
+    contentText: { type: "string", minLength: 1, maxLength: 24000 },
     privateNote: { type: "string", minLength: 1, maxLength: 500 },
   },
 });
@@ -63,11 +63,11 @@ const EXTERNAL_WORK_DELIVER_ADAPTER = Object.freeze({
   resultSchema: EXTERNAL_WORK_DELIVER_SCHEMA,
 });
 
-function workMaterialForThread({ experienceStore, threadId, at }) {
+function workMaterialForThread({ experienceStore, threadId, at, includeExcerpts = true }) {
   if (experienceStore === null) {
     return Object.freeze({ readings: Object.freeze([]), learnedSubjects: Object.freeze([]) });
   }
-  let excerptBudget = 4;
+  let excerptBudget = includeExcerpts ? 4 : 0;
   const rawReadings = typeof experienceStore.listThreadReadings === "function"
     ? experienceStore.listThreadReadings(threadId, { limit: 12 })
     : [];
@@ -225,6 +225,13 @@ export function createEconomicWorkService({
         ? []
         : [...feltSocialBody(regulationFrame), ...(commitmentLine === null ? [] : [commitmentLine])];
 
+      const myWorkMaterial = workMaterialForThread({
+        experienceStore,
+        threadId,
+        at,
+        includeExcerpts: false,
+      });
+
       const cognition = await runInteriorCognition({
         threadId,
         at,
@@ -237,6 +244,7 @@ export function createEconomicWorkService({
             offer: structuredClone(offer),
             ...(openBid ? { marketMode: "open_bid" } : {}),
             ...(parentContractId ? { subcontractOf: parentContractId } : {}),
+            myWorkMaterial,
             buyerTrackRecord: {
               withMe: structuredClone(buyerHistoryForThread),
               overall: structuredClone(buyerGlobalRecord),
@@ -475,7 +483,9 @@ export function createEconomicWorkService({
     // Draws strictly from this Thread's own readings, learned knowledge, memories,
     // craft, and felt Body; keeps `privateNote` and felt Body Thread-side while
     // submitting only `summary` and `contentText` to Work Market.
-    async executeContract({ contractId, threadId, at }) {
+    // When `revisionFeedback` is supplied, the Thread revises its prior draft to
+    // address the buyer's concrete critique and submits the next revision number.
+    async executeContract({ contractId, threadId, at, revisionFeedback = null, priorDeliverable = null }) {
       assertNonEmpty("execute contractId", contractId);
       assertId("execute threadId", threadId);
       assertIsoTimestamp("execute at", at);
@@ -518,13 +528,24 @@ export function createEconomicWorkService({
         ? []
         : [...feltSocialBody(regulationFrame), ...(commitmentLine === null ? [] : [commitmentLine])];
       const { readings, learnedSubjects } = workMaterialForThread({ experienceStore, threadId, at });
+      const revision = typeof revisionFeedback === "string" && revisionFeedback.trim() !== ""
+        ? Object.freeze({
+          buyerFeedback: revisionFeedback.trim(),
+          ...(priorDeliverable ? {
+            priorSummary: String(priorDeliverable.summary ?? "").trim(),
+            priorContentText: String(priorDeliverable.contentText ?? "").trim(),
+          } : {}),
+        })
+        : null;
 
       const cognition = await runInteriorCognition({
         threadId,
         at,
         concern: {
           kind: "external_work_deliver",
-          question: `Produce the contracted deliverable for "${offer.title}" using only your real craft, readings, and knowledge.`,
+          question: revision !== null
+            ? `Revise your deliverable for "${offer.title}" to directly address the buyer's feedback.`
+            : `Produce the contracted deliverable for "${offer.title}" using only your real craft, readings, and knowledge.`,
           externalContext: {
             contract: Object.freeze({
               contractId: contract.contractId,
@@ -538,6 +559,7 @@ export function createEconomicWorkService({
             offer: structuredClone(offer),
             readings,
             learnedSubjects,
+            ...(revision === null ? {} : { revision }),
             currentSituation: currentSituation === null ? null : structuredClone(currentSituation),
             ...(body.length > 0 ? { body: [...body] } : {}),
           },

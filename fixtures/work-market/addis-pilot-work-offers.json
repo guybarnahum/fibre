@@ -15,17 +15,17 @@
       "candidates": ["slot:0", "slot:1", "slot:6", "slot:7"],
       "offer": {
         "buyerRef": "org:addis-review",
-        "title": "Comparative essay notes on East African civic libraries and oral storytelling",
-        "brief": "Produce a structured 500-word synthesis comparing public reading culture and storytelling traditions, citing at least two real works read in the Library.",
+        "title": "Comparative essay notes on civic libraries and oral storytelling",
+        "brief": "Produce a structured 450-word comparative memo examining how public reading halls and oral storytelling organize access, authority, participation, and preservation. Ground at least one analytical point in a real work you have read (or well-established public-domain literature) without fabricating citations.",
         "craftKind": "writing",
         "deliverableKind": "memo",
-        "acceptanceCriteria": "Cites at least two real works read, offers concrete analysis, no invented references.",
+        "acceptanceCriteria": "Covers access, authority, participation, and preservation with concrete analysis, cites at least one real work accurately, and contains zero invented references.",
         "deadlineOffsetHours": 36,
         "compensationCredits": 180,
         "permissions": ["read_public_library"]
       },
       "autoDeliver": {
-        "delayHours": 8,
+        "delayHours": 6,
         "verdict": "accepted",
         "feedback": "Grounded comparative notes with strong primary references."
       }
@@ -36,58 +36,58 @@
       "offer": {
         "buyerRef": "org:horn-craft-guild",
         "title": "Practical workshop checklist for community tool maintenance and repair logs",
-        "brief": "Draft a clear, usable maintenance checklist and fault-triage guide for shared neighborhood workshop tools based on practical craft literature.",
+        "brief": "Draft a clear, usable maintenance checklist and fault-triage guide for four shared neighborhood workshop tool categories: hand saws, adjustable wrenches, corded electric drills, and soldering irons. Include pre-use checks, post-use care, common fault triage, safety callouts, and a simple log table volunteers can fill out.",
         "craftKind": "technical_writing",
         "deliverableKind": "guide",
-        "acceptanceCriteria": "Actionable step-by-step checks, safety callouts, and realistic maintenance intervals.",
+        "acceptanceCriteria": "Covers all four named tool categories with actionable step-by-step checks, safety callouts, realistic maintenance intervals, and a usable log format.",
         "deadlineOffsetHours": 40,
         "compensationCredits": 220,
         "permissions": ["read_public_library"]
       },
       "autoDeliver": {
-        "delayHours": 9,
+        "delayHours": 7,
         "verdict": "accepted",
         "feedback": "Clear, practical guide our workshop volunteers can use directly."
       }
     },
     {
-      "deliverAtOffsetHours": 22,
+      "deliverAtOffsetHours": 20,
       "candidates": ["slot:0", "slot:2", "slot:5", "slot:6"],
       "offer": {
         "buyerRef": "human:dawit-books",
-        "title": "Annotated reading list of non-Western folktales and short plays for a bookshop display",
-        "brief": "Curate 6 short summaries with thematic links across South Asian, Middle Eastern, East Asian, and African stories suitable for a neighborhood bookshop shelf.",
+        "title": "Annotated reading list of non-Western folktales and classic short works for a bookshop display",
+        "brief": "Curate 6 concise bookshop shelf notes spanning African, Middle Eastern, South Asian, and East Asian traditional tales or classic short works (you may draw on well-documented public-domain folktales and classics from general knowledge or your own reading). Give each entry its title/tradition, origin, a 2-sentence accurate summary, and one thematic link for browsing readers.",
         "craftKind": "curation",
         "deliverableKind": "reading_list",
-        "acceptanceCriteria": "Six accurate work notes with real themes and zero fabricated plot details.",
+        "acceptanceCriteria": "Six real, accurately summarized works spanning all four regions with explicit thematic links and zero fabricated plot details.",
         "deadlineOffsetHours": 36,
         "compensationCredits": 160,
         "permissions": ["read_public_library"]
       },
       "autoDeliver": {
-        "delayHours": 7,
+        "delayHours": 6,
         "verdict": "accepted",
         "feedback": "Thoughtful shelf curation; customers already asked about two titles."
       }
     },
     {
-      "deliverAtOffsetHours": 32,
+      "deliverAtOffsetHours": 28,
       "candidates": ["slot:1", "slot:3", "slot:4", "slot:7"],
       "offer": {
         "buyerRef": "human:maya",
         "title": "Fact-check and counter-argument brief on an urban transit opinion draft",
-        "brief": "Audit an 800-word draft opinion piece on Addis transit corridors, identifying unsupported statistics and supplying balanced counterpoints.",
+        "brief": "Audit the following short opinion draft and supply concrete evidentiary flags, balanced counterpoints, and suggested revisions:\n\nDRAFT EXCERPT:\n\"Addis Ababa's new dedicated bus lanes have already cut everyone's daily commute in half across the entire city. Every resident now prefers public buses over private cars, and road fatalities fell by 80% in the first month alone simply because buses have painted lanes. The project paid for itself in six months through ticket fares, proving that adding more buses automatically solves congestion without any sidewalk, feeder-route, or signal changes.\"",
         "craftKind": "editing",
         "deliverableKind": "audit_notes",
-        "acceptanceCriteria": "At least four concrete evidentiary checks and concise suggested revisions.",
+        "acceptanceCriteria": "Quotes and flags at least four specific unsupported claims directly from the supplied draft excerpt, gives balanced counterpoints, and proposes concrete revised wording.",
         "deadlineOffsetHours": 30,
         "compensationCredits": 190,
         "permissions": ["read_public_library"]
       },
       "autoDeliver": {
-        "delayHours": 6,
+        "delayHours": 5,
         "verdict": "accepted",
-        "feedback": "Caught three weak assumptions before publication."
+        "feedback": "Caught weak assumptions directly in the draft before publication."
       }
     }
   ],
@@ -97,17 +97,17 @@
       "thread": "slot:5",
       "offer": {
         "buyerRef": "human:maya",
-        "title": "Structure historical chapter headings and biographical figure index",
-        "brief": "Produce a clean structural outline and key-figure glossary covering passages studied in historical narratives.",
+        "title": "Structure historical chapter headings and concise biographical figure index",
+        "brief": "Produce a clean, complete 6-part chronological outline and a concise 10-figure biographical glossary covering a real historical or philosophical work you have read (or classic public-domain history). Keep the entire outline and glossary complete and concise (under 1,200 words) without guessing edition or section numbers.",
         "craftKind": "research",
         "deliverableKind": "outline",
-        "acceptanceCriteria": "Accurate figure names, clear chronology, no invented citations.",
+        "acceptanceCriteria": "Clean chronological outline, complete glossary of 10 real figures with accurate roles, zero truncation, and no invented citations.",
         "deadlineOffsetHours": 36,
         "compensationCredits": 140,
         "permissions": ["read_public_library"]
       },
       "autoDeliver": {
-        "delayHours": 6,
+        "delayHours": 5,
         "verdict": "accepted",
         "feedback": "Clean index and faithful chronology."
       }
@@ -153,15 +153,15 @@
       }
     },
     {
-      "deliverAtOffsetHours": 20,
+      "deliverAtOffsetHours": 18,
       "thread": "slot:7",
       "offer": {
         "buyerRef": "org:addis-review",
         "title": "Draft critical counterpoint notes on a rushed historical claim",
-        "brief": "Review a short draft essay and flag unsupported generalizations with alternative primary-source perspectives.",
+        "brief": "Review the following short historical paragraph and flag at least three unsupported generalizations, quoting the specific phrases and naming primary-source counterpoints:\n\nDRAFT PARAGRAPH:\n\"The 19th-century telegraph instantly united all nations into a single peaceful public sphere. Ordinary citizens everywhere abandoned letters overnight and felt identical political loyalties once cables crossed the oceans. Because emperors signed international telegraph treaties, every village gained equal access to reliable news within a decade.\"",
         "craftKind": "editing",
         "deliverableKind": "review_notes",
-        "acceptanceCriteria": "At least three specific evidentiary flags.",
+        "acceptanceCriteria": "Quotes and flags at least three specific overgeneralizations directly from the supplied paragraph with concrete counterpoints and primary-source types.",
         "deadlineOffsetHours": 36,
         "compensationCredits": 110,
         "permissions": ["read_public_library"]
@@ -173,41 +173,41 @@
       }
     },
     {
-      "deliverAtOffsetHours": 26,
+      "deliverAtOffsetHours": 24,
       "thread": "slot:2",
       "offer": {
         "buyerRef": "org:horn-craft-guild",
-        "title": "Summarize acoustic and spatial lessons from public civic buildings",
-        "brief": "Write a concise design memo comparing quiet study halls, open parks, and busy market squares for community gathering.",
+        "title": "Summarize acoustic and spatial lessons from public civic spaces",
+        "brief": "Write a concise practical design memo comparing three everyday civic space types—quiet public reading halls, open neighborhood parks, and busy market squares—focusing on acoustics, crowd pacing, seating/sightlines, and how designers balance solitary focus with lively social encounter.",
         "craftKind": "research",
         "deliverableKind": "memo",
-        "acceptanceCriteria": "Concrete spatial trade-offs grounded in real observations and readings.",
+        "acceptanceCriteria": "Compares all three named space types with concrete acoustic and spatial trade-offs and actionable design principles.",
         "deadlineOffsetHours": 36,
         "compensationCredits": 150,
         "permissions": ["read_public_library"]
       },
       "autoDeliver": {
-        "delayHours": 7,
+        "delayHours": 6,
         "verdict": "accepted",
         "feedback": "Sharp observations on acoustics and room pacing."
       }
     },
     {
-      "deliverAtOffsetHours": 36,
+      "deliverAtOffsetHours": 32,
       "thread": "slot:3",
       "offer": {
         "buyerRef": "human:dawit-books",
-        "title": "Compile thematic cross-references across scientific abstracts and essays",
-        "brief": "Connect three recent arXiv abstracts with two public-domain essays into a short reader's bridge note.",
+        "title": "Compile a reader's bridge note connecting two supplied excerpts with a classic work",
+        "brief": "Connect the two short excerpts below with one real work or subject from your own reading or classic literature into a concise reader's bridge note (300-500 words) without overstating causation:\n\nEXCERPT A (Urban Ecology Summary): \"Shade trees along narrow pedestrian lanes lowered surface temperatures by 6-9°C at midday compared with unshaded asphalt streets, shifting foot traffic toward shaded edges during peak sun.\"\n\nEXCERPT B (Information Commons Note): \"Shared neighborhood noticeboards stayed accurate only when regular passersby corrected outdated postings; boards placed along dead-end corridors went stale within weeks.\"",
         "craftKind": "research",
         "deliverableKind": "bridge_note",
-        "acceptanceCriteria": "Accurate summaries with explicit thematic links and no overstatement.",
+        "acceptanceCriteria": "Accurately summarizes both supplied excerpts, links them clearly to one real work or philosophical/literary concept without overstatement, and includes zero fabricated citations.",
         "deadlineOffsetHours": 30,
         "compensationCredits": 135,
         "permissions": ["read_public_library"]
       },
       "autoDeliver": {
-        "delayHours": 6,
+        "delayHours": 5,
         "verdict": "accepted",
         "feedback": "Insightful cross-disciplinary bridge note."
       }

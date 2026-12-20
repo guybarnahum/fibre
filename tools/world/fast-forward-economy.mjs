@@ -339,6 +339,10 @@ export async function createFastForwardEconomy({
             contractId: delivery.contractId,
             threadId: delivery.threadId,
             at: isoNow,
+            ...(delivery.revisionFeedback ? {
+              revisionFeedback: delivery.revisionFeedback,
+              priorDeliverable: delivery.priorDeliverable ?? null,
+            } : {}),
           });
           submitted = executed.deliverable;
           executedContract = executed.contract;
@@ -393,6 +397,7 @@ export async function createFastForwardEconomy({
         deliverableReviews.push(Object.freeze({
           contractId: delivery.contractId,
           deliverableId: submitted.deliverableId,
+          revision: submitted.revision ?? 1,
           threadId: delivery.threadId,
           buyerRef: delivery.buyerRef,
           title: delivery.title,
@@ -415,6 +420,7 @@ export async function createFastForwardEconomy({
           threadId: delivery.threadId,
           contractId: delivery.contractId,
           deliverableId: submitted.deliverableId,
+          revision: submitted.revision ?? 1,
           executedByThread: shouldExecute,
           judgedByBuyerModel: buyerJudgeAdapter !== null,
           verdict,
@@ -423,6 +429,22 @@ export async function createFastForwardEconomy({
           workerBalance: outcome.workerBalance,
           buyerBalance: outcome.buyerBalance,
         }));
+        // Allow one bounded Thread-authored revision when the independent buyer
+        // judge requests concrete corrections before final settlement.
+        if (shouldExecute && buyerJudgeAdapter !== null && verdict === "revision_requested" && (delivery.revisionAttempt ?? 0) < 1) {
+          pendingDeliveries.push({
+            dueMs: nowMs + 2 * HOUR_MS,
+            contractId: delivery.contractId,
+            threadId: delivery.threadId,
+            buyerRef: delivery.buyerRef,
+            title: delivery.title,
+            autoDeliver: delivery.autoDeliver,
+            revisionAttempt: (delivery.revisionAttempt ?? 0) + 1,
+            revisionFeedback: feedback,
+            priorDeliverable: { summary: submitted.summary, contentText: submitted.contentText },
+            done: false,
+          });
+        }
       } catch (error) {
         stats.failures += 1;
         log(JSON.stringify({

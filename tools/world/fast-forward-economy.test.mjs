@@ -402,3 +402,121 @@ test("rehearsal work execution uses interior.work-deliver and an independent bli
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("rehearsal economy runs one bounded Thread revision on revision_requested and settles escrow when Revision 2 passes blind buyer review", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fibre-ff-econ-rev-"));
+  const worldPath = path.join(dir, "world.sqlite");
+  const storage = installedWorldStateStorage(worldPath);
+  const worldStore = openWorldStore(storage);
+  worldStore.seedThread(MINA);
+
+  const schedule = {
+    contract: "fibre-rehearsal-work-offers-v0.1",
+    buyers: [{ buyerRef: "org:rev-client", initialCredits: 300 }],
+    offers: [
+      {
+        deliverAtOffsetHours: 1,
+        thread: MINA.identity.name,
+        offer: {
+          buyerRef: "org:rev-client",
+          title: "Workshop guide with safety callout",
+          brief: "Write a workshop checklist including a safety callout.",
+          craftKind: "technical_writing",
+          deliverableKind: "guide",
+          acceptanceCriteria: "Includes step-by-step checks and explicit safety callout.",
+          deadlineOffsetHours: 24,
+          compensationCredits: 120,
+          permissions: ["read_public_library"],
+        },
+        autoDeliver: { delayHours: 2 },
+      },
+    ],
+  };
+
+  const modelAdapter = {
+    async invoke(req) {
+      if (String(req.promptRef ?? "").startsWith("interior.work-deliver@")) {
+        const rev = req.input?.concern?.externalContext?.revision ?? null;
+        return {
+          output: {
+            result: rev
+              ? {
+                summary: "Revised workshop guide with explicit safety callout.",
+                contentText: "1. Inspect cord. 2. Check chuck. SAFETY: Unplug before changing bits.",
+                privateNote: "Added missing safety callout per buyer feedback.",
+              }
+              : {
+                summary: "Initial workshop guide draft.",
+                contentText: "1. Inspect cord. 2. Check chuck.",
+                privateNote: "Initial draft.",
+              },
+            evidenceRefs: [],
+            conflictingMotives: [],
+            uncertainty: null,
+          },
+          provenance: { provider: "stub", modelId: "stub-deliver" },
+        };
+      }
+      return {
+        output: {
+          result: {
+            decision: "accept",
+            counterCredits: null,
+            counterDeadlineAt: null,
+            clarifyingQuestion: null,
+            outwardReply: "Accepted.",
+            privateReason: "Good brief.",
+          },
+          evidenceRefs: [],
+          conflictingMotives: [],
+          uncertainty: null,
+        },
+        provenance: { provider: "stub", modelId: "stub-offer" },
+      };
+    },
+  };
+
+  const buyerJudgeAdapter = {
+    async invoke(req) {
+      const hasSafety = /SAFETY:/u.test(req.input?.delivery?.contentText ?? "");
+      return {
+        output: hasSafety
+          ? { verdict: "accepted", grounded: true, meetsCriteria: true, feedback: "Safety callout added; accepted." }
+          : { verdict: "revision_requested", grounded: true, meetsCriteria: false, feedback: "Missing explicit safety callout." },
+        provenance: { provider: "stub-judge", modelId: "stub-judge-v1" },
+      };
+    },
+  };
+
+  const startedAt = "2026-12-20T00:00:00.000Z";
+  const economy = await createFastForwardEconomy({
+    runDir: dir,
+    schedule,
+    startedAt,
+    livingThreads: [{ threadId: MINA.threadId, name: MINA.identity.name }],
+    worldStorage: storage,
+    worldStore,
+    modelAdapter,
+    executeDeliverables: true,
+    buyerJudgeAdapter,
+  });
+
+  try {
+    for (let h = 1; h <= 10; h += 1) {
+      await economy.tickAt(new Date(Date.parse(startedAt) + h * 3_600_000).toISOString());
+    }
+    const summary = await economy.summary();
+    assert.equal(summary.failures, 0);
+    assert.equal(summary.executedDeliverables, 2, "runs initial delivery plus 1 revision");
+    assert.equal(summary.verdicts.revision_requested, 1);
+    assert.equal(summary.verdicts.accepted, 1);
+    assert.equal(summary.deliverableReviews[0].revision, 1);
+    assert.equal(summary.deliverableReviews[1].revision, 2);
+    assert.equal(summary.threadBalances[MINA.threadId], 120, "escrow releases on Revision 2 acceptance");
+    assert.equal(summary.trialBalance.balanced, true);
+  } finally {
+    economy.close();
+    worldStore.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
