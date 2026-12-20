@@ -351,12 +351,18 @@ export class WorkMarketStore {
     return row === undefined ? null : parseVerifiedJson(`bid ${bidId}`, row, row.record_digest);
   }
 
-  listBids(offerId, { limit = 100 } = {}) {
+  listBids(offerId, { limit = 100, includeCv = false } = {}) {
     assertNonEmptyString("offerId", offerId);
     const bounded = Math.max(1, Math.min(500, Math.trunc(Number(limit) || 100)));
-    return this.#database.prepare(
+    const bids = this.#database.prepare(
       "SELECT record_json,record_digest FROM work_bids WHERE offer_id=? ORDER BY proposed_credits ASC, submitted_at ASC LIMIT ?",
     ).all(offerId, bounded).map((row) => parseVerifiedJson("bid", row, row.record_digest));
+    if (!includeCv) return bids;
+    const cvCache = new Map();
+    return bids.map((bid) => {
+      if (!cvCache.has(bid.actorRef)) cvCache.set(bid.actorRef, this.workerCv(bid.actorRef));
+      return Object.freeze({ ...bid, workerCv: cvCache.get(bid.actorRef) });
+    });
   }
 
   // Buyer awards an open brief to one winning Thread bid, binding the winning

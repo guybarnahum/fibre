@@ -419,7 +419,22 @@ export function createPresentationReadApi({
           const entries = fiaResult?.verified === true
             ? await scanPublicDirectory({ infra, presentationServer })
             : [];
-          return json(formatFinCardVerificationResult({ fiaResult, entries }), {
+          let workCv = null;
+          if (fiaResult?.verified === true && typeof workCvProvider === "function") {
+            const rawFin = fiaResult.assertion?.identity?.fin ?? fiaResult.assertion?.fin ?? null;
+            const normFin = typeof rawFin === "string" ? rawFin.trim().toUpperCase() : null;
+            const matchedEntry = normFin === null
+              ? null
+              : entries.find((item) =>
+                typeof item.fibreIdentityNumber === "string"
+                && item.fibreIdentityNumber.trim().toUpperCase() === normFin,
+              ) ?? null;
+            if (matchedEntry !== null) {
+              try { workCv = await workCvProvider(matchedEntry.threadId); }
+              catch { /* Best-effort CV enrichment: civil FIN Card verification stays available if Work Market is unreachable. */ }
+            }
+          }
+          return json(formatFinCardVerificationResult({ fiaResult, entries, workCv }), {
             headers: { ...cors, "Cache-Control": "no-store" },
           });
         }

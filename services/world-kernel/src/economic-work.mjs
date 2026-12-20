@@ -195,12 +195,16 @@ export function createEconomicWorkService({
         buyerHistoryForThread,
         buyerGlobalRecord,
         threadTrackRecord,
+        threadCv,
       ] = await Promise.all([
         bankingClient.balance(actorRef),
         workMarketClient.listContracts(actorRef),
         workMarketClient.buyerTrackRecord(offer.buyerRef, { actorRef }),
         workMarketClient.buyerTrackRecord(offer.buyerRef),
         workMarketClient.workerTrackRecord(actorRef),
+        typeof workMarketClient.workerCv === "function"
+          ? workMarketClient.workerCv(actorRef)
+          : Promise.resolve(null),
       ]);
       const currentSituation = livedNowStore.getCurrentSituation(threadId);
       const currentPlan = livedNowStore.latestPlan(threadId, "personal", { at });
@@ -253,6 +257,14 @@ export function createEconomicWorkService({
               fibreCredits,
               activeContractCount: activeContracts.length,
               trackRecord: structuredClone(threadTrackRecord),
+              ...(threadCv?.experienceSummary ? {
+                verifiableCv: Object.freeze({
+                  completedDeliveries: Number(threadCv.experienceSummary.completedDeliveries ?? 0),
+                  acceptanceRate: threadCv.experienceSummary.acceptanceRate ?? null,
+                  repeatBuyers: Number(threadCv.experienceSummary.repeatBuyers ?? 0),
+                  thisCraft: (threadCv.domains ?? []).find((d) => d.craftKind === offer.craftKind) ?? null,
+                }),
+              } : {}),
             },
             currentSituation: currentSituation === null ? null : structuredClone(currentSituation),
             currentFlightPlan: currentPlan === null ? null : structuredClone(currentPlan),

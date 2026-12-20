@@ -154,3 +154,128 @@ export function buildWorkerCv(database, actorRef, { recentLimit = 12 } = {}) {
     cvDigest: sha256Digest(body),
   });
 }
+
+// Recompute and verify a Verifiable Work CV's canonical SHA-256 digest offline
+// so any third-party buyer or verifier can confirm the CV was not altered.
+export function verifyWorkCvDigest(cv) {
+  if (!cv || typeof cv !== "object" || cv.contract !== "fibre-verifiable-work-cv-v1") return false;
+  if (typeof cv.cvDigest !== "string" || !/^sha256:[0-9a-f]{64}$/u.test(cv.cvDigest)) return false;
+  if (typeof cv.actorRef !== "string" || !cv.experienceSummary || !Array.isArray(cv.domains) || !Array.isArray(cv.verifiedReceipts)) {
+    return false;
+  }
+  const recomputed = sha256Digest({
+    contract: cv.contract,
+    actorRef: cv.actorRef,
+    experienceSummary: cv.experienceSummary,
+    domains: cv.domains,
+    verifiedReceipts: cv.verifiedReceipts,
+  });
+  return recomputed === cv.cvDigest;
+}
+
+function trustMultiplierForCv(cv, craftKind) {
+  if (!cv || typeof cv !== "object" || !cv.experienceSummary) {
+    return { multiplier: 1, craftAccepted: 0, completedDeliveries: 0, repeatBuyers: 0, rejected: 0, disputed: 0 };
+  }
+  const s = cv.experienceSummary;
+  const completedDeliveries = Number(s.completedDeliveries ?? 0);
+  const outcomes = Number(s.outcomes ?? 0);
+  const acceptanceRate = typeof s.acceptanceRate === "number" ? s.acceptanceRate : null;
+  const onTimeRate = typeof s.onTimeRate === "number" ? s.onTimeRate : null;
+  const repeatBuyers = Number(s.repeatBuyers ?? 0);
+  const rejected = Number(s.rejectedCount ?? 0);
+  const disputed = Number(s.disputedCount ?? 0);
+  const domain = Array.isArray(cv.domains)
+    ? cv.domains.find((d) => d?.craftKind === craftKind) ?? null
+    : null;
+  const craftAccepted = Number(domain?.accepted ?? 0);
+  const craftRejected = Number(domain?.rejected ?? 0);
+  const craftDisputed = Number(domain?.disputed ?? 0);
+
+  // Newcomers (0 outcomes) start neutral at 1.0 — zero artificial tier walls.
+  if (outcomes === 0) {
+    return { multiplier: 1, craftAccepted: 0, completedDeliveries: 0, repeatBuyers: 0, rejected: 0, disputed: 0 };
+  }
+
+  // Proven experience-age earns a bounded buyer trust discount (max 28%), while
+  // verified rejections and disputes raise risk cost so failures carry real G1.3 consequence.
+  const craftBonus = Math.min(0.16, Math.log1p(craftAccepted) * 0.085);
+  const generalBonus = Math.min(0.06, Math.log1p(completedDeliveries) * 0.025);
+  const repeatBonus = Math.min(0.06, repeatBuyers * 0.03);
+  const qualityScale = acceptanceRate === null ? 1 : (0.5 + 0.5 * acceptanceRate);
+  const onTimeScale = onTimeRate === null ? 1 : (0.8 + 0.2 * onTimeRate);
+  const earnedDiscount = Math.min(0.28, (craftBonus + generalBonus + repeatBonus) * qualityScale * onTimeScale);
+
+  const riskPenalty = Math.min(
+    0.75,
+    rejected * 0.16 + craftRejected * 0.12 + disputed * 0.28 + craftDisputed * 0.15,
+  );
+  const multiplier = Math.round((1 - earnedDiscount + riskPenalty) * 10000) / 10000;
+  return { multiplier, craftAccepted, completedDeliveries, repeatBuyers, rejected, disputed };
+}
+
+// Natural marketplace bid ranking grounded strictly in verifiable experience-age
+// and quoted price (ADR-0048 / G1.3). Lower effectiveCost wins; ties break on
+// higher verified craft deliveries, lower quoted credits, then submission time.
+export function rankBidsByVerifiableCv({ bids, cvsByActor = null, craftKind, referenceCredits = null } = {}) {
+  if (!Array.isArray(bids) || bids.length === 0) {
+    return Object.freeze({ winner: null, ranked: Object.freeze([]), reason: "no bids submitted" });
+  }
+  const cvOf = (bid) => {
+    if (bid?.workerCv && typeof bid.workerCv === "object") return bid.workerCv;
+    if (cvsByActor instanceof Map) return cvsByActor.get(bid.actorRef) ?? null;
+    if (cvsByActor && typeof cvsByActor === "object") return cvsByActor[bid.actorRef] ?? null;
+    return null;
+  };
+  const ranked = bids.map((bid) => {
+    const cv = cvOf(bid);
+    const trust = trustMultiplierForCv(cv, craftKind);
+    const effectiveCost = Math.round(bid.proposedCredits * trust.multiplier * 100) / 100;
+    return Object.freeze({
+      bid,
+      effectiveCost,
+      trustMultiplier: trust.multiplier,
+      craftAccepted: trust.craftAccepted,
+      completedDeliveries: trust.completedDeliveries,
+      repeatBuyers: trust.repeatBuyers,
+      rejected: trust.rejected,
+      disputed: trust.disputed,
+      cvDigest: typeof cv?.cvDigest === "string" ? cv.cvDigest : null,
+      overReference: typeof referenceCredits === "number" && referenceCredits > 0
+        ? Math.round((bid.proposedCredits / referenceCredits) * 100) / 100
+        : null,
+    });
+  }).sort((a, b) =>
+    a.effectiveCost - b.effectiveCost
+    || b.craftAccepted - a.craftAccepted
+    || a.bid.proposedCredits - b.bid.proposedCredits
+    || String(a.bid.submittedAt ?? "").localeCompare(String(b.bid.submittedAt ?? "")),
+  );
+
+  const top = ranked[0];
+  const cheapest = [...ranked].sort((a, b) =>
+    a.bid.proposedCredits - b.bid.proposedCredits
+    || String(a.bid.submittedAt ?? "").localeCompare(String(b.bid.submittedAt ?? "")),
+  )[0];
+  const cvOverrodePrice = cheapest && top.bid.bidId !== cheapest.bid.bidId
+    && top.bid.proposedCredits > cheapest.bid.proposedCredits;
+
+  let reason;
+  if (top.completedDeliveries === 0 && top.rejected === 0 && top.disputed === 0) {
+    reason = `Newcomer selected on price (${top.bid.proposedCredits} FCR, experience-age 0)`;
+  } else {
+    const parts = [`${top.completedDeliveries} accepted`];
+    if (top.craftAccepted > 0) parts.push(`${top.craftAccepted} in ${craftKind}`);
+    if (top.repeatBuyers > 0) parts.push(`${top.repeatBuyers} repeat buyer(s)`);
+    const prefix = cvOverrodePrice ? "CV-preferred over lower bid" : "CV-verified winner";
+    reason = `${prefix}: ${parts.join(", ")} at ${top.bid.proposedCredits} FCR (eff ${top.effectiveCost})`;
+  }
+
+  return Object.freeze({
+    winner: top.bid,
+    winnerEntry: top,
+    cvOverrodePrice,
+    ranked: Object.freeze(ranked),
+    reason,
+  });
+}

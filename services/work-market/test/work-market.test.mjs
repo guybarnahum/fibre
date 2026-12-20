@@ -10,6 +10,8 @@ import {
   createWorkMarketClient,
   createWorkMarketHandler,
   openWorkMarketStore,
+  rankBidsByVerifiableCv,
+  verifyWorkCvDigest,
 } from "../src/index.mjs";
 
 function openTempMarket() {
@@ -247,6 +249,118 @@ test("ADR-0048 Verifiable Work CV reflects experience-age (domains, repeat buyer
     assert.match(vetCv.verifiedReceipts[0].deliverableDigest, /^sha256:/u);
     assert.match(vetCv.verifiedReceipts[0].outcomeDigest, /^sha256:/u);
     assert.notEqual(vetCv.cvDigest, newcomerCv.cvDigest);
+    assert.equal(verifyWorkCvDigest(newcomerCv), true);
+    assert.equal(verifyWorkCvDigest(vetCv), true);
+    assert.equal(
+      verifyWorkCvDigest({ ...vetCv, experienceSummary: { ...vetCv.experienceSummary, completedDeliveries: 99 } }),
+      false,
+      "tampered CV fails offline SHA-256 digest verification",
+    );
+
+    // 3. Causal natural-market selection (ADR-0048 / G1.3): GET /offers/:id/bids?includeCv=1
+    // returns live verifiable CVs and rankBidsByVerifiableCv lets proven experience-age win
+    // at a modest price premium while keeping newcomers eligible and penalizing rejections.
+    const { offer: openBrief } = await client.admitOffer({
+      buyerRef: "org:civic_lab",
+      title: "Open writing brief",
+      brief: "Compare two civic essays.",
+      craftKind: "writing",
+      deliverableKind: "memo",
+      acceptanceCriteria: "Grounded in cited works.",
+      deadlineAt: "2026-12-30T18:00:00.000Z",
+      compensationCredits: 100,
+      permissions: ["read_public_library"],
+    }, { createdAt: "2026-12-24T10:00:00.000Z" });
+
+    // Create a cleanly proven writer (2 accepted, 0 rejected) and a rejected writer (0 accepted, 1 rejected)
+    const seedOutcome = async (actorRef, verdict, suffix) => {
+      const { offer } = await client.admitOffer({
+        buyerRef: "org:seed_buyer",
+        title: `Seed writing ${suffix}`,
+        brief: `Deliver ${suffix}`,
+        craftKind: "writing",
+        deliverableKind: "memo",
+        acceptanceCriteria: "Accurate.",
+        deadlineAt: "2026-12-30T18:00:00.000Z",
+        compensationCredits: 80,
+        permissions: [],
+      }, { createdAt: "2026-12-20T10:00:00.000Z" });
+      const { contract } = await client.acceptOffer({
+        offerId: offer.offerId,
+        offerDigest: offer.offerDigest,
+        actorRef,
+        outwardReply: "Accepted.",
+        acceptedAt: "2026-12-20T10:01:00.000Z",
+      });
+      const del = await client.recordDeliverable({
+        contractId: contract.contractId,
+        actorRef,
+        summary: "Done.",
+        contentText: "Grounded work.",
+        submittedAt: "2026-12-20T11:00:00.000Z",
+      });
+      await client.recordOutcome({
+        contractId: contract.contractId,
+        deliverableId: del.deliverableId,
+        buyerRef: "org:seed_buyer",
+        verdict,
+        feedback: verdict === "accepted" ? "Solid." : "Missed criteria.",
+        settledCredits: verdict === "accepted" ? 80 : 0,
+        recordedAt: "2026-12-20T12:00:00.000Z",
+      });
+    };
+    await seedOutcome("thread:thr_proven_01", "accepted", "a");
+    await seedOutcome("thread:thr_proven_01", "accepted", "b");
+    await seedOutcome("thread:thr_rejected_01", "rejected", "c");
+
+    await client.recordBid({
+      offerId: openBrief.offerId,
+      offerDigest: openBrief.offerDigest,
+      actorRef: "thread:thr_newcomer_01",
+      proposedCredits: 100,
+      proposedDeadlineAt: "2026-12-29T18:00:00.000Z",
+      outwardPitch: "First brief, fair rate.",
+      submittedAt: "2026-12-24T10:05:00.000Z",
+    });
+    await client.recordBid({
+      offerId: openBrief.offerId,
+      offerDigest: openBrief.offerDigest,
+      actorRef: "thread:thr_proven_01",
+      proposedCredits: 112,
+      proposedDeadlineAt: "2026-12-29T18:00:00.000Z",
+      outwardPitch: "Proven writing track record.",
+      submittedAt: "2026-12-24T10:06:00.000Z",
+    });
+    await client.recordBid({
+      offerId: openBrief.offerId,
+      offerDigest: openBrief.offerDigest,
+      actorRef: "thread:thr_rejected_01",
+      proposedCredits: 95,
+      proposedDeadlineAt: "2026-12-29T18:00:00.000Z",
+      outwardPitch: "Discounted bid.",
+      submittedAt: "2026-12-24T10:07:00.000Z",
+    });
+
+    const bidsWithCv = await client.listBids(openBrief.offerId, { includeCv: true });
+    assert.equal(bidsWithCv.length, 3);
+    assert.ok(bidsWithCv.every((b) => verifyWorkCvDigest(b.workerCv)));
+
+    const selection = rankBidsByVerifiableCv({ bids: bidsWithCv, craftKind: "writing", referenceCredits: 100 });
+    assert.equal(selection.winner.actorRef, "thread:thr_proven_01", "proven craft CV wins at modest premium");
+    assert.equal(selection.cvOverrodePrice, true);
+    assert.equal(selection.ranked[1].bid.actorRef, "thread:thr_newcomer_01", "unproven newcomer outranks rejected bidder");
+    assert.equal(selection.ranked[2].bid.actorRef, "thread:thr_rejected_01", "rejection penalizes win standing");
+
+    // Market discipline: extreme overpricing still loses to an eligible newcomer (no artificial tier wall)
+    const overpriced = rankBidsByVerifiableCv({
+      bids: [
+        bidsWithCv.find((b) => b.actorRef === "thread:thr_newcomer_01"),
+        { ...bidsWithCv.find((b) => b.actorRef === "thread:thr_proven_01"), proposedCredits: 220 },
+      ],
+      craftKind: "writing",
+      referenceCredits: 100,
+    });
+    assert.equal(overpriced.winner.actorRef, "thread:thr_newcomer_01");
   } finally {
     env.close();
   }

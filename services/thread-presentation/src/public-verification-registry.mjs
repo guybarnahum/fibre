@@ -192,6 +192,7 @@ export function sanitizePublicWorkCv(raw) {
     : [];
   return Object.freeze({
     contract: "fibre-verifiable-work-cv-v1",
+    ...(typeof raw.actorRef === "string" && raw.actorRef.trim() !== "" ? { actorRef: raw.actorRef.trim() } : {}),
     experienceSummary: Object.freeze({
       contractsAccepted: Number(s.contractsAccepted ?? 0),
       completedDeliveries: Number(s.completedDeliveries ?? 0),
@@ -254,7 +255,7 @@ export function formatPublicThreadCv({ entry, workCv }) {
 // Phase V1 Ed25519 FIN Card PNG verification (`POST /api/verify/fin-card`):
 // fails closed on any tampered/stripped/untrusted PNG without ever echoing
 // unverified embedded assertion fields.
-export function formatFinCardVerificationResult({ fiaResult, entries = [] } = {}) {
+export function formatFinCardVerificationResult({ fiaResult, entries = [], workCv = null } = {}) {
   if (!fiaResult || fiaResult.verified !== true || !fiaResult.assertion || typeof fiaResult.assertion !== "object") {
     return Object.freeze({
       contract: PUBLIC_VERIFY_FIN_CARD_CONTRACT,
@@ -269,6 +270,7 @@ export function formatFinCardVerificationResult({ fiaResult, entries = [] } = {}
   const matched = fin === null
     ? null
     : entries.find((item) => canonicalFin(item.fibreIdentityNumber) === fin) ?? null;
+  const cleanCv = workCv === null ? null : sanitizePublicWorkCv(workCv);
   return Object.freeze({
     contract: PUBLIC_VERIFY_FIN_CARD_CONTRACT,
     verified: true,
@@ -284,5 +286,6 @@ export function formatFinCardVerificationResult({ fiaResult, entries = [] } = {}
       issuerKeyId: assertion.issuer?.keyId ?? null,
     }),
     publicProfilePath: matched === null ? null : `/threads/${encodeURIComponent(matched.threadId)}`,
+    ...(cleanCv !== null ? { workCv: cleanCv } : {}),
   });
 }

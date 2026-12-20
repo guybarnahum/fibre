@@ -537,3 +537,151 @@ test("rehearsal economy runs one bounded Thread revision on revision_requested a
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("rehearsal open-brief awards use verifiable Work CV so proven craft experience beats a slightly cheaper newcomer (ADR-0048 / G1.3)", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fibre-ff-cv-award-"));
+  const worldPath = path.join(dir, "world.sqlite");
+  const storage = installedWorldStateStorage(worldPath);
+  const worldStore = openWorldStore(storage);
+
+  const veteran = structuredClone(MINA);
+  veteran.threadId = "thr_cv_veteran_001";
+  veteran.identity = { ...veteran.identity, name: SYNTHETIC_THREAD_ROSTER[0].name };
+  const newcomer = structuredClone(MINA);
+  newcomer.threadId = "thr_cv_newcomer_002";
+  newcomer.identity = { ...newcomer.identity, name: SYNTHETIC_THREAD_ROSTER[1].name };
+  worldStore.seedThread(veteran);
+  worldStore.seedThread(newcomer);
+
+  const schedule = {
+    buyers: [{ buyerRef: "org:civic_press", initialCredits: 2000 }],
+    offers: [
+      {
+        thread: veteran.threadId,
+        deliverAtOffsetHours: 1,
+        offer: {
+          buyerRef: "org:civic_press",
+          title: "Initial research note",
+          brief: "Write a grounded research note.",
+          craftKind: "research",
+          deliverableKind: "memo",
+          acceptanceCriteria: "Accurate.",
+          deadlineOffsetHours: 12,
+          compensationCredits: 90,
+          permissions: [],
+        },
+        autoDeliver: { delayHours: 1, verdict: "accepted", summary: "Done.", contentText: "Grounded.", feedback: "Clear." },
+      },
+      {
+        thread: veteran.threadId,
+        deliverAtOffsetHours: 3,
+        offer: {
+          buyerRef: "org:civic_press",
+          title: "Follow-up research note",
+          brief: "Second grounded research note.",
+          craftKind: "research",
+          deliverableKind: "memo",
+          acceptanceCriteria: "Accurate.",
+          deadlineOffsetHours: 12,
+          compensationCredits: 90,
+          permissions: [],
+        },
+        autoDeliver: { delayHours: 1, verdict: "accepted", summary: "Done.", contentText: "Grounded.", feedback: "Clear." },
+      },
+    ],
+    openBriefs: [
+      {
+        deliverAtOffsetHours: 6,
+        candidates: [newcomer.threadId, veteran.threadId],
+        offer: {
+          buyerRef: "org:civic_press",
+          title: "Competitive research synthesis",
+          brief: "Synthesize two research notes.",
+          craftKind: "research",
+          deliverableKind: "memo",
+          acceptanceCriteria: "Accurate.",
+          deadlineOffsetHours: 16,
+          compensationCredits: 100,
+          permissions: [],
+        },
+        autoDeliver: { delayHours: 1, verdict: "accepted", summary: "Synthesized.", contentText: "Grounded synthesis.", feedback: "Strong." },
+      },
+    ],
+  };
+
+  let sawVeteranCvInPrompt = false;
+  const modelAdapter = {
+    async invoke(req) {
+      const myCv = req.input?.concern?.externalContext?.myEconomicState?.verifiableCv ?? null;
+      const isOpenBid = req.input?.concern?.externalContext?.marketMode === "open_bid";
+      const isVeteran = (myCv?.completedDeliveries ?? 0) >= 2;
+      if (isOpenBid && isVeteran) sawVeteranCvInPrompt = true;
+      // Veteran asks for a modest 10% premium (110 FCR); newcomer accepts at 100 FCR.
+      return {
+        output: {
+          result: isOpenBid && isVeteran
+            ? {
+              decision: "counter",
+              counterCredits: 110,
+              counterDeadlineAt: null,
+              clarifyingQuestion: null,
+              outwardReply: "With 2 accepted research notes behind me, I bid 110 FCR.",
+              privateReason: "My verified craft track record supports a modest rate premium.",
+            }
+            : {
+              decision: "accept",
+              counterCredits: null,
+              counterDeadlineAt: null,
+              clarifyingQuestion: null,
+              outwardReply: "Accepted at offered rate.",
+              privateReason: "Fair brief.",
+            },
+          evidenceRefs: [],
+          conflictingMotives: [],
+          uncertainty: null,
+        },
+        provenance: { provider: "stub", modelId: "stub-cv-market" },
+      };
+    },
+  };
+
+  const startedAt = "2026-12-20T00:00:00.000Z";
+  const events = [];
+  const economy = await createFastForwardEconomy({
+    runDir: dir,
+    schedule,
+    startedAt,
+    livingThreads: [
+      { threadId: veteran.threadId, name: veteran.identity.name },
+      { threadId: newcomer.threadId, name: newcomer.identity.name },
+    ],
+    worldStorage: storage,
+    worldStore,
+    modelAdapter,
+    log: (line) => events.push(JSON.parse(line)),
+  });
+
+  try {
+    for (let h = 1; h <= 10; h += 1) {
+      await economy.tickAt(new Date(Date.parse(startedAt) + h * 3_600_000).toISOString());
+    }
+    const summary = await economy.summary();
+    assert.equal(summary.failures, 0);
+    assert.equal(sawVeteranCvInPrompt, true, "Thread sees its own verifiable craft CV during offer appraisal");
+    assert.equal(summary.cvAwards, 1);
+    assert.equal(summary.cvOverrodePriceAwards, 1, "verifiable CV causally overrides a lower newcomer bid");
+    const award = events.find((e) => e.event === "economic-work-award");
+    assert.ok(award);
+    assert.equal(award.winnerActorRef, `thread:${veteran.threadId}`);
+    assert.equal(award.proposedCredits, 110);
+    assert.equal(award.cvOverrodePrice, true);
+    assert.match(award.winnerCvDigest, /^sha256:[0-9a-f]{64}$/u);
+    assert.match(award.awardNote, /CV-preferred/u);
+    assert.equal(summary.threadBalances[veteran.threadId], 90 + 90 + 110);
+    assert.equal(summary.threadBalances[newcomer.threadId], 0);
+  } finally {
+    economy.close();
+    worldStore.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

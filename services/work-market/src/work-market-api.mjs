@@ -64,7 +64,8 @@ export function createWorkMarketHandler({ store }) {
         return json(result, result.created ? 201 : 200);
       }
       if (method === "GET" && match) {
-        return json({ bids: store.listBids(decodeURIComponent(match[1])) });
+        const includeCv = url.searchParams.get("includeCv") === "1" || url.searchParams.get("includeCv") === "true";
+        return json({ bids: store.listBids(decodeURIComponent(match[1]), { includeCv }) });
       }
       match = /^\/offers\/([^/]+)\/award$/u.exec(path);
       if (method === "POST" && match) {
@@ -137,7 +138,7 @@ export function createWorkMarketClient({ store = null, baseUrl = "https://work-m
       async recordResponse(input) { return store.recordResponse(input); },
       async recordBid(input) { return store.recordBid(input); },
       async getBid(bidId) { return store.getBid(bidId); },
-      async listBids(offerId) { return store.listBids(offerId); },
+      async listBids(offerId, options) { return store.listBids(offerId, options); },
       async awardBid(input) { return store.awardBid(input); },
       async acceptOffer(input) { return store.acceptOffer(input); },
       async getContract(contractId) { return store.getContract(contractId); },
@@ -200,8 +201,9 @@ export function createWorkMarketClient({ store = null, baseUrl = "https://work-m
         body: JSON.stringify(input),
       });
     },
-    async listBids(offerId) {
-      const { bids } = await call(`/offers/${encodeURIComponent(offerId)}/bids`);
+    async listBids(offerId, { includeCv = false } = {}) {
+      const q = includeCv ? "?includeCv=1" : "";
+      const { bids } = await call(`/offers/${encodeURIComponent(offerId)}/bids${q}`);
       return bids;
     },
     async awardBid(input) {

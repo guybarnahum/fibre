@@ -10,3 +10,8 @@ export {
   createWorkMarketClient,
   createWorkMarketHandler,
 } from "./work-market-api.mjs";
+export {
+  buildWorkerCv,
+  rankBidsByVerifiableCv,
+  verifyWorkCvDigest,
+} from "./work-cv.mjs";

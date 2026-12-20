@@ -8,7 +8,11 @@
 import { join } from "node:path";
 
 import { createSqliteStateInfraDriver } from "#infra/providers/local/sqlite-state";
-import { openWorkMarketStore, createWorkMarketClient } from "#services/work-market/src/index.mjs";
+import {
+  openWorkMarketStore,
+  createWorkMarketClient,
+  rankBidsByVerifiableCv,
+} from "#services/work-market/src/index.mjs";
 import { openBankingStore, createBankingClient } from "#services/banking/src/index.mjs";
 import { createEconomicWorkService } from "#services/world-kernel/src/economic-work.mjs";
 import { openLivedNowStore } from "#services/world-kernel/src/lived-now-store.mjs";
@@ -150,6 +154,8 @@ export async function createFastForwardEconomy({
       skippedInactive: 0,
       decisions: { accept: 0, counter: 0, clarify: 0, refuse: 0 },
       contracts: 0,
+      cvAwards: 0,
+      cvOverrodePriceAwards: 0,
       deliverables: 0,
       executedDeliverables: 0,
       judgedDeliverables: 0,
@@ -251,17 +257,36 @@ export async function createFastForwardEconomy({
           stats.decisions[app.decision] = (stats.decisions[app.decision] ?? 0) + 1;
         }
         if (round.bids.length > 0) {
-          // Buyer awards lowest-priced valid bid (ties broken by submission order).
-          const winner = [...round.bids].sort((a, b) =>
-            a.proposedCredits - b.proposedCredits || a.submittedAt.localeCompare(b.submittedAt),
-          )[0];
+          // Natural marketplace selection (ADR-0048 / G1.3): buyer inspects each
+          // bidder's verifiable Work CV alongside quoted price (zero tier walls).
+          const bidsWithCv = await workMarketClient.listBids(round.offer.offerId, { includeCv: true });
+          const selection = rankBidsByVerifiableCv({
+            bids: bidsWithCv.length > 0 ? bidsWithCv : round.bids,
+            craftKind: round.offer.craftKind,
+            referenceCredits: round.offer.compensationCredits,
+          });
+          const winner = selection.winner;
           const awarded = await economicWork.awardOpenBrief({
             offerId: round.offer.offerId,
             bidId: winner.bidId,
             at: isoNow,
-            note: "Awarded lowest competitive bid in rehearsal",
+            note: selection.reason,
           });
           stats.contracts += 1;
+          stats.cvAwards += 1;
+          if (selection.cvOverrodePrice) stats.cvOverrodePriceAwards += 1;
+          log(JSON.stringify({
+            event: "economic-work-award",
+            at: isoNow,
+            offerId: round.offer.offerId,
+            craftKind: round.offer.craftKind,
+            bidCount: round.bids.length,
+            winnerActorRef: winner.actorRef,
+            proposedCredits: winner.proposedCredits,
+            cvOverrodePrice: selection.cvOverrodePrice,
+            winnerCvDigest: selection.winnerEntry?.cvDigest ?? null,
+            awardNote: selection.reason,
+          }));
           const winnerThreadId = winner.actorRef.replace(/^thread:/u, "");
           if (threadEconomics[winnerThreadId]) threadEconomics[winnerThreadId].contracts += 1;
           if (item.autoDeliver) {
