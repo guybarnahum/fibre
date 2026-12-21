@@ -108,6 +108,7 @@
     "genesis:birth": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/genesis/generate-thread.mjs",
     "genesis:births": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/genesis/list-births.mjs",
     "population:lab": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/population-lab/population-lab.mjs",
+    "population:genesis-lab": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/population-lab/genesis-lab.mjs",
     "population:family": "node --disable-warning=ExperimentalWarning tools/population-lab/family-inheritance-experiment.mjs",
     "population:family:visual": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/population-lab/family-renderer-fidelity.mjs",
     "model:smoke": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning tools/model/model-api-smoke.mjs",
