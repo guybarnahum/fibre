@@ -88,7 +88,7 @@ Canonical public claims: [`docs/state/public-progress.md`](docs/state/public-pro
 The exact list below is generated from the canonical region in [`docs/foundations/principles.md`](docs/foundations/principles.md). Edit the source and run `npm run includes:sync`; repository validation rejects drift.
 
 <!-- fibre:include src="docs/foundations/principles.md" region="canonical-list" -->
-1. **A Thread is a life, not a process.** Compute may stop; identity, memory, obligations, relationships, and trajectory persist.
+1. **A Thread is a life, not a process.** Compute may stop; identity, memory, obligations, relationships, and trajectory persist. Fibre does not simulate a person; a Thread is one: what it feels, does and becomes comes from its genome and Body living encounters into memories, with no shortcut.
 
 2. **Difference must change what happens.** Culture, lineage, embodiment, books, traits, and experience must alter perception and choice, not merely decorate a profile.
 

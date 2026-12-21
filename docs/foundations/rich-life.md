@@ -114,6 +114,7 @@ Later milestones should continue expanding the kinds of real consequence a Threa
 
 Richness must not collapse into any of the following shortcuts:
 
+- **trait-to-life tables** — a gene, temperament or circumstance never maps straight to a passion, choice, feeling or behaviour; it acts only through the Body living what happens;
 - **biography length** — more prose is not more life;
 - **event count** — ten interchangeable incidents are not necessarily richer than three distinctive ones;
 - **variety for its own sake** — a checklist of locations or activity categories does not create individuality;

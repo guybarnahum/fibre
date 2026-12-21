@@ -9,10 +9,12 @@ const CANONICAL_PORTRAIT_AGE = 25;
 const DEFAULT_AGE_TOLERANCE_YEARS = 4;
 const EXISTING_ANCHOR_MATCH_YEARS = 2;
 
-// Derive a deterministic YYYY-MM-DD birthDate matching `entryAge` at `reGenesisAt`
-// via Birth Center's canonical `birthDateFor` (single source of truth).
-export function deriveReGenesisBirthDate({ priorBirthDate = null, entryAge, reGenesisAt } = {}) {
-  return birthDateFor({ civilBirthDate: priorBirthDate, entryAge, reGenesisAt });
+// Derive the deterministic YYYY-MM-DD birthDate matching `entryAge` at
+// `reGenesisAt` via Birth Center's canonical `birthDateFor` (single source of
+// truth): a clean start draws a new birthday by seed (the childhood lab seeds
+// each life with the re-genesis instant), never the prior one.
+export function deriveReGenesisBirthDate({ threadId, seed = null, entryAge, reGenesisAt } = {}) {
+  return birthDateFor({ threadId, seed: seed ?? reGenesisAt, entryAge, reGenesisAt });
 }
 
 // Decide whether an age-conditioned visual anchor must be generated & admitted
@@ -52,7 +54,7 @@ export function planPilotReGenesisCivilReissue({
     throw new TypeError("planPilotReGenesisCivilReissue requires thread.threadId");
   }
   const newBirthDate = deriveReGenesisBirthDate({
-    priorBirthDate: thread.birthDate ?? null,
+    threadId: thread.threadId,
     entryAge,
     reGenesisAt,
   });

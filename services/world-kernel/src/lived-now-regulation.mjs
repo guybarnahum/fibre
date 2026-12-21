@@ -6,7 +6,7 @@ import {DEFAULT_ORGANISM_POLICY,normalizeOrganismPolicy} from "#core/src/organis
 import { evaluateIntrinsicRegulation, sensoryExposure } from "#core/src/intrinsic-regulation.mjs";
 import { selectRegulationAttention } from "#core/src/regulation-attention.mjs";
 import { HAPPENINGS } from "#core/src/happening.mjs";
-import { bodyLevel, fade, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
+import { bodyLevel, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
 import {
   assessFlightPlanPresence,
   observationFromCurrentSituation,
@@ -22,8 +22,8 @@ import { latelyLivedByFamily, othersInMind, vicariousMoodMoments } from "./vicar
 import { closureMoodMoments, closureOf, contentmentOf } from "./reading-closure.mjs";
 import { competenceLevel, latelyLearned, learningMoments, noveltyLevel, unfinishedLearning } from "./knowledge.mjs";
 import { repeatedGroundName } from "./repeated-ground.mjs";
-import { bondOf, conversationDepletion, expectedRegard, longingOf, missingMoments, moodOf, READING_DOORS, regardOf, regardOfOther, regardShown, reunionJoy, selfStanding,
-  SLIGHT_GAP, stingHalfLife,
+import { standingPercept } from "#core/src/regard.mjs";
+import { bondOf, conversationDepletion, longingOf, missingMoments, moodOf, READING_DOORS, regardOf, regardOfOther, reunionJoy, selfStanding,
   socialEnergyEvidence, talkMoodMoments } from "./social-body.mjs";
 import {
   classifyExplorationContinuity,
@@ -250,37 +250,8 @@ function moodFor({thread,experienceStore,at,self,memoryJoy=[],lately={}}){
 const moodFrame=(mood,self)=>mood===null?{}:{mood:{level:mood.level,baseline:mood.baseline,
   evidenceRefs:self?.evidenceRefs?.length>0?[...self.evidenceRefs]:["self:mood"]}};
 
-// Status felt toward each person (ADR-0037): where they stand, and the
-// regard their latest acts showed against what this Body expected of them.
-// A slight is less than expected, recognition more. Being corrected before
-// others, left out, or refused by someone close stings at once.
-// Each sting or warmth fades back at the Body's standing persistence (body
-// levels B2): the gap an act opened, faded by the time since.
-// The sting an act leaves is the act's own (core/src/happening.mjs).
-const stingOf=(act)=>HAPPENINGS[act]?.self?.sting;
-function standingPercept({regards,bonds,self,at,standingLocus=null}){
-  const bondFor=(personRef)=>bonds.find(item=>item.personRef===personRef)?.bond??0;
-  const halfLife=stingHalfLife(standingLocus);
-  const since=(when)=>Math.max(0,Date.parse(at)-Date.parse(when));
-  const people=[],triggers=[];
-  for(const {person,regard} of regards){
-    const bond=bondFor(person.threadId);
-    const expected=expectedRegard({status:regard.expectedFrom??regard.status??0,bond,self:self?.self??0});
-    const acts=(regard.lately??[]).map(item=>({act:item.act,witnesses:item.witnesses??0,
-      gap:rounded(fade(regardShown(item.act)-expected,since(item.at??at),halfLife))}));
-    const slight=acts.filter(item=>item.gap< -SLIGHT_GAP).sort((a,b)=>a.gap-b.gap)[0]??null;
-    const recognition=acts.filter(item=>item.gap>SLIGHT_GAP).sort((a,b)=>b.gap-a.gap)[0]??null;
-    const evidenceRefs=[person.evidenceRef];
-    if(slight!==null&&stingOf(slight.act))triggers.push({family:"standing_flare",kind:stingOf(slight.act),
-      personRef:person.threadId,pressure:Math.min(1,-slight.gap),evidenceRefs});
-    const refusal=regard.refusedAt?fade(bond,since(regard.refusedAt),halfLife):0;
-    if(bond>0.3&&refusal>SLIGHT_GAP)triggers.push({family:"standing_flare",kind:"refusal_by_close_person",
-      personRef:person.threadId,pressure:refusal,evidenceRefs});
-    if((regard.status??0)!==0||slight!==null||recognition!==null)
-      people.push({personRef:person.threadId,status:regard.status??0,slight,recognition,evidenceRefs});
-  }
-  return {people,triggers};
-}
+// Status felt toward each person (ADR-0037): core standingPercept
+// (core/src/regard.mjs), shared with Genesis childhood (ADR-0053).
 
 function regardForThread({thread,otherThreadId,experienceStore,at,readCache=null}){
   const compute=()=>regardOf({experienceStore,threadId:thread.threadId,otherThreadId,at,trustLocus:trustLocus(thread),

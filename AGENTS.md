@@ -197,6 +197,8 @@ Rules:
 Fibre has a few canonical mechanisms. New work extends them; it never builds a parallel version, however convenient. A pull request that adds code resembling one of these names the mechanism it extends, or says why it cannot.
 
 ### The Body regulation contract
+**Fibre does not simulate a person; a Thread is one** ([Principle 1](docs/foundations/principles.md): a Thread is a life, not a process; [ADR-0052](docs/decisions/ADR-0052-one-body-path.md)). Everything a Thread feels, does, chooses, loves and becomes comes from one chain: **genome + Body → encounters and experiences → memories → who it becomes.** No shortcuts: no table, rule, prompt line, trait text or model judgement maps genes, circumstances or a personality straight to a feeling, a choice, a passion or a behaviour. This holds for the lived past (Genesis, [ADR-0053](docs/decisions/ADR-0053-childhood-that-forms-the-person.md)) exactly as for the present. Guy (Dec 21): "We are not simulating life, we are life… with no shortcuts(!) Don't simulate a person, be a person."
+
 Anything a Thread feels follows this one path:
 
 1. **World measures facts:** events, hours, counts, Body levels. A level that rises and fades uses `core/src/body-level.mjs` (`bodyLevel`, `inheritedHalfLife`). Inherited persistence reaches a level only through `locusOf` in `services/world-kernel/src/lived-now-regulation.mjs`.

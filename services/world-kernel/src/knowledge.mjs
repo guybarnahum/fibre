@@ -6,7 +6,8 @@
 // and how strongly, is the regulation core's and the genome's, as for every
 // other urge. Nothing here judges what is worth knowing; subjects are the
 // catalogue's own words for a work.
-import { bodyLevel, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
+import { HOUR_MS } from "#core/src/body-level.mjs";
+import { NOVELTY_OF, competenceFrom, noveltyFrom } from "#core/src/learning-level.mjs";
 import { contentWords } from "./conversation-shape.mjs";
 import { closeness } from "./meaning-vectors.mjs";
 import { sha256 } from "./persistence-common.mjs";
@@ -97,8 +98,6 @@ const sha=(text)=>sha256(text).slice(0,16);
 const wordsOf=(texts)=>new Set([...contentWords(texts)].map(word=>word.replace(/['’]s$/u,"")));
 
 const WEEK_HOURS=168;
-const NOVELTY_HALF_LIFE_HOURS=12;
-const COMPETENCE_HALF_LIFE_HOURS=8;
 const hoursBetween=(from,to)=>Math.max(0,(Date.parse(to)-Date.parse(from))/HOUR_MS);
 const weekBefore=(at)=>new Date(Date.parse(at)-WEEK_HOURS*HOUR_MS).toISOString();
 const learningOf=({experienceStore,threadId,at})=>experienceStore?.listLearning?.(threadId,{since:weekBefore(at),until:at})??[];
@@ -111,15 +110,13 @@ const learningOf=({experienceStore,threadId,at})=>experienceStore?.listLearning?
 // more persistent its inherited exploration. The Body's core reads it as it
 // reads any novelty: below the species floor, hunger for something new;
 // above it, something new has just answered it.
-const NOVELTY_OF=Object.freeze({discovery:1,new:0.5,some_new:0.25});
 export function noveltyLevel({experienceStore,threadId,at,persistence=0}){
   const readings=experienceStore?.listEngagementReadings?.(threadId,{since:weekBefore(at),until:at,limit:96})??[];
   const events=[...learningOf({experienceStore,threadId,at}).filter(item=>item.learning==="discovery")
     .map(item=>({at:item.at,size:NOVELTY_OF.discovery})),
     ...readings.filter(item=>NOVELTY_OF[item.reading]!==undefined&&item.reading!=="discovery")
       .map(item=>({at:item.at,size:NOVELTY_OF[item.reading]}))];
-  return Math.round(bodyLevel({at,events,bound:{saturate:1},
-    halfLife:inheritedHalfLife(NOVELTY_HALF_LIFE_HOURS*HOUR_MS,persistence)}).level*1e6)/1e6;
+  return noveltyFrom({at,events,persistence});
 }
 
 // What learning lately did for this Thread, as felt moments its mood takes
@@ -135,9 +132,8 @@ export function learningMoments({experienceStore,threadId,at}){
 // level for its `mastery_itch` urge, fading with the hours as its inheritance
 // makes it.
 export function competenceLevel({experienceStore,threadId,at,persistence=0}){
-  const events=learningOf({experienceStore,threadId,at}).filter(item=>item.learning==="depth").map(item=>({at:item.at,size:1}));
-  return Math.round(bodyLevel({at,events,bound:{saturate:1},
-    halfLife:inheritedHalfLife(COMPETENCE_HALF_LIFE_HOURS*HOUR_MS,persistence)}).level*1e6)/1e6;
+  const events=learningOf({experienceStore,threadId,at}).filter(item=>item.learning==="depth");
+  return competenceFrom({at,events,persistence});
 }
 
 // Books this Thread began and means to go on with, for its Body: how long

@@ -8,6 +8,8 @@ import { bodyLevel, DAY_MS, fade, heldFade, HOUR_MS, inheritedHalfLife, saturate
 import { talksOf, tookItsMind } from "./engagement.mjs";
 import { encountersOf, NON_MET_DOORS, normalizeEntity } from "./encounters.mjs";
 import { HAPPENINGS, TONES, TRUST_KINDS, slightOf } from "#core/src/happening.mjs";
+import { SLIGHT_GAP, expectedRegard, regardShown, stingHalfLife } from "#core/src/regard.mjs";
+export { SLIGHT_GAP, expectedRegard, regardShown, stingHalfLife };
 import { episodes, personHappenings, regardHappenings, regardShownHappenings, talkHappenings } from "./happenings.mjs";
 
 const days=(from,to)=>(Date.parse(to)-Date.parse(from))/DAY_MS;
@@ -149,10 +151,7 @@ const SLIGHT_FRESH_DAYS=1;
 // A sting or a warmth (body levels B2) fades back at this Body's standing
 // persistence: half of it in twelve hours for the species, longer for a Body
 // that holds on to such things. After a week nothing is left to feel.
-export const SLIGHT_GAP=0.25;
-const STING_HALF_LIFE_MS=12*HOUR_MS;
 const STING_DAYS=7;
-export const stingHalfLife=(standingLocus)=>inheritedHalfLife(STING_HALF_LIFE_MS,standingLocus?.persistence??0);
 
 // The acts of regard between this Thread and one person, newest first, from
 // the happenings between them (happenings.mjs): what it perceived in
@@ -178,13 +177,7 @@ function heldOf(treated,locus){
   return (1-revised)*priorOf(locus)+revised*treated;
 }
 
-// The regard this Body expects from a person: more from one it feels below
-// it, more from one it is close to, more when it feels it counts here.
-export function expectedRegard({status=0,bond=0,self=0}){
-  return 0.5*(-status)+0.3*bond+0.2*self;
-}
-// The regard an act toward this Thread shows.
-export const regardShown=(act)=>-liftOf(act);
+// The regard expected and shown: core/src/regard.mjs.
 
 // Where this Thread feels it stands in general (ADR-0037): what it holds of
 // everyone it has lived regard with, each weighed by how much, lowered by

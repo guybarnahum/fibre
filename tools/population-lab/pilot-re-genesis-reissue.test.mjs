@@ -10,36 +10,13 @@ import {
   planPilotReGenesisCivilReissue,
 } from "./pilot-re-genesis-reissue.mjs";
 
-test("deriveReGenesisBirthDate preserves calendar birthday across leap years and hits exact entryAge", () => {
-  assert.equal(
-    deriveReGenesisBirthDate({
-      priorBirthDate: "2004-03-18",
-      entryAge: 34,
-      reGenesisAt: "2026-12-21T12:00:00.000Z",
-    }),
-    "1992-03-18",
-  );
-  // Birthday later in the calendar year than reGenesisAt shifts birthYear back by 1
-  assert.equal(
-    deriveReGenesisBirthDate({
-      priorBirthDate: "2004-12-28",
-      entryAge: 19,
-      reGenesisAt: "2026-12-21T12:00:00.000Z",
-    }),
-    "2006-12-28",
-  );
-  // Feb 29 clamps cleanly to Feb 28 on non-leap years and matches Birth Center's birthDateFor
-  const leapDerived = deriveReGenesisBirthDate({
-    priorBirthDate: "2004-02-29",
-    entryAge: 33,
-    reGenesisAt: "2026-12-21T12:00:00.000Z",
-  });
-  assert.equal(leapDerived, "1993-02-28");
-  assert.equal(
-    leapDerived,
-    birthDateFor({ civilBirthDate: "2004-02-29", entryAge: 33, reGenesisAt: "2026-12-21T12:00:00.000Z" }),
-  );
-  assert.throws(() => deriveReGenesisBirthDate({ entryAge: 15, reGenesisAt: "2026-12-21T12:00:00.000Z" }), /18\.\.45/u);
+test("deriveReGenesisBirthDate is Birth Center's birthDateFor: a new birthday by seed that hits exact entryAge", () => {
+  const at = "2026-12-21T12:00:00.000Z";
+  const derived = deriveReGenesisBirthDate({ threadId: "thr_reissue_a", entryAge: 34, reGenesisAt: at });
+  assert.equal(derived, birthDateFor({ threadId: "thr_reissue_a", seed: at, entryAge: 34, reGenesisAt: at }));
+  assert.equal(Number(derived.slice(0, 4)), 2026 - 34 - (derived.slice(5) <= "12-21" ? 0 : 1));
+  assert.notEqual(derived.slice(5), deriveReGenesisBirthDate({ threadId: "thr_reissue_b", entryAge: 34, reGenesisAt: at }).slice(5));
+  assert.throws(() => deriveReGenesisBirthDate({ threadId: "thr_reissue_a", entryAge: 15, reGenesisAt: at }), /18\.\.45/u);
 });
 
 test("needsAgeAnchorForEntryAge keeps ages 21-29 on canonical 25 portrait and requires anchor for shifted ages", () => {
@@ -77,7 +54,7 @@ test("ADR-0053 civil reissue orchestrates World birthDate, Presentation projecti
     priorFid: { credentialId: "fid_cred_rev1", revision: 1 },
   });
 
-  assert.equal(plan.newBirthDate, "1985-05-10");
+  assert.equal(plan.newBirthDate, birthDateFor({ threadId: thread.threadId, seed: "2026-12-21T12:00:00.000Z", entryAge: 41, reGenesisAt: "2026-12-21T12:00:00.000Z" }));
   assert.equal(plan.ageAnchor.required, true);
   assert.deepEqual(plan.steps, [
     "update_world_birth_date",
@@ -106,7 +83,7 @@ test("ADR-0053 civil reissue orchestrates World birthDate, Presentation projecti
       async getActive() { return state.activeFid; },
       async cut({ threadId }) {
         callOrder.push("fid_cut");
-        assert.equal(state.presentationBirthDate, "1985-05-10", "Presentation birthDate must sync before FID cut");
+        assert.equal(state.presentationBirthDate, plan.newBirthDate, "Presentation birthDate must sync before FID cut");
         assert.equal(state.admittedAnchorRef, "obj_anchor_age41", "Age anchor must be admitted before FID cut");
         const next = {
           credentialId: "fid_cred_rev2",

@@ -14,6 +14,7 @@ import { DatabaseSync } from "node:sqlite";
 import { composeChildhood } from "#services/birth-center/src/childhood-passes.mjs";
 import { formatGenesisLabReport, runGenesisLab } from "./genesis-lab.mjs";
 import { createProgress } from "../shared/progress.mjs";
+import { DEFAULT_ORGANISM_POLICY, normalizeOrganismPolicy } from "#core/src/organism-policy.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const digest = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 32);
@@ -51,9 +52,15 @@ export function fakeAdapter() {
   return { async invoke(request) {
     const output = fill(request.responseSchema);
     if (output.windows) output.windows = request.input.windows.map((w) => ({ windowId: w.windowId, situation: `situation ${w.windowId} (fake)` }));
-    if (request.input.taken) output.episodes = request.input.taken.map((t, i) => ({ ...fill(request.responseSchema.properties.episodes.items, `episode_${i}`), structureId: t.structureId }));
-    if (output.memories && request.input.episodes) output.memories = request.input.episodes.map((e) => ({ episodeIndex: e.episodeIndex, outcome: "remembered",
-      rememberedContent: `memory of episode ${e.episodeIndex} (fake)`, rememberedMeaning: null, salience: e.episodeIndex === 0 ? "high" : "low" }));
+    if (request.input.offered) {
+      const someone = request.input.household.members[0]?.name ?? "Someone";
+      output.episodes = request.input.offered.slice(0, 2).map((o, i) => ({ structureId: o.structureId, doing: i === 0 ? "kicking a ball (fake)" : `${o.structureId} (fake)`,
+        observableAction: `episode ${i} (fake)`, people: [someone], place: "the compound (fake)",
+        happenings: i === 0 ? [{ happened: "achieved", to: "self", by: "self", struck: null }, { happened: "credited", to: "self", by: someone, struck: null }] : [] }));
+    }
+    if (output.memories && request.input.episodes) output.memories = request.input.episodes.map((e) => ({ episodeIndex: e.episodeIndex,
+      rememberedContent: `memory of episode ${e.episodeIndex} (fake, ${e.clarity})`, rememberedMeaning: null }));
+    if (output.interests && request.input.memories) output.interests = [{ subject: "a ball (fake)", draw: "fake", evidence: request.input.memories.slice(0, 1).map((m) => m.memoryRef) }];
     return { output, provenance: { provider: "fake", modelId: "fake", usage: { inputTokens: 0, outputTokens: 0 } } };
   } };
 }
@@ -82,7 +89,15 @@ async function modelAdapterFor(spec, cacheDir) {
   } };
 }
 
-export function candidateGeneratorFor({ modelAdapter, model, kept = [], progress = createProgress(), cohortSize = null }) {
+// The organism policy the World runs on (staging), so a childhood is felt by
+// the same Body as the present it enters; the core default when none is found.
+export function worldOrganismPolicy(file = path.join(ROOT, "infra/deployments/world-kernel/cloudflare/wrangler.jsonc")) {
+  if (!existsSync(file)) return DEFAULT_ORGANISM_POLICY;
+  const found = /"FIBRE_ORGANISM_POLICY"\s*:\s*("(?:[^"\\]|\\.)*")/u.exec(readFileSync(file, "utf8"));
+  return found ? normalizeOrganismPolicy(JSON.parse(JSON.parse(found[1]))) : DEFAULT_ORGANISM_POLICY;
+}
+
+export function candidateGeneratorFor({ modelAdapter, model, kept = [], progress = createProgress(), cohortSize = null, organismPolicy = DEFAULT_ORGANISM_POLICY }) {
   // Names already given to household members in this cohort, so households differ.
   const usedNames = new Set();
   return async ({ member, reGenesisAt, workingCopyPath }) => {
@@ -92,7 +107,7 @@ export function candidateGeneratorFor({ modelAdapter, model, kept = [], progress
     finally { db.close(); }
     const usageCalls = [];
     const candidate = await composeChildhood({ thread: { ...state, threadId: member.threadId }, reGenesisAt, seed: reGenesisAt, modelAdapter,
-      avoidNames: [...usedNames],
+      avoidNames: [...usedNames], organismPolicy,
       onCall: ({ id, step, steps, windowId, name, provenance }) => {
         progress.update(`Childhood lab · Thread ${kept.length + 1}${cohortSize ? `/${cohortSize}` : ""} ${name} · ${step}/${steps} ${id.replace("genesis.childhood-", "")}${windowId ? ` ${windowId}` : ""}`);
         usageCalls.push({ pass: id.replace("genesis.childhood-", ""), model: provenance?.modelId ?? model,
@@ -101,7 +116,10 @@ export function candidateGeneratorFor({ modelAdapter, model, kept = [], progress
       } });
     for (const m of candidate.household.members) usedNames.add(m.name.split(/\s+/u)[0]);
     kept.push(candidate);
-    progress.note(`  ${candidate.civil.name}: entry ${candidate.entryAge}, ${candidate.household.strata.faith}, ${candidate.household.strata.class}, ${candidate.household.strata.structure}, ${candidate.episodes.length} episodes`);
+    const loves = candidate.formation.interests.map((i) => i.subject).join("; ");
+    const cut = candidate.quality.truncated.length + candidate.quality.foreignScript.length;
+    progress.note(`  ${candidate.civil.name}: entry ${candidate.entryAge}, ${candidate.household.strata.faith}, ${candidate.household.strata.class}, ${candidate.household.strata.structure}, ${candidate.episodes.length} episodes, kept ${candidate.lifeCourse.kept.length}${cut ? `, ${cut} cut-off` : ""}`);
+    progress.note(`    loves: ${loves}`);
     return { ...candidate, usageCalls };
   };
 }
@@ -123,7 +141,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const progress = createProgress();
   progress.note(`Childhood lab: re-genesis at ${o.reGenesisAt} (to resume, run again with --re-genesis-at ${o.reGenesisAt})`);
   const result = await runGenesisLab({ snapshotPath, outDir, only: o.only, count: o.count, reGenesisAt: o.reGenesisAt,
-    candidateGenerator: candidateGeneratorFor({ modelAdapter, model: o.model.split(":")[1] ?? o.model, kept, progress, cohortSize: o.only?.length ?? o.count }),
+    candidateGenerator: candidateGeneratorFor({ modelAdapter, model: o.model.split(":")[1] ?? o.model, kept, progress, cohortSize: o.only?.length ?? o.count,
+      organismPolicy: worldOrganismPolicy() }),
     defaultModel: o.model.split(":")[1] ?? o.model });
   progress.done();
   writeFileSync(path.join(outDir, "candidates.json"), JSON.stringify(kept, null, 1));

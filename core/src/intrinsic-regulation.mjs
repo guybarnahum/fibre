@@ -5,7 +5,7 @@
 // No other module in Fibre may compute felt needs, satisfactions, or rewards.
 import {URGE_FAMILY_BY_NAME,SPECIES_STANDARD_ORIENTATION} from "./inherited-urges.mjs";
 import {normalizeOrganismPolicy,organismPolicyDigest,legacySensitivity} from "./organism-policy.mjs";
-import {ENMITY_TURN,HAPPENINGS,attitudeFor} from "./happening.mjs";
+import {ENMITY_TURN,attitudeFor} from "./happening.mjs";
 import {
   finite,
   isAllowedTriggerKind,
@@ -213,42 +213,6 @@ function feltUrges({drives,policy,urgeProjection,previousUrges=[],asOf,percept=n
       felt,pressing:pressure>=threshold,
     };
   });
-}
-
-// How strongly each inherited family leans (its gain, -1..1), for Fibre's own
-// deterministic choices outside cognition: in Genesis, which offered
-// affordances a child takes up (ADR-0053). Read here, where the genome is
-// read; it is never a feeling and never reaches a model.
-export function inheritedLeanings(urgeProjection = []) {
-  const leanings = {};
-  for (const gene of Array.isArray(urgeProjection) ? urgeProjection : []) {
-    const gain = Number(gene?.positions?.gain);
-    if (typeof gene?.family === "string" && Number.isFinite(gain)) leanings[gene.family] = Math.max(-1, Math.min(1, gain));
-  }
-  return Object.freeze(leanings);
-}
-
-// How strongly a child is pulled back to a pursuit by how it went, through
-// its inherited leanings (ADR-0053): progress satisfies the mastery itch as
-// much as that itch is strong; a setback pushes away, less for a persistent
-// child; regard (credited, overlooked, corrected publicly: core's words)
-// counts as much as standing matters to it; an explorer's pull fades with
-// each repeat. Recent outcomes weigh most. Returns -1..1; the Body's answer to
-// lived outcomes, never a choice made for the child.
-export function pursuitPull({ outcomes = [], urgeProjection = [] }) {
-  const positions = (family) => (Array.isArray(urgeProjection) ? urgeProjection : []).find((gene) => gene?.family === family)?.positions ?? {};
-  const value = (number) => (Number.isFinite(Number(number)) ? Number(number) : 0);
-  const mastery = 1 + value(positions("mastery_itch").gain);
-  const persistence = Math.max(0, Math.min(1, 0.5 + 0.5 * value(positions("mastery_itch").persistence)));
-  const standing = 1 + value(positions("standing").gain);
-  const drift = 0.12 * Math.max(0, value(positions("exploration").gain));
-  let pull = 0;
-  outcomes.forEach((outcome, index) => {
-    const progress = outcome.progress > 0 ? 0.35 * mastery : outcome.progress < 0 ? -0.3 * (1.2 - persistence) : 0.05 * mastery;
-    const lift = outcome.regard ? HAPPENINGS[outcome.regard]?.self?.lift ?? 0 : 0;
-    pull = 0.6 * pull + progress - 0.3 * lift * standing - (index > 0 ? drift : 0);
-  });
-  return Math.max(-1, Math.min(1, Math.round(pull * 1000) / 1000));
 }
 
 export function threadRegulatorProfile(runtimeBaselines = {}) {

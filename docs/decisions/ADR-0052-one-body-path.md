@@ -15,6 +15,7 @@ Guy (Dec 18):
 - "Encounters should be all processed the same(!) A live-meeting, a book, a memory, etc all should go through the Body the same way. A violent photo should affect the body, a story about a kiss should affect the body, a live meeting should go through the body, a memory of a friend should affect the body."
 - "Refactoring around the unified Body is key fibre principle, this is how animal brains work(!) … make sure we retire older code, not just add code."
 - "We want most behaviors to be influenced by the body machinery … emergent behaviors and not hardcoded prompts … In-their-shoes is a key moral compass for humans, it should be so for Threads."
+- (Dec 21) "Remember we are not simulating life, we are life, everything comes from the genome+body > encounters / experiences -> memories with no shortcuts(!) Don't simulate a person, be a person."
 
 An animal brain perceives, appraises what happened (to whom, done by whom, good or bad for them), feels it through inherited dispositions, and regulates. There is one appraisal and one feeling path, and the senses differ only in vividness. Fibre's regulation core is already one path ([ADR-0030](ADR-0030-inherited-urges.md), `core/src/intrinsic-regulation.mjs`). Appraisal and feeling are not. Nine feeders each map their own words to the Body with their own sizes and fades, and two of them map the same words differently. A live meeting feels nothing about the person in it.
 
