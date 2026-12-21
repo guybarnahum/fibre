@@ -215,6 +215,19 @@ function feltUrges({drives,policy,urgeProjection,previousUrges=[],asOf,percept=n
   });
 }
 
+// How strongly each inherited family leans (its gain, -1..1), for Fibre's own
+// deterministic choices outside cognition: in Genesis, which offered
+// affordances a child takes up (ADR-0053). Read here, where the genome is
+// read; it is never a feeling and never reaches a model.
+export function inheritedLeanings(urgeProjection = []) {
+  const leanings = {};
+  for (const gene of Array.isArray(urgeProjection) ? urgeProjection : []) {
+    const gain = Number(gene?.positions?.gain);
+    if (typeof gene?.family === "string" && Number.isFinite(gain)) leanings[gene.family] = Math.max(-1, Math.min(1, gain));
+  }
+  return Object.freeze(leanings);
+}
+
 export function threadRegulatorProfile(runtimeBaselines = {}) {
   plainObject("runtimeBaselines", runtimeBaselines);
   const sensitivity = { ...DEFAULT_SENSITIVITY };

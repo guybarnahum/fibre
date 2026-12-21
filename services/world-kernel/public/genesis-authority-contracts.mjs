@@ -15,6 +15,11 @@ export {
   sampleEventStructuresV3,
 } from "../src/genesis-event-structure-pool.mjs";
 export {
+  GENESIS_EVENT_STRUCTURE_POOL_V4,
+  LIFE_DOMAINS,
+  sampleEventStructuresV4,
+} from "../src/genesis-life-structures.mjs";
+export {
   GENESIS_SPARSE_HISTORY_NOTICE,
   assertHistoricalEnvelopeRealized,
   buildHistoricalEnvelopePlan,

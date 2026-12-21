@@ -2,6 +2,9 @@
 // Runs provider-facing Thread birth, parentage, and Genesis childhood generation.
 export {
   GENESIS_EVENT_STRUCTURE_POOL_V3,
+  GENESIS_EVENT_STRUCTURE_POOL_V4,
+  LIFE_DOMAINS,
+  sampleEventStructuresV4,
   GENESIS_HISTORICAL_REALIZATION_RESPONSE_SCHEMA,
   GENESIS_PASS_B_INPUT_VERSION,
   GENESIS_PASS_B_POLICY,

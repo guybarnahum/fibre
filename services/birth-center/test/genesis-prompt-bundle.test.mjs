@@ -20,6 +20,12 @@ const EXPECTED_PROMPT_IDS = Object.freeze([
   "genesis.meaning-reinterpretation.base",
   "genesis.meaning-reinterpretation-restraint",
   "genesis.meaning-reinterpretation",
+  // ADR-0053: Birth Center v4 childhood passes.
+  "genesis.childhood-household",
+  "genesis.childhood-life-course",
+  "genesis.childhood-episodes",
+  "genesis.childhood-memories",
+  "genesis.childhood-formation",
 ].sort());
 
 test("Birth Center Worker prompt bundle is byte-for-byte equivalent to canonical prompt assets", () => {
