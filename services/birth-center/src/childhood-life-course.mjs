@@ -6,7 +6,8 @@
 // cognition, with a witness), and which pursuits come back in later windows.
 // Historical cognition never sees the genome: it receives only what was
 // taken. No model call here.
-import { inheritedLeanings } from "#core/src/intrinsic-regulation.mjs";
+import { inheritedLeanings, pursuitPull } from "#core/src/intrinsic-regulation.mjs";
+import { affordanceTried } from "./childhood-affordances.mjs";
 import { GENESIS_EVENT_STRUCTURE_POOL_V4, canonicalJson, sampleEventStructuresV4, sha256 } from "./genesis-development-contracts.mjs";
 
 export const CHILDHOOD_LIFE_COURSE_VERSION = "fibre-childhood-life-course-v1";
@@ -84,51 +85,92 @@ const DOMAIN = new Map(GENESIS_EVENT_STRUCTURE_POOL_V4.map((item) => [item.struc
 const PURSUIT_START = new Set(["ges_v4_pursuit_first_try", "ges_v4_collection_or_hobby"]);
 const PURSUIT_AGAIN = ["ges_v4_pursuit_practice_again", "ges_v4_pursuit_shown_to_others"];
 const POOL = new Map(GENESIS_EVENT_STRUCTURE_POOL_V4.map((item) => [item.structure.structureId, item]));
+// A pursuit comes back while the Body still pulls the child to it; one left
+// unpractised for this many windows fades.
+const KEEP_PULL = -0.1;
+const FADES_AFTER = 3;
+export const REGARD_SEEN = Object.freeze({ praised: "credited", ignored: "overlooked", corrected_publicly: "corrected_publicly", nobody: null });
 
-// The whole deterministic life course: per window, the offer, the weights,
-// what was taken, and the pursuits that carry on. Each pursuit a child takes
-// up is offered again in later windows while it continues; whether it
-// continues is drawn per window (mastery and exploration keep it longer).
-export function planLifeCourse({ threadId, seed, entryAge, urgeProjection = [] }) {
+// The life course, window by window: Fibre offers, the child takes up by its
+// leanings, and after each window the outcomes of its pursuits (how they went,
+// how others met them) set, through the Body (core `pursuitPull`), whether
+// each pursuit comes back. Pursuits start from what is actually around the
+// child (childhood-affordances.mjs). Deterministic by seed and outcomes.
+export function createLifeCourse({ threadId, seed, entryAge, urgeProjection = [], around = [] }) {
   const temperament = temperamentOf(urgeProjection);
-  const keep = Math.min(0.9, 0.6 + 0.2 * ((temperament.pursuit ?? 1) - 1));
+  const leanings = inheritedLeanings(urgeProjection);
   const pursuits = [];
-  const windows = lifeWindows(entryAge).map((window) => {
-    const windowSeed = `${seed}:${threadId}:${window.windowId}`;
-    let offered = sampleEventStructuresV4(undefined, window, { seed: windowSeed, count: OFFERS_PER_WINDOW }).map((item) => item.structure.structureId);
-    const live = pursuits.filter((pursuit) => pursuit.continuing);
-    // A continuing pursuit is offered again, in place of the last-ranked offer.
-    for (const pursuit of live) {
-      const again = PURSUIT_AGAIN.find((id) => POOL.get(id).structure.developmentalRange.minAge <= window.maxAge && !offered.includes(id));
-      if (again) offered = [...offered.slice(0, -1), again];
-    }
-    const weightOf = (id) => {
-      const base = temperament[DOMAIN.get(id)] ?? 1;
-      return round(PURSUIT_AGAIN.includes(id) && live.length > 0 ? base * 1.6 : base);
-    };
-    const weights = Object.fromEntries(offered.map((id) => [id, weightOf(id)]));
-    // Weighted draw without replacement (Efraimidis–Spirakis keys).
-    const taken = [...offered].map((id) => ({ id, key: unit(`${windowSeed}:take:${id}`) ** (1 / weights[id]) }))
-      .sort((a, b) => b.key - a.key).slice(0, TAKEN_PER_WINDOW).map((item) => item.id);
-    for (const id of taken) if (PURSUIT_START.has(id)) {
-      pursuits.push({ pursuitRef: `pursuit_${pursuits.length + 1}`, startedIn: window.windowId, continuing: true });
-    }
-    for (const pursuit of pursuits) if (pursuit.continuing && pursuit.startedIn !== window.windowId) {
-      pursuit.continuing = unit(`${windowSeed}:keep:${pursuit.pursuitRef}`) < keep;
-    }
-    const carried = taken.some((id) => PURSUIT_AGAIN.includes(id)) ? live.map((pursuit) => pursuit.pursuitRef) : [];
-    return Object.freeze({ ...window, offered: Object.freeze(offered), weights: Object.freeze(weights),
-      taken: Object.freeze(taken.map((id) => Object.freeze({ structureId: id, domain: DOMAIN.get(id),
-        abstractSituation: POOL.get(id).structure.abstractSituation,
-        ...(PURSUIT_START.has(id) ? { startsPursuit: pursuits.find((p) => p.startedIn === window.windowId)?.pursuitRef } : {}),
-        ...(PURSUIT_AGAIN.includes(id) && carried.length > 0 ? { pursuitRefs: Object.freeze([...carried]) } : {}),
-      }))) });
+  const record = [];
+  const windows = lifeWindows(entryAge);
+  return Object.freeze({
+    entryAge, temperament, windows,
+    next(window) {
+      const windowSeed = `${seed}:${threadId}:${window.windowId}`;
+      let offered = sampleEventStructuresV4(undefined, window, { seed: windowSeed, count: OFFERS_PER_WINDOW }).map((item) => item.structure.structureId);
+      const live = pursuits.filter((pursuit) => pursuit.continuing).sort((a, b) => b.pull - a.pull);
+      for (const pursuit of live) {
+        const again = PURSUIT_AGAIN.find((id) => POOL.get(id).structure.developmentalRange.minAge <= window.maxAge && !offered.includes(id));
+        if (again) offered = [...offered.slice(0, -1), again];
+      }
+      const strongest = live[0]?.pull ?? 0;
+      const weights = Object.fromEntries(offered.map((id) => [id,
+        round((temperament[DOMAIN.get(id)] ?? 1) * (PURSUIT_AGAIN.includes(id) && live.length > 0 ? 1 + Math.max(0, strongest) + 0.3 : 1))]));
+      const takenIds = [...offered].map((id) => ({ id, key: unit(`${windowSeed}:take:${id}`) ** (1 / weights[id]) }))
+        .sort((a, b) => b.key - a.key).slice(0, TAKEN_PER_WINDOW).map((item) => item.id);
+      const assigned = new Set();
+      const taken = takenIds.map((id) => {
+        const item = { structureId: id, domain: DOMAIN.get(id), abstractSituation: POOL.get(id).structure.abstractSituation };
+        if (PURSUIT_START.has(id)) {
+          const affordance = affordanceTried({ around, leanings, tried: pursuits.map((p) => p.what), seed: windowSeed });
+          if (affordance) {
+            const pursuit = { pursuitRef: `pursuit_${pursuits.length + 1}`, what: affordance.what, startedIn: window.windowId,
+              lastIn: window.windowId, outcomes: [], pull: 0, continuing: true };
+            pursuits.push(pursuit);
+            return Object.freeze({ ...item, pursuit: Object.freeze({ pursuitRef: pursuit.pursuitRef, what: pursuit.what, startsNow: true }) });
+          }
+        }
+        if (PURSUIT_AGAIN.includes(id)) {
+          const pursuit = live.find((p) => !assigned.has(p.pursuitRef));
+          if (pursuit) {
+            assigned.add(pursuit.pursuitRef);
+            pursuit.lastIn = window.windowId;
+            return Object.freeze({ ...item, pursuit: Object.freeze({ pursuitRef: pursuit.pursuitRef, what: pursuit.what, startsNow: false }) });
+          }
+        }
+        return Object.freeze(item);
+      });
+      record.push({ windowId: window.windowId, offered, weights, taken: takenIds });
+      return Object.freeze({ ...window, offered: Object.freeze(offered), weights: Object.freeze(weights), taken: Object.freeze(taken) });
+    },
+    // outcomes: [{ pursuitRef, progress: 1|0|-1, regard: core regard word | null }]
+    settle(window, outcomes = []) {
+      const index = windows.findIndex((w) => w.windowId === window.windowId);
+      for (const pursuit of pursuits) {
+        const now = outcomes.filter((o) => o.pursuitRef === pursuit.pursuitRef);
+        if (now.length > 0) {
+          pursuit.outcomes.push(...now.map(({ progress, regard }) => ({ progress, regard: regard ?? null })));
+          pursuit.pull = pursuitPull({ outcomes: pursuit.outcomes, urgeProjection });
+          pursuit.continuing = pursuit.pull > KEEP_PULL;
+        } else if (pursuit.continuing && index - windows.findIndex((w) => w.windowId === pursuit.lastIn) >= FADES_AFTER) {
+          pursuit.continuing = false;
+        }
+      }
+    },
+    pursuits() { return Object.freeze(pursuits.map((p) => Object.freeze({ ...p, outcomes: Object.freeze([...p.outcomes]) }))); },
+    witnessDigest() {
+      return `sha256:${sha256(canonicalJson({ version: CHILDHOOD_LIFE_COURSE_VERSION, threadId, seed, entryAge, temperament,
+        around: around.map((a) => a.what), windows: record, pursuits: pursuits.map((p) => ({ ref: p.pursuitRef, what: p.what, outcomes: p.outcomes })) }))}`;
+    },
   });
-  const witness = { version: CHILDHOOD_LIFE_COURSE_VERSION, threadId, seed, entryAge, temperament,
-    windows: windows.map((w) => ({ windowId: w.windowId, offered: w.offered, weights: w.weights, taken: w.taken.map((t) => t.structureId) })) };
-  return Object.freeze({ entryAge, temperament, windows: Object.freeze(windows),
-    pursuits: Object.freeze(pursuits.map((pursuit) => Object.freeze({ ...pursuit }))),
-    witnessDigest: `sha256:${sha256(canonicalJson(witness))}` });
+}
+
+// The whole course with no outcomes yet (every pursuit holds while practised):
+// what Fibre offers and the child takes up, for dry runs and checks.
+export function planLifeCourse({ threadId, seed, entryAge, urgeProjection = [], around = [] }) {
+  const course = createLifeCourse({ threadId, seed, entryAge, urgeProjection, around });
+  const windows = course.windows.map((window) => { const planned = course.next(window); course.settle(window, []); return planned; });
+  return Object.freeze({ entryAge, temperament: course.temperament, windows: Object.freeze(windows), pursuits: course.pursuits(),
+    witnessDigest: course.witnessDigest() });
 }
 
 // The household's strata, fixed by Fibre before any model writes the

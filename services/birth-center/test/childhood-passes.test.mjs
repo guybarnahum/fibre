@@ -73,3 +73,46 @@ test("a life keeps at most six core memories, the most salient, one per window",
   assert.equal(new Set(windows).size, 6);
   assert.equal(chooseCore(memories.map((m) => ({ ...m, salience: "low" }))).size, 0);
 });
+
+// Passions are not assigned: the world offers particular things, the child's
+// leanings choose what it tries, and how it goes, through the Body, decides
+// whether it comes back.
+test("each childhood has its own world of particular pursuits, reachable by its faith and class", async () => {
+  const { localAffordancesFor } = await import("../src/childhood-affordances.mjs");
+  const strata = (faith, klass) => ({ faith, class: klass });
+  const a = localAffordancesFor({ threadId: "thr_a", seed: "s", strata: strata("Muslim", "poor") }).map((x) => x.what);
+  const b = localAffordancesFor({ threadId: "thr_b", seed: "s", strata: strata("Ethiopian Orthodox", "comfortable") }).map((x) => x.what);
+  assert.equal(a.length, 10);
+  assert.ok(a.filter((w) => b.includes(w)).length < 8, "two childhoods had the same world");
+  assert.ok(!a.some((w) => /piano|zema|gospel|telescope/u.test(w)), "a poor Muslim household reached a piano, zema, gospel or a telescope");
+});
+
+test("what a child tries follows its leanings; whether it comes back follows how it went, through the Body", async () => {
+  const { CHILDHOOD_AFFORDANCES, affordanceTried } = await import("../src/childhood-affordances.mjs");
+  const { createLifeCourse } = await import("../src/childhood-life-course.mjs");
+  const tries = (leanings) => {
+    const kinds = { making: 0, social: 0 };
+    for (let i = 0; i < 200; i += 1) {
+      const tried = affordanceTried({ around: CHILDHOOD_AFFORDANCES, leanings, seed: `s${i}` });
+      for (const tag of tried.tags) if (tag in kinds) kinds[tag] += 1;
+    }
+    return kinds;
+  };
+  assert.ok(tries({ mastery_itch: 0.9, social_contact: -0.9 }).making > tries({ mastery_itch: -0.9, social_contact: 0.9 }).making);
+  const genes = (mastery, standing) => [{ family: "mastery_itch", positions: { gain: mastery, persistence: mastery } }, { family: "standing", positions: { gain: standing } }];
+  const lasts = (urgeProjection, outcome) => {
+    const course = createLifeCourse({ threadId: "thr_p", seed: "s", entryAge: 30, urgeProjection,
+      around: [{ what: "a carpenter's workshop two doors down", tags: ["making"] }] });
+    let pursuit = null;
+    for (const window of course.windows) {
+      const planned = course.next(window);
+      const p = planned.taken.find((t) => t.pursuit)?.pursuit;
+      if (p) pursuit = p;
+      course.settle(window, p ? [{ pursuitRef: p.pursuitRef, ...outcome }] : []);
+      if (pursuit && !course.pursuits().find((x) => x.pursuitRef === pursuit.pursuitRef).continuing) return false;
+    }
+    return pursuit !== null;
+  };
+  assert.equal(lasts(genes(0.5, 0), { progress: 1, regard: "credited" }), true, "a pursuit that went well and was praised did not last");
+  assert.equal(lasts(genes(-0.5, 0.8), { progress: -1, regard: "corrected_publicly" }), false, "a pursuit that went badly and was mocked lasted for a child who cares how it stands");
+});
