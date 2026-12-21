@@ -19,7 +19,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const digest = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 32);
 
 export function options(argv) {
-  const o = { snapshot: null, only: null, count: 8, model: "openai:gpt-5.6-sol", fake: false, out: null, reGenesisAt: new Date().toISOString() };
+  // The re-genesis instant seeds every life; by default the start of the UTC
+  // day, so a run stopped midway resumes from the cache when run again.
+  const o = { snapshot: null, only: null, count: 8, model: "openai:gpt-5.6-sol", fake: false, out: null,
+    reGenesisAt: `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z` };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i], next = () => argv[++i];
     if (a === "--snapshot") o.snapshot = next();
@@ -59,16 +62,21 @@ async function modelAdapterFor(spec, cacheDir) {
   const [{ reasoningIntegrationFor, selectReasoningIntegration }, { parseModelSpec }] = await Promise.all([
     import("#infra/deployments/routing/integration-selection.mjs"), import("#infra/deployments/routing/model-certifications.mjs")]);
   const parsed = parseModelSpec(spec);
-  const adapter = selectReasoningIntegration(reasoningIntegrationFor(parsed.provider, parsed.model, {
-    maxOutputTokens: 16000,
+  const integration = (maxOutputTokens) => selectReasoningIntegration(reasoningIntegrationFor(parsed.provider, parsed.model, {
+    maxOutputTokens,
     ...(parsed.provider === "openai" ? { deferredServiceTier: "flex", cacheMode: "explicit" } : {}),
     ...parsed.settings,
   }), { environment: process.env });
+  const adapter = integration(24000), roomy = integration(64000);
   mkdirSync(cacheDir, { recursive: true });
   return { async invoke(request) {
     const file = path.join(cacheDir, `${digest({ spec, s: request.systemPrompt, i: request.input, r: request.responseSchema })}.json`);
     if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8"));
-    const result = await adapter.invoke(request);
+    // A response cut off at the ceiling is asked once more with more room.
+    const result = await adapter.invoke(request).catch((error) => {
+      if (error?.code !== "MODEL_INCOMPLETE_RESPONSE") throw error;
+      return roomy.invoke(request);
+    });
     writeFileSync(file, JSON.stringify(result));
     return result;
   } };
@@ -113,6 +121,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const modelAdapter = o.fake ? fakeAdapter() : await modelAdapterFor(o.model, path.join(ROOT, ".fibre/genesis-lab/cache"));
   const kept = [];
   const progress = createProgress();
+  progress.note(`Childhood lab: re-genesis at ${o.reGenesisAt} (to resume, run again with --re-genesis-at ${o.reGenesisAt})`);
   const result = await runGenesisLab({ snapshotPath, outDir, only: o.only, count: o.count, reGenesisAt: o.reGenesisAt,
     candidateGenerator: candidateGeneratorFor({ modelAdapter, model: o.model.split(":")[1] ?? o.model, kept, progress, cohortSize: o.only?.length ?? o.count }),
     defaultModel: o.model.split(":")[1] ?? o.model });
