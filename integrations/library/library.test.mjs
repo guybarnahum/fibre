@@ -15,7 +15,7 @@ import { fillArxivAbstracts } from "./arxiv.mjs";
 import { fillPublicDomainReviewEssays } from "./public-domain-review.mjs";
 import { FIXED_ART_WORKS } from "./art-seeds.mjs";
 import { fillGroundedScreenings } from "./art-screening.mjs";
-import { VENUE_SHELF_PROFILES } from "./venue-shelves.mjs";
+import { VENUE_SHELF_PROFILES, shelfTopicScore } from "./venue-shelves.mjs";
 
 function tempDir() {
   return mkdtempSync(join(tmpdir(), "fibre-library-test-"));
@@ -965,4 +965,16 @@ test("Practical craft & regional global voices shelves, Stack Exchange trade poo
   } finally {
     store.close();
   }
+});
+
+test("Thread-blind Library breadth covers everyday sports, games, textiles, radio, nature, and Ethiopian heritage without duplicate sites", () => {
+  const sites = DEFAULT_STACK_EXCHANGE_SITES.map((s) => s.site);
+  assert.equal(new Set(sites).size, sites.length, "DEFAULT_STACK_EXCHANGE_SITES must not contain duplicates");
+  for (const expected of ["chess", "astronomy", "pets", "fitness", "crafts", "mechanics", "ham", "sound", "biology", "history"]) {
+    assert.ok(sites.includes(expected), `expected everyday Stack Exchange community "${expected}"`);
+  }
+  assert.ok(shelfTopicScore({ title: "Krar and Masenqo Tuning", topics: ["music", "ethiopian"] }, VENUE_SHELF_PROFILES.regional) >= 2);
+  assert.ok(shelfTopicScore({ title: "Endgame Strategy in Chess", topics: ["chess", "games"] }, VENUE_SHELF_PROFILES.cafe) >= 2);
+  assert.ok(shelfTopicScore({ title: "Hand-Weaving and Amateur Radio Soldering", topics: ["textiles", "radio"] }, VENUE_SHELF_PROFILES.workshop) >= 2);
+  assert.ok(shelfTopicScore({ title: "Qene Poetry and Highland Botany", topics: ["poetry", "botany"] }, VENUE_SHELF_PROFILES.museum) >= 2);
 });

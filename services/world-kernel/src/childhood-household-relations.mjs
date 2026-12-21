@@ -66,6 +66,9 @@ function buildRelationshipFacts(member, standing = null) {
   if (typeof member.aliveAtEntry === "boolean") {
     add("alive_at_entry", member.aliveAtEntry ? "yes" : "no");
   }
+  if (typeof member.livedWithChild === "boolean") {
+    add("lived_with_child", member.livedWithChild ? "yes" : "no");
+  }
   add("lives_at", member.livesAt);
   add("circumstances", member.circumstances);
   add("standing", standing);

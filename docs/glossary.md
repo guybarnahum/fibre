@@ -17,6 +17,8 @@ canonical: true
 
 **Body (and Body level)** — Fibre's pure mechanical regulation layer ([`core/src/body-level.mjs`](../core/src/body-level.mjs), [ADR-0038](decisions/ADR-0038-body-levels.md)) that models felt drives as a baseline plus fading spikes or reservoirs (social battery, trust and wounds, longing, standing, frustration, weariness). Tuned by inherited urge loci and presented to cognition in words, never raw numbers.
 
+**The Living Loop** — Fibre's core emergent life model: **genome + Body → encounters & experiences → memory & self-formation → decisions & behavior → outcomes → back into Body & memory** ([ADR-0052](decisions/ADR-0052-one-body-path.md), [ADR-0053](decisions/ADR-0053-childhood-that-forms-the-person.md)). Applies identically to childhood (Genesis) and adult life; no shortcut table, trait-to-behavior prompt, or side-channel feeling may bypass the loop.
+
 **Perceived regard & standing** — What a Thread privately perceives about how others treated it (credited, corrected, talked over, gave way, ordinary regard) and where it holds it stands relative to them ([ADR-0037](decisions/ADR-0037-status-and-conflict.md)), distinct from how it is actually treated.
 
 **Livelihood** — A Thread's own skills (in its own words, citing lived evidence), life situation, workplaces/schools, and economic participation through Fibre's bank, payroll, and task marketplace ([interests and livelihood](concepts/interests-expertise-and-livelihood.md)).

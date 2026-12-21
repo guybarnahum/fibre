@@ -14,6 +14,7 @@ import {
   PILOT_RE_GENESIS_REASON,
   retractThreadForPilotReGenesis,
 } from "./pilot-re-genesis-retraction.mjs";
+import { admitChildhoodV4Candidate } from "./pilot-re-genesis-admit.mjs";
 import {
   characterizeV3FromSnapshot,
   characterizeV4Candidate,
@@ -117,6 +118,22 @@ export function formatGenesisLabReport(result) {
     `| Safety / Civil failures | — | ${result.comparison.v4.safetyFailures} / ${result.comparison.v4.civilFailures} |`,
   );
 
+  if (Array.isArray(result.admissions) && result.admissions.length > 0) {
+    lines.push(
+      "",
+      "## Gate 2 Snapshot Admission Summary",
+      "",
+      "| Thread | Birth Date | Places | Household | Memories (Core) | Interests | Skills | Livelihood |",
+      "|---|---|---:|---:|---:|---:|---:|---|",
+    );
+    for (const a of result.admissions) {
+      const t = result.cohort.find((c) => c.threadId === a.threadId);
+      lines.push(
+        `| ${t?.name ?? a.threadId} | ${a.birthDate ?? "—"} | ${a.placesAdmitted} | ${a.householdRelationsAdmitted} | ${a.memoriesAdmitted} (${a.coreMemoriesAdmitted}) | ${a.interestsAdmitted} | ${a.skillsAdmitted} | ${a.livelihoodAdmitted ? "yes" : "reused"} |`,
+      );
+    }
+  }
+
   if (result.cost.totalCalls > 0) {
     lines.push(
       "",
@@ -139,6 +156,7 @@ export async function runGenesisLab({
   count = 8,
   reGenesisAt = new Date().toISOString(),
   retract = true,
+  admit = true,
   candidates = null,
   candidateGenerator = null,
   defaultModel = "gpt-5.6-sol",
@@ -210,6 +228,29 @@ export async function runGenesisLab({
   });
   const comparison = compareV3VsV4({ v3Cohort, v4Characterizations });
 
+  // 5. Optional Gate 2 admission onto the retracted snapshot copy so the working
+  // copy is immediately runnable through `world:fast-forward --days 7`.
+  const admissions = [];
+  if (admit && v4Candidates.length > 0) {
+    const infraDriver = createSqliteStateInfraDriver({
+      driverId: "genesis-lab-admit-sqlite",
+      scopes: { world_kernel: workingCopyPath },
+    });
+    const storage = { infraDriver, stateScopeId: "world_kernel", initializeSchema: false };
+    for (const candidate of v4Candidates) {
+      const char = v4Characterizations.find((c) => c.threadId === candidate.threadId);
+      if (char && char.admissionVerdict !== null) continue;
+      admissions.push(admitChildhoodV4Candidate({
+        storage,
+        databasePath: workingCopyPath,
+        threadId: candidate.threadId,
+        candidate,
+        reGenesisAt,
+        reason: PILOT_RE_GENESIS_REASON,
+      }));
+    }
+  }
+
   const totalCalls = perBirthCosts.reduce((s, c) => s + c.calls, 0);
   const inputTokens = perBirthCosts.reduce((s, c) => s + c.inputTokens, 0);
   const cachedInputTokens = perBirthCosts.reduce((s, c) => s + c.cachedInputTokens, 0);
@@ -235,6 +276,7 @@ export async function runGenesisLab({
     retractions: Object.freeze(retractions),
     v3Cohort: Object.freeze(v3Cohort),
     v4Characterizations: Object.freeze(v4Characterizations),
+    admissions: Object.freeze(admissions),
     comparison,
     cost,
   });
@@ -252,6 +294,7 @@ function parseCliArgs(argv) {
     outDir: null,
     reGenesisAt: new Date().toISOString(),
     retract: true,
+    admit: true,
     candidatesPath: null,
     model: "gpt-5.6-sol",
     tier: "flex",
@@ -264,6 +307,7 @@ function parseCliArgs(argv) {
     else if (a === "--out") out.outDir = argv[++i];
     else if (a === "--re-genesis-at") out.reGenesisAt = argv[++i];
     else if (a === "--no-retract") out.retract = false;
+    else if (a === "--no-admit") out.admit = false;
     else if (a === "--candidates") out.candidatesPath = argv[++i];
     else if (a === "--model") out.model = argv[++i];
     else if (a === "--tier") out.tier = argv[++i];
@@ -289,6 +333,7 @@ async function main() {
     count: args.count,
     reGenesisAt: args.reGenesisAt,
     retract: args.retract,
+    admit: args.admit,
     candidates,
     defaultModel: args.model,
     defaultTier: args.tier,

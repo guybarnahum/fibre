@@ -29,6 +29,8 @@ import {
   summarizeBirthCost,
 } from "./genesis-lab-metrics.mjs";
 import { runGenesisLab } from "./genesis-lab.mjs";
+import { admitChildhoodV4Candidate } from "./pilot-re-genesis-admit.mjs";
+import { createSqliteStateInfraDriver } from "#infra/providers/local/sqlite-state";
 import { SYNTHETIC_THREAD_ROSTER } from "../test-infra/synthetic-threads.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -239,11 +241,15 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
       turningPoints: [{ windowId: "w3", what: "built first cabinet for a neighbour", people: ["person_m1"] }],
     },
     episodes: [
-      { domain: "craft", observableAction: "Planed cedar planks beside his uncle's bench.", core: true },
-      { domain: "music", observableAction: "Played krar at a cousin's wedding in the courtyard.", core: true },
+      { domain: "craft", place: "Uncle's woodshop", observableAction: "Planed cedar planks beside his uncle's bench.", core: true },
+      { domain: "craft", place: "Uncle's woodshop", observableAction: "Cut mortise joints for a neighbour's stool.", core: false },
+      { domain: "music", place: "Courtyard", observableAction: "Played krar at a cousin's wedding in the courtyard.", core: true },
       { domain: "food", observableAction: "Roasted barley with his mother during rain.", core: false },
-      { domain: "sport", observableAction: "Kept goal on the dirt pitch behind the school.", core: false },
       { domain: "family", observableAction: "Sat with his brother repairing a bicycle chain.", core: true },
+    ],
+    memories: [
+      { memoryRef: "mem_ep_1", episodeRef: "ep_1", rememberedContent: "Planed cedar planks beside my uncle's bench until my palms blistered.", rememberedMeaning: "Work that leaves something solid stays with me.", core: true, salience: "high" },
+      { memoryRef: "mem_ep_3", episodeRef: "ep_3", rememberedContent: "Played krar in the courtyard while cousins danced.", rememberedMeaning: null, core: false, salience: "medium" },
     ],
     formation: {
       selfModel: "I grew up between my mother's sewing table and a woodshop in Piassa; I like work that leaves something solid in your hands.",
@@ -282,11 +288,14 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
       turningPoints: [{ windowId: "w2", what: "won regional science fair for seedling drought trials", people: ["person_f2"] }],
     },
     episodes: [
-      { domain: "nature", observableAction: "Pressed wild thyme leaves in an old ledger.", core: true },
+      { domain: "nature", place: "Entoto trail", observableAction: "Pressed wild thyme leaves in an old ledger.", core: true },
+      { domain: "nature", place: "Entoto trail", observableAction: "Gathered highland rosemary after dawn rain.", core: false },
       { domain: "faith", observableAction: "Broke fast with dates and soup after sunset.", core: true },
       { domain: "work", observableAction: "Sold mint cuttings at the weekend market stall.", core: false },
-      { domain: "friendship", observableAction: "Walked home in the rain laughing about a chemistry lab.", core: false },
       { domain: "claim_check", structureRef: "ges_v3_claim_checked_against_source", observableAction: "Checked a fertilizer label claim against field yield.", core: false },
+    ],
+    memories: [
+      { memoryRef: "mem_ep_b1", episodeRef: "ep_b1", rememberedContent: "Pressed wild thyme leaves in an old clinic ledger after dawn rain.", rememberedMeaning: "Small highland plants hold a whole season in their scent.", core: true, salience: 0.78, clarity: "vivid" },
     ],
     formation: {
       selfModel: "At nineteen I spend half my mornings with notebooks of highland herbs and half helping my father at the clinic.",
@@ -319,6 +328,60 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
     assert.ok(result.comparison.v4.cohortDistinctness > 0.7, "distinct lives have high lexical distance");
     assert.ok(result.cost.meanUsdPerBirth > 0.2 && result.cost.meanUsdPerBirth < 0.8, "flex+cached sol cost lands in $0.20-$0.80 band");
     assert.ok(result.cost.cacheHitRate > 0.5);
+
+    // Gate 2 admission populated the working copy cleanly for world:fast-forward
+    assert.equal(result.admissions.length, 2);
+    const admA = result.admissions.find((a) => a.threadId === "thr_lab_001");
+    assert.equal(admA.birthDate, "1995-04-12");
+    assert.equal(admA.birthDateUpdated, true);
+    assert.equal(admA.selfModelUpdated, true);
+    assert.equal(admA.placesAdmitted, 3, "neighbourhood + home + Uncle's woodshop");
+    assert.equal(admA.householdRelationsAdmitted, 2);
+    assert.equal(admA.memoriesAdmitted, 2);
+    assert.equal(admA.coreMemoriesAdmitted, 1);
+    assert.equal(admA.interestsAdmitted, 2);
+    assert.equal(admA.skillsAdmitted, 1);
+    assert.equal(admA.livelihoodAdmitted, true);
+
+    // Verify full replay integrity and idempotent re-admission on the working copy
+    const copyDriver = createSqliteStateInfraDriver({
+      driverId: "genesis-lab-verify",
+      scopes: { world_kernel: result.workingCopyPath },
+    });
+    const copyStorage = { infraDriver: copyDriver, stateScopeId: "world_kernel", initializeSchema: false };
+    const ws = openWorldStore(copyStorage);
+    const ms = openAutobiographicalMemoryStore(copyStorage);
+    const es = openLivedExperienceStore(copyStorage);
+    try {
+      const replayed = ws.getThread("thr_lab_001");
+      assert.equal(replayed.identity.birthDate, "1995-04-12");
+      assert.match(replayed.currentState.selfModel, /Piassa/u);
+      const currentMems = ms.listCurrentMemories("thr_lab_001");
+      assert.equal(currentMems.length, 2);
+      assert.ok(currentMems.some((m) => m.salience === 0.92), "legacy string core memory admitted at high salience");
+      const numericMems = ms.listCurrentMemories("thr_lab_002");
+      assert.equal(numericMems.length, 1);
+      assert.equal(numericMems[0].salience, 0.78, "numeric Body salience is preserved verbatim without hardcoded override");
+      assert.equal(numericMems[0].retentionState, "retained");
+      assert.equal(es.listCurrentInterests("thr_lab_001").length, 2);
+      assert.equal(es.listCurrentSkills("thr_lab_001").length, 1);
+      assert.match(es.getCurrentLivelihood("thr_lab_001").now, /Piassa/u);
+    } finally {
+      es.close?.();
+      ms.close?.();
+      ws.close();
+    }
+    const repeat = admitChildhoodV4Candidate({
+      storage: copyStorage,
+      databasePath: result.workingCopyPath,
+      threadId: "thr_lab_001",
+      candidate: candidateA,
+      reGenesisAt,
+    });
+    assert.equal(repeat.birthDateUpdated, false);
+    assert.equal(repeat.selfModelUpdated, false);
+    assert.equal(repeat.interestsAdmitted, 0);
+    assert.equal(repeat.skillsAdmitted, 0);
 
     // Safety & civil consistency gates fail closed
     const badCivil = characterizeV4Candidate({

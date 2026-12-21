@@ -85,15 +85,20 @@ test("feltWith injects Body lines into interior.social-response concern.external
   assert.equal(known.concern.externalContext.visitorContinuity.priorVisitCount, 4);
 });
 
-test("BODY_FELT_ARMS defines non-prescriptive felt lines for stability, G4 protective unease, provocation and remorse", () => {
+test("BODY_FELT_ARMS defines non-prescriptive felt lines for stability, G4 protective unease, provocation, remorse, satisfaction, and exploration hunger", () => {
   const families = new Set(Object.values(BODY_FELT_ARMS).map((arm) => arm.family));
-  assert.deepEqual([...families].sort(), ["provocation", "remorse", "stability", "trust"]);
+  assert.deepEqual([...families].sort(), ["exploration", "mastery_itch", "provocation", "remorse", "stability", "standing", "trust"]);
   const provOrientations = [...new Set(
     Object.values(BODY_FELT_ARMS)
       .filter((arm) => arm.family === "provocation")
       .map((arm) => arm.orientation),
   )].sort();
   assert.deepEqual(provOrientations, ["appease", "confront", "deflect", "withdraw"]);
+  const hungryArms = ["hungry_ideas", "hungry_places", "hungry_people", "hungry_making"];
+  for (const armId of hungryArms) {
+    const [line] = renderBodyFeltLines(armId);
+    assert.match(line, /hungry for/u, `${armId} must match live-turn hungry filter`);
+  }
   const g4 = renderBodyFeltLines("protective_unease", { caredFor: "Selam", doer: "this visitor" });
   assert.deepEqual(g4, ["You are uneasy for Selam in dealing with this visitor."]);
   for (const armId of Object.keys(BODY_FELT_ARMS)) {

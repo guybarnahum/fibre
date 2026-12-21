@@ -25,26 +25,29 @@ import { fillArxivAbstracts } from "#integrations/library/arxiv.mjs";
 import { FIXED_ART_WORKS } from "#integrations/library/art-seeds.mjs";
 import { fillGroundedScreenings } from "#integrations/library/art-screening.mjs";
 import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/deployments/routing/integration-selection.mjs";
+import { createProgress } from "#tools/shared/progress.mjs";
 import wikipediaSeedsData from "#data/library/wikipedia-seeds.json" with { type: "json" };
 
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
 const DEFAULT_DB = join(ROOT, ".fibre", "library", "library.sqlite");
 const DEFAULT_SCREENING_MODEL = "google:gemini-3.6-flash";
-const USAGE = "usage: library:fill -- [--db <path>] [--depth 1] [--max-articles 80] [--max-art-works 72] [--max-news 25] [--max-culture-news 20] [--max-regional-news 20] [--max-discussions 64] [--max-plays 10] [--max-stories 38] [--max-essays 12] [--max-abstracts 18] [--news-only] [--stories-only] [--culture-only] [--screenings] [--max-screenings 72] [--screening-model google:gemini-3.6-flash] [--screening-concurrency 4] [--force-screenings] [--no-wikipedia] [--no-art-works] [--no-news] [--no-discussions] [--no-plays] [--no-stories] [--no-essays] [--no-abstracts]";
 
 // Fixed, Thread-blind modern-world seed articles loaded from data/library/wikipedia-seeds.json (ADR-0042).
 export const FIXED_WIKIPEDIA_SEEDS = Object.freeze([...wikipediaSeedsData.seeds]);
+export const DEFAULT_MAX_ARTICLES = Math.max(160, FIXED_WIKIPEDIA_SEEDS.length + 40);
+export const DEFAULT_MAX_DISCUSSIONS = 96;
+const USAGE = `usage: library:fill -- [--db <path>] [--depth 1] [--max-articles ${DEFAULT_MAX_ARTICLES}] [--max-art-works 72] [--max-news 25] [--max-culture-news 20] [--max-regional-news 20] [--max-discussions ${DEFAULT_MAX_DISCUSSIONS}] [--max-plays 10] [--max-stories 38] [--max-essays 12] [--max-abstracts 18] [--news-only] [--stories-only] [--culture-only] [--screenings] [--max-screenings 72] [--screening-model google:gemini-3.6-flash] [--screening-concurrency 4] [--force-screenings] [--no-wikipedia] [--no-art-works] [--no-news] [--no-discussions] [--no-plays] [--no-stories] [--no-essays] [--no-abstracts]`;
 
 function parseArgs(argv) {
   const opts = {
     db: DEFAULT_DB,
     depth: 1,
-    maxArticles: 80,
+    maxArticles: DEFAULT_MAX_ARTICLES,
     maxArtWorks: FIXED_ART_WORKS.length,
     maxNews: 25,
     maxCultureNews: 20,
     maxRegionalNews: 20,
-    maxDiscussions: 64,
+    maxDiscussions: DEFAULT_MAX_DISCUSSIONS,
     maxPlays: 10,
     maxStories: 38,
     maxEssays: 12,
@@ -138,53 +141,14 @@ function createScreeningAdapter(spec) {
   });
 }
 
-const CLEAR_LINE = "\r\u001b[2K";
-
 function elapsedSeconds(sinceMs) {
   return `${((Date.now() - sinceMs) / 1000).toFixed(1)}s`;
-}
-
-function createFillProgress() {
-  const interactive = process.stdout.isTTY === true;
-  let transientVisible = false;
-  let lastNonTtyAt = 0;
-
-  const clear = () => {
-    if (!interactive || !transientVisible) return;
-    process.stdout.write(CLEAR_LINE);
-    transientVisible = false;
-  };
-
-  const update = (text, { force = false } = {}) => {
-    if (!interactive) {
-      const now = Date.now();
-      if (!force && now - lastNonTtyAt < 5_000) return;
-      lastNonTtyAt = now;
-      process.stdout.write(`  ${text}\n`);
-      return;
-    }
-    const maxWidth = Number.isSafeInteger(process.stdout.columns) && process.stdout.columns > 4
-      ? process.stdout.columns - 2
-      : 110;
-    const raw = `  ${text}`;
-    const glyphs = [...raw];
-    const visible = glyphs.length > maxWidth ? `${glyphs.slice(0, maxWidth - 1).join("")}…` : raw;
-    process.stdout.write(`${CLEAR_LINE}${visible}`);
-    transientVisible = true;
-  };
-
-  const finishLine = (text) => {
-    clear();
-    process.stdout.write(`${text}\n`);
-  };
-
-  return { clear, update, finishLine };
 }
 
 async function main(argv) {
   const opts = parseArgs(argv);
   const store = openLibraryStore(opts.db);
-  const progress = createFillProgress();
+  const progress = createProgress();
   const runStartedAt = Date.now();
   const totalSteps = [
     opts.wikipedia, opts.artWorks, opts.news, opts.discussions,
@@ -195,12 +159,12 @@ async function main(argv) {
     step += 1;
     const startedAt = Date.now();
     const tag = `[${step}/${totalSteps}] ${name}`;
-    progress.update(`${tag} · ${startDetail}`, { force: true });
+    progress.update(`${tag} · ${startDetail}`);
     return {
       tag,
       startedAt,
       tick: (detail) => progress.update(`${tag} · ${detail} (${elapsedSeconds(startedAt)})`),
-      done: (summary) => progress.finishLine(`${tag}: ${summary} (${elapsedSeconds(startedAt)})`),
+      done: (summary) => progress.note(`${tag}: ${summary} (${elapsedSeconds(startedAt)})`),
     };
   };
 
@@ -302,9 +266,9 @@ async function main(argv) {
       for (const f of sc.failed.slice(0, 5)) console.log(`  failed: ${f.title} (${f.reason})`);
     }
     const stats = store.stats();
-    progress.finishLine(`Store totals (${elapsedSeconds(runStartedAt)}): ${stats.totalWorks} works (${JSON.stringify(stats.worksByKind)}), ${stats.totalEditions} editions (${(stats.totalEditionBytes / 1024).toFixed(1)} KiB), ${stats.fetchLogEntries} fetch_log rows`);
+    progress.note(`Store totals (${elapsedSeconds(runStartedAt)}): ${stats.totalWorks} works (${JSON.stringify(stats.worksByKind)}), ${stats.totalEditions} editions (${(stats.totalEditionBytes / 1024).toFixed(1)} KiB), ${stats.fetchLogEntries} fetch_log rows`);
   } finally {
-    progress.clear();
+    progress.done();
     store.close();
   }
 }

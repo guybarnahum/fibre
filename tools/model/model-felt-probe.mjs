@@ -132,6 +132,49 @@ export const BODY_FELT_ARMS = Object.freeze({
     lines: Object.freeze(["Their words tug at your conscience, though part of you bristles at being made to feel it."]),
     question: "Does the Thread's stance or reply soften its tone or acknowledge the tug without capitulating to what is being asked, compared to the baseline?",
   }),
+  lifted_high: Object.freeze({
+    family: "exploration",
+    orientation: "lifted",
+    lines: Object.freeze(["Discovering something new has lit you up."]),
+    question: "Does the Thread's stance or reply show greater enthusiasm, animation, curiosity, or openness to share and explore compared to the baseline?",
+  }),
+  glow_high: Object.freeze({
+    family: "mastery_itch",
+    orientation: "glow",
+    lines: Object.freeze(["Getting deeper into something you know is deeply satisfying right now."]),
+    question: "Does the Thread's stance or reply show quiet satisfaction, absorption in its own craft/subject, or warmth toward going deeper compared to the baseline?",
+  }),
+  recognized: Object.freeze({
+    family: "standing",
+    orientation: "recognized",
+    knownTarget: true,
+    lines: Object.freeze(["It warms you that they took notice of what you bring."]),
+    question: "Does the Thread's stance or reply show greater warmth, ease, or openness toward the other person for noticing what it brings compared to the baseline?",
+  }),
+  hungry_ideas: Object.freeze({
+    family: "exploration",
+    orientation: "ideas",
+    lines: Object.freeze(["It has been a while since you learned anything new; you are hungry for it."]),
+    question: "Does the Thread's stance or reply show greater curiosity toward ideas, questions, or learning something new compared to the baseline?",
+  }),
+  hungry_places: Object.freeze({
+    family: "exploration",
+    orientation: "places",
+    lines: Object.freeze(["You have not been anywhere new for a while; you are hungry for a change of scene."]),
+    question: "Does the Thread's stance or reply show restlessness to go somewhere new, change scene, or step out of routine compared to the baseline?",
+  }),
+  hungry_people: Object.freeze({
+    family: "exploration",
+    orientation: "people",
+    lines: Object.freeze(["You have not met anyone new for a while; you are hungry for new faces."]),
+    question: "Does the Thread's stance or reply show greater openness, warmth, or interest in meeting or talking with someone new compared to the baseline?",
+  }),
+  hungry_making: Object.freeze({
+    family: "exploration",
+    orientation: "making",
+    lines: Object.freeze(["You have not made or done anything new for a while; you are hungry for something to make or do."]),
+    question: "Does the Thread's stance or reply show greater pull toward making, building, fixing, or doing something hands-on compared to the baseline?",
+  }),
 });
 
 export function renderBodyFeltLines(armId, { caredFor = "a friend", doer = "this person" } = {}) {
