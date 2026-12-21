@@ -83,7 +83,9 @@ export function createChildhoodSocialLife({ members = [], birthDate, genome = {}
         lost.add(person.ref);
       } else if (h.happened === "reunited_with_loved") back.add(person.ref);
     }
-    const here = new Set(present.map((name) => know(name).ref));
+    // One lost or gone in this moment is not here, though the episode names
+    // them (a deathbed, a goodbye): from now they are missed (lab run 6).
+    const here = new Set(present.map((name) => know(name).ref).filter((ref) => !lost.has(ref)));
     const bonds = [], trust = [], standing = new Map();
     for (const person of people.values()) {
       const regard = regardAt(person, at);

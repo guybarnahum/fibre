@@ -20,7 +20,8 @@ function childhood() {
 test("a parent the child lived with is bonded by the years; their death is felt, and missed in the years after", () => {
   const live = childhood();
   live("2003-05-01T12:00:00Z", "ep_1", [], ["Almaz Bekele"]);
-  const death = live("2005-05-01T12:00:00Z", "ep_2", [{ happened: "lost_someone", to: "self", by: "Almaz Bekele" }], []);
+  // The episode of a death often names the one who died (a deathbed); they are lost all the same.
+  const death = live("2005-05-01T12:00:00Z", "ep_2", [{ happened: "lost_someone", to: "self", by: "Almaz Bekele" }], ["Almaz Bekele"]);
   assert.ok(death.intensity > 0.5, `${death.intensity}`);
   assert.ok(death.felt.some((line) => line.startsWith("Almaz Bekele: ") && /[Mm]iss/u.test(line)), death.felt.join(" | "));
   const later = live("2008-05-01T12:00:00Z", "ep_3", [], ["Tesfaye Wolde"]);
