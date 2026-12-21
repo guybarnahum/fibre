@@ -68,3 +68,10 @@ export {
   publishAdminInvalidation,
   threadPresentationInvalidation,
 } from "./admin-invalidation.mjs";
+
+export {
+  OBSERVATORY_HOUSEHOLD_PERSONS_CONTRACT,
+  PUBLIC_HOUSEHOLD_PERSONS_CONTRACT,
+  projectObservatoryHouseholdPersons,
+  projectPublicHouseholdPersons,
+} from "./household-persons-projector.mjs";
