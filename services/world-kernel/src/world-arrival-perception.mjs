@@ -1,6 +1,7 @@
 // Role in Fibre: Runs scene glances when a Thread arrives at a place,
 // surfacing co-present people and library/venue holdings (ADR-0035).
 import {admitEncounterAttention,recognitionFor} from "./lived-encounter-attention.mjs";
+import {resurfaceCuedMemories} from "./memory-availability.mjs";
 import {admitGlance,appraiseGlance,bookInHand,knownBooks,ownBooksFelt,booksWithinReach,glanceItems,keepBookText,
   keepOneMoreBook,readHolding}
   from "./scene-glance.mjs";
@@ -227,6 +228,14 @@ export function createWorldArrivalPerception({
                 return {kind:"person",ref:situation.threadId,text:presence(situation),
                   ...(known?{knownAs:known}:{}),...(felt?{felt}:{})};
               })})});
+            // Returning to a place can bring faded memories lived there (or in
+            // that neighbourhood) one step back before the Thread takes in the room.
+            resurfaceCuedMemories({
+              threadId:arrival.threadId,memoryStore,experienceStore,
+              cuePlaceRefs:[arrival.location?.placeRef,obligation.venueRef].filter(Boolean),
+              cuePlaceNames:venueName?[venueName]:[],
+              cueRef:arrival.situationId,at:obligation.dueAt,
+            });
             const semanticStates=semanticStateStore.listCurrentState(arrival.threadId);
             const memories=memoryStore.listCurrentMemories(arrival.threadId,{inMind:"background",
               limit:6,newestFirst:true,
@@ -245,10 +254,26 @@ export function createWorldArrivalPerception({
             // are there even when the catalogue is not.
             const takenHolding=taken?.kind==="book"?experienceStore.getVenueHolding(taken.ref):null;
             if(takenHolding!==null)await keepBookText({catalogue,experienceStore,holding:takenHolding,at});
+            let readingMemories=memories;
+            if(taken?.kind==="book"){
+              const cueSubjects=[
+                taken.title,takenHolding?.work?.title,takenHolding?.work?.about,
+                ...(takenHolding?.work?.subjects??[]),...(takenHolding?.work?.topics??[]),
+              ].filter(s=>typeof s==="string"&&s.trim());
+              const bookCue=resurfaceCuedMemories({
+                threadId:arrival.threadId,memoryStore,experienceStore,
+                cueSubjects,cueRef:taken.ref,at:obligation.dueAt,
+              });
+              if(bookCue.resurfaced>0){
+                readingMemories=memoryStore.listCurrentMemories(arrival.threadId,{inMind:"background",
+                  limit:6,newestFirst:true,
+                }).filter(m=>Date.parse(m.asOf)<=Date.parse(obligation.dueAt));
+              }
+            }
             // A reading that fails is lost, never retried as a different
             // moment; the arrival itself still completes.
             if(taken?.kind==="book")await readHolding({thread:arrivingThread,situation:arrival,holdingRef:taken.ref,
-              describeSelf:describe(arrival),catalogue,experienceStore,semanticStates,memories,modelAdapter,
+              describeSelf:describe(arrival),catalogue,experienceStore,semanticStates,memories:readingMemories,modelAdapter,
               // The fullness goes with a book only when it was felt as more of it.
               onExperienceQueued,body,felt:onBooks.get(taken.ref)?.startsWith("More of")?feltInReading(frame):null}).catch(error=>console.warn(JSON.stringify({event:"book-reading-failed",
                 holdingRef:taken.ref,message:String(error?.message??error).slice(0,160)})));

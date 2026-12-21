@@ -170,6 +170,25 @@ export function createInspectionStoreMethods(database, store) {
         .map(row=>row.experience_id);
     },
 
+    // Experiences this Thread lived at a specific World place, newest first:
+    // lets returning to a familiar place resurface faded memories lived there.
+    listPlaceExperienceRefs(threadId,placeRef,{before,limit=64}={}){
+      assertId("place memory Thread",threadId);
+      assertId("place memory placeRef",placeRef);
+      assertIsoTimestamp("place memory before",before);
+      if(!Number.isSafeInteger(limit)||limit<1||limit>128)
+        throw new TypeError("place memory linkage must be bounded");
+      return database.prepare(`
+        SELECT x.experience_id
+        FROM thread_encounter_experiences x
+        JOIN current_situation_records s ON s.situation_id=x.situation_id
+        WHERE x.thread_id=? AND x.occurred_at<=?
+          AND json_extract(s.record_json,'$.location.placeRef')=?
+        ORDER BY x.occurred_at DESC,x.experience_id DESC LIMIT ?
+      `).all(threadId,before,placeRef,limit)
+        .map(row=>row.experience_id);
+    },
+
     heardSelfIntroductionName(observerThreadId,otherThreadId,{before}={}){
       assertId("heard introduction observer",observerThreadId);
       assertId("heard introduction speaker",otherThreadId);
