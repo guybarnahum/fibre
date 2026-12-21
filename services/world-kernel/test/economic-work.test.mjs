@@ -26,6 +26,7 @@ import {
 } from "#services/payments/src/index.mjs";
 
 import { openWorldStore } from "../src/persistence.mjs";
+import { selfStanding } from "../src/social-body.mjs";
 import { openIdentityStore } from "../src/identity-store.mjs";
 import { openSemanticStateStore } from "../src/semantic-state-store.mjs";
 import { openAutobiographicalMemoryStore } from "../src/autobiographical-memory-store.mjs";
@@ -286,6 +287,21 @@ test("separated World services: Payments -> Banking -> Work Market -> World Kern
     assert.equal(settled.outcome.settledCredits, 90);
     assert.equal(settled.workerBalance, 90);
     assert.equal(settled.buyerBalance, 110);
+    assert.deepEqual(settled.bodyHappenings.map((h) => h.happened), ["credited", "kept"]);
+    const afterAcceptRegard = env.experienceStore.listRecentPerceivedRegard(threadId, { before: "2026-12-25T19:00:00.000Z" });
+    assert.equal(afterAcceptRegard.length, 1);
+    assert.equal(afterAcceptRegard[0].act, "credited");
+    const afterAcceptLive = env.experienceStore.listLiveHappenings(threadId, "human:org:addis_press", {
+      since: "2026-12-25T00:00:00.000Z",
+      before: "2026-12-25T19:00:00.000Z",
+    });
+    assert.deepEqual(afterAcceptLive.map((h) => [h.happened, h.channel]), [["kept", "messaged"]]);
+    const standingAfterAccept = selfStanding({
+      experienceStore: env.experienceStore,
+      threadId,
+      at: "2026-12-25T19:00:00.000Z",
+    });
+    assert.ok(standingAfterAccept.acts >= 1, "accepted work verdict must reach Body standing through unified happenings");
 
     // 5. Daily operating/living cost debited in Banking
     await env.bankingClient.chargeLivingCost({
@@ -324,6 +340,11 @@ test("separated World services: Payments -> Banking -> Work Market -> World Kern
     assert.equal(rejected.outcome.settledCredits, 0);
     assert.equal(rejected.workerBalance, 82);
     assert.equal(rejected.buyerBalance, 110);
+    assert.deepEqual(rejected.bodyHappenings.map((h) => h.happened), ["corrected"]);
+    const buyerRegard = env.experienceStore.listPerceivedRegard(threadId, "human:org:addis_press", {
+      before: "2026-12-26T15:00:00.000Z",
+    });
+    assert.deepEqual(buyerRegard.map((r) => r.act).sort(), ["corrected", "credited"]);
 
     // Whole Banking double-entry trial balance MUST remain strictly 0
     const trial = await env.bankingClient.verifyTrialBalance();

@@ -242,7 +242,6 @@ export async function appraiseGlance({thread,situation,venueName,items,semanticS
       name:thread.identity?.name??null,
       selfDescription:thread.identity?.selfDescription??"",
       selfModel:thread.currentState?.selfModel??"",
-      stableTendencies:structuredClone(thread.genome?.textualTraits??{}),
       unresolvedIntentions:[...(thread.currentState?.unresolvedIntentions??[])],
     },
     semanticStates:stableSemanticStatesForPrompt(semanticStates),
@@ -429,8 +428,7 @@ export async function readHolding({thread,situation,holdingRef,describeSelf,cata
   };
   const input={
     thread:{threadId:thread.threadId,name:thread.identity?.name??null,
-      selfDescription:thread.identity?.selfDescription??"",selfModel:thread.currentState?.selfModel??"",
-      stableTendencies:structuredClone(thread.genome?.textualTraits??{})},
+      selfDescription:thread.identity?.selfDescription??"",selfModel:thread.currentState?.selfModel??""},
     semanticStates:stableSemanticStatesForPrompt(semanticStates),
     autobiographicalMemories:[...memories].slice(0,6).map(memory=>({memoryId:memory.memoryId,...memoryInMind(memory)})),
     currentSituation:situationInMind(situation),

@@ -37,6 +37,7 @@ export async function formThreadEncounterExperience({
   others = [],
   semanticStates = [],
   memories = [],
+  body = [],
   modelAdapter,
   latency = null,
 }) {
@@ -52,13 +53,13 @@ export async function formThreadEncounterExperience({
       name:thread.identity?.name ?? null,
       selfDescription:thread.identity?.selfDescription ?? "",
       selfModel:thread.currentState?.selfModel ?? "",
-      stableTendencies:structuredClone(thread.genome?.textualTraits ?? {}),
       unresolvedIntentions:[...(thread.currentState?.unresolvedIntentions ?? [])],
     },
     // Stable self first and the event last, so successive experiences share a prefix.
     semanticStates:stableSemanticStatesForPrompt(semanticStates),
     autobiographicalMemories:boundedMemories(memories),
     currentSituation:situationInMind(situation),
+    ...(Array.isArray(body) && body.length > 0 ? { body:[...body] } : {}),
     encounterStory:{
       occurredAt:encounterStory.occurredAt,
       others:structuredClone(others),

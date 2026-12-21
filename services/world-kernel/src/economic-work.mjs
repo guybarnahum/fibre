@@ -15,6 +15,8 @@ import {
   assertIsoTimestamp,
   assertNonEmpty,
   assertPlainObject,
+  canonicalJson,
+  sha256,
 } from "./persistence-common.mjs";
 import { requireMethod } from "./http-common.mjs";
 import { runInteriorCognition } from "./interior-cognition.mjs";
@@ -632,7 +634,7 @@ export function createEconomicWorkService({
       });
     },
 
-    async recordBuyerOutcome({ contractId, deliverableId, buyerRef, verdict, feedback, taxRate = 0, at }) {
+    async recordBuyerOutcome({ contractId, deliverableId, buyerRef, verdict, feedback, taxRate = 0, paidAsAgreed = null, at }) {
       assertIsoTimestamp("buyer outcome at", at);
       if (!BUYER_VERDICTS.includes(verdict)) {
         throw new TypeError(`buyer verdict is invalid: ${verdict}`);
@@ -683,11 +685,81 @@ export function createEconomicWorkService({
         }
       }
 
+      // Close the Living Loop return arc (ADR-0052): feed buyer verdicts into
+      // the Thread's unified `thread_happenings` store using core's existing
+      // words (`credited` + `kept` when accepted/paid, `corrected` on revision
+      // or rejection, `broken` on unpaid/broken agreement) so economic outcomes
+      // reach standing, trust, stability, and mood without a parallel feeder.
+      const bodyHappenings = [];
+      const workerThreadId = typeof contract.actorRef === "string" && contract.actorRef.startsWith("thread:")
+        ? contract.actorRef.slice("thread:".length)
+        : null;
+      if (workerThreadId) {
+        const buyerEntity = /^(?:human|thread|figure):/u.test(buyerRef) ? buyerRef : `human:${buyerRef}`;
+        const evidenceRefs = [outcome.outcomeId, contract.contractId].filter(Boolean);
+        const noteText = typeof feedback === "string" && feedback.trim() !== ""
+          ? feedback.trim().slice(0, 220)
+          : contract.title;
+        const regardAct = verdict === "accepted" ? "credited" : "corrected";
+        const regardAccount = verdict === "accepted"
+          ? `Buyer accepted my work on "${contract.title}": ${noteText}`.slice(0, 300)
+          : `Buyer ${verdict === "rejected" ? "rejected" : "requested revision on"} my work on "${contract.title}": ${noteText}`.slice(0, 300);
+        if (typeof experienceStore?.recordPerceivedRegard === "function") {
+          const regardId = `reg_work_${sha256(canonicalJson({ workerThreadId, outcomeId: outcome.outcomeId, act: regardAct })).slice(0, 32)}`;
+          const res = experienceStore.recordPerceivedRegard({
+            regardId,
+            threadId: workerThreadId,
+            personThreadId: buyerEntity,
+            act: regardAct,
+            actorThreadId: buyerEntity,
+            account: regardAccount,
+            evidenceRefs,
+            sourceRef: contract.contractId,
+            asOf: at,
+            channel: "messaged",
+          });
+          bodyHappenings.push(Object.freeze({ happened: regardAct, happeningId: res.regardId, channel: "messaged" }));
+        }
+        if (typeof experienceStore?.recordLiveHappenings === "function") {
+          const faithWord = paidAsAgreed === false
+            ? "broken"
+            : verdict === "accepted"
+              ? (settledCredits >= contract.agreedCredits ? "kept" : "broken")
+              : null;
+          if (faithWord !== null) {
+            const happeningId = `live_work_${sha256(canonicalJson({ workerThreadId, outcomeId: outcome.outcomeId, happened: faithWord })).slice(0, 32)}`;
+            const faithAccount = faithWord === "kept"
+              ? `Buyer settled ${settledCredits} FCR as agreed for "${contract.title}".`.slice(0, 300)
+              : `Buyer failed to settle payment as agreed for "${contract.title}".`.slice(0, 300);
+            experienceStore.recordLiveHappenings({
+              threadId: workerThreadId,
+              party: buyerEntity,
+              at,
+              sourceRef: contract.contractId,
+              evidenceRefs,
+              happenings: [{
+                happeningId,
+                channel: "messaged",
+                subject: "self",
+                subjectName: null,
+                whoKey: null,
+                viaRef: null,
+                happened: faithWord,
+                byRef: buyerEntity,
+                account: faithAccount,
+              }],
+            });
+            bodyHappenings.push(Object.freeze({ happened: faithWord, happeningId, channel: "messaged" }));
+          }
+        }
+      }
+
       return Object.freeze({
         outcome,
         escrowResolution,
         taxWithholding,
         taxWithheldCredits: taxWithholding ? Math.round(settledCredits * Number(taxRate)) : 0,
+        bodyHappenings: Object.freeze(bodyHappenings),
         workerBalance: await bankingClient.balance(contract.actorRef),
         buyerBalance: await bankingClient.balance(contract.buyerRef),
       });

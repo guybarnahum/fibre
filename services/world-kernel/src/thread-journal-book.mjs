@@ -61,7 +61,6 @@ export async function formThreadJournalProfile({ thread, modelAdapter }) {
       name:thread.identity?.name ?? null,
       selfDescription:thread.identity?.selfDescription ?? "",
       selfModel:thread.currentState?.selfModel ?? "",
-      stableTendencies:structuredClone(thread.genome?.textualTraits ?? {}),
       culture:[...(thread.identity?.culture ?? [])],
     },
   };

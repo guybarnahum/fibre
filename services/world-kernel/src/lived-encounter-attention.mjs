@@ -39,6 +39,7 @@ export async function appraiseEncounterAttention({
   encounterStory,
   semanticStates = [],
   memories = [],
+  body = [],
   selfRole=null,
   venueName=null,
   knownAs=()=>null,
@@ -58,13 +59,13 @@ export async function appraiseEncounterAttention({
       name:thread.identity?.name ?? null,
       selfDescription:thread.identity?.selfDescription ?? "",
       selfModel:thread.currentState?.selfModel ?? "",
-      stableTendencies:structuredClone(thread.genome?.textualTraits ?? {}),
       unresolvedIntentions:[...(thread.currentState?.unresolvedIntentions ?? [])],
     },
     // Stable self first and the event last, so successive appraisals share a prefix.
     semanticStates:stableSemanticStatesForPrompt(semanticStates),
     autobiographicalMemories:boundedMemories(memories),
     currentSituation:situationInMind(situation,{placeName:venueName}),
+    ...(Array.isArray(body) && body.length > 0 ? { body:[...body] } : {}),
     encounterStory:{
       occurredAt:encounterStory.occurredAt,
       story:{
@@ -156,6 +157,7 @@ export async function admitEncounterAttention({
   encounterStory,
   semanticStates=[],
   memories=[],
+  body=[],
   experienceStore,
   modelAdapter,
   onExperienceQueued=null,
@@ -169,7 +171,7 @@ export async function admitEncounterAttention({
   );
   if(attention===null){
     const appraisal=await appraiseEncounterAttention({
-      thread,situation,encounterStory,semanticStates,memories,modelAdapter,selfRole,venueName,
+      thread,situation,encounterStory,semanticStates,memories,body,modelAdapter,selfRole,venueName,
       knownAs:recognitionFor({thread,worldReader,situatedLifeStore,experienceStore,
         at:encounterStory.occurredAt}),
     });

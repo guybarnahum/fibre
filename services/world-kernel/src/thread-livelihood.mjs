@@ -78,8 +78,7 @@ export async function formLivelihood({thread,memories,interests=[],relations=[],
   const born=Date.parse(thread.identity?.birthDate??"");
   const input={
     thread:{threadId,name:thread.identity?.name??null,
-      selfDescription:thread.identity?.selfDescription??"",selfModel:thread.currentState?.selfModel??"",
-      stableTendencies:structuredClone(thread.genome?.textualTraits??{})},
+      selfDescription:thread.identity?.selfDescription??"",selfModel:thread.currentState?.selfModel??""},
     family:relations.map(relation=>({relation:relation.relationKind,name:relation.relatedParty?.displayName??null,
       facts:[...(relation.relationshipFacts??[])]})),
     interests:interests.map(interest=>({subject:interest.subject,draw:interest.draw})),

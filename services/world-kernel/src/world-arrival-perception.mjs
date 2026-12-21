@@ -163,6 +163,12 @@ export function createWorldArrivalPerception({
                 const prior=experienceStore.getThreadEncounterAttention(
                   situation.threadId,encounter.encounterId,
                 );
+                const witnessBody=prior===null&&typeof livedNowStore.listRecentSituations==="function"
+                  ?feltSocialBody(livedRegulationForLivedHistory({
+                    thread,livedNowStore,currentSituation:situation,experienceStore,memoryStore,
+                    perceivedPeople:[{threadId:arrival.threadId,present:true,evidenceRef:arrival.situationId}],
+                    asOf:obligation.dueAt,
+                  })):[];
                 const attention=await admitEncounterAttention({
                   thread,situation,encounterStory:encounter,selfRole:"witness",
                   semanticStates:prior===null
@@ -171,6 +177,7 @@ export function createWorldArrivalPerception({
                     ?memoryStore.listCurrentMemories(situation.threadId,{inMind:"background",
                       limit:6,newestFirst:true,
                     }).filter(m=>Date.parse(m.asOf)<=Date.parse(obligation.dueAt)):[],
+                  body:witnessBody,
                   experienceStore,modelAdapter,onExperienceQueued,worldReader,
                 });
                 if(attention.outcome==="noticed"){

@@ -84,7 +84,6 @@ export async function formFormativeInterests({thread,memories,experienceStore,mo
       name:thread.identity?.name??null,
       selfDescription:thread.identity?.selfDescription??"",
       selfModel:thread.currentState?.selfModel??"",
-      stableTendencies:structuredClone(thread.genome?.textualTraits??{}),
     },
     formativeMemories:formative.map(memory=>({memoryId:memory.memoryId,
       subjectPeriod:memory.subjectPeriod??null,...memoryInMind(memory)})),

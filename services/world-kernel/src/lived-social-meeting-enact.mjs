@@ -26,7 +26,7 @@ import { queueThreadExperienceConsolidation } from "./lived-experience-consolida
 import { formThreadEncounterExperience } from "./lived-thread-experience-cognition.mjs";
 import { createEncounterVisualization } from "./lived-encounter-visualization.mjs";
 import { canonicalJson, sha256 } from "./persistence-common.mjs";
-import { socialBodyBeforeTalk, socialBodyInConversation } from "./lived-now-regulation.mjs";
+import { livedRegulationForLivedHistory, socialBodyBeforeTalk, socialBodyInConversation } from "./lived-now-regulation.mjs";
 import { feltSocialBody } from "./interoceptive-cognition.mjs";
 import { observablePerson } from "./world-observable-person.mjs";
 import { selectDevelopedSelfEvidence } from "./interior-cognition.mjs";
@@ -571,6 +571,7 @@ export async function formAcceptedEncounter(deps, {
       others: context.perspective.counterparts,
       semanticStates: context.semanticStates,
       memories: context.memories,
+      body: typeof context.feltBody === "function" ? context.feltBody(encounterStory.story) : [],
       modelAdapter,
     });
     const attention = experienceStore.recordThreadEncounterAttention({
@@ -608,12 +609,28 @@ export async function formAcceptedEncounter(deps, {
       continue;
     }
 
+    const witnessBody = typeof livedNowStore.listRecentSituations === "function"
+      ? feltSocialBody(livedRegulationForLivedHistory({
+        thread: context.thread,
+        livedNowStore,
+        currentSituation: context.situation,
+        experienceStore,
+        memoryStore,
+        perceivedPeople: participantContexts.map((p) => ({
+          threadId: p.thread.threadId,
+          present: true,
+          evidenceRef: p.situation.situationId,
+        })),
+        asOf: encounterStory.occurredAt,
+      }))
+      : [];
     const appraisal = await appraiseEncounterAttention({
       thread: context.thread,
       situation: context.situation,
       encounterStory,
       semanticStates: context.semanticStates,
       memories: context.memories,
+      body: witnessBody,
       knownAs: recognitionFor({
         thread: context.thread,
         worldReader,

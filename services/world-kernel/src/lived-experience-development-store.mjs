@@ -166,7 +166,7 @@ export function createDevelopmentStoreMethods(database) {
 
   // Perceived regard, once per reflection and position: a retried reflection
   // adds nothing.
-  recordPerceivedRegard({regardId,threadId,personThreadId,act,actorThreadId,account,evidenceRefs,sourceRef,asOf}){
+  recordPerceivedRegard({regardId,threadId,personThreadId,act,actorThreadId,account,evidenceRefs,sourceRef,asOf,channel="met"}){
     assertId("regard id",regardId);
     assertId("regard threadId",threadId);
     assertId("regard person",personThreadId);
@@ -178,12 +178,16 @@ export function createDevelopmentStoreMethods(database) {
     if(HAPPENINGS[act]?.self?.lift===undefined)throw new TypeError(`perceived regard act ${act} is not regard`);
     if(actorThreadId!==threadId&&actorThreadId!==personThreadId)throw new TypeError("perceived regard is between the Thread and the person");
     // One happening in the one store (ADR-0052 §4), from this Thread's side.
-    const person=personThreadId.startsWith("person_")?`human:${personThreadId}`:`thread:${personThreadId}`;
+    const person=/^(?:human|thread|figure):/u.test(personThreadId)
+      ?personThreadId
+      :personThreadId.startsWith("person_")
+        ?`human:${personThreadId}`
+        :`thread:${personThreadId}`;
     const inserted=database.prepare(`
       INSERT INTO thread_happenings(happening_id,thread_id,reading,channel,at,party,subject,happened,by_ref,account,
         source_ref,evidence_refs_json)
-      VALUES (?,?,'regard','met',?,?,?,?,?,?,?,?) ON CONFLICT(happening_id) DO NOTHING
-    `).run(regardId,threadId,asOf,personThreadId,actorThreadId===threadId?person:"self",act,
+      VALUES (?,?,'regard',?,?,?,?,?,?,?,?,?) ON CONFLICT(happening_id) DO NOTHING
+    `).run(regardId,threadId,channel,asOf,personThreadId,actorThreadId===threadId?person:"self",act,
       actorThreadId===threadId?"self":person,account,sourceRef,canonicalJson(evidenceRefs)).changes===1;
     return Object.freeze({regardId,inserted});
   },

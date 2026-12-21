@@ -218,7 +218,7 @@ export function createPublicVisitorEncounterService({
       };
 
 
-      const finishAccepted=async(encounterStory,priorContext=null,{stories=[encounterStory],interrupted=false,currentSituationId=null}={})=>{
+      const finishAccepted=async(encounterStory,priorContext=null,{stories=[encounterStory],interrupted=false,currentSituationId=null,body=[]}={})=>{
         const spokenStory=stories.length===1?encounterStory:{
           ...encounterStory,
           story:{
@@ -247,6 +247,7 @@ export function createPublicVisitorEncounterService({
             encounterStory:spokenStory,
             semanticStates:context.semanticStates,
             memories:context.memories,
+            body,
             modelAdapter,latency:"live",
           });
           attention=experienceStore.recordThreadEncounterAttention({
@@ -625,6 +626,7 @@ export function createPublicVisitorEncounterService({
           stories:admitted,
           interrupted:expression.completion==="interrupted"||changedSituationId!==null,
           currentSituationId:changedSituationId,
+          body:visitorBody,
         });
       }
 
@@ -639,7 +641,7 @@ export function createPublicVisitorEncounterService({
       if(afterResponse!==null)return afterResponse;
 
       const encounterStory=admitSpeech(response);
-      return finishAccepted(encounterStory,context);
+      return finishAccepted(encounterStory,context,{body:visitorBody});
     },
   });
 }
