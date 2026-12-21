@@ -38,9 +38,9 @@ export const CHILDHOOD_HAPPENINGS = Object.freeze({
   ordinary: "was treated ordinarily",
   achieved: "did something well",
   failed: "failed at something",
-  lost_someone: "lost someone (a death)",
-  parted_from_loved: "was parted from someone they love",
-  reunited_with_loved: "was reunited with someone they love",
+  lost_someone: "lost someone to death (to: self, by: the one who died; or to: someone else who lost someone)",
+  parted_from_loved: "was parted from someone they love (to: self, by: the one who left; or to: someone else)",
+  reunited_with_loved: "was reunited with someone they love (to: self, by: the one who came back; or to: someone else)",
   in_danger: "was in danger",
   safe_again: "was safe again",
   harmed: "was harmed",
@@ -64,13 +64,18 @@ const round = (value) => Math.round(value * 1000) / 1000;
 // How strongly the Body was moved in this moment: the strongest felt drive,
 // as satisfaction (attained) or as pressure. The standing hunger for
 // something new is the Body's between moments, not this moment's doing.
-export function intensityOf(frame) {
+// Missing someone not in this moment is the Body between moments too.
+export function intensityOf(frame, concerned = new Set()) {
   let peak = 0;
   for (const item of frame.drives) {
     if (item.felt === false) continue;
     if (item.family === "exploration" && item.targetRef === "world:novelty" && !item.attained) continue;
     if (item.targetRef === "self:weariness") continue;
-    peak = Math.max(peak, item.attained ? Math.max(0, item.progressError) : item.pressure);
+    if (item.family === "attachment_proximity" && !item.attained && item.targetRef?.startsWith("person:")
+      && !concerned.has(item.targetRef.slice("person:".length))) continue;
+    // Satisfaction is carried as progress past the set point, or, for the joy
+    // of someone here again, as the pressure the core gives it.
+    peak = Math.max(peak, item.pressure, item.attained ? item.progressError : 0);
   }
   return round(Math.min(1, peak));
 }
@@ -80,14 +85,18 @@ export function intensityOf(frame) {
 //   present: the names of the people there (witnesses of what is done to it).
 //   firstTime: the child had not done this before (World fact); deeper: it did
 //   well again at something it had done before (World fact).
+//   social: what the shared social Body holds of the people in it and of those
+//   it misses (childhood-bonds.mjs), read just before the moment.
 export function livedMoment({ at, episodeRef, happenings = [], present = [], firstTime = false, deeper = false,
-  genome = {}, organismPolicy = DEFAULT_ORGANISM_POLICY }) {
+  genome = {}, organismPolicy = DEFAULT_ORGANISM_POLICY, social = null }) {
   const lived = happenings.filter((h) => HAPPENINGS[h?.happened]).map((h) => normalizeHappening({
     at, channel: "met", happened: h.happened, source: episodeRef,
     subject: h.to === "self" || !h.to ? "self" : personRef(h.to),
     ...(h.by === "self" ? { by: "self" } : h.by ? { by: personRef(h.by) } : {}),
   }));
-  const names = new Map(happenings.flatMap((h) => [h.to, h.by]).filter((n) => n && n !== "self").map((n) => [personRef(n), n]));
+  const names = new Map([...(social?.names ?? []),
+    ...happenings.flatMap((h) => [h.to, h.by]).filter((n) => n && n !== "self").map((n) => [personRef(n), n])]);
+  const held = social?.standing ?? new Map();
   const witnesses = Math.max(0, present.length - 1);
   // Regard shown it, by whom (ADR-0037), through core's standing percept.
   const regards = new Map();
@@ -96,8 +105,9 @@ export function livedMoment({ at, episodeRef, happenings = [], present = [], fir
     if (!regards.has(h.by)) regards.set(h.by, []);
     regards.get(h.by).push({ act: h.happened, witnesses, at });
   }
-  const standing = standingPercept({ at, bonds: [], self: null,
-    regards: [...regards].map(([ref, lately]) => ({ person: { threadId: ref, evidenceRef: episodeRef }, regard: { status: 0, lately } })) });
+  const standing = standingPercept({ at, self: null, bonds: [...held].map(([ref, item]) => ({ personRef: ref, bond: item.bond })),
+    regards: [...regards].map(([ref, lately]) => ({ person: { threadId: ref, evidenceRef: episodeRef },
+      regard: { status: held.get(ref)?.status ?? 0, expectedFrom: held.get(ref)?.expectedFrom ?? 0, lately } })) });
   // What befalls others, felt in their shoes, through how they struck it.
   const struckOf = new Map(happenings.filter((h) => h?.to && h.to !== "self").map((h) => [personRef(h.to), STRUCK.includes(h.struck) ? h.struck : "ordinary"]));
   const others = lived.map((h) => feltForOther(h, { attitude: TONES.struck[struckOf.get(h.subject) ?? "ordinary"] }))
@@ -109,10 +119,14 @@ export function livedMoment({ at, episodeRef, happenings = [], present = [], fir
     ...(standing.people.length > 0 ? { standing: { people: standing.people } } : {}),
     ...(standing.triggers.length > 0 ? { urgeTriggers: standing.triggers } : {}),
     ...(others.length > 0 ? { others } : {}),
+    ...(social?.bonds?.length > 0 ? { bonds: social.bonds } : {}),
+    ...(social?.trust?.length > 0 ? { trust: social.trust } : {}),
   };
   const frame = evaluateIntrinsicRegulation({ perceptFrame, runtimeBaselines: genome.runtimeBaselines ?? {},
     urgeProjection: genome.urgeProjection ?? null, organismPolicy });
-  return Object.freeze({ frame, felt: feltWords(frame, names), intensity: intensityOf(frame) });
+  const concerned = new Set([...present.map(personRef), ...(social?.lost ?? []),
+    ...(social?.bonds ?? []).filter((b) => b.present).map((b) => b.personRef)]);
+  return Object.freeze({ frame, felt: feltWords(frame, names), intensity: intensityOf(frame, concerned) });
 }
 
 // The Body's words for the moment, by the present's own renderers: lines of

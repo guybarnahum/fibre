@@ -19,7 +19,8 @@ export function normalizeOrganismPolicy(value){
   // satisfactionByGain (ADR-0053, proposed Dec 21): optional boolean; when on,
   // what satisfies an urge is felt as strongly as its inherited gain makes it
   // (a Body that seeks the new is lit up more by it), as a pressure already is.
-  // Off until both tracks review the dry run (tools/dry-run/childhood-body.mjs).
+  // On in the World from Dec 21 (Guy: "fix your observations"), shown by the
+  // dry run (tools/dry-run/childhood-body.mjs) and lab run 5.
   const expected=["version","inheritedSpread","plasticity","plasticityHalfLifeDays","enabledFamilies","characterFormation",
     ...(raw.missingKeeps===undefined?[]:["missingKeeps"]),
     ...(raw.theirShoesAttitude===undefined?[]:["theirShoesAttitude"]),

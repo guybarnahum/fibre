@@ -19,6 +19,7 @@ import { canonicalJson, sha256 } from "./genesis-development-contracts.mjs";
 import { CHILDHOOD_LIFE_COURSE_VERSION, birthDateFor, entryAgeFor, householdStrataFor, lifeWindows, offersFor } from "./childhood-life-course.mjs";
 import { householdPastimesFor, localAffordancesFor } from "./childhood-affordances.mjs";
 import { CHILDHOOD_HAPPENINGS, CHILDHOOD_HAPPENING_WORDS, bodyBetween, doingKey, livedMoment } from "./childhood-body.mjs";
+import { createChildhoodSocialLife } from "./childhood-bonds.mjs";
 import { DEFAULT_ORGANISM_POLICY } from "#core/src/organism-policy.mjs";
 
 const str = (max) => ({ type: "string", minLength: 1, maxLength: max });
@@ -37,7 +38,8 @@ export const CHILDHOOD_SCHEMAS = Object.freeze({
     languages: arr(str(40), 5, 1),
     schooling: str(480),
     members: arr(obj({ name: str(60), role: str(60), birthYear: { type: "integer", minimum: 1900, maximum: 2030 },
-      occupation: str(200), circumstances: str(500), pastime: nstr(200), aliveAtEntry: { type: "boolean" }, livesAt: str(200) }), 12, 2),
+      occupation: str(200), circumstances: str(500), pastime: nstr(200), livedWithChild: { type: "boolean" }, aliveAtEntry: { type: "boolean" },
+      livesAt: str(200) }), 12, 2),
     eraEvents: arr(obj({ year: { type: "integer", minimum: 1950, maximum: 2030 }, event: str(300), howMet: str(400) }), 8),
   }),
   lifeCourse: obj({
@@ -148,6 +150,8 @@ export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter
     years: `${Number(birthDate.slice(0, 4)) + Math.floor(minAge)}–${Number(birthDate.slice(0, 4)) + Math.floor(maxAge)}` }));
   const lifeCourse = await call("genesis.childhood-life-course", { facts, household, windows }, CHILDHOOD_SCHEMAS.lifeCourse);
 
+  // The people of this childhood as its Body comes to hold them (the shared social Body).
+  const social = createChildhoodSocialLife({ members: household.members, birthDate, genome, organismPolicy });
   const episodes = [], memories = [], offeredByWindow = [];
   const doings = new Map();
   for (const lifeWindow of lifeWindowsAll) {
@@ -168,8 +172,9 @@ export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter
       const firstTime = !doings.has(key);
       const deeper = !firstTime && episode.happenings.some((h) => h.happened === "achieved" && h.to === "self");
       const at = momentAt(birthDate, lifeWindow.minAge + ((index + 0.5) / all.length) * span);
+      const held = social.live({ at, episodeRef: episodeId, present: episode.people, happenings: episode.happenings });
       const lived = livedMoment({ at, episodeRef: episodeId, happenings: episode.happenings, present: episode.people,
-        firstTime, deeper, genome, organismPolicy });
+        firstTime, deeper, genome, organismPolicy, social: held });
       if (!doings.has(key)) doings.set(key, { doing: episode.doing, times: [] });
       doings.get(key).times.push({ windowId, episodeId, intensity: lived.intensity, felt: lived.felt });
       const offer = offered.find((o) => o.structureId === episode.structureId) ?? null;

@@ -51,3 +51,22 @@ test("no childhood module reads a gene or maps a temperament: genes reach childh
     assert.doesNotMatch(text, /\.positions|\.gain\b|feltThreshold|inheritedLeanings|pursuitPull|temperament|AFFINITY/u, `${file} reads genes or maps a temperament`);
   }
 });
+
+test("what a childhood felt comes only from the Body and what it lived: same Body and life, same feeling; genes off, every Body alike", () => {
+  const life = [
+    { at, happenings: [{ happened: "corrected_publicly", to: "self", by: "Almaz" }], present: ["Almaz", "Tigist"] },
+    { at: "2002-05-04T12:00:00.000Z", firstTime: true, happenings: [{ happened: "credited", to: "self", by: "Yared" }], present: ["Yared"] },
+    { at: "2003-05-04T12:00:00.000Z", deeper: true, happenings: [{ happened: "achieved", to: "self", by: "self" }], present: [] },
+  ];
+  const seeker = { urgeProjection: [...standing(0.9).urgeProjection, { family: "exploration", kind: "directional", orientation: "places",
+    positions: { feltThreshold: 0, gain: 0.9, persistence: 0 } }, { family: "mastery_itch", kind: "directional", orientation: "technique",
+    positions: { feltThreshold: 0, gain: 0.9, persistence: 0 } }] };
+  const settled = { urgeProjection: seeker.urgeProjection.map((g) => ({ ...g, positions: { ...g.positions, gain: -0.9 } })) };
+  const felt = (genome, organismPolicy) => life.map((m, i) => livedMoment({ ...m, episodeRef: `ep_${i}`, genome, organismPolicy }))
+    .map((m) => [m.intensity, m.felt]);
+  const on = { ...policy, satisfactionByGain: true };
+  assert.deepEqual(felt(seeker, on), felt(seeker, on), "the same Body and life were felt differently");
+  assert.notDeepEqual(felt(seeker, on), felt(settled, on), "different genes made no difference");
+  const off = { ...on, inheritedSpread: 0 };
+  assert.deepEqual(felt(seeker, off), felt(settled, off), "with inherited differences off, genes still made a difference: a path around the core");
+});

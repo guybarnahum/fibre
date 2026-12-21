@@ -6,14 +6,15 @@
 // much the same moments differ between Bodies.
 //
 // Usage: node tools/dry-run/childhood-body.mjs --lab .fibre/genesis-lab/<run>
-// Arms: the World's organism policy as it is, and with satisfactionByGain on
-// (proposed, ADR-0053): what satisfies an urge felt as its inherited gain makes it.
+// Arms: the World's organism policy as it is, and with satisfactionByGain off
+// (before Dec 21): what satisfies an urge felt alike by every Body.
 // Reads the run's candidates.json and its working copy's genomes (a copy, never
 // the snapshot). Prints aggregates only; no Thread's words.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { livedMoment } from "#services/birth-center/src/childhood-body.mjs";
+import { createChildhoodSocialLife } from "#services/birth-center/src/childhood-bonds.mjs";
 import { worldOrganismPolicy } from "../population-lab/childhood-lab.mjs";
 
 const arg = (name) => { const i = process.argv.indexOf(name); return i < 0 ? null : process.argv[i + 1]; };
@@ -35,6 +36,7 @@ const world = worldOrganismPolicy();
 const SEEN = { praised: "credited", corrected_publicly: "corrected_publicly", ignored: "overlooked" };
 function relive(candidate, genome, organismPolicy = world) {
   const seen = new Set();
+  const social = createChildhoodSocialLife({ members: candidate.household.members, birthDate: candidate.civil.birthDate, genome, organismPolicy });
   return candidate.episodes.map((e, index) => {
     const key = e.doing ?? e.structureRef;
     const firstTime = e.firstTime ?? !seen.has(key);
@@ -43,7 +45,8 @@ function relive(candidate, genome, organismPolicy = world) {
       ...(SEEN[e.seenBy] ? [{ happened: SEEN[e.seenBy], to: "self", by: e.people?.[0] ?? "Someone" }] : [])];
     const deeper = e.deeper ?? (!firstTime && happenings.some((h) => h.happened === "achieved" && h.to === "self"));
     const at = e.at ?? new Date(Date.parse("2000-01-01T12:00:00Z") + index * 60 * 86_400_000).toISOString();
-    const moment = livedMoment({ at, episodeRef: `ep_${index}`, happenings, present: e.people ?? [], firstTime, deeper, genome, organismPolicy });
+    const held = social.live({ at, episodeRef: `ep_${index}`, present: e.people ?? [], happenings });
+    const moment = livedMoment({ at, episodeRef: `ep_${index}`, happenings, present: e.people ?? [], firstTime, deeper, genome, organismPolicy, social: held });
     return { kinds: [firstTime ? "new" : "again", ...happenings.map((h) => (h.to === "self" ? h.happened : `others:${h.happened}`))],
       intensity: moment.intensity, felt: moment.felt.map((line) => line.replace(/^[^:]+: /u, "")
         .replace(/(glad for|afraid for|sorry for|heart goes out to|uneasy for|galls you that|sorry to see) [^.]+?(?= in dealing| prospers| brought low|\.)/u, "$1 someone")) };
@@ -68,7 +71,7 @@ candidates.forEach((c, i) => {
   const cell = (kind) => { const xs = own[i].filter((m) => m.kinds.includes(kind)).map((m) => m.intensity); return xs.length ? `${r2(mean(xs))} (${xs.length})` : "–"; };
   console.log(`| ${c.civil.name.split(" ")[0]} | ${r2(mean(own[i].map((m) => m.intensity)))} | ${kinds.map(cell).join(" | ")} |`);
 });
-for (const [arm, policy] of [["the World's policy", world], ["satisfactionByGain on (proposed)", { ...world, satisfactionByGain: true }]]) {
+for (const [arm, policy] of [["the World's policy", world], ["satisfactionByGain off (before Dec 21)", { ...world, satisfactionByGain: false }]]) {
   console.log(`\n## The same moments through every Body (genes ablation): ${arm}\n`);
   console.log("For each life, its episodes re-lived with each of the cohort's genomes: the spread of mean intensity, and how alike the Bodies rank the moments (mean correlation with its own Body; 1 = genes change nothing).\n");
   console.log("| Life | own mean | min–max over genomes | mean correlation |");

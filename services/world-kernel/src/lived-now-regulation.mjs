@@ -23,6 +23,7 @@ import { closureMoodMoments, closureOf, contentmentOf } from "./reading-closure.
 import { competenceLevel, latelyLearned, learningMoments, noveltyLevel, unfinishedLearning } from "./knowledge.mjs";
 import { repeatedGroundName } from "./repeated-ground.mjs";
 import { standingPercept } from "#core/src/regard.mjs";
+import { inheritedLocus } from "#core/src/inherited-locus.mjs";
 import { bondOf, conversationDepletion, longingOf, missingMoments, moodOf, READING_DOORS, regardOf, regardOfOther, reunionJoy, selfStanding,
   socialEnergyEvidence, talkMoodMoments } from "./social-body.mjs";
 import {
@@ -203,13 +204,9 @@ export function socialContactEvidenceForLivedHistory({
 // the persistence that sets, for trust, how fast it forgives and, for
 // attachment, how long longing lasts; nothing when inherited differences are
 // switched off.
+// One accessor for every life (core/src/inherited-locus.mjs).
 function locusOf(thread,family){
-  if(organismPolicy.inheritedSpread===0)return null;
-  const gene=(thread.genome?.urgeProjection??[]).find(item=>item.family===family)??null;
-  return gene===null?null:{orientation:gene.orientation,
-    persistence:(gene.positions?.persistence??0)*organismPolicy.inheritedSpread,
-    selfRegard:(gene.positions?.selfRegard??0)*organismPolicy.inheritedSpread,
-    stubbornness:(gene.positions?.stubbornness??0)*organismPolicy.inheritedSpread};
+  return inheritedLocus({urgeProjection:thread.genome?.urgeProjection??null,family,organismPolicy});
 }
 // The loci the social Body reads, for an operator's view of it.
 export function socialBodyLoci(thread){

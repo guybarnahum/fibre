@@ -7,13 +7,13 @@ import { fileURLToPath } from "node:url";
 // A Thread feels only through its Body regulation system (AGENTS.md, "The
 // Body regulation contract"). The genome shapes what is felt in one place:
 // the regulation core. Levels may take an inherited persistence only through
-// the one accessor World's Body levels share. Anything else reading an urge's
+// the one accessor every life's Body levels share (core/src/inherited-locus.mjs). Anything else reading an urge's
 // inherited positions is a parallel path for feeling.
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const SHAPES = /positions?\??\.(gain|feltThreshold|persistence|selfRegard|stubbornness)\b/u;
 const ALLOWED = new Map([
   ["core/src/intrinsic-regulation.mjs", /./u],
-  ["services/world-kernel/src/lived-now-regulation.mjs", /positions\?\.(persistence|selfRegard|stubbornness)/u],
+  ["core/src/inherited-locus.mjs", /positions\?\.(persistence|selfRegard|stubbornness)/u],
 ]);
 
 function sources(directory) {

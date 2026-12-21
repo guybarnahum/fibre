@@ -323,6 +323,9 @@ const WEARY_ANY="You have had enough of this for now; something new would be wel
 // Body seeks it; above it, the lift of something new just found.
 const HUNGRY=Object.freeze({
   ideas:"It has been a while since you learned anything new; you are hungry for it.",
+  places:"You have not been anywhere new for a while; you are hungry for a change of scene.",
+  people:"You have not met anyone new for a while; you are hungry for new faces.",
+  making:"You have not made or done anything new for a while; you are hungry for something to make or do.",
 });
 const HUNGRY_ANY="Nothing new has come your way for a while; you are hungry for something new.";
 const LIFTED=Object.freeze([[0.1,null],[0.35,"Something new you came across has lifted you."],
