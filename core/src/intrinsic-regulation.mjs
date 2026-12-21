@@ -206,7 +206,11 @@ function feltUrges({drives,policy,urgeProjection,previousUrges=[],asOf,percept=n
     // One species threshold (genome-off matches legacy). Attainment is felt even at zero pressure,
     // but only what passes this Body's own threshold is pressing.
     const felt=pressure>=threshold||item.attained||settling;
-    return {...item,pressure,urgency:Math.max(item.urgency,pressure),
+    // Satisfaction shaped by inheritance (organism policy satisfactionByGain):
+    // the same gain that scales a pressure scales what satisfies it.
+    const satisfied=policy.satisfactionByGain===true&&item.attained===true&&item.progressError>0
+      ?{progressError:roundSigned(Math.min(1,item.progressError*gain))}:{};
+    return {...item,...satisfied,pressure,urgency:Math.max(item.urgency,pressure),
       inheritedDirection:direction,
       targetAvailability:family.kind==="directional"?"unknown":"available",
       ...(settling?{attained:true,progressError:roundSigned(load)}:{}),

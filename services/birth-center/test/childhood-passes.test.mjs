@@ -55,6 +55,10 @@ test("a whole childhood is composed through the passes, and no pass sees the gen
   assert.ok(candidate.lifeCourse.kept.some((k) => k.doing === "kicking a ball (fake)" && k.times === 14));
   assert.ok(candidate.episodes.filter((e) => e.doing === "kicking a ball (fake)").slice(1).every((e) => e.deeper && !e.firstTime));
   assert.deepEqual(candidate.quality, { truncated: [], foreignScript: [] });
+  // What it loves rests on returns that kept moving it, and memories held clearly.
+  assert.ok(candidate.lifeCourse.kept.every((k) => k.movedAgain >= 0.3));
+  assert.ok(candidate.formation.interests.every((i) => i.evidence.some((ref) => candidate.memories.find((m) => m.memoryRef === ref).salience >= 0.3)));
+  assert.equal(seen[0].input.pastimes.length, 6, "the household pass did not receive Fibre's pastimes");
   assert.ok(candidate.household.members.length >= 2);
   assert.ok(candidate.household.members.every((m) => m.name !== "Selam Tadesse"), "the child is a member of its own household");
   assert.ok(candidate.memories.filter((m) => m.core).length <= 6);
@@ -92,6 +96,16 @@ test("a text cut off at its cap, or a stray token of another script, is caught a
   assert.deepEqual(quality, { truncated: ["household.home"], foreignScript: ["household.note"] });
   assert.equal(out.note, "The nearby streets hold small");
   assert.equal(out.name, "ቤተልሔም", "Ethiopic script is not foreign here");
+});
+
+test("each household's grown-ups have their own spare-time things, by its faith and class, spread across a cohort", async () => {
+  const { householdPastimesFor } = await import("../src/childhood-affordances.mjs");
+  const poorMuslim = householdPastimesFor({ threadId: "thr_a", seed: "s", strata: { faith: "Muslim", class: "poor" } });
+  assert.equal(poorMuslim.length, 6);
+  assert.ok(!poorMuslim.some((p) => /choir|gospel|qene|tella|Bible|camera|bicycle|car engine/u.test(p)));
+  const football = Array.from({ length: 40 }, (_, i) => householdPastimesFor({ threadId: `thr_${i}`, seed: "s", strata: { faith: "Ethiopian Orthodox", class: "working" } }))
+    .filter((list) => list.some((p) => /football|English league/u.test(p))).length;
+  assert.ok(football < 20, `football reached ${football}/40 households`);
 });
 
 test("each childhood has its own world of particular pursuits, reachable by its faith and class", async () => {

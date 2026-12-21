@@ -71,4 +71,53 @@ export function localAffordancesFor({ threadId, seed, strata, count = 10 }) {
     .slice(0, count).map(({ a }) => a));
 }
 
+// What the grown-ups of a household may do in their spare time: drawn for
+// each household by seed from what its class and faith reach, so households
+// differ as a city's do (in lab run 4 every father followed football when the
+// model chose, Dec 21). The household author gives these to its members.
+const P = (what, { classes = null, faith = null } = {}) => Object.freeze({ what, classes, faith });
+export const HOUSEHOLD_PASTIMES = Object.freeze([
+  P("follows Ethiopian Premier League football on the radio"),
+  P("follows the English league at a café on Saturdays"),
+  P("follows the long-distance runners and keeps their times"),
+  P("keeps and races pigeons on the roof"),
+  P("plays the krar in the evenings"),
+  P("plays the masinko at family gatherings"),
+  P("sings in the church choir", { faith: "Ethiopian Orthodox" }),
+  P("leads gospel songs at the fellowship", { faith: "Protestant (P'ente)" }),
+  P("recites the Qur'an with a group at the mosque", { faith: "Muslim" }),
+  P("writes qene verses for feast days", { faith: "Ethiopian Orthodox" }),
+  P("reads the Bible aloud with a study group", { faith: "Protestant (P'ente)" }),
+  P("grows coffee plants, rue and herbs in tins"),
+  P("keeps chickens in the compound"),
+  P("repairs radios and torches for neighbours"),
+  P("does carpentry at home: stools, shelves, a door"),
+  P("sews and alters clothes for the neighbourhood"),
+  P("embroiders dresses for weddings"),
+  P("weaves baskets and mesob"),
+  P("plays chess at the kebele hall"),
+  P("plays gebeta with neighbours in the shade"),
+  P("plays cards with friends after work"),
+  P("reads the newspaper aloud and argues about it"),
+  P("listens to old Ethiopian records and cassettes"),
+  P("tells long stories of the countryside"),
+  P("cooks for weddings and funerals"),
+  P("brews tella for feast days", { faith: "Ethiopian Orthodox" }),
+  P("roasts and grinds coffee for the neighbours' ceremony"),
+  P("draws and paints shop signs"),
+  P("photographs family events with an old camera", { classes: ["lower middle", "middle", "comfortable"] }),
+  P("rides a bicycle out of the city on Sundays", { classes: ["lower middle", "middle", "comfortable"] }),
+  P("plays table tennis at the youth centre"),
+  P("tinkers with a car engine", { classes: ["middle", "comfortable"] }),
+  P("reads history books in Amharic"),
+  P("knits jumpers for the family"),
+  P("volunteers at the mosque on Fridays", { faith: "Muslim" }),
+  P("teaches neighbours' children to read"),
+]);
+export function householdPastimesFor({ threadId, seed, strata, count = 6 }) {
+  const reachable = HOUSEHOLD_PASTIMES.filter((p) => (!p.classes || p.classes.includes(strata.class)) && (!p.faith || p.faith === strata.faith));
+  return Object.freeze(reachable.map((p) => ({ p, key: unit(`${seed}:pastime:${threadId}:${p.what}`) })).sort((x, y) => x.key - y.key)
+    .slice(0, count).map(({ p }) => p.what));
+}
+
 export const affordancesDigest = () => `sha256:${sha256(canonicalJson(CHILDHOOD_AFFORDANCES))}`;

@@ -22,7 +22,7 @@ const digest = (value) => createHash("sha256").update(JSON.stringify(value)).dig
 export function options(argv) {
   // The re-genesis instant seeds every life; by default the start of the UTC
   // day, so a run stopped midway resumes from the cache when run again.
-  const o = { snapshot: null, only: null, count: 8, model: "openai:gpt-5.6-sol", fake: false, out: null,
+  const o = { snapshot: null, only: null, count: 8, model: "openai:gpt-5.6-sol", fake: false, out: null, satisfactionByGain: false,
     reGenesisAt: `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z` };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i], next = () => argv[++i];
@@ -33,6 +33,8 @@ export function options(argv) {
     else if (a === "--fake") o.fake = true;
     else if (a === "--out") o.out = next();
     else if (a === "--re-genesis-at") o.reGenesisAt = next();
+    // The proposed core arm (organism policy satisfactionByGain), for a lab run only.
+    else if (a === "--satisfaction-by-gain") o.satisfactionByGain = true;
     else throw new TypeError(`unknown option ${a}`);
   }
   return o;
@@ -91,6 +93,7 @@ async function modelAdapterFor(spec, cacheDir) {
 
 // The organism policy the World runs on (staging), so a childhood is felt by
 // the same Body as the present it enters; the core default when none is found.
+// --satisfaction-by-gain adds the proposed core arm for a lab run only.
 export function worldOrganismPolicy(file = path.join(ROOT, "infra/deployments/world-kernel/cloudflare/wrangler.jsonc")) {
   if (!existsSync(file)) return DEFAULT_ORGANISM_POLICY;
   const found = /"FIBRE_ORGANISM_POLICY"\s*:\s*("(?:[^"\\]|\\.)*")/u.exec(readFileSync(file, "utf8"));
@@ -139,10 +142,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const modelAdapter = o.fake ? fakeAdapter() : await modelAdapterFor(o.model, path.join(ROOT, ".fibre/genesis-lab/cache"));
   const kept = [];
   const progress = createProgress();
-  progress.note(`Childhood lab: re-genesis at ${o.reGenesisAt} (to resume, run again with --re-genesis-at ${o.reGenesisAt})`);
+  progress.note(`Childhood lab: re-genesis at ${o.reGenesisAt} (to resume, run again with --re-genesis-at ${o.reGenesisAt})${o.satisfactionByGain ? "; satisfaction by gain (proposed)" : ""}`);
   const result = await runGenesisLab({ snapshotPath, outDir, only: o.only, count: o.count, reGenesisAt: o.reGenesisAt,
     candidateGenerator: candidateGeneratorFor({ modelAdapter, model: o.model.split(":")[1] ?? o.model, kept, progress, cohortSize: o.only?.length ?? o.count,
-      organismPolicy: worldOrganismPolicy() }),
+      organismPolicy: { ...worldOrganismPolicy(), ...(o.satisfactionByGain ? { satisfactionByGain: true } : {}) } }),
     defaultModel: o.model.split(":")[1] ?? o.model });
   progress.done();
   writeFileSync(path.join(outDir, "candidates.json"), JSON.stringify(kept, null, 1));

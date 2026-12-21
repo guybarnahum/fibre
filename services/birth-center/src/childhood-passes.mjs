@@ -17,7 +17,7 @@
 import { birthCenterPromptText } from "./genesis-prompt-bundle.mjs";
 import { canonicalJson, sha256 } from "./genesis-development-contracts.mjs";
 import { CHILDHOOD_LIFE_COURSE_VERSION, birthDateFor, entryAgeFor, householdStrataFor, lifeWindows, offersFor } from "./childhood-life-course.mjs";
-import { localAffordancesFor } from "./childhood-affordances.mjs";
+import { householdPastimesFor, localAffordancesFor } from "./childhood-affordances.mjs";
 import { CHILDHOOD_HAPPENINGS, CHILDHOOD_HAPPENING_WORDS, bodyBetween, doingKey, livedMoment } from "./childhood-body.mjs";
 import { DEFAULT_ORGANISM_POLICY } from "#core/src/organism-policy.mjs";
 
@@ -104,6 +104,9 @@ export function chooseCore(memories) {
 }
 // How clearly it is remembered, by how much the Body was moved: words for the
 // remembering cognition, never a weight it chooses.
+// Moved: at least as much as a memory held clearly.
+const MOVED = 0.3;
+const round3 = (value) => Math.round(value * 1000) / 1000;
 export const clarityOf = (intensity) => (intensity >= 0.75 ? "vivid" : intensity >= 0.3 ? "clear" : "faint");
 
 const YEAR_MS = 365.2425 * 86_400_000;
@@ -131,7 +134,9 @@ export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter
     origins: civil.culture, enteredFibreAt: reGenesisAt };
   const strata = householdStrataFor({ threadId: thread.threadId, seed, name: civil.name, languages: civil.languages });
 
-  const authored = await call("genesis.childhood-household", { facts, household: strata, avoidNames: [...avoidNames] }, CHILDHOOD_SCHEMAS.household);
+  const pastimesInHousehold = householdPastimesFor({ threadId: thread.threadId, seed, strata });
+  const authored = await call("genesis.childhood-household", { facts, household: strata, pastimes: pastimesInHousehold, avoidNames: [...avoidNames] },
+    CHILDHOOD_SCHEMAS.household);
   // The child is the subject, never a member of its own household.
   const self = civil.name.toLowerCase();
   const household = { ...authored, members: authored.members.filter((m) => m.name.toLowerCase() !== self && !/subject|self\b/iu.test(m.role)) };
@@ -191,22 +196,28 @@ export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter
     if (episode) episode.core = true;
   }
 
-  // What it kept coming back to, and how each time felt to its Body: World
-  // facts and the Body's words, for the person to name what it loves.
+  // What it kept coming back to and that kept moving it: each thing done
+  // more than once whose returns moved the Body (after the first time, whose
+  // lift is newness), with how those times felt in its own Body's words.
+  // Something it came back to that left it cold is habit, not love (lab run
+  // 4: formation named football from returns felt at 0.1).
   const kept = [...doings.values()].filter((d) => d.times.length >= 2)
     .map((d) => ({ doing: d.doing, times: d.times.length, windows: [...new Set(d.times.map((t) => t.windowId))],
-      felt: [...new Set(d.times.flatMap((t) => t.felt))].slice(0, 6), mostMoved: Math.max(...d.times.map((t) => t.intensity)) }))
-    .sort((a, b) => b.times - a.times || b.mostMoved - a.mostMoved);
+      felt: [...new Set(d.times.slice(1).flatMap((t) => t.felt))].slice(0, 6),
+      movedAgain: round3(d.times.slice(1).reduce((sum, t) => sum + t.intensity, 0) / (d.times.length - 1)) }))
+    .filter((d) => d.movedAgain >= MOVED)
+    .sort((a, b) => b.movedAgain - a.movedAgain || b.times - a.times);
   windowId = null;
   const formed = await call("genesis.childhood-formation", { facts, household: { members: household.members, home: household.home,
     faith: household.faith, economy: household.economy }, kept,
     memories: memories.map((m) => ({ memoryRef: m.memoryRef, rememberedContent: m.rememberedContent, rememberedMeaning: m.rememberedMeaning,
       clarity: m.clarity, felt: m.felt, core: m.core })) },
   CHILDHOOD_SCHEMAS.formation);
-  // An interest rests on what was lived: each cites memories that exist.
-  const refs = new Set(memories.map((m) => m.memoryRef));
-  const formation = { ...formed, interests: formed.interests.map((i) => ({ ...i, evidence: i.evidence.filter((ref) => refs.has(ref)) }))
-    .filter((i) => i.evidence.length > 0) };
+  // An interest rests on what was lived and moved it: each cites memories
+  // that exist, and at least one held clearly (the Body was moved).
+  const salienceOf = new Map(memories.map((m) => [m.memoryRef, m.salience]));
+  const formation = { ...formed, interests: formed.interests.map((i) => ({ ...i, evidence: i.evidence.filter((ref) => salienceOf.has(ref)) }))
+    .filter((i) => i.evidence.some((ref) => salienceOf.get(ref) >= MOVED)) };
 
   const witnessDigest = `sha256:${sha256(canonicalJson({ version: CHILDHOOD_LIFE_COURSE_VERSION, threadId: thread.threadId, seed, entryAge,
     around, offered: offeredByWindow, lived: episodes.map((e) => [e.episodeId, doingKey(e.doing), e.firstTime, e.deeper, e.intensity]) }))}`;

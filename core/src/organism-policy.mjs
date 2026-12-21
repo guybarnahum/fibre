@@ -16,9 +16,14 @@ export function normalizeOrganismPolicy(value){
   // optional species weight, 1 when absent; 0 lets every bond ease to nothing.
   // theirShoesAttitude (ADR-0052 P2/P5): optional boolean enabling the empathy
   // floor and genetic enmity turn point on vicarious others; off until P5.
+  // satisfactionByGain (ADR-0053, proposed Dec 21): optional boolean; when on,
+  // what satisfies an urge is felt as strongly as its inherited gain makes it
+  // (a Body that seeks the new is lit up more by it), as a pressure already is.
+  // Off until both tracks review the dry run (tools/dry-run/childhood-body.mjs).
   const expected=["version","inheritedSpread","plasticity","plasticityHalfLifeDays","enabledFamilies","characterFormation",
     ...(raw.missingKeeps===undefined?[]:["missingKeeps"]),
-    ...(raw.theirShoesAttitude===undefined?[]:["theirShoesAttitude"])];
+    ...(raw.theirShoesAttitude===undefined?[]:["theirShoesAttitude"]),
+    ...(raw.satisfactionByGain===undefined?[]:["satisfactionByGain"])];
   if(Object.keys(raw).sort().join("|")!==expected.sort().join("|"))throw new TypeError("organism policy fields invalid");
   if(raw.version!=="1")throw new TypeError("organism policy version unsupported");
   const bounded=(name,n,min,max)=>{if(typeof n!=="number"||!Number.isFinite(n)||n<min||n>max)throw new TypeError(name+" out of bounds");return n};
@@ -28,6 +33,8 @@ export function normalizeOrganismPolicy(value){
   if(raw.missingKeeps!==undefined)bounded("missingKeeps",raw.missingKeeps,0,1);
   if(raw.theirShoesAttitude!==undefined&&typeof raw.theirShoesAttitude!=="boolean")
     throw new TypeError("theirShoesAttitude must be boolean");
+  if(raw.satisfactionByGain!==undefined&&typeof raw.satisfactionByGain!=="boolean")
+    throw new TypeError("satisfactionByGain must be boolean");
   if(!Array.isArray(raw.enabledFamilies)||new Set(raw.enabledFamilies).size!==raw.enabledFamilies.length
     ||raw.enabledFamilies.some(family=>!URGE_FAMILY_BY_NAME.has(family)))
     throw new TypeError("organism policy enabledFamilies invalid");
@@ -45,6 +52,7 @@ export function normalizeOrganismPolicy(value){
     characterFormation:Object.freeze({...character}),
     ...(raw.missingKeeps===undefined?{}:{missingKeeps:raw.missingKeeps}),
     ...(raw.theirShoesAttitude===undefined?{}:{theirShoesAttitude:raw.theirShoesAttitude}),
+    ...(raw.satisfactionByGain===undefined?{}:{satisfactionByGain:raw.satisfactionByGain}),
   });
 }
 
