@@ -22,3 +22,12 @@ test("on: a Body inherited to seek the new is lit up more by it", () => {
   assert.ok(seeker.progressError <= 1);
   assert.throws(() => normalizeOrganismPolicy({ ...DEFAULT_ORGANISM_POLICY, satisfactionByGain: "yes" }), /satisfactionByGain must be boolean/u);
 });
+
+test("on: good news is told as it was felt, so a lift damped to nothing is not told", () => {
+  const on = normalizeOrganismPolicy({ ...DEFAULT_ORGANISM_POLICY, satisfactionByGain: true });
+  const share = (policy, gain) => evaluateIntrinsicRegulation({ perceptFrame: { asOf: "2001-01-01T12:00:00.000Z", evidenceRefs: ["ep"], exploration: { novelty: 0.6 } },
+    urgeProjection: explorer(gain), organismPolicy: policy }).drives.find((d) => d.targetRef === "self:share");
+  assert.ok(share(on, -0.9).pressure < share(DEFAULT_ORGANISM_POLICY, -0.9).pressure, "a damped lift was told as loudly");
+  assert.ok(share(on, 0.9).pressure >= share(DEFAULT_ORGANISM_POLICY, 0.9).pressure);
+  assert.equal(share(DEFAULT_ORGANISM_POLICY, -0.9).pressure, share(DEFAULT_ORGANISM_POLICY, 0.9).pressure, "off changed");
+});

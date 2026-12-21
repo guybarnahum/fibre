@@ -726,6 +726,31 @@ export function evaluateIntrinsicRegulation({
     return {...item,targetAvailability:availability?.state??"unknown"};
   });
 
+  const shared=policy?.satisfactionByGain===true?sharedAsFelt(drives,{percept,policy,urgeProjection}):drives;
+  return regulationFrameOf({percept,profile,policy,drives:shared});
+}
+
+// Good news is told as it was felt (organism policy satisfactionByGain;
+// Gemini's adult audit, Dec 21): the pull to tell follows the lift as this
+// Body felt it, after its own gains, so a lift damped to nothing is not told.
+// The social gain then applies as it did.
+function sharedAsFelt(drives,{percept,policy,urgeProjection}){
+  const floor=THREAD_SPECIES_PROFILE.explorationNoveltyFloor;
+  const attained=(family,targetRef)=>drives.find(item=>item.family===family&&item.targetRef===targetRef&&item.attained)?.progressError??0;
+  const felt=Math.max(Math.max(0,attained("exploration","world:novelty"))/(1-floor),attained("mastery_itch","self:competence"),attained("closure","self:understanding"));
+  // The lift the share was first sized by (basalDrives), before any gain.
+  const novelty=percept.exploration.novelty;
+  const before=Math.max(novelty!==undefined&&novelty>floor?(novelty-floor)/(1-floor):0,percept.mastery.competence,percept.closure.understood);
+  const gene=(urgeProjection??[]).find(item=>item.family==="social_contact")??null;
+  const {threshold}=inheritedFelt({pressure:0,positions:gene===null||policy.inheritedSpread===0?null:gene.positions,inheritedSpread:policy.inheritedSpread});
+  return drives.map(item=>{
+    if(item.family!=="social_contact"||item.targetRef!=="self:share"||before<=0)return item;
+    const pressure=round(Math.min(1,item.pressure*Math.min(1,felt)/Math.min(1,before)));
+    return {...item,pressure,urgency:pressure,felt:pressure>=threshold,pressing:pressure>=threshold};
+  });
+}
+
+function regulationFrameOf({percept,profile,policy,drives}){
   const active = drives.filter((item) => item.pressure > 0);
   const maxPressure = active.reduce((maximum, item) => Math.max(maximum, item.pressure), 0);
   const approachPull = drives

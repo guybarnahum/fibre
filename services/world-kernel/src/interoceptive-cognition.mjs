@@ -305,6 +305,7 @@ const FLARE=Object.freeze({
   refusal_by_close_person:"Their refusal stung, coming from them.",
 });
 const RECOGNIZED="It warms you that they took notice of what you bring.";
+const RECOGNIZED_FROM=0.15;
 const WANTS_FROM=Object.freeze({
   recognition:"You want them to take notice of what you bring.",
   deference:"You want to hold your own with them.",
@@ -486,7 +487,9 @@ export function feltTowardPeople(regulationFrame){
       const stands=STANDS(item.status??0);
       if(stands!==null)add(item,stands);
       if(item.slight&&STUNG[item.slight]&&!["corrected_publicly","left_out"].includes(item.slight))add(item,STUNG[item.slight]);
-      if(item.attained)add(item,RECOGNIZED);
+      // Being taken notice of warms as much as it satisfied this Body (as GLOW and
+      // PLACE do): too faint a recognition is not felt (Gemini's adult audit, Dec 21).
+      if(item.attained){if(item.progressError>=RECOGNIZED_FROM)add(item,RECOGNIZED);}
       else if(item.felt!==false&&item.pressure>0&&WANTS_FROM[item.inheritedDirection])add(item,WANTS_FROM[item.inheritedDirection]);
       continue;
     }
