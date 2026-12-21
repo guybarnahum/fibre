@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { composeChildhood } from "../src/childhood-passes.mjs";
-import { birthDateFor, entryAgeFor, lifeWindows, planLifeCourse, temperamentOf } from "../src/childhood-life-course.mjs";
+import { birthDateFor, entryAgeFor, householdStrataFor, lifeWindows, planLifeCourse, temperamentOf } from "../src/childhood-life-course.mjs";
+import { chooseCore } from "../src/childhood-passes.mjs";
 import { fakeAdapter } from "../../../tools/population-lab/childhood-lab.mjs";
 
 // ADR-0053: Fibre fixes the facts of a childhood; the model realizes them,
@@ -46,5 +47,29 @@ test("a whole childhood is composed through the passes, and no pass sees the gen
   assert.ok(candidate.episodes.every((e) => e.domain && e.structureRef));
   assert.ok(candidate.household.members.length >= 2);
   assert.equal(candidate.civil.birthDate.slice(5), "03-09");
+  assert.ok(candidate.household.members.every((m) => m.name !== "Selam Tadesse"), "the child is a member of its own household");
+  assert.ok(candidate.memories.filter((m) => m.core).length <= 6);
+  assert.deepEqual(seen[0].input.household, candidate.household.strata, "the household pass did not receive Fibre's strata");
   assert.equal(candidate.entryAge, Number(candidate.reGenesisAt.slice(0, 4)) - Number(candidate.civil.birthDate.slice(0, 4)) - (candidate.reGenesisAt.slice(5, 10) < "03-09" ? 1 : 0));
+});
+
+test("Fibre fixes each household's strata, consistent with the given name, and spread across a cohort", () => {
+  const muslim = householdStrataFor({ threadId: "thr_h", seed: "s", name: "Hawa Kedir", languages: ["Oromo"] });
+  assert.ok(["Muslim", "Ethiopian Orthodox", "Protestant (P'ente)"].includes(muslim.faith));
+  let muslims = 0;
+  for (let i = 0; i < 40; i += 1) if (householdStrataFor({ threadId: `thr_${i}`, seed: "s", name: "Ibrahim Seid" }).faith === "Muslim") muslims += 1;
+  assert.ok(muslims >= 28, `an Ibrahim was Muslim in ${muslims}/40 households`);
+  const cohort = Array.from({ length: 16 }, (_, i) => householdStrataFor({ threadId: `thr_${i}`, seed: "s", name: "Chaltu Gemechu", languages: ["Oromo"] }));
+  for (const key of ["faith", "class", "structure", "subCity"]) assert.ok(new Set(cohort.map((h) => h[key])).size >= 3, `${key} did not spread`);
+  assert.ok(cohort.every((h) => h.parentsOccupations.father !== h.parentsOccupations.mother));
+});
+
+test("a life keeps at most six core memories, the most salient, one per window", () => {
+  const memories = Array.from({ length: 30 }, (_, i) => ({ memoryRef: `m${i}`, windowId: `w${i % 10}`, order: i,
+    salience: i % 3 === 0 ? "high" : i % 3 === 1 ? "medium" : "low" }));
+  const core = chooseCore(memories);
+  assert.equal(core.size, 6);
+  const windows = memories.filter((m) => core.has(m.memoryRef)).map((m) => m.windowId);
+  assert.equal(new Set(windows).size, 6);
+  assert.equal(chooseCore(memories.map((m) => ({ ...m, salience: "low" }))).size, 0);
 });

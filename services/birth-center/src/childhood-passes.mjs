@@ -11,7 +11,7 @@
 // admission. Historical cognition never receives the genome or temperament.
 import { birthCenterPromptText } from "./genesis-prompt-bundle.mjs";
 import { canonicalJson, sha256 } from "./genesis-development-contracts.mjs";
-import { birthDateFor, entryAgeFor, planLifeCourse } from "./childhood-life-course.mjs";
+import { birthDateFor, entryAgeFor, householdStrataFor, planLifeCourse } from "./childhood-life-course.mjs";
 
 const str = (max) => ({ type: "string", minLength: 1, maxLength: max });
 const nstr = (max) => ({ anyOf: [str(max), { type: "null" }] });
@@ -39,7 +39,7 @@ export const CHILDHOOD_SCHEMAS = Object.freeze({
   }),
   memories: obj({
     memories: arr(obj({ episodeIndex: { type: "integer", minimum: 0, maximum: 5 }, outcome: { type: "string", enum: ["remembered", "not_remembered"] },
-      rememberedContent: nstr(400), rememberedMeaning: nstr(240), core: { type: "boolean" } }), 6, 1),
+      rememberedContent: nstr(400), rememberedMeaning: nstr(240), salience: { type: "string", enum: ["low", "medium", "high"] } }), 6, 1),
   }),
   formation: obj({
     selfModel: str(900),
@@ -56,21 +56,43 @@ const request = ({ id, input, schema, threadId }) => ({
 });
 
 // One whole childhood for a Thread being re-born (or born) under v4.
-export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter, onCall = null }) {
+// The few memories a life keeps returning to: by salience, at most one per
+// window, spread over the years.
+export const CORE_MEMORIES = 6;
+const SALIENCE = { high: 3, medium: 2, low: 1 };
+export function chooseCore(memories) {
+  const ranked = [...memories].sort((a, b) => SALIENCE[b.salience] - SALIENCE[a.salience] || a.order - b.order);
+  const chosen = new Set(), windows = new Set();
+  for (const memory of ranked) {
+    if (chosen.size >= CORE_MEMORIES || SALIENCE[memory.salience] < 2) break;
+    if (windows.has(memory.windowId)) continue;
+    chosen.add(memory.memoryRef); windows.add(memory.windowId);
+  }
+  return chosen;
+}
+
+export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter, onCall = null, avoidNames = [] }) {
   const civil = { name: thread.identity.name, sex: thread.identity.sex, birthPlace: thread.identity.birthPlace?.displayName ?? thread.identity.birthCity,
     languages: thread.identity.languages ?? [], culture: thread.identity.culture ?? [] };
   const entryAge = entryAgeFor({ threadId: thread.threadId, seed });
   const birthDate = birthDateFor({ civilBirthDate: thread.identity.birthDate, entryAge, reGenesisAt });
   const course = planLifeCourse({ threadId: thread.threadId, seed, entryAge, urgeProjection: thread.genome?.urgeProjection ?? [] });
+  let step = 0, windowId = null;
+  const steps = 3 + 2 * course.windows.length;
   const call = async (id, input, schema) => {
     const result = await modelAdapter.invoke(request({ id, input, schema, threadId: thread.threadId }));
-    onCall?.({ id, provenance: result.provenance ?? null, usage: result.usage ?? result.provenance?.usage ?? null });
+    step += 1;
+    onCall?.({ id, step, steps, windowId, name: civil.name, provenance: result.provenance ?? null, usage: result.usage ?? result.provenance?.usage ?? null });
     return result.output;
   };
   const facts = { name: civil.name, sex: civil.sex, birthDate, entryAge, birthPlace: civil.birthPlace, languages: civil.languages,
     origins: civil.culture, enteredFibreAt: reGenesisAt };
+  const strata = householdStrataFor({ threadId: thread.threadId, seed, name: civil.name, languages: civil.languages });
 
-  const household = await call("genesis.childhood-household", { facts }, CHILDHOOD_SCHEMAS.household);
+  const authored = await call("genesis.childhood-household", { facts, household: strata, avoidNames: [...avoidNames] }, CHILDHOOD_SCHEMAS.household);
+  // The child is the subject, never a member of its own household.
+  const self = civil.name.toLowerCase();
+  const household = { ...authored, members: authored.members.filter((m) => m.name.toLowerCase() !== self && !/subject|self\b/iu.test(m.role)) };
   const windows = course.windows.map(({ windowId, minAge, maxAge }) => ({ windowId, ages: `${Math.floor(minAge)}–${Math.floor(maxAge)}`,
     years: `${Number(birthDate.slice(0, 4)) + Math.floor(minAge)}–${Number(birthDate.slice(0, 4)) + Math.floor(maxAge)}` }));
   const lifeCourse = await call("genesis.childhood-life-course", { facts, household, windows }, CHILDHOOD_SCHEMAS.lifeCourse);
@@ -78,6 +100,7 @@ export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter
   const episodes = [], memories = [];
   const pursuitHistory = [];
   for (const window of course.windows) {
+    windowId = window.windowId;
     const situation = lifeCourse.windows.find((w) => w.windowId === window.windowId)?.situation ?? "";
     const taken = window.taken.map((t) => ({ structureId: t.structureId, abstractSituation: t.abstractSituation,
       ...(t.startsPursuit ? { startsPursuit: true } : {}), ...(t.pursuitRefs ? { continuesPursuit: true } : {}) }));
@@ -95,18 +118,21 @@ export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter
     episodes.push(...windowEpisodes);
     const formed = await call("genesis.childhood-memories", { facts: { name: civil.name, entryAge },
       episodes: windowEpisodes.map((e, index) => ({ episodeIndex: index, observableAction: e.observableAction })) }, CHILDHOOD_SCHEMAS.memories);
-    let cores = 0;
     for (const m of formed.memories) {
       const episode = windowEpisodes[m.episodeIndex];
       if (!episode || m.outcome !== "remembered" || !m.rememberedContent) continue;
-      const core = m.core && cores === 0;
-      if (core) cores += 1;
-      memories.push({ memoryRef: `mem_${episode.episodeId}`, episodeRef: episode.episodeId, rememberedContent: m.rememberedContent,
-        rememberedMeaning: m.rememberedMeaning ?? null, core });
-      if (core) episode.core = true;
+      memories.push({ memoryRef: `mem_${episode.episodeId}`, episodeRef: episode.episodeId, windowId: window.windowId, order: memories.length,
+        rememberedContent: m.rememberedContent, rememberedMeaning: m.rememberedMeaning ?? null, salience: m.salience ?? "low", core: false });
     }
   }
+  const core = chooseCore(memories);
+  for (const memory of memories) if (core.has(memory.memoryRef)) {
+    memory.core = true;
+    const episode = episodes.find((e) => e.episodeId === memory.episodeRef);
+    if (episode) episode.core = true;
+  }
 
+  windowId = null;
   const formation = await call("genesis.childhood-formation", { facts, household: { members: household.members, home: household.home,
     faith: household.faith, economy: household.economy },
     memories: memories.map((m) => ({ memoryRef: m.memoryRef, rememberedContent: m.rememberedContent, rememberedMeaning: m.rememberedMeaning, core: m.core })) },
@@ -116,7 +142,7 @@ export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter
     threadId: thread.threadId, reGenesisAt, version: "birth-center-v4",
     civil: { name: civil.name, sex: civil.sex, birthPlace: civil.birthPlace, birthDate },
     entryAge,
-    household: { ...household, entryAge },
+    household: { ...household, entryAge, strata },
     lifeCourse: { ...lifeCourse, witnessDigest: course.witnessDigest, temperament: course.temperament, pursuits: course.pursuits },
     episodes, memories, formation,
   });

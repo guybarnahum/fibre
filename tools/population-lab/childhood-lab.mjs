@@ -49,7 +49,7 @@ export function fakeAdapter() {
     if (output.windows) output.windows = request.input.windows.map((w) => ({ windowId: w.windowId, situation: `situation ${w.windowId} (fake)` }));
     if (request.input.taken) output.episodes = request.input.taken.map((t, i) => ({ ...fill(request.responseSchema.properties.episodes.items, `episode_${i}`), structureId: t.structureId }));
     if (output.memories && request.input.episodes) output.memories = request.input.episodes.map((e) => ({ episodeIndex: e.episodeIndex, outcome: "remembered",
-      rememberedContent: `memory of episode ${e.episodeIndex} (fake)`, rememberedMeaning: null, core: e.episodeIndex === 0 }));
+      rememberedContent: `memory of episode ${e.episodeIndex} (fake)`, rememberedMeaning: null, salience: e.episodeIndex === 0 ? "high" : "low" }));
     return { output, provenance: { provider: "fake", modelId: "fake", usage: { inputTokens: 0, outputTokens: 0 } } };
   } };
 }
@@ -73,7 +73,9 @@ async function modelAdapterFor(spec, cacheDir) {
   } };
 }
 
-export function candidateGeneratorFor({ modelAdapter, model, kept = [] }) {
+export function candidateGeneratorFor({ modelAdapter, model, kept = [], progress = (line) => process.stderr.write(`${line}\n`) }) {
+  // Names already given to household members in this cohort, so households differ.
+  const usedNames = new Set();
   return async ({ member, reGenesisAt, workingCopyPath }) => {
     const db = new DatabaseSync(workingCopyPath, { readOnly: true });
     let state;
@@ -81,9 +83,14 @@ export function candidateGeneratorFor({ modelAdapter, model, kept = [] }) {
     finally { db.close(); }
     const usageCalls = [];
     const candidate = await composeChildhood({ thread: { ...state, threadId: member.threadId }, reGenesisAt, seed: reGenesisAt, modelAdapter,
-      onCall: ({ id, provenance }) => usageCalls.push({ pass: id.replace("genesis.childhood-", ""), model: provenance?.modelId ?? model,
-        inputTokens: provenance?.usage?.inputTokens ?? 0, cachedInputTokens: provenance?.usage?.cachedInputTokens ?? 0,
-        outputTokens: provenance?.usage?.outputTokens ?? 0 }) });
+      avoidNames: [...usedNames],
+      onCall: ({ id, step, steps, windowId, name, provenance }) => {
+        progress(`${new Date().toISOString().slice(11, 19)} ${name} ${step}/${steps} ${id.replace("genesis.childhood-", "")}${windowId ? ` ${windowId}` : ""}`);
+        usageCalls.push({ pass: id.replace("genesis.childhood-", ""), model: provenance?.modelId ?? model,
+          inputTokens: provenance?.usage?.inputTokens ?? 0, cachedInputTokens: provenance?.usage?.cachedInputTokens ?? 0,
+          outputTokens: provenance?.usage?.outputTokens ?? 0 });
+      } });
+    for (const m of candidate.household.members) usedNames.add(m.name.split(/\s+/u)[0]);
     kept.push(candidate);
     return { ...candidate, usageCalls };
   };

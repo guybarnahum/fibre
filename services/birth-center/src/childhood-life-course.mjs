@@ -130,3 +130,50 @@ export function planLifeCourse({ threadId, seed, entryAge, urgeProjection = [] }
     pursuits: Object.freeze(pursuits.map((pursuit) => Object.freeze({ ...pursuit }))),
     witnessDigest: `sha256:${sha256(canonicalJson(witness))}` });
 }
+
+// The household's strata, fixed by Fibre before any model writes the
+// household (ADR-0053 §1): faith (in Addis proportions, consistent with the
+// naming tradition of the given name), class, family structure, sub-city,
+// migration, siblings and birth order, and the parents' occupations by class.
+// Drawn by seed per Thread, so a cohort spreads as a city does.
+const MUSLIM_NAMES = new Set(["habiba", "hassan", "kadir", "kedir", "ahmed", "mohammed", "muhammad", "abdi", "abdullahi", "fatuma",
+  "hawa", "ibrahim", "yusuf", "aisha", "ayesha", "omar", "mariam", "salma", "ali", "hamza", "nasir", "zahra", "jemal", "seid",
+  "nuria", "rahma", "sumeya", "jibril", "khadija", "amina", "anwar", "mustafa", "redwan", "hanan", "kemal", "zeyneb"]);
+const CHRISTIAN_NAMES = new Set(["nathan", "kaleb", "mikias", "surafel", "dawit", "yonas", "selam", "selamawit", "mekdes", "samuel",
+  "daniel", "yohannes", "ruth", "hana", "marta", "abel", "kidus", "tsion", "bethlehem", "eyerusalem", "mihret", "henok", "natnael"]);
+const pick = (seed, table) => {
+  const total = table.reduce((sum, [, weight]) => sum + weight, 0);
+  let roll = unit(seed) * total;
+  for (const [value, weight] of table) { roll -= weight; if (roll <= 0) return value; }
+  return table.at(-1)[0];
+};
+const SUBCITIES = ["Addis Ketema", "Akaki Kality", "Arada", "Bole", "Gulele", "Kirkos", "Kolfe Keranio", "Lemi Kura", "Lideta", "Nifas Silk-Lafto", "Yeka"];
+const OCCUPATIONS = Object.freeze({
+  poor: ["daily labourer", "laundry worker", "street vendor", "night guard", "porter", "domestic worker", "shoe shiner"],
+  working: ["minibus driver", "mechanic", "tailor", "market trader", "construction worker", "cook in a restaurant", "hairdresser", "weaver"],
+  lower_middle: ["primary school teacher", "nurse", "government clerk", "small shop owner", "police officer", "bank teller", "electrician"],
+  middle: ["civil engineer", "accountant", "NGO programme officer", "doctor", "university lecturer", "pharmacist"],
+  comfortable: ["owner of an import business", "senior civil servant", "owner of a construction firm", "hotel owner", "surgeon"],
+});
+export function householdStrataFor({ threadId, seed, name, languages = [] }) {
+  const s = (key) => `${seed}:strata:${key}:${threadId}`;
+  const given = String(name ?? "").split(/\s+/u)[0].toLowerCase();
+  const faith = MUSLIM_NAMES.has(given) ? pick(s("faith"), [["Muslim", 85], ["Ethiopian Orthodox", 10], ["Protestant (P'ente)", 5]])
+    : CHRISTIAN_NAMES.has(given) ? pick(s("faith"), [["Ethiopian Orthodox", 70], ["Protestant (P'ente)", 25], ["Catholic", 5]])
+      : pick(s("faith"), [["Ethiopian Orthodox", 55], ["Protestant (P'ente)", 22], ["Muslim", 20], ["Catholic", 3]]);
+  const klass = pick(s("class"), [["poor", 25], ["working", 35], ["lower_middle", 22], ["middle", 13], ["comfortable", 5]]);
+  const structure = pick(s("structure"), [["two parents", 50], ["single mother", 15], ["single father", 3], ["raised by grandparents", 10],
+    ["large extended household", 12], ["blended family", 5], ["a parent working abroad", 5]]);
+  const region = languages.some((l) => /oromo/iu.test(l)) ? "Oromia" : languages.some((l) => /tigrinya/iu.test(l)) ? "Tigray"
+    : pick(s("region"), [["Amhara", 40], ["Gurage zone", 25], ["Sidama", 15], ["Wolaita", 10], ["Harar", 10]]);
+  const migration = pick(s("migration"), [["Addis Ababa family for generations", 55], [`parents came to Addis from ${region} before the child was born`, 35],
+    [`the family lived some years in ${region} during the child's childhood`, 10]]);
+  const siblings = pick(s("siblings"), [[0, 10], [1, 18], [2, 22], [3, 20], [4, 14], [5, 9], [6, 7]]);
+  const birthOrder = siblings === 0 ? "only child" : pick(s("order"), [["eldest", 1], ["middle", siblings > 1 ? 1 : 0], ["youngest", 1]]);
+  const jobs = OCCUPATIONS[klass];
+  const father = jobs[Math.floor(unit(s("father")) * jobs.length)];
+  const others = jobs.filter((job) => job !== father);
+  const mother = unit(s("mother-home")) < 0.3 ? "homemaker" : others[Math.floor(unit(s("mother")) * others.length)];
+  return Object.freeze({ faith, class: klass.replace("_", " "), structure, subCity: SUBCITIES[Math.floor(unit(s("subcity")) * SUBCITIES.length)],
+    migration, siblings, birthOrder, parentsOccupations: Object.freeze({ father, mother }) });
+}
