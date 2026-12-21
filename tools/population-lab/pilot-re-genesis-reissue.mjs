@@ -3,57 +3,16 @@
 // Keeps threadId, FIN, registrationId, name, sex, and genome byte-identical while
 // updating birthDate, admitting an age-conditioned portrait when shifted away from
 // canonical age 25, and superseding the active FID credential cleanly.
+import { birthDateFor } from "#services/birth-center/src/childhood-life-course.mjs";
+
 const CANONICAL_PORTRAIT_AGE = 25;
 const DEFAULT_AGE_TOLERANCE_YEARS = 4;
 const EXISTING_ANCHOR_MATCH_YEARS = 2;
 
-function isLeapYear(year) {
-  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
-}
-
-function exactAgeYearsAt(birthDate, isoAt) {
-  const bMatch = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(String(birthDate ?? ""));
-  const atDate = new Date(isoAt);
-  if (!bMatch || !Number.isFinite(atDate.getTime())) return null;
-  const by = Number(bMatch[1]);
-  const bm = Number(bMatch[2]);
-  const bd = Number(bMatch[3]);
-  const ay = atDate.getUTCFullYear();
-  const am = atDate.getUTCMonth() + 1;
-  const ad = atDate.getUTCDate();
-  let age = ay - by;
-  if (am < bm || (am === bm && ad < bd)) age -= 1;
-  return age;
-}
-
 // Derive a deterministic YYYY-MM-DD birthDate matching `entryAge` at `reGenesisAt`
-// while preserving the Thread's existing calendar month and day whenever possible.
+// via Birth Center's canonical `birthDateFor` (single source of truth).
 export function deriveReGenesisBirthDate({ priorBirthDate = null, entryAge, reGenesisAt } = {}) {
-  const age = Math.trunc(Number(entryAge));
-  if (!Number.isSafeInteger(age) || age < 18 || age > 45) {
-    throw new TypeError(`re-genesis entryAge must be an integer in 18..45 (got ${entryAge})`);
-  }
-  const at = new Date(reGenesisAt);
-  if (!Number.isFinite(at.getTime())) {
-    throw new TypeError("reGenesisAt must be an ISO-8601 UTC timestamp");
-  }
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(String(priorBirthDate ?? ""));
-  const month = match ? Number(match[2]) : at.getUTCMonth() + 1;
-  const rawDay = match ? Number(match[3]) : Math.min(28, at.getUTCDate());
-  const atYear = at.getUTCFullYear();
-  const atMonth = at.getUTCMonth() + 1;
-  const atDay = at.getUTCDate();
-
-  // If the birthday has not yet occurred in `atYear`, the person was born one year earlier.
-  const birthdayAlreadyPassed = month < atMonth || (month === atMonth && rawDay <= atDay);
-  const birthYear = atYear - age - (birthdayAlreadyPassed ? 0 : 1);
-  const day = month === 2 && rawDay === 29 && !isLeapYear(birthYear) ? 28 : rawDay;
-  const derived = `${String(birthYear).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-
-  if (exactAgeYearsAt(derived, reGenesisAt) !== age) {
-    throw new Error(`derived birthDate ${derived} did not match entryAge ${age} at ${reGenesisAt}`);
-  }
-  return derived;
+  return birthDateFor({ civilBirthDate: priorBirthDate, entryAge, reGenesisAt });
 }
 
 // Decide whether an age-conditioned visual anchor must be generated & admitted

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { createFidLifecycleReconciler } from "#services/thread-presentation/src/fid-lifecycle-reconciler.mjs";
+import { birthDateFor } from "#services/birth-center/src/childhood-life-course.mjs";
 import {
   deriveReGenesisBirthDate,
   executePilotReGenesisCivilReissue,
@@ -27,14 +28,16 @@ test("deriveReGenesisBirthDate preserves calendar birthday across leap years and
     }),
     "2006-12-28",
   );
-  // Feb 29 clamps cleanly to Feb 28 on non-leap years
+  // Feb 29 clamps cleanly to Feb 28 on non-leap years and matches Birth Center's birthDateFor
+  const leapDerived = deriveReGenesisBirthDate({
+    priorBirthDate: "2004-02-29",
+    entryAge: 33,
+    reGenesisAt: "2026-12-21T12:00:00.000Z",
+  });
+  assert.equal(leapDerived, "1993-02-28");
   assert.equal(
-    deriveReGenesisBirthDate({
-      priorBirthDate: "2004-02-29",
-      entryAge: 33,
-      reGenesisAt: "2026-12-21T12:00:00.000Z",
-    }),
-    "1993-02-28",
+    leapDerived,
+    birthDateFor({ civilBirthDate: "2004-02-29", entryAge: 33, reGenesisAt: "2026-12-21T12:00:00.000Z" }),
   );
   assert.throws(() => deriveReGenesisBirthDate({ entryAge: 15, reGenesisAt: "2026-12-21T12:00:00.000Z" }), /18\.\.45/u);
 });

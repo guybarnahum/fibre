@@ -25,14 +25,28 @@ export function entryAgeFor({ threadId, seed }) {
   return ENTRY_AGE_RANGE.min + Math.floor(unit(`${seed}:entry-age:${threadId}`) * span);
 }
 
+const isLeapYear = (year) => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+
 // The birth date for an entry age at the re-genesis instant, keeping the
-// civil month and day.
-export function birthDateFor({ civilBirthDate, entryAge, reGenesisAt }) {
+// civil month and day (clamping Feb 29 to Feb 28 on non-leap years).
+export function birthDateFor({ civilBirthDate = null, entryAge, reGenesisAt }) {
+  const age = Math.trunc(Number(entryAge));
+  if (!Number.isSafeInteger(age) || age < ENTRY_AGE_RANGE.min || age > ENTRY_AGE_RANGE.max) {
+    throw new TypeError(`re-genesis entryAge must be an integer in ${ENTRY_AGE_RANGE.min}..${ENTRY_AGE_RANGE.max} (got ${entryAge})`);
+  }
   const at = new Date(reGenesisAt);
-  const [, month, day] = String(civilBirthDate).split("-").map(Number);
-  let year = at.getUTCFullYear() - entryAge;
-  const birthdayThisYear = Date.UTC(at.getUTCFullYear(), month - 1, day);
-  if (birthdayThisYear > at.getTime()) year -= 1;
+  if (!Number.isFinite(at.getTime())) {
+    throw new TypeError("reGenesisAt must be an ISO-8601 UTC timestamp");
+  }
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(String(civilBirthDate ?? ""));
+  const month = match ? Number(match[2]) : at.getUTCMonth() + 1;
+  const rawDay = match ? Number(match[3]) : Math.min(28, at.getUTCDate());
+  const atYear = at.getUTCFullYear();
+  const atMonth = at.getUTCMonth() + 1;
+  const atDay = at.getUTCDate();
+  const birthdayAlreadyPassed = month < atMonth || (month === atMonth && rawDay <= atDay);
+  const year = atYear - age - (birthdayAlreadyPassed ? 0 : 1);
+  const day = month === 2 && rawDay === 29 && !isLeapYear(year) ? 28 : rawDay;
   return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 

@@ -58,8 +58,11 @@ async function modelAdapterFor(spec, cacheDir) {
   const [{ reasoningIntegrationFor, selectReasoningIntegration }, { parseModelSpec }] = await Promise.all([
     import("#infra/deployments/routing/integration-selection.mjs"), import("#infra/deployments/routing/model-certifications.mjs")]);
   const parsed = parseModelSpec(spec);
-  const adapter = selectReasoningIntegration(reasoningIntegrationFor(parsed.provider, parsed.model, { maxOutputTokens: 16000, ...parsed.settings }),
-    { environment: process.env });
+  const adapter = selectReasoningIntegration(reasoningIntegrationFor(parsed.provider, parsed.model, {
+    maxOutputTokens: 16000,
+    ...(parsed.provider === "openai" ? { deferredServiceTier: "flex", cacheMode: "explicit" } : {}),
+    ...parsed.settings,
+  }), { environment: process.env });
   mkdirSync(cacheDir, { recursive: true });
   return { async invoke(request) {
     const file = path.join(cacheDir, `${digest({ spec, s: request.systemPrompt, i: request.input, r: request.responseSchema })}.json`);

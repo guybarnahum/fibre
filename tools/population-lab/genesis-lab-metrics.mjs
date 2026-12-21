@@ -337,6 +337,7 @@ export function characterizeV4Candidate({ candidate, cohort = [], expectedCivil 
     objectLevelInterestShare,
     namedHouseholdMembers,
     lifeRelationsCount: lifeRelations.length,
+    witnessDigest: typeof candidate?.lifeCourse?.witnessDigest === "string" ? candidate.lifeCourse.witnessDigest : null,
     distinctness,
     civilConsistency,
     safety,
