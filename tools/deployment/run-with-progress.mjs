@@ -134,7 +134,7 @@ export async function runWithProgress({
 
     renderTransient();
     const child = spawnImpl(executable, args, {
-      env: process.env,
+      env: { ...process.env, FIBRE_PROGRESS_PROTOCOL: "1" },
       stdio: interactive ? ["inherit", "pipe", "pipe"] : "inherit",
     });
     if (interactive) {

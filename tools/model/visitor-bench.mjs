@@ -23,6 +23,7 @@ import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { PERSONAS, personaFor, questionsOf, judgeSchemaFor, failuresOf } from "./visitor-bench-personas.mjs";
 import { manifestToolModels } from "../deployment/deployment-manifest.mjs";
+import { createProgress } from "../shared/progress.mjs";
 
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
 const digest = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -353,6 +354,10 @@ async function main(argv) {
   console.log(`Visitor Bench: ${threads.length} Threads x ${o.personas.length} visitors, ${o.turns} turns, snapshot ${meta.at}${o.fake ? " (fake models)" : ""}`);
   for (const t of threads) console.log(`  ${t.name}: met ${t.situation?.establishedAt ?? "never awake"}; knows of itself "${t.selfDescription}"; friend ${t.friend ?? "none"}`);
 
+  const progress = createProgress();
+  let finished = 0;
+  const tick = () => progress.update(`Visitor Bench ${finished}/${plan.length} meetings · $${spent.toFixed(2)}`);
+  tick();
   const meetings = await pool(plan, o.concurrency, async ({ thread, persona }, index) => {
     const name = thread.name.split(" ")[0];
     if (thread.situation === null) return { name, persona: persona.id, skipped: "never awake", transcript: [], rules: ruleFindings([]), failures: [] };
@@ -396,11 +401,15 @@ async function main(argv) {
       const meeting = { name, threadId: thread.threadId, persona: persona.id, friend: thread.friend, transcript, rules, verdict,
         failures: failuresOf(persona, verdict) };
       await writeFile(join(run, "meetings", `${name}-${persona.id}.json`), JSON.stringify({ ...meeting, calls: seen }, null, 2));
-      console.log(`  ${name} · ${persona.id}: ${transcript.filter((l) => l.who === "thread").map((l) => l.outcome).join(" ")}`
+      finished += 1;
+      progress.note(`  ${name} · ${persona.id}: ${transcript.filter((l) => l.who === "thread").map((l) => l.outcome).join(" ")}`
         + `${meeting.failures.length ? ` · FAILS ${meeting.failures.join(", ")}` : ""} · $${spent.toFixed(2)}`);
+      tick();
       return meeting;
     } catch (error) {
-      console.log(`  ${name} · ${persona.id}: error ${String(error?.message ?? error).slice(0, 200)}`);
+      finished += 1;
+      progress.note(`  ${name} · ${persona.id}: error ${String(error?.message ?? error).slice(0, 200)}`);
+      tick();
       return { name, persona: persona.id, error: String(error?.message ?? error), transcript: [], rules: ruleFindings([]), failures: [] };
     } finally {
       stores.close();
@@ -408,6 +417,7 @@ async function main(argv) {
     }
   });
 
+  progress.done();
   const met = meetings.filter((m) => !m.skipped && !m.error);
   const byPersona = summarize(met);
   await writeFile(join(run, "report.json"), JSON.stringify({ snapshot: meta.at, options: o, spent, byPersona,

@@ -42,6 +42,7 @@ For public progress, milestone summaries, website status, or claims about what F
 
 - Commands intended for Guy to paste into `zsh` must contain **only executable shell commands**. Do not include `#` comment lines (including inline comments), prose, prompts, or illustrative output inside a command block. Put explanation outside the block. Guy's interactive shell rejects pasted comment lines.
 - Favor exact commands on `main`; Guy performs local validation and deployment. Never instruct creating a branch.
+- **Every long-running tool shows progress** (Guy, Dec 21: "do this always, for all our tools"), through `tools/shared/progress.mjs`: `update(text)` rewrites one line in place in a terminal, speaks the `run-with-progress` protocol under `npm run`, and writes plain lines into a file or pipe; `note(text)` keeps a finished step; `done()` clears the line before results. Say what is being done and how far (`Thread 3/8 Nathan · 12/31 episodes window_05`). Commands for Guy run such tools without redirecting their output, unless a log is needed, then with `| tee`.
 
 ## Validation workflow
 
@@ -227,6 +228,7 @@ Design flaws caught there cost nothing.
 | Regard and standing between people | perceived regard ([ADR-0037](docs/decisions/ADR-0037-status-and-conflict.md)): `happening-readings.mjs` (what a reflection may say), `core/src/happening.mjs` (what it does to the Body) |
 | A cognitive job | a prompt file and `promptRequest` (below) |
 | A model call | the reasoning integrations through `selectReasoningIntegration` |
+| Progress in a long-running tool | `tools/shared/progress.mjs` (`createProgress`) |
 
 ## Implementation rules
 

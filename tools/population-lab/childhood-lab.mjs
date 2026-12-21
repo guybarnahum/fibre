@@ -13,6 +13,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { composeChildhood } from "#services/birth-center/src/childhood-passes.mjs";
 import { formatGenesisLabReport, runGenesisLab } from "./genesis-lab.mjs";
+import { createProgress } from "../shared/progress.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const digest = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 32);
@@ -73,7 +74,7 @@ async function modelAdapterFor(spec, cacheDir) {
   } };
 }
 
-export function candidateGeneratorFor({ modelAdapter, model, kept = [], progress = (line) => process.stderr.write(`${line}\n`) }) {
+export function candidateGeneratorFor({ modelAdapter, model, kept = [], progress = createProgress(), cohortSize = null }) {
   // Names already given to household members in this cohort, so households differ.
   const usedNames = new Set();
   return async ({ member, reGenesisAt, workingCopyPath }) => {
@@ -85,13 +86,14 @@ export function candidateGeneratorFor({ modelAdapter, model, kept = [], progress
     const candidate = await composeChildhood({ thread: { ...state, threadId: member.threadId }, reGenesisAt, seed: reGenesisAt, modelAdapter,
       avoidNames: [...usedNames],
       onCall: ({ id, step, steps, windowId, name, provenance }) => {
-        progress(`${new Date().toISOString().slice(11, 19)} ${name} ${step}/${steps} ${id.replace("genesis.childhood-", "")}${windowId ? ` ${windowId}` : ""}`);
+        progress.update(`Childhood lab · Thread ${kept.length + 1}${cohortSize ? `/${cohortSize}` : ""} ${name} · ${step}/${steps} ${id.replace("genesis.childhood-", "")}${windowId ? ` ${windowId}` : ""}`);
         usageCalls.push({ pass: id.replace("genesis.childhood-", ""), model: provenance?.modelId ?? model,
           inputTokens: provenance?.usage?.inputTokens ?? 0, cachedInputTokens: provenance?.usage?.cachedInputTokens ?? 0,
           outputTokens: provenance?.usage?.outputTokens ?? 0 });
       } });
     for (const m of candidate.household.members) usedNames.add(m.name.split(/\s+/u)[0]);
     kept.push(candidate);
+    progress.note(`  ${candidate.civil.name}: entry ${candidate.entryAge}, ${candidate.household.strata.faith}, ${candidate.household.strata.class}, ${candidate.household.strata.structure}, ${candidate.episodes.length} episodes`);
     return { ...candidate, usageCalls };
   };
 }
@@ -110,9 +112,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const outDir = o.out ?? path.join(ROOT, ".fibre/genesis-lab", `${new Date().toISOString().replace(/[:.]/gu, "-")}-childhood${o.fake ? "-fake" : ""}`);
   const modelAdapter = o.fake ? fakeAdapter() : await modelAdapterFor(o.model, path.join(ROOT, ".fibre/genesis-lab/cache"));
   const kept = [];
+  const progress = createProgress();
   const result = await runGenesisLab({ snapshotPath, outDir, only: o.only, count: o.count, reGenesisAt: o.reGenesisAt,
-    candidateGenerator: candidateGeneratorFor({ modelAdapter, model: o.model.split(":")[1] ?? o.model, kept }),
+    candidateGenerator: candidateGeneratorFor({ modelAdapter, model: o.model.split(":")[1] ?? o.model, kept, progress, cohortSize: o.only?.length ?? o.count }),
     defaultModel: o.model.split(":")[1] ?? o.model });
+  progress.done();
   writeFileSync(path.join(outDir, "candidates.json"), JSON.stringify(kept, null, 1));
   process.stdout.write(formatGenesisLabReport(result));
   process.stdout.write(`artifacts: ${outDir}\n`);
