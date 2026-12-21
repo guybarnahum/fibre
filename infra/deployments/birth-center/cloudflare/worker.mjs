@@ -39,8 +39,17 @@ function authoringTransform(maxOutputTokens) {
   });
 }
 
+function withDeferredLatency(adapter) {
+  return Object.freeze({
+    ...adapter,
+    invoke(request) {
+      return adapter.invoke({ ...request, latency: request?.latency ?? "minutes" });
+    },
+  });
+}
+
 function createReasoningAdapters(env, liveOverrides) {
-  const routed = (port, transformIntegration = null) => liveRoutedReasoningIntegration({
+  const routed = (port, transformIntegration = null) => withDeferredLatency(liveRoutedReasoningIntegration({
     manifest: CLOUDFLARE_DEPLOYMENT_MANIFEST,
     serviceId: "birth-center",
     port,
@@ -48,7 +57,7 @@ function createReasoningAdapters(env, liveOverrides) {
     lazy: true,
     environment: env,
     transformIntegration,
-  });
+  }));
   return Object.freeze({
     creativeAdapter: routed("creative"),
     repairAdapter: routed("repair"),

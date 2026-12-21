@@ -74,6 +74,14 @@ integrations:
       captureDepths:
         - gate
         - deep
+  genesis-openai-creative:
+    config:
+      deferredServiceTier: flex
+      cacheMode: explicit
+  genesis-openai-repair:
+    config:
+      deferredServiceTier: flex
+      cacheMode: explicit
 
 services:
   world-kernel:

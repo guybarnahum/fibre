@@ -65,6 +65,12 @@ test("cloudflare environment overlay inherits integrations.yaml defaults and mer
   assert.equal(worldKernel.integrations.livedNow.config.cacheMode, "explicit");
   assert.deepEqual(worldKernel.integrations.livedNow.config.captureDepths, ["gate", "deep"]);
   assert.equal(worldKernel.integrations.livedNow.secrets.apiKey, "OPENAI_API_KEY");
+
+  const birthCenter = resolveServiceDeployment(manifest, "birth-center");
+  assert.equal(birthCenter.integrations.creative.config.deferredServiceTier, "flex");
+  assert.equal(birthCenter.integrations.creative.config.cacheMode, "explicit");
+  assert.equal(birthCenter.integrations.repair.config.deferredServiceTier, "flex");
+  assert.equal(birthCenter.integrations.repair.config.cacheMode, "explicit");
 });
 
 test("manifest referencing integrations.yaml fails closed if integration catalog is omitted", async () => {
