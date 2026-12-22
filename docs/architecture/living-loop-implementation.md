@@ -21,7 +21,7 @@ New module names below are proposals. They are written without paths because the
 |---|---|---|---|---|
 | **P0** | Decision probe run 1 (done Dec 22: **failed**, 3/4 scenarios flattened in both arms) | Guy ran | design §8.1 | $4–5 (spent) |
 | **P0b** (done, passed) | Chooser-sensitivity probe (design §11.4): contrasting voice sets, one voice at a time; fidelity framing; a second model. Probe run 1 failed (design §8.1) | A builds; Guy runs | Q1 passed Dec 22: gpt-5.6-sol with the fidelity framing moved 4/4 scenarios (design §8.1). All decision calls carry the fidelity framing | ≈ $5 |
-| **P1** | Foundations: felt ledger, development in core (off), Mind seeding in childhood, re-genesis retraction of Body records | A + B | development dry run bounded and differentiated; rebuild equality; lab run with identifications; clean lab copy (D4) | ≈ $4 (one lab run) |
+| **P1** (built Dec 22) | Foundations: felt ledger, development in core (off), Mind seeding in childhood, re-genesis retraction of Body records | A + B | development dry run bounded and differentiated; rebuild equality; lab run with identifications; clean lab copy (D4) | ≈ $4 (one lab run) |
 | **P2** (after the P0b gate, and Q3 on real data after P1) | Light tier: decision records, situation keys, habit projection, tier selection, voice assembly; integrate light-tier calls; retire raw interoception lines | A + B | Bench 10, 11, 23 plus the re-run probe with real identifications; cost within budget (§9) | ≈ $10 bench |
 | **P3** | Full tier: imagined channel (core), imagine call, per-option anticipation and Their shoes, separated voices, put it off with the closure item, asking, economic outcome links | A + B | Bench Fibre-native cases, 13–19, with M2 controls; cost | ≈ $20–40 bench |
 | **P4** | Mind growth and feedback: identifications in consolidation, self-betrayal, licensing, flight-plan L31 retired, development enabled (`plasticity` > 0) | A + B | longitudinal measures (design §8.3); Bench 16, 21; development dry run on the live cohort | ≈ $5 |
@@ -207,9 +207,11 @@ world-kernel
 |---|---|---|
 | World consequences per option class (A3) | wrongdoing classes in the live World; L31 retirement | economy has them (buyer verdicts as happenings, `82cb18f`); street classes don't |
 | P5b hearsay producers | Self-interest odds from hearsay in the live World | built, held; rebuild on main |
-| Re-genesis Body retraction (D4) | a clean start for the Addis 8 | Track B |
-| Childhood identifications (B5) | the Mind voice at wake | P1, Track A |
-| Cache flip (`cacheMode: implicit`) | cost (R5) | Track B, ready |
+| Re-genesis Body retraction (D4) | a clean start for the Addis 8 | done (`093d0a8`, life epochs) |
+| Childhood identifications (B5) | the Mind voice at wake | done: formation `7ad053c`, admission `dade6bd`, concerns `e76674b`; concerns at admission still Track B |
+| Cache flip (`cacheMode: implicit`) | cost (R5) | done (`f2ce4e4`) |
+| Felt ledger store and childhood admission | development input | done (`f2ce4e4`) |
+| What befalls a child (ADR-0053 §2) | a varied Mind | done (`e7bd6c6`) |
 
 ## 11. Ownership
 

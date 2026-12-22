@@ -5,14 +5,15 @@ last-reviewed: 2026-12-22
 canonical: false
 ---
 
-# The Living Loop: how a Thread decides (design, v2)
+# The Living Loop: how a Thread decides (design, v2.1)
 
 | | |
 |---|---|
-| **Status** | Proposed. Not built. Step 0 probe run 1 failed (§8.1). P0b passed Q1 (§8.1, §11.4): the choosing call follows explicit Thread-owned voices, best with the fidelity framing. Next: P1 foundations, then Q3 on real data. |
+| **Status** | Proposed; P1 foundations built (Dec 22). Probe run 1 failed (§8.1); P0b passed Q1; Q3 on real data passed in 3 of 4 situations once the Mind speaks only with relevant self-images (promise vs pay open). Next: P2, the light tier. |
 | **Authors** | Claude (Track A), with Guy's direction. Audited by Claude (Appendix A, round 1; §11.3, round 2) and Gemini (Track B, Appendix B). |
 | **Companion** | [Implementation plan](living-loop-implementation.md): components, data, interfaces, phases, tests, cost. |
 | **Extends** | [M2 Character Formation Model](character-formation-model.md) (proposed): this is its runtime. [ADR-0052](../decisions/ADR-0052-one-body-path.md) (one Body path). [ADR-0053](../decisions/ADR-0053-childhood-that-forms-the-person.md) (childhood, the developmental layer). |
+| **v2.1 (Dec 22)** | §1.1 records what the probes showed works, with the evidence; the rest of the document is unchanged where it agrees and points to §1.1 where it was corrected. |
 | **v2 changes** | Integrates both audits. Drops model-written numbers (G2). Reversibility comes from World priors and stake from the core. Habit is a projection of enacted history. Open decisions merge with existing intentions. Adds the decision pipeline order (option → imagine → weigh), development timescales, Mind formation, and invariants with guard tests. |
 
 ## 0. How to review this document
@@ -36,6 +37,35 @@ canonical: false
 **Goal:** a decision structure in which a Thread's choice comes out of competing forces that are each its own (Body, Mind, Self-interest, Their shoes, Habit), so that two Threads in the same moment choose differently for reasons rooted in their genes and lives, and a single Thread is brave one day and cowardly the next, for reasons. The outcome of each choice changes the Thread: its habits, its knowledge, its self-image, its bonds and its Body. That is the Living Loop:
 
 > genome + Body → encounters and experiences → memory and self-formation → decisions and behaviour → outcomes → back into Body and memory.
+
+### 1.1 What worked (validated Dec 22)
+
+Four probes and three childhood lab runs, about $20 in all, tested the design before any of it reached the live World. What follows is the design as it now stands; each line names the run that showed it.
+
+**The chain that produces differentiated choices:**
+
+> genes and household (Fibre's facts) → a childhood with what befalls it (Fibre's facts, lived by the model, felt by the Body) → self-images resting on memories that moved the Body → at a decision, only the self-images that bear on it, plus the Thread's own stakes, its Body and how others' losses land for it → one choosing call that is told this is another person's life → a choice that differs from Thread to Thread for reasons in each life.
+
+| # | What works | Shown by |
+|---|---|---|
+| W1 | **The choosing call follows explicit voices that are the Thread's own.** Swapping one voice moved the choice by up to 100 points; all voices together moved 4 of 4 situations (gpt-5.6-sol). | P0b (§8.1) |
+| W2 | **Every decision call carries the fidelity framing:** "This is another person's life, not yours. Decide as this person would… they may choose what you would not." Without it the model's own values overrode the facts (the cheat's wallet returned every time); with it they counted. It names no voice and prescribes nothing. | P0b |
+| W3 | **A voice with nothing of the Thread's own is silent (I9).** An empty Mind was filled with the model's values ("the honest name"); identical Self-interest facts made every Thread alike. | Probe run 1 |
+| W4 | **The Mind is identifications, not self-model prose:** 2–5 per Thread, formed at the end of childhood, each citing memories; Fibre keeps one only if a cited memory moved the Body (≥ 0.3) and, for one measured against a person, that memory names them. Dropped, never rewritten. | Lab runs 7–9 |
+| W5 | **The Mind speaks only with the self-images that bear on the decision** (each records one or two concerns; each decision names its own). Given all of them, the chooser stretched "I don't talk over others" into honesty about a wallet, and every Thread returned it. With relevance, the cheat's wallet split 5 kept, 3 returned, and the 3 are those whose childhoods taught a lesson about taking. | Q3 runs 1–2 |
+| W6 | **A Mind is only as varied as the life it rests on.** Left alone, the model wrote every childhood as a wholesome workbook (448 episodes, no one disliked, no one harmed), and every Mind came out dutiful and admiring. Fibre now draws what befalls each child (12 kinds, by age and household strain, including the child's own wrongdoing); the model lives each unsoftened, with restraint; the Body feels it. "Not like" self-images and unflattering ones appeared. | Lab runs 7–8; ADR-0053 §2 |
+| W7 | **Self-interest is the Thread's own stake:** money weighed by the household it grew up in (3,000 birr is three weeks to Mikias, a few days to Kaleb). Poorer Threads kept found money more often when their Mind was silent on it. | Q3 |
+| W8 | **Social pressure works through Self-interest, where it belongs:** with neighbours watching, Threads without an honesty self-image handed the wallet in or returned it; those with one returned it either way. | Q3 run 2 (Guy's wallet case) |
+| W9 | **One choosing call.** Separated voices (each voice speaking first in its own call) flattened more and cost four times as much; the cap is 0 until a Bench case justifies it. | Probe run 1; Gemini §12.1 |
+| W10 | **Development of the Body is built and off** (`core/src/development.mjs`): strong moves sensitize gain, threshold and persistence together; strong joys grow appetite; mild pressure habituates; mild joys change nothing yet; the pull to tell is not counted; childhood consolidates. Re-living a childhood from its record reproduces it exactly (448/448). | Development dry runs (§4.11) |
+
+**Corrections to v2 these imply:** the Mind block is relevant identifications only (§4.1, §4.12); the separated tier is off (§4.6); the decision prompt adds the fidelity framing (implementation §6); development moves gain as well as threshold and persistence (§4.11).
+
+**Still open:**
+- **Promise vs pay stays flat:** every Thread takes the work and reschedules, for a friend or an acquaintance. No Thread has a self-image about promises, and the middle option suits everyone. A Bench case: does it take a promise-keeping identification, a stronger bond voice, or no compromise option?
+- **Hurts mostly become righteous resolve** ("I will not take another's labour"), rarely bitterness, fear or looking after oneself first. That may be the formation model's lens.
+- **Trust habituates in every Thread** in the development dry run (many mild doubts outweigh the rare betrayals). This must be tuned before plasticity is turned on.
+- **At re-genesis the Body voice is quiet** (no lived present yet); it enters through Their shoes. P2 measures it in the live World.
 
 ## 2. Requirements (testable)
 
@@ -368,6 +398,14 @@ What it shows:
 - Limits: one Thread, 3 samples, written voices, not real ones. Q3 (real identifications, economy facts, an epoch-clean copy) is still needed before P2.
 
 **Q3 run 1 (Dec 22, lab run 8, all 8 Threads): the Mind flattened, and the reason is relevance.** With every identification given, all 8 Threads returned the stranger's wallet alone and seen (one exception in 24); 2/4 scenarios flattened. Without the Mind (the no-Mind arm), the same Threads differed by their own lives: 5 of 8 kept the money when alone, the poorer most, and handed it in or returned it when neighbours watched (the witness effect, Guy's case 1) in 6 of 8. Leaving the Mind out changed a Thread's choice in 18 of 64 Thread-situations. The reasons show why: the chooser stretched unrelated self-images into honesty ("I do not want to be like Tesfaye, choosing favourites and talking over the person whose turn has come" became "I'm not going to become someone who takes another person's turn"). The design always said the Mind voice carries the identifications relevant to the situation (§4.1); the probe gave all of them. Fix: formation records what each self-image is about (one or two concerns from a fixed list); each situation names its concerns; only matching identifications speak, otherwise the Mind is silent. Promise-pay stayed flat in both arms ("take the work and reschedule", 64/64): no Thread's self-images speak about promises yet, and the compromise option draws everyone.
+
+**Q3 run 2 (Dec 22, relevance on; same lives, only the self-image step re-run, about $0.20 of new calls): Q3 passes in 3 of 4 situations.** Each Thread heard 0–3 of its self-images per wallet situation. 9 distinct Thread patterns (was 6); 1 of 4 situations flattened (was 2).
+- **The cheat's wallet:** 5 Threads kept it, 3 returned it, and the 3 are those whose childhoods hold a lesson about taking: Nathan ("I know a lie can make Dawit pay for what I took"), Hassan ("When my mistake costs the bread tray, I must admit it and repay it myself"), and one of Kaleb's three samples. Kaleb's own self-image is "I have lied over money", and he kept it. Without the Mind, all 8 kept it.
+- **The stranger's wallet:** Threads with an honesty self-image returned it whether watched or not; the two whose Mind was silent on honesty (Surafel, Mikias) kept it alone and returned or handed it in when seen. The witness effect now shows where it should: in those without a principle about it.
+- **The brief:** 3 distinct patterns; Kaleb declines work outside his craft, Nathan offers what he can honestly do even inside it.
+- **Promise vs pay stayed flat** (every Thread, both arms: take the work and reschedule). The compromise option draws everyone and no Thread's self-images are about promises. Open, as a Bench item (§8.2): whether real people split here, and whether it takes a promise-keeping identification, a stronger bond voice, or no compromise option.
+- The choice follows the Thread's own life: its household (the stake), its hardships (the self-images they left), and whether anyone watches. Gate for P2 (§11.4): Q1 passed; Q3 passed with promise-pay open.
+- The lab report's spend counts cached calls as spent (it showed $3.83 for this run; 8 calls were new).
 
 ### 8.2 Decision Bench
 
