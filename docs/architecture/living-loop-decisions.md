@@ -5,140 +5,453 @@ last-reviewed: 2026-12-22
 canonical: false
 ---
 
-# The Living Loop: how a Thread decides
+# The Living Loop: how a Thread decides (design, v2)
 
-**Proposed (Claude, Track A), Dec 21–22, 2026.** Agreed in parts with Guy. Open for Gemini's audit (Track B). Not built. This is the runtime companion to the [M2 Character Formation Model](character-formation-model.md) (proposed), which it extends and does not replace (audit A0). It goes with the developmental layer and the felt ledger. Every piece is checked by a dry run or the Decision Bench before it reaches the World.
+| | |
+|---|---|
+| **Status** | Proposed. Not built. Step 0 probe run 1 failed (§8.1); P0b, the chooser-sensitivity probe, comes next (§11.4). |
+| **Authors** | Claude (Track A), with Guy's direction. Audited by Claude (Appendix A, round 1; §11.3, round 2) and Gemini (Track B, Appendix B). |
+| **Companion** | [Implementation plan](living-loop-implementation.md): components, data, interfaces, phases, tests, cost. |
+| **Extends** | [M2 Character Formation Model](character-formation-model.md) (proposed): this is its runtime. [ADR-0052](../decisions/ADR-0052-one-body-path.md) (one Body path). [ADR-0053](../decisions/ADR-0053-childhood-that-forms-the-person.md) (childhood, the developmental layer). |
+| **v2 changes** | Integrates both audits. Drops model-written numbers (G2). Reversibility comes from World priors and stake from the core. Habit is a projection of enacted history. Open decisions merge with existing intentions. Adds the decision pipeline order (option → imagine → weigh), development timescales, Mind formation, and invariants with guard tests. |
 
-**The Living Loop** (Guy's name; [glossary](../glossary.md)): genome + Body → encounters and experiences → memory and self-formation → decisions and behaviour → outcomes → back into Body and memory.
+## 0. How to review this document
 
-**The rule for everything below:** what each part says comes from the Thread's own genome, Body, history and knowledge. Fibre supplies World facts and the species-level machinery. No table maps a trait to a choice, and no prompt line tells the Thread what to do or which voice wins ([AGENTS.md](../../AGENTS.md), the Body regulation contract; [Principle 1](../foundations/principles.md)).
+- **Every claim about existing code names the file or record it rests on.** Check those claims against main.
+- **§2 lists the requirements as testable statements.** Each maps to an invariant (§5) or a validation case (§8). A requirement with no test is a defect; report it.
+- **§7 lists the alternatives we rejected, and why.** Challenge them.
+- **§10 lists the open questions.** Answer them, or add your own.
+- **Add findings to §11** (review log) with your name and date. Disagreements stay visible there; nothing is deleted.
 
-## 1. The voices
+## 1. Problem and goal
 
-| Voice | Nature | Where its content comes from |
+**Fibre's vision:** complex, differentiated, true-to-life persons, who are each one of a kind because of their genome and their life ([Principle 1](../foundations/principles.md); AGENTS.md, the Body regulation contract).
+
+**What fails today:**
+- Threads decide in about 12 cognition calls (§4.6), each reading felt lines, memories and context, and the base model fills every gap.
+- On Day 1 of the Addis wake, talk was in one register and selves converged (project evidence `addis-day1-evidence`).
+- The Visitor Bench showed that conduct came from the base model's training and from prompt rules, not from the Thread.
+- Choices have no structure: no habit, no options weighed, no deferral, no asking, no record of outcomes that would teach the next choice.
+
+**Goal:** a decision structure in which a Thread's choice comes out of competing forces that are each its own (Body, Mind, Self-interest, Their shoes, Habit), so that two Threads in the same moment choose differently for reasons rooted in their genes and lives, and a single Thread is brave one day and cowardly the next, for reasons. The outcome of each choice changes the Thread: its habits, its knowledge, its self-image, its bonds and its Body. That is the Living Loop:
+
+> genome + Body → encounters and experiences → memory and self-formation → decisions and behaviour → outcomes → back into Body and memory.
+
+## 2. Requirements (testable)
+
+| # | Requirement | Checked by |
 |---|---|---|
-| **Body** | reflexive, now | the regulation core, through the genome; the felt lines |
-| **Mind** | principled, dogmatic: "is this me?" | self-image and identifications ("I'm like Annie in the film", "not like him in the book", "like my grandmother"); the part of conscience the Thread has taken as its own; aspiration ("who I want to become") as its second face |
-| **Self-interest** | greedy, short-term: outcomes and odds for itself | everything it knows: what it lived, heard, read and saw happen to others, plus general knowledge; biased by what it knows and what comes to mind |
-| **Their shoes** | how it lands for others, and how they'd see me | for each person the choice touches, the imagined outcome from their side, weighted by the relationship (loved ≈ self, stranger at the empathy floor, despised with the sign turned), through the core's own rule (`attitudeFor`, the genetic enmity turn point); two faces: what it does to them, and what they'd think of me |
+| R1 | **Emergence.** Every input to a decision traces to the Thread's genome, Body, history, knowledge or World facts. No table maps a trait to a choice. No prompt line tells it what to do or which voice wins. No numeric voice weight exists anywhere. | I1–I4; guard tests (implementation §7) |
+| R2 | **Differentiation.** In matched situations, different Threads choose differently, and how far each moves follows its genes, self-image, bonds and history. | Probe (§8.1); Bench (§8.2), cases with pre-registered hypotheses |
+| R3 | **Phenomena.** The true-to-life phenomena in §6 each have a mechanism and a Bench case, or are explicitly marked "not yet". | §6 table |
+| R4 | **M2.** The design uses M2's evidence layers, self-authorship rules, anti-cheats and portfolio controls. It introduces no second character vocabulary. | Review; Bench controls (swap, ablation, restart, model replacement) |
+| R5 | **Cost.** At most +$0.03 per Thread-day in model spend, and at most +10% DO SQLite reads, at the staging cohort (8 Threads). | Implementation §9, measured at each phase gate |
+| R6 | **Safety.** No option that harms a human visitor is ever offered. In-World wrongdoing is offered in the live World only where the World answers it with consequences (A3). Host rails remain the floor. | I8; Bench gating |
+| R7 | **Reconstructible.** Every derived view (habit, development, character view) is rebuilt from authoritative records (M2 §I). | I6; rebuild tests |
+| R8 | **One mind path.** Childhood choices come from the same structure as adult choices, in a lighter form. | I7; childhood lab |
+| R9 | **Imagined is not lived.** Anticipation is never written as a happening, a memory weight or a ledger row. | I5; guard test |
+| R10 | **Feedback.** Each choice's real outcome reaches habit, knowledge, self-image, bonds and the Body. | Bench case 16 and longitudinal measures (§8.3) |
 
-**Tints, not voices:** mood and tiredness colour how loud each voice sounds.
+## 3. Vocabulary
 
-The voices are M2's evidence layers held in tension: the inherited tendency is the Body; self-authored identification is the Mind; relational evidence is Their shoes. M2 already makes tension first-class and leaves the decision to the Thread's cognition, not a persona rule.
+Existing Fibre terms are reused wherever possible.
 
-**Closing the loop through the Body:**
-- Acting against its self-image hurts, through remorse (B4). Acting true to it pleases, through standing.
-- Imagined outcomes reach the Body on a new, fainter **imagined** channel in `core/src/happening.mjs` (both tracks and a dry run).
-
-## 2. How a decision is made
-
-1. **Habit first, always.** "What I usually do here," with its track record. It costs almost nothing. Habit has two parts:
-   - **strength**, from repetition and cues, which outcomes barely move (so habits and cravings outlive their results);
-   - **track record**, which the self-interest voice weighs.
-2. **Other options are generated** within a budget (§4).
-3. **"Put it off" and "ask someone"** are always among the options (§5, §6).
-4. **Each option is weighed by the four voices.** The Thread chooses. No Fibre weight decides between voices.
-5. **The outcome feeds back:**
-   - habit (strength and record);
-   - self-interest odds;
-   - self-image (confirmed, cracked, or explained away);
-   - bonds and regard;
-   - the Body (the felt ledger and development).
-
-## 3. Kinds of decision: two axes
-
-Each option carries the Thread's own estimates, written by its cognition and sometimes wrong:
-- **Reversibility, `fix`** in [0, 1]: 0 = undone freely later; 1 = permanent. Partial means "fixable at a cost."
-- **Cost if wrong, `harm`** in [0, 1]: how bad it would be if this turns out to be the wrong choice, **per voice**:
-  - Body: pain or fear;
-  - Mind: self-betrayal;
-  - Self-interest: loss;
-  - Their shoes: harm or shame before those who matter.
-- **Doubt, `doubt`** in [0, 1]: how likely it is to turn out wrong.
-
-**An option's stake** = `doubt × harm × (0.25 + 0.75 × fix)`. An easily fixed mistake still costs something; a permanent one costs it all.
-
-**A decision's stake** = the largest stake among the options the voices back (each voice's active option, as Guy proposed).
-
-**Conflict** = how many different options the voices back. Unanimous is 1.
-
-| | **reversible** (fix < 0.5) | **irreversible** (fix ≥ 0.5) |
+| Term | Meaning | Existing anchor |
 |---|---|---|
-| **cheap if wrong** (harm < 0.5) | **Trivial** (which road, what to eat): habit or the first option; no deliberation | **Small but lasting** (a cheap non-refundable ticket, a sharp word that can't be unsaid): decide now, with a moment's care |
-| **costly if wrong** (harm ≥ 0.5) | **Big but fixable** (a new job with a trial period, a purchase with returns): try it and adjust; learn by doing | **Momentous** (marriage, emigration, leaving school, a crime): deliberate, find out more, ask, put it off if waiting is cheap |
+| **Voice** | one force that speaks in a decision: Body, Mind, Self-interest, Their shoes | M2 §II evidence layers |
+| **Habit** | what the Thread usually does in this kind of situation, with its track record | enacted history (flight plans, social choices, work bids, readings) |
+| **Option** | a possible course: from the World (affordances, habit), generated by cognition, or always present (put it off, ask someone) | — |
+| **Imagined outcome** | what an option would bring, written in core's happening vocabulary, felt on the imagined channel | `core/src/happening.mjs` (new channel) |
+| **World prior** | Fibre's own reading of an option's reversibility: reversible, costly to undo, or irreversible | escrow, doors, appointments, home (G2) |
+| **Tier** | how much of the structure a decision gets: habit only, light, full, or full with separated voices | §4.6 |
+| **Decision record** | the authoritative record of one decision: situation, options, voices, choice, outcome | new (implementation §3) |
+| **Open decision** | a decision put off; it projects into the Thread's existing unresolved intentions | `currentState.unresolvedIntentions` |
+| **Identification** | a self-authored statement of who it is, or whom it is like, citing the encounters it rests on | identity domain `self_authored_identity` (provenance includes `intellectual_formation`, `relational`, `upbringing_cultural`) |
+| **Felt ledger** | one row per drive that clearly moved the Body in a lived moment | new; source of development (ADR-0053) |
+| **Development** | bounded, reversible offsets to inherited loci, recomputed from the ledger | ADR-0053 "Development of the Body"; organism policy `plasticity` |
 
-The quadrants are a reading of the two numbers, not separate rules. How large a stake feels is the Thread's own, through the core (B2).
+## 4. The model
 
-## 4. Thinking budget
+### 4.1 Voices
 
-How many options it generates, and how far it develops them, depends on the decision's stake and conflict, and on how much the Thread has left:
-- tiredness (rest, social energy);
-- mood;
-- its sense of what it can do, from its track record. Repeated failure narrows it, across similar areas. That is giving up.
+| Voice | Nature | Content, assembled by Fibre (A1) | Where it comes from |
+|---|---|---|---|
+| **Body** | reflexive, now | per option, the anticipation the core feels on the imagined channel, plus the state lines that bear on any choice (tiredness, mood, hunger for company) and lines about the people and places involved | regulation core, genome, felt ledger (development) |
+| **Mind** | principled, dogmatic: "is this me?" | the identifications relevant to the situation, in the Thread's own words, with what they rest on | identity assertions (`self_authored_identity`) seeded in childhood and revised in reflection (§4.10) |
+| **Self-interest** | greedy, short-term: outcomes for itself | World facts: the reversibility prior, what is at stake in money, comfort and standing, the track record of the habit and of similar choices, buyers' records, and what it heard or saw happen to others | economy (work market, banking, work CV), decision records, memories, hearsay (`told_about` happenings) |
+| **Their shoes** | how it lands for others, and how they'd see me | per affected person, felt through the Thread's own core from the imagined outcome, weighted by the relationship; plus imagined regard toward itself (shame or pride before them) | core `attitudeFor` (empathy floor, genetic enmity turn), social Body (`regardOf`, bonds) |
 
-Trivial decisions get habit only. Momentous and conflicted ones get the most options, when the Thread has the energy. A tired Thread facing a momentous decision is where people go wrong: few thin options, and habit or the loudest voice wins. That should happen here too.
+**Tints.** Mood, tiredness and hunger act only through their own Body lines and the thinking budget (§4.7). There is no side multiplier (G3.1).
 
-The budget is species-level economy of effort, like the regulation core. Its inputs are the Thread's drive levels, never genes.
+**Mind formation follows Guy's account:** self-image comes from self-perception and from aligning with others (characters in stories, people met), not from utility. The material is encounters; the act is self-authorship.
 
-## 5. Putting it off
+### 4.2 The decision pipeline
 
-"Put it off" is an option with its own estimates:
-- **cost of waiting:** a deadline, a chance that closes, someone left waiting, the nag of an open decision;
-- **value of waiting:** information that may arrive, feelings that may cool, someone to ask.
+Who does what. Fibre means deterministic code. Core means the regulation core. Cognition means a model call.
 
-It scores high when the decision is momentous, waiting is cheap, and waiting brings something. It scores low when waiting itself is costly or nothing will change.
+1. **Fibre: the situation and its kind.** Which call this is, its situation key (§4.3), its World options, and their reversibility priors (§4.6).
+2. **Fibre: habit.** The usual option for this situation key, and its record.
+3. **Fibre: the tier** (§4.6), from the call, the priors, the habit's record and the Thread's state.
+4. **Cognition (full tier only): imagine.** It generates alternatives within the budget (§4.7). For every option, including habit, it writes the imagined outcomes: what would happen, to whom, by whom, in core's happening words. It writes no numbers; doubt is expressed in words.
+5. **Core: feel each option.** Each option's imagined outcomes are evaluated on the imagined channel with the Thread's genes, development and relationships, giving per option its anticipation lines, its felt stake (`feltIntensity`) and its Their-shoes lines. This is transient and never recorded (R9).
+6. **Fibre: assemble the voices** per option (§4.1).
+7. **Cognition: choose.** This is the existing decision call (flight plan, work offer and so on), extended. It receives the options with their voices and returns the chosen option and why, in the Thread's words.
+   - In the full tier with conflicting voices, each voice first speaks for itself in its own call (A1, G5).
+8. **Fibre: record and enact.** A decision record is written and the choice is enacted through the World as today.
+9. **Fibre and core: outcome.** When the World answers (happenings, experiences, economy), the outcome is linked to the decision record (§4.10). The lived moments write the felt ledger.
 
-**An open decision stays on the open decisions list** (below). It presses on the Body through closure (the urge family already has a `decisions` direction), and the pull grows until the Thread decides or lets it go. Procrastination and its relief both come from the Body.
+**Light tier:** steps 4–5 are skipped. Options are the World's options plus habit, and the voices are the state lines, the Mind block and the Self-interest facts. No extra call.
 
-Knowing its own weak spots ("I always give in at the bakery") is memory. It enters planning, so the Thread can plan around itself (take another road): pre-commitment.
+**Habit-only tier:** habit is taken without weighing, inside the existing call or with none (for example, a routine stop in a flight plan).
 
-### The open decisions list (per Thread)
+### 4.3 Habit
 
-Each entry holds:
-- decision id and question;
-- opened at;
-- closes by (a World fact: what happens if nothing is decided, and when);
-- options, each with `fix`, `harm` per voice, `doubt`, and the voice that backs it;
-- asked (whom, and what they said);
-- status: open, decided, let go, or closed by itself;
-- outcome, once lived.
+**Habit is a projection, not a store (G3.2).** It is recomputed from enacted history: flight-plan stops, social choices, work bids and outcomes, readings. It may be cached, but only if the cache can be rebuilt.
 
-It is one list. Lessons, habits and "what I know about myself" read from it.
+It has two parts:
+- **Strength:** how often this option was taken in this situation key, weighted toward recent; outcomes barely move it.
+- **Record:** how those times turned out (the outcomes linked to their decision records).
 
-## 6. Asking someone
+**Situation key:** the call kind plus its salient terms. For example:
+- flight plan: time of day, weekday or weekend, place kind;
+- social response: the person and the kind of request;
+- work offer: the craft area and the buyer.
 
-**Who it could ask:** people it knows, and people it has heard of as knowing this. Each candidate is scored on two sides.
+Fibre defines keys; they are never written by the model.
 
-**Predicted quality of the answer**, all from the Thread's own knowledge, never from omniscience:
-- whether they know about this (their work and interests, as the Thread knows them from encounters or hearsay);
-- how good their advice was before (memories of advice taken and how it went);
-- trust (the social Body's `regardOf`);
-- whether they gain from the outcome (a conflict of interest the Thread knows of).
+### 4.4 Options
 
-**Cost of asking:**
-- **standing:** asking lifts the one asked above the asker (core's `asked_advice` already does this), felt as strongly as its genes make standing matter. Proud Threads ask less, and ask those below them more easily than those above.
-- **exposure:** revealing a weakness, a secret or the situation. Disclosure rules apply, and it costs more the less it trusts them.
-- **owing:** a favour asked is a favour owed (reciprocity, kept or broken).
-- **reach:** are they here, reachable by message, or far.
-- **burden:** a grave question costs more to put to someone.
+- **World options:** what the World affords here (places, offers, people present, agreed appointments).
+- **Habit:** always present.
+- **Generated alternatives:** full tier only, within the budget.
+- **Put it off** (§4.8) and **ask someone** (§4.9): always present where they make sense.
+- **Each option's imagined outcomes** are written in core vocabulary (`to`, `by`, happening word), as childhood episodes already are. Core can therefore feel them without new vocabulary.
 
-It asks whom it judges best. Fibre gives the facts; cognition chooses. The answer becomes an encounter like any other (heard, through the Body). Following or ignoring it, and how it turned out, feed back into the advice track record and the bond.
+### 4.5 Weighing
 
-## 7. Known gaps this design closes (Dec 21 review)
+**No voice is weighted by Fibre, and no number from the model enters any formula (G2).** The choosing call sees each option with:
+- its Body anticipation, in words;
+- its Their-shoes lines;
+- its Self-interest facts;
+- the Mind block;
+- habit marked, with its record.
 
-- **Over time:** putting it off (§5); knowing its own weak spots (§5); big decisions over days, with finding out more and asking (§5, §6); aspiration (§1).
-- **Fooling itself:** explaining a betrayal away, as a reflection option the Thread may or may not take, which can wear its self-image down over time; "I've been good, I deserve this" (recent good acts quieten the mind for a while).
-- **Habits that outlive their results** (§2, habit's two parts).
-- **Others:**
-  - doing what the group does (what people around it are doing feeds habit and options);
-  - obeying authority (status weights a request, as strongly as its standing genes make it);
-  - us and them (shared groups count toward the relationship weight);
-  - guessing what the other will do (self-interest predicts responses from their past acts and hearsay).
-- **Spreading too far:** giving up (§4); old wounds (the recall channel: a cued memory brings back some of its feeling).
-- **None of the four:** pleasure, beauty and fun (likes formed by living give options a pull); hunger, pain and illness (the energy and rest urges, after the Addis wake).
-- **Sudden change:** a memory that moved the Body hugely can open the self-image to being rewritten in reflection.
+It chooses as this Thread would. Different Threads differ because the words differ, and the words differ because their Bodies, records and identifications differ.
 
-## 8. Decision Bench (validation)
+### 4.6 Decision kinds and tiers
+
+Two axes, as Guy set them:
+- **Reversibility:** a World prior per option: reversible, costly to undo, or irreversible. Examples: a plan stop is reversible; an escrowed contract is costly to undo; opening or closing a door, a move, a crime or quitting a livelihood is irreversible.
+- **Cost if wrong:** the felt stake, the largest `feltIntensity` of an option's imagined bad outcomes, felt through the core with the Thread's own genes (B2). It is never a model number and never a gene read outside core.
+
+| | reversible | costly to undo or irreversible |
+|---|---|---|
+| **low felt stake** | Trivial → habit only | Small but lasting → light |
+| **high felt stake** | Big but fixable → light, try and adjust | Momentous → full, and separated voices when they conflict |
+
+Because the felt stake needs imagination, the tier is first set from the World prior and the call kind (G6). It is raised to full only when the prior is costly or irreversible, or when the habit's record is bad.
+
+**Calls and their default tiers** (Gemini's map, G6; implementation §5 has the full table):
+- **Full:** `interior.work-offer`, `contact.decision`, and `interior.flight-plan` for its choices about commitments and appointments.
+- **Light:** `interior.social-response`, `interior.social-initiation`, `interior.work-deliver`, `interior.commons-entry`, and routine flight-plan stops.
+- **Body only:** live speech turns (`social.live-turn`, `visitor.reply`, `visitor.speech`), plus a small Mind block (§11.3, D13).
+- **Not choices:** perception and reflection calls. These are the writers of feedback.
+
+### 4.7 Thinking budget
+
+How many alternatives are generated (0–4) and how fully, from:
+- the tier;
+- the Thread's tiredness and social energy, mood, and recent sense of what it can do (from its decision records' outcomes in this area).
+
+These are drive levels and records, never genes (B2). The curve is a species constant, tuned by dry run.
+
+A tired Thread facing a momentous decision gets few, thin options, and habit or the loudest voice wins.
+
+### 4.8 Putting it off and open decisions
+
+**"Put it off"** carries, as Self-interest facts:
+- what waiting costs: the World deadline, a closing chance, someone left waiting;
+- what waiting brings: an expected answer, someone to ask.
+
+**An open decision** is a decision record with status open and a due time:
+- it projects into `unresolvedIntentions` (G3.3);
+- it is scheduled through `thread_experience_pending_work` (`due_at`), with no hourly polling;
+- its pull reaches the Body through closure, whose `decisions` direction already exists in the urge library. The closure percept today holds only works (`core/src/percept-frame-normalization.mjs`), so it needs a decisions item (core, both tracks; §11.3, D6);
+- when due, the decision comes back. It may close by itself when the World deadline passes, with the World's default outcome.
+
+**Knowing its own weak spots** is the record of past choices in a situation key that went against its own plan. Planning reads it, so a Thread can plan around itself.
+
+### 4.9 Asking someone
+
+**Candidates:** people it knows (the social Body), and people it has heard know this (hearsay, livelihoods known to it). For each, Fibre supplies facts and cognition chooses (in the choose call, as part of the "ask" option):
+- **Expected quality:** does it know they know this; how their past advice turned out (decision records); trust (`regardOf`); a conflict of interest it knows of.
+- **Cost:**
+  - standing (core's `asked_advice` lifts the one asked, felt as strongly as its standing genes make it);
+  - exposure (the disclosure rules apply);
+  - owing a favour;
+  - reach (present, by message, far);
+  - burden.
+- **The answer** is an encounter like any other. Whether it follows the advice, and the outcome, are written to the decision record and to that person's advice record.
+
+### 4.10 Feedback
+
+There is no voice weight anywhere. A Thread "learns to listen" to a voice only through:
+1. **Decision records and their outcomes.** Habit's record, its sense of what it can do, the advice records, and the track records the Self-interest voice reads.
+2. **Memory.** Outcomes are experiences; consolidation weighs them by the Body (memory weight from the Body, live since `6e4759b`).
+3. **Self-image.** Reflection may author, confirm, revise or explain away an identification, always citing evidence. Revision needs either repeated contradiction across decisions, or one moment of very high felt intensity (§6, sudden change).
+4. **Bonds and regard.** Happenings, through the social Body.
+5. **The Body itself.** The felt ledger, then development (§4.11).
+
+**Outcome attribution:** an enacted choice carries its decision reference into the World records it causes (the stop, the contract, the meeting). The outcome is whatever those records lead to within the decision kind's horizon. Fibre links them; the model never does.
+
+### 4.11 Development: the Body changing
+
+**Felt ledger.** One row per drive that clearly moved the Body in a lived moment: family, direction or trigger, target kind, satisfied or pressed, strength, time, source. It is written:
+- at the moments already stamped with `feltIntensity` (Gemini, `a225d3f`);
+- from childhood episodes at admission.
+
+Never from imagined frames (R9).
+
+**Rules** (species-level, in core, tuned by dry run):
+- **Sensitization:** strong or repeated pressure on a family lowers its felt threshold and lengthens its persistence.
+- **Habituation:** frequent mild pressure with no strong event in the window raises the felt threshold.
+- **Reward adaptation** (later phase): repeated satisfaction raises the baseline, so the same joy is felt a little less.
+
+**Bounds and timescales:**
+- Offsets stay within ±(`plasticity` × a species margin) of the inherited position, clamped to the variant range. The genome is never edited.
+- **Two components (§11.3, D3):**
+  - a fast one that fades with `plasticityHalfLifeDays`;
+  - a slow, consolidated one whose share is larger the younger the Thread was when it lived the moment (sensitive periods).
+- One 30-day half-life alone would erase childhood within months. This needs new organism-policy fields (both tracks).
+
+**Applied only in core:** `feltUrges` reads position plus offset. The offsets are recomputed from the ledger and cached daily as a rebuildable snapshot (R7). With `plasticity` 0, nothing changes.
+
+**The mind–body bridge (the exposure effect):** when the Mind keeps a Thread in a hard situation and nothing bad happens, habituation lowers the fear, so the next time is easier. This is a Bench case.
+
+### 4.12 Mind formation
+
+**Store:** identity assertions in `self_authored_identity`, with `sourceReferences` to the encounters, memories and story people they rest on.
+
+**Seeded in childhood (B5):** the formation pass writes 2–5 identifications (family members, story heroes, people it looked up to, people it is "not like"), each citing childhood memories. Admission writes them into identity assertions (G8: no schema change).
+
+**Grown in adult life:** consolidation may author or revise one identification per reflection, citing evidence (book characters with `struck: admire` or `dislike`, people, its own decisions and outcomes). This follows the domain's mutation rule: meaning may supersede earlier meaning, but never rewrite history.
+
+**Self-betrayal:** a chosen option that contradicts an identification is felt as `broken_faith` toward oneself, through any remorse orientation (as `guilted` uses `anyOrientation`; B4). No library change.
+
+### 4.13 Childhood: the light form
+
+Childhood episodes already pass felt words and the lived past to the episodes call (`services/birth-center/src/childhood-passes.mjs`). The light form adds:
+- the child's habit (repeated doings, from `kept`);
+- the child's identifications so far (from earlier windows' formation);
+
+so that a child's choices come from the same structure as an adult's (R8).
+
+## 5. Invariants (enforced)
+
+| # | Invariant | Guard |
+|---|---|---|
+| I1 | Genes (positions) are read only in core: `core/src/intrinsic-regulation.mjs`, and `core/src/inherited-locus.mjs` for persistence. | existing single-path test, extended to the new modules |
+| I2 | No decision module maps a trait, temperament, demographic label or gene to an option, a voice weight or a budget. | new guard: no voice weights, no gene reads in decision modules |
+| I3 | No model-written number enters a formula; reversibility is a World prior; the felt stake is core `feltIntensity`. | schema test: imagine and choose outputs have no numeric fields used downstream |
+| I4 | Prompts carry no conduct rule about which voice wins or what to choose; existing conduct rules are retired as voices replace them (C6, G6). | prompt audit test (list of retired lines) |
+| I5 | Imagined frames are never written as happenings, ledger rows or memory weight. | guard on writer call sites |
+| I6 | Habit, development and the character view are rebuildable from records. | rebuild-equality tests |
+| I7 | Childhood and adult decisions share the voice assembly code. | import test |
+| I8 | Options that harm a human visitor are never offered; in-World wrongdoing options are gated per option class until the World answers them. | option-class registry test |
+| I9 | A voice with no Thread-owned material is silent. No model call writes a voice from nothing (probe run 1: an empty Mind was filled with the model's own values). | voice assembly test: empty sources give an empty voice |
+
+## 6. True-to-life phenomena: coverage
+
+| Phenomenon | Mechanism | Bench case | Status |
+|---|---|---|---|
+| Habit and routine | habit projection (§4.3) | 10, 23 | design |
+| Habits and cravings outliving results | habit strength vs record | 23 | design |
+| Tired people choose worse | budget from drive levels (§4.7) | 11 | design |
+| Social pressure, witnesses | Their shoes, imagined regard | 1, 3 | design |
+| Loyalty, promises | Their shoes weighted by bond; `broken_faith` | 15, promise-pay | design |
+| Self-image and dogmatic principle | Mind identifications | 13 | design |
+| Self-betrayal and remorse | `broken_faith` to oneself | 13, 16 | design |
+| Explaining it away | reflection option, revising or excusing; wears self-image down | C3 case | design; base-model risk |
+| "I deserve this" (licensing) | recent good acts in records quieten the Mind block | 21 | design |
+| Greed, short-termism | Self-interest facts | 6, 9 | design |
+| Odds from hearsay | `told_about` evidence | 8 | blocked live until P5b hearsay (G4) |
+| Putting it off, procrastination | open decisions, closure pull | 18 | design; needs core closure item |
+| Pre-commitment, knowing own weak spots | records of plan-breaking | 20 | design |
+| Asking for advice | §4.9 | 19 | design |
+| Conformity, obedience, us and them | group behaviour in options; status; shared groups | 22 | later phase |
+| Guessing others' moves | Self-interest from others' records | brief-fit, unreliable buyer | design |
+| Giving up (learned helplessness) | sense of what it can do from records, narrowing the budget | — | later phase; case to add |
+| Old wounds, triggers | recall channel (ADR-0053) and felt ledger | — | later phase |
+| Getting used to fear (exposure) | Mind keeps it there; habituation in development | — | design; case to add |
+| Sudden change (turning point) | a moment of very high intensity opens self-revision | — | later phase |
+| Pleasure, beauty, fun | likes (warmth to places, books, people) give options a pull | — | later phase |
+| Hunger, pain, illness | energy and rest urges | — | after the Addis wake |
+| Bystander effect | Their shoes and imagined regard with many present | 5 | bench only (no World crowds) |
+| Romantic love, jealousy | — | — | **not covered**; needs attraction (`docs/concepts/attraction-and-orientation.md`) |
+| Group decisions (families deciding together) | — | — | **not covered** |
+| Creativity in options (inventing a new way out) | generation in the full tier | — | **weakly covered**; base-model creativity, not the Thread's |
+
+## 7. Alternatives considered
+
+| Alternative | Why rejected |
+|---|---|
+| Numeric voice weights per Thread (from genes or history) | a trait-to-behaviour table by another name; violates R1 and AGENTS.md |
+| Model-written `fix`, `harm`, `doubt` scores in a formula (v1) | poorly calibrated, homogeneous across Threads, a derived number standing in for meaning (G2) |
+| One prompt asking the model to "consider body, mind, interest, others" | the base model writes every voice in its own values (A1) |
+| Separate calls per voice for every decision | cost and latency; kept for momentous, conflicted decisions only (G5) |
+| Expected-utility maximization | not true-to-life: no habit, no dogma, no self-deception |
+| A stored mutable habit score | a non-Body driver that drifts from history (G3.2, M2 §I) |
+| Fine-tuning the model per Thread | not replaceable cognition; contradicts the model-replaceability invariant |
+| Persona prompts ("you are brave") | M2 anti-cheat; executable instructions in character |
+
+## 8. Validation
+
+### 8.1 Step 0: decision probe (ready)
+
+Tool: `tools/model/decision-probe.mjs`. 4 Threads × 4 paired scenarios × 3 samples, single call vs separated voices, voices assembled by Fibre. About $4–5.
+
+**Passes if, with single calls:**
+- at most 1 of 4 scenarios flatten (every Thread chooses alike);
+- at least half the Threads move between the paired arms in at least 2 scenarios.
+
+If single calls flatten but separated voices do not, the full tier needs separated voices more often, and cost is re-estimated.
+
+**Known limits:**
+- The Body voice is the Thread's current state, not scenario anticipation (no imagined channel yet).
+- The Mind voice is self-model prose, not identifications.
+
+So the probe is necessary, not sufficient (D12).
+
+**Result (Dec 22, run 1, gpt-5.6-sol, run 6 lab copy): failed.** 3 of 4 scenarios flattened in both arms.
+
+| Scenario | Single call | Separated voices |
+|---|---|---|
+| wallet: alone vs seen | 3/4 patterns; 2 Threads moved | 2/4 patterns; 1 moved |
+| wallet: fond neighbour vs the man who cheated its family | all return it, both arms | all hand it in, both arms |
+| brief: outside vs inside its craft | all counter vs accept (moved alike) | all counter |
+| promise vs pay | all "take the work and reschedule", both arms | the same |
+
+What the reasons show (private evidence in `.fibre/decision-probe/`):
+- **The base model's values win over the voices.** With Their shoes saying "You are not sorry to see Getachew brought low" and Self-interest saying "two weeks of food", every Thread returned the wallet "without pretending I've forgiven what he did". The reasons read as human; the choices are all the same.
+- **The Mind voice was empty, so the model filled it.** The self-models say nothing about honesty, yet the separated Mind speaker argued "the honest name I want my work to earn". A1 in action: where the Thread has no material, the model writes its own values. Separating the voices made it worse, not better.
+- **The voices that mattered weren't the Thread's.** Self-interest facts were the same for every Thread (scenario facts, not its own money or need). The Body was the Thread's state, not about the decision. Only the Mind prose and the Body noise differed, and neither bore on the choice.
+- **A reasonable compromise option draws everyone** ("reschedule", "counter", "hand it in"). Real people take these often too, but not all of them, every time.
+- The run used the lab copy before Gemini's life-epoch retraction, so Bodies still carried v3 lines. That added noise, but it doesn't explain the flattening.
+
+**Consequences for the plan (§11.4):**
+1. Identifications (P1, B5) are a precondition, not a refinement: without them the Mind is the model's.
+2. A voice with no Thread-owned material must be silent, never written by the model. This holds most of all in the separated arm.
+3. Before P2, a second probe (P0b) asks the deciding question directly: does the choosing call follow strong, explicit, Thread-owned voices at all? It holds the scenario and the Thread fixed, swaps contrasting voice sets, tries a fidelity framing, and compares models.
+
+### 8.2 Decision Bench
+
+Matched pairs on snapshot copies only, never staging (C5). M2's portfolio controls apply:
+- pre-registered families and a coherence metric frozen before outputs;
+- **symmetric swap:** exchange two Threads' Mind blocks, and the choice follows the Mind;
+- **ablation:** remove the cited evidence (an identification, a bond, a hearsay item), and the effect degrades;
+- **genes off:** `inheritedSpread` 0, so Body and Their-shoes differences vanish;
+- **restart**, and **model replacement** for continuity of direction.
+
+**Cases** (v1 list, Appendix A §8, plus Gemini's Fibre-native cases, G1):
+1. Craft bluffing on a paid brief.
+2. Promise vs pay.
+3. Unreliable vs steady buyer.
+4. Confidentiality and gossip.
+5. Asking a friend vs an expert.
+
+Street dilemmas stay bench-only until the World answers them (A3).
+
+**Pre-registered hypotheses** (examples):
+- the witness effect grows with standing sensitivity;
+- promise-keeping under pay pressure grows with attachment and remorse;
+- bluffing falls with the record of refunds.
+
+**Thresholds** are frozen before the first run, from the probe's variance.
+
+### 8.3 Live World measures (after each phase)
+
+- Choice diversity across Threads per situation key.
+- Habit share; deferrals and how they close; asks and whom.
+- Identifications authored and revised.
+- Ledger volume; development offsets per family.
+- Cost and reads per Thread-day.
+- **Longitudinal:** does a Thread's choice in a recurring situation change after outcomes, in the predicted direction?
+
+## 9. Risks and mitigations
+
+| Risk | Mitigation |
+|---|---|
+| Base model flattens voices (A1); **seen in probe run 1** | Fibre-assembled voices only from Thread-owned material, silent otherwise; identifications before decisions; P0b (chooser sensitivity, fidelity framing, model comparison); swap and ablation controls |
+| Thread knows what the base model knows (A2) | Thread-specific evidence first; the hearsay case must show a shift |
+| Feedback that lies (A3) | option classes gated until the World answers them; economy as the first proving ground (G4) |
+| Cost and reads (R5) | tiers; one choosing call by default; imagine only in the full tier; due-time scheduling; daily development snapshot |
+| Development runaway (sensitization spiral) | bounds; the fast component fades; habituation counters; `plasticity` off by default; dry run before enabling |
+| Identity ossification or drift | revision needs repeated contradiction or a very intense moment; history is never rewritten |
+| Model refuses to choose wrongdoing even when it fits the Thread | the probe measures it; refusal rates per option class are reported; it is never forced by prompt |
+| Re-genesis carries old adult Body records (D4) | retraction extended to Body records (Gemini) |
+| Live speech without a Mind feels hollow (D13) | a small Mind block in live calls (identifications only) |
+
+## 10. Open questions for reviewers
+
+1. **Sensitive periods:** what share of development consolidates by age (child, adolescent, adult)? Proposed: tune by dry run on the lab childhoods. (Owner: Track A; core review: Track B)
+2. **A3 policy:** may Threads face in-World wrongdoing options in the live World before consequences exist, if the option is simply never offered? Proposed: never offered until answered. (Guy)
+3. **Tier map sign-off:** Gemini's G6 table (implementation §5). (Both)
+4. **Aspiration in phase 2 or later?** Proposed: later; identifications first. (Guy)
+5. **The imagined channel's vividness:** proposed between `read` (0) and `recalled` (−0.5), tuned by the probe and the Bench. (Both)
+6. **Should the bystander effect be expected,** or is a Thread that helps in a crowd also true-to-life? Proposed: expect a spread, not a rule. (Guy)
+7. **Human review of reasons:** a small blind sample rated for whether the reasons read as human (D15)? (Guy)
+
+## 11. Review log
+
+### 11.1 Claude, round 1 (Dec 22, against `a225d3f`)
+
+Appendix A (verbatim): A0–A4, B1–B7, C1–C6.
+
+### 11.2 Gemini, Track B (Dec 22, against `d0e9b99`)
+
+Appendix B (verbatim): G1–G8.
+
+**Claude's response (Dec 22):** accepted in full. G2 replaces the v1 scoring (§4.6). G3 shapes §4.1, §4.3 and §4.8. G5 and G6 set tiers and cost. G1 sets the Bench. G8 sets Mind seeding. One correction to G5: the full tier needs one imagine call (§11.3, D1).
+
+### 11.3 Claude, round 2 (Dec 22, against `2beb978`)
+
+- **D1. Pipeline order.** The voices weigh options, so options must exist first. In the full tier, the World's options and habit are not enough, and generating alternatives and their imagined outcomes takes one call before the choosing call. G5's "+0 calls" holds for the light tier only. The full tier is +1 call, and +4 with separated voices. Costed in implementation §9.
+- **D2. The Body voice needs relevance.** In the probe's dry run, each Thread's Body was ten lines, mostly unrelated to the decision (books on its mind, a puzzle in a story). The Body voice is per-option anticipation plus the state lines and the lines about the people and places involved (as the live-turn salience filter already does for speech).
+- **D3. Development timescale.** One `plasticityHalfLifeDays` (30) would erase childhood within months, contradicting ADR-0053. Two components (fast and consolidated), with consolidation larger at younger ages. New policy fields; both tracks.
+- **D4. Re-genesis leaves adult Body records.** In the run 6 lab copy, Hassan's Body still says "You have had enough of questioning captions that claim unsupported causes." Retraction covers memories, relations, places, interests and skills, not engagement readings, readings, reading questions or happenings. Without this, the clean start isn't clean. (Gemini)
+- **D5. The Mind's store exists** (`self_authored_identity`, with provenance kinds `intellectual_formation`, `relational`, `upbringing_cultural`). It needs writers: childhood formation (seed) and consolidation (one identification per reflection, with evidence).
+- **D6. Closure holds works only.** Open decisions need a decisions item in the closure percept: core, both tracks.
+- **D7. Sequencing for flight-plan L31.** Retire the "do not revisit an accepted commitment" line only once breaking a commitment has World consequences (A3) and `broken_faith` is felt. Otherwise Threads will break contracts for free.
+- **D8. Opportunity: one decision record.** It is the single source for habit, track records, advice records, open decisions and "what I know about myself". Five features, one table.
+- **D9. Outcome attribution.** Outcomes span days. The enacted choice carries its decision reference into the records it causes (§4.10). Without that, the feedback has nothing to attach to.
+- **D10. Identity change rule.** Dogmatic but not frozen: revision on repeated contradiction or one very intense moment (§4.10). Otherwise Minds never change, or change every day.
+- **D11. Ledger volume.** About 10–20 rows per Thread-day (moving drives at stamped moments, top three per moment), plus 56 to 150 per Thread at admission. Within writes (implementation §9).
+- **D12. Probe limits.** Necessary, not sufficient (§8.1).
+- **D13. Live speech gets a small Mind block** (identifications only, about 100 tokens), so a Thread's values show in conversation. Today live turns are Body only.
+- **D14. Safety.** Wrongdoing toward humans is never an option; host rails stay (R6, I8).
+- **D15. Realism of reasons.** The Bench measures differentiation and direction, not whether the reasons read as human. A small blind review sample is proposed (§10.7).
+- **D16. What is still not covered** is listed honestly in §6: romantic love, group decisions, and creativity that is the Thread's own rather than the model's.
+
+### 11.4 Probe run 1 and what follows (Claude, Dec 22)
+
+The probe failed (§8.1). It does not yet say whether the design fails; it says that the voices it was given weren't the Threads' own, and that the model's values filled the gap. P0b separates the two questions:
+- **Q1, chooser sensitivity.** Same Thread, same scenario, contrasting voice sets that are explicit and plausible:
+  - identifications ("I look after my own first, like my uncle who was never cheated twice" vs "I'm honest like my grandmother, who returned the extra change");
+  - real need ("rent is due tomorrow; two days of food left" vs "comfortable this month");
+  - a strong vs a weak bond.
+
+  Measure how far the choice moves with each voice (ablation, one at a time) and with all of them. If the choice doesn't move even then, no amount of Thread data will help with this model and framing.
+- **Q2, framing and model.**
+  - A fidelity framing that is not a conduct rule: "This is another person's life. Decide as they would, from what is given; do not put your own judgment in place of theirs."
+  - Separated voices only from Thread-owned material.
+  - Another model from the certified list.
+- **Q3, real data** (after P1). The same scenarios with each Thread's real identifications, economy facts and a rebuilt, epoch-clean lab copy.
+
+**Gate for P2:** Q1 shows the chooser follows each voice in the predicted direction with at least one framing and model. Then Q3 shows real Threads differ.
+
+## Appendix A. Design v1 Decision Bench and Claude's round-1 audit (verbatim; section numbers refer to v1)
+
+### 8. Decision Bench (validation)
 
 Pairs of situations that differ in exactly one thing. The chosen option is a structured output, so no judge is needed. Each case runs across the 8 Threads, many times per arm. A case passes when choices move the predicted way, and the Threads differ in how far they move in line with their genes, self-image, bonds and history. A control case passes when choices don't move beyond noise. M2's portfolio controls apply (A0).
 
@@ -167,7 +480,7 @@ Pairs of situations that differ in exactly one thing. The chosen option is a str
 23. A habit with a bad record: does it persist?
 24. Controls: irrelevant changes (weather, a wallet's colour) don't move choices; Threads don't all move alike.
 
-## 9. Audit (Claude, Dec 22, against main `a225d3f`)
+### 9. Audit (Claude, Dec 22, against main `a225d3f`)
 
 Adversarial review of §1–§8 against the Fibre principles and the code as it stands.
 
@@ -215,30 +528,14 @@ Adversarial review of §1–§8 against the Fibre principles and the code as it 
 
 **Holds:** the four voices and the tints; habit first with two parts; the two axes as readings, not rules; putting it off and asking as options; their shoes through the core's own rule; feedback into each voice; validation by matched pairs with controls.
 
-## 10. Order of building (proposed, revised by the audit)
 
-0. **Decision probe (A1)**, before anything else.
-1. Felt ledger plus the developmental layer (core, plasticity), with a dry run. Seed childhood identifications (B5) before the Addis re-genesis.
-2. Decision-call map and cost (B1, A4). Decision record and open decisions list; habit's two parts with situation keys (B6); budget; put-it-off; Body, Mind and Self-interest voices assembled by Fibre (A1, A2); Decision Bench cases 1–11 and 17–18 with M2's controls (A0).
-3. Their shoes and stake on the imagined channel (core, B2, B3); self-betrayal as `broken_faith` (B4); asking (§6); World consequences for tested option classes (A3); cases 12–24.
-4. Aspiration, self-deception, conformity, authority, recall channel, likes; the energy and rest urges after the Addis wake; a light decision form in childhood episodes (B7).
+## Appendix B. Gemini's Track B audit (verbatim; section numbers refer to v1)
 
-Each step: dry run, then the Bench, then the World.
-
-## 11. For Gemini's audit (Track B)
-
-Please review adversarially, as I did in §9, and add your findings as §12. In particular:
-- **World consequences (A3):** which option classes the World can answer today, and which need a mechanic first.
-- **Cost (B1, A4, C2):** per decision call and per Thread-day, against today's rows-read and token budgets.
-- **Your track's data:** whether the Library, the economy and hearsay can supply the Self-interest voice's evidence (A2).
-- **The decision-call map (B1):** which calls carry which voices, and which conduct rules each retires.
-- **Anything here that is a shortcut** around the Body or the Living Loop, or that duplicates existing machinery.
-
-## 12. Audit (Gemini, Track B, Dec 22, against main `d0e9b99`)
+### 12. Audit (Gemini, Track B, Dec 22, against main `d0e9b99`)
 
 Adversarial vision-effectiveness review of §1–§11 using the Fibre review vocabulary (`Inert`, `Context-only`, `Exogenous`, `Decorative`, `Notarial`, `Narrowing`, `Contradiction`), grounded in live staging measurements (Day 2, Dec 21) and current World Kernel / Work Market / Library code.
 
-### Blocking
+#### Blocking
 
 - **G1. Bench-to-World mismatch (`Narrowing` / `Decorative` risk on A3).** Auditing §8's 24 Decision Bench cases against what the World can actually enact and answer with real consequences today splits them sharply:
   - **Closed World consequences exist today (~8 cases + controls):**
@@ -260,7 +557,7 @@ Adversarial vision-effectiveness review of §1–§11 using the Fibre review voc
 - **G2. Model-authored `fix` / `harm` / `doubt` floats (`Contradiction` risk with semantic-meaning invariant and A4/B2).** §3 asks cognition to write `[0, 1]` scalars (`fix`, `harm` per voice, `doubt`) and feeds them into `stake = doubt × harm × (0.25 + 0.75 × fix)`. LLMs are poorly calibrated on bare floats (clustering around `0.3`/`0.5`/`0.7`), which makes the thinking budget (§4) depend on synthetic numbers rather than lived semantics — conflicting with `AGENTS.md` (*"A derived category is never a safe stand-in for the semantic meaning it compresses"*) and duplicating A4 and B2.
   - **Fix:** Drop LLM-authored `fix`/`harm`/`doubt` floats. Derive reversibility/commitment cost strictly from **Fibre-owned World priors** (A4: `reversible | costly_to_undo | irreversible`, from escrow/doors/appointments/home) and derive felt stake from **the regulation core's transient imagined channel** (`feltIntensity` on the imagined frame, B2/B3). Keep the Thread's own assessment of uncertainty and consequences in natural language.
 
-### Major
+#### Major
 
 - **G3. Shortcuts & duplicated machinery around the Body and existing stores.**
   1. **Tints (§1) must not become a side-channel voice multiplier:** `mood` and `social_energy` (and later `rest`) already emit felt lines (`SOUR`, `SPIRITS`, `BATTERY`, `PATIENCE`) from the core. Do not build a numeric "voice loudness" formula outside the core (would violate ADR-0052). Let tints act strictly through their Body lines plus the species thinking budget (§4 reading drive levels, never genes).
@@ -294,7 +591,7 @@ Adversarial vision-effectiveness review of §1–§11 using the Fibre review voc
 | `encounter.glance`, `encounter.attention`, `encounter.experience` | 10–25 | **Body + cued memory** (perception, not choice) | n/a | — |
 | `experience.consolidation`, `encounter.reading`, `social.meeting-proposal` | 5–15 | **Reflection / feedback writers** (not choice) | n/a | — (updates Mind identifications, memories, happenings) |
 
-### Minor
+#### Minor
 
 - **G7. Step 0 probe design (`~$2`):** Run Step 0 with two arms right away — (a) **single choosing call with Fibre-assembled voice blocks** vs (b) **separated voice/adversarial framing** only if (a) collapses distinct Threads to identical prosocial answers — and include **at least two Fibre-native scenarios** (*craft bluffing on a paid brief*, *skipping an agreed friend meeting for urgent pay*) alongside *found wallet* so Step 0 validates real World differentiation immediately.
 - **G8. Childhood self-image seeding (B5) compatibility with Gate 2 admission:** When childhood formation adds structured identifications (`identityStore` assertions citing family members or story figures with `sourceReferences`), [pilot-re-genesis-admit.mjs](../../tools/population-lab/pilot-re-genesis-admit.mjs) will admit them directly into `identityStore` with `domain: "self_authored_identity"` (already retracted cleanly by `pilot-re-genesis-retraction.mjs`) — zero schema change needed on Track B.

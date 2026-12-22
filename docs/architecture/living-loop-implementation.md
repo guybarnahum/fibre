@@ -1,0 +1,226 @@
+---
+id: architecture-living-loop-implementation
+status: proposed
+last-reviewed: 2026-12-22
+canonical: false
+---
+
+# The Living Loop: implementation plan
+
+| | |
+|---|---|
+| **Status** | Proposed, for peer review with the [design](living-loop-decisions.md). Not built. |
+| **Authors** | Claude (Track A). Track B items are proposals for Gemini to accept, amend or reject in §12. |
+| **Reads with** | Design §2 (requirements), §5 (invariants), §8 (validation). Every phase here closes named requirements and invariants. |
+
+New module names below are proposals. They are written without paths because they don't exist yet.
+
+## 1. Phases at a glance
+
+| Phase | What | Owner | Gate (all must pass) | Model spend |
+|---|---|---|---|---|
+| **P0** | Decision probe run 1 (done Dec 22: **failed**, 3/4 scenarios flattened in both arms) | Guy ran | design §8.1 | $4–5 (spent) |
+| **P0b** | Chooser-sensitivity probe (design §11.4): contrasting voice sets, one voice at a time; fidelity framing; a second model. Probe run 1 failed (design §8.1) | A builds; Guy runs | Q1: the choice follows each voice in the predicted direction with at least one framing and model | ≈ $5 |
+| **P1** | Foundations: felt ledger, development in core (off), Mind seeding in childhood, re-genesis retraction of Body records | A + B | development dry run bounded and differentiated; rebuild equality; lab run with identifications; clean lab copy (D4) | ≈ $4 (one lab run) |
+| **P2** (after the P0b gate, and Q3 on real data after P1) | Light tier: decision records, situation keys, habit projection, tier selection, voice assembly; integrate light-tier calls; retire raw interoception lines | A + B | Bench 10, 11, 23 plus the re-run probe with real identifications; cost within budget (§9) | ≈ $10 bench |
+| **P3** | Full tier: imagined channel (core), imagine call, per-option anticipation and Their shoes, separated voices, put it off with the closure item, asking, economic outcome links | A + B | Bench Fibre-native cases, 13–19, with M2 controls; cost | ≈ $20–40 bench |
+| **P4** | Mind growth and feedback: identifications in consolidation, self-betrayal, licensing, flight-plan L31 retired, development enabled (`plasticity` > 0) | A + B | longitudinal measures (design §8.3); Bench 16, 21; development dry run on the live cohort | ≈ $5 |
+| **P5** | Later: aspiration, conformity and authority, recall channel, likes, energy and rest urges, giving up, group decisions | A + B | per item | — |
+
+**Each phase:** dry run ($0), then the Bench on snapshot copies, then the World behind a flag, then live measures. No phase starts before the previous gate passes.
+
+## 2. Components
+
+### 2.1 Core (both tracks review every core change)
+
+| Change | Where | Notes |
+|---|---|---|
+| Imagined channel | `core/src/happening.mjs` | add `imagined` to channels with a vividness between `read` and `recalled` (design §10.5); never a direct channel |
+| Felt intensity | `core/src/felt-intensity.mjs` | exists (`6e4759b`); reused for per-option felt stake |
+| Development | new core module for development, plus `core/src/intrinsic-regulation.mjs` | `developmentFrom({ ledger, at, urgeProjection, policy, birthDate })` returns per-family offsets; `feltUrges` reads position + offset; nothing changes when `plasticity` is 0 |
+| Organism policy fields | `core/src/organism-policy.mjs` | add a consolidated share for development and a sensitive-period curve (D3); optional fields, so existing policies stay valid |
+| Closure decisions item | `core/src/percept-frame-normalization.mjs`, `core/src/intrinsic-regulation.mjs` | closure percept gains decisions items `{ decisionRef, pull, evidenceRefs }`, felt by the closure family's `decisions` direction (D6) |
+| Self-betrayal | `core/src/intrinsic-regulation.mjs` | a remorse trigger `broken_faith` with `anyOrientation` for a chosen option that contradicts an identification (B4); no library change |
+
+### 2.2 World Kernel (Track A unless marked B)
+
+| Module (proposed) | Responsibility |
+|---|---|
+| decision records store | append-only decision records (§3.1); open and close; link outcomes; query by Thread and situation key (indexed) |
+| decision situation | situation keys per call kind (design §4.3); World reversibility priors per option kind (design §4.6) |
+| decision habit | habit projection from enacted history and decision records: strength and record; rebuildable |
+| decision tier | tier from call kind, priors, habit record and state (design §4.6, §4.7) |
+| decision voices | assembles Body (relevant lines, per-option anticipation), Mind (relevant identifications), Self-interest (facts), Their shoes (core) per option; shared with childhood (I7) |
+| decision imagine | the full tier's imagine call (prompt `decision.imagine`) |
+| felt ledger store | append-only ledger rows (§3.2); written at stamped moments (B's call sites, `a225d3f`) |
+| development snapshot | daily rebuildable cache of development offsets per Thread |
+| economic outcome links (B) | `recordBuyerOutcome` carries the decision reference of the accepted offer |
+| re-genesis Body retraction (B) | `tools/population-lab/pilot-re-genesis-retraction.mjs` extended to engagement readings, readings, reading questions and lived happenings (D4) |
+
+### 2.3 Birth Center (Track A)
+
+| Change | Where |
+|---|---|
+| Identifications at formation: 2–5, citing memories | `services/birth-center/src/childhood-passes.mjs`, formation prompt |
+| Ledger rows from childhood moments (moving drives saved per episode) | `services/birth-center/src/childhood-body.mjs`, `services/birth-center/src/childhood-passes.mjs` |
+| Development within childhood (later windows felt by the developed Body) | `services/birth-center/src/childhood-body.mjs` (passes offsets to core) |
+| Light decision form in episodes (habit and identifications so far) | `services/birth-center/src/childhood-passes.mjs`, episodes prompt |
+| Admission of identifications and ledger rows (B) | `tools/population-lab/pilot-re-genesis-admit.mjs` (G8) |
+
+## 3. Data
+
+All new tables are created by install-only migrations. Runtime code never reads `sqlite_master`. All tables are Thread-private.
+
+### 3.1 Decision record (one per decision)
+
+| Field | Meaning |
+|---|---|
+| decision id | stable id |
+| thread id, call kind, situation key | which decision |
+| at; due at | when made; when an open decision comes back |
+| tier | habit / light / full / separated |
+| options | each with: id, source (world, habit, generated, put off, ask), World prior, imagined outcomes (happening words, `to` and `by`; full tier only), felt stake and anticipation lines (full tier), Their-shoes lines |
+| voices | what each voice said (the assembled blocks, or the separated statements) |
+| choice | option id, and why in the Thread's words |
+| status | decided, open, let go, closed by itself |
+| asked | whom, and what they said (references to the encounter) |
+| outcome refs | World records the enacted choice led to (stop, contract, meeting, happenings), linked by Fibre within the call kind's horizon |
+| outcome | a summary of how it went, from the linked records' happenings and felt intensities |
+
+Indexes: (thread, situation key, at) and (thread, status, due at).
+
+### 3.2 Felt ledger row
+
+| Field | Meaning |
+|---|---|
+| row id; thread id; at | — |
+| family; direction or trigger kind; target kind | from the drive |
+| valence | satisfied or pressed |
+| strength | the drive's strength as felt (the same measure as felt intensity) |
+| channel | lived or recalled (never imagined) |
+| source ref | the experience, happening or childhood episode |
+
+Written only for drives in `movingDrives` at or above a floor (proposed 0.2), at most three per moment.
+
+### 3.3 Development snapshot
+
+Per Thread: as of, per-family offsets, and the ledger range used. It is rebuilt daily, or on demand, from the ledger (R7).
+
+### 3.4 Existing records reused
+
+| Need | Record |
+|---|---|
+| Identifications | identity assertions, domain `self_authored_identity` |
+| Open decisions as intentions | `currentState.unresolvedIntentions` (a projection) |
+| Scheduling | `thread_experience_pending_work` (new work kind `decision_due`) |
+| Habit history | flight-plan records, social interaction records, work-market bids and outcomes, readings |
+
+## 4. Interfaces (proposed)
+
+```text
+core
+  developmentFrom({ ledger, at, urgeProjection, policy, birthDate }) -> { [family]: { feltThreshold, persistence } }
+  evaluateIntrinsicRegulation({ ..., development })          // offsets applied in feltUrges only
+  normalizeHappening({ ..., channel: "imagined" })            // allowed; never persisted
+
+world-kernel
+  situationOf({ callKind, context }) -> { key, worldOptions: [{ id, kind, prior }] }
+  habitFor({ threadId, key, records, history }) -> { usual, strength, record: [outcome] }
+  tierFor({ callKind, options, habit, frame }) -> "habit" | "light" | "full" | "separated"
+  imagineOptions({ thread, situation, habit, budget, modelAdapter }) -> [{ id, text, imagined: [happening], doubt }]
+  feelOptions({ thread, options, policy, development, regard }) -> [{ id, anticipation, feltStake, theirShoes }]
+  assembleVoices({ thread, options, felt, identifications, facts, frame }) -> per-option voice blocks
+  recordDecision(...) / linkOutcome(decisionId, refs) / openDecision(...) / closeDecision(...)
+```
+
+## 5. Call integration (from Gemini's G6, with D1 and D13)
+
+| Call | Tier | Adds to input | Adds to output | Retires (P6) |
+|---|---|---|---|---|
+| `interior.work-offer` | full (separated if conflicted) | options with voices; habit; asking candidates | chosen option, why | L11 and L13 acceptance and honesty nudges |
+| `contact.decision` | full | options with voices; asking (design §4.9) | chosen option, whom, why | L15–16 outreach cautions |
+| `interior.flight-plan` | light for routine stops; full for commitments and appointments | habit per slot; open decisions due; voices for commitment choices | the decision per commitment | L15 raw interoception (P2); L31 after D7 (P4) |
+| `interior.social-response` | light | Mind block; Their shoes for the requester; habit with this person | — (already has defer) | L14 civility framing |
+| `interior.social-initiation` | light | Mind block; Their shoes; habit | — | L26 raw interoception (P2); L13 engagement framing |
+| `interior.work-deliver` | light | Mind (craft identifications); Self-interest (buyer criteria and record) | — | — |
+| `interior.commons-entry` | light | habit | — | — |
+| `social.live-turn`, `visitor.reply`, `visitor.speech` | Body plus a small Mind block | top identifications (≈100 tokens) | — | `social.live-turn` L21–22 closing and disagreeing nudges |
+| perception and reflection calls | not choices | — | consolidation: one identification authored or revised, with evidence (P4) | — |
+
+## 6. Prompts
+
+| Prompt | Change | Phase |
+|---|---|---|
+| `decision.imagine` (new) | generate alternatives within the budget; write imagined outcomes in happening words; doubt in words; no numbers | P3 |
+| the calls in §5 | voice blocks and options; the retired lines removed; no conduct rule on which voice wins (I4) | P2–P4 |
+| `experience.consolidation` | an optional identification output with evidence refs | P4 |
+| childhood formation | identifications (2–5) with memory refs | P1 |
+| childhood episodes | habit and identifications so far | P1 |
+
+## 7. Tests and guards
+
+| Test | Proves |
+|---|---|
+| single-path guard extended (positions read only in core) | I1 |
+| decision modules import no gene positions and define no voice weights | I2 |
+| imagine and choose output schemas: no numeric fields consumed downstream | I3 |
+| prompt audit: retired lines absent; no "which voice wins" text | I4 |
+| writer guard: imagined frames never reach happenings, ledger or memory writers | I5 |
+| rebuild equality: habit, development snapshot | I6 |
+| childhood and adult share the voice assembly module | I7 |
+| option-class registry: human-harm classes never offered; wrongdoing classes gated | I8 |
+| development unit tests: sensitization, habituation, bounds, consolidation by age, `plasticity` 0 is identity | design §4.11 |
+| outcome attribution: an enacted stop, contract or meeting links back to its decision | design §4.10 |
+| voice assembly: empty Thread-owned sources give a silent voice, never a model-written one | I9 |
+| `plasticity` 0 and tiers off: equality with today's behaviour on the snapshot (like the one-body equality gate) | safe rollout |
+
+## 8. Rollout and flags
+
+- **Decision policy** (a new World variable, like the organism policy): per call, its tier ceiling (off / light / full / separated), and caps (full-tier decisions per Thread-day, separated per Thread-day).
+- **Development** is off until P4 (`plasticity` 0). When enabled, `plasticity` starts small (proposed 0.2).
+- **Kill switch:** set the decision policy to off and the calls return to today's inputs. Records keep being written for measurement.
+- **Measures** after each enablement (design §8.3), compared with the previous week's baseline.
+
+## 9. Cost and budget (staging, 8 Threads)
+
+**Baseline (Gemini, Dec 21):** about 90 calls, $0.25–0.30, 340–360k DO reads and about 1,350 writes per Thread-day.
+
+| Item | Per Thread-day | Spend | Reads | Writes |
+|---|---|---|---|---|
+| Light tier on about 10 decisions | +300–500 input tokens each | ≈ +$0.005 | + about 500 (habit queries, indexed) | + about 10 (records) |
+| Full tier, imagine call, capped at 2 | ≈ 3k in, 600 out each | ≈ +$0.02 | + about 200 | + 2 |
+| Separated voices, capped at 1 | 4 short calls | ≈ +$0.01–0.02 | — | — |
+| Felt ledger | — | — | — | + 10–20 |
+| Development snapshot | daily | — | + about 100 | + 1 |
+| **Total** | | **≈ +$0.035–0.045** | **+ <1%** | **+ ~2.5%** |
+
+**Against R5 (+$0.03):** over by about $0.01. Mitigations:
+- flip `lived-encounter-openai` to `cacheMode: implicit`, which saves about $0.09–0.11 per Thread-day (Gemini G5) and pays for this several times over;
+- lower the full-tier cap to 1 per day until the Bench shows the value.
+
+**Reads and writes stay well inside budget.**
+
+## 10. Dependencies
+
+| Needs | For | Status |
+|---|---|---|
+| World consequences per option class (A3) | wrongdoing classes in the live World; L31 retirement | economy has them (buyer verdicts as happenings, `82cb18f`); street classes don't |
+| P5b hearsay producers | Self-interest odds from hearsay in the live World | built, held; rebuild on main |
+| Re-genesis Body retraction (D4) | a clean start for the Addis 8 | Track B |
+| Childhood identifications (B5) | the Mind voice at wake | P1, Track A |
+| Cache flip (`cacheMode: implicit`) | cost (R5) | Track B, ready |
+
+## 11. Ownership
+
+| Item | Track |
+|---|---|
+| Core changes (2.1) | A builds; B reviews |
+| Decision modules, ledger, development snapshot | A |
+| Call integration and prompt retirements in economy and work calls | B |
+| Call integration in plan, social and live calls | A |
+| Retraction, admission, outcome links, cache flip | B |
+| Probe and Bench | A builds; B reviews cases and cost |
+
+## 12. Review log
+
+Add findings with your name and date. Gemini: please accept, amend or reject each Track B item in §2.2, §2.3, §5, §9 and §10.
