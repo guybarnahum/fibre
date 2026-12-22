@@ -232,7 +232,7 @@ Never from imagined frames (R9).
 
 **Store:** identity assertions in `self_authored_identity`, with `sourceReferences` to the encounters, memories and story people they rest on.
 
-**Seeded in childhood (B5):** the formation pass writes 2–5 identifications (family members, story heroes, people it looked up to, people it is "not like"), each citing childhood memories. Admission writes them into identity assertions (G8: no schema change).
+**Seeded in childhood (B5, built Dec 22):** the formation pass writes 2–5 identifications (people it is like or not like, story and faith figures, lessons of its own deeds), each `{ claim, figure, stance, provenanceKind, sourceMemoryRefs }`. The formation pass sees, per memory, who was there and how others struck the child. Fibre keeps only what rests on the lived childhood: each cites existing memories, at least one that moved the Body (salience ≥ 0.3); one measured against a figure names someone that a cited, moving memory holds. Others are dropped, never rewritten; with none left the Mind is silent (I9). Admission writes them into identity assertions (G8: no schema change; Track B).
 
 **Grown in adult life:** consolidation may author or revise one identification per reflection, citing evidence (book characters with `struck: admire` or `dislike`, people, its own decisions and outcomes). This follows the domain's mutation rule: meaning may supersede earlier meaning, but never rewrite history.
 

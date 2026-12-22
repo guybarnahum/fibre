@@ -61,11 +61,11 @@ New module names below are proposals. They are written without paths because the
 
 | Change | Where |
 |---|---|
-| Identifications at formation: 2–5, citing memories | `services/birth-center/src/childhood-passes.mjs`, formation prompt |
+| Identifications at formation: 2–5, citing memories; kept only when grounded in moving memories (built Dec 22) | `services/birth-center/src/childhood-passes.mjs`, formation prompt |
 | Ledger rows from childhood moments (moving drives saved per episode) | `services/birth-center/src/childhood-body.mjs`, `services/birth-center/src/childhood-passes.mjs` |
 | Development within childhood (later windows felt by the developed Body) | `services/birth-center/src/childhood-body.mjs` (passes offsets to core) |
 | Light decision form in episodes (habit and identifications so far) | `services/birth-center/src/childhood-passes.mjs`, episodes prompt |
-| Admission of identifications and ledger rows (B) | `tools/population-lab/pilot-re-genesis-admit.mjs` (G8) |
+| Admission of identifications and ledger rows (B); candidate shape `formation.identifications = [{ claim, figure, stance, provenanceKind, sourceMemoryRefs }]`, provenance in `relational`, `intellectual_formation`, `upbringing_cultural`, `historical_experienced` | `tools/population-lab/pilot-re-genesis-admit.mjs` (G8) |
 
 ## 3. Data
 

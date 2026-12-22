@@ -61,6 +61,15 @@ export function fakeAdapter() {
     if (output.memories && request.input.episodes) output.memories = request.input.episodes.map((e) => ({ episodeIndex: e.episodeIndex,
       rememberedContent: `memory of episode ${e.episodeIndex} (fake, ${e.clarity})`, rememberedMeaning: null }));
     if (output.interests && request.input.memories) output.interests = [{ subject: "a ball (fake)", draw: "fake", evidence: request.input.memories.slice(0, 1).map((m) => m.memoryRef) }];
+    if (output.identifications && request.input.memories) {
+      const held = request.input.memories.find((m) => m.clarity !== "faint") ?? request.input.memories[0];
+      const refs = held ? [held.memoryRef] : [];
+      output.identifications = [
+        { claim: "I am like Abebe; I keep going (fake)", figure: "Abebe the coach", stance: "like", provenanceKind: "relational", sourceMemoryRefs: refs },
+        { claim: "I am not like someone no memory names (fake)", figure: "Nobody Named", stance: "not_like", provenanceKind: "relational", sourceMemoryRefs: refs },
+        { claim: "I don't give up (fake)", figure: null, stance: null, provenanceKind: "historical_experienced", sourceMemoryRefs: refs },
+      ];
+    }
     return { output, provenance: { provider: "fake", modelId: "fake", usage: { inputTokens: 0, outputTokens: 0 } } };
   } };
 }
@@ -120,6 +129,8 @@ export function candidateGeneratorFor({ modelAdapter, model, kept = [], progress
     const cut = candidate.quality.truncated.length + candidate.quality.foreignScript.length;
     progress.note(`  ${candidate.civil.name}: entry ${candidate.entryAge}, ${candidate.household.strata.faith}, ${candidate.household.strata.class}, ${candidate.household.strata.structure}, ${candidate.episodes.length} episodes, kept ${candidate.lifeCourse.kept.length}${cut ? `, ${cut} cut-off` : ""}`);
     progress.note(`    loves: ${loves}`);
+    const selves = candidate.formation.identifications ?? [];
+    progress.note(`    self-image: ${selves.length === 0 ? "none grounded (Mind silent)" : selves.map((i) => (i.figure ? `${i.stance === "not_like" ? "not like" : "like"} ${i.figure}` : i.provenanceKind.replace(/_/gu, " "))).join("; ")}`);
     return { ...candidate, usageCalls };
   };
 }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { composeChildhood } from "../src/childhood-passes.mjs";
 import { birthDateFor, entryAgeFor, householdStrataFor, lifeWindows, offersFor } from "../src/childhood-life-course.mjs";
-import { chooseCore, clarityOf, qualityOf } from "../src/childhood-passes.mjs";
+import { chooseCore, clarityOf, groundedIdentifications, qualityOf } from "../src/childhood-passes.mjs";
 import { fakeAdapter } from "../../../tools/population-lab/childhood-lab.mjs";
 
 // ADR-0053: Fibre fixes the facts of a childhood; the model realizes them,
@@ -58,6 +58,13 @@ test("a whole childhood is composed through the passes, and no pass sees the gen
   // What it loves rests on returns that kept moving it, and memories held clearly.
   assert.ok(candidate.lifeCourse.kept.every((k) => k.movedAgain >= 0.3));
   assert.ok(candidate.formation.interests.every((i) => i.evidence.some((ref) => candidate.memories.find((m) => m.memoryRef === ref).salience >= 0.3)));
+  // Its self-image rests on memories that moved it, and names only people
+  // those memories hold; one the memories never name is dropped.
+  const selves = candidate.formation.identifications;
+  assert.deepEqual(selves.map((i) => [i.figure, i.stance]), [["Abebe the coach", "like"], [null, null]]);
+  assert.ok(selves.every((i) => i.sourceMemoryRefs.some((ref) => candidate.memories.find((m) => m.memoryRef === ref).salience >= 0.3)));
+  const formationInput = seen.at(-1).input;
+  assert.ok(formationInput.memories.some((m) => m.people.includes("Abebe the coach")), "formation did not see who was there");
   assert.equal(seen[0].input.pastimes.length, 6, "the household pass did not receive Fibre's pastimes");
   assert.ok(candidate.household.members.length >= 2);
   assert.ok(candidate.household.members.every((m) => m.name !== "Selam Tadesse"), "the child is a member of its own household");
@@ -116,4 +123,27 @@ test("each childhood has its own world of particular pursuits, reachable by its 
   assert.equal(a.length, 10);
   assert.ok(a.filter((w) => b.includes(w)).length < 8, "two childhoods had the same world");
   assert.ok(!a.some((w) => /piano|zema|gospel|telescope/u.test(w)), "a poor Muslim household reached a piano, zema, gospel or a telescope");
+});
+
+test("a self-image rests on a memory that moved it and names someone that memory holds, or the Mind stays silent", () => {
+  const episodes = [
+    { episodeId: "ep_1", people: ["Tolosa"], observableAction: "Tolosa counted the money twice at the stall", happenings: [] },
+    { episodeId: "ep_2", people: ["Hiwot"], observableAction: "a quiet afternoon", happenings: [{ happened: "credited", to: "self", by: "Hiwot", struck: null }] },
+  ];
+  const memories = [
+    { memoryRef: "mem_1", episodeRef: "ep_1", salience: 0.6, rememberedContent: "My uncle at the stall", rememberedMeaning: null },
+    { memoryRef: "mem_2", episodeRef: "ep_2", salience: 0.1, rememberedContent: "Hiwot praised my drawing", rememberedMeaning: "the story of Abebe stayed with me" },
+  ];
+  const item = (over) => ({ claim: "I look after my own first", figure: "Tolosa", stance: "like", provenanceKind: "relational", sourceMemoryRefs: ["mem_1"], ...over });
+  const kept = groundedIdentifications([
+    item(),
+    item({ claim: "I am like Hiwot", figure: "Hiwot", sourceMemoryRefs: ["mem_2"] }), // only a faint memory
+    item({ claim: "I am like Abebe in the story", figure: "Abebe", provenanceKind: "intellectual_formation", sourceMemoryRefs: ["mem_2", "mem_1"] }), // named only in a faint memory
+    item({ claim: "I am not like Getachew", figure: "Getachew", stance: "not_like" }), // no memory names him
+    item({ claim: "I don't give up", figure: null, stance: null, provenanceKind: "historical_experienced" }),
+    item({ claim: "I look after my own first.", figure: "Tolosa" }), // the same claim again
+    item({ claim: "I belong to no one", figure: null, stance: null, sourceMemoryRefs: ["mem_9"] }), // cites nothing that exists
+  ], { memories, episodes });
+  assert.deepEqual(kept.map((i) => i.claim), ["I look after my own first", "I don't give up"]);
+  assert.deepEqual(groundedIdentifications([item({ sourceMemoryRefs: ["mem_2"] })], { memories, episodes }), []);
 });

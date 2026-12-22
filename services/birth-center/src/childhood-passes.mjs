@@ -10,7 +10,8 @@
 //   3 memories per window, in the words of the adult remembering, as clear as
 //     the Body was moved (the weight is the Body's, never the model's),
 //   4 formation at entry (narrative self, object-level interests, skills,
-//     tastes, life relations).
+//     tastes, life relations, and the identifications its self-image rests
+//     on, each citing the memories that moved it).
 // The candidate is provisional: it crosses into the World only through
 // admission. Historical cognition never receives the genome; it receives the
 // Body's words, as a Thread's cognition does in the present.
@@ -27,6 +28,10 @@ const nstr = (max) => ({ anyOf: [str(max), { type: "null" }] });
 const obj = (properties) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
 const arr = (items, max, min = 0) => ({ type: "array", items, minItems: min, maxItems: max });
 export const EPISODES_PER_WINDOW = 4;
+// Where a self-image comes from (identity domain self_authored_identity): a
+// person in its life, a story or lesson, how it was raised, its own deeds.
+export const IDENTIFICATION_PROVENANCE = Object.freeze(["relational", "intellectual_formation", "upbringing_cultural", "historical_experienced"]);
+export const IDENTIFICATIONS_KEPT = 5;
 
 // Caps are ceilings, not targets: about twice what the prompts ask for, so a
 // cut-off is rare and caught (qualityOf).
@@ -61,6 +66,8 @@ export const CHILDHOOD_SCHEMAS = Object.freeze({
     skills: arr(obj({ skill: str(120), standing: str(300) }), 6),
     tastes: arr(str(200), 8),
     lifeRelations: arr(obj({ name: str(60), relation: str(60), alive: { type: "boolean" }, where: str(200), standing: str(400) }), 12),
+    identifications: arr(obj({ claim: str(300), figure: nstr(80), stance: { anyOf: [{ type: "string", enum: ["like", "not_like"] }, { type: "null" }] },
+      provenanceKind: { type: "string", enum: [...IDENTIFICATION_PROVENANCE] }, sourceMemoryRefs: arr(str(40), 4, 1) }), 8),
   }),
 });
 
@@ -110,6 +117,42 @@ export function chooseCore(memories) {
 const MOVED = 0.3;
 const round3 = (value) => Math.round(value * 1000) / 1000;
 export const clarityOf = (intensity) => (intensity >= 0.75 ? "vivid" : intensity >= 0.3 ? "clear" : "faint");
+
+// A self-image rests on what was lived and moved it (Living Loop design
+// §4.10, I9): each cites memories that exist, at least one held clearly; one
+// measured against a person or a figure from a story names someone a cited
+// memory that moved it holds. What does not rest on its life is dropped, never rewritten; with none
+// left the Mind is silent at entry rather than written for it.
+const plain = (text) => String(text ?? "").toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N} ]+/gu, " ").replace(/\s+/gu, " ").trim();
+export function groundedIdentifications(identifications, { memories, episodes }) {
+  const memoryOf = new Map(memories.map((m) => [m.memoryRef, m]));
+  const episodeOf = new Map(episodes.map((e) => [e.episodeId, e]));
+  const told = (memory) => {
+    const episode = episodeOf.get(memory.episodeRef);
+    return plain([memory.rememberedContent, memory.rememberedMeaning, episode?.observableAction, ...(episode?.people ?? []),
+      ...(episode?.happenings ?? []).flatMap((h) => [h.to, h.by])].join(" "));
+  };
+  const seen = new Set();
+  return identifications.map((item) => ({ ...item, sourceMemoryRefs: [...new Set(item.sourceMemoryRefs)].filter((ref) => memoryOf.has(ref)) }))
+    .filter((item) => item.sourceMemoryRefs.some((ref) => memoryOf.get(ref).salience >= MOVED))
+    .filter((item) => {
+      if (!item.figure) return item.stance === null || item.stance === undefined;
+      const name = plain(item.figure);
+      const first = name.split(" ").find((word) => word.length >= 3) ?? name;
+      return name.length > 0 && item.sourceMemoryRefs.filter((ref) => memoryOf.get(ref).salience >= MOVED).some((ref) => {
+        const text = ` ${told(memoryOf.get(ref))} `;
+        return text.includes(` ${name} `) || text.includes(` ${first} `);
+      });
+    })
+    .filter((item) => {
+      const key = plain(item.claim);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((item) => ({ ...item, stance: item.figure ? item.stance ?? "like" : null }))
+    .slice(0, IDENTIFICATIONS_KEPT);
+}
 
 const YEAR_MS = 365.2425 * 86_400_000;
 const momentAt = (birthDate, age) => new Date(Date.parse(`${birthDate}T12:00:00Z`) + age * YEAR_MS).toISOString();
@@ -215,14 +258,19 @@ export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter
   windowId = null;
   const formed = await call("genesis.childhood-formation", { facts, household: { members: household.members, home: household.home,
     faith: household.faith, economy: household.economy }, kept,
-    memories: memories.map((m) => ({ memoryRef: m.memoryRef, rememberedContent: m.rememberedContent, rememberedMeaning: m.rememberedMeaning,
-      clarity: m.clarity, felt: m.felt, core: m.core })) },
+    memories: memories.map((m) => {
+      const episode = episodes.find((e) => e.episodeId === m.episodeRef);
+      return { memoryRef: m.memoryRef, rememberedContent: m.rememberedContent, rememberedMeaning: m.rememberedMeaning,
+        clarity: m.clarity, felt: m.felt, core: m.core, people: episode?.people ?? [],
+        struck: (episode?.happenings ?? []).filter((h) => h.struck && h.to && h.to !== "self").map((h) => ({ name: h.to, struck: h.struck })) };
+    }) },
   CHILDHOOD_SCHEMAS.formation);
   // An interest rests on what was lived and moved it: each cites memories
   // that exist, and at least one held clearly (the Body was moved).
   const salienceOf = new Map(memories.map((m) => [m.memoryRef, m.salience]));
   const formation = { ...formed, interests: formed.interests.map((i) => ({ ...i, evidence: i.evidence.filter((ref) => salienceOf.has(ref)) }))
-    .filter((i) => i.evidence.some((ref) => salienceOf.get(ref) >= MOVED)) };
+    .filter((i) => i.evidence.some((ref) => salienceOf.get(ref) >= MOVED)),
+  identifications: groundedIdentifications(formed.identifications ?? [], { memories, episodes }) };
 
   const witnessDigest = `sha256:${sha256(canonicalJson({ version: CHILDHOOD_LIFE_COURSE_VERSION, threadId: thread.threadId, seed, entryAge,
     around, offered: offeredByWindow, lived: episodes.map((e) => [e.episodeId, doingKey(e.doing), e.firstTime, e.deeper, e.intensity]) }))}`;
