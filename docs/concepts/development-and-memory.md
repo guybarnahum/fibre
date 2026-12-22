@@ -104,9 +104,9 @@ Dropping material from ordinary recent availability does not erase history, and 
 
 Every retained memory also has an **availability** — how readily it comes to mind — kept as World policy beside the memory, never as part of it. The recollection, its meaning, its evidence and World history are untouched, and nothing is deleted.
 
-- **Anchored memories do not fade:** those a current interest, stance or identity statement rests on; formative Genesis memories that carry durable meaning; and those the Thread itself marked very important (salience 0.8 or more). Letting an interest or stance go frees its memories to fade.
+- **Anchored memories do not fade:** those a current interest, stance or identity statement rests on; formative Genesis memories that carry durable meaning; and those whose moments moved its Body most (salience 0.8 or more). Letting an interest or stance go frees its memories to fade.
 - **Use refreshes.** A memory the Thread's own cognition cites in a judgment comes back to mind.
-- **Unused memories fade in steps:** `accessible → difficult → inaccessible`, one step per interval without use, the interval set by the salience the Thread gave the memory: `3 days × 2^(5 × salience)` (about 6 days at 0.2, 17 at 0.5, 34 at 0.7).
+- **Unused memories fade in steps:** `accessible → difficult → inaccessible`, one step per interval without use, the interval set by the memory's salience: `3 days × 2^(5 × salience)` (about 6 days at 0.2, 17 at 0.5, 34 at 0.7). Salience is how strongly the memory's moments moved the Body (core `feltIntensity`, the Living Loop), never the reflecting model's opinion; a moment the Thread found a lasting meaning in weighs at least 0.5, so it shapes the Thread and fades no faster than every 17 days.
 - **Hard to recall** (`difficult`) memories stay available to deliberate judgment but not to background jobs (noticing, experiencing, contact, reflection's recent memories). **Out of reach** (`inaccessible`) memories reach neither, but remain in World history and the Observatory.
 - **Resurfacing:** meeting the same person again raises a faded memory of them one step. Place and subject cues, and a Thread deliberately holding on to a memory, are deferred; so is an inherited tendency setting each Thread's pace.
 

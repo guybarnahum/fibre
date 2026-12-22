@@ -25,7 +25,7 @@ import { loadDryRunCohort, parseFlagNumber, parseFlagString } from "./cohort.mjs
 const HOUR = 3_600_000;
 const digest = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 16);
 
-async function openWorld(snapshot) {
+export async function openWorld(snapshot) {
   const root = resolve(new URL("../..", import.meta.url).pathname);
   const [{ localWorldStateStorage }, { openWorldStore }, { openLivedExperienceStore }, { openAutobiographicalMemoryStore },
     { installWorldSchemas }, { readWorldSchemaDigest }, { openLivedNowStore }] = await Promise.all([

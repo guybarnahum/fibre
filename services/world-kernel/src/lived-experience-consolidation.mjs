@@ -18,7 +18,8 @@ import {learnedFromTelling} from "./knowledge.mjs";
 import {recordTellings} from "./hearsay.mjs";
 import {createExchangeMeaning} from "./exchange-meaning.mjs";
 import {createRepeatedGroundNaming} from "./repeated-ground.mjs";
-import {livedRegulationForLivedHistory} from "./lived-now-regulation.mjs";
+import {createBodyReadCache,livedRegulationForLivedHistory} from "./lived-now-regulation.mjs";
+import {feltIntensity} from "#core/src/felt-intensity.mjs";
 import {feltSocialBody} from "./interoceptive-cognition.mjs";
 import {
   formConsolidationDecision as formDecision,
@@ -164,11 +165,39 @@ function groupCandidates(candidates,{groupLimit,groupWindowMs}){
     .slice(0,groupLimit);
 }
 
+// How much a memory weighs (the Living Loop; Guy, Dec 21): how strongly its
+// moments moved the Body, never the reflecting cognition's opinion (the
+// memory-salience dry run: the model's salience had no relation to what the
+// Body felt, rank agreement -0.14). Each moment as stamped when it was lived
+// (feltIntensity), else read now from the World's lived regulation at that
+// moment, with whoever was there. A memory the Thread found a lasting meaning
+// in weighs at least MEANING_FLOOR: a quiet moment it came to understand
+// shapes it too, and fades no faster than an ordinary one.
+export const MEANING_FLOOR=0.5;
+export function bodySalience({thread,livedNowStore,experienceStore,memoryStore=null,experiences,encounterStories=[],durableMeaning}){
+  const cache=createBodyReadCache();
+  let peak=0;
+  experiences.forEach((experience,index)=>{
+    if(Number.isFinite(experience.feltIntensity)){peak=Math.max(peak,experience.feltIntensity);return;}
+    try{
+      const situation=livedNowStore.getSituation(experience.situationId);
+      if(!situation)return;
+      const at=new Date(Math.max(Date.parse(experience.occurredAt),Date.parse(situation.establishedAt))+1000).toISOString();
+      const people=(encounterStories[index]?.threadPresence??[]).map(item=>item.threadId).filter(id=>id!==thread.threadId).slice(0,4);
+      const frame=livedRegulationForLivedHistory({thread,livedNowStore,currentSituation:situation,experienceStore,memoryStore,asOf:at,
+        perceivedPeople:people.map(threadId=>({threadId,present:true,evidenceRef:experience.encounterRef})),readCache:cache});
+      if(frame!==null)peak=Math.max(peak,feltIntensity(frame,{concerned:new Set(people)}));
+    }catch{/* an unreadable moment adds nothing; the meaning floor still holds */}
+  });
+  return Math.round(Math.max(peak,durableMeaning?MEANING_FLOOR:0)*1000)/1000;
+}
+
 function consolidationMemoryRecord({
   consolidation,
   threadId,
   experiences,
   decision,
+  salience,
   recordedAt,
 }){
   const first=experiences[0];
@@ -199,7 +228,7 @@ function consolidationMemoryRecord({
     asOf:recordedAt,
     confidence:decision.confidence,
     uncertainty:[...decision.uncertainty],
-    salience:decision.salience,
+    salience,
     accessibility:"accessible",
     retentionState:"retained",
     authorship:{
@@ -433,6 +462,8 @@ export function createExperienceConsolidationProcess({
           threadId:consolidation.threadId,
           experiences,
           decision:decision.memory,
+          salience:bodySalience({thread,livedNowStore,experienceStore,memoryStore,experiences,encounterStories,
+            durableMeaning:decision.memory.rememberedMeaning!==null}),
           recordedAt,
         });
         memory=memoryStore.recordMemory(candidate);

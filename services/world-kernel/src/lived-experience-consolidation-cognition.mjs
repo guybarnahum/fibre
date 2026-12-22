@@ -126,7 +126,6 @@ export function normalizeConsolidationDecision(output) {
         rememberedMeaning: null,
         gist: null,
         confidence: null,
-        salience: null,
         uncertainty: Object.freeze([...memory.uncertainty]),
       }),
     });
@@ -139,10 +138,12 @@ export function normalizeConsolidationDecision(output) {
     assertNonEmpty("experience consolidation rememberedMeaning", memory.rememberedMeaning);
   }
   assertFiniteNumber("experience consolidation confidence", memory.confidence, { minimum: 0 });
-  assertFiniteNumber("experience consolidation salience", memory.salience, { minimum: 0 });
-  if (memory.confidence > 1 || memory.salience > 1) {
-    throw new TypeError("experience consolidation memory scores must be at most 1");
+  if (memory.confidence > 1) {
+    throw new TypeError("experience consolidation memory confidence must be at most 1");
   }
+  // How much a memory weighs is the Body's, never this cognition's (the
+  // Living Loop; lived-experience-consolidation.mjs): a salience in a decision
+  // recorded before Dec 21 is ignored.
   return Object.freeze({
     journalEntry,
     afterthoughts: Object.freeze(afterthoughts),
@@ -158,7 +159,6 @@ export function normalizeConsolidationDecision(output) {
       rememberedMeaning: memory.rememberedMeaning,
       gist,
       confidence: memory.confidence,
-      salience: memory.salience,
       uncertainty: Object.freeze([...memory.uncertainty]),
     }),
   });
@@ -193,7 +193,6 @@ export async function formConsolidationDecision({
       name: thread.identity?.name ?? null,
       selfDescription: thread.identity?.selfDescription ?? "",
       selfModel: thread.currentState?.selfModel ?? "",
-      stableTendencies: structuredClone(thread.genome?.textualTraits ?? {}),
       unresolvedIntentions: [...(thread.currentState?.unresolvedIntentions ?? [])],
     },
     priorMemories: boundedMemories(memories),
@@ -270,7 +269,7 @@ export async function formConsolidationDecision({
           additionalProperties: false,
           required: [
             "outcome", "rememberedContent", "rememberedMeaning", "gist",
-            "confidence", "salience", "uncertainty",
+            "confidence", "uncertainty",
           ],
           properties: {
             outcome: { type: "string", enum: ["not_remembered", "retained"] },
@@ -278,7 +277,6 @@ export async function formConsolidationDecision({
             rememberedMeaning: { anyOf: [{ type: "string", minLength: 1 }, { type: "null" }] },
             gist: { anyOf: [GIST_SCHEMA, { type: "null" }] },
             confidence: { anyOf: [{ type: "number", minimum: 0, maximum: 1 }, { type: "null" }] },
-            salience: { anyOf: [{ type: "number", minimum: 0, maximum: 1 }, { type: "null" }] },
             uncertainty: { type: "array", items: { type: "string", minLength: 1 } },
           },
         },

@@ -19,6 +19,7 @@ import { DEFAULT_ORGANISM_POLICY } from "#core/src/organism-policy.mjs";
 import { HAPPENINGS, TONES, feltForOther, normalizeHappening } from "#core/src/happening.mjs";
 import { NOVELTY_OF, competenceFrom, noveltyFrom } from "#core/src/learning-level.mjs";
 import { standingPercept } from "#core/src/regard.mjs";
+import { feltIntensity } from "#core/src/felt-intensity.mjs";
 import { feltForOthers, feltSocialBody, feltTowardPeople } from "fibre/world-kernel/lived-now-contracts";
 
 // What may happen in a childhood episode, in core's vocabulary (ADR-0052 §2),
@@ -60,25 +61,8 @@ const STRUCK = Object.freeze(Object.keys(TONES.struck));
 export const personRef = (name) => `figure:${String(name).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/gu, "_").replace(/^_|_$/gu, "") || "someone"}`;
 export const doingKey = (doing) => String(doing ?? "").toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-const round = (value) => Math.round(value * 1000) / 1000;
-// How strongly the Body was moved in this moment: the strongest felt drive,
-// as satisfaction (attained) or as pressure. The standing hunger for
-// something new is the Body's between moments, not this moment's doing.
-// Missing someone not in this moment is the Body between moments too.
-export function intensityOf(frame, concerned = new Set()) {
-  let peak = 0;
-  for (const item of frame.drives) {
-    if (item.felt === false) continue;
-    if (item.family === "exploration" && item.targetRef === "world:novelty" && !item.attained) continue;
-    if (item.targetRef === "self:weariness") continue;
-    if (item.family === "attachment_proximity" && !item.attained && item.targetRef?.startsWith("person:")
-      && !concerned.has(item.targetRef.slice("person:".length))) continue;
-    // Satisfaction is carried as progress past the set point, or, for the joy
-    // of someone here again, as the pressure the core gives it.
-    peak = Math.max(peak, item.pressure, item.attained ? item.progressError : 0);
-  }
-  return round(Math.min(1, peak));
-}
+// How strongly the Body was moved: core's one measure, shared with adult memory.
+export const intensityOf = (frame, concerned = new Set()) => feltIntensity(frame, { concerned });
 
 // The child's Body in one lived moment.
 //   happenings: [{ happened, to: "self" | name, by: "self" | name | null, struck?: admire|ordinary|dislike }]

@@ -51,7 +51,9 @@ test("unused memories fade, anchored ones stay, and meeting someone again brings
       }},
       now:()=>new Date(clock).toISOString(),clock:()=>clock,groupWindowMs:60_000,
     });
-    const live=async(minutes,person,recollection,salience)=>{
+    // A memory weighs as its moments moved the Body; one the Thread found a
+    // lasting meaning in holds at the meaning floor (the Living Loop, Dec 21).
+    const live=async(minutes,person,recollection,meaning=null)=>{
       const story={storyVersion:"encounter-story-v0.1",beats:[
         {actorThreadId:person,kind:"utterance",text:"Hello again."},
         {actorThreadId:SELF,kind:"utterance",text:"Hello."},
@@ -64,15 +66,16 @@ test("unused memories fade, anchored ones stay, and meeting someone again brings
         situationId:SITUATION,occurredAt:at(minutes),outcome:"noticed",experienceText:"We talked."});
       experience.queueThreadExperienceConsolidation({experienceId:attention.experience.experienceId,queuedAt:at(minutes)});
       outputs.push({journalEntry:null,afterthoughts:[],stances:[],interests:[],memory:{outcome:"retained",
-        rememberedContent:recollection,rememberedMeaning:null,gist:null,confidence:0.9,salience,uncertainty:[]}});
+        rememberedContent:recollection,rememberedMeaning:meaning,gist:null,confidence:0.9,uncertainty:[]}});
       clock=T0+(minutes+2)*60_000;
       assert.equal((await process.runOnce()).failed,0,"a reflection failed");
       return memory.listCurrentMemories(SELF).find(item=>item.rememberedContent===recollection);
     };
-    const withNoor=await live(0,NOOR,"Noor showed me how she presses flowers between book pages.",0.3);
-    const withSela=await live(30,SELA,"Sela and I compared the bus routes across the city.",0.3);
-    const cherished=await live(60,SELA,"Sela told me my sketches made her want to draw again.",0.9);
-    const followed=await live(90,SELA,"Sela mentioned a bookbinder near the market.",0.3);
+    const withNoor=await live(0,NOOR,"Noor showed me how she presses flowers between book pages.");
+    const withSela=await live(30,SELA,"Sela and I compared the bus routes across the city.");
+    const cherished=await live(60,SELA,"Sela told me my sketches made her want to draw again.",
+      "What I make can move someone to make things too.");
+    const followed=await live(90,SELA,"Sela mentioned a bookbinder near the market.");
     experience.recordInterest({threadId:SELF,interestId:"int_bookbinding",status:"current",
       interest:{subject:"Bookbinding",draw:"Old books and the bindery Sela mentioned.",
         selfImage:"Someone who could repair a family's books.",openQuestions:[]},
@@ -82,8 +85,10 @@ test("unused memories fade, anchored ones stay, and meeting someone again brings
     reviewMemoryAvailability({threadId:SELF,memoryStore:memory,experienceStore:experience,
       semanticStateStore:semantic,at:later});
     const inMind=mode=>memory.listCurrentMemories(SELF,{inMind:mode}).map(item=>item.memoryId);
-    assert.deepEqual(new Set(inMind("background")),new Set([cherished.memoryId,followed.memoryId]),
+    assert.deepEqual(new Set(inMind("background")),new Set([followed.memoryId]),
       "unused memories did not fade, or anchored ones faded");
+    assert.ok(inMind("deliberate").includes(cherished.memoryId)&&!inMind("deliberate").includes(withSela.memoryId),
+      "a memory with a lasting meaning faded as fast as an ordinary one");
     assert.equal(memory.listCurrentMemories(SELF).find(item=>item.memoryId===withNoor.memoryId)
       ?.rememberedContent,withNoor.rememberedContent,"fading changed or lost the memory itself");
     const evidence=()=>selectDevelopedSelfEvidence({threadId:SELF,at:later,sourceStores:{
