@@ -40,6 +40,22 @@ import {
 
 export const MAX_IDENTITY_MEANING_BYTES = 2048;
 export const MAX_IDENTITY_SOURCE_REFERENCES = 32;
+export const MAX_IDENTITY_CONCERNS = 4;
+
+// What a self-image bears on, so a decision hears only the ones relevant to it
+// (Living Loop §4.1 / Q3; matches Birth Center IDENTIFICATION_CONCERNS).
+export const IDENTITY_CONCERNS = Object.freeze([
+  "money_and_property",
+  "honesty_and_truth",
+  "promises_and_loyalty",
+  "work_and_craft",
+  "family_and_care",
+  "respect_and_standing",
+  "faith_and_belonging",
+  "fear_and_safety",
+  "others_in_need",
+]);
+const IDENTITY_CONCERN_SET = new Set(IDENTITY_CONCERNS);
 
 const CLAIM_ID_PATTERN = /^icl_[0-9a-f]{64}$/;
 const ASSERTION_ID_PATTERN = /^ias_[0-9a-f]{64}$/;
@@ -234,6 +250,22 @@ export function identityAssertionId(seed) {
 // Identity Assertion Normalization, Historical Rehydration & Digesting
 // ---------------------------------------------------------------------------
 
+function normalizeIdentityConcerns(value) {
+  assertStringArray("identity assertion.concerns", value);
+  if (value.length === 0 || value.length > MAX_IDENTITY_CONCERNS) {
+    throw new TypeError(`identity assertion.concerns must contain 1-${MAX_IDENTITY_CONCERNS} items`);
+  }
+  if (new Set(value).size !== value.length) {
+    throw new TypeError("identity assertion.concerns must be unique");
+  }
+  for (const concern of value) {
+    if (!IDENTITY_CONCERN_SET.has(concern)) {
+      throw new TypeError(`identity assertion.concerns contains unknown concern ${concern}`);
+    }
+  }
+  return [...value];
+}
+
 function normalizeIdentityAssertionInternal(
   candidate,
   {
@@ -252,6 +284,7 @@ function normalizeIdentityAssertionInternal(
     "domain",
     "kind",
     "claimPredicate",
+    "concerns",
     "meaning",
     "provenanceClass",
     "authorship",
@@ -289,6 +322,10 @@ function normalizeIdentityAssertionInternal(
   let claimPredicate;
   if (candidate.claimPredicate !== undefined) {
     claimPredicate = normalizeClaimPredicate(candidate.claimPredicate);
+  }
+  let concerns;
+  if (candidate.concerns !== undefined) {
+    concerns = normalizeIdentityConcerns(candidate.concerns);
   }
   if (registryVersion === IDENTITY_DOMAIN_REGISTRY_V2_VERSION) {
     const disciplineCandidate = { ...candidate, claimPredicate, admission };
@@ -389,6 +426,7 @@ function normalizeIdentityAssertionInternal(
     domain: candidate.domain,
     kind: candidate.kind,
     ...(claimPredicate === undefined ? {} : { claimPredicate }),
+    ...(concerns === undefined ? {} : { concerns }),
     meaning: candidate.meaning,
     provenanceClass: candidate.provenanceClass,
     authorship,

@@ -135,14 +135,21 @@ export function formatGenesisLabReport(result) {
   }
 
   if (result.cost.totalCalls > 0) {
+    const liveCalls = result.cost.liveCalls ?? result.cost.totalCalls;
+    const diskCachedCalls = result.cost.diskCachedCalls ?? 0;
+    const liveUsd = result.cost.liveUsd ?? result.cost.totalUsd;
     lines.push(
       "",
       "## Birth Cost Summary",
       "",
-      `- **Total calls:** ${result.cost.totalCalls}`,
-      `- **Total input tokens:** ${result.cost.inputTokens.toLocaleString("en-US")} (cache hit: ${formatPct(result.cost.cacheHitRate)})`,
+      diskCachedCalls > 0
+        ? `- **Total calls:** ${result.cost.totalCalls} (${liveCalls} live, ${diskCachedCalls} disk-cached)`
+        : `- **Total calls:** ${result.cost.totalCalls}`,
+      `- **Total input tokens:** ${result.cost.inputTokens.toLocaleString("en-US")} (provider cache hit: ${formatPct(result.cost.cacheHitRate)})`,
       `- **Total output tokens:** ${result.cost.outputTokens.toLocaleString("en-US")}`,
-      `- **Total spend:** \$${result.cost.totalUsd.toFixed(4)} (mean \$${result.cost.meanUsdPerBirth.toFixed(4)} / birth)`,
+      diskCachedCalls > 0
+        ? `- **New spend this run:** \$${liveUsd.toFixed(4)} (full fresh-birth estimate: \$${result.cost.totalUsd.toFixed(4)} · mean \$${result.cost.meanUsdPerBirth.toFixed(4)} / birth)`
+        : `- **Total spend:** \$${result.cost.totalUsd.toFixed(4)} (mean \$${result.cost.meanUsdPerBirth.toFixed(4)} / birth)`,
     );
   }
   lines.push("");
@@ -252,17 +259,23 @@ export async function runGenesisLab({
   }
 
   const totalCalls = perBirthCosts.reduce((s, c) => s + c.calls, 0);
+  const liveCalls = perBirthCosts.reduce((s, c) => s + (c.liveCalls ?? c.calls), 0);
+  const diskCachedCalls = perBirthCosts.reduce((s, c) => s + (c.diskCachedCalls ?? 0), 0);
   const inputTokens = perBirthCosts.reduce((s, c) => s + c.inputTokens, 0);
   const cachedInputTokens = perBirthCosts.reduce((s, c) => s + c.cachedInputTokens, 0);
   const outputTokens = perBirthCosts.reduce((s, c) => s + c.outputTokens, 0);
   const totalUsd = Math.round(perBirthCosts.reduce((s, c) => s + c.usd, 0) * 10000) / 10000;
+  const liveUsd = Math.round(perBirthCosts.reduce((s, c) => s + (c.liveUsd ?? c.usd), 0) * 10000) / 10000;
   const cost = Object.freeze({
     totalCalls,
+    liveCalls,
+    diskCachedCalls,
     inputTokens,
     cachedInputTokens,
     outputTokens,
     cacheHitRate: inputTokens > 0 ? Math.round((cachedInputTokens / inputTokens) * 1000) / 1000 : 0,
     totalUsd,
+    liveUsd,
     meanUsdPerBirth: perBirthCosts.length > 0 ? Math.round((totalUsd / perBirthCosts.length) * 10000) / 10000 : 0,
     perBirth: Object.freeze(perBirthCosts),
   });

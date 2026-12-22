@@ -68,9 +68,9 @@ test("cloudflare environment overlay inherits integrations.yaml defaults and mer
 
   const birthCenter = resolveServiceDeployment(manifest, "birth-center");
   assert.equal(birthCenter.integrations.creative.config.deferredServiceTier, "flex");
-  assert.equal(birthCenter.integrations.creative.config.cacheMode, "explicit");
+  assert.equal(birthCenter.integrations.creative.config.cacheMode, "implicit");
   assert.equal(birthCenter.integrations.repair.config.deferredServiceTier, "flex");
-  assert.equal(birthCenter.integrations.repair.config.cacheMode, "explicit");
+  assert.equal(birthCenter.integrations.repair.config.cacheMode, "implicit");
 });
 
 test("manifest referencing integrations.yaml fails closed if integration catalog is omitted", async () => {

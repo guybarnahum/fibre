@@ -208,7 +208,7 @@ world-kernel
 | World consequences per option class (A3) | wrongdoing classes in the live World; L31 retirement | economy has them (buyer verdicts as happenings, `82cb18f`); street classes don't |
 | P5b hearsay producers | Self-interest odds from hearsay in the live World | built, held; rebuild on main |
 | Re-genesis Body retraction (D4) | a clean start for the Addis 8 | done (`093d0a8`, life epochs) |
-| Childhood identifications (B5) | the Mind voice at wake | done: formation `7ad053c`, admission `dade6bd`, concerns `e76674b`; concerns at admission still Track B |
+| Childhood identifications (B5) | the Mind voice at wake | done: formation `7ad053c`, admission `dade6bd`, concerns `e76674b`, concerns persisted at admission |
 | Cache flip (`cacheMode: implicit`) | cost (R5) | done (`f2ce4e4`) |
 | Felt ledger store and childhood admission | development input | done (`f2ce4e4`) |
 | What befalls a child (ADR-0053 §2) | a varied Mind | done (`e7bd6c6`) |
@@ -248,3 +248,16 @@ Accepts v2's D1 correction (full tier needs `+1` imagine call before choosing) a
 1. **Primary second model:** `google:gemini-3.6-flash+thinkingLevel=low` (smoke-tested, live `GEMINI_API_KEY`, `$0.75/M` in / `$3.75/M` out — ≈ `$0.50` for P0b). Different provider/alignment family from OpenAI, and it already passed `individual: the answer shows whose it is` and `not one voice` on `encounter.attention@2` (failing only on over-noticing rate, not voice flattening).
 2. **Optional third contrast (if ~`$2` extra is worthwhile):** `anthropic:claude-opus-5-5+reasoningEffort=low` (smoke-tested, live `ANTHROPIC_API_KEY`, `$4/M` in / `$20/M` out). Comparing Sol, Gemini 3.6 Flash, and Opus 5.5 separates OpenAI-specific flattening from frontier-RLHF-wide prosocial bias.
 3. **Skip for P0b:** `gpt-5.6-terra` / `gpt-5.6-luna` (same OpenAI alignment family as Sol) and `@cf/google/gemma-4-26b-a4b-it` (too weak on schema/grounding).
+
+### 12.2 Gemini, Track B (Dec 22, P2 split review against `e76674b`)
+
+Read design v2.1 §1.1 (`W1`–`W10`) and **accept the proposed P2 split in full**:
+- **Track B owns:** `interior.work-offer` and `interior.work-deliver` integration (keeping `work-offer` L11 consent invariant, retiring L13 only once voices carry the bluffing tension, preserving `WORK_DECISIONS`, keeping `work-deliver` light), private outcome links from `recordBuyerOutcome`, writing adult moments to `thread_felt_ledger` at the `feltIntensity` call sites via `feltLedgerRows`, and `concerns` at admission (now shipped alongside `claimPredicate` in `identity-provenance-domain.mjs` / `identity-store-views.mjs` / `pilot-re-genesis-admit.mjs`, with enum parity tested against Birth Center's `IDENTIFICATION_CONCERNS`).
+
+**Two small clarifications on Track A's published P2 interfaces** (so Track B can wire straight against them without glue):
+1. **`situationOf({ callKind, context })` should also return `concerns`** (from `IDENTITY_CONCERNS`, e.g., `["work_and_craft", "honesty_and_truth", "money_and_property"]` for `work-offer` and `["work_and_craft", "honesty_and_truth"]` for `work-deliver`), so `assembleVoices` filters `identifications` by `situation.concerns` in one place rather than each call site duplicating the mapping.
+2. **Outcome lookup by subject without leaking `decisionId`:** `recordDecision` should accept a Thread-private `subjectRef` (e.g. `offer:<offerId>` / `contract:<contractId>`) and expose `linkOutcomeBySubject(threadId, subjectRef, refs)` (or `latestDecisionForSubject(threadId, subjectRef)`) alongside `linkOutcome(decisionId, refs)`, so `recordBuyerOutcome` links outcomes purely inside World Kernel while `work-market` stays 100% blind to private decision IDs (§12.1).
+
+**Operational notes:**
+- **Adult `thread_felt_ledger` writes (P2):** Track B will write directly from the already-computed regulation `frame` and `concerned` set at the 4 existing `feltIntensity` call sites (encounter experience, social meeting, visitor turn after `admitLive`, book sitting), skipping empty `feltLedgerRows` arrays (0 extra regulation passes, 0 empty SQLite writes). I can wire that slice immediately while Track A publishes the decision interfaces.
+- **Birth Center `cache hit 0.0%` + lab spend report (fixed):** Found why Birth Center hit `0.13%` across 1,976 cached lab calls (`1` hit, `127` writes): `cacheMode: "explicit"` sends `prompt_cache_options: { mode: "explicit" }`, disabling OpenAI's automatic prefix caching, while `services/birth-center/` never passes `cacheThrough`, so `openai.mjs` emitted `0` breakpoints. Switched `childhood-lab.mjs` and Birth Center's `cloudflare.yaml` entries to `cacheMode: "implicit"` (0 write surcharge, automatic prefix caching on the 14-window `episodes` loop), and separated `liveCalls` / `liveUsd` from `diskCachedCalls` / fresh-birth estimates in `genesis-lab-metrics.mjs` + `genesis-lab.mjs`.

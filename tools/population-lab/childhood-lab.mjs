@@ -87,14 +87,17 @@ async function modelAdapterFor(spec, cacheDir) {
   const parsed = parseModelSpec(spec);
   const integration = (maxOutputTokens) => selectReasoningIntegration(reasoningIntegrationFor(parsed.provider, parsed.model, {
     maxOutputTokens,
-    ...(parsed.provider === "openai" ? { deferredServiceTier: "flex", cacheMode: "explicit" } : {}),
+    ...(parsed.provider === "openai" ? { deferredServiceTier: "flex", cacheMode: "implicit" } : {}),
     ...parsed.settings,
   }), { environment: process.env });
   const adapter = integration(24000), roomy = integration(64000);
   mkdirSync(cacheDir, { recursive: true });
   return { async invoke(request) {
     const file = path.join(cacheDir, `${digest({ spec, s: request.systemPrompt, i: request.input, r: request.responseSchema })}.json`);
-    if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8"));
+    if (existsSync(file)) {
+      const cached = JSON.parse(readFileSync(file, "utf8"));
+      return { ...cached, provenance: { ...(cached.provenance ?? {}), fromDiskCache: true } };
+    }
     // A response cut off at the ceiling is asked once more with more room.
     const result = await adapter.invoke(request).catch((error) => {
       if (error?.code !== "MODEL_INCOMPLETE_RESPONSE") throw error;
@@ -128,7 +131,7 @@ export function candidateGeneratorFor({ modelAdapter, model, kept = [], progress
         progress.update(`Childhood lab · Thread ${kept.length + 1}${cohortSize ? `/${cohortSize}` : ""} ${name} · ${step}/${steps} ${id.replace("genesis.childhood-", "")}${windowId ? ` ${windowId}` : ""}`);
         usageCalls.push({ pass: id.replace("genesis.childhood-", ""), model: provenance?.modelId ?? model,
           inputTokens: provenance?.usage?.inputTokens ?? 0, cachedInputTokens: provenance?.usage?.cachedInputTokens ?? 0,
-          outputTokens: provenance?.usage?.outputTokens ?? 0 });
+          outputTokens: provenance?.usage?.outputTokens ?? 0, fromDiskCache: provenance?.fromDiskCache === true });
       } });
     for (const m of candidate.household.members) usedNames.add(m.name.split(/\s+/u)[0]);
     kept.push(candidate);

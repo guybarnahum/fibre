@@ -353,3 +353,32 @@ test("transaction-time identity views honor sub-second chronology and idempotent
   );
   identity.close();
 }));
+
+test("self-image concerns persist alongside claimPredicate, project into views, and fail closed on invalid tags", () => withDatabase((databasePath) => {
+  seed(databasePath);
+  const identity = openIdentityStore(localWorldStateStorage(databasePath));
+  const claim = {
+    ...currentClaim(identity, "self-image-concerns"),
+    kind: "identification",
+    claimPredicate: { subject: fixture.threadId, predicate: "identifies_not_like", object: "Father" },
+    concerns: ["promises_and_loyalty", "honesty_and_truth"],
+  };
+  identity.recordAssertion(claim);
+  const view = identity.getCurrentIdentityView(fixture.threadId);
+  const stored = view.assertions.find((item) => item.assertionId === claim.assertionId);
+  assert.deepEqual(stored?.concerns, ["promises_and_loyalty", "honesty_and_truth"]);
+  assert.equal(identity.verifyThreadIdentityIntegrity(fixture.threadId).ok, true);
+  assert.throws(
+    () => normalizeIdentityAssertion({ ...claim, concerns: [] }, { registryVersion: "2" }),
+    /1-4 items/,
+  );
+  assert.throws(
+    () => normalizeIdentityAssertion({ ...claim, concerns: ["not_a_concern"] }, { registryVersion: "2" }),
+    /unknown concern/,
+  );
+  assert.throws(
+    () => normalizeIdentityAssertion({ ...claim, concerns: ["work_and_craft", "work_and_craft"] }, { registryVersion: "2" }),
+    /must be unique/,
+  );
+  identity.close();
+}));

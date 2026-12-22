@@ -70,6 +70,7 @@ export function buildIdentityView(threadId, records, asOf) {
     domain: assertion.domain,
     kind: assertion.kind,
     ...(assertion.claimPredicate === undefined ? {} : { claimPredicate: assertion.claimPredicate }),
+    ...(assertion.concerns === undefined ? {} : { concerns: assertion.concerns }),
     meaning: assertion.meaning,
     provenanceClass: assertion.provenanceClass,
     authorship: assertion.authorship,

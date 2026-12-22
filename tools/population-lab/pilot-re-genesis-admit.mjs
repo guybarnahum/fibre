@@ -16,6 +16,8 @@ import { openWorldStore } from "#services/world-kernel/src/persistence.mjs";
 import { ThreadIdentityUpdateStore } from "#services/world-kernel/src/thread-identity-update-store.mjs";
 import { openIdentityStore } from "#services/world-kernel/src/identity-store.mjs";
 import {
+  IDENTITY_CONCERNS,
+  MAX_IDENTITY_CONCERNS,
   identityAssertionId,
   identityClaimId,
 } from "#services/world-kernel/src/identity-provenance-domain.mjs";
@@ -422,6 +424,9 @@ export function admitChildhoodV4Candidate({
         ? item.sourceMemoryRefs.map((ref) => memoryIdByRef.get(String(ref))).filter(Boolean)
         : [];
       const sourceReferences = [...new Set(mappedRefs.length > 0 ? mappedRefs : fallbackEvidence)];
+      const concerns = Array.isArray(item?.concerns)
+        ? [...new Set(item.concerns.filter((c) => IDENTITY_CONCERNS.includes(c)))].slice(0, MAX_IDENTITY_CONCERNS)
+        : [];
       const claimPredicate = identificationClaimPredicate({ figure, stance });
       const claimId = identityClaimId({
         threadId,
@@ -445,6 +450,7 @@ export function admitChildhoodV4Candidate({
         domain: "self_authored_identity",
         kind: "identification",
         claimPredicate,
+        ...(concerns.length > 0 ? { concerns } : {}),
         meaning,
         provenanceClass,
         authorship: {

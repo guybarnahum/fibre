@@ -14,6 +14,8 @@ import {
 } from "#services/world-kernel/src/autobiographical-memory-domain.mjs";
 import { openSituatedLifeStore } from "#services/world-kernel/src/situated-life-store.mjs";
 import { openIdentityStore } from "#services/world-kernel/src/identity-store.mjs";
+import { IDENTITY_CONCERNS } from "#services/world-kernel/src/identity-provenance-domain.mjs";
+import { IDENTIFICATION_CONCERNS } from "#services/birth-center/src/childhood-passes.mjs";
 import { openSemanticStateStore } from "#services/world-kernel/src/semantic-state-store.mjs";
 import { openLivedExperienceStore } from "#services/world-kernel/src/lived-experience-store.mjs";
 import { openLivedNowStore } from "#services/world-kernel/src/lived-now-store.mjs";
@@ -281,6 +283,7 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
           figure: "Uncle Tesfaye",
           stance: "like",
           provenanceKind: "relational",
+          concerns: ["work_and_craft"],
           sourceMemoryRefs: ["mem_ep_1"],
         },
         {
@@ -288,6 +291,7 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
           figure: "Father Bekele",
           stance: "not_like",
           provenanceKind: "upbringing_cultural",
+          concerns: ["promises_and_loyalty", "money_and_property"],
           sourceMemoryRefs: ["mem_ep_1", "mem_ep_3"],
         },
         {
@@ -445,18 +449,23 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
         assert.equal(assertion.projectionClass, "self_model");
         assert.ok(assertion.sourceReferences.every((ref) => memIds.has(ref)), "sourceReferences map strictly to admitted memory IDs");
       }
+      assert.deepEqual(IDENTITY_CONCERNS, IDENTIFICATION_CONCERNS, "world-kernel and birth-center concern enums stay aligned");
       const likeUncle = admittedIds.find((a) => a.claimPredicate?.predicate === "identifies_like");
       assert.equal(likeUncle?.claimPredicate?.object, "Uncle Tesfaye");
       assert.equal(likeUncle?.provenanceClass, "relational");
+      assert.deepEqual(likeUncle?.concerns, ["work_and_craft"]);
       assert.equal(likeUncle?.sourceReferences.length, 1);
       const notLikeFather = admittedIds.find((a) => a.claimPredicate?.predicate === "identifies_not_like");
       assert.equal(notLikeFather?.claimPredicate?.object, "Father Bekele");
       assert.equal(notLikeFather?.provenanceClass, "upbringing_cultural");
+      assert.deepEqual(notLikeFather?.concerns, ["promises_and_loyalty", "money_and_property"]);
       assert.equal(notLikeFather?.sourceReferences.length, 2);
       assert.match(notLikeFather?.meaning ?? "", /not my father, I keep my word/u, "semicolon sanitized to satisfy atomic claim discipline");
       const selfDeed = admittedIds.find((a) => a.claimPredicate?.predicate === "identifies_as");
       assert.equal(selfDeed?.claimPredicate?.object, "lived_self");
       assert.equal(selfDeed?.provenanceClass, "historical_experienced");
+      assert.equal(selfDeed?.concerns, undefined, "pre-Q3 identifications without concerns remain valid with concerns omitted");
+      assert.equal(ids.verifyThreadIdentityIntegrity("thr_lab_001").ok, true);
 
       // Childhood felt ledger admitted with historical `at` preserved under `recorded_at >= lifeEpoch`,
       // sourceRef mapped to admitted memory ID where retained and kept as episode ID otherwise.
@@ -534,7 +543,16 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
     const flexCost = estimateCallCostUsd({ model: "gpt-5.6-sol", inputTokens: 100000, cachedInputTokens: 50000, outputTokens: 20000, tier: "flex" });
     const stdCost = estimateCallCostUsd({ model: "gpt-5.6-sol", inputTokens: 100000, cachedInputTokens: 50000, outputTokens: 20000, tier: "standard" });
     assert.equal(Math.round((flexCost / stdCost) * 100), 50);
-    assert.equal(summarizeBirthCost({ calls: candidateA.usageCalls }).calls, 2);
+    const costWithDiskCache = summarizeBirthCost({
+      calls: [
+        { ...candidateA.usageCalls[0], fromDiskCache: true },
+        { ...candidateA.usageCalls[1], fromDiskCache: false },
+      ],
+    });
+    assert.equal(costWithDiskCache.calls, 2);
+    assert.equal(costWithDiskCache.liveCalls, 1);
+    assert.equal(costWithDiskCache.diskCachedCalls, 1);
+    assert.ok(costWithDiskCache.liveUsd > 0 && costWithDiskCache.liveUsd < costWithDiskCache.usd);
     assert.equal(compareV3VsV4({ v3Cohort: result.v3Cohort, v4Characterizations: result.v4Characterizations }).v4.threads, 2);
   } finally {
     rmSync(dir, { recursive: true, force: true });

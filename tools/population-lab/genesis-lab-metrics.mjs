@@ -44,6 +44,9 @@ export function summarizeBirthCost({ calls = [], defaultModel = "gpt-5.6-sol", d
   let cachedInputTokens = 0;
   let outputTokens = 0;
   let usd = 0;
+  let liveCalls = 0;
+  let diskCachedCalls = 0;
+  let liveUsd = 0;
   const byPass = {};
   for (const call of calls) {
     const pass = String(call.pass ?? "unknown");
@@ -52,13 +55,26 @@ export function summarizeBirthCost({ calls = [], defaultModel = "gpt-5.6-sol", d
     const inTok = Number(call.inputTokens ?? 0);
     const cacheTok = Number(call.cachedInputTokens ?? 0);
     const outTok = Number(call.outputTokens ?? 0);
+    const fromDiskCache = call.fromDiskCache === true;
     const cost = estimateCallCostUsd({ model, inputTokens: inTok, cachedInputTokens: cacheTok, outputTokens: outTok, tier }) ?? 0;
     inputTokens += inTok;
     cachedInputTokens += cacheTok;
     outputTokens += outTok;
     usd += cost;
-    const slot = byPass[pass] ?? { calls: 0, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, usd: 0 };
+    if (fromDiskCache) {
+      diskCachedCalls += 1;
+    } else {
+      liveCalls += 1;
+      liveUsd += cost;
+    }
+    const slot = byPass[pass] ?? { calls: 0, liveCalls: 0, diskCachedCalls: 0, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, usd: 0, liveUsd: 0 };
     slot.calls += 1;
+    if (fromDiskCache) {
+      slot.diskCachedCalls += 1;
+    } else {
+      slot.liveCalls += 1;
+      slot.liveUsd = Math.round((slot.liveUsd + cost) * 100000) / 100000;
+    }
     slot.inputTokens += inTok;
     slot.cachedInputTokens += cacheTok;
     slot.outputTokens += outTok;
@@ -67,11 +83,14 @@ export function summarizeBirthCost({ calls = [], defaultModel = "gpt-5.6-sol", d
   }
   return Object.freeze({
     calls: calls.length,
+    liveCalls,
+    diskCachedCalls,
     inputTokens,
     cachedInputTokens,
     outputTokens,
     cacheHitRate: inputTokens > 0 ? Math.round((cachedInputTokens / inputTokens) * 1000) / 1000 : 0,
     usd: Math.round(usd * 10000) / 10000,
+    liveUsd: Math.round(liveUsd * 10000) / 10000,
     byPass: Object.freeze(byPass),
   });
 }
