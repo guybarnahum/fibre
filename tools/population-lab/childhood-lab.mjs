@@ -38,6 +38,9 @@ export function options(argv) {
   return o;
 }
 
+// What hurts a child when done to it (the lab's check that childhoods are not all kind).
+const HURTS = new Set(["corrected_publicly", "humiliated_publicly", "harmed", "threatened", "left_out", "talked_over", "overlooked", "broken", "in_danger"]);
+
 // A schema-shaped stand-in for a model, for a $0 run of the whole pipeline.
 export function fakeAdapter() {
   const fill = (schema, key = "x") => {
@@ -57,6 +60,10 @@ export function fakeAdapter() {
       output.episodes = request.input.offered.slice(0, 2).map((o, i) => ({ structureId: o.structureId, doing: i === 0 ? "kicking a ball (fake)" : `${o.structureId} (fake)`,
         observableAction: `episode ${i} (fake)`, people: [someone], place: "the compound (fake)",
         happenings: i === 0 ? [{ happened: "achieved", to: "self", by: "self", struck: null }, { happened: "credited", to: "self", by: someone, struck: null }] : [] }));
+      // Each befall lived as drawn, by someone it brings.
+      for (const b of request.input.befalls ?? []) output.episodes.push({ structureId: null, befallId: b.befallId, doing: `${b.befallId} (fake)`,
+        observableAction: `befall ${b.befallId} (fake)`, people: ["Getu the older boy"], place: "the lane (fake)",
+        happenings: [{ happened: b.happeningWords[0], to: "self", by: b.happeningWords[0] === "broken" ? "self" : "Getu the older boy", struck: null }] });
     }
     if (output.memories && request.input.episodes) output.memories = request.input.episodes.map((e) => ({ episodeIndex: e.episodeIndex,
       rememberedContent: `memory of episode ${e.episodeIndex} (fake, ${e.clarity})`, rememberedMeaning: null }));
@@ -127,7 +134,10 @@ export function candidateGeneratorFor({ modelAdapter, model, kept = [], progress
     kept.push(candidate);
     const loves = candidate.formation.interests.map((i) => i.subject).join("; ");
     const cut = candidate.quality.truncated.length + candidate.quality.foreignScript.length;
-    progress.note(`  ${candidate.civil.name}: entry ${candidate.entryAge}, ${candidate.household.strata.faith}, ${candidate.household.strata.class}, ${candidate.household.strata.structure}, ${candidate.episodes.length} episodes, kept ${candidate.lifeCourse.kept.length}${cut ? `, ${cut} cut-off` : ""}`);
+    const drawn = candidate.lifeCourse.befalls.flatMap((w) => w.befalls);
+    const softened = drawn.filter((b) => !b.asDrawn).length;
+    const hurt = candidate.episodes.flatMap((e) => e.happenings).filter((h) => h.to === "self" && HURTS.has(h.happened)).length;
+    progress.note(`  ${candidate.civil.name}: entry ${candidate.entryAge}, ${candidate.household.strata.faith}, ${candidate.household.strata.class}, ${candidate.household.strata.structure}, ${candidate.episodes.length} episodes, kept ${candidate.lifeCourse.kept.length}, befell ${drawn.length}${softened ? ` (${softened} not lived as drawn)` : ""}, hurt ${hurt}${cut ? `, ${cut} cut-off` : ""}`);
     progress.note(`    loves: ${loves}`);
     const selves = candidate.formation.identifications ?? [];
     progress.note(`    self-image: ${selves.length === 0 ? "none grounded (Mind silent)" : selves.map((i) => (i.figure ? `${i.stance === "not_like" ? "not like" : "like"} ${i.figure}` : i.provenanceKind.replace(/_/gu, " "))).join("; ")}`);

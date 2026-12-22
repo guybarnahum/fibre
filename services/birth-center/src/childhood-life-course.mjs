@@ -1,14 +1,16 @@
 // Role in Fibre: Birth Center v4 life course, deterministic half (ADR-0053).
 // Fibre owns the facts of a childhood before any model realizes it: the entry
 // age, the birth date, the developmental windows from age 6 to entry, the
-// household's strata, and what the world offers in each window
-// (EventStructurePool v4, across domains of life). Which of it the child
-// takes up is lived, not drawn here: its cognition realizes what it did, and
+// household's strata, what the world offers in each window
+// (EventStructurePool v4, across domains of life), and what befalls the child
+// whether it chooses or not (befallsFor: hardship, conflict, wrongdoing, at
+// rates a real childhood has). Which offers the child takes up is lived, not
+// drawn here, and what anything does to it is its own Body's: its cognition realizes what it did, and
 // its own Body feels how it went (childhood-body.mjs). Historical cognition
 // never sees the genome. No model call here.
 import { GENESIS_EVENT_STRUCTURE_POOL_V4, sampleEventStructuresV4, sha256 } from "./genesis-development-contracts.mjs";
 
-export const CHILDHOOD_LIFE_COURSE_VERSION = "fibre-childhood-life-course-v2";
+export const CHILDHOOD_LIFE_COURSE_VERSION = "fibre-childhood-life-course-v3";
 export const WINDOW_COUNT = 14;
 export const HISTORY_START_AGE = 6;
 export const ENTRY_AGE_RANGE = Object.freeze({ min: 18, max: 45 });
@@ -114,4 +116,75 @@ export function householdStrataFor({ threadId, seed, name, languages = [] }) {
   const mother = unit(s("mother-home")) < 0.3 ? "homemaker" : others[Math.floor(unit(s("mother")) * others.length)];
   return Object.freeze({ faith, class: klass.replace("_", " "), structure, subCity: SUBCITIES[Math.floor(unit(s("subcity")) * SUBCITIES.length)],
     migration, siblings, birthOrder, parentsOccupations: Object.freeze({ father, mother }) });
+}
+
+// What befalls a child, whether it chooses or not (lab run 7, Dec 22: left to
+// itself the realizing model wrote 448 episodes with no one disliked and no
+// one harmed, threatened, humiliated or left out, so every childhood made the
+// same dutiful, admiring self). Fibre fixes these facts as it fixes the
+// offers; the model realizes each in the household's texture, and the
+// child's own Body feels it by its genes (one is crushed by a harsh teacher,
+// another shrugs, a third grows defiant). Nothing here says what it means.
+//   ages: the years it can befall; who: whom it brings into the child's life
+//   (named by the realizing cognition); words: the happenings it is lived as.
+export const BEFALLS = Object.freeze([
+  { kind: "harsh_teacher", ages: [7, 17], weight: 1.2, who: "a teacher or school official",
+    situation: "A teacher or school official punishes or shames the child harshly, perhaps unfairly, in front of others.",
+    words: ["corrected_publicly", "humiliated_publicly", "harmed"] },
+  { kind: "tormentor", ages: [7, 16], weight: 1, who: "an older or stronger child of the neighbourhood or school",
+    situation: "An older or stronger child picks on this child over a stretch of time: taunts, takes its things, pushes it around.",
+    words: ["threatened", "harmed", "humiliated_publicly"] },
+  { kind: "shut_out", ages: [8, 20], weight: 1, who: "a peer the others follow",
+    situation: "A group the child wants to belong to leaves it out or turns against it.",
+    words: ["left_out", "talked_over", "overlooked"] },
+  { kind: "betrayed", ages: [9, 45], weight: 1, who: "a friend or relative the child trusted",
+    situation: "Someone the child trusted breaks a promise, tells its secret, or takes the credit for what it did.",
+    words: ["broken"] },
+  { kind: "family_wronged", ages: [6, 45], weight: 0.9, who: "someone outside the household: a landlord, an employer, a relative, a trader",
+    situation: "Someone cheats, threatens or humiliates the child's family, and the child sees it.",
+    words: ["broken", "humiliated_publicly", "threatened", "harmed"] },
+  { kind: "harsh_at_home", ages: [6, 16], weight: 1, who: "someone of the household",
+    situation: "Someone at home is hard on the child: punishes it hard for a fault, belittles it, or favours a sibling over it.",
+    words: ["corrected_publicly", "overlooked", "corrected"] },
+  { kind: "own_wrong", ages: [7, 45], weight: 1.5, who: "whoever it wrongs",
+    situation: "The child does something it knows is wrong: lies, takes what is not its own, breaks a promise, or hurts someone weaker. It may be found out, or not.",
+    words: ["broken", "harmed"] },
+  { kind: "rival", ages: [9, 45], weight: 1, who: "a sibling, cousin or classmate",
+    situation: "A rival the child measures itself against gets ahead of it or is preferred: at school, in a game, in the family's favour.",
+    words: ["overlooked", "talked_over", "achieved", "failed"] },
+  { kind: "danger", ages: [6, 45], weight: 0.8, who: null,
+    situation: "Danger comes close: violence in the street, an accident, a fire, unrest, a dangerous man.",
+    words: ["in_danger", "threatened", "harmed", "safe_again"] },
+  { kind: "money_shock", ages: [6, 45], weight: 0.8, who: null, poorer: true,
+    situation: "Money runs out at home: a parent loses work or falls ill, a debt is called in; the child goes without, or must work, or someone leaves to earn.",
+    words: ["parted_from_loved", "gave_way", "failed", "in_danger"] },
+  { kind: "illness", ages: [6, 45], weight: 0.6, who: "the child or someone close",
+    situation: "The child or someone close to it falls seriously ill.",
+    words: ["in_danger", "safe_again", "held_close", "lost_someone"] },
+  { kind: "turned_away", ages: [13, 45], weight: 0.8, who: "someone the child longs for",
+    situation: "The child longs for someone who does not return it, or is turned away by them.",
+    words: ["left_out", "overlooked", "broken"] },
+].map((item) => Object.freeze({ ...item, ages: Object.freeze(item.ages), words: Object.freeze(item.words) })));
+// How often something befalls a child in a window (about a year and a half),
+// and how much more often in a poorer or more strained household.
+const BEFALL_RATE = 0.6;
+const CLASS_STRAIN = Object.freeze({ poor: 1.4, working: 1.2, "lower middle": 1, middle: 0.85, comfortable: 0.75 });
+const STRAINED_STRUCTURES = new Set(["single mother", "single father", "raised by grandparents", "blended family", "a parent working abroad"]);
+
+export function befallsFor({ threadId, seed, window, strata = {} }) {
+  const s = (key) => `${seed}:befall:${key}:${threadId}:${window.windowId}`;
+  const strain = (CLASS_STRAIN[strata.class] ?? 1) * (STRAINED_STRUCTURES.has(strata.structure) ? 1.15 : 1);
+  const rate = BEFALL_RATE * strain;
+  // How many: none with the chance of a quiet stretch, else one, rarely two.
+  const count = unit(s("none")) < Math.exp(-rate) ? 0 : unit(s("two")) < rate / 4 ? 2 : 1;
+  const open = BEFALLS.filter((b) => b.ages[0] <= window.maxAge && b.ages[1] >= window.minAge);
+  const chosen = [];
+  for (let index = 0; index < count; index += 1) {
+    const table = open.filter((b) => !chosen.includes(b))
+      .map((b) => [b, b.weight * (b.poorer ? strain : 1)]);
+    if (table.length === 0) break;
+    chosen.push(pick(s(`kind:${index}`), table));
+  }
+  return Object.freeze(chosen.map((b, index) => Object.freeze({ befallId: `${window.windowId}_${b.kind}`, kind: b.kind,
+    abstractSituation: b.situation, who: b.who, happeningWords: b.words, order: index })));
 }

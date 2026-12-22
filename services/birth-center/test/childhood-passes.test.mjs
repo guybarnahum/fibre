@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { composeChildhood } from "../src/childhood-passes.mjs";
-import { birthDateFor, entryAgeFor, householdStrataFor, lifeWindows, offersFor } from "../src/childhood-life-course.mjs";
+import { BEFALLS, befallsFor, birthDateFor, entryAgeFor, householdStrataFor, lifeWindows, offersFor } from "../src/childhood-life-course.mjs";
 import { chooseCore, clarityOf, groundedIdentifications, qualityOf } from "../src/childhood-passes.mjs";
 import { fakeAdapter } from "../../../tools/population-lab/childhood-lab.mjs";
 
@@ -40,9 +40,17 @@ test("a whole childhood is composed through the passes, and no pass sees the gen
     "genesis.childhood-episodes", "genesis.childhood-memories", "genesis.childhood-formation"]);
   assert.equal(seen.length, 1 + 1 + 14 * 2 + 1);
   for (const request of seen) assert.doesNotMatch(JSON.stringify(request.input), /urgeProjection|temperament|"gain"|"positions"|feltThreshold/u, "a pass saw the genome");
-  assert.equal(candidate.episodes.length, 28);
+  // What befalls the child is Fibre's, lived as one of the window's episodes.
+  const drawn = candidate.lifeCourse.befalls.flatMap((w) => w.befalls);
+  assert.ok(drawn.length > 0 && drawn.every((b) => b.asDrawn && b.episodeRef));
+  assert.deepEqual(candidate.quality.unrealizedBefalls, []);
+  assert.equal(candidate.episodes.length, 28 + drawn.length);
+  assert.ok(seen.filter((r) => r.promptRef.startsWith("genesis.childhood-episodes")).some((r) => r.input.befalls.length > 0));
   const from = Date.parse(`${Number(candidate.civil.birthDate.slice(0, 4)) + 6}-01-01`);
-  assert.ok(candidate.episodes.every((e) => e.domain && e.structureRef && Date.parse(e.at) > from && e.at < candidate.reGenesisAt));
+  assert.ok(candidate.episodes.every((e) => (e.befallRef || (e.domain && e.structureRef)) && Date.parse(e.at) > from && e.at < candidate.reGenesisAt));
+  // A harm someone did it is felt by its own Body, toward that person.
+  const harmed = candidate.episodes.filter((e) => e.befallRef && e.happenings.some((h) => h.by === "Getu the older boy" && h.happened !== "achieved"));
+  assert.ok(harmed.length === 0 || harmed.some((e) => e.intensity > 0), "a harm done to the child left its Body unmoved");
   // Each episode was lived by the child's Body: its words come back, and the
   // memory's weight is how strongly it was moved, never the model's.
   const praised = candidate.episodes.filter((e) => e.happenings.some((h) => h.happened === "credited"));
@@ -54,7 +62,7 @@ test("a whole childhood is composed through the passes, and no pass sees the gen
   assert.ok(later.lived.length > 0 && later.lived.every((e) => Array.isArray(e.felt)) && later.doneBefore.includes("kicking a ball (fake)"));
   assert.ok(candidate.lifeCourse.kept.some((k) => k.doing === "kicking a ball (fake)" && k.times === 14));
   assert.ok(candidate.episodes.filter((e) => e.doing === "kicking a ball (fake)").slice(1).every((e) => e.deeper && !e.firstTime));
-  assert.deepEqual(candidate.quality, { truncated: [], foreignScript: [] });
+  assert.deepEqual(candidate.quality, { truncated: [], foreignScript: [], unrealizedBefalls: [] });
   // What it loves rests on returns that kept moving it, and memories held clearly.
   assert.ok(candidate.lifeCourse.kept.every((k) => k.movedAgain >= 0.3));
   assert.ok(candidate.formation.interests.every((i) => i.evidence.some((ref) => candidate.memories.find((m) => m.memoryRef === ref).salience >= 0.3)));
@@ -146,4 +154,20 @@ test("a self-image rests on a memory that moved it and names someone that memory
   ], { memories, episodes });
   assert.deepEqual(kept.map((i) => i.claim), ["I look after my own first", "I don't give up"]);
   assert.deepEqual(groundedIdentifications([item({ sourceMemoryRefs: ["mem_2"] })], { memories, episodes }), []);
+});
+
+test("what befalls a child is Fibre's fact: by age, more often in a poorer or strained household, rarely nothing for long", () => {
+  const lives = (strata) => Array.from({ length: 120 }, (_, i) => lifeWindows(30).flatMap((window) => befallsFor({ threadId: `thr_${i}`, seed: "s", window, strata })));
+  const poor = lives({ class: "poor", structure: "single mother" }), comfortable = lives({ class: "comfortable", structure: "two parents" });
+  const mean = (all) => all.reduce((n, life) => n + life.length, 0) / all.length;
+  assert.ok(mean(poor) > mean(comfortable) * 1.3, `poor ${mean(poor)} vs comfortable ${mean(comfortable)}`);
+  assert.ok(mean(comfortable) >= 4 && mean(poor) <= 14, "a childhood without hardship, or one made of nothing else");
+  assert.ok(poor.filter((life) => life.length === 0).length === 0, "a whole childhood with nothing hard in it");
+  // By age: no schoolyard tormentor at 30, no unrequited longing at 7.
+  const early = befallsFor({ threadId: "thr_age", seed: "s", window: { windowId: "w", minAge: 6, maxAge: 7.5 } });
+  assert.ok(early.every((b) => BEFALLS.find((x) => x.kind === b.kind).ages[0] <= 7.5));
+  const kinds = new Set(poor.flat().map((b) => b.kind));
+  assert.equal(kinds.size, BEFALLS.length, "some kind of hardship never befell anyone");
+  assert.deepEqual(befallsFor({ threadId: "thr_1", seed: "s", window: lifeWindows(30)[2], strata: { class: "poor" } }),
+    befallsFor({ threadId: "thr_1", seed: "s", window: lifeWindows(30)[2], strata: { class: "poor" } }), "not deterministic");
 });

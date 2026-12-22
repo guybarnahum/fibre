@@ -17,7 +17,7 @@
 // Body's words, as a Thread's cognition does in the present.
 import { birthCenterPromptText } from "./genesis-prompt-bundle.mjs";
 import { canonicalJson, sha256 } from "./genesis-development-contracts.mjs";
-import { CHILDHOOD_LIFE_COURSE_VERSION, birthDateFor, entryAgeFor, householdStrataFor, lifeWindows, offersFor } from "./childhood-life-course.mjs";
+import { CHILDHOOD_LIFE_COURSE_VERSION, befallsFor, birthDateFor, entryAgeFor, householdStrataFor, lifeWindows, offersFor } from "./childhood-life-course.mjs";
 import { householdPastimesFor, localAffordancesFor } from "./childhood-affordances.mjs";
 import { CHILDHOOD_HAPPENINGS, CHILDHOOD_HAPPENING_WORDS, bodyBetween, doingKey, livedMoment } from "./childhood-body.mjs";
 import { createChildhoodSocialLife } from "./childhood-bonds.mjs";
@@ -53,7 +53,7 @@ export const CHILDHOOD_SCHEMAS = Object.freeze({
     turningPoints: arr(obj({ windowId: str(16), what: str(500), people: arr(str(60), 6) }), 4, 2),
   }),
   episodes: obj({
-    episodes: arr(obj({ structureId: nstr(80), doing: str(120), observableAction: str(1000), people: arr(str(60), 6), place: str(200),
+    episodes: arr(obj({ structureId: nstr(80), befallId: nstr(60), doing: str(120), observableAction: str(1000), people: arr(str(60), 6), place: str(200),
       happenings: arr(obj({ happened: { type: "string", enum: [...CHILDHOOD_HAPPENING_WORDS] }, to: str(60), by: nstr(60),
         struck: { anyOf: [{ type: "string", enum: ["admire", "ordinary", "dislike"] }, { type: "null" }] } }), 6) }), EPISODES_PER_WINDOW, 1),
   }),
@@ -167,7 +167,7 @@ export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter
   const entryAge = entryAgeFor({ threadId: thread.threadId, seed });
   const birthDate = birthDateFor({ threadId: thread.threadId, seed, entryAge, reGenesisAt });
   const lifeWindowsAll = lifeWindows(entryAge);
-  const quality = { truncated: [], foreignScript: [] };
+  const quality = { truncated: [], foreignScript: [], unrealizedBefalls: [] };
   let step = 0, windowId = null;
   const steps = 3 + 2 * lifeWindowsAll.length;
   const call = async (id, input, schema) => {
@@ -196,7 +196,7 @@ export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter
 
   // The people of this childhood as its Body comes to hold them (the shared social Body).
   const social = createChildhoodSocialLife({ members: household.members, birthDate, genome, organismPolicy });
-  const episodes = [], memories = [], offeredByWindow = [];
+  const episodes = [], memories = [], offeredByWindow = [], befallsByWindow = [];
   // What moved the Body, moment by moment; later years are felt by the Body
   // these years made (development; nothing changes at plasticity 0).
   const feltLedger = [];
@@ -209,12 +209,15 @@ export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter
     windowId = lifeWindow.windowId;
     const offered = offersFor({ threadId: thread.threadId, seed, window: lifeWindow });
     offeredByWindow.push({ windowId, offered: offered.map((o) => o.structureId) });
+    // What befalls it in these years, whether it chooses or not (Fibre's fact).
+    const befalls = befallsFor({ threadId: thread.threadId, seed, window: lifeWindow, strata });
     const situation = lifeCourse.windows.find((w) => w.windowId === windowId)?.situation ?? "";
     const windowAt = momentAt(birthDate, lifeWindow.minAge);
     const bodyNow = bodyBetween({ at: windowAt, genome, organismPolicy, development: developedAt(windowAt) });
     const realized = await call("genesis.childhood-episodes", { facts, household: { members: household.members, home: household.home },
       window: { windowId, ages: `${Math.floor(lifeWindow.minAge)}–${Math.floor(lifeWindow.maxAge)}`, situation },
-      offered: offered.map(({ structureId, abstractSituation }) => ({ structureId, abstractSituation })), around, pastimes,
+      offered: offered.map(({ structureId, abstractSituation }) => ({ structureId, abstractSituation })),
+      befalls: befalls.map(({ befallId, abstractSituation, who, happeningWords }) => ({ befallId, abstractSituation, who, happeningWords })), around, pastimes,
       bodyNow, lived: episodes.slice(-8).map((e) => ({ windowId: e.windowId, doing: e.doing, what: e.observableAction.slice(0, 240), felt: e.felt })),
       doneBefore: [...doings.values()].map((d) => d.doing), happeningWords: CHILDHOOD_HAPPENINGS }, CHILDHOOD_SCHEMAS.episodes);
     const span = lifeWindow.maxAge - lifeWindow.minAge;
@@ -231,11 +234,21 @@ export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter
       if (!doings.has(key)) doings.set(key, { doing: episode.doing, times: [] });
       doings.get(key).times.push({ windowId, episodeId, intensity: lived.intensity, felt: lived.felt });
       const offer = offered.find((o) => o.structureId === episode.structureId) ?? null;
-      return { episodeId, windowId, at, structureRef: offer?.structureId ?? null, domain: offer?.domain ?? null, doing: episode.doing,
+      const befall = befalls.find((b) => b.befallId === episode.befallId) ?? null;
+      return { episodeId, windowId, at, structureRef: offer?.structureId ?? null, domain: offer?.domain ?? null,
+        befallRef: befall?.befallId ?? null, befallKind: befall?.kind ?? null, doing: episode.doing,
         observableAction: episode.observableAction, people: episode.people, place: episode.place, happenings: episode.happenings,
         firstTime, deeper, felt: lived.felt, intensity: lived.intensity };
     });
     episodes.push(...windowEpisodes);
+    // Each befall is lived as one of the episodes, in its own happening words;
+    // one left out or softened away is recorded, never filled in by Fibre.
+    befallsByWindow.push({ windowId, befalls: befalls.map((b) => {
+      const lived = windowEpisodes.find((e) => e.befallRef === b.befallId);
+      return { befallId: b.befallId, kind: b.kind, episodeRef: lived?.episodeId ?? null,
+        asDrawn: Boolean(lived?.happenings.some((h) => b.happeningWords.includes(h.happened))) };
+    }) });
+    for (const b of befallsByWindow.at(-1).befalls) if (!b.asDrawn) quality.unrealizedBefalls.push(b.befallId);
     const formed = await call("genesis.childhood-memories", { facts: { name: civil.name, entryAge },
       episodes: windowEpisodes.map((e, index) => ({ episodeIndex: index, observableAction: e.observableAction, felt: e.felt,
         clarity: clarityOf(e.intensity) })) }, CHILDHOOD_SCHEMAS.memories);
@@ -283,13 +296,14 @@ export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter
   identifications: groundedIdentifications(formed.identifications ?? [], { memories, episodes }) };
 
   const witnessDigest = `sha256:${sha256(canonicalJson({ version: CHILDHOOD_LIFE_COURSE_VERSION, threadId: thread.threadId, seed, entryAge,
-    around, offered: offeredByWindow, lived: episodes.map((e) => [e.episodeId, doingKey(e.doing), e.firstTime, e.deeper, e.intensity]) }))}`;
+    around, offered: offeredByWindow, befalls: befallsByWindow.map((w) => [w.windowId, w.befalls.map((b) => b.befallId)]),
+    lived: episodes.map((e) => [e.episodeId, doingKey(e.doing), e.firstTime, e.deeper, e.intensity]) }))}`;
   return Object.freeze({
     threadId: thread.threadId, reGenesisAt, version: "birth-center-v4",
     civil: { name: civil.name, sex: civil.sex, birthPlace: civil.birthPlace, birthDate },
     entryAge,
     household: { ...household, entryAge, strata },
-    lifeCourse: { ...lifeCourse, witnessDigest, offered: offeredByWindow, around, kept },
+    lifeCourse: { ...lifeCourse, witnessDigest, offered: offeredByWindow, befalls: befallsByWindow, around, kept },
     episodes, memories, formation, feltLedger, quality,
   });
 }
