@@ -70,6 +70,7 @@ test("a whole childhood is composed through the passes, and no pass sees the gen
   // those memories hold; one the memories never name is dropped.
   const selves = candidate.formation.identifications;
   assert.deepEqual(selves.map((i) => [i.figure, i.stance]), [["Abebe the coach", "like"], [null, null]]);
+  assert.ok(selves.every((i) => i.concerns.length >= 1), "a self-image lost what it is about");
   assert.ok(selves.every((i) => i.sourceMemoryRefs.some((ref) => candidate.memories.find((m) => m.memoryRef === ref).salience >= 0.3)));
   const formationInput = seen.at(-1).input;
   assert.ok(formationInput.memories.some((m) => m.people.includes("Abebe the coach")), "formation did not see who was there");

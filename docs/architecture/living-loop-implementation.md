@@ -65,7 +65,7 @@ New module names below are proposals. They are written without paths because the
 | Ledger rows from childhood moments (built Dec 22; candidate `feltLedger`) | `services/birth-center/src/childhood-body.mjs`, `services/birth-center/src/childhood-passes.mjs` |
 | Development within childhood (built Dec 22; later years felt by the developed Body, off at plasticity 0) | `services/birth-center/src/childhood-body.mjs` (passes offsets to core) |
 | Light decision form in episodes (habit and identifications so far) | `services/birth-center/src/childhood-passes.mjs`, episodes prompt |
-| Admission of identifications (done, `dade6bd`) and ledger rows (B; candidate `feltLedger` rows `{ at, family, triggerKind, targetKind, valence, strength, channel, sourceRef }`, `sourceRef` an episode id); candidate shape `formation.identifications = [{ claim, figure, stance, provenanceKind, sourceMemoryRefs }]`, provenance in `relational`, `intellectual_formation`, `upbringing_cultural`, `historical_experienced` | `tools/population-lab/pilot-re-genesis-admit.mjs` (G8) |
+| Admission of identifications (done, `dade6bd`) and ledger rows (B; candidate `feltLedger` rows `{ at, family, triggerKind, targetKind, valence, strength, channel, sourceRef }`, `sourceRef` an episode id); candidate shape `formation.identifications = [{ claim, figure, stance, provenanceKind, concerns, sourceMemoryRefs }]` (concerns still to be stored at admission, Track B), provenance in `relational`, `intellectual_formation`, `upbringing_cultural`, `historical_experienced` | `tools/population-lab/pilot-re-genesis-admit.mjs` (G8) |
 
 ## 3. Data
 

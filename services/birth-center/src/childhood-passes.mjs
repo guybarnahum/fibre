@@ -33,6 +33,11 @@ export const EPISODES_PER_WINDOW = 4;
 // person in its life, a story or lesson, how it was raised, its own deeds.
 export const IDENTIFICATION_PROVENANCE = Object.freeze(["relational", "intellectual_formation", "upbringing_cultural", "historical_experienced"]);
 export const IDENTIFICATIONS_KEPT = 5;
+// What a self-image is about, so a decision hears only the ones that bear on
+// it (Living Loop design §4.1; Q3, Dec 22: given all of them, the choosing
+// call stretched "I don't talk over others" into honesty about a wallet).
+export const IDENTIFICATION_CONCERNS = Object.freeze(["money_and_property", "honesty_and_truth", "promises_and_loyalty", "work_and_craft",
+  "family_and_care", "respect_and_standing", "faith_and_belonging", "fear_and_safety", "others_in_need"]);
 
 // Caps are ceilings, not targets: about twice what the prompts ask for, so a
 // cut-off is rare and caught (qualityOf).
@@ -68,7 +73,8 @@ export const CHILDHOOD_SCHEMAS = Object.freeze({
     tastes: arr(str(200), 8),
     lifeRelations: arr(obj({ name: str(60), relation: str(60), alive: { type: "boolean" }, where: str(200), standing: str(400) }), 12),
     identifications: arr(obj({ claim: str(300), figure: nstr(80), stance: { anyOf: [{ type: "string", enum: ["like", "not_like"] }, { type: "null" }] },
-      provenanceKind: { type: "string", enum: [...IDENTIFICATION_PROVENANCE] }, sourceMemoryRefs: arr(str(40), 4, 1) }), 8),
+      provenanceKind: { type: "string", enum: [...IDENTIFICATION_PROVENANCE] },
+      concerns: arr({ type: "string", enum: [...IDENTIFICATION_CONCERNS] }, 2, 1), sourceMemoryRefs: arr(str(40), 4, 1) }), 8),
   }),
 });
 

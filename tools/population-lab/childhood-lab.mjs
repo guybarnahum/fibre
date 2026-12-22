@@ -72,9 +72,9 @@ export function fakeAdapter() {
       const held = request.input.memories.find((m) => m.clarity !== "faint") ?? request.input.memories[0];
       const refs = held ? [held.memoryRef] : [];
       output.identifications = [
-        { claim: "I am like Abebe; I keep going (fake)", figure: "Abebe the coach", stance: "like", provenanceKind: "relational", sourceMemoryRefs: refs },
-        { claim: "I am not like someone no memory names (fake)", figure: "Nobody Named", stance: "not_like", provenanceKind: "relational", sourceMemoryRefs: refs },
-        { claim: "I don't give up (fake)", figure: null, stance: null, provenanceKind: "historical_experienced", sourceMemoryRefs: refs },
+        { claim: "I am like Abebe; I keep going (fake)", figure: "Abebe the coach", stance: "like", provenanceKind: "relational", concerns: ["work_and_craft"], sourceMemoryRefs: refs },
+        { claim: "I am not like someone no memory names (fake)", figure: "Nobody Named", stance: "not_like", provenanceKind: "relational", concerns: ["respect_and_standing"], sourceMemoryRefs: refs },
+        { claim: "I don't give up (fake)", figure: null, stance: null, provenanceKind: "historical_experienced", concerns: ["work_and_craft"], sourceMemoryRefs: refs },
       ];
     }
     return { output, provenance: { provider: "fake", modelId: "fake", usage: { inputTokens: 0, outputTokens: 0 } } };

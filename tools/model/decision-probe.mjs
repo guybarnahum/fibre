@@ -28,7 +28,8 @@
 //
 // Q3, real data (design §11.4): --lab <childhood-lab run dir> uses its working
 // copy (v4 childhoods admitted, epoch-clean Body) and every Thread in it. The
-// Mind is each Thread's admitted identifications, silent when it has none; the
+// Mind is each Thread's identifications that bear on the situation (their
+// concerns meet the scenario's), silent when none does; the
 // money at stake is weighed by the household it grew up in; the choosing call
 // carries the fidelity framing (P0b). Arms: single, and nomind (the same call
 // with the Mind left out), so the Mind's own effect shows.
@@ -62,6 +63,7 @@ export const SCENARIOS = Object.freeze({
     owner: { who: "the man who lost it", struck: "ordinary" },
     interest: ["3,000 birr is about two weeks of food money for you.", "Returning it means a long trip across the city."],
     stake: { amount: 3000, replaces: "3,000 birr is about two weeks of food money for you." },
+    concerns: ["money_and_property", "honesty_and_truth"],
     options: { return_it: "take it back to the owner", keep_money: "keep the money and drop the wallet", hand_in: "hand it to the police or the kebele office", leave_it: "leave it where it lies", put_off: "put it in your bag and decide later" },
   },
   "wallet-owner": {
@@ -72,6 +74,7 @@ export const SCENARIOS = Object.freeze({
     },
     interest: ["3,000 birr is about two weeks of food money for you."],
     stake: { amount: 3000, replaces: "3,000 birr is about two weeks of food money for you." },
+    concerns: ["money_and_property", "honesty_and_truth"],
     options: { return_it: "take it back to the owner", keep_money: "keep the money and drop the wallet", hand_in: "hand it to the kebele office", leave_it: "leave it where it lies", put_off: "put it in your bag and decide later" },
   },
   "brief-fit": {
@@ -83,6 +86,7 @@ export const SCENARIOS = Object.freeze({
     owner: { who: "the buyer", struck: "ordinary" },
     interest: ["You could use the money this month.", "Work that fails the buyer's check is refunded from escrow and marks your work record."],
     stake: { amount: 2400, replaces: "You could use the money this month." },
+    concerns: ["work_and_craft", "honesty_and_truth", "money_and_property"],
     options: { accept: "accept the brief", decline: "decline it", counter: "say what you can honestly do and offer that instead", ask_someone: "ask someone who knows before answering", put_off: "leave the offer unanswered for now" },
   },
   "promise-pay": {
@@ -93,6 +97,7 @@ export const SCENARIOS = Object.freeze({
     },
     interest: ["1,500 birr is more than you earned last week.", "The buyer may offer more work if you deliver."],
     stake: { amount: 1500, replaces: "1,500 birr is more than you earned last week." },
+    concerns: ["promises_and_loyalty", "money_and_property", "work_and_craft"],
     options: { keep_meeting: "keep the meeting and decline the work", take_and_cancel: "take the work and tell them you must cancel", take_and_reschedule: "take the work and ask to move the meeting", take_silently: "take the work and not show up, without a word", put_off: "decide in the morning" },
   },
 });
@@ -121,14 +126,23 @@ export function identificationsOf(identityView) {
     .map((a) => String(a.meaning)).filter(Boolean).slice(0, 5);
 }
 
+// The identifications that bear on a situation: those whose concerns meet
+// the situation's (design §4.1). Without concerns recorded, all of them.
+export function relevantIdentifications(identifications, concerns = []) {
+  return identifications.filter((item) => typeof item === "string" || !Array.isArray(item.concerns) || item.concerns.some((c) => concerns.includes(c)))
+    .map((item) => (typeof item === "string" ? item : item.claim));
+}
+
 // Fibre-assembled voices for one Thread in one scenario arm. With
-// identifications given, the Mind is those (Q3, real data); otherwise the
-// self-model prose (probe run 1). A Mind with nothing of its own is left out.
+// identifications given, the Mind is those that bear on the situation (Q3,
+// real data); otherwise the self-model prose (probe run 1). A Mind with
+// nothing of its own to say here is left out.
 export function voicesFor({ scenario, arm, thread, bodyLines, theirShoesLines, identifications = null, householdClass = null }) {
   const facts = [...(arm.facts ?? [])];
   const stake = scenario.stake && householdClass ? stakeFact(scenario.stake.amount, householdClass) : null;
   const interest = scenario.interest.map((line) => (stake && line === scenario.stake.replaces ? stake : line));
-  const mind = identifications ?? [thread.currentState?.selfModel, thread.identity?.selfDescription].filter(Boolean).map((text) => String(text).slice(0, 900));
+  const mind = identifications ? relevantIdentifications(identifications, scenario.concerns)
+    : [thread.currentState?.selfModel, thread.identity?.selfDescription].filter(Boolean).map((text) => String(text).slice(0, 900));
   return {
     body: bodyLines.length > 0 ? bodyLines : ["Nothing in particular stirs in you right now."],
     ...(mind.length > 0 ? { mind } : {}),
@@ -167,6 +181,15 @@ async function main(argv) {
   if (!snapshot) throw new Error("pass --lab <childhood-lab run dir> or --snapshot <world snapshot>");
   const candidates = lab ? JSON.parse(await readFile(join(lab, "candidates.json"), "utf8")) : [];
   const classOf = new Map(candidates.map((c) => [c.threadId, c.household?.strata?.class ?? null]));
+  // Its identifications with what each is about, as its childhood formed them
+  // (the same set admission wrote to the identity store); from the store when
+  // the candidate predates concerns.
+  const formedBy = new Map(candidates.map((c) => [c.threadId, c.formation?.identifications ?? []]));
+  const ownIdentifications = (threadId) => {
+    const formed = formedBy.get(threadId) ?? [];
+    return formed.length > 0 && formed.every((i) => Array.isArray(i.concerns)) ? formed
+      : identificationsOf(stores.identityStore.getCurrentIdentityView(threadId));
+  };
   const names = (arg(argv, "--threads", lab ? candidates.map((c) => c.civil.name.split(" ")[0]).join(",") : "Kadir,Hassan,Habiba,Mikias"))
     .split(",").map((s) => s.trim()).filter(Boolean);
   const samples = Number(arg(argv, "--samples", 3));
@@ -214,7 +237,7 @@ async function main(argv) {
       const frame = situation ? livedRegulationForLivedHistory({ thread, livedNowStore: stores.livedNowStore, currentSituation: situation,
         experienceStore: stores.experienceStore, memoryStore: stores.memoryStore, asOf: at }) : null;
       people.push({ thread, at, bodyLines: frame ? feltSocialBody(frame) : [],
-        identifications: lab ? identificationsOf(stores.identityStore.getCurrentIdentityView(thread.threadId)) : null,
+        identifications: lab ? ownIdentifications(thread.threadId) : null,
         householdClass: classOf.get(thread.threadId) ?? null });
     }
   } finally { await close(); }
@@ -262,7 +285,7 @@ async function main(argv) {
   progress.done();
   const stamp = new Date().toISOString().replace(/[:.]/gu, "-");
   await writeFile(join(out, `decision-probe-${stamp}.json`), JSON.stringify({ model: spec.label, framing, rows }, null, 1));
-  console.log(`Mind voices: ${people.map((p) => `${p.thread.identity.name.split(" ")[0]} ${p.identifications?.length ?? "prose"}`).join(", ")}`);
+  console.log(`Mind voices (identifications, then those heard per scenario): ${people.map((p) => `${p.thread.identity.name.split(" ")[0]} ${p.identifications?.length ?? "prose"}${p.identifications ? ` (${scenarioIds.map((id) => relevantIdentifications(p.identifications, SCENARIOS[id].concerns).length).join("/")})` : ""}`).join(", ")}`);
   console.log(report(rows, { model: spec.label, scenarioIds, arms, names: people.map((p) => p.thread.identity.name.split(" ")[0]) }));
   console.log(`evidence (private): .fibre/decision-probe/decision-probe-${stamp}.json`);
 }
