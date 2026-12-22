@@ -6,8 +6,9 @@
 //   3. `admitChildhoodPlaces` (`world_places` + `place_episode_records`),
 //   4. `admitChildhoodHouseholdRelations` (named non-live `life_relation_records`),
 //   5. `autobiographical_memory_v2` records (core memories at higher salience),
-//   6. v4 object-level interests, practised skills, entry livelihood, and
-//      self-authored childhood identifications (`self_authored_identity` / `identification`).
+//   6. v4 object-level interests, practised skills, entry livelihood,
+//      self-authored childhood identifications (`self_authored_identity` / `identification`),
+//      and childhood felt ledger rows (`thread_felt_ledger`).
 // Preserves 100% of append-only history, civil identity, and genome; idempotent.
 import { DatabaseSync } from "node:sqlite";
 
@@ -176,13 +177,22 @@ export function admitChildhoodV4Candidate({
 
     // 2. Update Thread narrative selfModel via official UPDATE_SELF_MODEL command.
     const selfModel = boundedText(candidate.formation?.selfModel ?? "", 900);
-    let anchorEventId = worldStore.listEvents(threadId).at(-1).eventId;
-    let anchorOccurredAt = worldStore.listEvents(threadId).at(-1).occurredAt;
+    const selfModelCommandId = selfModel
+      ? `cmd_v4self_${sha256(canonicalJson({ threadId, reason, selfModel })).slice(0, 48)}`
+      : null;
+    const events = worldStore.listEvents(threadId);
+    const existingSelfModelEvent = selfModelCommandId
+      ? events.findLast((e) => e.commandId === selfModelCommandId)
+      : null;
+    const defaultAnchor = existingSelfModelEvent
+      ?? events.findLast((e) => e.eventType !== "IDENTITY_ASSERTION_RECORDED")
+      ?? events.at(-1);
+    let anchorEventId = defaultAnchor.eventId;
+    let anchorOccurredAt = defaultAnchor.occurredAt;
     let selfModelUpdated = false;
     if (selfModel && selfModel !== thread.currentState.selfModel) {
-      const commandId = `cmd_v4self_${sha256(canonicalJson({ threadId, reason, selfModel })).slice(0, 48)}`;
       const applied = worldStore.applyCommand({
-        commandId,
+        commandId: selfModelCommandId,
         threadId,
         expectedVersion: thread.version,
         type: "UPDATE_SELF_MODEL",
@@ -459,6 +469,33 @@ export function admitChildhoodV4Candidate({
       identificationsAdmitted += 1;
     }
 
+    // 8. Admit childhood felt ledger rows (Living Loop §4.11 / P1) into the
+    // Thread-private append-only felt ledger, mapping `sourceRef` to the
+    // admitted autobiographical memory ID where one exists and keeping the
+    // episode ID otherwise. Recorded at `stamp >= lifeEpoch` while preserving
+    // each row's historical childhood `at` for sensitive-period development.
+    const rawFeltLedger = Array.isArray(candidate.feltLedger) ? candidate.feltLedger : [];
+    const mappedFeltLedger = rawFeltLedger
+      .filter((row) => row && typeof row === "object")
+      .map((row) => {
+        const rawSource = String(row.sourceRef ?? "").trim();
+        const sourceRef = memoryIdByRef.get(rawSource) ?? rawSource;
+        return {
+          at: row.at,
+          family: row.family,
+          triggerKind: row.triggerKind ?? null,
+          targetKind: row.targetKind ?? null,
+          valence: row.valence,
+          strength: row.strength,
+          channel: row.channel ?? "lived",
+          sourceRef,
+        };
+      });
+    const feltLedgerRes = mappedFeltLedger.length > 0
+      ? experienceStore.appendFeltLedgerRows(threadId, mappedFeltLedger, { recordedAt: stamp })
+      : { inserted: 0 };
+    const feltLedgerRowsAdmitted = feltLedgerRes.inserted;
+
     // Re-read Thread through WorldStore to verify full event-stream replay integrity.
     const verifiedThread = worldStore.getThread(threadId);
     return Object.freeze({
@@ -473,6 +510,7 @@ export function admitChildhoodV4Candidate({
       interestsAdmitted,
       skillsAdmitted,
       identificationsAdmitted,
+      feltLedgerRowsAdmitted,
       livelihoodAdmitted,
       version: verifiedThread.version,
     });

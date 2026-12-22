@@ -68,7 +68,7 @@ integrations:
   lived-encounter-openai:
     config:
       deferredServiceTier: flex
-      cacheMode: explicit
+      cacheMode: implicit
       # Every job is recorded for replay, so each prompt can be certified
       # for cheaper models (model:captures, model:quality; Nov 21).
       captureDepths:

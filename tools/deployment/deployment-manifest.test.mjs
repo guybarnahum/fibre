@@ -62,7 +62,7 @@ test("cloudflare environment overlay inherits integrations.yaml defaults and mer
   assert.equal(worldKernel.integrations.livedNow.provider, "openai");
   assert.equal(worldKernel.integrations.livedNow.config.model, "gpt-5.6-sol");
   assert.equal(worldKernel.integrations.livedNow.config.deferredServiceTier, "flex");
-  assert.equal(worldKernel.integrations.livedNow.config.cacheMode, "explicit");
+  assert.equal(worldKernel.integrations.livedNow.config.cacheMode, "implicit");
   assert.deepEqual(worldKernel.integrations.livedNow.config.captureDepths, ["gate", "deep"]);
   assert.equal(worldKernel.integrations.livedNow.secrets.apiKey, "OPENAI_API_KEY");
 

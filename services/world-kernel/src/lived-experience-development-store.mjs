@@ -46,6 +46,97 @@ export function createDevelopmentStoreMethods(database) {
     return threadLifeEpoch(database,threadId);
   },
 
+  // Append-only felt ledger (Living Loop §4.11, ADR-0052): drives that clearly
+  // moved this Thread's Body in lived or recalled moments (never imagined).
+  // `recordedAt` tracks World admission time so childhood historical `at`
+  // timestamps stay intact while re-genesis epochs clamp cleanly on `recorded_at`.
+  appendFeltLedgerRows(threadId,rows,{recordedAt=null}={}){
+    assertId("felt ledger threadId",threadId);
+    if(!Array.isArray(rows))throw new TypeError("felt ledger rows must be an array");
+    if(recordedAt!==null)assertIsoTimestamp("felt ledger recordedAt",recordedAt);
+    if(rows.length===0)return Object.freeze({inserted:0,rowIds:Object.freeze([])});
+    const insert=database.prepare(`
+      INSERT INTO thread_felt_ledger(
+        row_id,thread_id,at,family,trigger_kind,target_kind,valence,strength,channel,source_ref,recorded_at
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(row_id) DO NOTHING
+    `);
+    const epoch=threadLifeEpoch(database,threadId)??"";
+    let inserted=0;
+    const rowIds=[];
+    database.transaction(()=>{
+      for(const row of rows){
+        assertPlainObject("felt ledger row",row);
+        assertIsoTimestamp("felt ledger at",row.at);
+        assertNonEmpty("felt ledger family",row.family);
+        const family=row.family.trim();
+        if(family.length>64)throw new TypeError("felt ledger family must be at most 64 characters");
+        const triggerKind=row.triggerKind===undefined||row.triggerKind===null?null:String(row.triggerKind).trim();
+        if(triggerKind!==null&&(triggerKind.length===0||triggerKind.length>64)){
+          throw new TypeError("felt ledger triggerKind must be null or 1-64 characters");
+        }
+        const targetKind=row.targetKind===undefined||row.targetKind===null?null:String(row.targetKind).trim();
+        if(targetKind!==null&&(targetKind.length===0||targetKind.length>64)){
+          throw new TypeError("felt ledger targetKind must be null or 1-64 characters");
+        }
+        if(row.valence!=="pressed"&&row.valence!=="satisfied"){
+          throw new TypeError("felt ledger valence must be pressed or satisfied");
+        }
+        const rawStrength=Number(row.strength);
+        if(!Number.isFinite(rawStrength)||rawStrength<0||rawStrength>1){
+          throw new TypeError("felt ledger strength must be in [0, 1]");
+        }
+        const strength=Math.round(rawStrength*1000)/1000;
+        if(row.channel!=="lived"&&row.channel!=="recalled"){
+          throw new TypeError(`felt ledger channel must be lived or recalled, never ${row.channel}`);
+        }
+        assertNonEmpty("felt ledger sourceRef",row.sourceRef);
+        const sourceRef=row.sourceRef.trim();
+        if(sourceRef.length>180)throw new TypeError("felt ledger sourceRef must be at most 180 characters");
+        const rowRecordedAt=row.recordedAt??recordedAt??row.at;
+        assertIsoTimestamp("felt ledger recordedAt",rowRecordedAt);
+        const rowId=`flr_${sha256(canonicalJson([
+          threadId,epoch,row.at,family,triggerKind,targetKind,row.valence,strength,row.channel,sourceRef,
+        ])).slice(0,40)}`;
+        const changes=insert.run(
+          rowId,threadId,row.at,family,triggerKind,targetKind,row.valence,strength,row.channel,sourceRef,rowRecordedAt,
+        ).changes;
+        if(changes===1)inserted+=1;
+        rowIds.push(rowId);
+      }
+    });
+    return Object.freeze({inserted,rowIds:Object.freeze(rowIds)});
+  },
+
+  // Chronological felt ledger rows for this Thread in its current life epoch
+  // (clamped by `recorded_at >= threadLifeEpoch`, bounded by `at < before`).
+  listFeltLedger(threadId,{before=null,limit=2000}={}){
+    assertId("felt ledger threadId",threadId);
+    if(before!==null)assertIsoTimestamp("felt ledger before",before);
+    if(!Number.isSafeInteger(limit)||limit<1||limit>5000){
+      throw new TypeError("felt ledger limit must be 1-5000");
+    }
+    if(!worldTableExists(database,"thread_felt_ledger"))return Object.freeze([]);
+    const epoch=threadLifeEpoch(database,threadId)??"";
+    return Object.freeze(database.prepare(`
+      SELECT row_id,at,family,trigger_kind,target_kind,valence,strength,channel,source_ref,recorded_at
+      FROM thread_felt_ledger
+      WHERE thread_id=? AND recorded_at>=? AND (? IS NULL OR at<?)
+      ORDER BY at ASC,row_id ASC
+      LIMIT ?
+    `).all(threadId,epoch,before,before,limit).map(row=>Object.freeze({
+      rowId:row.row_id,
+      at:row.at,
+      family:row.family,
+      triggerKind:row.trigger_kind,
+      targetKind:row.target_kind,
+      valence:row.valence,
+      strength:row.strength,
+      channel:row.channel,
+      sourceRef:row.source_ref,
+      recordedAt:row.recorded_at,
+    })));
+  },
+
   // A Thread's current interests: the latest revision of each not let go.
   listCurrentInterests(threadId,{limit=4}={}){
     assertId("interests threadId",threadId);

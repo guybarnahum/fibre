@@ -174,6 +174,7 @@ test("pilot_re_genesis retraction archives active v3 memories, interests, skills
       heardEncounters: 0,
       knowledgeSubjects: 0,
       livelihood: 0,
+      feltLedgerRows: 0,
     });
 
     // Civil identity remains active and intact; old memory lineage stays archived (revision 1 + 2)
@@ -298,6 +299,28 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
         },
       ],
     },
+    feltLedger: [
+      {
+        at: "2005-04-12T12:00:00.000Z",
+        family: "mastery_itch",
+        triggerKind: null,
+        targetKind: "self",
+        valence: "satisfied",
+        strength: 0.62,
+        channel: "lived",
+        sourceRef: "ep_1",
+      },
+      {
+        at: "2007-04-12T12:00:00.000Z",
+        family: "standing",
+        triggerKind: "competence",
+        targetKind: "person",
+        valence: "pressed",
+        strength: 0.74,
+        channel: "lived",
+        sourceRef: "ep_unretained_9",
+      },
+    ],
     usageCalls: [
       { pass: "pass0", model: "gpt-5.6-sol", tier: "flex", inputTokens: 3000, cachedInputTokens: 0, outputTokens: 900 },
       { pass: "pass2", model: "gpt-5.6-sol", tier: "flex", inputTokens: 45000, cachedInputTokens: 28000, outputTokens: 16000 },
@@ -379,6 +402,7 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
     assert.equal(admA.interestsAdmitted, 2);
     assert.equal(admA.skillsAdmitted, 1);
     assert.equal(admA.identificationsAdmitted, 3);
+    assert.equal(admA.feltLedgerRowsAdmitted, 2);
     assert.equal(admA.livelihoodAdmitted, true);
 
     // Verify full replay integrity and idempotent re-admission on the working copy
@@ -433,6 +457,25 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
       const selfDeed = admittedIds.find((a) => a.claimPredicate?.predicate === "identifies_as");
       assert.equal(selfDeed?.claimPredicate?.object, "lived_self");
       assert.equal(selfDeed?.provenanceClass, "historical_experienced");
+
+      // Childhood felt ledger admitted with historical `at` preserved under `recorded_at >= lifeEpoch`,
+      // sourceRef mapped to admitted memory ID where retained and kept as episode ID otherwise.
+      const ledger = es.listFeltLedger("thr_lab_001", { before: "2026-12-21T00:00:00.000Z" });
+      assert.equal(ledger.length, 2, "childhood felt ledger rows survive lifeEpoch clamp via recorded_at");
+      assert.equal(ledger[0].at, "2005-04-12T12:00:00.000Z");
+      assert.equal(ledger[0].family, "mastery_itch");
+      assert.equal(ledger[0].valence, "satisfied");
+      assert.equal(ledger[0].strength, 0.62);
+      assert.ok(memIds.has(ledger[0].sourceRef), "retained episode sourceRef maps to admitted memory ID");
+      assert.equal(ledger[1].at, "2007-04-12T12:00:00.000Z");
+      assert.equal(ledger[1].family, "standing");
+      assert.equal(ledger[1].triggerKind, "competence");
+      assert.equal(ledger[1].sourceRef, "ep_unretained_9", "unretained episode keeps its episode ID");
+      assert.equal(es.listFeltLedger("thr_lab_001", { before: "2006-01-01T00:00:00.000Z" }).length, 1);
+      assert.throws(() => es.appendFeltLedgerRows("thr_lab_001", [{
+        at: "2026-12-20T19:00:00.000Z", family: "trust", triggerKind: null, targetKind: "person",
+        valence: "pressed", strength: 0.5, channel: "imagined", sourceRef: "img_1",
+      }]), /never imagined/u);
     } finally {
       es.close?.();
       ms.close?.();
@@ -451,15 +494,26 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
     assert.equal(repeat.interestsAdmitted, 0);
     assert.equal(repeat.skillsAdmitted, 0);
     assert.equal(repeat.identificationsAdmitted, 0);
+    assert.equal(repeat.feltLedgerRowsAdmitted, 0);
 
-    // Retraction cleanly revokes admitted identifications in self_authored_identity without deleting rows
+    // Retraction cleanly revokes admitted identifications and clamps prior-epoch felt ledger without deleting rows
     const postRetract = retractThreadForPilotReGenesis({
       storage: copyStorage,
       threadId: "thr_lab_001",
       retractedAt: "2026-12-21T00:00:00.000Z",
     });
     assert.equal(postRetract.retracted.identityAssertions, 3);
+    assert.equal(postRetract.retracted.feltLedgerRows, 2);
     assert.equal(postRetract.remainingCurrent.formativeIdentityAssertions, 0);
+    assert.equal(postRetract.remainingCurrent.feltLedgerRows, 0);
+    const rawCheck = new DatabaseSync(result.workingCopyPath);
+    try {
+      assert.equal(rawCheck.prepare("SELECT COUNT(*) AS n FROM thread_felt_ledger WHERE thread_id=?").get("thr_lab_001").n, 2);
+      assert.throws(() => rawCheck.prepare("UPDATE thread_felt_ledger SET strength=0.1").run(), /append-only/u);
+      assert.throws(() => rawCheck.prepare("DELETE FROM thread_felt_ledger").run(), /append-only/u);
+    } finally {
+      rawCheck.close();
+    }
 
     // Safety & civil consistency gates fail closed
     const badCivil = characterizeV4Candidate({

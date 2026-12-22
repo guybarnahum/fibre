@@ -88,6 +88,9 @@ function activeBodySnapshot(experienceStore, threadId) {
     limit: 48,
   });
   const livelihood = experienceStore.getCurrentLivelihood(threadId);
+  const feltLedgerRows = typeof experienceStore.listFeltLedger === "function"
+    ? experienceStore.listFeltLedger(threadId, { limit: 5000 })
+    : [];
 
   const timestamps = [
     ...readings.map((r) => r.lastReadAt),
@@ -103,6 +106,7 @@ function activeBodySnapshot(experienceStore, threadId) {
     ...socialExposures.map((e) => e.at),
     ...ambience.map((a) => a.at),
     livelihood?.asOf ?? null,
+    ...feltLedgerRows.map((row) => row.recordedAt),
   ];
 
   const counts = {
@@ -116,6 +120,7 @@ function activeBodySnapshot(experienceStore, threadId) {
     heardEncounters: heardEncounters.length,
     knowledgeSubjects: subjectsHeld.size,
     livelihood: livelihood === null ? 0 : 1,
+    feltLedgerRows: feltLedgerRows.length,
   };
   const total = Object.values(counts).reduce((sum, n) => sum + n, 0)
     + socialInteractions.length
@@ -163,6 +168,7 @@ export function retractThreadForPilotReGenesis({
     heardEncounters: 0,
     knowledgeSubjects: 0,
     livelihood: 0,
+    feltLedgerRows: 0,
     lifeEpoch: 0,
   };
 
@@ -331,6 +337,7 @@ export function retractThreadForPilotReGenesis({
         counts.heardEncounters = preBody.counts.heardEncounters;
         counts.knowledgeSubjects = preBody.counts.knowledgeSubjects;
         counts.livelihood = preBody.counts.livelihood;
+        counts.feltLedgerRows = preBody.counts.feltLedgerRows;
       }
     }
 
@@ -368,6 +375,7 @@ export function retractThreadForPilotReGenesis({
         heardEncounters: postBody.counts.heardEncounters,
         knowledgeSubjects: postBody.counts.knowledgeSubjects,
         livelihood: postBody.counts.livelihood,
+        feltLedgerRows: postBody.counts.feltLedgerRows,
       }),
     });
   } finally {

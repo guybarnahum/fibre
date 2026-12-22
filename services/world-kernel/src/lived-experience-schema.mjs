@@ -868,6 +868,36 @@ export function createLivedExperienceTables(database) {
         SELECT RAISE(ABORT, 'thread_life_epochs is append-only');
       END;
 
+    -- Append-only Thread felt ledger (Living Loop §4.11, ADR-0052):
+    -- drives that clearly moved this Thread's Body in lived or recalled moments
+    -- (never imagined). Rebuilt into bounded developmental offsets in core;
+    -- clamped by recorded_at >= thread_life_epochs.started_at on re-genesis
+    -- so childhood historical at timestamps remain intact for sensitive periods.
+    CREATE TABLE IF NOT EXISTS thread_felt_ledger (
+      row_id TEXT PRIMARY KEY,
+      thread_id TEXT NOT NULL,
+      at TEXT NOT NULL,
+      family TEXT NOT NULL CHECK (length(family) BETWEEN 1 AND 64),
+      trigger_kind TEXT CHECK (trigger_kind IS NULL OR length(trigger_kind) BETWEEN 1 AND 64),
+      target_kind TEXT CHECK (target_kind IS NULL OR length(target_kind) BETWEEN 1 AND 64),
+      valence TEXT NOT NULL CHECK (valence IN ('pressed','satisfied')),
+      strength REAL NOT NULL CHECK (strength >= 0 AND strength <= 1),
+      channel TEXT NOT NULL CHECK (channel IN ('lived','recalled')),
+      source_ref TEXT NOT NULL CHECK (length(source_ref) BETWEEN 1 AND 180),
+      recorded_at TEXT NOT NULL,
+      FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS idx_thread_felt_ledger_thread_at
+      ON thread_felt_ledger(thread_id, at, row_id);
+    CREATE TRIGGER IF NOT EXISTS thread_felt_ledger_no_update
+      BEFORE UPDATE ON thread_felt_ledger BEGIN
+        SELECT RAISE(ABORT, 'thread_felt_ledger is append-only');
+      END;
+    CREATE TRIGGER IF NOT EXISTS thread_felt_ledger_no_delete
+      BEFORE DELETE ON thread_felt_ledger BEGIN
+        SELECT RAISE(ABORT, 'thread_felt_ledger is append-only');
+      END;
+
     CREATE TRIGGER IF NOT EXISTS lived_encounter_records_no_update
       BEFORE UPDATE ON lived_encounter_records BEGIN
         SELECT RAISE(ABORT, 'lived_encounter_records is append-only');
