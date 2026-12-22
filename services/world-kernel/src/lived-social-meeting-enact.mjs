@@ -20,6 +20,7 @@
 //   4. Best-effort appointment extraction (`admitMeetingProposal`), factual
 //      acquaintance update (`recordWorldAcquaintance`), and private experience
 //      formation + consolidation queuing for both speakers and any witnesses.
+import { feltIntensity } from "#core/src/felt-intensity.mjs";
 import { runThreadLiveSocialEncounter } from "./lived-social-live-encounter.mjs";
 import { appraiseEncounterAttention, admitEncounterAttention, recognitionFor } from "./lived-encounter-attention.mjs";
 import { queueThreadExperienceConsolidation } from "./lived-experience-consolidation-queue.mjs";
@@ -310,7 +311,7 @@ export async function formAcceptedEncounter(deps, {
 
   // The social Body in this talk: where the battery stood when it began,
   // how known the other is, and each turn spoken or heard since.
-  const feltBodyFor = (self, other, heard) => {
+  const feltFrameFor = (self, other, heard) => {
     const { start, regard, self: standing, weariness, learning, mood, ground } = socialBodyBeforeTalk({
       thread: self.thread,
       otherThreadId: other.thread.threadId,
@@ -318,7 +319,7 @@ export async function formAcceptedEncounter(deps, {
       asOf: at,
     });
     const person = { threadId: other.thread.threadId, evidenceRef: other.situation.situationId };
-    return (story) => feltSocialBody(socialBodyInConversation({
+    return (story) => socialBodyInConversation({
       thread: self.thread,
       start,
       regard,
@@ -334,7 +335,7 @@ export async function formAcceptedEncounter(deps, {
       // Cut off by the other in this very talk.
       talkedOverNow: story.beats.filter((beat) => beat.actorThreadId === self.thread.threadId
         && beat.completion === "interrupted").length,
-    }));
+    });
   };
 
   // How the talk holds each participant, in its own reading, turn by turn;
@@ -410,33 +411,38 @@ export async function formAcceptedEncounter(deps, {
     };
   };
 
-  const speakerFacing = (self, other, heard = []) => Object.freeze({
-    ...self,
-    feltBody: feltBodyFor(self, other, heard),
-    onReading: readingsFor(self, other),
-    onHeard: heardFor(self, other, heard),
-    sameGround: sameGroundFor(self),
-    perspective: Object.freeze({
-      developedSelfEvidence: selectDevelopedSelfEvidence({
-        threadId: self.thread.threadId,
-        at,
-        focusPartyId: other.thread.threadId,
-        sourceStores: {
-          worldStore: worldReader,
-          identityStore,
-          semanticStateStore,
-          memoryStore,
-          situatedLifeStore,
-          experienceStore,
-        },
+  const speakerFacing = (self, other, heard = []) => {
+    const feltFrame = feltFrameFor(self, other, heard);
+    return Object.freeze({
+      ...self,
+      otherThreadId: other.thread.threadId,
+      feltFrame,
+      feltBody: (story) => feltSocialBody(feltFrame(story)),
+      onReading: readingsFor(self, other),
+      onHeard: heardFor(self, other, heard),
+      sameGround: sameGroundFor(self),
+      perspective: Object.freeze({
+        developedSelfEvidence: selectDevelopedSelfEvidence({
+          threadId: self.thread.threadId,
+          at,
+          focusPartyId: other.thread.threadId,
+          sourceStores: {
+            worldStore: worldReader,
+            identityStore,
+            semanticStateStore,
+            memoryStore,
+            situatedLifeStore,
+            experienceStore,
+          },
+        }),
+        placeName: self.situation.location?.kind === "place"
+          ? livedNowStore.getWorldPlace?.(self.thread.threadId, self.situation.location.placeRef,
+            { required: false })?.displayName ?? null : null,
+        counterparts: Object.freeze([personAsPerceivedBy(self, other)]),
+        bookInHand: inHand(self),
       }),
-      placeName: self.situation.location?.kind === "place"
-        ? livedNowStore.getWorldPlace?.(self.thread.threadId, self.situation.location.placeRef,
-          { required: false })?.displayName ?? null : null,
-      counterparts: Object.freeze([personAsPerceivedBy(self, other)]),
-      bookInHand: inHand(self),
-    }),
-  });
+    });
+  };
 
   const participantContexts = [
     speakerFacing(latestInitiator, latestCounterparty),
@@ -564,6 +570,7 @@ export async function formAcceptedEncounter(deps, {
   // Private post-encounter experience for participants and co-present witnesses.
   const aftermath = {};
   for (const context of participantContexts) {
+    const frame = typeof context.feltFrame === "function" ? context.feltFrame(encounterStory.story) : null;
     const experienceText = await formThreadEncounterExperience({
       thread: context.thread,
       situation: context.situation,
@@ -571,9 +578,12 @@ export async function formAcceptedEncounter(deps, {
       others: context.perspective.counterparts,
       semanticStates: context.semanticStates,
       memories: context.memories,
-      body: typeof context.feltBody === "function" ? context.feltBody(encounterStory.story) : [],
+      body: frame === null ? [] : feltSocialBody(frame),
       modelAdapter,
     });
+    const stamped = frame === null
+      ? null
+      : feltIntensity(frame, { concerned: new Set(context.otherThreadId ? [context.otherThreadId] : []) });
     const attention = experienceStore.recordThreadEncounterAttention({
       threadId: context.thread.threadId,
       encounterRef: encounterStory.encounterId,
@@ -581,6 +591,7 @@ export async function formAcceptedEncounter(deps, {
       occurredAt: encounterStory.occurredAt,
       outcome: "noticed",
       experienceText,
+      ...(stamped === null ? {} : { feltIntensity: stamped }),
     });
     await queueThreadExperienceConsolidation({
       experienceStore,
@@ -609,8 +620,8 @@ export async function formAcceptedEncounter(deps, {
       continue;
     }
 
-    const witnessBody = typeof livedNowStore.listRecentSituations === "function"
-      ? feltSocialBody(livedRegulationForLivedHistory({
+    const witnessFrame = typeof livedNowStore.listRecentSituations === "function"
+      ? livedRegulationForLivedHistory({
         thread: context.thread,
         livedNowStore,
         currentSituation: context.situation,
@@ -622,15 +633,15 @@ export async function formAcceptedEncounter(deps, {
           evidenceRef: p.situation.situationId,
         })),
         asOf: encounterStory.occurredAt,
-      }))
-      : [];
+      })
+      : null;
     const appraisal = await appraiseEncounterAttention({
       thread: context.thread,
       situation: context.situation,
       encounterStory,
       semanticStates: context.semanticStates,
       memories: context.memories,
-      body: witnessBody,
+      body: witnessFrame === null ? [] : feltSocialBody(witnessFrame),
       knownAs: recognitionFor({
         thread: context.thread,
         worldReader,
@@ -640,6 +651,9 @@ export async function formAcceptedEncounter(deps, {
       }),
       modelAdapter,
     });
+    const witnessStamped = appraisal.outcome === "noticed" && witnessFrame !== null
+      ? feltIntensity(witnessFrame, { concerned: new Set(participantContexts.map((p) => p.thread.threadId)) })
+      : null;
     const attention = experienceStore.recordThreadEncounterAttention({
       threadId: context.thread.threadId,
       encounterRef: encounterStory.encounterId,
@@ -648,6 +662,7 @@ export async function formAcceptedEncounter(deps, {
       outcome: appraisal.outcome,
       experienceText: appraisal.experienceText,
       passedReason: appraisal.passedReason,
+      ...(witnessStamped === null ? {} : { feltIntensity: witnessStamped }),
     });
     if (attention.outcome === "noticed") {
       await queueThreadExperienceConsolidation({

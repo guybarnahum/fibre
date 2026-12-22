@@ -277,13 +277,14 @@ export async function appraiseGlance({thread,situation,venueName,items,semanticS
 // Thread's reason. Taking up a book is itself an observable act: World admits
 // it as a Story, and the Thread's experience of meeting the book belongs to it.
 export async function admitGlance({thread,situation,arrivalStory=null,items,appraisal,
-  describeSelf,experienceStore,onExperienceQueued=null}){
+  describeSelf,experienceStore,onExperienceQueued=null,feltIntensity=null}){
   const at=situation.establishedAt;
   const focused=appraisal.focus===null?null:items[appraisal.focus];
   let focusEncounterRef=null;
   const remember=async(encounterRef,experienceText)=>{
     const attention=experienceStore.recordThreadEncounterAttention({threadId:thread.threadId,encounterRef,
-      situationId:situation.situationId,occurredAt:at,outcome:"noticed",experienceText});
+      situationId:situation.situationId,occurredAt:at,outcome:"noticed",experienceText,
+      ...(feltIntensity===null?{}:{feltIntensity})});
     await queueThreadExperienceConsolidation({experienceStore,experienceRecord:attention.experience,
       queuedAt:at,onQueued:onExperienceQueued});
     return attention;
@@ -395,7 +396,7 @@ export function questionsAfter({held,questions,ended}){
 // in the book is kept, with whether it means to go on. If the pages cannot be
 // fetched, nothing is read and nothing is invented.
 export async function readHolding({thread,situation,holdingRef,describeSelf,catalogue,experienceStore,
-  semanticStates=[],memories=[],modelAdapter,onExperienceQueued=null,body=[],felt=null}){
+  semanticStates=[],memories=[],modelAdapter,onExperienceQueued=null,body=[],felt=null,intensityAfter=null}){
   const holding=experienceStore.getVenueHolding(holdingRef);
   if(holding===null||typeof catalogue?.readPassage!=="function")return null;
   const workRef=workRefOf(holding.work);
@@ -468,13 +469,6 @@ export async function readHolding({thread,situation,holdingRef,describeSelf,cata
     threadPresence:[{threadId:thread.threadId,situationId:situation.situationId}],
     story,visualization:createEncounterVisualization({occurredAt:at,story,scene:"Reading at a library table.",
       sourceReferences:[situation.situationId,holdingRef],depictedThreadRefs:[]})});
-  if(experienceStore.getThreadEncounterAttention(thread.threadId,encounter.encounterId)===null){
-    const attention=experienceStore.recordThreadEncounterAttention({threadId:thread.threadId,
-      encounterRef:encounter.encounterId,situationId:situation.situationId,occurredAt:at,
-      outcome:"noticed",experienceText:output.experienceText.trim()});
-    await queueThreadExperienceConsolidation({experienceStore,experienceRecord:attention.experience,
-      queuedAt:at,onQueued:onExperienceQueued});
-  }
   // What it came to know (ADR-0041 W2): a subject new to it, or a step
   // further in what it held, as World fact; the Body feels it.
   const learned=learningFromReading({held:experienceStore.subjectsHeld?.(thread.threadId,{until:at})??new Map(),
@@ -506,6 +500,18 @@ export async function readHolding({thread,situation,holdingRef,describeSelf,cata
   // ending, whatever it still held is left hanging.
   experienceStore.recordReadingQuestions?.({threadId:thread.threadId,workRef,sittingId,at,
     ...questionsAfter({held,questions:output.questions,ended:nextByte===null})});
+  // Record the Thread's reading experience after the sitting's knowledge, story
+  // people, and closure rows land so post-sitting Body intensity captures what
+  // these pages actually moved (The Living Loop).
+  if(experienceStore.getThreadEncounterAttention(thread.threadId,encounter.encounterId)===null){
+    const stamped=typeof intensityAfter==="function"?intensityAfter():null;
+    const attention=experienceStore.recordThreadEncounterAttention({threadId:thread.threadId,
+      encounterRef:encounter.encounterId,situationId:situation.situationId,occurredAt:at,
+      outcome:"noticed",experienceText:output.experienceText.trim(),
+      ...(stamped===null?{}:{feltIntensity:stamped})});
+    await queueThreadExperienceConsolidation({experienceStore,experienceRecord:attention.experience,
+      queuedAt:at,onQueued:onExperienceQueued});
+  }
   return experienceStore.recordThreadReading({threadId:thread.threadId,workRef,holdingRef,title:book.title,
     nextByte,status:nextByte===null?"finished":output.keepReading===true?"reading":"set_aside",at});
 }

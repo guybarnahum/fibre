@@ -1,5 +1,6 @@
 // Role in Fibre: Runs scene glances when a Thread arrives at a place,
 // surfacing co-present people and library/venue holdings (ADR-0035).
+import {feltIntensity} from "#core/src/felt-intensity.mjs";
 import {admitEncounterAttention,recognitionFor} from "./lived-encounter-attention.mjs";
 import {resurfaceCuedMemories} from "./memory-availability.mjs";
 import {admitGlance,appraiseGlance,bookInHand,knownBooks,ownBooksFelt,booksWithinReach,glanceItems,keepBookText,
@@ -164,12 +165,12 @@ export function createWorldArrivalPerception({
                 const prior=experienceStore.getThreadEncounterAttention(
                   situation.threadId,encounter.encounterId,
                 );
-                const witnessBody=prior===null&&typeof livedNowStore.listRecentSituations==="function"
-                  ?feltSocialBody(livedRegulationForLivedHistory({
+                const witnessFrame=prior===null&&typeof livedNowStore.listRecentSituations==="function"
+                  ?livedRegulationForLivedHistory({
                     thread,livedNowStore,currentSituation:situation,experienceStore,memoryStore,
                     perceivedPeople:[{threadId:arrival.threadId,present:true,evidenceRef:arrival.situationId}],
                     asOf:obligation.dueAt,
-                  })):[];
+                  }):null;
                 const attention=await admitEncounterAttention({
                   thread,situation,encounterStory:encounter,selfRole:"witness",
                   semanticStates:prior===null
@@ -178,7 +179,8 @@ export function createWorldArrivalPerception({
                     ?memoryStore.listCurrentMemories(situation.threadId,{inMind:"background",
                       limit:6,newestFirst:true,
                     }).filter(m=>Date.parse(m.asOf)<=Date.parse(obligation.dueAt)):[],
-                  body:witnessBody,
+                  body:witnessFrame===null?[]:feltSocialBody(witnessFrame),
+                  feltIntensity:witnessFrame===null?null:feltIntensity(witnessFrame,{concerned:new Set([arrival.threadId])}),
                   experienceStore,modelAdapter,onExperienceQueued,worldReader,
                 });
                 if(attention.outcome==="noticed"){
@@ -246,8 +248,13 @@ export function createWorldArrivalPerception({
             const shown=items.map(item=>onBooks.has(item.ref)?{...item,felt:onBooks.get(item.ref)}:item);
             const appraisal=await appraiseGlance({thread:arrivingThread,situation:arrival,venueName,items:shown,
               semanticStates,memories,body,modelAdapter});
+            const glanceConcerned=new Set([
+              ...witnesses.map(situation=>situation.threadId),
+              ...(arrival.location?.placeRef?[arrival.location.placeRef]:[]),
+            ]);
             await admitGlance({thread:arrivingThread,situation:arrival,arrivalStory:encounter,items,appraisal,
-              describeSelf:describe(arrival),experienceStore,onExperienceQueued});
+              describeSelf:describe(arrival),experienceStore,onExperienceQueued,
+              feltIntensity:frame===null?null:feltIntensity(frame,{concerned:glanceConcerned})});
             // Having taken a book down, it opens it and reads.
             const taken=appraisal.focus===null?null:items[appraisal.focus];
             // The library keeps its own copy first when it can, so the pages
@@ -275,7 +282,13 @@ export function createWorldArrivalPerception({
             if(taken?.kind==="book")await readHolding({thread:arrivingThread,situation:arrival,holdingRef:taken.ref,
               describeSelf:describe(arrival),catalogue,experienceStore,semanticStates,memories:readingMemories,modelAdapter,
               // The fullness goes with a book only when it was felt as more of it.
-              onExperienceQueued,body,felt:onBooks.get(taken.ref)?.startsWith("More of")?feltInReading(frame):null}).catch(error=>console.warn(JSON.stringify({event:"book-reading-failed",
+              onExperienceQueued,body,felt:onBooks.get(taken.ref)?.startsWith("More of")?feltInReading(frame):null,
+              intensityAfter:typeof livedNowStore.listRecentSituations==="function"
+                ?()=>{
+                  const postFrame=livedRegulationForLivedHistory({thread:arrivingThread,livedNowStore,
+                    currentSituation:arrival,experienceStore,memoryStore,asOf:obligation.dueAt});
+                  return postFrame===null?null:feltIntensity(postFrame);
+                }:null}).catch(error=>console.warn(JSON.stringify({event:"book-reading-failed",
                 holdingRef:taken.ref,message:String(error?.message??error).slice(0,160)})));
             glanced=true;
             if(appraisal.focus!==null)noticed++;

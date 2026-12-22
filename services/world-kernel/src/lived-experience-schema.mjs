@@ -329,6 +329,7 @@ export function createLivedExperienceTables(database) {
       situation_id TEXT NOT NULL,
       occurred_at TEXT NOT NULL,
       experience_text TEXT,
+      felt_intensity REAL CHECK (felt_intensity IS NULL OR (felt_intensity >= 0 AND felt_intensity <= 1)),
       record_digest TEXT NOT NULL CHECK (record_digest LIKE 'sha256:%'),
       UNIQUE (thread_id, encounter_ref),
       FOREIGN KEY (thread_id) REFERENCES threads(thread_id),
@@ -1021,6 +1022,11 @@ export function createLivedExperienceTables(database) {
   database.exec(`CREATE INDEX IF NOT EXISTS idx_world_social_reconsideration_visit
     ON world_social_opportunities(thread_id,visit_since,trigger_kind)
     WHERE trigger_kind!='arrival'`);
+  if(!database.prepare("PRAGMA table_info(thread_encounter_experiences)")
+    .all().some(column=>column.name==="felt_intensity")){
+    database.exec(`ALTER TABLE thread_encounter_experiences
+      ADD COLUMN felt_intensity REAL CHECK (felt_intensity IS NULL OR (felt_intensity >= 0 AND felt_intensity <= 1))`);
+  }
   if(needsStoryTimeline){
     database.exec(`
       INSERT INTO thread_encounter_story_timeline(thread_id,encounter_ref,occurred_at)

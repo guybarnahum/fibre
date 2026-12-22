@@ -4,6 +4,7 @@
 // streams or generates reply speech, records human encounters, and queues consolidation.
 import { formVisitorMeetingStance } from "./lived-meeting-cognition.mjs";
 import { respondToLivedEncounter, streamLivedEncounterResponse } from "./lived-encounter-cognition.mjs";
+import { feltIntensity } from "#core/src/felt-intensity.mjs";
 import { livedRegulationForLivedHistory } from "./lived-now-regulation.mjs";
 import { feltSocialBody, feltTowardPeople } from "./interoceptive-cognition.mjs";
 import { recognitionOf } from "./encounters.mjs";
@@ -218,7 +219,7 @@ export function createPublicVisitorEncounterService({
       };
 
 
-      const finishAccepted=async(encounterStory,priorContext=null,{stories=[encounterStory],interrupted=false,currentSituationId=null,body=[]}={})=>{
+      const finishAccepted=async(encounterStory,priorContext=null,{stories=[encounterStory],interrupted=false,currentSituationId=null,body=[],feltIntensity:stampedIntensity=null}={})=>{
         const spokenStory=stories.length===1?encounterStory:{
           ...encounterStory,
           story:{
@@ -257,6 +258,7 @@ export function createPublicVisitorEncounterService({
             occurredAt:encounterStory.occurredAt,
             outcome:"noticed",
             experienceText,
+            ...(stampedIntensity===null?{}:{feltIntensity:stampedIntensity}),
           });
         }
         if (input.visitorPrincipal !== undefined) {
@@ -365,26 +367,30 @@ export function createPublicVisitorEncounterService({
         experienceStore,
       };
       const visitorEntity = input.visitorPrincipal ? `human:${input.visitorPrincipal}` : null;
-      const visitorFrame = typeof livedNowStore.listRecentSituations === "function"
-        ? livedRegulationForLivedHistory({
-          thread:context.thread,
-          livedNowStore,
-          currentSituation:context.situation,
-          experienceStore,
-          memoryStore,
-          ...(visitorEntity === null ? {} : {
-            perceivedPeople:[{ threadId:visitorEntity, present:true, evidenceRef:context.situation.situationId }],
-          }),
-          asOf:input.at,
-        })
-        : null;
-      const feltTowardVisitor = visitorEntity === null || visitorFrame === null
-        ? []
-        : (feltTowardPeople(visitorFrame).get(visitorEntity) ?? []);
-      const visitorBody = [...new Set([
-        ...(visitorFrame === null ? [] : feltSocialBody(visitorFrame)),
-        ...feltTowardVisitor,
-      ])];
+      const readVisitorBody = () => {
+        const frame = typeof livedNowStore.listRecentSituations === "function"
+          ? livedRegulationForLivedHistory({
+            thread:context.thread,
+            livedNowStore,
+            currentSituation:context.situation,
+            experienceStore,
+            memoryStore,
+            ...(visitorEntity === null ? {} : {
+              perceivedPeople:[{ threadId:visitorEntity, present:true, evidenceRef:context.situation.situationId }],
+            }),
+            asOf:input.at,
+          })
+          : null;
+        const toward = visitorEntity === null || frame === null
+          ? []
+          : (feltTowardPeople(frame).get(visitorEntity) ?? []);
+        return {
+          frame,
+          toward,
+          body:[...new Set([...(frame === null ? [] : feltSocialBody(frame)), ...toward])],
+        };
+      };
+      let { frame: visitorFrame, toward: feltTowardVisitor, body: visitorBody } = readVisitorBody();
       // N7.10 / G4.3: World routing witness (`person_<id>`) never fabricates
       // autobiographical recognition; `recognizedInMemory` is true ONLY when
       // the Thread's own consolidation retained an accessible shared memory.
@@ -424,12 +430,16 @@ export function createPublicVisitorEncounterService({
       if(afterStance!==null)return afterStance;
 
       // What happened this turn, as the Thread read it, joins the one store
-      // (ADR-0052 P5a), whatever it answered.
+      // (ADR-0052 P5a), whatever it answered. Refresh the Body frame when new
+      // live happenings land so reply and stamped intensity feel this turn too.
       if(input.visitorPrincipal!==undefined&&stance.happenings?.length>0
         &&typeof experienceStore.recordLiveHappenings==="function"){
-        admitLive({experienceStore,threadId:input.threadId,visitorPrincipal:input.visitorPrincipal,
+        const admittedLive=admitLive({experienceStore,threadId:input.threadId,visitorPrincipal:input.visitorPrincipal,
           happenings:stance.happenings,sourceRef:`visit_turn_${input.requestId}`,
           evidenceRefs:[context.situation.situationId],at:input.at});
+        if(admittedLive.length>0){
+          ({ frame: visitorFrame, toward: feltTowardVisitor, body: visitorBody } = readVisitorBody());
+        }
       }
 
       // A refusal is lived too (ADR-0046, reversed Dec 18): the approach and the
@@ -622,11 +632,14 @@ export function createPublicVisitorEncounterService({
             situationId:context.situation.situationId,
           });
         }
+        const turnIntensity=visitorFrame===null?null
+          :feltIntensity(visitorFrame,{concerned:new Set(visitorEntity===null?[]:[visitorEntity])});
         return finishAccepted(admitted.at(-1),context,{
           stories:admitted,
           interrupted:expression.completion==="interrupted"||changedSituationId!==null,
           currentSituationId:changedSituationId,
           body:visitorBody,
+          feltIntensity:turnIntensity,
         });
       }
 
@@ -641,7 +654,9 @@ export function createPublicVisitorEncounterService({
       if(afterResponse!==null)return afterResponse;
 
       const encounterStory=admitSpeech(response);
-      return finishAccepted(encounterStory,context,{body:visitorBody});
+      const turnIntensity=visitorFrame===null?null
+        :feltIntensity(visitorFrame,{concerned:new Set(visitorEntity===null?[]:[visitorEntity])});
+      return finishAccepted(encounterStory,context,{body:visitorBody,feltIntensity:turnIntensity});
     },
   });
 }

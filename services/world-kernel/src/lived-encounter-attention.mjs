@@ -158,6 +158,7 @@ export async function admitEncounterAttention({
   semanticStates=[],
   memories=[],
   body=[],
+  feltIntensity=null,
   experienceStore,
   modelAdapter,
   onExperienceQueued=null,
@@ -183,6 +184,7 @@ export async function admitEncounterAttention({
       outcome:appraisal.outcome,
       experienceText:appraisal.experienceText,
       passedReason:appraisal.passedReason,
+      ...(appraisal.outcome==="noticed"&&feltIntensity!==null?{feltIntensity}:{}),
     });
   }
   if(attention.outcome==="noticed"){

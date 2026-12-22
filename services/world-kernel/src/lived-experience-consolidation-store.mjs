@@ -160,7 +160,7 @@ export function createConsolidationStoreMethods(database) {
     }
     return database.prepare(`
       SELECT q.experience_id,q.thread_id,q.queued_at,
-        e.encounter_ref,e.situation_id,e.occurred_at,e.experience_text
+        e.encounter_ref,e.situation_id,e.occurred_at,e.experience_text,e.felt_intensity
       FROM thread_experience_pending_work w
       JOIN thread_experience_consolidation_queue q ON q.experience_id=w.reference
       JOIN thread_encounter_experiences e ON e.experience_id=w.reference
@@ -175,6 +175,7 @@ export function createConsolidationStoreMethods(database) {
       situationId:row.situation_id,
       occurredAt:row.occurred_at,
       experienceText:row.experience_text,
+      feltIntensity:row.felt_intensity ?? null,
     }));
   },
 
@@ -470,7 +471,7 @@ export function createConsolidationStoreMethods(database) {
 
     const queued=database.prepare(`
       SELECT q.experience_id,q.queued_at,
-        e.encounter_ref,e.situation_id,e.occurred_at,e.experience_text
+        e.encounter_ref,e.situation_id,e.occurred_at,e.experience_text,e.felt_intensity
       FROM thread_experience_consolidation_queue q
       JOIN thread_encounter_experiences e ON e.experience_id=q.experience_id
       LEFT JOIN thread_experience_consolidation_members m ON m.experience_id=q.experience_id
@@ -484,6 +485,7 @@ export function createConsolidationStoreMethods(database) {
       situationId:row.situation_id,
       occurredAt:row.occurred_at,
       experienceText:row.experience_text,
+      feltIntensity:row.felt_intensity ?? null,
     }));
 
     const consolidations=database.prepare(`

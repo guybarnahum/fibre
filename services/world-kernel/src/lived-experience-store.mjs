@@ -428,6 +428,13 @@ export class LivedExperienceStore {
     if (candidate.experienceText !== null && candidate.experienceText !== undefined) {
       assertNonEmpty("Thread experience.experienceText", candidate.experienceText);
     }
+    const feltIntensity = candidate.feltIntensity === undefined || candidate.feltIntensity === null
+      ? null
+      : Number(candidate.feltIntensity);
+    if (feltIntensity !== null && (!Number.isFinite(feltIntensity) || feltIntensity < 0 || feltIntensity > 1)) {
+      throw new TypeError("Thread experience.feltIntensity must be in [0, 1] or null");
+    }
+    const stampedIntensity = feltIntensity === null ? null : Math.round(feltIntensity * 1000) / 1000;
     const normalizedCandidate = {
       threadId: candidate.threadId,
       encounterRef: candidate.encounterRef,
@@ -437,7 +444,10 @@ export class LivedExperienceStore {
     };
     const experienceId = threadExperienceId(normalizedCandidate);
     const record = { experienceId, ...normalizedCandidate };
+    // Preserve historical experience digest contract; feltIntensity is Body
+    // measurement metadata recorded beside the experience text.
     const recordDigest = digest(record);
+    const fullRecord = { ...record, feltIntensity: stampedIntensity };
 
     try {
       return this.#database.transaction(() => {
@@ -457,22 +467,22 @@ export class LivedExperienceStore {
           throw new TypeError("Thread experience time must match encounter story");
         }
         const prior = this.#database.prepare(
-          "SELECT record_digest FROM thread_encounter_experiences WHERE experience_id=?",
+          "SELECT record_digest,felt_intensity FROM thread_encounter_experiences WHERE experience_id=?",
         ).get(experienceId);
         if (prior !== undefined) {
           if (prior.record_digest !== recordDigest) throw new TypeError(`Thread experience ${experienceId} conflicts`);
-          return record;
+          return { ...record, feltIntensity: prior.felt_intensity ?? null };
         }
         this.#database.prepare(`
           INSERT INTO thread_encounter_experiences(
-            experience_id,thread_id,encounter_ref,situation_id,occurred_at,experience_text,record_digest
-          ) VALUES (?,?,?,?,?,?,?)
+            experience_id,thread_id,encounter_ref,situation_id,occurred_at,experience_text,felt_intensity,record_digest
+          ) VALUES (?,?,?,?,?,?,?,?)
         `).run(
           experienceId,normalizedCandidate.threadId,normalizedCandidate.encounterRef,
           normalizedCandidate.situationId,normalizedCandidate.occurredAt,
-          normalizedCandidate.experienceText,recordDigest,
+          normalizedCandidate.experienceText,stampedIntensity,recordDigest,
         );
-        return record;
+        return fullRecord;
       });
     } catch (error) { throw translateStorageError(error); }
   }
@@ -480,7 +490,7 @@ export class LivedExperienceStore {
   getThreadExperience(experienceId,{required=true}={}) {
     assertId("Thread experienceId",experienceId);
     const row=this.#database.prepare(`
-      SELECT experience_id,thread_id,encounter_ref,situation_id,occurred_at,experience_text
+      SELECT experience_id,thread_id,encounter_ref,situation_id,occurred_at,experience_text,felt_intensity
       FROM thread_encounter_experiences
       WHERE experience_id=?
     `).get(experienceId);
@@ -495,6 +505,7 @@ export class LivedExperienceStore {
       situationId:row.situation_id,
       occurredAt:row.occurred_at,
       experienceText:row.experience_text,
+      feltIntensity:row.felt_intensity ?? null,
     };
   }
 
@@ -509,7 +520,7 @@ export class LivedExperienceStore {
     if (row === undefined) return null;
     const experience = row.outcome === "noticed"
       ? this.#database.prepare(`
-          SELECT experience_id,thread_id,encounter_ref,situation_id,occurred_at,experience_text
+          SELECT experience_id,thread_id,encounter_ref,situation_id,occurred_at,experience_text,felt_intensity
           FROM thread_encounter_experiences
           WHERE thread_id=? AND encounter_ref=?
         `).get(threadId,encounterRef)
@@ -531,6 +542,7 @@ export class LivedExperienceStore {
         situationId:experience.situation_id,
         occurredAt:experience.occurred_at,
         experienceText:experience.experience_text,
+        feltIntensity:experience.felt_intensity ?? null,
       },
     };
   }
@@ -603,6 +615,13 @@ export class LivedExperienceStore {
 
         let experience = null;
         if (candidate.outcome === "noticed") {
+          const feltIntensity = candidate.feltIntensity === undefined || candidate.feltIntensity === null
+            ? null
+            : Number(candidate.feltIntensity);
+          if (feltIntensity !== null && (!Number.isFinite(feltIntensity) || feltIntensity < 0 || feltIntensity > 1)) {
+            throw new TypeError("attention.feltIntensity must be in [0, 1] or null");
+          }
+          const stampedIntensity = feltIntensity === null ? null : Math.round(feltIntensity * 1000) / 1000;
           const experienceId = threadExperienceId(candidate);
           const experienceRecord = {
             experienceId,
@@ -614,13 +633,13 @@ export class LivedExperienceStore {
           };
           this.#database.prepare(`
             INSERT INTO thread_encounter_experiences(
-              experience_id,thread_id,encounter_ref,situation_id,occurred_at,experience_text,record_digest
-            ) VALUES (?,?,?,?,?,?,?)
+              experience_id,thread_id,encounter_ref,situation_id,occurred_at,experience_text,felt_intensity,record_digest
+            ) VALUES (?,?,?,?,?,?,?,?)
           `).run(
             experienceId,candidate.threadId,candidate.encounterRef,candidate.situationId,
-            candidate.occurredAt,candidate.experienceText,digest(experienceRecord),
+            candidate.occurredAt,candidate.experienceText,stampedIntensity,digest(experienceRecord),
           );
-          experience = experienceRecord;
+          experience = { ...experienceRecord, feltIntensity: stampedIntensity };
         }
 
         return { ...attention,passedReason, experience };
