@@ -98,7 +98,7 @@ export function voicesFor({ scenario, arm, thread, bodyLines, theirShoesLines })
 
 // How the owner's or friend's loss lands for this Body: their shoes through
 // its own regulation core and genes (the World's organism policy).
-function theirShoesFor({ thread, owner, at, policy }) {
+export function theirShoesFor({ thread, owner, at, policy }) {
   const frame = evaluateIntrinsicRegulation({
     perceptFrame: { asOf: at, evidenceRefs: ["probe:their-shoes"], others: [{ otherRef: "probe:owner", family: "attachment_proximity",
       size: -0.6, attitude: TONES.struck[owner.struck], situation: "parted_from_loved", evidenceRefs: ["probe:owner"] }] },
@@ -106,7 +106,7 @@ function theirShoesFor({ thread, owner, at, policy }) {
   return { frame: { ...frame, otherNames: { "other:probe:owner": { who: owner.who } } } };
 }
 
-const CHOOSE_SYSTEM = [
+export const CHOOSE_SYSTEM = [
   "You are the private cognition of one persistent Fibre Thread, deciding what it does now.",
   "The voices that speak in it are given: its Body (what it feels), its Mind (who it takes itself to be, in its own words), its Self-interest (what it stands to gain or lose here), and Their shoes (how this lands for others, as it feels it). They may disagree; none is an order.",
   "Choose what this particular Thread does, as it would, among the options, and say why in its own words, in at most two sentences.",
