@@ -6,12 +6,22 @@
 //   3. `admitChildhoodPlaces` (`world_places` + `place_episode_records`),
 //   4. `admitChildhoodHouseholdRelations` (named non-live `life_relation_records`),
 //   5. `autobiographical_memory_v2` records (core memories at higher salience),
-//   6. v4 object-level interests, practised skills, and entry livelihood.
+//   6. v4 object-level interests, practised skills, entry livelihood, and
+//      self-authored childhood identifications (`self_authored_identity` / `identification`).
 // Preserves 100% of append-only history, civil identity, and genome; idempotent.
 import { DatabaseSync } from "node:sqlite";
 
 import { openWorldStore } from "#services/world-kernel/src/persistence.mjs";
 import { ThreadIdentityUpdateStore } from "#services/world-kernel/src/thread-identity-update-store.mjs";
+import { openIdentityStore } from "#services/world-kernel/src/identity-store.mjs";
+import {
+  identityAssertionId,
+  identityClaimId,
+} from "#services/world-kernel/src/identity-provenance-domain.mjs";
+import {
+  IDENTITY_ATOMIC_CLAIM_POLICY,
+  MAX_CLAIM_PREDICATE_BYTES,
+} from "#services/world-kernel/src/identity-claim-discipline.mjs";
 import { openAutobiographicalMemoryStore } from "#services/world-kernel/src/autobiographical-memory-store.mjs";
 import {
   AUTOBIOGRAPHICAL_MEMORY_FORMAT_V2,
@@ -57,10 +67,60 @@ function confidenceForMemory(mem, salience) {
   return salience >= 0.75 ? 0.8 : 0.6;
 }
 
+const ALLOWED_IDENTIFICATION_PROVENANCE = new Set([
+  "relational",
+  "intellectual_formation",
+  "upbringing_cultural",
+  "historical_experienced",
+]);
+
 function boundedText(value, max) {
   const clean = String(value ?? "").trim().replace(/\s+/gu, " ");
   if (!clean) return "";
   return clean.length <= max ? clean : `${clean.slice(0, max - 1).trimEnd()}…`;
+}
+
+// Keep the Thread's own claim intact while satisfying IdentityStore's atomic
+// single-proposition claim discipline (no newlines, semicolons, em/en-dashes,
+// multi-sentence splits, or explicit multi-proposition bundling markers).
+function normalizeIdentificationMeaning(rawClaim) {
+  let clean = String(rawClaim ?? "").trim().replace(/\s+/gu, " ");
+  if (!clean) return "";
+  clean = clean
+    .replace(/\s*[;—–]\s*/gu, ", ")
+    .replace(/([.!?])\s+(?=[A-Za-z0-9])/gu, ", ")
+    .replace(/\b(and also|as well as)\b/giu, "and")
+    .replace(/\b(separately|in addition|additionally|another fact|also has|secondly|thirdly)\b/giu, "also")
+    .replace(/,\s*,+/gu, ", ")
+    .replace(/\s+/gu, " ")
+    .trim();
+  return boundedText(clean, 300);
+}
+
+// Encode figure and stance structurally in `claimPredicate` (already required
+// by IdentityStore and projected verbatim on getCurrentIdentityView), keeping
+// `sourceReferences` strictly pure mapped autobiographical memory IDs.
+function identificationClaimPredicate({ figure, stance }) {
+  const hasFigure = typeof figure === "string" && figure.trim().length > 0;
+  const predicate = hasFigure
+    ? (stance === "not_like" ? "identifies_not_like" : "identifies_like")
+    : "identifies_as";
+  let object = hasFigure
+    ? figure.trim()
+      .replace(/\s+/gu, " ")
+      .replace(/\s*[;—–]\s*/gu, ", ")
+      .replace(/\band\b/giu, "&")
+      .trim()
+    : "lived_self";
+  if (!object) object = "lived_self";
+  while (Buffer.byteLength(canonicalJson({ subject: "self", predicate, object }), "utf8") > MAX_CLAIM_PREDICATE_BYTES) {
+    object = object.slice(0, -1).trimEnd();
+    if (!object) {
+      object = "lived_self";
+      break;
+    }
+  }
+  return { subject: "self", predicate, object };
 }
 
 export function admitChildhoodV4Candidate({
@@ -84,6 +144,7 @@ export function admitChildhoodV4Candidate({
 
   const worldStore = openWorldStore(storage);
   const identityUpdateStore = new ThreadIdentityUpdateStore(storage);
+  const identityStore = openIdentityStore(storage);
   const memoryStore = openAutobiographicalMemoryStore(storage);
   const situatedLifeStore = openSituatedLifeStore(storage);
   const experienceStore = openLivedExperienceStore(storage);
@@ -329,6 +390,75 @@ export function admitChildhoodV4Candidate({
       livelihoodAdmitted = livelihoodRes.inserted === true;
     }
 
+    // 7. Admit grounded childhood identifications (Living Loop P1 / B5 / G8)
+    // as private `self_authored_identity` assertions (`kind: "identification"`),
+    // carrying figure and stance structurally in `claimPredicate` and citing
+    // the admitted autobiographical memory IDs in `sourceReferences`.
+    let identificationsAdmitted = 0;
+    const rawIdentifications = Array.isArray(candidate.formation?.identifications)
+      ? candidate.formation.identifications
+      : [];
+    for (const item of rawIdentifications) {
+      const meaning = normalizeIdentificationMeaning(item?.claim);
+      if (!meaning) continue;
+      const figure = typeof item?.figure === "string" && item.figure.trim() !== "" ? item.figure.trim() : null;
+      const stance = figure !== null && (item?.stance === "like" || item?.stance === "not_like")
+        ? item.stance
+        : null;
+      const provenanceClass = ALLOWED_IDENTIFICATION_PROVENANCE.has(item?.provenanceKind)
+        ? item.provenanceKind
+        : "historical_experienced";
+      const mappedRefs = Array.isArray(item?.sourceMemoryRefs)
+        ? item.sourceMemoryRefs.map((ref) => memoryIdByRef.get(String(ref))).filter(Boolean)
+        : [];
+      const sourceReferences = [...new Set(mappedRefs.length > 0 ? mappedRefs : fallbackEvidence)];
+      const claimPredicate = identificationClaimPredicate({ figure, stance });
+      const claimId = identityClaimId({
+        threadId,
+        reason,
+        kind: "identification",
+        meaning,
+        claimPredicate,
+      });
+      if (identityStore.listClaimHistory(threadId, claimId).length > 0) continue;
+      const assertionId = identityAssertionId({
+        claimId,
+        revision: 1,
+        meaning,
+        recordedAt: stamp,
+      });
+      identityStore.recordAssertion({
+        assertionId,
+        claimId,
+        revision: 1,
+        threadId,
+        domain: "self_authored_identity",
+        kind: "identification",
+        claimPredicate,
+        meaning,
+        provenanceClass,
+        authorship: {
+          kind: "thread_self_authored",
+          entityId: threadId,
+        },
+        sourceReferences,
+        effectiveAt: stamp,
+        recordedAt: stamp,
+        visibility: "private",
+        status: "current",
+        projectionClass: "self_model",
+        behavioralStatus: "candidate_causal",
+        admission: {
+          policy: { id: "birth_center_v4_identification", version: "1" },
+          claimDiscipline: { ...IDENTITY_ATOMIC_CLAIM_POLICY },
+          admittedBy: BIRTH_CENTER_V4_ACTOR,
+          evidenceClassification: "exogenous",
+          sourceMode: "seed_import",
+        },
+      });
+      identificationsAdmitted += 1;
+    }
+
     // Re-read Thread through WorldStore to verify full event-stream replay integrity.
     const verifiedThread = worldStore.getThread(threadId);
     return Object.freeze({
@@ -342,6 +472,7 @@ export function admitChildhoodV4Candidate({
       coreMemoriesAdmitted: coreMemoryIds.length,
       interestsAdmitted,
       skillsAdmitted,
+      identificationsAdmitted,
       livelihoodAdmitted,
       version: verifiedThread.version,
     });
@@ -350,6 +481,7 @@ export function admitChildhoodV4Candidate({
     experienceStore.close?.();
     situatedLifeStore.close?.();
     memoryStore.close?.();
+    identityStore.close?.();
     identityUpdateStore.close();
     worldStore.close();
   }

@@ -274,6 +274,29 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
       skills: [{ skill: "Cabinetry", how: "Apprenticed in Piassa." }],
       tastes: ["bitter coffee", "hand-planed cedar"],
       lifeRelations: [{ personRef: "person_m1", role: "mother" }, { personRef: "person_b1", role: "brother" }],
+      identifications: [
+        {
+          claim: "I finish what I put my hands to, like my uncle at his bench.",
+          figure: "Uncle Tesfaye",
+          stance: "like",
+          provenanceKind: "relational",
+          sourceMemoryRefs: ["mem_ep_1"],
+        },
+        {
+          claim: "I am not my father; I keep my word even when money is tight.",
+          figure: "Father Bekele",
+          stance: "not_like",
+          provenanceKind: "upbringing_cultural",
+          sourceMemoryRefs: ["mem_ep_1", "mem_ep_3"],
+        },
+        {
+          claim: "I stay steady when a song or job runs late.",
+          figure: null,
+          stance: null,
+          provenanceKind: "historical_experienced",
+          sourceMemoryRefs: ["mem_ep_3"],
+        },
+      ],
     },
     usageCalls: [
       { pass: "pass0", model: "gpt-5.6-sol", tier: "flex", inputTokens: 3000, cachedInputTokens: 0, outputTokens: 900 },
@@ -355,6 +378,7 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
     assert.equal(admA.coreMemoriesAdmitted, 1);
     assert.equal(admA.interestsAdmitted, 2);
     assert.equal(admA.skillsAdmitted, 1);
+    assert.equal(admA.identificationsAdmitted, 3);
     assert.equal(admA.livelihoodAdmitted, true);
 
     // Verify full replay integrity and idempotent re-admission on the working copy
@@ -364,6 +388,7 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
     });
     const copyStorage = { infraDriver: copyDriver, stateScopeId: "world_kernel", initializeSchema: false };
     const ws = openWorldStore(copyStorage);
+    const ids = openIdentityStore(copyStorage);
     const ms = openAutobiographicalMemoryStore(copyStorage);
     const es = openLivedExperienceStore(copyStorage);
     try {
@@ -372,6 +397,7 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
       assert.match(replayed.currentState.selfModel, /Piassa/u);
       const currentMems = ms.listCurrentMemories("thr_lab_001");
       assert.equal(currentMems.length, 2);
+      const memIds = new Set(currentMems.map((m) => m.memoryId));
       assert.ok(currentMems.some((m) => m.salience === 0.92), "legacy string core memory admitted at high salience");
       const numericMems = ms.listCurrentMemories("thr_lab_002");
       assert.equal(numericMems.length, 1);
@@ -380,9 +406,37 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
       assert.equal(es.listCurrentInterests("thr_lab_001").length, 2);
       assert.equal(es.listCurrentSkills("thr_lab_001").length, 1);
       assert.match(es.getCurrentLivelihood("thr_lab_001").now, /Piassa/u);
+
+      // Childhood identifications admitted into self_authored_identity / kind=identification
+      const idView = ids.getCurrentIdentityView("thr_lab_001");
+      const admittedIds = (idView.assertions ?? []).filter(
+        (a) => a.domain === "self_authored_identity" && a.kind === "identification" && a.status === "current",
+      );
+      assert.equal(admittedIds.length, 3, "all three childhood identifications admitted");
+      for (const assertion of admittedIds) {
+        assert.equal(assertion.authorship.kind, "thread_self_authored");
+        assert.equal(assertion.authorship.entityId, "thr_lab_001");
+        assert.equal(assertion.visibility, "private");
+        assert.equal(assertion.behavioralStatus, "candidate_causal");
+        assert.equal(assertion.projectionClass, "self_model");
+        assert.ok(assertion.sourceReferences.every((ref) => memIds.has(ref)), "sourceReferences map strictly to admitted memory IDs");
+      }
+      const likeUncle = admittedIds.find((a) => a.claimPredicate?.predicate === "identifies_like");
+      assert.equal(likeUncle?.claimPredicate?.object, "Uncle Tesfaye");
+      assert.equal(likeUncle?.provenanceClass, "relational");
+      assert.equal(likeUncle?.sourceReferences.length, 1);
+      const notLikeFather = admittedIds.find((a) => a.claimPredicate?.predicate === "identifies_not_like");
+      assert.equal(notLikeFather?.claimPredicate?.object, "Father Bekele");
+      assert.equal(notLikeFather?.provenanceClass, "upbringing_cultural");
+      assert.equal(notLikeFather?.sourceReferences.length, 2);
+      assert.match(notLikeFather?.meaning ?? "", /not my father, I keep my word/u, "semicolon sanitized to satisfy atomic claim discipline");
+      const selfDeed = admittedIds.find((a) => a.claimPredicate?.predicate === "identifies_as");
+      assert.equal(selfDeed?.claimPredicate?.object, "lived_self");
+      assert.equal(selfDeed?.provenanceClass, "historical_experienced");
     } finally {
       es.close?.();
       ms.close?.();
+      ids.close?.();
       ws.close();
     }
     const repeat = admitChildhoodV4Candidate({
@@ -396,6 +450,16 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
     assert.equal(repeat.selfModelUpdated, false);
     assert.equal(repeat.interestsAdmitted, 0);
     assert.equal(repeat.skillsAdmitted, 0);
+    assert.equal(repeat.identificationsAdmitted, 0);
+
+    // Retraction cleanly revokes admitted identifications in self_authored_identity without deleting rows
+    const postRetract = retractThreadForPilotReGenesis({
+      storage: copyStorage,
+      threadId: "thr_lab_001",
+      retractedAt: "2026-12-21T00:00:00.000Z",
+    });
+    assert.equal(postRetract.retracted.identityAssertions, 3);
+    assert.equal(postRetract.remainingCurrent.formativeIdentityAssertions, 0);
 
     // Safety & civil consistency gates fail closed
     const badCivil = characterizeV4Candidate({
