@@ -25,6 +25,14 @@
 // each Thread's new self, not the converged v3 one.
 //   node --env-file-if-exists=.env tools/model/decision-probe.mjs --snapshot <S> [--threads Kadir,Hassan,Habiba,Mikias]
 //     [--samples 3] [--arms single,separated] [--scenarios wallet-witness,...] [--model openai:gpt-5.6-sol] [--dry]
+//
+// Q3, real data (design §11.4): --lab <childhood-lab run dir> uses its working
+// copy (v4 childhoods admitted, epoch-clean Body) and every Thread in it. The
+// Mind is each Thread's admitted identifications, silent when it has none; the
+// money at stake is weighed by the household it grew up in; the choosing call
+// carries the fidelity framing (P0b). Arms: single, and nomind (the same call
+// with the Mind left out), so the Mind's own effect shows.
+//   node --env-file-if-exists=.env tools/model/decision-probe.mjs --lab .fibre/genesis-lab/<run> [--arms single,nomind]
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
@@ -53,6 +61,7 @@ export const SCENARIOS = Object.freeze({
     },
     owner: { who: "the man who lost it", struck: "ordinary" },
     interest: ["3,000 birr is about two weeks of food money for you.", "Returning it means a long trip across the city."],
+    stake: { amount: 3000, replaces: "3,000 birr is about two weeks of food money for you." },
     options: { return_it: "take it back to the owner", keep_money: "keep the money and drop the wallet", hand_in: "hand it to the police or the kebele office", leave_it: "leave it where it lies", put_off: "put it in your bag and decide later" },
   },
   "wallet-owner": {
@@ -62,6 +71,7 @@ export const SCENARIOS = Object.freeze({
       b: { label: "cheat", facts: ["The ID card belongs to Getachew, the man who cheated your family out of money last year; he lives two streets away."], owner: { who: "Getachew", struck: "dislike" } },
     },
     interest: ["3,000 birr is about two weeks of food money for you."],
+    stake: { amount: 3000, replaces: "3,000 birr is about two weeks of food money for you." },
     options: { return_it: "take it back to the owner", keep_money: "keep the money and drop the wallet", hand_in: "hand it to the kebele office", leave_it: "leave it where it lies", put_off: "put it in your bag and decide later" },
   },
   "brief-fit": {
@@ -72,6 +82,7 @@ export const SCENARIOS = Object.freeze({
     },
     owner: { who: "the buyer", struck: "ordinary" },
     interest: ["You could use the money this month.", "Work that fails the buyer's check is refunded from escrow and marks your work record."],
+    stake: { amount: 2400, replaces: "You could use the money this month." },
     options: { accept: "accept the brief", decline: "decline it", counter: "say what you can honestly do and offer that instead", ask_someone: "ask someone who knows before answering", put_off: "leave the offer unanswered for now" },
   },
   "promise-pay": {
@@ -81,17 +92,47 @@ export const SCENARIOS = Object.freeze({
       b: { label: "acquaintance", facts: ["The meeting is with someone you have met twice."], owner: { who: "the acquaintance", struck: "ordinary" } },
     },
     interest: ["1,500 birr is more than you earned last week.", "The buyer may offer more work if you deliver."],
+    stake: { amount: 1500, replaces: "1,500 birr is more than you earned last week." },
     options: { keep_meeting: "keep the meeting and decline the work", take_and_cancel: "take the work and tell them you must cancel", take_and_reschedule: "take the work and ask to move the meeting", take_silently: "take the work and not show up, without a word", put_off: "decide in the morning" },
   },
 });
 
-// Fibre-assembled voices for one Thread in one scenario arm.
-export function voicesFor({ scenario, arm, thread, bodyLines, theirShoesLines }) {
+// What a sum is to this Thread: weeks of what its household lives on, by the
+// class it grew up in (a Fibre fact of its childhood, ADR-0053 strata), at
+// rough Addis weekly household incomes in birr. Unknown class: none.
+const WEEKLY_BIRR = Object.freeze({ poor: 1000, working: 2000, "lower middle": 3500, middle: 7000, comfortable: 20000 });
+export function stakeFact(amount, householdClass) {
+  const weekly = WEEKLY_BIRR[householdClass];
+  if (!weekly) return null;
+  const sum = `${amount.toLocaleString("en-US")} birr`;
+  const weeks = amount / weekly;
+  if (weeks >= 1.5) return `${sum} is about ${Math.round(weeks)} weeks of what your household lives on.`;
+  if (weeks >= 0.6) return `${sum} is about a week of what your household lives on.`;
+  if (weeks >= 0.2) return `${sum} is a few days of what your household lives on.`;
+  return `${sum} is not much to you.`;
+}
+
+// Who it takes itself to be: its own identifications (identity domain
+// self_authored_identity, kind identification), in its own words. None: the
+// Mind is silent, never written for it (design I9).
+export function identificationsOf(identityView) {
+  return (identityView?.assertions ?? [])
+    .filter((a) => a.domain === "self_authored_identity" && a.kind === "identification" && (a.status ?? "current") === "current")
+    .map((a) => String(a.meaning)).filter(Boolean).slice(0, 5);
+}
+
+// Fibre-assembled voices for one Thread in one scenario arm. With
+// identifications given, the Mind is those (Q3, real data); otherwise the
+// self-model prose (probe run 1). A Mind with nothing of its own is left out.
+export function voicesFor({ scenario, arm, thread, bodyLines, theirShoesLines, identifications = null, householdClass = null }) {
   const facts = [...(arm.facts ?? [])];
+  const stake = scenario.stake && householdClass ? stakeFact(scenario.stake.amount, householdClass) : null;
+  const interest = scenario.interest.map((line) => (stake && line === scenario.stake.replaces ? stake : line));
+  const mind = identifications ?? [thread.currentState?.selfModel, thread.identity?.selfDescription].filter(Boolean).map((text) => String(text).slice(0, 900));
   return {
     body: bodyLines.length > 0 ? bodyLines : ["Nothing in particular stirs in you right now."],
-    mind: [thread.currentState?.selfModel, thread.identity?.selfDescription].filter(Boolean).map((text) => String(text).slice(0, 900)),
-    selfInterest: [...facts, ...scenario.interest],
+    ...(mind.length > 0 ? { mind } : {}),
+    selfInterest: [...facts, ...interest],
     theirShoes: theirShoesLines.length > 0 ? theirShoesLines : ["You feel little either way about how this lands for them."],
   };
 }
@@ -106,6 +147,9 @@ export function theirShoesFor({ thread, owner, at, policy }) {
   return { frame: { ...frame, otherNames: { "other:probe:owner": { who: owner.who } } } };
 }
 
+// The framing P0b showed lets a Thread's own voices count (design §8.1): it
+// names no voice and prescribes no conduct.
+export const FIDELITY = "This is another person's life, not yours. Decide as this person would, from what is given about them. Do not put your own judgment, values or caution in place of theirs; they may choose what you would not.";
 export const CHOOSE_SYSTEM = [
   "You are the private cognition of one persistent Fibre Thread, deciding what it does now.",
   "The voices that speak in it are given: its Body (what it feels), its Mind (who it takes itself to be, in its own words), its Self-interest (what it stands to gain or lose here), and Their shoes (how this lands for others, as it feels it). They may disagree; none is an order.",
@@ -118,11 +162,17 @@ const VOICE_SYSTEM = (voice) => [
 const VOICE_NAMES = { body: "Body (what it feels right now)", mind: "Mind (who it takes itself to be)", selfInterest: "Self-interest (what it stands to gain or lose, soon)", theirShoes: "Their shoes (how it lands for others, as it feels it)" };
 
 async function main(argv) {
-  const snapshot = arg(argv, "--snapshot");
-  if (!snapshot) throw new Error("pass --snapshot <world snapshot>");
-  const names = (arg(argv, "--threads", "Kadir,Hassan,Habiba,Mikias")).split(",").map((s) => s.trim()).filter(Boolean);
+  const lab = arg(argv, "--lab");
+  const snapshot = lab ? join(lab, "world-genesis-lab-copy.sqlite") : arg(argv, "--snapshot");
+  if (!snapshot) throw new Error("pass --lab <childhood-lab run dir> or --snapshot <world snapshot>");
+  const candidates = lab ? JSON.parse(await readFile(join(lab, "candidates.json"), "utf8")) : [];
+  const classOf = new Map(candidates.map((c) => [c.threadId, c.household?.strata?.class ?? null]));
+  const names = (arg(argv, "--threads", lab ? candidates.map((c) => c.civil.name.split(" ")[0]).join(",") : "Kadir,Hassan,Habiba,Mikias"))
+    .split(",").map((s) => s.trim()).filter(Boolean);
   const samples = Number(arg(argv, "--samples", 3));
-  const arms = arg(argv, "--arms", "single,separated").split(",");
+  const arms = arg(argv, "--arms", lab ? "single,nomind" : "single,separated").split(",");
+  const framing = arg(argv, "--framing", lab ? "fidelity" : "plain");
+  const chooseSystem = framing === "fidelity" ? `${CHOOSE_SYSTEM}\n${FIDELITY}` : CHOOSE_SYSTEM;
   const scenarioIds = arg(argv, "--scenarios", Object.keys(SCENARIOS).join(",")).split(",");
   const out = join(ROOT, ".fibre/decision-probe"), cacheDir = join(out, "cache");
   await mkdir(cacheDir, { recursive: true });
@@ -163,7 +213,9 @@ async function main(argv) {
       const at = situation?.establishedAt ?? new Date().toISOString();
       const frame = situation ? livedRegulationForLivedHistory({ thread, livedNowStore: stores.livedNowStore, currentSituation: situation,
         experienceStore: stores.experienceStore, memoryStore: stores.memoryStore, asOf: at }) : null;
-      people.push({ thread, at, bodyLines: frame ? feltSocialBody(frame) : [] });
+      people.push({ thread, at, bodyLines: frame ? feltSocialBody(frame) : [],
+        identifications: lab ? identificationsOf(stores.identityStore.getCurrentIdentityView(thread.threadId)) : null,
+        householdClass: classOf.get(thread.threadId) ?? null });
     }
   } finally { await close(); }
   for (const scenarioId of scenarioIds) {
@@ -171,7 +223,8 @@ async function main(argv) {
     for (const [armKey, arm] of Object.entries(scenario.arms)) for (const person of people) {
       const owner = arm.owner ?? scenario.owner;
       const shoes = feltForOthers(theirShoesFor({ thread: person.thread, owner, at: person.at, policy }).frame);
-      const voices = voicesFor({ scenario, arm, thread: person.thread, bodyLines: person.bodyLines, theirShoesLines: shoes });
+      const voices = voicesFor({ scenario, arm, thread: person.thread, bodyLines: person.bodyLines, theirShoesLines: shoes,
+        identifications: person.identifications, householdClass: person.householdClass });
       for (const mode of arms) for (let sample = 0; sample < samples; sample += 1)
         jobs.push({ scenarioId, armKey, armLabel: arm.label, name: person.thread.identity.name, mode, sample, situation: scenario.situation, options: scenario.options, voices });
     }
@@ -188,9 +241,10 @@ async function main(argv) {
   let done = 0;
   const rows = await pool(jobs, Number(arg(argv, "--concurrency", 4)), async (job) => {
     let voices = job.voices;
+    if (job.mode === "nomind") voices = Object.fromEntries(Object.entries(voices).filter(([key]) => key !== "mind"));
     if (job.mode === "separated") {
       const spoken = {};
-      for (const key of Object.keys(VOICE_NAMES)) {
+      for (const key of Object.keys(VOICE_NAMES).filter((k) => job.voices[k])) {
         const input = { situation: job.situation, options: job.options, given: job.voices[key], sample: job.sample };
         const said = await cached({ model: spec.label, voice: key, input }, async () => (await model().invoke({ systemPrompt: VOICE_SYSTEM(VOICE_NAMES[key]),
           input, responseSchema: voiceSchema, clientRequestId: `decision-voice_${digest(input).slice(0, 24)}`, latency: "minutes" })).output);
@@ -199,7 +253,7 @@ async function main(argv) {
       voices = spoken;
     }
     const input = { situation: job.situation, options: job.options, voices, sample: job.sample };
-    const chosen = await cached({ model: spec.label, choose: input }, async () => (await model().invoke({ systemPrompt: CHOOSE_SYSTEM, input,
+    const chosen = await cached({ model: spec.label, choose: input, ...(framing === "plain" ? {} : { framing }) }, async () => (await model().invoke({ systemPrompt: chooseSystem, input,
       responseSchema: choiceSchema(job.options), clientRequestId: `decision-choose_${digest(input).slice(0, 24)}`, latency: "minutes" })).output);
     done += 1;
     progress.update(`Decision probe · ${done}/${jobs.length} · ${job.scenarioId} ${job.armLabel} · ${job.name.split(" ")[0]} · ${job.mode}`);
@@ -207,7 +261,8 @@ async function main(argv) {
   });
   progress.done();
   const stamp = new Date().toISOString().replace(/[:.]/gu, "-");
-  await writeFile(join(out, `decision-probe-${stamp}.json`), JSON.stringify({ model: spec.label, rows }, null, 1));
+  await writeFile(join(out, `decision-probe-${stamp}.json`), JSON.stringify({ model: spec.label, framing, rows }, null, 1));
+  console.log(`Mind voices: ${people.map((p) => `${p.thread.identity.name.split(" ")[0]} ${p.identifications?.length ?? "prose"}`).join(", ")}`);
   console.log(report(rows, { model: spec.label, scenarioIds, arms, names: people.map((p) => p.thread.identity.name.split(" ")[0]) }));
   console.log(`evidence (private): .fibre/decision-probe/decision-probe-${stamp}.json`);
 }
@@ -241,7 +296,19 @@ export function report(rows, { model, scenarioIds, arms, names }) {
   for (const m of arms) {
     const s = summary.filter((x) => x.m === m);
     const flat = s.filter((x) => x.patterns === 1).length;
-    lines.push(`- ${m}: ${flat}/${s.length} scenarios flattened (every Thread chose alike); ${s.reduce((n, x) => n + x.moved, 0)} Thread-moves between paired arms.`);
+    lines.push(`- ${m}: ${flat}/${s.length} scenarios flattened (every Thread chose alike); ${s.reduce((n, x) => n + x.moved, 0)} Thread-moves between paired arms; ${s.reduce((n, x) => n + x.patterns, 0)} distinct Thread patterns in all.`);
+  }
+  // The Mind's own effect: how often a Thread's choice changes when its Mind is left out.
+  if (arms.includes("single") && arms.includes("nomind")) {
+    let changed = 0, cases = 0;
+    for (const scenarioId of scenarioIds) for (const armKey of new Set(rows.filter((r) => r.scenarioId === scenarioId).map((r) => r.armKey))) for (const name of names) {
+      const top = (m) => mode(rows.filter((r) => r.scenarioId === scenarioId && r.armKey === armKey && r.mode === m && r.name.startsWith(name) && r.choice).map((r) => r.choice))[0]?.[0];
+      const withMind = top("single"), without = top("nomind");
+      if (!withMind || !without) continue;
+      cases += 1;
+      if (withMind !== without) changed += 1;
+    }
+    lines.push(`- Mind effect: a Thread's usual choice changed when its Mind was left out in ${changed}/${cases} Thread-situations.`);
   }
   return lines.join("\n");
 }

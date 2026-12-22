@@ -479,6 +479,8 @@ The probe failed (§8.1). It does not yet say whether the design fails; it says 
 3. I9 moves from a precaution to a hard requirement, because the Mind is the voice the chooser follows most.
 4. Next is P1 (felt ledger, development off, childhood identifications, admission), then Q3 on real data with an epoch-clean lab copy.
 
+**P1 status and lab run 8 (Dec 22, $3.82).** With what befalls a child drawn by Fibre, every hardship was lived (62 episodes, none softened away; mean felt intensity 0.69 against 0.34 for the rest), 14 people were disliked, and 8 of 37 identifications are "not like" someone. Self-images became particular and sometimes unflattering ("I am not always the wronged one: I have lied, miscounted and pushed for notice"). Two skews remain to watch: a hurt still mostly becomes a righteous resolve ("I am not Dawit: I will not take another person's labour"), never bitterness, fear or self-seeking; and in development, trust habituates in all 8 Threads (many mild doubts outweigh the strong betrayals), a bias to tune before plasticity is turned on. The development dry run on run 8 re-lived 448/448 episodes exactly (rebuild) and spread in all six families. Q3 (`decision-probe.mjs --lab`) is next: each Thread's admitted identifications as its Mind (silent if none), money weighed by the household it grew up in, the fidelity framing, and a no-Mind arm to show the Mind's own effect. At re-genesis the Threads have no lived present yet, so their Body voice is mostly quiet; the Body enters through Their shoes.
+
 ## Appendix A. Design v1 Decision Bench and Claude's round-1 audit (verbatim; section numbers refer to v1)
 
 ### 8. Decision Bench (validation)

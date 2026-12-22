@@ -34,6 +34,7 @@ export async function openWorld(snapshot) {
     import("#services/world-kernel/src/world-schema-installation.mjs"), import("../deployment/world-schema-digest.mjs"),
     import("#services/world-kernel/src/lived-now-store.mjs"),
   ]);
+  const { openIdentityStore } = await import("#services/world-kernel/src/identity-store.mjs");
   const dir = await mkdtemp(join(tmpdir(), "fibre-one-body-equality-"));
   const copy = join(dir, "world.sqlite");
   await copyFile(snapshot, copy, constants.COPYFILE_FICLONE);
@@ -41,7 +42,7 @@ export async function openWorld(snapshot) {
     { schemaDigest: await readWorldSchemaDigest({ repoRoot: root }), installedAt: "2026-12-14T00:00:00.000Z" });
   const storage = { ...localWorldStateStorage(copy, { driverId: "sqlite-one-body-equality" }), schemaReady: true };
   const stores = { worldStore: openWorldStore(storage), experienceStore: openLivedExperienceStore(storage),
-    memoryStore: openAutobiographicalMemoryStore(storage), livedNowStore: openLivedNowStore(storage) };
+    memoryStore: openAutobiographicalMemoryStore(storage), livedNowStore: openLivedNowStore(storage), identityStore: openIdentityStore(storage) };
   const { DatabaseSync } = await import("node:sqlite");
   const db = new DatabaseSync(copy, { readOnly: true });
   const situations = db.prepare("SELECT thread_id,established_at,record_json FROM current_situation_records ORDER BY established_at")

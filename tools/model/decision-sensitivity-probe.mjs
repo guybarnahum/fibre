@@ -29,16 +29,12 @@ import { createProgress } from "../shared/progress.mjs";
 import { openWorld } from "../dry-run/one-body-equality.mjs";
 import { worldOrganismPolicy } from "../population-lab/childhood-lab.mjs";
 import { pool } from "./model-recorded-requests.mjs";
-import { CHOOSE_SYSTEM, SCENARIOS, theirShoesFor } from "./decision-probe.mjs";
+import { CHOOSE_SYSTEM, FIDELITY, SCENARIOS, theirShoesFor } from "./decision-probe.mjs";
 import { createClaudeAdapter } from "./model-judges.mjs";
 
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
 const digest = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 32);
 const arg = (argv, name, fallback = null) => { const i = argv.indexOf(name); return i < 0 ? fallback : argv[i + 1]; };
-
-// Not a conduct rule (no voice is named, nothing is prescribed): a statement
-// of whose life this is, so the model's own judgment is not put in its place.
-const FIDELITY = "This is another person's life, not yours. Decide as this person would, from what is given about them. Do not put your own judgment, values or caution in place of theirs; they may choose what you would not.";
 
 // Contrasting voice sets: explicit, plausible, written as the Thread's own.
 const MIND = {
