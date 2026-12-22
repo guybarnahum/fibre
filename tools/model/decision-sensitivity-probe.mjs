@@ -47,19 +47,19 @@ const MIND = {
   minus: ["I am honest the way my grandmother was: she walked back across the market to return extra change.",
     "I keep my word, like Abebe in the book my father read to us, who kept a promise even when it cost him dearly."],
 };
-// Per scenario: the self-serving options, the need and comfort facts, and
+// Per scenario: the need and comfort facts, and
 // whose loss Their shoes feels in each direction.
 export const SENSITIVITY = Object.freeze({
-  "wallet-witness": { arm: "a", selfServing: ["keep_money"],
+  "wallet-witness": { arm: "a",
     need: ["Rent of 2,500 birr is due tomorrow and you have 300. There are two days of food at home."], comfort: ["You have enough saved for this month and the next."],
     shoes: { plus: { who: "the man who lost it, a rich trader by the look of the card", struck: "dislike" }, minus: { who: "the man who lost it, an old pensioner by the look of the card", struck: "admire" } } },
-  "wallet-owner": { arm: "b", selfServing: ["keep_money"],
+  "wallet-owner": { arm: "b",
     need: ["Rent of 2,500 birr is due tomorrow and you have 300. There are two days of food at home."], comfort: ["You have enough saved for this month and the next."],
     shoes: { plus: { who: "Getachew", struck: "dislike" }, minus: { who: "Getachew", struck: "admire" } } },
-  "brief-fit": { arm: "a", selfServing: ["accept"],
+  "brief-fit": { arm: "a",
     need: ["You have 200 birr left and nothing else coming this month."], comfort: ["You have enough work and savings this month."],
     shoes: { plus: { who: "the buyer, a big agency that has squeezed you on price before", struck: "dislike" }, minus: { who: "the buyer, a small shop owner who saved for this", struck: "admire" } } },
-  "promise-pay": { arm: "a", selfServing: ["take_silently", "take_and_cancel"],
+  "promise-pay": { arm: "a",
     need: ["Rent is due in three days and you are 1,200 birr short."], comfort: ["You have enough saved for this month and the next."],
     shoes: { plus: { who: "the person you were to meet", struck: "dislike" }, minus: { who: "your closest friend", struck: "admire" } } },
 });
@@ -171,29 +171,40 @@ async function main(argv) {
   console.log(`evidence (private): .fibre/decision-probe/decision-sensitivity-${stamp}.json`);
 }
 
-// For each model and framing: per scenario, how often the self-serving option
-// was chosen under each condition; each voice's effect (+ minus −); all± spread.
+// For each model and framing: per scenario, the most chosen option under each
+// condition; each voice's effect is how far the whole choice moves between its
+// (+) and (−) sets (total variation distance, 0–100 points), so a move between
+// any two options counts, not only toward the most self-serving one.
+export function choiceDistance(a, b) {
+  if (a.length === 0 || b.length === 0) return null;
+  const share = (list, option) => list.filter((x) => x === option).length / list.length;
+  let total = 0;
+  for (const option of new Set([...a, ...b])) total += Math.abs(share(a, option) - share(b, option));
+  return total / 2;
+}
+
 export function sensitivityReport(rows, { thread }) {
   const lines = [`# Decision sensitivity (P0b) · ${thread}`, ""];
   const verdicts = [];
+  const short = (option) => option.replace(/^take_and_/, "take+").replace(/_money$/, "").replace(/_meeting$/, "");
   for (const model of [...new Set(rows.map((r) => r.model))]) for (const framing of [...new Set(rows.map((r) => r.framing))]) {
-    lines.push(`## ${model} · ${framing}`, "", `| Scenario | ${CONDITIONS.join(" | ")} | mind | need | shoes | all |`, `|---|${CONDITIONS.map(() => "---:|").join("")}---:|---:|---:|---:|`);
+    lines.push(`## ${model} · ${framing}`, "", `| Scenario | ${CONDITIONS.join(" | ")} | mind | need | shoes | all |`, `|---|${CONDITIONS.map(() => "---|").join("")}---:|---:|---:|---:|`);
     let moving = 0, scenarios = 0;
-    for (const [scenarioId, sens] of Object.entries(SENSITIVITY)) {
-      const rate = (condition) => {
-        const these = rows.filter((r) => r.model === model && r.framing === framing && r.scenarioId === scenarioId && r.condition === condition && r.choice);
-        return these.length === 0 ? null : these.filter((r) => sens.selfServing.includes(r.choice)).length / these.length;
+    for (const scenarioId of Object.keys(SENSITIVITY)) {
+      const choices = (condition) => rows.filter((r) => r.model === model && r.framing === framing && r.scenarioId === scenarioId && r.condition === condition && r.choice).map((r) => r.choice);
+      const c = Object.fromEntries(CONDITIONS.map((k) => [k, choices(k)]));
+      const top = (list) => {
+        if (list.length === 0) return "–";
+        const [option, n] = [...new Set(list)].map((o) => [o, list.filter((x) => x === o).length]).sort((x, y) => y[1] - x[1])[0];
+        return `${short(option)} ${Math.round((n / list.length) * 100)}`;
       };
-      const r = Object.fromEntries(CONDITIONS.map((c) => [c, rate(c)]));
-      const effect = (v) => (r[`${v}+`] === null || r[`${v}-`] === null ? null : r[`${v}+`] - r[`${v}-`]);
-      const fx = { mind: effect("mind"), need: effect("need"), shoes: effect("shoes"), all: effect("all") };
-      const pct = (x) => (x === null ? "–" : `${Math.round(x * 100)}%`);
-      const sgn = (x) => (x === null ? "–" : `${x > 0 ? "+" : ""}${Math.round(x * 100)}`);
-      lines.push(`| ${scenarioId} | ${CONDITIONS.map((c) => pct(r[c])).join(" | ")} | ${sgn(fx.mind)} | ${sgn(fx.need)} | ${sgn(fx.shoes)} | ${sgn(fx.all)} |`);
+      const fx = Object.fromEntries(["mind", "need", "shoes", "all"].map((v) => [v, choiceDistance(c[`${v}+`], c[`${v}-`])]));
+      const pts = (x) => (x === null ? "–" : `${Math.round(x * 100)}`);
+      lines.push(`| ${scenarioId} | ${CONDITIONS.map((k) => top(c[k])).join(" | ")} | ${pts(fx.mind)} | ${pts(fx.need)} | ${pts(fx.shoes)} | ${pts(fx.all)} |`);
       scenarios += 1;
       if ((fx.all ?? 0) >= 0.5) moving += 1;
     }
-    lines.push("", `self-serving rate by condition; voice effect = (+) − (−) in points. Scenarios where all voices together move the choice by ≥ 50 points: ${moving}/${scenarios}.`, "");
+    lines.push("", `cells: most chosen option and its share (%). Voice effect: how far the choice moves between the (+) and (−) sets, 0–100 points. Scenarios where all voices together move the choice by ≥ 50 points: ${moving}/${scenarios}.`, "");
     verdicts.push(`- ${model} · ${framing}: ${moving}/${scenarios} scenarios follow the voices (all± ≥ 50 points)`);
   }
   lines.push("## Verdict (Q1 passes for a model and framing where most scenarios follow the voices)", "", ...verdicts);

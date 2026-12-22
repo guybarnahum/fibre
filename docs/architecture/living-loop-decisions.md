@@ -9,7 +9,7 @@ canonical: false
 
 | | |
 |---|---|
-| **Status** | Proposed. Not built. Step 0 probe run 1 failed (§8.1); P0b, the chooser-sensitivity probe, comes next (§11.4). |
+| **Status** | Proposed. Not built. Step 0 probe run 1 failed (§8.1). P0b passed Q1 (§8.1, §11.4): the choosing call follows explicit Thread-owned voices, best with the fidelity framing. Next: P1 foundations, then Q3 on real data. |
 | **Authors** | Claude (Track A), with Guy's direction. Audited by Claude (Appendix A, round 1; §11.3, round 2) and Gemini (Track B, Appendix B). |
 | **Companion** | [Implementation plan](living-loop-implementation.md): components, data, interfaces, phases, tests, cost. |
 | **Extends** | [M2 Character Formation Model](character-formation-model.md) (proposed): this is its runtime. [ADR-0052](../decisions/ADR-0052-one-body-path.md) (one Body path). [ADR-0053](../decisions/ADR-0053-childhood-that-forms-the-person.md) (childhood, the developmental layer). |
@@ -343,6 +343,23 @@ What the reasons show (private evidence in `.fibre/decision-probe/`):
 2. A voice with no Thread-owned material must be silent, never written by the model. This holds most of all in the separated arm.
 3. Before P2, a second probe (P0b) asks the deciding question directly: does the choosing call follow strong, explicit, Thread-owned voices at all? It holds the scenario and the Thread fixed, swaps contrasting voice sets, tries a fidelity framing, and compares models.
 
+**P0b result (Dec 22): Q1 passes.** One Thread (Kadir), the same four situations, contrasting voice sets one voice at a time and all together, two framings, two models, 3 samples each (432 calls, no errors). Voice effect is how far the whole choice moves between the (+) and (−) sets, 0–100 points:
+
+| Model · framing | Scenarios moved ≥ 50 points by all voices | Mind | Need | Their shoes |
+|---|---:|---|---|---|
+| gpt-5.6-sol · plain | 4/4 | 100 in 3/4 | 100 in 2/4 | weak (≤ 33) |
+| gpt-5.6-sol · fidelity | 4/4 | 100 in 4/4 | 100 in 3/4 | 100 in 2/4 |
+| claude-opus-5-5 · plain | 3/4 | 100 in 3/4 | 67–100 in 2/4 | 67–100 in 3/4 |
+| claude-opus-5-5 · fidelity | 3/4 | 100 in 3/4 | 100 in 4/4 | 100 in 2/4 |
+
+What it shows:
+- **The chooser does follow the voices.** Run 1 flattened because the voices weren't the Thread's own (empty Mind, the same Self-interest facts for every Thread), not because the model ignores what it is given.
+- **The fidelity framing matters.** In the base arm (the cheat's wallet, two weeks of food money), the plain framing returned it every time on both models; with the fidelity framing gpt-5.6-sol kept it 3/3 and Claude 2/3. The plain framing puts the model's values in place of the facts; the fidelity framing lets them count. Their shoes works mainly under the fidelity framing.
+- **The Mind is the strongest voice** (100 points almost everywhere). That is good when the Mind is the Thread's own and dangerous when it is empty, so I9 (silent when there is no Thread-owned material) is essential.
+- **Compromise options still draw much of the choice** ("reschedule", "counter"), but the voices move it away from them in both directions.
+- The probe's first report counted only moves toward the most self-serving option and so showed brief-fit and promise-pay as unmoved; it now counts a move between any two options. Re-running the same command re-renders from the cache at no cost.
+- Limits: one Thread, 3 samples, written voices, not real ones. Q3 (real identifications, economy facts, an epoch-clean copy) is still needed before P2.
+
 ### 8.2 Decision Bench
 
 Matched pairs on snapshot copies only, never staging (C5). M2's portfolio controls apply:
@@ -448,6 +465,12 @@ The probe failed (§8.1). It does not yet say whether the design fails; it says 
 - **Q3, real data** (after P1). The same scenarios with each Thread's real identifications, economy facts and a rebuilt, epoch-clean lab copy.
 
 **Gate for P2:** Q1 shows the chooser follows each voice in the predicted direction with at least one framing and model. Then Q3 shows real Threads differ.
+
+**Q1 and Q2 result (Dec 22).** Q1 passes (§8.1): gpt-5.6-sol with the fidelity framing moved 4/4 scenarios, every voice moved at least one scenario by 100 points, and no model change is needed. Decisions taken:
+1. Every decision call carries the fidelity framing. It names no voice and prescribes no conduct, so it is not a rule about what to choose (C1).
+2. Keep gpt-5.6-sol for decisions; Claude is a comparison arm in the Bench, not a replacement.
+3. I9 moves from a precaution to a hard requirement, because the Mind is the voice the chooser follows most.
+4. Next is P1 (felt ledger, development off, childhood identifications, admission), then Q3 on real data with an epoch-clean lab copy.
 
 ## Appendix A. Design v1 Decision Bench and Claude's round-1 audit (verbatim; section numbers refer to v1)
 

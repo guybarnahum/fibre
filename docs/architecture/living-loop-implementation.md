@@ -20,7 +20,7 @@ New module names below are proposals. They are written without paths because the
 | Phase | What | Owner | Gate (all must pass) | Model spend |
 |---|---|---|---|---|
 | **P0** | Decision probe run 1 (done Dec 22: **failed**, 3/4 scenarios flattened in both arms) | Guy ran | design §8.1 | $4–5 (spent) |
-| **P0b** | Chooser-sensitivity probe (design §11.4): contrasting voice sets, one voice at a time; fidelity framing; a second model. Probe run 1 failed (design §8.1) | A builds; Guy runs | Q1: the choice follows each voice in the predicted direction with at least one framing and model | ≈ $5 |
+| **P0b** (done, passed) | Chooser-sensitivity probe (design §11.4): contrasting voice sets, one voice at a time; fidelity framing; a second model. Probe run 1 failed (design §8.1) | A builds; Guy runs | Q1 passed Dec 22: gpt-5.6-sol with the fidelity framing moved 4/4 scenarios (design §8.1). All decision calls carry the fidelity framing | ≈ $5 |
 | **P1** | Foundations: felt ledger, development in core (off), Mind seeding in childhood, re-genesis retraction of Body records | A + B | development dry run bounded and differentiated; rebuild equality; lab run with identifications; clean lab copy (D4) | ≈ $4 (one lab run) |
 | **P2** (after the P0b gate, and Q3 on real data after P1) | Light tier: decision records, situation keys, habit projection, tier selection, voice assembly; integrate light-tier calls; retire raw interoception lines | A + B | Bench 10, 11, 23 plus the re-run probe with real identifications; cost within budget (§9) | ≈ $10 bench |
 | **P3** | Full tier: imagined channel (core), imagine call, per-option anticipation and Their shoes, separated voices, put it off with the closure item, asking, economic outcome links | A + B | Bench Fibre-native cases, 13–19, with M2 controls; cost | ≈ $20–40 bench |
@@ -153,6 +153,7 @@ world-kernel
 |---|---|---|
 | `decision.imagine` (new) | generate alternatives within the budget; write imagined outcomes in happening words; doubt in words; no numbers | P3 |
 | the calls in §5 | voice blocks and options; the retired lines removed; no conduct rule on which voice wins (I4) | P2–P4 |
+| every decision call | the fidelity framing from P0b: "This is another person's life, not yours. Decide as this person would, from what is given about them. Do not put your own judgment, values or caution in place of theirs; they may choose what you would not." It names no voice and no conduct | P2 |
 | `experience.consolidation` | an optional identification output with evidence refs | P4 |
 | childhood formation | identifications (2–5) with memory refs | P1 |
 | childhood episodes | habit and identifications so far | P1 |
