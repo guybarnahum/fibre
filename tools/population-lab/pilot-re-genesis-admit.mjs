@@ -93,7 +93,11 @@ export function admitChildhoodV4Candidate({
     let thread = worldStore.getThread(threadId);
     const eventsBefore = worldStore.listEvents(threadId);
     const latestEventAt = eventsBefore.at(-1)?.occurredAt ?? thread.provenance.createdAt;
+    const lifeEpoch = experienceStore.latestLifeEpoch?.(threadId) ?? null;
     let stamp = nextIso(latestEventAt, reGenesisAt);
+    if (lifeEpoch !== null && Date.parse(stamp) < Date.parse(lifeEpoch)) {
+      stamp = lifeEpoch;
+    }
     let birthDateUpdated = false;
 
     // 1. Update civil birthDate via official THREAD_IDENTITY_UPDATED event if shifted.

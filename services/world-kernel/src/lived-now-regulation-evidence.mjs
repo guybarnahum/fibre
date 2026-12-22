@@ -53,12 +53,16 @@ export function explorationContinuityForLivedHistory({
   livedNowStore,
   currentSituation,
   maxWitnesses = MAX_CONTINUITY_WITNESSES,
+  notBefore = null,
 }) {
   if (!livedNowStore || typeof livedNowStore.getPreviousSituation !== "function") {
     throw new TypeError("exploration continuity requires livedNowStore.getPreviousSituation()");
   }
   if (currentSituation === null) {
     return Object.freeze({ grounded: false, reason: "missing_situation" });
+  }
+  if (notBefore !== null && currentSituation.establishedAt < notBefore) {
+    return Object.freeze({ grounded: false, reason: "before_life_epoch" });
   }
   if (!Number.isSafeInteger(maxWitnesses) || maxWitnesses < 1) {
     throw new TypeError("exploration continuity maxWitnesses must be positive");
@@ -68,7 +72,7 @@ export function explorationContinuityForLivedHistory({
   let last = Object.freeze({ grounded: false, reason: "missing_situation" });
   for (let index = 0; index < maxWitnesses; index += 1) {
     const previous = livedNowStore.getPreviousSituation(currentSituation.threadId, before);
-    if (previous === null) {
+    if (previous === null || (notBefore !== null && previous.establishedAt < notBefore)) {
       return last.reason === "elapsed_too_short"
         ? Object.freeze({ ...last, reason: "history_exhausted" })
         : last;
@@ -113,9 +117,11 @@ export function collectSocialContactEvidence({
   crowdingMap = {},
   ambientCrowd = 0.45,
   ambientEase = 0.55,
+  notBefore = null,
 }) {
   if (currentSituation === null || experienceStore === null || experienceStore === undefined) return null;
   if (currentSituation.threadId !== threadId) throw new TypeError("social contact situation belongs to another Thread");
+  if (notBefore !== null && currentSituation.establishedAt < notBefore) return null;
   requireMethod(livedNowStore, "getPreviousSituation");
   requireMethod(experienceStore, "listSocialInteractions");
   requireMethod(experienceStore, "listAcceptedHumanMeetings");
@@ -133,7 +139,7 @@ export function collectSocialContactEvidence({
   // An unobserved long gap cannot be silently counted as deprivation.
   for (let i = 0; i < 8; i++) {
     const prior = livedNowStore.getPreviousSituation(threadId, before);
-    if (prior === null) break;
+    if (prior === null || (notBefore !== null && prior.establishedAt < notBefore)) break;
     const at = Date.parse(prior.establishedAt);
     if (!Number.isFinite(at) || at >= observedStart || observedStart - at > 12 * 3600_000) break;
     segments.push({ situation: prior, start: at, until: segments.at(-1).start });

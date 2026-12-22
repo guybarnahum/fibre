@@ -7,7 +7,7 @@ import {
   assertNonEmpty,
 } from "./persistence-common.mjs";
 import { translateStorageError } from "./persistence-sqlite.mjs";
-import { worldTableExists } from "./world-state-storage.mjs";
+import { clampSinceToEpoch, threadLifeEpoch, worldTableExists } from "./world-state-storage.mjs";
 import { recordInvitationRelationalActs } from "./relationship-doors.mjs";
 import { digest, socialInteractionId } from "./lived-experience-story-normalization.mjs";
 
@@ -91,6 +91,7 @@ export function createSocialContactStoreMethods(database) {
       if (typeof newestFirst !== "boolean") throw new TypeError("social interaction newestFirst must be boolean");
 
       const dir = newestFirst ? "DESC" : "ASC";
+      const floor = threadLifeEpoch(database, threadId) ?? "";
       const rows = (withThreadId === null
         ? database.prepare(`
           SELECT * FROM (
@@ -98,7 +99,7 @@ export function createSocialContactStoreMethods(database) {
               initiator_situation_id,recipient_situation_id,request_text,response_decision,
               response_expression,suggested_at
             FROM social_interaction_records
-            WHERE initiator_thread_id=?
+            WHERE initiator_thread_id=? AND occurred_at>=?
             ORDER BY occurred_at ${dir}, interaction_id ${dir}
             LIMIT ?
           )
@@ -108,18 +109,18 @@ export function createSocialContactStoreMethods(database) {
               initiator_situation_id,recipient_situation_id,request_text,response_decision,
               response_expression,suggested_at
             FROM social_interaction_records
-            WHERE recipient_thread_id=?
+            WHERE recipient_thread_id=? AND occurred_at>=?
             ORDER BY occurred_at ${dir}, interaction_id ${dir}
             LIMIT ?
           )
-        `).all(threadId, limit, threadId, limit)
+        `).all(threadId, floor, limit, threadId, floor, limit)
         : database.prepare(`
           SELECT * FROM (
             SELECT interaction_id,occurred_at,initiator_thread_id,recipient_thread_id,
               initiator_situation_id,recipient_situation_id,request_text,response_decision,
               response_expression,suggested_at
             FROM social_interaction_records
-            WHERE initiator_thread_id=? AND recipient_thread_id=?
+            WHERE initiator_thread_id=? AND recipient_thread_id=? AND occurred_at>=?
             ORDER BY occurred_at ${dir}, interaction_id ${dir}
             LIMIT ?
           )
@@ -129,11 +130,11 @@ export function createSocialContactStoreMethods(database) {
               initiator_situation_id,recipient_situation_id,request_text,response_decision,
               response_expression,suggested_at
             FROM social_interaction_records
-            WHERE recipient_thread_id=? AND initiator_thread_id=?
+            WHERE recipient_thread_id=? AND initiator_thread_id=? AND occurred_at>=?
             ORDER BY occurred_at ${dir}, interaction_id ${dir}
             LIMIT ?
           )
-        `).all(threadId, withThreadId, limit, threadId, withThreadId, limit)
+        `).all(threadId, withThreadId, floor, limit, threadId, withThreadId, floor, limit)
       )
         .sort((a, b) => {
           const cmp = a.occurred_at.localeCompare(b.occurred_at)
@@ -162,9 +163,11 @@ export function createSocialContactStoreMethods(database) {
       assertId("known person observer",observerId);
       assertId("known person candidate",otherId);
       assertIsoTimestamp("known person before",before);
+      const epoch=threadLifeEpoch(database,observerId);
+      if(epoch!==null&&epoch>=before)return false;
       return database.prepare(`
         SELECT 1 FROM social_interaction_records i
-        WHERE i.response_decision='accept' AND i.occurred_at<?
+        WHERE i.response_decision='accept' AND i.occurred_at>=? AND i.occurred_at<?
           AND ((i.initiator_thread_id=? AND i.recipient_thread_id=?)
             OR (i.initiator_thread_id=? AND i.recipient_thread_id=?))
           AND EXISTS (
@@ -179,7 +182,7 @@ export function createSocialContactStoreMethods(database) {
                 WHERE json_extract(beat.value,'$.kind')='utterance'
               )
           ) LIMIT 1
-      `).get(before,observerId,otherId,otherId,observerId,observerId,otherId)!==undefined;
+      `).get(epoch??"",before,observerId,otherId,otherId,observerId,observerId,otherId)!==undefined;
     },
 
     // Conversations this Thread took part in: it spoke and someone spoke with it.
@@ -191,6 +194,8 @@ export function createSocialContactStoreMethods(database) {
       if(!Number.isSafeInteger(limit)||limit<1||limit>32){
         throw new TypeError("Reciprocal conversation limit must be 1-32");
       }
+      const floor=clampSinceToEpoch(since,threadLifeEpoch(database,threadId));
+      if(floor>until)return [];
       return database.prepare(`
         SELECT own.encounter_ref AS encounterRef,own.occurred_at AS occurredAt
         FROM thread_encounter_story_timeline own
@@ -202,7 +207,7 @@ export function createSocialContactStoreMethods(database) {
               AND other.thread_id<>own.thread_id AND other.utterances>0)
         ORDER BY own.occurred_at DESC,own.encounter_ref DESC
         LIMIT ?
-      `).all(threadId,since,until,limit);
+      `).all(threadId,floor,until,limit);
     },
 
     // Lived social exposure in a window, newest first: each conversation the
@@ -213,6 +218,8 @@ export function createSocialContactStoreMethods(database) {
       assertIsoTimestamp("social exposure since",since);
       assertIsoTimestamp("social exposure until",until);
       if(!Number.isSafeInteger(limit)||limit<1||limit>32)throw new TypeError("social exposure limit must be 1-32");
+      const floor=clampSinceToEpoch(since,threadLifeEpoch(database,threadId));
+      if(floor>until)return Object.freeze([]);
       const talk=database.prepare(`
         SELECT own.encounter_ref AS ref,own.occurred_at AS at,e.story_json AS story
         FROM thread_encounter_story_timeline own
@@ -221,7 +228,7 @@ export function createSocialContactStoreMethods(database) {
         JOIN encounter_story_records e ON e.encounter_id=own.encounter_ref
         WHERE own.thread_id=? AND own.occurred_at BETWEEN ? AND ?
         ORDER BY own.occurred_at DESC,own.encounter_ref DESC LIMIT ?
-      `).all(threadId,since,until,limit).map(row=>{
+      `).all(threadId,floor,until,limit).map(row=>{
         const spoken=JSON.parse(row.story).beats.filter(beat=>beat.kind==="utterance");
         const other=spoken.find(beat=>beat.actorThreadId!==threadId)??null;
         return {kind:"conversation",ref:row.ref,at:row.at,turns:spoken.length,
@@ -244,7 +251,7 @@ export function createSocialContactStoreMethods(database) {
             AND recipient_kind='thread' AND sender_thread_id<>?
           ORDER BY sent_at DESC,message_id DESC LIMIT ?
         )
-      `).all(threadId,since,until,limit,threadId,since,until,threadId,limit).map(row=>{
+      `).all(threadId,floor,until,limit,threadId,floor,until,threadId,limit).map(row=>{
         const other=row.sender===threadId?row.recipient:row.sender;
         return {kind:"message",ref:row.ref,at:row.at,turns:1,
           otherThreadId:other.startsWith("thr_")?other:null};
@@ -263,13 +270,15 @@ export function createSocialContactStoreMethods(database) {
       assertIsoTimestamp("relational acts before",before);
       if(!Number.isSafeInteger(limit)||limit<1||limit>96)throw new TypeError("relational acts must be bounded");
       if(threadId===otherThreadId||!worldTableExists(database,"relationship_ledger"))return Object.freeze([]);
+      const epoch=threadLifeEpoch(database,threadId);
+      if(epoch!==null&&epoch>=before)return Object.freeze([]);
       const [a,b]=threadId<otherThreadId?[threadId,otherThreadId]:[otherThreadId,threadId];
       return Object.freeze(database.prepare(`
         SELECT door,kind,actor_thread_id AS actorThreadId,occurred_at AS occurredAt,
           'ledger:'||thread_a||':'||thread_b||':'||door||':'||seq AS source FROM relationship_ledger
-        WHERE thread_a=? AND thread_b=? AND occurred_at<?
+        WHERE thread_a=? AND thread_b=? AND occurred_at>=? AND occurred_at<?
         ORDER BY occurred_at DESC LIMIT ?
-      `).all(a,b,before,limit).map(row=>Object.freeze({...row})));
+      `).all(a,b,epoch??"",before,limit).map(row=>Object.freeze({...row})));
     },
 
     // Who this Thread has been in a Story with since a moment (presence): the
@@ -277,13 +286,14 @@ export function createSocialContactStoreMethods(database) {
     listSeenSince(threadId,{since}={}){
       assertId("seen-since Thread",threadId);
       assertIsoTimestamp("seen since",since);
+      const floor=clampSinceToEpoch(since,threadLifeEpoch(database,threadId));
       return Object.freeze(database.prepare(`
         SELECT DISTINCT other.thread_id AS threadId
         FROM thread_encounter_story_timeline own
         JOIN encounter_story_thread_presence other ON other.encounter_ref=own.encounter_ref
         WHERE own.thread_id=? AND own.occurred_at>=? AND other.thread_id<>?
         LIMIT 16
-      `).all(threadId,since,threadId).map(row=>row.threadId));
+      `).all(threadId,floor,threadId).map(row=>row.threadId));
     },
 
     // The doors two Threads have open to each other at a time: facts, for the
@@ -293,10 +303,12 @@ export function createSocialContactStoreMethods(database) {
       assertId("open doors person",otherThreadId);
       assertIsoTimestamp("open doors before",before);
       if(threadId===otherThreadId||!worldTableExists(database,"relationship_doors"))return Object.freeze([]);
+      const epoch=threadLifeEpoch(database,threadId);
+      if(epoch!==null&&epoch>=before)return Object.freeze([]);
       const [a,b]=threadId<otherThreadId?[threadId,otherThreadId]:[otherThreadId,threadId];
       return Object.freeze(database.prepare(`
-        SELECT door FROM relationship_doors WHERE thread_a=? AND thread_b=? AND opened_at<? ORDER BY door
-      `).all(a,b,before).map(row=>row.door));
+        SELECT door FROM relationship_doors WHERE thread_a=? AND thread_b=? AND opened_at>=? AND opened_at<? ORDER BY door
+      `).all(a,b,epoch??"",before).map(row=>row.door));
     },
 
     // What this Thread has lived with another, newest first, for the social
@@ -308,6 +320,9 @@ export function createSocialContactStoreMethods(database) {
       assertId("shared contact person",otherThreadId);
       assertIsoTimestamp("shared contact before",before);
       if(!Number.isSafeInteger(limit)||limit<1||limit>96)throw new TypeError("shared contact must be bounded");
+      const epoch=threadLifeEpoch(database,threadId);
+      if(epoch!==null&&epoch>=before)return Object.freeze([]);
+      const floor=epoch??"";
       const stories=database.prepare(`
         SELECT t.occurred_at AS at,t.encounter_ref AS encounterRef,
           COALESCE(own.utterances,0) AS mine,COALESCE(theirs_.utterances,0) AS theirs,
@@ -324,10 +339,10 @@ export function createSocialContactStoreMethods(database) {
           ON theirs_.encounter_ref=t.encounter_ref AND theirs_.thread_id=other.thread_id
         LEFT JOIN thread_encounter_attention a
           ON a.encounter_ref=t.encounter_ref AND a.thread_id=t.thread_id
-        WHERE t.thread_id=? AND t.occurred_at<?
+        WHERE t.thread_id=? AND t.occurred_at>=? AND t.occurred_at<?
           AND (a.outcome='noticed' OR (COALESCE(own.utterances,0)>0 AND COALESCE(theirs_.utterances,0)>0))
         ORDER BY t.occurred_at DESC LIMIT ?
-      `).all(otherThreadId,threadId,before,limit)
+      `).all(otherThreadId,threadId,floor,before,limit)
         .map(row=>row.mine>0&&row.theirs>0
           ?{at:row.at,kind:"conversation",turns:row.mine+row.theirs,
             interrupted:{me:row.mineCut,them:row.theirsCut},witnesses:Math.max(0,row.present-2),source:`encounter:${row.encounterRef}`}
@@ -335,16 +350,16 @@ export function createSocialContactStoreMethods(database) {
       const messages=!worldTableExists(database,"thread_contact_messages")?[]:database.prepare(`
         SELECT at FROM (
           SELECT sent_at AS at FROM thread_contact_messages
-          WHERE sender_thread_id=? AND recipient_party_id=? AND sent_at<?
+          WHERE sender_thread_id=? AND recipient_party_id=? AND sent_at>=? AND sent_at<?
           ORDER BY sent_at DESC LIMIT ?
         )
         UNION ALL
         SELECT at FROM (
           SELECT sent_at AS at FROM thread_contact_messages
-          WHERE sender_thread_id=? AND recipient_party_id=? AND sent_at<?
+          WHERE sender_thread_id=? AND recipient_party_id=? AND sent_at>=? AND sent_at<?
           ORDER BY sent_at DESC LIMIT ?
         )
-      `).all(threadId,otherThreadId,before,limit,otherThreadId,threadId,before,limit)
+      `).all(threadId,otherThreadId,floor,before,limit,otherThreadId,threadId,floor,before,limit)
         .map(row=>({at:row.at,kind:"message",turns:1}));
       return Object.freeze([...stories,...messages].sort((a,b)=>b.at.localeCompare(a.at)).slice(0,limit)
         .map(item=>Object.freeze(item)));
@@ -357,6 +372,8 @@ export function createSocialContactStoreMethods(database) {
       if(!Number.isSafeInteger(limit)||limit<1||limit>32){
         throw new TypeError("Human meeting limit must be 1-32");
       }
+      const floor=clampSinceToEpoch(since,threadLifeEpoch(database,threadId));
+      if(floor>until)return [];
       return database.prepare(`
         SELECT a.encounter_ref AS encounterRef,e.occurred_at AS occurredAt
         FROM public_encounter_admissions a
@@ -364,7 +381,7 @@ export function createSocialContactStoreMethods(database) {
         WHERE a.thread_id=? AND e.occurred_at BETWEEN ? AND ?
         ORDER BY e.occurred_at DESC,e.encounter_id DESC
         LIMIT ?
-      `).all(threadId,since,until,limit);
+      `).all(threadId,floor,until,limit);
     },
   };
 }

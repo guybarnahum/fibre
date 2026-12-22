@@ -16,6 +16,10 @@ import { openSituatedLifeStore } from "#services/world-kernel/src/situated-life-
 import { openIdentityStore } from "#services/world-kernel/src/identity-store.mjs";
 import { openSemanticStateStore } from "#services/world-kernel/src/semantic-state-store.mjs";
 import { openLivedExperienceStore } from "#services/world-kernel/src/lived-experience-store.mjs";
+import { openLivedNowStore } from "#services/world-kernel/src/lived-now-store.mjs";
+import { livedRegulationForLivedHistory } from "#services/world-kernel/src/lived-now-regulation.mjs";
+import { feltSocialBody } from "#services/world-kernel/src/interoceptive-cognition.mjs";
+import { encodeMeaning } from "#services/world-kernel/src/meaning-vectors.mjs";
 import { semanticStateIdFor } from "#services/world-kernel/src/semantic-state.mjs";
 import { installedWorldStateStorage } from "#services/world-kernel/test/support/world-state-storage-fixture.mjs";
 import {
@@ -160,6 +164,16 @@ test("pilot_re_genesis retraction archives active v3 memories, interests, skills
       skills: 0,
       formativeIdentityAssertions: 0,
       currentSemanticStates: 0,
+      readings: 0,
+      heldReadingQuestions: 0,
+      repeatedGround: 0,
+      engagementReadings: 0,
+      perceivedRegard: 0,
+      storyPeople: 0,
+      liveHappenings: 0,
+      heardEncounters: 0,
+      knowledgeSubjects: 0,
+      livelihood: 0,
     });
 
     // Civil identity remains active and intact; old memory lineage stays archived (revision 1 + 2)
@@ -405,6 +419,232 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
     assert.equal(summarizeBirthCost({ calls: candidateA.usageCalls }).calls, 2);
     assert.equal(compareV3VsV4({ v3Cohort: result.v3Cohort, v4Characterizations: result.v4Characterizations }).v4.threads, 2);
   } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("pilot_re_genesis append-only life epoch clears v3 Body history without deleting rows and preserves post-retraction v4 life", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fibre-re-genesis-body-"));
+  const worldPath = path.join(dir, "world.sqlite");
+  const storage = installedWorldStateStorage(worldPath);
+  const worldStore = openWorldStore(storage);
+  const memoryStore = openAutobiographicalMemoryStore(storage);
+  const experienceStore = openLivedExperienceStore(storage);
+  const livedNowStore = openLivedNowStore(storage);
+
+  try {
+    const retractedThread = structuredClone(MINA);
+    retractedThread.threadId = "thr_regen_body_a";
+    retractedThread.identity = { ...retractedThread.identity, name: SYNTHETIC_THREAD_ROSTER[0].name };
+    const untouchedThread = structuredClone(MINA);
+    untouchedThread.threadId = "thr_regen_body_b";
+    untouchedThread.identity = { ...untouchedThread.identity, name: SYNTHETIC_THREAD_ROSTER[1].name };
+    worldStore.seedThread(retractedThread);
+    worldStore.seedThread(untouchedThread);
+
+    const v3At = "2026-12-20T18:00:00.000Z";
+    const v3Earlier = "2026-12-20T15:00:00.000Z";
+    const v3Earlier2 = "2026-12-20T16:30:00.000Z";
+
+    // Seed v3 Body history on both Threads: repeated ground, weariness, book, open question, knowledge, and regard.
+    for (const tid of [retractedThread.threadId, untouchedThread.threadId]) {
+      experienceStore.recordEngagementReading({
+        threadId: tid,
+        reading: "nothing_new",
+        sourceKind: "turn",
+        sourceRef: `enc_v3_1_${tid}`,
+        at: v3Earlier,
+      });
+      experienceStore.recordEngagementReading({
+        threadId: tid,
+        reading: "nothing_new",
+        sourceKind: "turn",
+        sourceRef: `enc_v3_2_${tid}`,
+        at: v3Earlier2,
+      });
+      experienceStore.recordEngagementReading({
+        threadId: tid,
+        reading: "nothing_new",
+        sourceKind: "turn",
+        sourceRef: `enc_v3_3_${tid}`,
+        at: "2026-12-20T17:30:00.000Z",
+      });
+      experienceStore.recordRepeatedGround({
+        threadId: tid,
+        at: "2026-12-20T17:35:00.000Z",
+        centreRef: `enc_v3_3_${tid}`,
+        vector: encodeMeaning([1, 0, 0, 0]),
+        name: "questioning captions that claim unsupported causes",
+      });
+      experienceStore.recordThreadReading({
+        threadId: tid,
+        workRef: "gutenberg:5827",
+        holdingRef: "hld_v3_book_001",
+        title: "The Problems of Philosophy",
+        nextByte: 4200,
+        status: "reading",
+        at: v3Earlier2,
+      });
+      experienceStore.recordReadingQuestions({
+        threadId: tid,
+        workRef: "gutenberg:5827",
+        sittingId: `sit_v3_${tid}`,
+        at: v3Earlier2,
+        opened: [{ question: "How much of a public world can be warranted from knowable relations?", about: ["relations"] }],
+      });
+      experienceStore.recordKnowledge({
+        threadId: tid,
+        learning: "discovery",
+        subjects: [{ key: "epistemology", subject: "Theory of knowledge" }],
+        sourceKind: "book",
+        sourceRef: "gutenberg:5827",
+        at: v3Earlier2,
+      });
+      experienceStore.recordPerceivedRegard({
+        regardId: `reg_v3_${tid}`,
+        threadId: tid,
+        personThreadId: tid === retractedThread.threadId ? untouchedThread.threadId : retractedThread.threadId,
+        act: "credited",
+        actorThreadId: tid === retractedThread.threadId ? untouchedThread.threadId : retractedThread.threadId,
+        account: "Credited my caption critique.",
+        evidenceRefs: [`exp_v3_${tid}`],
+        sourceRef: `con_v3_${tid}`,
+        asOf: v3Earlier,
+      });
+    }
+
+    const fakeSituation = (tid, at) => ({
+      situationId: `sit_now_${tid}_${at}`,
+      threadId: tid,
+      establishedAt: at,
+      location: { kind: "place", placeRef: "wpl_test_addis" },
+      activity: "sitting quietly",
+      wakefulness: "awake",
+      participantRefs: [tid],
+      evidenceRefs: [`evt_${tid}`],
+    });
+
+    // Before retraction: v3 repeated ground, book, and open question all reach feltSocialBody.
+    const preFrame = livedRegulationForLivedHistory({
+      thread: worldStore.getThread(retractedThread.threadId),
+      livedNowStore,
+      currentSituation: fakeSituation(retractedThread.threadId, v3At),
+      experienceStore,
+      memoryStore,
+      asOf: v3At,
+    });
+    const preText = feltSocialBody(preFrame).join("\n");
+    assert.match(preText, /questioning captions that claim unsupported causes/u, "v3 repeated ground is felt before retraction");
+    assert.match(preText, /The Problems of Philosophy/u, "v3 book and closure question are felt before retraction");
+
+    // Append-only retraction on Thread A only.
+    const receipt = retractThreadForPilotReGenesis({
+      storage,
+      threadId: retractedThread.threadId,
+      retractedAt: "2026-12-21T00:00:00.000Z",
+      reason: PILOT_RE_GENESIS_REASON,
+    });
+    assert.equal(receipt.retracted.lifeEpoch, 1);
+    assert.equal(receipt.retracted.repeatedGround, 1);
+    assert.equal(receipt.retracted.readings, 1);
+    assert.equal(receipt.retracted.heldReadingQuestions, 1);
+    assert.equal(receipt.retracted.engagementReadings, 3);
+    assert.equal(receipt.retracted.perceivedRegard, 1);
+    assert.equal(receipt.retracted.knowledgeSubjects, 1);
+    assert.equal(Object.values(receipt.remainingCurrent).reduce((a, b) => a + b, 0), 0);
+
+    // Zero deletes & append-only triggers on thread_life_epochs.
+    const raw = new DatabaseSync(worldPath);
+    try {
+      assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM thread_engagement_readings WHERE thread_id=?").get(retractedThread.threadId).n, 3);
+      assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM thread_repeated_ground WHERE thread_id=?").get(retractedThread.threadId).n, 1);
+      assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM thread_readings WHERE thread_id=?").get(retractedThread.threadId).n, 1);
+      assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM thread_reading_questions WHERE thread_id=?").get(retractedThread.threadId).n, 1);
+      assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM thread_happenings WHERE thread_id=?").get(retractedThread.threadId).n, 1);
+      assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM thread_knowledge_events WHERE thread_id=?").get(retractedThread.threadId).n, 1);
+      assert.throws(() => raw.prepare("UPDATE thread_life_epochs SET reason='mutated'").run(), /append-only/u);
+      assert.throws(() => raw.prepare("DELETE FROM thread_life_epochs").run(), /append-only/u);
+    } finally {
+      raw.close();
+    }
+
+    // After retraction: Thread A's Body has zero v3 repeated ground, book, closure question, or weariness —
+    // even when evaluated at the snapshot's last v3 situation timestamp (decision-probe.mjs case).
+    const postFrameA = livedRegulationForLivedHistory({
+      thread: worldStore.getThread(retractedThread.threadId),
+      livedNowStore,
+      currentSituation: fakeSituation(retractedThread.threadId, v3At),
+      experienceStore,
+      memoryStore,
+      asOf: v3At,
+    });
+    const postTextA = postFrameA ? feltSocialBody(postFrameA).join("\n") : "";
+    assert.doesNotMatch(postTextA, /questioning captions/u, "v3 repeated ground does not survive retraction");
+    assert.doesNotMatch(postTextA, /Problems of Philosophy/u, "v3 book and closure question do not survive retraction");
+    assert.doesNotMatch(postTextA, /had enough/u, "v3 weariness does not survive retraction");
+
+    // Non-retracted Thread B keeps 100% of its lived Body history untouched.
+    const postFrameB = livedRegulationForLivedHistory({
+      thread: worldStore.getThread(untouchedThread.threadId),
+      livedNowStore,
+      currentSituation: fakeSituation(untouchedThread.threadId, v3At),
+      experienceStore,
+      memoryStore,
+      asOf: v3At,
+    });
+    const postTextB = feltSocialBody(postFrameB).join("\n");
+    assert.match(postTextB, /questioning captions that claim unsupported causes/u, "non-retracted Thread retains its Body");
+    assert.match(postTextB, /The Problems of Philosophy/u, "non-retracted Thread retains its reading");
+
+    // Post-retraction v4 lived records (>= epoch) register normally on Thread A.
+    const v4At = "2026-12-21T09:00:00.000Z";
+    experienceStore.recordThreadReading({
+      threadId: retractedThread.threadId,
+      workRef: "wiki:addis-radios",
+      holdingRef: "hld_v4_book_001",
+      title: "Shortwave Radio Repair",
+      nextByte: 1200,
+      status: "reading",
+      at: "2026-12-21T08:00:00.000Z",
+    });
+    experienceStore.recordReadingQuestions({
+      threadId: retractedThread.threadId,
+      workRef: "wiki:addis-radios",
+      sittingId: "sit_v4_a",
+      at: "2026-12-21T08:00:00.000Z",
+      opened: [{ question: "Why does the tuning coil drift when warm?", about: ["tuning coil"] }],
+    });
+    const v4FrameA = livedRegulationForLivedHistory({
+      thread: worldStore.getThread(retractedThread.threadId),
+      livedNowStore,
+      currentSituation: fakeSituation(retractedThread.threadId, v4At),
+      experienceStore,
+      memoryStore,
+      asOf: v4At,
+    });
+    const v4TextA = feltSocialBody(v4FrameA).join("\n");
+    assert.match(v4TextA, /Shortwave Radio Repair/u, "post-retraction v4 book reaches Body normally");
+    assert.match(v4TextA, /tuning coil drift/u, "post-retraction v4 closure question reaches Body normally");
+    assert.doesNotMatch(v4TextA, /Problems of Philosophy/u, "v3 book stays excluded alongside active v4 life");
+
+    // Repeat retraction with no new records is idempotent when called at a later timestamp.
+    const repeat = retractThreadForPilotReGenesis({
+      storage,
+      threadId: retractedThread.threadId,
+      retractedAt: "2026-12-21T10:00:00.000Z",
+    });
+    assert.equal(repeat.retracted.readings, 1);
+    const repeatAgain = retractThreadForPilotReGenesis({
+      storage,
+      threadId: retractedThread.threadId,
+      retractedAt: "2026-12-21T10:05:00.000Z",
+    });
+    assert.equal(repeatAgain.retracted.lifeEpoch, 0, "repeat retraction with empty active Body inserts no redundant epoch");
+  } finally {
+    livedNowStore.close();
+    experienceStore.close?.();
+    memoryStore.close?.();
+    worldStore.close();
     rmSync(dir, { recursive: true, force: true });
   }
 });

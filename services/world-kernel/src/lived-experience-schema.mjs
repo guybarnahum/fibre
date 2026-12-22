@@ -848,6 +848,26 @@ export function createLivedExperienceTables(database) {
         WHERE kind='consolidation' AND reference=NEW.consolidation_id;
       END;
 
+    -- Append-only Thread life-epoch boundaries (ADR-0053 pilot_re_genesis):
+    -- sets aside pre-re-genesis lived Body records without deleting or mutating
+    -- immutable historical rows.
+    CREATE TABLE IF NOT EXISTS thread_life_epochs (
+      thread_id TEXT NOT NULL,
+      started_at TEXT NOT NULL,
+      reason TEXT NOT NULL CHECK (length(reason) BETWEEN 1 AND 80),
+      recorded_at TEXT NOT NULL,
+      PRIMARY KEY (thread_id, started_at),
+      FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
+    ) STRICT;
+    CREATE TRIGGER IF NOT EXISTS thread_life_epochs_no_update
+      BEFORE UPDATE ON thread_life_epochs BEGIN
+        SELECT RAISE(ABORT, 'thread_life_epochs is append-only');
+      END;
+    CREATE TRIGGER IF NOT EXISTS thread_life_epochs_no_delete
+      BEFORE DELETE ON thread_life_epochs BEGIN
+        SELECT RAISE(ABORT, 'thread_life_epochs is append-only');
+      END;
+
     CREATE TRIGGER IF NOT EXISTS lived_encounter_records_no_update
       BEFORE UPDATE ON lived_encounter_records BEGIN
         SELECT RAISE(ABORT, 'lived_encounter_records is append-only');

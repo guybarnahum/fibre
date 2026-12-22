@@ -1,8 +1,9 @@
 // Role in Fibre: Append-only pilot re-genesis retraction tool (ADR-0053 §5).
 // Retracts a Thread's v3 childhood and lived-week active views (memories,
 // interests, skills, life relations, place episodes, formative identity
-// assertions, and semantic states) strictly through official World Kernel
-// stores — preserving 100% of append-only history, civil identity, and genome.
+// assertions, semantic states, and lived Body history via an append-only life
+// epoch boundary) strictly through official World Kernel stores — preserving
+// 100% of append-only history, civil identity, and genome.
 import { openAutobiographicalMemoryStore } from "#services/world-kernel/src/autobiographical-memory-store.mjs";
 import { openSituatedLifeStore } from "#services/world-kernel/src/situated-life-store.mjs";
 import { openIdentityStore } from "#services/world-kernel/src/identity-store.mjs";
@@ -27,6 +28,101 @@ function nextTimestamp(previousIso, requestedIso) {
     return new Date(prevMs + 1).toISOString();
   }
   return requestedIso;
+}
+
+const EPOCH_MIN_ISO = "1970-01-01T00:00:00.000Z";
+const EPOCH_MAX_ISO = "9999-01-01T00:00:00.000Z";
+
+function latestIso(timestamps) {
+  let maxIso = null;
+  let maxMs = Number.NEGATIVE_INFINITY;
+  for (const iso of timestamps) {
+    if (typeof iso !== "string") continue;
+    const ms = Date.parse(iso);
+    if (Number.isFinite(ms) && ms > maxMs) {
+      maxMs = ms;
+      maxIso = iso;
+    }
+  }
+  return maxIso;
+}
+
+function activeBodySnapshot(experienceStore, threadId) {
+  const readings = experienceStore.listThreadReadings(threadId, { limit: 48 });
+  const heldReadingQuestions = experienceStore.heldQuestions(threadId, { before: EPOCH_MAX_ISO });
+  const repeatedGround = experienceStore.getRepeatedGround(threadId);
+  const engagementReadings = experienceStore.listEngagementReadings(threadId, {
+    since: EPOCH_MIN_ISO,
+    until: EPOCH_MAX_ISO,
+    limit: 96,
+  });
+  const perceivedRegard = experienceStore.listRecentPerceivedRegard(threadId, {
+    before: EPOCH_MAX_ISO,
+    limit: 96,
+  });
+  const storyPeople = experienceStore.storyPeopleRead(threadId, {
+    since: EPOCH_MIN_ISO,
+    until: EPOCH_MAX_ISO,
+    limit: 480,
+  });
+  const liveHappenings = experienceStore.listLiveHappenings(threadId, null, {
+    since: EPOCH_MIN_ISO,
+    before: EPOCH_MAX_ISO,
+    limit: 96,
+  });
+  const heardEncounters = experienceStore.heardEncounters(threadId, {
+    since: EPOCH_MIN_ISO,
+    until: EPOCH_MAX_ISO,
+    limit: 120,
+  });
+  const subjectsHeld = experienceStore.subjectsHeld(threadId);
+  const socialInteractions = experienceStore.listSocialInteractions(threadId, { limit: 100 });
+  const socialExposures = experienceStore.listSocialExposures(threadId, {
+    since: EPOCH_MIN_ISO,
+    until: EPOCH_MAX_ISO,
+    limit: 32,
+  });
+  const ambience = experienceStore.listAmbience(threadId, {
+    since: EPOCH_MIN_ISO,
+    until: EPOCH_MAX_ISO,
+    limit: 48,
+  });
+  const livelihood = experienceStore.getCurrentLivelihood(threadId);
+
+  const timestamps = [
+    ...readings.map((r) => r.lastReadAt),
+    ...heldReadingQuestions.map((q) => q.openedAt),
+    repeatedGround?.at ?? null,
+    ...engagementReadings.map((e) => e.at),
+    ...perceivedRegard.map((r) => r.asOf),
+    ...storyPeople.map((s) => s.at),
+    ...liveHappenings.map((h) => h.at),
+    ...heardEncounters.map((h) => h.at),
+    ...[...subjectsHeld.values()].map((s) => s.lastAt),
+    ...socialInteractions.map((i) => i.occurredAt),
+    ...socialExposures.map((e) => e.at),
+    ...ambience.map((a) => a.at),
+    livelihood?.asOf ?? null,
+  ];
+
+  const counts = {
+    readings: readings.length,
+    heldReadingQuestions: heldReadingQuestions.length,
+    repeatedGround: repeatedGround === null ? 0 : 1,
+    engagementReadings: engagementReadings.length,
+    perceivedRegard: perceivedRegard.length,
+    storyPeople: storyPeople.length,
+    liveHappenings: liveHappenings.length,
+    heardEncounters: heardEncounters.length,
+    knowledgeSubjects: subjectsHeld.size,
+    livelihood: livelihood === null ? 0 : 1,
+  };
+  const total = Object.values(counts).reduce((sum, n) => sum + n, 0)
+    + socialInteractions.length
+    + socialExposures.length
+    + ambience.length;
+
+  return { counts, total, latestAt: latestIso(timestamps) };
 }
 
 export function retractThreadForPilotReGenesis({
@@ -57,6 +153,17 @@ export function retractThreadForPilotReGenesis({
     skills: 0,
     identityAssertions: 0,
     semanticStates: 0,
+    readings: 0,
+    heldReadingQuestions: 0,
+    repeatedGround: 0,
+    engagementReadings: 0,
+    perceivedRegard: 0,
+    storyPeople: 0,
+    liveHappenings: 0,
+    heardEncounters: 0,
+    knowledgeSubjects: 0,
+    livelihood: 0,
+    lifeEpoch: 0,
   };
 
   try {
@@ -196,6 +303,37 @@ export function retractThreadForPilotReGenesis({
       if (res.created) counts.semanticStates += 1;
     }
 
+    // 7. Lived Body history (engagement readings, repeated ground, books,
+    // closure questions, happenings, knowledge, social contacts, ambience,
+    // livelihood): record an append-only life-epoch boundary so pre-re-genesis
+    // records remain preserved in SQLite while active Body readers start clean.
+    const existingEpoch = experienceStore.latestLifeEpoch(threadId);
+    const preBody = activeBodySnapshot(experienceStore, threadId);
+    let lifeEpochStartedAt = existingEpoch;
+    if (existingEpoch === null || preBody.total > 0) {
+      const epochStartedAt = nextTimestamp(preBody.latestAt, retractedAt);
+      const epochRes = experienceStore.recordLifeEpoch({
+        threadId,
+        startedAt: epochStartedAt,
+        reason,
+        recordedAt: epochStartedAt,
+      });
+      lifeEpochStartedAt = epochRes.startedAt;
+      if (epochRes.inserted) {
+        counts.lifeEpoch = 1;
+        counts.readings = preBody.counts.readings;
+        counts.heldReadingQuestions = preBody.counts.heldReadingQuestions;
+        counts.repeatedGround = preBody.counts.repeatedGround;
+        counts.engagementReadings = preBody.counts.engagementReadings;
+        counts.perceivedRegard = preBody.counts.perceivedRegard;
+        counts.storyPeople = preBody.counts.storyPeople;
+        counts.liveHappenings = preBody.counts.liveHappenings;
+        counts.heardEncounters = preBody.counts.heardEncounters;
+        counts.knowledgeSubjects = preBody.counts.knowledgeSubjects;
+        counts.livelihood = preBody.counts.livelihood;
+      }
+    }
+
     // Verify post-retraction active views are clean while civil identity remains intact.
     const postIdentity = identityStore.getCurrentIdentityView(threadId);
     const remainingFormativeAssertions = (postIdentity?.assertions ?? [])
@@ -204,10 +342,12 @@ export function retractThreadForPilotReGenesis({
     const remainingCurrentSemantic = semanticStateStore.listCurrentState(threadId)
       .filter((s) => s.staleness !== "stale")
       .length;
+    const postBody = activeBodySnapshot(experienceStore, threadId);
 
     return Object.freeze({
       threadId,
       retractedAt,
+      lifeEpochStartedAt,
       reason,
       retracted: Object.freeze(counts),
       remainingCurrent: Object.freeze({
@@ -218,6 +358,16 @@ export function retractThreadForPilotReGenesis({
         skills: experienceStore.listCurrentSkills(threadId, { limit: 100 }).length,
         formativeIdentityAssertions: remainingFormativeAssertions,
         currentSemanticStates: remainingCurrentSemantic,
+        readings: postBody.counts.readings,
+        heldReadingQuestions: postBody.counts.heldReadingQuestions,
+        repeatedGround: postBody.counts.repeatedGround,
+        engagementReadings: postBody.counts.engagementReadings,
+        perceivedRegard: postBody.counts.perceivedRegard,
+        storyPeople: postBody.counts.storyPeople,
+        liveHappenings: postBody.counts.liveHappenings,
+        heardEncounters: postBody.counts.heardEncounters,
+        knowledgeSubjects: postBody.counts.knowledgeSubjects,
+        livelihood: postBody.counts.livelihood,
       }),
     });
   } finally {

@@ -3,6 +3,7 @@
 // regulation evaluation without caching across writes or altering any Body calculation.
 
 const SIMPLE_CACHE_METHODS = new Set([
+  "latestLifeEpoch",
   "listSharedContact",
   "listPerceivedRegard",
   "listPairActs",

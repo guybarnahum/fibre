@@ -13,7 +13,7 @@ import {
   sha256,
 } from "./persistence-common.mjs";
 import { translateStorageError } from "./persistence-sqlite.mjs";
-import { worldTableExists } from "./world-state-storage.mjs";
+import { clampSinceToEpoch, threadLifeEpoch, worldTableExists } from "./world-state-storage.mjs";
 import {
   recordAppointmentOutcomeActs,
   recordAppointmentRelationalActs,
@@ -185,7 +185,10 @@ export function createReadingStoreMethods(database) {
     assertNonEmpty("reading work",workRef);
     const row=database.prepare("SELECT * FROM thread_readings WHERE thread_id=? AND work_ref=?")
       .get(threadId,workRef);
-    return row===undefined?null:readingFromRow(row);
+    if(row===undefined)return null;
+    const epoch=threadLifeEpoch(database,threadId);
+    if(epoch!==null&&row.last_read_at<epoch)return null;
+    return readingFromRow(row);
   },
 
   recordThreadReading({threadId,workRef,holdingRef,title,nextByte,status,at}){
@@ -234,9 +237,11 @@ export function createReadingStoreMethods(database) {
     assertId("reading contacts threadId",threadId);
     assertNonEmpty("reading contacts work",workRef);
     assertIsoTimestamp("reading contacts before",before);
+    const epoch=threadLifeEpoch(database,threadId);
+    if(epoch!==null&&epoch>=before)return Object.freeze([]);
     return Object.freeze(database.prepare(`SELECT read_at,json_array_length(passages_json) AS passages
-      FROM thread_reading_sittings WHERE thread_id=? AND work_ref=? AND read_at<? ORDER BY read_at DESC LIMIT ?`)
-      .all(threadId,workRef,before,READING_CONTACTS_KEPT).reverse()
+      FROM thread_reading_sittings WHERE thread_id=? AND work_ref=? AND read_at>=? AND read_at<? ORDER BY read_at DESC LIMIT ?`)
+      .all(threadId,workRef,epoch??"",before,READING_CONTACTS_KEPT).reverse()
       .map(row=>Object.freeze({at:row.read_at,passages:row.passages})));
   },
 
@@ -266,9 +271,11 @@ export function createReadingStoreMethods(database) {
     assertId("story appearances threadId",threadId);
     assertNonEmpty("story appearances work",workRef);
     assertIsoTimestamp("story appearances before",before);
+    const epoch=threadLifeEpoch(database,threadId);
+    if(epoch!==null&&epoch>=before)return Object.freeze([]);
     return Object.freeze(database.prepare(`SELECT at AS read_at,appraisal AS struck,happened FROM thread_happenings
-      WHERE thread_id=? AND work_ref=? AND who_key=? AND at<? ORDER BY at DESC LIMIT ?`)
-      .all(threadId,workRef,storyWhoKey(who),before,READING_CONTACTS_KEPT).reverse()
+      WHERE thread_id=? AND work_ref=? AND who_key=? AND at>=? AND at<? ORDER BY at DESC LIMIT ?`)
+      .all(threadId,workRef,storyWhoKey(who),epoch??"",before,READING_CONTACTS_KEPT).reverse()
       .map(row=>Object.freeze({at:row.read_at,struck:row.struck,happened:row.happened})));
   },
 
@@ -279,6 +286,8 @@ export function createReadingStoreMethods(database) {
     assertIsoTimestamp("story people since",since);
     assertIsoTimestamp("story people until",until);
     if(!Number.isSafeInteger(limit)||limit<1||limit>480)throw new TypeError("story people must be bounded");
+    const floor=clampSinceToEpoch(since,threadLifeEpoch(database,threadId));
+    if(floor>=until)return Object.freeze([]);
     return Object.freeze(database.prepare(`SELECT work_ref,who_key,subject_name AS who,happened,appraisal AS struck,
         at AS read_at,source_ref AS sitting_id
       FROM thread_happenings AS seen WHERE thread_id=? AND reading='story' AND at>=? AND at<?
@@ -286,7 +295,7 @@ export function createReadingStoreMethods(database) {
         AND danger.reading='story' AND danger.party=seen.party AND danger.happened='in_danger'
         AND danger.at>=? AND danger.at<?)`:""}
       ORDER BY at DESC LIMIT ?`)
-      .all(threadId,since,until,...(endangered?[since,until]:[]),limit).reverse().map(row=>Object.freeze({workRef:row.work_ref,whoKey:row.who_key,
+      .all(threadId,floor,until,...(endangered?[floor,until]:[]),limit).reverse().map(row=>Object.freeze({workRef:row.work_ref,whoKey:row.who_key,
         who:row.who,happened:row.happened,struck:row.struck,at:row.read_at,sittingId:row.sitting_id})));
   },
 
@@ -319,10 +328,12 @@ export function createReadingStoreMethods(database) {
   heldQuestions(threadId,{workRef=null,before}){
     assertId("held questions threadId",threadId);
     assertIsoTimestamp("held questions before",before);
+    const epoch=threadLifeEpoch(database,threadId);
+    if(epoch!==null&&epoch>=before)return Object.freeze([]);
     return Object.freeze(database.prepare(`SELECT question_id,work_ref,question,about_json,at FROM thread_reading_questions AS q
-      WHERE thread_id=? AND event='opened' AND at<? ${workRef===null?"":"AND work_ref=?"}
+      WHERE thread_id=? AND event='opened' AND at>=? AND at<? ${workRef===null?"":"AND work_ref=?"}
       AND NOT EXISTS (SELECT 1 FROM thread_reading_questions AS c WHERE c.question_id=q.question_id AND c.event<>'opened' AND c.at<?)
-      ORDER BY at,question_id LIMIT 24`).all(threadId,before,...(workRef===null?[]:[workRef]),before)
+      ORDER BY at,question_id LIMIT 24`).all(threadId,epoch??"",before,...(workRef===null?[]:[workRef]),before)
       .map(row=>Object.freeze({questionId:row.question_id,workRef:row.work_ref,question:row.question,
         about:Object.freeze(JSON.parse(row.about_json)),openedAt:row.at})));
   },
@@ -332,8 +343,10 @@ export function createReadingStoreMethods(database) {
     assertId("answered threadId",threadId);
     assertIsoTimestamp("answered since",since);
     assertIsoTimestamp("answered until",until);
+    const floor=clampSinceToEpoch(since,threadLifeEpoch(database,threadId));
+    if(floor>=until)return Object.freeze([]);
     return Object.freeze(database.prepare(`SELECT question_id,work_ref,at,how,sitting_id FROM thread_reading_questions
-      WHERE thread_id=? AND event='answered' AND at>=? AND at<? ORDER BY at LIMIT 48`).all(threadId,since,until)
+      WHERE thread_id=? AND event='answered' AND at>=? AND at<? ORDER BY at LIMIT 48`).all(threadId,floor,until)
       .map(row=>Object.freeze({questionId:row.question_id,workRef:row.work_ref,at:row.at,how:row.how,sittingId:row.sitting_id})));
   },
 
@@ -361,10 +374,12 @@ export function createReadingStoreMethods(database) {
     assertNonEmpty("figure links work",workRef);
     assertIsoTimestamp("figure links before",before);
     if(!worldTableExists(database,"thread_figure_links"))return Object.freeze([]);
+    const epoch=threadLifeEpoch(database,threadId);
+    if(epoch!==null&&epoch>=before)return Object.freeze([]);
     return Object.freeze(database.prepare(`SELECT target_entity,MAX(at) AS confirmed_at
-      FROM thread_figure_links WHERE thread_id=? AND alias_work_ref=? AND alias_who_key=? AND at<?
+      FROM thread_figure_links WHERE thread_id=? AND alias_work_ref=? AND alias_who_key=? AND at>=? AND at<?
       GROUP BY target_entity ORDER BY confirmed_at DESC LIMIT ?`)
-      .all(threadId,workRef,storyWhoKey(who),before,limit)
+      .all(threadId,workRef,storyWhoKey(who),epoch??"",before,limit)
       .map(row=>Object.freeze({targetEntity:row.target_entity,confirmedAt:row.confirmed_at})));
   },
 
@@ -374,10 +389,12 @@ export function createReadingStoreMethods(database) {
     assertNonEmpty("figure links target",targetEntity);
     assertIsoTimestamp("figure links before",before);
     if(!worldTableExists(database,"thread_figure_links"))return Object.freeze([]);
+    const epoch=threadLifeEpoch(database,threadId);
+    if(epoch!==null&&epoch>=before)return Object.freeze([]);
     return Object.freeze(database.prepare(`SELECT alias_work_ref,alias_who_key,MAX(at) AS confirmed_at
-      FROM thread_figure_links WHERE thread_id=? AND target_entity=? AND at<?
+      FROM thread_figure_links WHERE thread_id=? AND target_entity=? AND at>=? AND at<?
       GROUP BY alias_work_ref,alias_who_key ORDER BY confirmed_at DESC LIMIT ?`)
-      .all(threadId,String(targetEntity).trim(),before,limit)
+      .all(threadId,String(targetEntity).trim(),epoch??"",before,limit)
       .map(row=>Object.freeze({aliasWorkRef:row.alias_work_ref,aliasWhoKey:row.alias_who_key,confirmedAt:row.confirmed_at})));
   },
 
@@ -387,14 +404,16 @@ export function createReadingStoreMethods(database) {
     assertId("known figures threadId",threadId);
     assertIsoTimestamp("known figures before",before);
     if(!Number.isSafeInteger(limit)||limit<1||limit>12)throw new TypeError("known figures must be bounded");
+    const epoch=threadLifeEpoch(database,threadId);
+    if(epoch!==null&&epoch>=before)return Object.freeze([]);
     return Object.freeze(database.prepare(`SELECT sp.work_ref,sp.who_key,MAX(sp.subject_name) AS who,
         COUNT(*) AS appearances,MAX(sp.at) AS last_at,COALESCE(tr.title,sp.work_ref) AS work_title
       FROM thread_happenings AS sp
       LEFT JOIN thread_readings AS tr ON tr.thread_id=sp.thread_id AND tr.work_ref=sp.work_ref
-      WHERE sp.thread_id=? AND sp.reading='story' AND sp.at<? ${excludeWorkRef===null?"":"AND sp.work_ref<>?"}
+      WHERE sp.thread_id=? AND sp.reading='story' AND sp.at>=? AND sp.at<? ${excludeWorkRef===null?"":"AND sp.work_ref<>?"}
       GROUP BY sp.work_ref,sp.who_key
       ORDER BY appearances DESC,last_at DESC LIMIT ?`)
-      .all(threadId,before,...(excludeWorkRef===null?[]:[excludeWorkRef]),limit)
+      .all(threadId,epoch??"",before,...(excludeWorkRef===null?[]:[excludeWorkRef]),limit)
       .map(row=>Object.freeze({entity:`figure:${row.work_ref}:${row.who_key}`,workRef:row.work_ref,
         whoKey:row.who_key,who:row.who,from:row.work_title,appearances:row.appearances,lastAt:row.last_at})));
   },
@@ -425,10 +444,12 @@ export function createReadingStoreMethods(database) {
     assertIsoTimestamp("heard until",until);
     if(since!==null)assertIsoTimestamp("heard since",since);
     if(!Number.isSafeInteger(limit)||limit<1||limit>120)throw new TypeError("heard encounters must be bounded");
+    const floor=clampSinceToEpoch(since,threadLifeEpoch(database,threadId));
+    if(floor!==null&&floor>=until)return Object.freeze([]);
     const clauses=["thread_id=?","reading='heard'","at<?"];
     const params=[threadId,until];
     if(entity!==null){clauses.push("party=?");params.push(String(entity).trim());}
-    if(since!==null){clauses.push("at>=?");params.push(since);}
+    if(floor!==null){clauses.push("at>=?");params.push(floor);}
     return Object.freeze(database.prepare(`SELECT happening_id AS heard_id,party AS entity,substr(via_ref,8) AS teller_thread_id,
         disclosure_ref,at,tone,happened,source_ref
       FROM thread_happenings WHERE ${clauses.join(" AND ")} ORDER BY at DESC LIMIT ?`)
@@ -463,10 +484,12 @@ export function createReadingStoreMethods(database) {
     if(before!==null)assertIsoTimestamp("human encounters before",before);
     if(!Number.isSafeInteger(limit)||limit<1||limit>64)throw new TypeError("human encounters must be bounded");
     if(!worldTableExists(database,"thread_human_encounters"))return Object.freeze([]);
+    const epoch=threadLifeEpoch(database,threadId);
+    if(epoch!==null&&before!==null&&epoch>=before)return Object.freeze([]);
     return Object.freeze(database.prepare(`SELECT human_encounter_id,encounter_ref,experience_ref,situation_id,occurred_at
-      FROM thread_human_encounters WHERE thread_id=? AND visitor_principal=? ${before===null?"":"AND occurred_at<?"}
+      FROM thread_human_encounters WHERE thread_id=? AND visitor_principal=? AND occurred_at>=? ${before===null?"":"AND occurred_at<?"}
       ORDER BY occurred_at DESC LIMIT ?`)
-      .all(threadId,visitorPrincipal,...(before===null?[]:[before]),limit).reverse()
+      .all(threadId,visitorPrincipal,epoch??"",...(before===null?[]:[before]),limit).reverse()
       .map(row=>Object.freeze({humanEncounterId:row.human_encounter_id,encounterRef:row.encounter_ref,
         experienceRef:row.experience_ref,situationId:row.situation_id,occurredAt:row.occurred_at})));
   },
@@ -501,8 +524,9 @@ export function createReadingStoreMethods(database) {
     assertId("sittings threadId",threadId);
     assertNonEmpty("sittings work",workRef);
     if(!Number.isSafeInteger(limit)||limit<1||limit>48)throw new TypeError("sittings must be bounded");
-    return Object.freeze(database.prepare(`SELECT * FROM thread_reading_sittings WHERE thread_id=? AND work_ref=?
-      ORDER BY read_at DESC LIMIT ?`).all(threadId,workRef,limit).map(row=>Object.freeze({sittingId:row.sitting_id,
+    const floor=threadLifeEpoch(database,threadId)??"";
+    return Object.freeze(database.prepare(`SELECT * FROM thread_reading_sittings WHERE thread_id=? AND work_ref=? AND read_at>=?
+      ORDER BY read_at DESC LIMIT ?`).all(threadId,workRef,floor,limit).map(row=>Object.freeze({sittingId:row.sitting_id,
       readAt:row.read_at,sittingSpan:Object.freeze({startByte:row.start_byte,nextByte:row.next_byte,approxPages:row.approx_pages}),
       passagesRead:Object.freeze(JSON.parse(row.passages_json))})));
   },
@@ -510,8 +534,9 @@ export function createReadingStoreMethods(database) {
   listThreadReadings(threadId,{limit=12}={}){
     assertId("readings threadId",threadId);
     if(!Number.isSafeInteger(limit)||limit<1||limit>48)throw new TypeError("readings must be bounded");
-    return Object.freeze(database.prepare(`SELECT * FROM thread_readings WHERE thread_id=?
-      ORDER BY last_read_at DESC,work_ref LIMIT ?`).all(threadId,limit).map(readingFromRow));
+    const floor=threadLifeEpoch(database,threadId)??"";
+    return Object.freeze(database.prepare(`SELECT * FROM thread_readings WHERE thread_id=? AND last_read_at>=?
+      ORDER BY last_read_at DESC,work_ref LIMIT ?`).all(threadId,floor,limit).map(readingFromRow));
   },
 
   // One glance per entered scene; a retried arrival keeps the first.
@@ -534,14 +559,18 @@ export function createReadingStoreMethods(database) {
     assertId("glance situationId",situationId);
     const row=database.prepare("SELECT * FROM thread_glances WHERE thread_id=? AND situation_id=?")
       .get(threadId,situationId);
-    return row===undefined?null:glanceFromRow(row);
+    if(row===undefined)return null;
+    const epoch=threadLifeEpoch(database,threadId);
+    if(epoch!==null&&row.occurred_at<epoch)return null;
+    return glanceFromRow(row);
   },
 
   listThreadGlances(threadId,{limit=12}={}){
     assertId("glances threadId",threadId);
     if(!Number.isSafeInteger(limit)||limit<1||limit>48)throw new TypeError("glances must be bounded");
-    return Object.freeze(database.prepare(`SELECT * FROM thread_glances WHERE thread_id=?
-      ORDER BY occurred_at DESC,glance_id LIMIT ?`).all(threadId,limit).map(glanceFromRow));
+    const floor=threadLifeEpoch(database,threadId)??"";
+    return Object.freeze(database.prepare(`SELECT * FROM thread_glances WHERE thread_id=? AND occurred_at>=?
+      ORDER BY occurred_at DESC,glance_id LIMIT ?`).all(threadId,floor,limit).map(glanceFromRow));
   },
 
   recordAppointment({appointmentId,proposerThreadId,partnerThreadId,placeRef,venueRef,placeName,
@@ -576,13 +605,14 @@ export function createReadingStoreMethods(database) {
     if(from!==null)assertIsoTimestamp("appointments from",from);
     if(to!==null)assertIsoTimestamp("appointments to",to);
     if(!Number.isSafeInteger(limit)||limit<1||limit>48)throw new TypeError("appointments must be bounded");
+    const floor=threadLifeEpoch(database,threadId)??"";
     return database.prepare(`
       SELECT a.*,o.outcome,o.absent_json,o.settled_at FROM thread_appointments a
       LEFT JOIN thread_appointment_outcomes o ON o.appointment_id=a.appointment_id
-      WHERE (a.proposer_thread_id=? OR a.partner_thread_id=?)
+      WHERE (a.proposer_thread_id=? OR a.partner_thread_id=?) AND a.agreed_at>=?
         AND (? IS NULL OR a.starts_at>=?) AND (? IS NULL OR a.starts_at<=?)
       ORDER BY a.starts_at DESC,a.appointment_id LIMIT ?
-    `).all(threadId,threadId,from,from,to,to,limit).map(appointmentFromRow);
+    `).all(threadId,threadId,floor,from,from,to,to,limit).map(appointmentFromRow);
   },
 
   listDueAppointments({before,limit=4}){

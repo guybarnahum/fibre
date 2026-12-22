@@ -9,7 +9,7 @@ import {
   canonicalJson,
 } from "./persistence-common.mjs";
 import { translateStorageError } from "./persistence-sqlite.mjs";
-import { worldTableExists } from "./world-state-storage.mjs";
+import { clampSinceToEpoch, threadLifeEpoch, worldTableExists } from "./world-state-storage.mjs";
 
 function environmentOpportunityTable(kind) {
   if (kind === "arrival") return "world_environment_opportunities";
@@ -182,9 +182,11 @@ export function createEnvironmentOpportunitiesStoreMethods(database, store) {
       assertIsoTimestamp("ambience until", until);
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 48) throw new TypeError("ambience must be bounded");
       if (!worldTableExists(database, "world_ambience_records")) return Object.freeze([]);
+      const floor = clampSinceToEpoch(since, threadLifeEpoch(database, threadId));
+      if (floor > until) return Object.freeze([]);
       return Object.freeze(database.prepare(`SELECT at,place_ref AS placeRef,situation_id AS situationId,ambience_json
         FROM world_ambience_records WHERE thread_id=? AND at>=? AND at<=? ORDER BY at DESC LIMIT ?`)
-        .all(threadId, since, until, limit).map(({ ambience_json, ...row }) => Object.freeze({ ...row, ...JSON.parse(ambience_json) })));
+        .all(threadId, floor, until, limit).map(({ ambience_json, ...row }) => Object.freeze({ ...row, ...JSON.parse(ambience_json) })));
     },
 
     // The ambience World described of one place while this Thread was there,
@@ -196,7 +198,9 @@ export function createEnvironmentOpportunitiesStoreMethods(database, store) {
       assertIsoTimestamp("ambience until", until);
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 48) throw new TypeError("ambience must be bounded");
       if (!worldTableExists(database, "world_ambience_records")) return Object.freeze([]);
-      const floor = since ?? new Date(Date.parse(until) - 7 * 86_400_000).toISOString();
+      const baseFloor = since ?? new Date(Date.parse(until) - 7 * 86_400_000).toISOString();
+      const floor = clampSinceToEpoch(baseFloor, threadLifeEpoch(database, threadId));
+      if (floor > until) return Object.freeze([]);
       return Object.freeze(database.prepare(`SELECT at,place_ref AS placeRef,situation_id AS situationId,ambience_json
         FROM world_ambience_records WHERE thread_id=? AND place_ref=? AND at>=? AND at<=? ORDER BY at DESC LIMIT ?`)
         .all(threadId, placeRef, floor, until, limit)

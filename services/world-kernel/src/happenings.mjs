@@ -138,9 +138,12 @@ export function personHappenings({experienceStore,threadId,otherThreadId,at,cont
   const ledger=(experienceStore.listPairActs?.(threadId,otherThreadId,{before:at})??[]).map(act=>Object.freeze({
     at:act.occurredAt,channel:"met",...sides(act.actorThreadId),happened:act.kind,door:act.door,source:act.source}));
   // Teaching (ADR-0041): what it learned from them, and what they took from it.
-  const teaching=(hearer,teller,happened)=>teachingSince===null||contacts.length===0
-    ||typeof experienceStore.listPairTeaching!=="function"?[]
-    :experienceStore.listPairTeaching({hearerThreadId:hearer,tellerThreadId:teller,since:teachingSince,until:at})
+  const epoch=experienceStore.latestLifeEpoch?.(threadId)??null;
+  const effectiveTeachingSince=teachingSince===null?null
+    :(epoch!==null&&epoch>teachingSince?epoch:teachingSince);
+  const teaching=(hearer,teller,happened)=>effectiveTeachingSince===null||contacts.length===0
+    ||typeof experienceStore.listPairTeaching!=="function"||effectiveTeachingSince>at?[]
+    :experienceStore.listPairTeaching({hearerThreadId:hearer,tellerThreadId:teller,since:effectiveTeachingSince,until:at})
       .map(when=>Object.freeze({at:when,channel:"met",subject:"self",by:person,happened,source:`teaching:${hearer}:${teller}:${when}`}));
   return Object.freeze({
     regard,

@@ -184,7 +184,7 @@ function requireMethod(owner, name) {
 
 export function socialContactEvidenceForLivedHistory({
   threadId,currentSituation,livedNowStore,experienceStore,asOf=currentSituation?.establishedAt,
-  thread=null,
+  thread=null,notBefore=experienceStore?.latestLifeEpoch?.(threadId)??null,
 }) {
   return collectSocialContactEvidence({
     threadId,
@@ -197,6 +197,7 @@ export function socialContactEvidenceForLivedHistory({
     crowdingMap: AMBIENCE_PERCEPT.crowding,
     ambientCrowd: AMBIENT_CROWD,
     ambientEase: AMBIENT_EASE,
+    notBefore,
   });
 }
 
@@ -463,15 +464,16 @@ export function livedRegulationForLivedHistory({
   }
   const cache=readCache??createBodyReadCache();
   const store=experienceStore===null?null:cachedExperienceStore(experienceStore,cache);
+  const lifeEpoch=store?.latestLifeEpoch?.(thread.threadId)??null;
   // A decision-time frame may evaluate elapsed life without authoring a
   // fictitious World situation. History lookup remains tied to real records.
   const decisionSituation=asOf===currentSituation.establishedAt
     ?currentSituation:{...currentSituation,establishedAt:asOf};
   const continuity=explorationContinuityForLivedHistory({
-    livedNowStore,currentSituation:decisionSituation,
+    livedNowStore,currentSituation:decisionSituation,notBefore:lifeEpoch,
   });
   const contact=store===null?null:socialContactEvidenceForLivedHistory({
-    threadId:thread.threadId,currentSituation,livedNowStore,experienceStore:store,asOf,thread,
+    threadId:thread.threadId,currentSituation,livedNowStore,experienceStore:store,asOf,thread,notBefore:lifeEpoch,
   });
   const socialEnergy=store===null?null:socialEnergyEvidence({
     threadId:thread.threadId,experienceStore:store,asOf,trustLocus:trustLocus(thread),

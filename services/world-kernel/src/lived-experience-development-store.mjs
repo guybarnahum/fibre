@@ -11,7 +11,7 @@ import {
   sha256,
 } from "./persistence-common.mjs";
 import { translateStorageError } from "./persistence-sqlite.mjs";
-import { worldTableExists } from "./world-state-storage.mjs";
+import { clampSinceToEpoch, threadLifeEpoch, worldTableExists } from "./world-state-storage.mjs";
 import { decodeMeaning } from "./meaning-vectors.mjs";
 import { HAPPENINGS } from "#core/src/happening.mjs";
 
@@ -25,6 +25,27 @@ function regardFromRow(row){
 
 export function createDevelopmentStoreMethods(database) {
   return {
+  // Append-only life-epoch boundary (ADR-0053 pilot_re_genesis): sets aside
+  // pre-epoch lived Body history without deleting or mutating historical rows.
+  recordLifeEpoch({threadId,startedAt,reason,recordedAt=startedAt}){
+    assertId("life epoch threadId",threadId);
+    assertIsoTimestamp("life epoch startedAt",startedAt);
+    assertIsoTimestamp("life epoch recordedAt",recordedAt);
+    assertNonEmpty("life epoch reason",reason);
+    const trimmedReason=reason.trim();
+    if(trimmedReason.length>80)throw new TypeError("life epoch reason must be at most 80 characters");
+    const inserted=database.prepare(`
+      INSERT INTO thread_life_epochs(thread_id,started_at,reason,recorded_at)
+      VALUES (?,?,?,?) ON CONFLICT(thread_id,started_at) DO NOTHING
+    `).run(threadId,startedAt,trimmedReason,recordedAt).changes===1;
+    return Object.freeze({threadId,startedAt,reason:trimmedReason,recordedAt,inserted});
+  },
+
+  latestLifeEpoch(threadId){
+    assertId("life epoch threadId",threadId);
+    return threadLifeEpoch(database,threadId);
+  },
+
   // A Thread's current interests: the latest revision of each not let go.
   listCurrentInterests(threadId,{limit=4}={}){
     assertId("interests threadId",threadId);
@@ -118,8 +139,9 @@ export function createDevelopmentStoreMethods(database) {
   // What a Thread is doing with its life now: its latest own account, or null.
   getCurrentLivelihood(threadId){
     assertId("livelihood threadId",threadId);
+    const floor=threadLifeEpoch(database,threadId)??"";
     const row=database.prepare(`SELECT revision,livelihood_json,evidence_refs_json,as_of
-      FROM thread_livelihood WHERE thread_id=? ORDER BY revision DESC LIMIT 1`).get(threadId);
+      FROM thread_livelihood WHERE thread_id=? AND as_of>=? ORDER BY revision DESC LIMIT 1`).get(threadId,floor);
     return row===undefined?null:Object.freeze({revision:row.revision,asOf:row.as_of,
       ...JSON.parse(row.livelihood_json),evidenceRefs:Object.freeze(JSON.parse(row.evidence_refs_json))});
   },
@@ -221,10 +243,12 @@ export function createDevelopmentStoreMethods(database) {
     assertIsoTimestamp("live since",since);
     assertIsoTimestamp("live before",before);
     if(!Number.isSafeInteger(limit)||limit<1||limit>96)throw new TypeError("live happenings must be bounded");
+    const floor=clampSinceToEpoch(since,threadLifeEpoch(database,threadId));
+    if(floor>=before)return Object.freeze([]);
     return Object.freeze(database.prepare(`
       SELECT happening_id,party,channel,at,subject,subject_name,happened,by_ref,via_ref,account,source_ref
       FROM thread_happenings WHERE thread_id=? AND reading='live' ${party===null?"":"AND party=?"} AND at>=? AND at<?
-      ORDER BY at DESC,happening_id LIMIT ?`).all(threadId,...(party===null?[]:[party]),since,before,limit).reverse()
+      ORDER BY at DESC,happening_id LIMIT ?`).all(threadId,...(party===null?[]:[party]),floor,before,limit).reverse()
       .map(row=>Object.freeze({happeningId:row.happening_id,party:row.party,channel:row.channel,at:row.at,subject:row.subject,
         subjectName:row.subject_name,happened:row.happened,by:row.by_ref,via:row.via_ref,account:row.account,
         sourceRef:row.source_ref})));
@@ -238,6 +262,8 @@ export function createDevelopmentStoreMethods(database) {
     assertId("regard person",personThreadId);
     assertIsoTimestamp("regard before",before);
     if(!Number.isSafeInteger(limit)||limit<1||limit>96)throw new TypeError("perceived regard must be bounded");
+    const epoch=threadLifeEpoch(database,threadId);
+    if(epoch!==null&&epoch>=before)return Object.freeze([]);
     return Object.freeze(database.prepare(`
       SELECT r.happening_id AS regard_id,r.party AS person_thread_id,r.happened AS act,
         CASE WHEN r.by_ref='self' THEN r.thread_id ELSE r.party END AS actor_thread_id,
@@ -245,9 +271,9 @@ export function createDevelopmentStoreMethods(database) {
         (SELECT COUNT(*) FROM thread_encounter_experiences e
           JOIN encounter_story_thread_presence p ON p.encounter_ref=e.encounter_ref
           WHERE e.experience_id=json_extract(r.evidence_refs_json,'$[0]')) AS present
-      FROM thread_happenings r WHERE r.thread_id=? AND r.reading='regard' AND r.party=? AND r.at<?
+      FROM thread_happenings r WHERE r.thread_id=? AND r.reading='regard' AND r.party=? AND r.at>=? AND r.at<?
       ORDER BY r.at DESC,r.happening_id LIMIT ?
-    `).all(threadId,personThreadId,before,limit).map(regardFromRow));
+    `).all(threadId,personThreadId,epoch??"",before,limit).map(regardFromRow));
   },
 
   // The regard this Thread perceived with anyone, newest first: its own
@@ -256,6 +282,8 @@ export function createDevelopmentStoreMethods(database) {
     assertId("regard threadId",threadId);
     assertIsoTimestamp("regard before",before);
     if(!Number.isSafeInteger(limit)||limit<1||limit>96)throw new TypeError("perceived regard must be bounded");
+    const epoch=threadLifeEpoch(database,threadId);
+    if(epoch!==null&&epoch>=before)return Object.freeze([]);
     return Object.freeze(database.prepare(`
       SELECT r.happening_id AS regard_id,r.party AS person_thread_id,r.happened AS act,
         CASE WHEN r.by_ref='self' THEN r.thread_id ELSE r.party END AS actor_thread_id,
@@ -263,9 +291,9 @@ export function createDevelopmentStoreMethods(database) {
         (SELECT COUNT(*) FROM thread_encounter_experiences e
           JOIN encounter_story_thread_presence p ON p.encounter_ref=e.encounter_ref
           WHERE e.experience_id=json_extract(r.evidence_refs_json,'$[0]')) AS present
-      FROM thread_happenings r WHERE r.thread_id=? AND r.reading='regard' AND r.at<?
+      FROM thread_happenings r WHERE r.thread_id=? AND r.reading='regard' AND r.at>=? AND r.at<?
       ORDER BY r.at DESC,r.happening_id LIMIT ?
-    `).all(threadId,before,limit).map(regardFromRow));
+    `).all(threadId,epoch??"",before,limit).map(regardFromRow));
   },
 
   // How an exchange held this Thread, in its own reading; once per source.
@@ -306,10 +334,12 @@ export function createDevelopmentStoreMethods(database) {
   subjectsHeld(threadId,{until=null}={}){
     assertId("knowledge threadId",threadId);
     if(until!==null)assertIsoTimestamp("knowledge until",until);
+    const epoch=threadLifeEpoch(database,threadId);
+    if(epoch!==null&&until!==null&&epoch>=until)return new Map();
     return new Map(database.prepare(`SELECT subject_key,MIN(subject) AS subject,COUNT(*) AS encounters,
       MIN(at) AS first_at,MAX(at) AS last_at FROM thread_knowledge_events
-      WHERE thread_id=? AND (? IS NULL OR at<?) GROUP BY subject_key ORDER BY first_at`)
-      .all(threadId,until,until).map(row=>[row.subject_key,Object.freeze({subject:row.subject,
+      WHERE thread_id=? AND at>=? AND (? IS NULL OR at<?) GROUP BY subject_key ORDER BY first_at`)
+      .all(threadId,epoch??"",until,until).map(row=>[row.subject_key,Object.freeze({subject:row.subject,
         encounters:row.encounters,firstAt:row.first_at,lastAt:row.last_at})]));
   },
 
@@ -318,9 +348,11 @@ export function createDevelopmentStoreMethods(database) {
   knowledgeSources(threadId,{until,limit=60}){
     assertId("knowledge threadId",threadId);
     assertIsoTimestamp("knowledge until",until);
+    const epoch=threadLifeEpoch(database,threadId);
+    if(epoch!==null&&epoch>=until)return Object.freeze([]);
     return Object.freeze(database.prepare(`SELECT subject_key,MIN(subject) AS subject,source_kind,source_ref,MAX(at) AS last_at
-      FROM thread_knowledge_events WHERE thread_id=? AND at<? GROUP BY subject_key,source_kind,source_ref
-      ORDER BY last_at DESC LIMIT ?`).all(threadId,until,limit).map(row=>Object.freeze({key:row.subject_key,subject:row.subject,
+      FROM thread_knowledge_events WHERE thread_id=? AND at>=? AND at<? GROUP BY subject_key,source_kind,source_ref
+      ORDER BY last_at DESC LIMIT ?`).all(threadId,epoch??"",until,limit).map(row=>Object.freeze({key:row.subject_key,subject:row.subject,
         sourceKind:row.source_kind,sourceRef:row.source_ref,lastAt:row.last_at})));
   },
 
@@ -329,10 +361,12 @@ export function createDevelopmentStoreMethods(database) {
     assertId("knowledge threadId",threadId);
     assertIsoTimestamp("knowledge since",since);
     assertIsoTimestamp("knowledge until",until);
+    const floor=clampSinceToEpoch(since,threadLifeEpoch(database,threadId));
+    if(floor>until)return Object.freeze([]);
     return Object.freeze(database.prepare(`SELECT learning,source_ref AS sourceRef,at,
       json_group_array(subject) AS subjects FROM thread_knowledge_events
       WHERE thread_id=? AND at>=? AND at<=? GROUP BY learning,source_ref,at ORDER BY at`)
-      .all(threadId,since,until).map(row=>Object.freeze({...row,subjects:Object.freeze(JSON.parse(row.subjects))})));
+      .all(threadId,floor,until).map(row=>Object.freeze({...row,subjects:Object.freeze(JSON.parse(row.subjects))})));
   },
 
   // Timestamps when `hearerThreadId` recorded a genuinely new `heard` discovery
@@ -343,10 +377,12 @@ export function createDevelopmentStoreMethods(database) {
     assertIsoTimestamp("teaching since",since);
     assertIsoTimestamp("teaching until",until);
     if(!Number.isSafeInteger(limit)||limit<1||limit>32)throw new TypeError("teaching query limit must be 1..32");
+    const floor=clampSinceToEpoch(since,threadLifeEpoch(database,hearerThreadId));
+    if(floor>until)return Object.freeze([]);
     return Object.freeze(database.prepare(`SELECT DISTINCT at FROM thread_knowledge_events
       WHERE thread_id=? AND at>=? AND at<=? AND learning='discovery' AND source_kind='heard' AND source_ref=?
       ORDER BY at DESC LIMIT ?`)
-      .all(hearerThreadId,since,until,`thread:${tellerThreadId}`,limit).map(row=>row.at));
+      .all(hearerThreadId,floor,until,`thread:${tellerThreadId}`,limit).map(row=>row.at));
   },
 
   listEngagementReadings(threadId,{since,until,limit=48}={}){
@@ -354,10 +390,12 @@ export function createDevelopmentStoreMethods(database) {
     assertIsoTimestamp("engagement since",since);
     assertIsoTimestamp("engagement until",until);
     if(!Number.isSafeInteger(limit)||limit<1||limit>96)throw new TypeError("engagement readings must be bounded");
+    const floor=clampSinceToEpoch(since,threadLifeEpoch(database,threadId));
+    if(floor>=until)return Object.freeze([]);
     return Object.freeze(database.prepare(`
       SELECT reading,source_kind AS sourceKind,source_ref AS sourceRef,at,note,reading_id AS readingId FROM thread_engagement_readings
       WHERE thread_id=? AND at>=? AND at<? ORDER BY at DESC LIMIT ?
-    `).all(threadId,since,until,limit).map(row=>Object.freeze({...row})));
+    `).all(threadId,floor,until,limit).map(row=>Object.freeze({...row})));
   },
 
   // The measured meaning of exchanges, by ref (S5b repair); unmeasured ones
@@ -398,7 +436,10 @@ export function createDevelopmentStoreMethods(database) {
     if(!worldTableExists(database,"thread_repeated_ground"))return null;
     const row=database.prepare(`SELECT named_at AS at,centre_ref AS centreRef,vector,name
       FROM thread_repeated_ground WHERE thread_id=?`).get(threadId);
-    return row===undefined?null:Object.freeze({...row,vector:decodeMeaning(row.vector)});
+    if(row===undefined)return null;
+    const epoch=threadLifeEpoch(database,threadId);
+    if(epoch!==null&&row.at<epoch)return null;
+    return Object.freeze({...row,vector:decodeMeaning(row.vector)});
   },
   recordRepeatedGround({threadId,at,centreRef,vector,name}){
     assertId("repeated ground threadId",threadId);
@@ -426,6 +467,8 @@ export function createDevelopmentStoreMethods(database) {
     assertIsoTimestamp("exchanges since",since);
     assertIsoTimestamp("exchanges until",until);
     if(!Number.isSafeInteger(limit)||limit<1||limit>24)throw new TypeError("recent exchanges must be bounded");
+    const floor=clampSinceToEpoch(since,threadLifeEpoch(database,threadId));
+    if(floor>=until)return Object.freeze([]);
     const talk=database.prepare(`
       SELECT own.occurred_at AS at,own.encounter_ref AS ref,
         (SELECT group_concat(json_extract(beat.value,'$.text'),' ') FROM json_each(e.story_json,'$.beats') beat
@@ -437,13 +480,13 @@ export function createDevelopmentStoreMethods(database) {
           WHERE json_extract(beat.value,'$.kind')='utterance'
             AND json_extract(beat.value,'$.actorThreadId')=?)
       ORDER BY own.occurred_at DESC LIMIT ?
-    `).all(threadId,since,until,threadId,limit);
+    `).all(threadId,floor,until,threadId,limit);
     const messages=!worldTableExists(database,"thread_contact_messages")?[]:database.prepare(`
       SELECT sent_at AS at,message_id AS ref,message_text AS text FROM thread_contact_messages
       WHERE (sender_thread_id=? OR (recipient_kind='thread' AND recipient_party_id=?))
         AND sent_at>=? AND sent_at<?
       ORDER BY sent_at DESC LIMIT ?
-    `).all(threadId,threadId,since,until,limit);
+    `).all(threadId,threadId,floor,until,limit);
     return Object.freeze([...talk,...messages].filter(item=>typeof item.text==="string"&&item.text.trim()!=="")
       .sort((a,b)=>b.at.localeCompare(a.at)).slice(0,limit).map(item=>Object.freeze({...item})));
   },
@@ -454,12 +497,13 @@ export function createDevelopmentStoreMethods(database) {
     if(!Number.isSafeInteger(limit)||limit<1||limit>48)throw new TypeError("moments must be bounded");
     const people=personIds===null?null:[...personIds];
     if(people!==null&&people.length===0)return [];
+    const floor=threadLifeEpoch(database,threadId)??"";
     const rows=database.prepare(`
       SELECT moment_id,kind,person_thread_id,interest_id,moment_json,evidence_refs_json,source_ref,as_of
-      FROM thread_social_moments WHERE thread_id=?
+      FROM thread_social_moments WHERE thread_id=? AND as_of>=?
         ${people===null?"":`AND person_thread_id IN (${people.map(()=>"?").join(",")})`}
       ORDER BY as_of DESC,moment_id LIMIT ?
-    `).all(threadId,...(people??[]),limit);
+    `).all(threadId,floor,...(people??[]),limit);
     return rows.map(row=>Object.freeze({
       momentId:row.moment_id,kind:row.kind,personThreadId:row.person_thread_id,
       interestId:row.interest_id,...JSON.parse(row.moment_json),

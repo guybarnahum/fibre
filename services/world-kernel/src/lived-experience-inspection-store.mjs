@@ -5,6 +5,7 @@ import {
   assertId,
   assertIsoTimestamp,
 } from "./persistence-common.mjs";
+import { threadLifeEpoch } from "./world-state-storage.mjs";
 
 export function createInspectionStoreMethods(database, store) {
   return {
@@ -127,6 +128,8 @@ export function createInspectionStoreMethods(database, store) {
       assertIsoTimestamp("familiarity before",before);
       if(!Number.isSafeInteger(limit)||limit<1||limit>24)
         throw new TypeError("familiarity history must be bounded");
+      const epoch=threadLifeEpoch(database,observerThreadId);
+      if(epoch!==null&&epoch>=before)return [];
       return database.prepare(`
         SELECT a.encounter_ref,a.occurred_at,a.situation_id,
           x.experience_text
@@ -137,9 +140,9 @@ export function createInspectionStoreMethods(database, store) {
           ON a.encounter_ref=t.encounter_ref AND a.thread_id=t.thread_id
         JOIN thread_encounter_experiences x
           ON x.encounter_ref=a.encounter_ref AND x.thread_id=a.thread_id
-        WHERE t.thread_id=? AND t.occurred_at<? AND a.outcome='noticed'
+        WHERE t.thread_id=? AND t.occurred_at>=? AND t.occurred_at<? AND a.outcome='noticed'
         ORDER BY t.occurred_at DESC,t.encounter_ref DESC LIMIT ?
-      `).all(otherThreadId,observerThreadId,before,limit).map(row=>Object.freeze({
+      `).all(otherThreadId,observerThreadId,epoch??"",before,limit).map(row=>Object.freeze({
         encounterRef:row.encounter_ref,occurredAt:row.occurred_at,
         situationId:row.situation_id,experienceText:row.experience_text,
       }));
@@ -155,6 +158,8 @@ export function createInspectionStoreMethods(database, store) {
       assertIsoTimestamp("social memory before",before);
       if(!Number.isSafeInteger(limit)||limit<1||limit>128)
         throw new TypeError("social memory linkage must be bounded");
+      const epoch=threadLifeEpoch(database,threadId);
+      if(epoch!==null&&epoch>before)return [];
       return database.prepare(`
         SELECT x.experience_id
         FROM thread_encounter_story_timeline t
@@ -164,9 +169,9 @@ export function createInspectionStoreMethods(database, store) {
           ON x.encounter_ref=t.encounter_ref AND x.thread_id=t.thread_id
         JOIN encounter_story_participation acted
           ON acted.encounter_ref=t.encounter_ref AND acted.thread_id=other.thread_id
-        WHERE t.thread_id=? AND t.occurred_at<=?
+        WHERE t.thread_id=? AND t.occurred_at>=? AND t.occurred_at<=?
         ORDER BY t.occurred_at DESC,t.encounter_ref DESC LIMIT ?
-      `).all(otherThreadId,threadId,before,limit)
+      `).all(otherThreadId,threadId,epoch??"",before,limit)
         .map(row=>row.experience_id);
     },
 
@@ -178,14 +183,16 @@ export function createInspectionStoreMethods(database, store) {
       assertIsoTimestamp("place memory before",before);
       if(!Number.isSafeInteger(limit)||limit<1||limit>128)
         throw new TypeError("place memory linkage must be bounded");
+      const epoch=threadLifeEpoch(database,threadId);
+      if(epoch!==null&&epoch>before)return [];
       return database.prepare(`
         SELECT x.experience_id
         FROM thread_encounter_experiences x
         JOIN current_situation_records s ON s.situation_id=x.situation_id
-        WHERE x.thread_id=? AND x.occurred_at<=?
+        WHERE x.thread_id=? AND x.occurred_at>=? AND x.occurred_at<=?
           AND json_extract(s.record_json,'$.location.placeRef')=?
         ORDER BY x.occurred_at DESC,x.experience_id DESC LIMIT ?
-      `).all(threadId,before,placeRef,limit)
+      `).all(threadId,epoch??"",before,placeRef,limit)
         .map(row=>row.experience_id);
     },
 
@@ -193,6 +200,8 @@ export function createInspectionStoreMethods(database, store) {
       assertId("heard introduction observer",observerThreadId);
       assertId("heard introduction speaker",otherThreadId);
       assertIsoTimestamp("heard introduction before",before);
+      const epoch=threadLifeEpoch(database,observerThreadId);
+      if(epoch!==null&&epoch>=before)return null;
       return database.prepare(`
         SELECT told.disclosed_name AS name
         FROM thread_encounter_story_timeline t
@@ -205,10 +214,10 @@ export function createInspectionStoreMethods(database, store) {
         JOIN encounter_story_participation told
           ON told.encounter_ref=t.encounter_ref AND told.thread_id=speaker.thread_id
             AND told.disclosed_name IS NOT NULL
-        WHERE t.thread_id=? AND t.occurred_at<?
+        WHERE t.thread_id=? AND t.occurred_at>=? AND t.occurred_at<?
         ORDER BY t.occurred_at DESC,t.encounter_ref DESC
         LIMIT 1
-      `).get(otherThreadId,observerThreadId,before)?.name??null;
+      `).get(otherThreadId,observerThreadId,epoch??"",before)?.name??null;
     },
 
     listEncounterStories(threadId,{limit=null}={}) {

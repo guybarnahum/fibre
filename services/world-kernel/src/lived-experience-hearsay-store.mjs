@@ -4,6 +4,7 @@
 // (gossip, claude/gossip-dry-run.md). Also the people a Thread has shared a
 // recorded Story with, the ones it may speak of by name.
 import { assertId, assertIsoTimestamp, assertNonEmpty, canonicalJson, sha256 } from "./persistence-common.mjs";
+import { threadLifeEpoch } from "./world-state-storage.mjs";
 
 export const HEARSAY_CHANNELS = Object.freeze(["spoken", "message"]);
 const WORDS_AT_MOST = 600;
@@ -63,23 +64,27 @@ export function createHearsayStoreMethods(database) {
       assertId("hearsay hearer", hearerThreadId);
       if (aboutThreadId !== null) assertId("hearsay about", aboutThreadId);
       if (until !== null) assertIsoTimestamp("hearsay until", until);
-      return Object.freeze(database.prepare(`SELECT * FROM thread_hearsay WHERE hearer_thread_id=?
+      const epoch = threadLifeEpoch(database, hearerThreadId);
+      if (epoch !== null && until !== null && epoch >= until) return Object.freeze([]);
+      return Object.freeze(database.prepare(`SELECT * FROM thread_hearsay WHERE hearer_thread_id=? AND at>=?
         AND (? IS NULL OR about_thread_id=?) AND (? IS NULL OR at<?) ORDER BY at DESC,telling_id DESC LIMIT ?`)
-        .all(hearerThreadId, aboutThreadId, aboutThreadId, until, until, bounded("hearsay limit", limit, 200)).map(tellingFromRow));
+        .all(hearerThreadId, epoch ?? "", aboutThreadId, aboutThreadId, until, until, bounded("hearsay limit", limit, 200)).map(tellingFromRow));
     },
 
     // The other Threads present in a recorded Story with this one, most lately first.
     listPeopleEncountered(threadId, { before, limit = 48 } = {}) {
       assertId("people encountered threadId", threadId);
       assertIsoTimestamp("people encountered before", before);
+      const epoch = threadLifeEpoch(database, threadId);
+      if (epoch !== null && epoch >= before) return Object.freeze([]);
       return Object.freeze(database.prepare(`SELECT other.thread_id AS thread_id,MAX(e.occurred_at) AS last_at
         FROM encounter_story_thread_presence self
         JOIN encounter_story_records e ON e.encounter_id=self.encounter_ref
         JOIN encounter_story_thread_presence other
           ON other.encounter_ref=self.encounter_ref AND other.thread_id<>self.thread_id
-        WHERE self.thread_id=? AND e.occurred_at<?
+        WHERE self.thread_id=? AND e.occurred_at>=? AND e.occurred_at<?
         GROUP BY other.thread_id ORDER BY last_at DESC,other.thread_id LIMIT ?`)
-        .all(threadId, before, bounded("people encountered limit", limit, 200)).map((row) => row.thread_id));
+        .all(threadId, epoch ?? "", before, bounded("people encountered limit", limit, 200)).map((row) => row.thread_id));
     },
   };
 }

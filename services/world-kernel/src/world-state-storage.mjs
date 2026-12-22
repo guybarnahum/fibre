@@ -110,6 +110,26 @@ export function worldTableExists(database,name){
   ).get(name)!==undefined;
 }
 
+// Latest append-only life-epoch boundary for a Thread (ADR-0053 pilot_re_genesis),
+// or null when the Thread has no retracted prior life epoch.
+export function threadLifeEpoch(database,threadId){
+  if(!worldTableExists(database,"thread_life_epochs"))return null;
+  try{
+    return database.prepare(
+      "SELECT started_at FROM thread_life_epochs WHERE thread_id=? ORDER BY started_at DESC LIMIT 1",
+    ).get(threadId)?.started_at??null;
+  }catch(error){
+    if(String(error?.message??"").includes("no such table"))return null;
+    throw error;
+  }
+}
+
+export function clampSinceToEpoch(since,epoch){
+  if(epoch===null)return since;
+  if(since===null||since===undefined)return epoch;
+  return epoch>since?epoch:since;
+}
+
 export function openWorldStateDatabase(storage, {
   readOnly = false,
   storeName = "World state store",
