@@ -49,7 +49,7 @@ export async function openWorld(snapshot) {
   db.close();
   // The situation a Thread was living at a moment: its latest established before it.
   stores.situationAt = (threadId, at) => situations.filter((item) => item.threadId === threadId && item.at <= at).at(-1)?.situation ?? null;
-  return { stores, close: async () => { for (const store of Object.values(stores)) store.close?.(); await rm(dir, { recursive: true, force: true }); } };
+  return { stores, copy, close: async () => { for (const store of Object.values(stores)) store.close?.(); await rm(dir, { recursive: true, force: true }); } };
 }
 
 export async function bodyRecords({ snapshot, threadIds, since, until, stepHours = 6 }) {
