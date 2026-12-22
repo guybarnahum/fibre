@@ -212,17 +212,22 @@ There is no voice weight anywhere. A Thread "learns to listen" to a voice only t
 
 Never from imagined frames (R9).
 
-**Rules** (species-level, in core, tuned by dry run):
-- **Sensitization:** strong or repeated pressure on a family lowers its felt threshold and lengthens its persistence.
-- **Habituation:** frequent mild pressure with no strong event in the window raises the felt threshold.
-- **Reward adaptation** (later phase): repeated satisfaction raises the baseline, so the same joy is felt a little less.
+**Rules** (species-level, in core, tuned by dry run; built Dec 22 in `core/src/development.mjs`, off at `plasticity` 0):
+- **Sensitization:** what moves a family strongly sensitizes it: felt more strongly (gain), sooner (felt threshold) and longer (persistence). A hurt that cut deep makes the next one cut deeper.
+- **Appetite:** a joy that lit the Body up strongly sensitizes the family in the same way, so it wants more of it (Guy: experiences that fall well on the Thread shape it).
+- **Habituation:** frequent mild pressure with nothing strong dulls the family (the exposure effect).
+- **Reward adaptation** (later phase): mild joys change nothing yet. Letting them dull drained every child's curiosity in the dry run, because what is new is mostly a mild lift.
+- One signed measure per family moves gain, threshold and persistence together. The dry run showed that the threshold alone barely changes how strongly anything is felt: strong moments are far above any threshold.
+- The pull to tell someone (`self:share`) is not kept: it echoes another family's lift, which is already its own row.
+
+**Dry run (Dec 22, lab run 6, $0; `tools/dry-run/development.mjs`):** at plasticity 1, offsets stayed within the bound (largest 0.24 of 0.5); 7 of 8 Threads developed differently; about 70% of a childhood's development remained five years after entry. Standing and mastery developed most, safety and trust least, because the childhood episodes hold few strong hurts (4 safety rows across 8 lives). Development follows what was lived, so it is only as varied as the childhoods are. Rebuild: a childhood re-lived from its record equals the lived one, ledger and all (test on current code). Run 6 itself re-lives at 252/448 episodes because the Body code has changed since it ran (told-as-felt, the loss fix).
 
 **Bounds and timescales:**
 - Offsets stay within ±(`plasticity` × a species margin) of the inherited position, clamped to the variant range. The genome is never edited.
 - **Two components (§11.3, D3):**
   - a fast one that fades with `plasticityHalfLifeDays`;
   - a slow, consolidated one whose share is larger the younger the Thread was when it lived the moment (sensitive periods).
-- One 30-day half-life alone would erase childhood within months. This needs new organism-policy fields (both tracks).
+- One 30-day half-life alone would erase childhood within months. Built as species constants in core (consolidation: all of a moment up to age 12, falling to a tenth by 25; the slow part's half-life ten years), so the World policy schema is unchanged; they can become policy fields if a run needs to vary them.
 
 **Applied only in core:** `feltUrges` reads position plus offset. The offsets are recomputed from the ledger and cached daily as a rebuildable snapshot (R7). With `plasticity` 0, nothing changes.
 

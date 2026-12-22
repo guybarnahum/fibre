@@ -173,7 +173,13 @@ export function inheritedFelt({pressure,positions=null,inheritedSpread=1}){
   return Object.freeze({gain,threshold,pressure:pressure*gain,pressing:pressure*gain>=threshold});
 }
 
-function feltUrges({drives,policy,urgeProjection,previousUrges=[],asOf,percept=null,sensitivity=DEFAULT_SENSITIVITY}){
+// Development (core/src/development.mjs): how far lived moments moved a
+// locus, on top of what was inherited; the genome itself is never edited.
+const unit=value=>Math.max(-1,Math.min(1,value));
+const developed=(positions,offset)=>!offset?positions:{...positions,gain:unit((positions?.gain??0)+offset.gain),
+  feltThreshold:unit((positions?.feltThreshold??0)+offset.feltThreshold),persistence:unit((positions?.persistence??0)+offset.persistence)};
+
+function feltUrges({drives,policy,urgeProjection,previousUrges=[],asOf,percept=null,sensitivity=DEFAULT_SENSITIVITY,development=null}){
   const projection=new Map((urgeProjection??[]).map(item=>[item.family,item]));
   const elapsed=(at,since)=>Math.max(0,(Date.parse(at)-Date.parse(since))/1000);
   return drives.map(item=>{
@@ -183,7 +189,7 @@ function feltUrges({drives,policy,urgeProjection,previousUrges=[],asOf,percept=n
     const inherited=gene!==null&&policy.inheritedSpread!==0;
     const triggerKind=item.triggerKind??null;
     const matched=inherited&&(family.kind==="directional"||gene.orientation===triggerKind||item.anyOrientation===true);
-    const position=matched?gene.positions:null;
+    const position=developed(matched?gene.positions:null,development?.[item.family]);
     const {gain,threshold}=inheritedFelt({pressure:0,positions:position,inheritedSpread:policy.inheritedSpread});
     const halfLife=THREAD_SPECIES_PROFILE.speciesPersistenceHalfLifeSeconds
       *(2**((position?.persistence??0)*policy.inheritedSpread));
@@ -653,7 +659,7 @@ function moodTinted(drives,mood){
 
 export function evaluateIntrinsicRegulation({
   perceptFrame,targets=[],runtimeBaselines={},urgeProjection=null,
-  organismPolicy=null,previousUrges=[],
+  organismPolicy=null,previousUrges=[],development=null,
 }) {
   const percept = normalizePerceptFrame(perceptFrame);
   if (!Array.isArray(targets)) throw new TypeError("targets must be an array");
@@ -715,10 +721,10 @@ export function evaluateIntrinsicRegulation({
   // how far it spreads in this Body, noticed or not.
   const moodDrive=untinted.find(item=>item.family==="mood")??null;
   const spread=moodDrive===null?null:policy===null?moodDrive
-    :feltUrges({drives:[moodDrive],policy,urgeProjection,asOf:percept.asOf})[0];
+    :feltUrges({drives:[moodDrive],policy,urgeProjection,asOf:percept.asOf,development})[0];
   const enabled=spread===null?untinted:moodTinted(untinted,Math.sign(spread.progressError)*Math.min(1,spread.pressure));
   const drives=policy===null?enabled:feltUrges({
-    drives:enabled,policy,urgeProjection,previousUrges,asOf:percept.asOf,percept,sensitivity:profile.sensitivity,
+    drives:enabled,policy,urgeProjection,previousUrges,asOf:percept.asOf,percept,sensitivity:profile.sensitivity,development,
   }).map(item=>{
     const family=URGE_FAMILY_BY_NAME.get(item.family);
     if(family?.kind!=="directional")return item;
@@ -726,7 +732,7 @@ export function evaluateIntrinsicRegulation({
     return {...item,targetAvailability:availability?.state??"unknown"};
   });
 
-  const shared=policy?.satisfactionByGain===true?sharedAsFelt(drives,{percept,policy,urgeProjection}):drives;
+  const shared=policy?.satisfactionByGain===true?sharedAsFelt(drives,{percept,policy,urgeProjection,development}):drives;
   return regulationFrameOf({percept,profile,policy,drives:shared});
 }
 
@@ -734,7 +740,7 @@ export function evaluateIntrinsicRegulation({
 // Gemini's adult audit, Dec 21): the pull to tell follows the lift as this
 // Body felt it, after its own gains, so a lift damped to nothing is not told.
 // The social gain then applies as it did.
-function sharedAsFelt(drives,{percept,policy,urgeProjection}){
+function sharedAsFelt(drives,{percept,policy,urgeProjection,development=null}){
   const floor=THREAD_SPECIES_PROFILE.explorationNoveltyFloor;
   const attained=(family,targetRef)=>drives.find(item=>item.family===family&&item.targetRef===targetRef&&item.attained)?.progressError??0;
   const felt=Math.max(Math.max(0,attained("exploration","world:novelty"))/(1-floor),attained("mastery_itch","self:competence"),attained("closure","self:understanding"));
@@ -742,7 +748,7 @@ function sharedAsFelt(drives,{percept,policy,urgeProjection}){
   const novelty=percept.exploration.novelty;
   const before=Math.max(novelty!==undefined&&novelty>floor?(novelty-floor)/(1-floor):0,percept.mastery.competence,percept.closure.understood);
   const gene=(urgeProjection??[]).find(item=>item.family==="social_contact")??null;
-  const {threshold}=inheritedFelt({pressure:0,positions:gene===null||policy.inheritedSpread===0?null:gene.positions,inheritedSpread:policy.inheritedSpread});
+  const {threshold}=inheritedFelt({pressure:0,positions:developed(gene===null||policy.inheritedSpread===0?null:gene.positions,development?.social_contact),inheritedSpread:policy.inheritedSpread});
   return drives.map(item=>{
     if(item.family!=="social_contact"||item.targetRef!=="self:share"||before<=0)return item;
     const pressure=round(Math.min(1,item.pressure*Math.min(1,felt)/Math.min(1,before)));

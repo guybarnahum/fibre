@@ -20,6 +20,7 @@ import { HAPPENINGS, TONES, feltForOther, normalizeHappening } from "#core/src/h
 import { NOVELTY_OF, competenceFrom, noveltyFrom } from "#core/src/learning-level.mjs";
 import { standingPercept } from "#core/src/regard.mjs";
 import { feltIntensity } from "#core/src/felt-intensity.mjs";
+import { feltLedgerRows } from "#core/src/development.mjs";
 import { feltForOthers, feltSocialBody, feltTowardPeople } from "fibre/world-kernel/lived-now-contracts";
 
 // What may happen in a childhood episode, in core's vocabulary (ADR-0052 §2),
@@ -71,8 +72,11 @@ export const intensityOf = (frame, concerned = new Set()) => feltIntensity(frame
 //   well again at something it had done before (World fact).
 //   social: what the shared social Body holds of the people in it and of those
 //   it misses (childhood-bonds.mjs), read just before the moment.
+//   development: what the years so far did to this Body (core development.mjs).
+// Returns the frame, the Body's words, how strongly it was moved, and the
+// felt ledger rows of the moment (the drives that clearly moved it).
 export function livedMoment({ at, episodeRef, happenings = [], present = [], firstTime = false, deeper = false,
-  genome = {}, organismPolicy = DEFAULT_ORGANISM_POLICY, social = null }) {
+  genome = {}, organismPolicy = DEFAULT_ORGANISM_POLICY, social = null, development = null }) {
   const lived = happenings.filter((h) => HAPPENINGS[h?.happened]).map((h) => normalizeHappening({
     at, channel: "met", happened: h.happened, source: episodeRef,
     subject: h.to === "self" || !h.to ? "self" : personRef(h.to),
@@ -107,10 +111,11 @@ export function livedMoment({ at, episodeRef, happenings = [], present = [], fir
     ...(social?.trust?.length > 0 ? { trust: social.trust } : {}),
   };
   const frame = evaluateIntrinsicRegulation({ perceptFrame, runtimeBaselines: genome.runtimeBaselines ?? {},
-    urgeProjection: genome.urgeProjection ?? null, organismPolicy });
+    urgeProjection: genome.urgeProjection ?? null, organismPolicy, development });
   const concerned = new Set([...present.map(personRef), ...(social?.lost ?? []),
     ...(social?.bonds ?? []).filter((b) => b.present).map((b) => b.personRef)]);
-  return Object.freeze({ frame, felt: feltWords(frame, names), intensity: intensityOf(frame, concerned) });
+  return Object.freeze({ frame, felt: feltWords(frame, names), intensity: intensityOf(frame, concerned),
+    ledger: feltLedgerRows(frame, { at, channel: "lived", sourceRef: episodeRef, concerned }) });
 }
 
 // The Body's words for the moment, by the present's own renderers: lines of
@@ -130,8 +135,8 @@ function feltWords(frame, names) {
 
 // How the Body is between moments, at the start of a stretch of years: what
 // it is hungry for, as it is inherited to be (nothing new has come lately).
-export function bodyBetween({ at, genome = {}, organismPolicy = DEFAULT_ORGANISM_POLICY }) {
+export function bodyBetween({ at, genome = {}, organismPolicy = DEFAULT_ORGANISM_POLICY, development = null }) {
   const frame = evaluateIntrinsicRegulation({ perceptFrame: { asOf: at, evidenceRefs: ["self:between"], exploration: { novelty: 0 } },
-    runtimeBaselines: genome.runtimeBaselines ?? {}, urgeProjection: genome.urgeProjection ?? null, organismPolicy });
+    runtimeBaselines: genome.runtimeBaselines ?? {}, urgeProjection: genome.urgeProjection ?? null, organismPolicy, development });
   return Object.freeze(feltSocialBody(frame));
 }

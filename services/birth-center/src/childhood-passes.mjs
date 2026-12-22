@@ -22,6 +22,7 @@ import { householdPastimesFor, localAffordancesFor } from "./childhood-affordanc
 import { CHILDHOOD_HAPPENINGS, CHILDHOOD_HAPPENING_WORDS, bodyBetween, doingKey, livedMoment } from "./childhood-body.mjs";
 import { createChildhoodSocialLife } from "./childhood-bonds.mjs";
 import { DEFAULT_ORGANISM_POLICY } from "#core/src/organism-policy.mjs";
+import { developmentFrom } from "#core/src/development.mjs";
 
 const str = (max) => ({ type: "string", minLength: 1, maxLength: max });
 const nstr = (max) => ({ anyOf: [str(max), { type: "null" }] });
@@ -196,13 +197,21 @@ export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter
   // The people of this childhood as its Body comes to hold them (the shared social Body).
   const social = createChildhoodSocialLife({ members: household.members, birthDate, genome, organismPolicy });
   const episodes = [], memories = [], offeredByWindow = [];
+  // What moved the Body, moment by moment; later years are felt by the Body
+  // these years made (development; nothing changes at plasticity 0).
+  const feltLedger = [];
+  const developedAt = (at) => {
+    const offsets = developmentFrom({ ledger: feltLedger, at, birthDate, policy: organismPolicy });
+    return Object.keys(offsets).length === 0 ? null : offsets;
+  };
   const doings = new Map();
   for (const lifeWindow of lifeWindowsAll) {
     windowId = lifeWindow.windowId;
     const offered = offersFor({ threadId: thread.threadId, seed, window: lifeWindow });
     offeredByWindow.push({ windowId, offered: offered.map((o) => o.structureId) });
     const situation = lifeCourse.windows.find((w) => w.windowId === windowId)?.situation ?? "";
-    const bodyNow = bodyBetween({ at: momentAt(birthDate, lifeWindow.minAge), genome, organismPolicy });
+    const windowAt = momentAt(birthDate, lifeWindow.minAge);
+    const bodyNow = bodyBetween({ at: windowAt, genome, organismPolicy, development: developedAt(windowAt) });
     const realized = await call("genesis.childhood-episodes", { facts, household: { members: household.members, home: household.home },
       window: { windowId, ages: `${Math.floor(lifeWindow.minAge)}–${Math.floor(lifeWindow.maxAge)}`, situation },
       offered: offered.map(({ structureId, abstractSituation }) => ({ structureId, abstractSituation })), around, pastimes,
@@ -217,7 +226,8 @@ export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter
       const at = momentAt(birthDate, lifeWindow.minAge + ((index + 0.5) / all.length) * span);
       const held = social.live({ at, episodeRef: episodeId, present: episode.people, happenings: episode.happenings });
       const lived = livedMoment({ at, episodeRef: episodeId, happenings: episode.happenings, present: episode.people,
-        firstTime, deeper, genome, organismPolicy, social: held });
+        firstTime, deeper, genome, organismPolicy, social: held, development: developedAt(at) });
+      feltLedger.push(...lived.ledger);
       if (!doings.has(key)) doings.set(key, { doing: episode.doing, times: [] });
       doings.get(key).times.push({ windowId, episodeId, intensity: lived.intensity, felt: lived.felt });
       const offer = offered.find((o) => o.structureId === episode.structureId) ?? null;
@@ -280,6 +290,6 @@ export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter
     entryAge,
     household: { ...household, entryAge, strata },
     lifeCourse: { ...lifeCourse, witnessDigest, offered: offeredByWindow, around, kept },
-    episodes, memories, formation, quality,
+    episodes, memories, formation, feltLedger, quality,
   });
 }

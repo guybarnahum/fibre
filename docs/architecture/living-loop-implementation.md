@@ -37,8 +37,8 @@ New module names below are proposals. They are written without paths because the
 |---|---|---|
 | Imagined channel | `core/src/happening.mjs` | add `imagined` to channels with a vividness between `read` and `recalled` (design §10.5); never a direct channel |
 | Felt intensity | `core/src/felt-intensity.mjs` | exists (`6e4759b`); reused for per-option felt stake |
-| Development | new core module for development, plus `core/src/intrinsic-regulation.mjs` | `developmentFrom({ ledger, at, urgeProjection, policy, birthDate })` returns per-family offsets; `feltUrges` reads position + offset; nothing changes when `plasticity` is 0 |
-| Organism policy fields | `core/src/organism-policy.mjs` | add a consolidated share for development and a sensitive-period curve (D3); optional fields, so existing policies stay valid |
+| Development (built Dec 22) | `core/src/development.mjs`, plus `core/src/intrinsic-regulation.mjs` | `feltLedgerRows(frame, …)` and `developmentFrom({ ledger, at, birthDate, policy })` return per-family offsets for gain, felt threshold and persistence; `feltUrges` reads position + offset; nothing changes when `plasticity` is 0 |
+| Sensitive periods (built Dec 22) | species constants in `core/src/development.mjs` | consolidated share by age and the slow half-life (D3); no policy field yet, so the World policy is unchanged |
 | Closure decisions item | `core/src/percept-frame-normalization.mjs`, `core/src/intrinsic-regulation.mjs` | closure percept gains decisions items `{ decisionRef, pull, evidenceRefs }`, felt by the closure family's `decisions` direction (D6) |
 | Self-betrayal | `core/src/intrinsic-regulation.mjs` | a remorse trigger `broken_faith` with `anyOrientation` for a chosen option that contradicts an identification (B4); no library change |
 
@@ -62,10 +62,10 @@ New module names below are proposals. They are written without paths because the
 | Change | Where |
 |---|---|
 | Identifications at formation: 2–5, citing memories; kept only when grounded in moving memories (built Dec 22) | `services/birth-center/src/childhood-passes.mjs`, formation prompt |
-| Ledger rows from childhood moments (moving drives saved per episode) | `services/birth-center/src/childhood-body.mjs`, `services/birth-center/src/childhood-passes.mjs` |
-| Development within childhood (later windows felt by the developed Body) | `services/birth-center/src/childhood-body.mjs` (passes offsets to core) |
+| Ledger rows from childhood moments (built Dec 22; candidate `feltLedger`) | `services/birth-center/src/childhood-body.mjs`, `services/birth-center/src/childhood-passes.mjs` |
+| Development within childhood (built Dec 22; later years felt by the developed Body, off at plasticity 0) | `services/birth-center/src/childhood-body.mjs` (passes offsets to core) |
 | Light decision form in episodes (habit and identifications so far) | `services/birth-center/src/childhood-passes.mjs`, episodes prompt |
-| Admission of identifications and ledger rows (B); candidate shape `formation.identifications = [{ claim, figure, stance, provenanceKind, sourceMemoryRefs }]`, provenance in `relational`, `intellectual_formation`, `upbringing_cultural`, `historical_experienced` | `tools/population-lab/pilot-re-genesis-admit.mjs` (G8) |
+| Admission of identifications (done, `dade6bd`) and ledger rows (B; candidate `feltLedger` rows `{ at, family, triggerKind, targetKind, valence, strength, channel, sourceRef }`, `sourceRef` an episode id); candidate shape `formation.identifications = [{ claim, figure, stance, provenanceKind, sourceMemoryRefs }]`, provenance in `relational`, `intellectual_formation`, `upbringing_cultural`, `historical_experienced` | `tools/population-lab/pilot-re-genesis-admit.mjs` (G8) |
 
 ## 3. Data
 
