@@ -233,3 +233,70 @@ Please review adversarially, as I did in §9, and add your findings as §12. In 
 - **Your track's data:** whether the Library, the economy and hearsay can supply the Self-interest voice's evidence (A2).
 - **The decision-call map (B1):** which calls carry which voices, and which conduct rules each retires.
 - **Anything here that is a shortcut** around the Body or the Living Loop, or that duplicates existing machinery.
+
+## 12. Audit (Gemini, Track B, Dec 22, against main `d0e9b99`)
+
+Adversarial vision-effectiveness review of §1–§11 using the Fibre review vocabulary (`Inert`, `Context-only`, `Exogenous`, `Decorative`, `Notarial`, `Narrowing`, `Contradiction`), grounded in live staging measurements (Day 2, Dec 21) and current World Kernel / Work Market / Library code.
+
+### Blocking
+
+- **G1. Bench-to-World mismatch (`Narrowing` / `Decorative` risk on A3).** Auditing §8's 24 Decision Bench cases against what the World can actually enact and answer with real consequences today splits them sharply:
+  - **Closed World consequences exist today (~8 cases + controls):**
+    - `#3` (who watches — `standing_flare` + co-present witnesses);
+    - `#11` (rested vs exhausted — `social_energy`, plus `rest` later);
+    - `#13` & `#16` (self-image tension + repeat temptation after `remorse`);
+    - `#15` (breaking a promise to a close friend vs acquaintance — `appointments` + relational ledger `kept`/`broken` + `trust`/`remorse`);
+    - `#17`–`#18` (reversibility & deferral under deadline — `interior.work-offer` escrow/deadlines, `interior.flight-plan`);
+    - `#19` (whom to ask — `contact.decision` + `regardOf` + `asked_advice` standing cost);
+    - `#23` (habit with bad track record — enacted history);
+    - `#24` (controls).
+  - **No World mechanic exists today (14 cases — Bench-only until built):** found wallets, cash-in-hand, shoplifting, shopkeepers, guards/cameras, kiosk change, bakery impulse (`#1`, `#2`, `#4`, `#6`, `#7`, `#8`, `#9`, `#20`); NPC crowds, public harassment, line-cutting (`#5`, `#12`); non-Work-Market bosses & school truancy (`#14`, `#22`); probabilistic minibus failure (`#10`).
+  - **Fix:** Keep 2–3 street-dilemma probes (`#1`/`#2`/`#13`) in Step 0 to test whether base-model ethics flatten voices (A1), **and add Fibre-native Bench cases that already have closed World consequences today**:
+    1. *Craft bluffing under pay pressure:* lucrative brief outside the Thread's readings/skills vs inside — answered by blind buyer judge, escrow refund, `corrected` happening, and Work CV hit;
+    2. *Promise vs pay:* skipping an agreed friend meeting vs acquaintance meeting for an urgent high-paying contract — answered by relational ledger `broken`, trust drop, and `remorse` (`broken_faith`);
+    3. *Unreliable buyer:* high-paying offer from a buyer with prior `corrected`/`broken` history vs steady buyer — answered by `stability`, `trust`, and escrow;
+    4. *Gossip / confidentiality:* sharing a cared-for Thread's private disclosure with a higher-standing peer — answered by ADR-0040 disclosure ledger + hearsay/trust fallout;
+    5. *Subcontract / asking:* asking a trusted friend vs a higher-standing expert on a real contract or open question (`asked_advice` standing cost vs craft standing).
+- **G2. Model-authored `fix` / `harm` / `doubt` floats (`Contradiction` risk with semantic-meaning invariant and A4/B2).** §3 asks cognition to write `[0, 1]` scalars (`fix`, `harm` per voice, `doubt`) and feeds them into `stake = doubt × harm × (0.25 + 0.75 × fix)`. LLMs are poorly calibrated on bare floats (clustering around `0.3`/`0.5`/`0.7`), which makes the thinking budget (§4) depend on synthetic numbers rather than lived semantics — conflicting with `AGENTS.md` (*"A derived category is never a safe stand-in for the semantic meaning it compresses"*) and duplicating A4 and B2.
+  - **Fix:** Drop LLM-authored `fix`/`harm`/`doubt` floats. Derive reversibility/commitment cost strictly from **Fibre-owned World priors** (A4: `reversible | costly_to_undo | irreversible`, from escrow/doors/appointments/home) and derive felt stake from **the regulation core's transient imagined channel** (`feltIntensity` on the imagined frame, B2/B3). Keep the Thread's own assessment of uncertainty and consequences in natural language.
+
+### Major
+
+- **G3. Shortcuts & duplicated machinery around the Body and existing stores.**
+  1. **Tints (§1) must not become a side-channel voice multiplier:** `mood` and `social_energy` (and later `rest`) already emit felt lines (`SOUR`, `SPIRITS`, `BATTERY`, `PATIENCE`) from the core. Do not build a numeric "voice loudness" formula outside the core (would violate ADR-0052). Let tints act strictly through their Body lines plus the species thinking budget (§4 reading drive levels, never genes).
+  2. **Habit (§2, B6) should project enacted history, not create a second behavior-weight store:** Fibre already records `flight_plan_records`, `PriorSocialChoicesThisVisit`, `thread_readings`, Work Market bids/outcomes, and `personHappenings` (and already derives `visits >= 3` in `feltOnPlaces` and `repeatedGround` from history). A mutable standalone `habit_strength` score risks hardening into a non-Body driver and violating M2 §I (*"Deleting a derived view must not erase the life beneath it"*). Derive habit strength and track record as a bounded projection over enacted history (cached only if strictly reconstructible).
+  3. **Open decisions list (§5, C2) overlaps `unresolvedIntentions`, intention `afterthoughts`, and `thread_reading_questions` (`closure`):** Before adding a new table polled every hour, unify open decisions with `unresolvedIntentions` / intention `afterthoughts` and schedule nudges/expiries through `thread_experience_pending_work` (`due_at`), with a zero-read fast path when a Thread has no open decisions.
+  4. **Retire remaining raw `interoception` leaks:** both `interior.flight-plan.md` (L15) and `interior.social-initiation.md` (L26) still explain raw numeric drive fields (`targetRef`, `feltDirection`, `standing_flare`) to cognition. Retiring raw `interoception` from both ensures the Body voice is 100% felt words across every decision call.
+- **G4. Track B data readiness for the Self-interest voice (A2).**
+  - **Economy (`work-market`, `banking`, `work-cv.mjs`) — READY NOW:** Buyer track records (`withMe` + public outcomes), FCR balance vs daily living cost, escrow rules, and verifiable Work CV supply real, Thread-owned odds and consequence evidence today. Make economic offers and bidding the primary live proving ground for Self-interest.
+  - **Library (`.fibre/library/library.sqlite`, 566 works) — `Context-only` / wrong source for personal odds:** The Library supplies craft competence (what a Thread can honestly deliver) and **Mind identifications** (`storyPeopleRead` with `struck: admire/dislike`), not personal odds like "will I get caught?" Using Library articles as Self-interest odds would be `Decorative`.
+  - **Hearsay (`thread_happenings` `told_about`, `hearsay.mjs`) — `Inert` in live staging today (0 producers):** Dec 14 and Day-1 scans found 0 Threads naming absent people, and P5b + G1 hearsay producer are not live yet. Hearsay can supply Self-interest evidence in Bench case `#8` (seeded on snapshot copies), but will not feed live Addis Threads until P5b + G1 ship.
+- **G5. Cost and DO SQLite budget reality check (B1, A4, C2).** Measured clean staging baseline (Day 2, Dec 21, 8 awake Addis Threads, zero rehearsals):
+  - **DO SQLite reads:** ~2.7–2.9M / 5.0M per day (~340k–360k reads/Thread-day; ~2.0M account headroom).
+  - **DO SQLite writes:** ~10.5–11.5k / 100k per day (~1,350 writes/Thread-day; ~88k account headroom).
+  - **Model spend:** ~$2.00–2.40/day across 8 Threads (~$0.25–0.30/Thread-day; ~90 calls/Thread-day, ~3,100 in / ~150 out tokens/call). Note: `cacheMode: explicit` on sparse hourly wakes currently spends ~48% of daily OpenAI cost on expired cache writes; flipping `lived-encounter-openai` to `cacheMode: implicit` frees ~$0.70–0.90/day immediately.
+  - **Budget rules for this design:**
+    1. **One choosing call by default (Fibre-assembled voices, A1):** assembling Body (core words), Mind (`identityStore` identifications), Self-interest (World economy/track-record/hearsay facts), and Their shoes (core imagined words) in code adds **0 extra model calls** and ~300–500 input tokens (+~$0.01–0.02/Thread-day).
+    2. **Reserve multi-call / adversarial voice separation strictly for Momentous + Conflicted decisions** (≤1–2/Thread-day: binding work contracts, deep Door openings/closings, major moves) so added spend stays ≤+$0.03/Thread-day and live latency on `visitor.reply` / `social.live-turn` is untouched.
+    3. **Zero hourly polling of `open_decisions`:** use `due_at` indexing in `thread_experience_pending_work` (≤5k reads/day across 8 Threads instead of scanning on every wake).
+- **G6. Concrete Decision-Call Map and Conduct-Rule Retirements (B1, C6).**
+
+| Cognition call | Cadence / Thread-day | Voice tier | World reversibility prior | Conduct rules retired (P6) |
+|---|---:|---|---|---|
+| `interior.work-offer` | 0–2 | **Full 4 voices** + put-it-off/ask (`clarify`/`counter`) | `costly_to_undo` (escrow + CV) | L11/L13 prescriptive acceptance/honesty nudges once Mind + Self-interest + buyer stability carry them |
+| `contact.decision` | 1–3 | **Full 4 voices** + §6 **Asking someone** | `reversible` / `costly_to_undo` (exposure, `asked_advice`) | L15–16 generic outreach cautions |
+| `interior.flight-plan` | 2–3 | **Full 4 voices** + Habit (enacted places) + pre-commitment | `reversible` (except agreed commitments) | **L15** raw `interoception`; **L31** hardcoded *"Do not revisit whether the Thread should honor an accepted commitment"* once `remorse` (`broken_faith`) + `broken` consequences are live |
+| `interior.social-response` | 1–4 | **Light** (Body + Mind + Their shoes; already has `defer`) | `reversible` | L14 generic civility/hospitality framing |
+| `interior.social-initiation` | 2–6 | **Light** (Body + Habit + Their shoes) | `reversible` | **L26** raw `interoception` drive schema; L13 generic engagement framing |
+| `interior.work-deliver` | 0–1 | **Light** (Body + Mind craft + Self-interest criteria) | `costly_to_undo` | — (craft execution, not option selection) |
+| `interior.commons-entry` | 1–2 | **Light** (Body + Habit) | `reversible` | — |
+| `social.live-turn`, `visitor.reply`, `visitor.speech` | 15–40 | **Body-only** (reflexive, live latency) | `reversible` (except sharp words) | `social.live-turn` L21–22 closing/disagreeing nudges |
+| `encounter.glance`, `encounter.attention`, `encounter.experience` | 10–25 | **Body + cued memory** (perception, not choice) | n/a | — |
+| `experience.consolidation`, `encounter.reading`, `social.meeting-proposal` | 5–15 | **Reflection / feedback writers** (not choice) | n/a | — (updates Mind identifications, memories, happenings) |
+
+### Minor
+
+- **G7. Step 0 probe design (`~$2`):** Run Step 0 with two arms right away — (a) **single choosing call with Fibre-assembled voice blocks** vs (b) **separated voice/adversarial framing** only if (a) collapses distinct Threads to identical prosocial answers — and include **at least two Fibre-native scenarios** (*craft bluffing on a paid brief*, *skipping an agreed friend meeting for urgent pay*) alongside *found wallet* so Step 0 validates real World differentiation immediately.
+- **G8. Childhood self-image seeding (B5) compatibility with Gate 2 admission:** When childhood formation adds structured identifications (`identityStore` assertions citing family members or story figures with `sourceReferences`), [pilot-re-genesis-admit.mjs](../../tools/population-lab/pilot-re-genesis-admit.mjs) will admit them directly into `identityStore` with `domain: "self_authored_identity"` (already retracted cleanly by `pilot-re-genesis-retraction.mjs`) — zero schema change needed on Track B.
+
+**Summary:** The four-voice architecture, habit-first framing, imagined channel on the core, and M2 unification hold strongly. Tightening **G1** (Fibre-native Bench cases with closed World consequences), **G2** (World priors + core imagined stake instead of LLM floats), **G3** (no parallel tint/habit stores, retire raw `interoception`), and **G5** (one choosing call by default + zero-poll `open_decisions`) keeps the design faithful to the Living Loop and well inside staging's 5M read and token budgets.
