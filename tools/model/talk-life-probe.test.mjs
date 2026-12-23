@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { VARIANTS, chooseTurns, lifeReport, ownPeople, speaksOfOwnLife } from "./talk-life-probe.mjs";
+import { ASKED, VARIANTS, asksAboutLife, chooseTurns, lifeReport, ownPeople, speaksOfOwnLife } from "./talk-life-probe.mjs";
 
 const input = {
   developedSelfEvidence: [
@@ -11,7 +11,8 @@ const input = {
   ],
   currentSituation: { since: "x", place: "Unity Park", activity: "Walk the gardens", purpose: "new faces", outwardActivity: "walking", wakefulness: "awake" },
   liveInteraction: { spokenSoFar: 3, body: ["Talking is tiring you; it takes effort now.", "You are hungry for new faces."] },
-  counterparties: [{ name: "Aster Kidane" }],
+  counterparties: [{ threadId: "thr_other", name: "Aster Kidane" }],
+  story: { beats: [{ actorThreadId: "thr_other", kind: "utterance", text: "Nice light." }] },
 };
 
 test("a turn speaks of its own life when it names its own people or its own past and home", () => {
@@ -38,4 +39,15 @@ test("the report counts spoken turns of the Thread's own life per arm", () => {
     { asWas: answer(null, false), life: answer("Liya painted signs.", true) }], ["life"]);
   assert.match(report, /\| asWas \| 2 \| 50% \| 0% \(0\) \|/u);
   assert.match(report, /\| life \| 2 \| 100% \| 100% \(2\) \|/u);
+});
+
+test("round 2: asked about its life, a life on its mind, and asking the other about theirs", () => {
+  const asked = VARIANTS.asked(input, 1);
+  assert.equal(asked.story.beats.at(-1).text, ASKED[1]);
+  assert.equal(asked.liveInteraction.opportunity.heardText, ASKED[1]);
+  assert.equal(asked.liveInteraction.heardSoFar.thr_other.text, ASKED[1]);
+  assert.equal(input.story.beats.length, 1, "the recorded turn was changed");
+  assert.match(VARIANTS.happening(input).developedSelfEvidence[0].text, /^This morning Liya was unwell/u);
+  assert.equal(asksAboutLife("Where did you grow up?"), true);
+  assert.equal(asksAboutLife("Do you like the carving?"), false);
 });

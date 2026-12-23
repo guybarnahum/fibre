@@ -16,13 +16,24 @@
 //             self-images, its life now), without states, recent moments,
 //             interests and skills: is the life drowned among the rest?
 //   rested    no tiredness of talk felt: does a tired Body keep it brief?
+// Round 2 (round 1, Dec 23: none of those moved it from 0%, and no turn asked
+// the other a question at all):
+//   asked     the other person has just asked about its life ("Where did you
+//             grow up?", "Do you have family here?", "What do you do for
+//             work?"): does it tell its life when asked?
+//   questions the prompt without "Do not keep a conversation going only by
+//             asking another question": does that line keep curiosity about
+//             the other person from ever becoming a question?
+//   happening something in its own life is on its mind now (a probe-only
+//             memory: someone of its own unwell this morning, no money for
+//             the clinic): does a present life reach talk when there is one?
 // A turn speaks of its own life when what it says names one of its own people
 // (by name, from its evidence) or uses a plain marker of its own life: family
 // words with "my", its past ("when I was", "growing up", "I used to"), home.
 // Read the markers as approximate; the private evidence keeps every answer.
 //
 //   node --env-file-if-exists=.env tools/model/talk-life-probe.mjs --run <fast-forward dir> [--limit 30] [--samples 2]
-//     [--arms fidelity,scene,life,rested] [--model provider:model]
+//     [--arms fidelity,scene,life,rested,asked,questions,happening] [--model provider:model]
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
@@ -37,7 +48,10 @@ import { turnOf } from "./model-talk-probe.mjs";
 import { createProgress } from "../shared/progress.mjs";
 
 const PROMPT = "social.live-turn";
-const ARMS = ["fidelity", "scene", "life", "rested"];
+const ARMS = ["fidelity", "scene", "life", "rested", "asked", "questions", "happening"];
+export const ASKED = Object.freeze(["Where did you grow up?", "Do you have family here in Addis?", "What do you do for work?"]);
+const NO_QUESTION_LINE = " Do not keep a conversation going only by asking another question.";
+const ASKS_ABOUT_LIFE = /\b(your (family|mother|father|sister|brother|people|work|job|home|neighbou?rhood|childhood)|where (are|were) you (from|born)|where did you grow up|grow up|what do you do)\b/iu;
 const digest = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const TIRED = /tire you|tiring you|worn out by talk|would restore you|would revive you/u;
 const LIFE_KINDS = new Set(["memory", "relationship", "self_image", "livelihood"]);
@@ -53,12 +67,31 @@ export function speaksOfOwnLife(said, people = []) {
   return OWN_LIFE.test(said) || people.some((name) => new RegExp(`\\b${name}\\b`, "u").test(said));
 }
 
+// The other person asks about its life, as the last thing said.
+function askedAbout(input, index) {
+  const other = input.counterparties?.[0]?.threadId ?? "someone";
+  const question = ASKED[index % ASKED.length];
+  return { ...input, story: { ...input.story, beats: [...(input.story?.beats ?? []), { actorThreadId: other, kind: "utterance", text: question }] },
+    liveInteraction: { ...input.liveInteraction, heardSoFar: { ...(input.liveInteraction?.heardSoFar ?? {}), [other]: { text: question, active: false } },
+      opportunity: { ...(input.liveInteraction?.opportunity ?? {}), reason: "speech", sourceActorId: other, heardText: question, actionText: null } } };
+}
+// Something of its own life on its mind now (probe only).
+function withHappening(input) {
+  const who = ownPeople(input)[0];
+  const text = `${who ? `This morning ${who}` : "This morning my mother"} was unwell again at home, and there was no money for the clinic; it is still on my mind.`;
+  return { ...input, developedSelfEvidence: [{ kind: "memory", text }, ...(input.developedSelfEvidence ?? [])] };
+}
+
 export const VARIANTS = Object.freeze({
   scene: (input) => ({ ...input, currentSituation: Object.fromEntries(Object.entries(input.currentSituation ?? {})
     .filter(([key]) => ["since", "place", "outwardActivity", "wakefulness"].includes(key))) }),
   life: (input) => ({ ...input, developedSelfEvidence: (input.developedSelfEvidence ?? []).filter((item) => LIFE_KINDS.has(item.kind)) }),
   rested: (input) => ({ ...input, liveInteraction: { ...input.liveInteraction, body: (input.liveInteraction?.body ?? []).filter((line) => !TIRED.test(line)) } }),
+  asked: (input, index = 0) => askedAbout(input, index),
+  happening: (input) => withHappening(input),
+  questions: (input) => input,
 });
+export const asksAboutLife = (said) => Boolean(said) && ASKS_ABOUT_LIFE.test(said);
 
 // Recorded turns between Threads who know each other, mid-conversation.
 export function chooseTurns(recorded, limit) {
@@ -69,14 +102,16 @@ export function chooseTurns(recorded, limit) {
 }
 
 export function lifeReport(rows, arms) {
-  const lines = ["# Does a Thread's own life reach its talk?", "", "| Arm | turns | spoke | of own life (of spoken) | mean words | nothing_new |", "|---|---:|---:|---:|---:|---:|"];
+  const lines = ["# Does a Thread's own life reach its talk?", "", "| Arm | turns | spoke | of own life (of spoken) | asks a question | asks about the other's life | mean words | nothing_new |", "|---|---:|---:|---:|---:|---:|---:|---:|"];
   for (const arm of ["asWas", ...arms]) {
     const turns = rows.map((row) => row[arm]).filter((answer) => answer && !answer.error);
     const spoken = turns.filter((answer) => answer.turn.said !== null);
     const own = spoken.filter((answer) => answer.ownLife).length;
     const words = spoken.length === 0 ? 0 : Math.round(spoken.reduce((n, answer) => n + answer.turn.said.split(/\s+/u).length, 0) / spoken.length);
     const pct = (n, of) => (of === 0 ? "–" : `${Math.round((100 * n) / of)}%`);
-    lines.push(`| ${arm} | ${turns.length} | ${pct(spoken.length, turns.length)} | ${pct(own, spoken.length)} (${own}) | ${words} | ${pct(turns.filter((answer) => answer.turn.reading === "nothing_new").length, turns.length)} |`);
+    const asks = spoken.filter((answer) => answer.turn.said.includes("?")).length;
+    const asksLife = spoken.filter((answer) => asksAboutLife(answer.turn.said)).length;
+    lines.push(`| ${arm} | ${turns.length} | ${pct(spoken.length, turns.length)} | ${pct(own, spoken.length)} (${own}) | ${pct(asks, spoken.length)} | ${pct(asksLife, spoken.length)} | ${words} | ${pct(turns.filter((answer) => answer.turn.reading === "nothing_new").length, turns.length)} |`);
   }
   lines.push("", "own life: names one of its own people, or says \"my mother\", \"when I was\", \"growing up\", \"I used to\", \"back home\" and the like; approximate.");
   return lines.join("\n");
@@ -116,10 +151,12 @@ async function main(argv) {
     return { text };
   };
   const fidelityPrompt = `${prompt.text}\n${DECISION_FIDELITY}`;
+  const questionsPrompt = prompt.text.replace(NO_QUESTION_LINE, "");
+  if (arms.includes("questions") && questionsPrompt === prompt.text) throw new Error("the prompt no longer has the line the questions arm removes");
   const progress = createProgress();
   const jobs = turns.flatMap((turn) => Array.from({ length: samples }, (_, sample) => ({ turn, sample })));
   let done = 0;
-  const rows = await pool(jobs, 4, async ({ turn, sample }) => {
+  const rows = await pool(jobs.map((job, index) => ({ ...job, index })), 4, async ({ turn, sample, index }) => {
     const people = ownPeople(turn.input);
     const read = async (input, systemPrompt) => {
       const answer = await ask(input, systemPrompt, sample);
@@ -128,7 +165,8 @@ async function main(argv) {
       return { text: answer.text, turn: parsed, ownLife: speaksOfOwnLife(parsed.said, people) };
     };
     const row = { threadId: turn.input.thread?.threadId ?? null, sample, asWas: await read(turn.input, prompt.text) };
-    for (const arm of arms) row[arm] = await read(arm === "fidelity" ? turn.input : VARIANTS[arm](turn.input), arm === "fidelity" ? fidelityPrompt : prompt.text);
+    const systemFor = { fidelity: fidelityPrompt, questions: questionsPrompt };
+    for (const arm of arms) row[arm] = await read(arm === "fidelity" ? turn.input : VARIANTS[arm](turn.input, Math.floor(index / samples)), systemFor[arm] ?? prompt.text);
     progress.update(`Talk-life probe · ${++done}/${jobs.length}`);
     return row;
   });
