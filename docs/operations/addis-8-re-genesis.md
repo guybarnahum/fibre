@@ -9,7 +9,7 @@ canonical: false
 
 | | |
 |---|---|
-| **Status** | Proposed (Claude, Dec 23), for Guy and Gemini. Nothing here has run on staging. |
+| **Status** | Proposed (Claude, Dec 23). G1 and G3 passed; G2 passed except talk topics (§3, result), which holds G5. Nothing has been applied on staging. |
 | **Decided** | [ADR-0053](../decisions/ADR-0053-childhood-that-forms-the-person.md) §5 and Guy's decisions of Dec 20: a clean start (the lived weeks are retracted, never deleted); varied entry ages with the Identity Card re-issued; rollout lab → fast-forward week → the Addis 8 → a 48 h watch → the other 80. This is the last time a living Thread's past is re-authored. |
 | **Reads with** | [Living Loop design](../architecture/living-loop-decisions.md) §1.1 (what worked) and the [implementation plan](../architecture/living-loop-implementation.md) §2.4 (the light tier, flag `livingLoopDecisions`). |
 
@@ -58,6 +58,21 @@ Compare with each other and with Day 1 of the old lives (the Dec 20 snapshot rea
 | Cost and writes | Thread-day cost and Durable Object writes within budget (implementation plan §9; the write diet ceilings). |
 
 Prerequisite (Track B): `world:fast-forward` must accept a childhood-lab working copy (it expects a staging snapshot with its `.json` meta), and the 8 must be awake in it at the re-genesis instant.
+
+### G2 result (Dec 23; lab run 9; arms A and B 7 days, B-with-Mind 3 days; about $40)
+
+| Measure | Result |
+|---|---|
+| Life | Passes. All 8 lived 110–125 moments over 5–10 places a week; 8/8 kept going to their livelihood places. A day-1 rehearsal first found the re-genesis left no present (fixed: a starting situation at the childhood home) and World continuations failing (fixed, `c79add1`). |
+| Cost | $0.28 per Thread-day off, $0.32 on (more approaches), $0.25 in the 3-day Mind run. |
+| The Day-1 register | Gone: claim and evidence talk 0–1% of utterances (Day 1: about half). |
+| Distinct lives | Strong in sociability: Bontu met others about 100 times in the week, Mikias never; he stays home and goes only where no one else goes. |
+| Decisions (B) | 404 recorded in the week, habit heard in 339; 0 choices outside options. |
+| The Mind | Not tested in the week (the lab copy was admitted before concerns were stored). Re-admitted and re-run 3 days: heard in 130/130 decisions; well placed in contact decisions (keeping a confidence), too broad in approaches (a family-rescue self-image heard for a museum remark). Fix: approaching someone concerns only respect and standing. |
+| **Talk topics** | **Fails.** In about 500 utterances, family 0–2%, childhood 0%, personal work talk near 0; they talk about what is in front of them, as strangers, and after a week still call each other by appearance (names in about 1%). Every live turn carries their memories, family, self-images and interests; the talk does not draw on them. Also: 80% of turns bring nothing new, no one holds their ground (0/188), and ongoing exchanges almost always continue (87–97%). |
+| Solitude | A Thread living alone forms no memories (Mikias and Kadir 0–1 in a week): memories form only from encounters. |
+
+**Decision:** the re-genesis path (G3–G4) goes on; the 8 do not wake (G5) until the talk gap is understood. A probe replays recorded live turns to separate the causes: the model's own small-talk register, staying strangers, and the moment crowding out the self.
 
 ## 4. G3: the apply path (to build)
 

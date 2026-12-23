@@ -5,8 +5,12 @@
 // recognized again (habit). Concerns use the self-image vocabulary (identity
 // domain self_authored_identity; Birth Center IDENTIFICATION_CONCERNS).
 const SITUATIONS = {
-  "social-initiation": { concerns: ["respect_and_standing", "fear_and_safety", "others_in_need"], key: ["towardThreadId", "placeRef"], fallback: "company" },
-  "social-response": { concerns: ["promises_and_loyalty", "respect_and_standing", "others_in_need"], key: ["fromThreadId"], fallback: "someone" },
+  // Approaching someone, or answering their approach, is about where one
+  // stands with people; a self-image about family in danger has nothing to
+  // say to a remark at a museum (re-genesis rehearsal, Dec 23: with fear and
+  // others-in-need here, every approach heard 2-3 such self-images).
+  "social-initiation": { concerns: ["respect_and_standing"], key: ["towardThreadId", "placeRef"], fallback: "company" },
+  "social-response": { concerns: ["promises_and_loyalty", "respect_and_standing"], key: ["fromThreadId"], fallback: "someone" },
   "contact-decision": { concerns: ["family_and_care", "promises_and_loyalty", "others_in_need"], key: ["towardThreadId"], fallback: "someone" },
   "flight-plan": { concerns: ["work_and_craft", "family_and_care", "promises_and_loyalty"], key: ["slot"], fallback: "day" },
   "commons-entry": { concerns: ["faith_and_belonging", "respect_and_standing"], key: ["placeRef"], fallback: "commons" },

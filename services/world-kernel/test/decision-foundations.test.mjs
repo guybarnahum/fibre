@@ -35,6 +35,7 @@ test("a voice with nothing of the Thread's own is silent, and only self-images t
   const own = identificationsOf(view);
   assert.equal(own.length, 3);
   assert.deepEqual(mindVoice(own, situationOf({ callKind: "work-offer" }).concerns), ["I know a lie can make someone pay for what I took"]);
+  assert.deepEqual(mindVoice(own, situationOf({ callKind: "social-initiation" }).concerns), ["I will not be talked over"]);
   assert.deepEqual(mindVoice(own, situationOf({ callKind: "commons-entry" }).concerns), ["I will not be talked over"]);
   assert.equal(mindVoice(own, null).length, 3, "live talk hears every self-image");
   const voices = assembleVoices({ body: ["  "], mind: [], selfInterest: ["3,000 birr is three weeks of what your household lives on."], theirShoes: ["You are not sorry to see him brought low."] });
