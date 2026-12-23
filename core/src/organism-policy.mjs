@@ -21,10 +21,15 @@ export function normalizeOrganismPolicy(value){
   // (a Body that seeks the new is lit up more by it), as a pressure already is.
   // On in the World from Dec 21 (Guy: "fix your observations"), shown by the
   // dry run (tools/dry-run/childhood-body.mjs) and lab run 5.
+  // livingLoopDecisions (Living Loop P2, Dec 22): optional boolean; when on,
+  // a Thread's decisions hear its own voices (its relevant self-images, its
+  // habit) and are recorded (world-kernel decision-light-tier.mjs). Off until
+  // the World is ready for it; how this species decides, not what it feels.
   const expected=["version","inheritedSpread","plasticity","plasticityHalfLifeDays","enabledFamilies","characterFormation",
     ...(raw.missingKeeps===undefined?[]:["missingKeeps"]),
     ...(raw.theirShoesAttitude===undefined?[]:["theirShoesAttitude"]),
-    ...(raw.satisfactionByGain===undefined?[]:["satisfactionByGain"])];
+    ...(raw.satisfactionByGain===undefined?[]:["satisfactionByGain"]),
+    ...(raw.livingLoopDecisions===undefined?[]:["livingLoopDecisions"])];
   if(Object.keys(raw).sort().join("|")!==expected.sort().join("|"))throw new TypeError("organism policy fields invalid");
   if(raw.version!=="1")throw new TypeError("organism policy version unsupported");
   const bounded=(name,n,min,max)=>{if(typeof n!=="number"||!Number.isFinite(n)||n<min||n>max)throw new TypeError(name+" out of bounds");return n};
@@ -36,6 +41,8 @@ export function normalizeOrganismPolicy(value){
     throw new TypeError("theirShoesAttitude must be boolean");
   if(raw.satisfactionByGain!==undefined&&typeof raw.satisfactionByGain!=="boolean")
     throw new TypeError("satisfactionByGain must be boolean");
+  if(raw.livingLoopDecisions!==undefined&&typeof raw.livingLoopDecisions!=="boolean")
+    throw new TypeError("livingLoopDecisions must be boolean");
   if(!Array.isArray(raw.enabledFamilies)||new Set(raw.enabledFamilies).size!==raw.enabledFamilies.length
     ||raw.enabledFamilies.some(family=>!URGE_FAMILY_BY_NAME.has(family)))
     throw new TypeError("organism policy enabledFamilies invalid");
@@ -54,6 +61,7 @@ export function normalizeOrganismPolicy(value){
     ...(raw.missingKeeps===undefined?{}:{missingKeeps:raw.missingKeeps}),
     ...(raw.theirShoesAttitude===undefined?{}:{theirShoesAttitude:raw.theirShoesAttitude}),
     ...(raw.satisfactionByGain===undefined?{}:{satisfactionByGain:raw.satisfactionByGain}),
+    ...(raw.livingLoopDecisions===undefined?{}:{livingLoopDecisions:raw.livingLoopDecisions}),
   });
 }
 

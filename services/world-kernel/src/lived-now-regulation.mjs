@@ -34,6 +34,7 @@ import {
 import { cachedExperienceStore, createBodyReadCache } from "./body-read-cache.mjs";
 import { stabilityPercept } from "./stability-body.mjs";
 import { meetingPercept } from "./meeting-body.mjs";
+import { configureLivingLoop } from "./living-loop-policy.mjs";
 
 export { classifyExplorationContinuity, createBodyReadCache, explorationContinuityForLivedHistory };
 
@@ -43,6 +44,7 @@ let organismPolicy=DEFAULT_ORGANISM_POLICY;
 export const missingKeeps=()=>organismPolicy.missingKeeps??1;
 export function configureWorldOrganismPolicy(value){
   organismPolicy=normalizeOrganismPolicy(value);
+  configureLivingLoop(organismPolicy);
 }
 // ---- Ambience: the place on the senses and the skin (dry run Nov 29) ----
 // The World's ambience words (World events v3) as the core's percepts: 0–1

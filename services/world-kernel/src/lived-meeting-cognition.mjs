@@ -160,6 +160,9 @@ export async function formSocialEncounterRequest({
     },
     sourceStores,
     modelAdapter,
+    decision:{ callKind:"social-initiation",
+      context:company?{ placeRef:situatedPercept.placeRef??situatedPercept.location?.placeRef??null }:{ towardThreadId:companyIds[0] },
+      options:acts, choiceOf:(result)=>result.act, whyOf:(result)=>result.reason },
   });
 
   assertPlainObject("social encounter request output", cognition.result);
@@ -272,6 +275,9 @@ async function formSocialResponse({
     adapter,
     sourceStores,
     modelAdapter,
+    decision:{ callKind:"social-response",
+      context:{ fromThreadId:socialRequest.initiatorThreadId??socialRequest.visitorPrincipal??null },
+      options:[...DECISIONS], choiceOf:(result)=>result.decision, whyOf:(result)=>result.reason },
   });
 
   assertPlainObject("meeting stance output", cognition.result);

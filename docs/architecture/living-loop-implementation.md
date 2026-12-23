@@ -22,7 +22,7 @@ New module names below are proposals. They are written without paths because the
 | **P0** | Decision probe run 1 (done Dec 22: **failed**, 3/4 scenarios flattened in both arms) | Guy ran | design §8.1 | $4–5 (spent) |
 | **P0b** (done, passed) | Chooser-sensitivity probe (design §11.4): contrasting voice sets, one voice at a time; fidelity framing; a second model. Probe run 1 failed (design §8.1) | A builds; Guy runs | Q1 passed Dec 22: gpt-5.6-sol with the fidelity framing moved 4/4 scenarios (design §8.1). All decision calls carry the fidelity framing | ≈ $5 |
 | **P1** (built Dec 22) | Foundations: felt ledger, development in core (off), Mind seeding in childhood, re-genesis retraction of Body records | A + B | development dry run bounded and differentiated; rebuild equality; lab run with identifications; clean lab copy (D4) | ≈ $4 (one lab run) |
-| **P2** (after the P0b gate, and Q3 on real data after P1) | Light tier: decision records, situation keys, habit projection, tier selection, voice assembly; integrate light-tier calls; retire raw interoception lines | A + B | Bench 10, 11, 23 plus the re-run probe with real identifications; cost within budget (§9) | ≈ $10 bench |
+| **P2** (gate passed Dec 22; in progress: foundations `8fe9952`; light tier in the social calls behind `livingLoopDecisions`) | Light tier: decision records, situation keys, habit projection, tier selection, voice assembly; integrate light-tier calls; retire raw interoception lines | A + B | Bench 10, 11, 23 plus the re-run probe with real identifications; cost within budget (§9) | ≈ $10 bench |
 | **P3** | Full tier: imagined channel (core), imagine call, per-option anticipation and Their shoes, separated voices, put it off with the closure item, asking, economic outcome links | A + B | Bench Fibre-native cases, 13–19, with M2 controls; cost | ≈ $20–40 bench |
 | **P4** | Mind growth and feedback: identifications in consolidation, self-betrayal, licensing, flight-plan L31 retired, development enabled (`plasticity` > 0) | A + B | longitudinal measures (design §8.3); Bench 16, 21; development dry run on the live cohort | ≈ $5 |
 | **P5** | Later: aspiration, conformity and authority, recall channel, likes, energy and rest urges, giving up, group decisions | A + B | per item | — |
@@ -66,6 +66,14 @@ New module names below are proposals. They are written without paths because the
 | Development within childhood (built Dec 22; later years felt by the developed Body, off at plasticity 0) | `services/birth-center/src/childhood-body.mjs` (passes offsets to core) |
 | Light decision form in episodes (habit and identifications so far) | `services/birth-center/src/childhood-passes.mjs`, episodes prompt |
 | Admission of identifications (done, `dade6bd`) and ledger rows (B; candidate `feltLedger` rows `{ at, family, triggerKind, targetKind, valence, strength, channel, sourceRef }`, `sourceRef` an episode id); candidate shape `formation.identifications = [{ claim, figure, stance, provenanceKind, concerns, sourceMemoryRefs }]` (concerns still to be stored at admission, Track B), provenance in `relational`, `intellectual_formation`, `upbringing_cultural`, `historical_experienced` | `tools/population-lab/pilot-re-genesis-admit.mjs` (G8) |
+
+### 2.4 The light tier as built (Dec 22)
+
+- **Flag:** organism policy `livingLoopDecisions` (optional boolean, absent = off), read through `living-loop-policy.mjs`.
+- **One hook for every interior decision call:** `runInteriorCognition({ …, decision })` with `decision = { callKind, context, subjectRef?, options, choiceOf(result), whyOf(result) }`. When the flag is on, `decision-light-tier.mjs` adds to the call's input `livingLoop.whoYouTakeYourselfToBe` (the self-images whose concerns meet the decision's) and `livingLoop.whatYouUsuallyDoHere` (habit, in plain words), each only when it has something; adds the fidelity framing to the system prompt; and records the choice (`recordDecision`, tier `light`). Off, the call is unchanged and nothing is recorded.
+- **Self-images are no longer general evidence** in interior calls (flag on or off): since admission they could enter any call as identity evidence, all of them, which is the Q3 run 1 failure. Now they speak only as the Mind of a decision they bear on.
+- **Wired:** `interior.social-initiation` (key: the person faced, or the place for a company) and `interior.social-response` (key: who asked). Gemini wires `interior.work-offer` and `interior.work-deliver` through the same hook with `subjectRef`.
+- **Not yet:** `interior.flight-plan` and `contact.decision` (next), the small Mind block in live talk (D13), outcome links for social choices (a meeting held, a greeting returned).
 
 ## 3. Data
 

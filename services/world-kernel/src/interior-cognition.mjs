@@ -17,6 +17,7 @@ import {
   sha256,
 } from "./persistence-common.mjs";
 import { THREAD_NATURE } from "./thread-nature.mjs";
+import { decisionSystemPrompt, prepareDecision, recordLightDecision } from "./decision-light-tier.mjs";
 
 export const INTERIOR_COGNITION_PROFILE = Object.freeze({
   id:"interior-cognition-single-episode",
@@ -185,7 +186,10 @@ function selectEvidence(threadId, sourceStores, policy, at, focus=null) {
     .filter((item) =>
       item.visibility !== "protected_source"
       && USABLE_IDENTITY_STATUS.has(item.status)
-      && BEHAVIORAL_IDENTITY.has(item.behavioralStatus))
+      && BEHAVIORAL_IDENTITY.has(item.behavioralStatus)
+      // Self-images speak only as the Mind of a decision they bear on
+      // (decision-light-tier.mjs; Living Loop W5), never as general evidence.
+      && item.kind !== "identification")
     .sort((left, right) => String(left.assertionId).localeCompare(String(right.assertionId)))
     .slice(0, policy.maximumIdentityAssertions)) {
     owned(threadId, "identity assertion", item.assertionId, item);
@@ -446,6 +450,9 @@ export async function runInteriorCognition({
   adapter,
   sourceStores,
   modelAdapter,
+  // A decision this call makes (Living Loop light tier): { callKind, context,
+  // subjectRef?, options, choiceOf(result), whyOf(result) }.
+  decision = null,
 } = {}) {
   assertId("Interior Cognition threadId", threadId);
   assertIsoTimestamp("Interior Cognition at", at);
@@ -459,6 +466,7 @@ export async function runInteriorCognition({
   const thread = worldStore.getThread(threadId);
   if (thread?.threadId !== threadId) throw new TypeError("Interior Cognition Thread source mismatch");
 
+  const prepared = prepareDecision({ threadId, at, decision, sourceStores });
   const profile = INTERIOR_COGNITION_PROFILE;
   const selected = selectEvidence(
     threadId,sourceStores,profile,at,
@@ -482,6 +490,7 @@ export async function runInteriorCognition({
     // Cited by short handles: record IDs are long and carry no meaning for
     // the Thread; each handle maps back to exactly one selected record.
     developedSelfEvidence:selected.evidence.map((item,index)=>({...item,ref:`e${index+1}`})),
+    ...(prepared?.input ? { livingLoop:prepared.input } : {}),
     concern:normalizedConcern,
     at,
   });
@@ -499,6 +508,7 @@ export async function runInteriorCognition({
     concern:normalizedConcern,
     adapterId:normalizedAdapter.id,
     evidenceRefs,
+    ...(prepared?.input ? { livingLoop:prepared.input } : {}),
   })).slice(0, 24)}`;
   // Monotonic timer for LLM call latency telemetry — never touches wall-clock World time.
   const startedAt = performance.now();
@@ -506,7 +516,7 @@ export async function runInteriorCognition({
   try {
     invocation = await modelAdapter.invoke({
       clientRequestId:requestId,
-      ...adapterPrompt(normalizedAdapter, threadId),
+      ...decisionSystemPrompt(prepared, adapterPrompt(normalizedAdapter, threadId)),
       cacheThrough:"developedSelfEvidence",
       input,
       responseSchema:responseSchema(normalizedAdapter),
@@ -555,6 +565,7 @@ export async function runInteriorCognition({
   const recalled=new Set(selected.evidence.filter(item=>item.kind==="memory").map(item=>item.ref));
   recallMemories({memoryStore:sourceStores.memoryStore,threadId,at,
     memoryIds:groundedRefs.filter(ref=>recalled.has(ref))});
+  recordLightDecision({ prepared, threadId, at, decision, result:output.result, sourceStores });
 
   return Object.freeze({
     threadId,
