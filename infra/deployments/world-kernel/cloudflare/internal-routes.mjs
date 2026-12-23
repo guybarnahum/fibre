@@ -36,6 +36,10 @@ import { THREAD_REPAIR_CONTRACT } from "#services/world-kernel/src/thread-genesi
 import { installWorldSchemas } from "#services/world-kernel/src/world-schema-installation.mjs";
 import { auditWorldIntegrityBatch } from "#services/world-kernel/src/world-integrity-audit.mjs";
 import {
+  THREAD_RE_GENESIS_ROUTE,
+  createThreadReGenesisApi,
+} from "#services/world-kernel/src/thread-re-genesis.mjs";
+import {
   resumeAlarmAfterSchemaInstall,
   installWorldSchemaForRevision,
 } from "./schema-lifecycle.mjs";
@@ -606,6 +610,44 @@ export async function handleWorldInternalRequest(host, request, url) {
   }
 
   const runtime = host.runtimeForRequest();
+  if (THREAD_RE_GENESIS_ROUTE.test(url.pathname)) {
+    const privateToken = typeof host.env?.FIBRE_PRIVATE_TOKEN === "string" ? host.env.FIBRE_PRIVATE_TOKEN : "";
+    if (!privateToken.trim()) {
+      return Response.json({ error: { code: "PRIVATE_TOKEN_REQUIRED" } }, { status: 403 });
+    }
+    const presentationBinding = host.env?.THREAD_PRESENTATION;
+    const reissueFidCard = presentationBinding && typeof presentationBinding.fetch === "function"
+      ? async ({ threadId, idempotencyKey }) => {
+        const upstream = await presentationBinding.fetch(new Request(
+          "https://thread-presentation.internal/internal/fid/reconcile",
+          {
+            method: "POST",
+            headers: {
+              Accept: "application/json",
+              "Content-Type": "application/json",
+              "x-fibre-private-token": privateToken,
+            },
+            body: JSON.stringify({ threadId, idempotencyKey, mode: "reissue" }),
+          },
+        ));
+        const payload = await upstream.json().catch(() => null);
+        if (!upstream.ok || payload?.ok !== true || !payload.result) {
+          throw new Error(`FID reissue failed with HTTP ${upstream.status}: ${JSON.stringify(payload)}`);
+        }
+        return payload.result;
+      }
+      : null;
+    const reGenesisApi = createThreadReGenesisApi({
+      storage: runtime.worldStorage,
+      privateToken,
+      reconcilePresentationIdentity: runtime.presentationDelivery
+        ? (threadId) => runtime.presentationDelivery.reconcileThreadPresentationIdentity(threadId)
+        : null,
+      reissueFidCard,
+    });
+    const reGenesisResponse = await reGenesisApi.fetch(request);
+    if (reGenesisResponse !== null) return reGenesisResponse;
+  }
   if (url.pathname === "/internal/reconciliation/stop" || url.pathname === "/internal/reconciliation/wake") {
     if (url.search !== "") return Response.json({ error: { code: "QUERY_NOT_SUPPORTED" } }, { status: 400 });
     if (request.method !== "POST") return Response.json({ error: { code: "METHOD_NOT_ALLOWED" } }, { status: 405 });

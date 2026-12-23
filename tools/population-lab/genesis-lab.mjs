@@ -39,6 +39,7 @@ function selectCohortThreads(db, { only = null, count = 8 } = {}) {
       t.state_json,
       r.fibre_identity_number,
       r.registration_id,
+      (SELECT g.genome_digest FROM symbolic_genomes g WHERE g.owner_kind='thread' AND g.owner_id=t.thread_id ORDER BY g.created_at DESC, g.genome_id DESC LIMIT 1) AS genome_digest,
       (SELECT COUNT(*) FROM current_situation_records cs WHERE cs.thread_id=t.thread_id) AS lived_situations,
       (SELECT MAX(established_at) FROM current_situation_records cs WHERE cs.thread_id=t.thread_id) AS last_lived_at
     FROM threads t
@@ -57,7 +58,7 @@ function selectCohortThreads(db, { only = null, count = 8 } = {}) {
       birthPlace: identity.birthPlace ?? null,
       fibreIdentityNumber: row.fibre_identity_number ?? null,
       registrationId: row.registration_id ?? null,
-      genomeDigest: state.symbolicGenome?.digest ?? state.symbolicGenome?.genomeDigest ?? null,
+      genomeDigest: row.genome_digest ?? state.symbolicGenome?.digest ?? state.symbolicGenome?.genomeDigest ?? null,
       livedSituations: Number(row.lived_situations ?? 0),
     });
   });

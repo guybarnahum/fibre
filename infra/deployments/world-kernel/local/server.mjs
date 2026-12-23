@@ -40,6 +40,10 @@ import { openContactStore } from "#services/world-kernel/src/contact-store.mjs";
 import { createContactWriteApi } from "#services/world-kernel/src/contact-write-api.mjs";
 import { openThreadLifeRestStore } from "#services/world-kernel/src/thread-life-rest-store.mjs";
 import { createThreadLifeRestWriteApi } from "#services/world-kernel/src/thread-life-rest-write-api.mjs";
+import {
+  THREAD_RE_GENESIS_ROUTE,
+  createThreadReGenesisApi,
+} from "#services/world-kernel/src/thread-re-genesis.mjs";
 import { createRelationshipInspectionApi,openRelationshipInspectionStore } from "#services/world-kernel/src/relationship-inspection.mjs";
 import { createPublicVisitorEncounterService } from "#services/world-kernel/src/public-visitor-encounter.mjs";
 import { createPublicVisitorEncounterWriteApi } from "#services/world-kernel/src/public-visitor-encounter-write-api.mjs";
@@ -119,7 +123,7 @@ const PUBLIC_VISITOR_ROUTES=new Set([
   "/internal/public-visitor-encounter/interrupt",
 ]);
 
-function attachWorldWriteApis(server,{contactApi,visitorApi,threadLifeApi,relationshipsApi}){
+function attachWorldWriteApis(server,{contactApi,visitorApi,threadLifeApi,relationshipsApi,reGenesisApi}){
   const handlers=server.listeners("request");
   if(handlers.length!==1)throw new Error("World write APIs require one existing request handler");
   const [baseHandler]=handlers;
@@ -127,6 +131,7 @@ function attachWorldWriteApis(server,{contactApi,visitorApi,threadLifeApi,relati
   const visitorHandler=visitorApi===null?null:createNodeServiceHandler({service:visitorApi});
   const lifeHandler=threadLifeApi===null?null:createNodeServiceHandler({service:threadLifeApi});
   const relationshipsHandler=relationshipsApi===null?null:createNodeServiceHandler({service:relationshipsApi});
+  const reGenesisHandler=reGenesisApi===null?null:createNodeServiceHandler({service:reGenesisApi});
   server.removeAllListeners("request");
   server.on("request",(request,response)=>{
     const path=new URL(request.url??"/","http://fibre.local").pathname;
@@ -135,6 +140,8 @@ function attachWorldWriteApis(server,{contactApi,visitorApi,threadLifeApi,relati
     if(lifeHandler!==null&&THREAD_LIFE_ROUTES.has(path))return lifeHandler(request,response);
     if(relationshipsHandler!==null&&path==="/internal/relationships")
       return relationshipsHandler(request,response);
+    if(reGenesisHandler!==null&&THREAD_RE_GENESIS_ROUTE.test(path))
+      return reGenesisHandler(request,response);
     return baseHandler(request,response);
   });
 }
@@ -559,8 +566,15 @@ export async function startWorldKernelFromEnvironment(
   const relationshipsApi=privateToken===null?null:createRelationshipInspectionApi({
     inspectionStore:relationshipInspectionStore,privateToken,
   });
-  if(contactApi!==null||visitorApi!==null||threadLifeApi!==null||relationshipsApi!==null){
-    attachWorldWriteApis(server,{contactApi,visitorApi,threadLifeApi,relationshipsApi});
+  const reGenesisApi=privateToken===null?null:createThreadReGenesisApi({
+    storage:worldStorage,
+    privateToken,
+    reconcilePresentationIdentity:presentationDelivery===null
+      ?null
+      :(threadId)=>presentationDelivery.reconcileThreadPresentationIdentity(threadId),
+  });
+  if(contactApi!==null||visitorApi!==null||threadLifeApi!==null||relationshipsApi!==null||reGenesisApi!==null){
+    attachWorldWriteApis(server,{contactApi,visitorApi,threadLifeApi,relationshipsApi,reGenesisApi});
   }
   const operationalService = attachOperationalService(server, service, {
     repairEnabled: adminToken !== null,
