@@ -39,13 +39,20 @@
 // and only toward someone still new or long unseen:
 //   curious     "They are still new to you, and you are drawn to find out who they are."
 //   catchingUp  "It has been a long time since you were with them; you want to hear what has happened in their life."
+// Round 5 (round 4: the curiosity line moved questions little, 4%; the
+// catching-up line, which names their life, 21%; and in the World the
+// curiosity line never reached a live turn: liveTurnSocialBody keeps four
+// lines and ranks it below tiredness, wanting to leave and unease). The
+// curiosity felt, in words that name what it wants to know:
+//   curiousLife  "They are still new to you; you would like to hear about their life."
+//   knownLittle  "You have met them often, but you know little of their life; you would like to hear about it."
 // A turn speaks of its own life when what it says names one of its own people
 // (by name, from its evidence) or uses a plain marker of its own life: family
 // words with "my", its past ("when I was", "growing up", "I used to"), home.
 // Read the markers as approximate; the private evidence keeps every answer.
 //
 //   node --env-file-if-exists=.env tools/model/talk-life-probe.mjs --run <fast-forward dir> [--limit 30] [--samples 2]
-//     [--arms fidelity,scene,life,rested,asked,questions,happening,known,curious,catchingUp] [--model provider:model]
+//     [--arms fidelity,scene,life,rested,asked,questions,happening,known,curious,catchingUp,curiousLife,knownLittle] [--model provider:model]
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
@@ -60,7 +67,9 @@ import { turnOf } from "./model-talk-probe.mjs";
 import { createProgress } from "../shared/progress.mjs";
 
 const PROMPT = "social.live-turn";
-const ARMS = ["fidelity", "scene", "life", "rested", "asked", "questions", "happening", "known", "curious", "catchingUp"];
+const ARMS = ["fidelity", "scene", "life", "rested", "asked", "questions", "happening", "known", "curious", "catchingUp", "curiousLife", "knownLittle"];
+export const CURIOUS_LIFE_LINE = "They are still new to you; you would like to hear about their life.";
+export const KNOWN_LITTLE_LINE = "You have met them often, but you know little of their life; you would like to hear about it.";
 export const CURIOUS_LINE = "They are still new to you, and you are drawn to find out who they are.";
 export const CATCHING_UP_LINE = "It has been a long time since you were with them; you want to hear what has happened in their life.";
 const feltNow = (input, line) => ({ ...input, liveInteraction: { ...input.liveInteraction, body: [...(input.liveInteraction?.body ?? []), line] } });
@@ -107,6 +116,8 @@ export const VARIANTS = Object.freeze({
   questions: (input) => input,
   curious: (input) => feltNow(input, CURIOUS_LINE),
   catchingUp: (input) => feltNow(input, CATCHING_UP_LINE),
+  curiousLife: (input) => feltNow(input, CURIOUS_LIFE_LINE),
+  knownLittle: (input) => feltNow(input, KNOWN_LITTLE_LINE),
   known: (input, _index, livesOf = new Map()) => {
     const other = input.counterparties?.[0];
     const life = livesOf.get(other?.threadId);

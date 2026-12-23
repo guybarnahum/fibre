@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ASKED, CURIOUS_LINE, VARIANTS, asksAboutLife, chooseTurns, lifeReport, livesOf, ownPeople, speaksOfOwnLife } from "./talk-life-probe.mjs";
+import { ASKED, CURIOUS_LINE, KNOWN_LITTLE_LINE, VARIANTS, asksAboutLife, chooseTurns, lifeReport, livesOf, ownPeople, speaksOfOwnLife } from "./talk-life-probe.mjs";
 
 const input = {
   developedSelfEvidence: [
@@ -61,5 +61,6 @@ test("round 3: knowing something the other once told of their life", () => {
 
 test("round 4: the Body's own curiosity toward the person, felt now", () => {
   assert.equal(VARIANTS.curious(input).liveInteraction.body.at(-1), CURIOUS_LINE);
+  assert.equal(VARIANTS.knownLittle(input).liveInteraction.body.at(-1), KNOWN_LITTLE_LINE);
   assert.equal(input.liveInteraction.body.length, 2, "the recorded turn was changed");
 });
