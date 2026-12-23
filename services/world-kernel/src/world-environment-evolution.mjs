@@ -163,19 +163,22 @@ export function createWorldEnvironmentEvolution({
               assertExactKeys("World follow-up cognition",invocation.output,[
                 "outcome","occurrenceText","potentialObserverThreadIds",
               ]);
-              const output=invocation.output;
-              if(!["not_observable","no_change","changed"].includes(output.outcome)
-                ||!Array.isArray(output.potentialObserverThreadIds)){
+              const answered=invocation.output;
+              if(!["not_observable","no_change","changed"].includes(answered.outcome)
+                ||!Array.isArray(answered.potentialObserverThreadIds)){
                 throw new TypeError("World follow-up outcome is invalid");
               }
+              // The outcome is the World's answer: when nothing changed, any
+              // text or observers it also wrote describe nothing and are set
+              // aside, not failed on (re-genesis day-1 rehearsal, Dec 23: 30 of
+              // 34 continuations failed this way).
+              const output=answered.outcome==="changed"?answered
+                :{...answered,occurrenceText:null,potentialObserverThreadIds:[]};
               if(output.outcome==="changed"){
                 assertNonEmpty("World follow-up change",output.occurrenceText);
                 if(output.potentialObserverThreadIds.length===0){
                   throw new TypeError("World change requires a potentially perceiving Thread");
                 }
-              }else if(output.occurrenceText!==null
-                ||output.potentialObserverThreadIds.length!==0){
-                throw new TypeError("World non-event must not claim observers");
               }
               const byId=new Map(candidates.map((item)=>[item.threadId,item]));
               const selected=output.potentialObserverThreadIds.map((threadId)=>{

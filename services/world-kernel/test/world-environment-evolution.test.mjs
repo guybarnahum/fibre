@@ -270,10 +270,12 @@ test("World evolution with present but unexposed Threads admits no change",async
       memoryStore:f.memoryStore,
       modelAdapter:{async invoke(){
         calls++;
+        // The model also describes the unseen movement and names someone:
+        // the outcome stands, and what it wrote beside it is set aside.
         return {output:{
           outcome:"not_observable",
-          occurrenceText:null,
-          potentialObserverThreadIds:[],
+          occurrenceText:"The animal moves quietly behind the wall.",
+          potentialObserverThreadIds:[f.distant.threadId],
         }};
       }},
       now:()=>DUE,
