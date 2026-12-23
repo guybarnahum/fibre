@@ -9,6 +9,9 @@ import { installWorldSchemas } from "#services/world-kernel/src/world-schema-ins
 import { openWorldStore } from "#services/world-kernel/src/persistence.mjs";
 import { openLivedNowStore } from "#services/world-kernel/src/lived-now-store.mjs";
 import { openLivedExperienceStore } from "#services/world-kernel/src/lived-experience-store.mjs";
+import { openSituatedLifeStore } from "#services/world-kernel/src/situated-life-store.mjs";
+import { establishReGenesisStartingSituation } from "#services/world-kernel/src/childhood-places.mjs";
+import { resolveWorldPlace } from "#services/world-kernel/src/live-world-geography.mjs";
 import { livedPlanId } from "#services/world-kernel/src/lived-now.mjs";
 import { createLivedWorldProcesses } from "#services/world-kernel/src/lived-world-processes.mjs";
 import { createThreadJournalBook } from "#services/world-kernel/src/thread-journal-book.mjs";
@@ -206,6 +209,112 @@ test("world:fast-forward accepts childhood-lab working copies via --lab or --sna
     const viaFlag = resolveOrganismPolicy({ basePolicy: base, livingLoopDecisions: true });
     assert.equal(viaFlag.livingLoopDecisions, true);
     assert.equal(viaFlag.satisfactionByGain, true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("ensureLabCohortStartingSituations hydrates unlocated childhood homes and advances pre-epoch frontiers idempotently", async () => {
+  const { ensureLabCohortStartingSituations } = await import("./world-fast-forward.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "fibre-ff-lab-anchor-"));
+  try {
+    const dbPath = join(dir, "world.sqlite");
+    const storage = localWorldStateStorage(dbPath);
+    installWorldSchemas(storage);
+    const worldStore = openWorldStore(storage);
+    const experienceStore = openLivedExperienceStore(storage);
+    const livedNowStore = openLivedNowStore(storage);
+    const rawDb = new DatabaseSync(dbPath);
+    try {
+      const thread = structuredClone(seed);
+      thread.threadId = "thr_ff_lab_anchor_1";
+      worldStore.seedThread(thread);
+      const anchorEventId = worldStore.listEvents(thread.threadId)[0].eventId;
+      // Seed an Addis public venue so IANA time zone resolves from World truth.
+      livedNowStore.admitPublicPlace({
+        venueIdentity: "fixture:addis-museum",
+        displayName: "National Museum of Ethiopia",
+        streetAddress: "King George VI St",
+        locality: "Addis Ababa",
+        country: "Ethiopia",
+        countryCode: "ET",
+        lat: 9.038,
+        long: 38.762,
+        timeZone: "Africa/Addis_Ababa",
+        evidenceRef: "https://example.org/museum",
+        affordances: ["Viewing exhibits"],
+      });
+      // Simulate a pre-fix lab copy where childhood home was admitted with geography=null.
+      const unlocatedHome = resolveWorldPlace(rawDb, {
+        threadId: thread.threadId,
+        name: "Courtyard house in Piassa",
+        city: "Addis Ababa",
+        country: "Ethiopia",
+        kind: "place",
+        geography: null,
+      });
+      assert.equal(unlocatedHome.countryCode, null);
+      experienceStore.recordLivelihood({
+        threadId: thread.threadId,
+        livelihood: {
+          now: "Settling into Addis Ababa.",
+          rhythm: "Early mornings.",
+          hopes: "Good craft.",
+          worries: "Steady work.",
+          openQuestions: [],
+          place: unlocatedHome.ref,
+          placeRef: unlocatedHome.ref,
+        },
+        evidenceRefs: [anchorEventId],
+        formedBy: "formative_reflection",
+        sourceRef: "pilot_v4_livelihood",
+        asOf: "2026-12-22T00:00:00.002Z",
+      });
+    } finally {
+      rawDb.close();
+      livedNowStore.close();
+      experienceStore.close();
+      worldStore.close();
+    }
+
+    const first = ensureLabCohortStartingSituations({
+      storage,
+      databasePath: dbPath,
+      cohortIds: ["thr_ff_lab_anchor_1"],
+      reGenesisAt: "2026-12-22T00:00:00.000Z",
+      openWorldStore,
+      openLivedExperienceStore,
+      openLivedNowStore,
+      openSituatedLifeStore,
+      establishReGenesisStartingSituation,
+    });
+    assert.equal(first.createdCount, 1);
+    assert.equal(first.anchored.length, 1);
+
+    const checkStore = openLivedNowStore(storage);
+    try {
+      const sit = checkStore.getCurrentSituation("thr_ff_lab_anchor_1");
+      assert.ok(sit !== null && Date.parse(sit.establishedAt) >= Date.parse("2026-12-22T00:00:00.000Z"));
+      const hydrated = checkStore.getWorldPlace("thr_ff_lab_anchor_1", sit.location.placeRef);
+      assert.equal(hydrated.countryCode, "ET");
+      assert.equal(hydrated.timeZone, "Africa/Addis_Ababa");
+      assert.equal(checkStore.currentLocationTimeZone("thr_ff_lab_anchor_1"), "Africa/Addis_Ababa");
+    } finally {
+      checkStore.close();
+    }
+
+    const repeat = ensureLabCohortStartingSituations({
+      storage,
+      databasePath: dbPath,
+      cohortIds: ["thr_ff_lab_anchor_1"],
+      reGenesisAt: "2026-12-22T00:00:00.000Z",
+      openWorldStore,
+      openLivedExperienceStore,
+      openLivedNowStore,
+      openSituatedLifeStore,
+      establishReGenesisStartingSituation,
+    });
+    assert.equal(repeat.createdCount, 0, "repeat anchor is idempotent");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

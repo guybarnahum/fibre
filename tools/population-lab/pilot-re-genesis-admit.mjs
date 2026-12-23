@@ -8,7 +8,9 @@
 //   5. `autobiographical_memory_v2` records (core memories at higher salience),
 //   6. v4 object-level interests, practised skills, entry livelihood,
 //      self-authored childhood identifications (`self_authored_identity` / `identification`),
-//      and childhood felt ledger rows (`thread_felt_ledger`).
+//      childhood felt ledger rows (`thread_felt_ledger`), and
+//   7. the new life epoch's starting CurrentSituation at the admitted home
+//      (`lived_now_plans` -> `current_situation_records` -> `lived_now_next_boundaries`).
 // Preserves 100% of append-only history, civil identity, and genome; idempotent.
 import { DatabaseSync } from "node:sqlite";
 
@@ -34,7 +36,11 @@ import {
 } from "#services/world-kernel/src/autobiographical-memory-domain.mjs";
 import { openSituatedLifeStore } from "#services/world-kernel/src/situated-life-store.mjs";
 import { openLivedExperienceStore } from "#services/world-kernel/src/lived-experience-store.mjs";
-import { admitChildhoodPlaces } from "#services/world-kernel/src/childhood-places.mjs";
+import { openLivedNowStore } from "#services/world-kernel/src/lived-now-store.mjs";
+import {
+  admitChildhoodPlaces,
+  establishReGenesisStartingSituation,
+} from "#services/world-kernel/src/childhood-places.mjs";
 import { admitChildhoodHouseholdRelations } from "#services/world-kernel/src/childhood-household-relations.mjs";
 import { canonicalJson, sha256 } from "#services/world-kernel/src/persistence-common.mjs";
 
@@ -151,6 +157,7 @@ export function admitChildhoodV4Candidate({
   const memoryStore = openAutobiographicalMemoryStore(storage);
   const situatedLifeStore = openSituatedLifeStore(storage);
   const experienceStore = openLivedExperienceStore(storage);
+  const livedNowStore = openLivedNowStore(storage);
   const placeDb = new DatabaseSync(databasePath);
 
   try {
@@ -502,6 +509,25 @@ export function admitChildhoodV4Candidate({
       : { inserted: 0 };
     const feltLedgerRowsAdmitted = feltLedgerRes.inserted;
 
+    // 9. Establish the Thread's first authoritative CurrentSituation of the new
+    // life epoch at its admitted home (or livelihood place) through LivedNowStore
+    // so Day 1 planning begins from the new v4 home rather than a retracted
+    // pre-epoch place episode.
+    const homePlaceRef = placesResult?.home?.ref
+      ?? experienceStore.getCurrentLivelihood?.(threadId)?.placeRef
+      ?? null;
+    const startingSituation = homePlaceRef !== null
+      ? establishReGenesisStartingSituation({
+        livedNowStore,
+        database: placeDb,
+        threadId,
+        homePlaceRef,
+        anchorEventId,
+        startAt: nextIso(stamp, reGenesisAt),
+        earliestEpochAt: lifeEpoch ?? reGenesisAt,
+      })
+      : null;
+
     // Re-read Thread through WorldStore to verify full event-stream replay integrity.
     const verifiedThread = worldStore.getThread(threadId);
     return Object.freeze({
@@ -518,10 +544,14 @@ export function admitChildhoodV4Candidate({
       identificationsAdmitted,
       feltLedgerRowsAdmitted,
       livelihoodAdmitted,
+      startingSituationId: startingSituation?.situationId ?? null,
+      startingPlaceRef: startingSituation?.placeRef ?? null,
+      startingBoundaryDueAt: startingSituation?.nextBoundaryDueAt ?? null,
       version: verifiedThread.version,
     });
   } finally {
     placeDb.close();
+    livedNowStore.close?.();
     experienceStore.close?.();
     situatedLifeStore.close?.();
     memoryStore.close?.();

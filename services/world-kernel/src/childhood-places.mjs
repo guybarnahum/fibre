@@ -1,7 +1,9 @@
 // Role in Fibre: World Kernel admission of ADR-0053 childhood home, neighbourhood,
 // and recurring formative places into authoritative `world_places`,
-// `thread_known_places`, `place_episode_records`, and optional ADR-0051 place marks.
+// `thread_known_places`, `place_episode_records`, optional ADR-0051 place marks,
+// and the new life epoch's starting CurrentSituation at the admitted home.
 // Returning to an admitted childhood place cues recall through the normal World place path.
+import { resolveLocalityGeography } from "#core/src/locality-geography.mjs";
 import {
   assertId,
   assertIsoTimestamp,
@@ -11,6 +13,9 @@ import {
 } from "./persistence-common.mjs";
 import { resolveWorldPlace } from "./live-world-geography.mjs";
 import { placeEpisodeId } from "./situated-life-domain.mjs";
+import { livedPlanId, livedSituationId } from "./lived-now.mjs";
+import { nextLivedBoundary } from "./lived-now-boundary.mjs";
+import { worldTableExists } from "./world-state-storage.mjs";
 
 const MAX_RECURRING_PLACES = 4;
 const MIN_RECURRING_EPISODES = 2;
@@ -99,6 +104,91 @@ function recordEpisodeIfMissing({
   });
 }
 
+function lookupLocalityTimeZone(database, { threadId = null, locality, countryCode } = {}) {
+  if (!database || typeof database.prepare !== "function") return null;
+  if (locality && countryCode && worldTableExists(database, "world_public_places")) {
+    const pub = database.prepare(`
+      SELECT json_extract(record_json, '$.timeZone') AS tz
+      FROM world_public_places
+      WHERE country_code=? AND locality=? COLLATE NOCASE
+        AND json_extract(record_json, '$.timeZone') IS NOT NULL
+      LIMIT 1
+    `).get(countryCode, locality);
+    if (typeof pub?.tz === "string" && pub.tz.trim() !== "") return pub.tz.trim();
+  }
+  if (
+    threadId
+    && worldTableExists(database, "fibre_civil_registrations")
+    && worldTableExists(database, "live_world_contexts")
+  ) {
+    const ctx = database.prepare(`
+      SELECT c.time_zone AS tz
+      FROM fibre_civil_registrations r
+      JOIN live_world_contexts c ON c.source_world_ref=r.world_ref
+      WHERE r.thread_id=? AND c.time_zone IS NOT NULL
+      LIMIT 1
+    `).get(threadId);
+    if (typeof ctx?.tz === "string" && ctx.tz.trim() !== "") return ctx.tz.trim();
+  }
+  return null;
+}
+
+// Resolve canonical city geography (countryCode, centroid, IANA time zone) so
+// admitted childhood places connect to local public venues and civil time.
+export function resolveChildhoodCityGeography(
+  database,
+  { threadId = null, cityName, countryName, geography = null } = {},
+) {
+  if (geography !== null && geography !== undefined) return geography;
+  if (!cityName || !countryName) return null;
+  const known = resolveLocalityGeography(`${countryName}/${cityName}`);
+  if (known === null) return null;
+  const timeZone = known.timeZone
+    ?? lookupLocalityTimeZone(database, { threadId, locality: known.city, countryCode: known.countryCode });
+  return Object.freeze({
+    locality: known.city,
+    country: known.country,
+    countryCode: known.countryCode,
+    lat: known.lat,
+    long: known.long,
+    timeZone: timeZone ?? null,
+    evidenceRef: `fibre:locality-catalog:${known.countryCode}/${known.city}`,
+  });
+}
+
+// Hydrate any unlocated `world_places` known to a Thread (e.g. a pre-fix lab
+// copy where childhood places were admitted with `countryCode: null`).
+export function hydrateUnlocatedChildhoodPlaces(database, livedNowStore, threadId) {
+  assertId("hydrate places threadId", threadId);
+  const known = livedNowStore.listKnownPlaces(threadId, { limit: 64 });
+  let updated = 0;
+  for (const place of known) {
+    if (place.authority !== "world-place-v1") continue;
+    if (place.countryCode !== null && place.timeZone !== null) continue;
+    if (!place.locality || !place.country) continue;
+    const geo = resolveChildhoodCityGeography(database, {
+      threadId,
+      cityName: place.locality,
+      countryName: place.country,
+    });
+    if (geo === null) continue;
+    const name = place.placeKind === "city" ? place.locality : place.displayName;
+    const next = resolveWorldPlace(database, {
+      threadId,
+      name,
+      city: place.placeKind === "city" ? null : place.locality,
+      country: place.country,
+      kind: place.placeKind,
+      geography: geo,
+      parentRef: place.parentRef ?? null,
+    });
+    if (next.countryCode !== place.countryCode || next.timeZone !== place.timeZone) {
+      updated += 1;
+    }
+  }
+  return updated;
+}
+
 export function admitChildhoodPlaces({
   database,
   situatedLifeStore,
@@ -129,12 +219,18 @@ export function admitChildhoodPlaces({
   assertIsoTimestamp("childhood places recordedAt", recordedAt);
 
   const { city: cityName, country: countryName } = parseBirthPlace(birthPlace);
+  const resolvedGeography = resolveChildhoodCityGeography(database, {
+    threadId,
+    cityName,
+    countryName,
+    geography,
+  });
   const city = resolveWorldPlace(database, {
     threadId,
     name: cityName,
     country: countryName,
     kind: "city",
-    geography,
+    geography: resolvedGeography,
   });
 
   const neighbourhoodName = boundedLabel(household.home.neighbourhood, 120);
@@ -144,7 +240,7 @@ export function admitChildhoodPlaces({
     city: cityName,
     country: countryName,
     kind: "place",
-    geography,
+    geography: resolvedGeography,
     parentRef: city.ref,
   });
 
@@ -158,7 +254,7 @@ export function admitChildhoodPlaces({
     city: cityName,
     country: countryName,
     kind: "place",
-    geography,
+    geography: resolvedGeography,
     parentRef: neighbourhood.ref,
   });
 
@@ -200,7 +296,7 @@ export function admitChildhoodPlaces({
       city: cityName,
       country: countryName,
       kind: "place",
-      geography,
+      geography: resolvedGeography,
       parentRef: neighbourhood.ref,
     });
     recurringPlaces.push(place);
@@ -251,5 +347,173 @@ export function admitChildhoodPlaces({
     recurringPlaces: Object.freeze(recurringPlaces),
     placeEpisodes: Object.freeze(placeEpisodes),
     marks: Object.freeze(recordedMarks),
+  });
+}
+
+function ensurePrivateHomeAttestation({ livedNowStore, threadId, homePlaceRef, anchorEventId }) {
+  if (typeof livedNowStore.admitPrivatePlace !== "function") return;
+  if (livedNowStore.getPrivatePlace?.(threadId, homePlaceRef) !== null) return;
+  const homePlace = livedNowStore.getWorldPlace?.(threadId, homePlaceRef, { required: false }) ?? null;
+  if (
+    homePlace === null
+    || !homePlace.locality
+    || !homePlace.country
+    || !homePlace.countryCode
+    || !homePlace.timeZone
+  ) {
+    return;
+  }
+  livedNowStore.admitPrivatePlace({
+    threadId,
+    placeRef: homePlaceRef,
+    specificPlace: homePlace.displayName,
+    streetAddress: null,
+    locality: homePlace.locality,
+    country: homePlace.country,
+    countryCode: homePlace.countryCode,
+    lat: null,
+    long: null,
+    timeZone: homePlace.timeZone,
+    evidenceRef: anchorEventId,
+    publicGranularity: "city",
+  });
+}
+
+// Establish a re-gen'd Thread's first authoritative CurrentSituation of its new
+// life epoch at its admitted home, strictly append-only through LivedNowStore
+// (recordPlan -> enactCurrentSituation -> scheduleNextLivedBoundary). Leaves all
+// pre-epoch situations intact while advancing the frontier and wake queue so
+// Day 1 Flight Plan cognition starts from the new v4 home rather than a
+// retracted pre-epoch place episode. Idempotent across repeat admissions.
+export function establishReGenesisStartingSituation({
+  livedNowStore,
+  database = null,
+  threadId,
+  homePlaceRef,
+  anchorEventId,
+  startAt,
+  earliestEpochAt = startAt,
+  horizonMs = 60_000,
+} = {}) {
+  if (!livedNowStore || typeof livedNowStore.recordPlan !== "function"
+    || typeof livedNowStore.enactCurrentSituation !== "function") {
+    throw new TypeError("establishReGenesisStartingSituation requires livedNowStore");
+  }
+  assertId("re-genesis starting situation threadId", threadId);
+  assertId("re-genesis starting situation homePlaceRef", homePlaceRef);
+  assertId("re-genesis starting situation anchorEventId", anchorEventId);
+  assertIsoTimestamp("re-genesis starting situation startAt", startAt);
+  assertIsoTimestamp("re-genesis starting situation earliestEpochAt", earliestEpochAt);
+  if (!Number.isSafeInteger(horizonMs) || horizonMs < 1_000 || horizonMs > 3_600_000) {
+    throw new TypeError("re-genesis starting situation horizonMs must be 1000-3600000");
+  }
+
+  if (database !== null) {
+    hydrateUnlocatedChildhoodPlaces(database, livedNowStore, threadId);
+  }
+
+  const current = livedNowStore.getCurrentSituation(threadId);
+  if (current !== null && Date.parse(current.establishedAt) >= Date.parse(earliestEpochAt)) {
+    if (current.phase === "at_place" && current.location?.placeRef === homePlaceRef) {
+      ensurePrivateHomeAttestation({ livedNowStore, threadId, homePlaceRef, anchorEventId });
+    }
+    const boundary = livedNowStore.inspectLivedBoundary?.(threadId) ?? null;
+    if (boundary?.situationId !== current.situationId || boundary.dueAt === null) {
+      const dueAt = nextLivedBoundary(livedNowStore, current);
+      if (dueAt !== null) {
+        livedNowStore.scheduleNextLivedBoundary({
+          threadId,
+          situationId: current.situationId,
+          dueAt,
+        });
+      }
+    }
+    return Object.freeze({
+      planId: current.sourcePlanRefs[0] ?? null,
+      situationId: current.situationId,
+      placeRef: current.location?.kind === "place" ? current.location.placeRef : null,
+      establishedAt: current.establishedAt,
+      nextBoundaryDueAt: livedNowStore.inspectLivedBoundary?.(threadId)?.dueAt ?? null,
+      created: false,
+    });
+  }
+
+  const horizonEnd = new Date(Date.parse(startAt) + horizonMs).toISOString();
+  const sourceReferences = [...new Set([anchorEventId, homePlaceRef])];
+  const planId = livedPlanId({
+    kind: "pilot_re_genesis_v4",
+    threadId,
+    startAt,
+    homePlaceRef,
+  });
+  const plan = livedNowStore.recordPlan({
+    planId,
+    kind: "personal",
+    subjectThreadId: threadId,
+    owner: { partyId: threadId, kind: "thread" },
+    authoredAt: startAt,
+    horizonStart: startAt,
+    horizonEnd,
+    stops: [{
+      startAt,
+      endAt: horizonEnd,
+      physicalPlaceRef: homePlaceRef,
+      mediatedContext: null,
+      activity: "At home, beginning the day.",
+      outwardActivity: "at home",
+      wakefulness: "awake",
+      purpose: "Beginning the day from home.",
+      companionRefs: [],
+      travelFromPrevious: null,
+    }],
+    sourceReferences,
+    cognition: {
+      provider: "fibre-birth-center-v4",
+      modelId: "pilot_re_genesis",
+      providerRequestId: null,
+    },
+  });
+
+  const situationId = livedSituationId({
+    kind: "pilot_re_genesis_v4",
+    threadId,
+    at: startAt,
+    governingPlanRef: plan.planId,
+  });
+  const situation = livedNowStore.enactCurrentSituation({
+    threadId,
+    situationId,
+    establishedAt: startAt,
+    observation: {
+      phase: "at_place",
+      location: { kind: "place", placeRef: homePlaceRef },
+      mediatedContext: null,
+      activity: "At home, beginning the day.",
+      outwardActivity: "at home",
+      wakefulness: "awake",
+      reason: "Beginning the day from home.",
+      participantRefs: [],
+      evidenceRefs: sourceReferences,
+    },
+  });
+
+  ensurePrivateHomeAttestation({ livedNowStore, threadId, homePlaceRef, anchorEventId });
+
+  const dueAt = nextLivedBoundary(livedNowStore, situation);
+  if (dueAt !== null) {
+    livedNowStore.scheduleNextLivedBoundary({
+      threadId,
+      situationId: situation.situationId,
+      dueAt,
+    });
+  }
+
+  return Object.freeze({
+    planId: plan.planId,
+    situationId: situation.situationId,
+    placeRef: homePlaceRef,
+    establishedAt: situation.establishedAt,
+    nextBoundaryDueAt: dueAt,
+    created: true,
   });
 }

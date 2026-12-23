@@ -213,6 +213,69 @@ async function newestSnapshot() {
   return join(dir, files.at(-1));
 }
 
+// Ensure every cohort Thread in a childhood-lab rehearsal copy starts its new
+// life epoch at its admitted v4 home (hydrating any unlocated childhood places
+// and advancing pre-epoch frontiers on the local rehearsal copy only).
+export function ensureLabCohortStartingSituations({
+  storage,
+  databasePath,
+  cohortIds,
+  reGenesisAt,
+  openWorldStore,
+  openLivedExperienceStore,
+  openLivedNowStore,
+  openSituatedLifeStore,
+  establishReGenesisStartingSituation,
+}) {
+  const worldStore = openWorldStore(storage);
+  const experienceStore = openLivedExperienceStore(storage);
+  const livedNowStore = openLivedNowStore(storage);
+  const situatedLifeStore = openSituatedLifeStore(storage);
+  const db = new DatabaseSync(databasePath);
+  const anchored = [];
+  let latestEstablishedAt = reGenesisAt;
+  try {
+    for (const threadId of cohortIds) {
+      const events = worldStore.listEvents(threadId);
+      const anchorEvent = events.findLast((e) => e.eventType !== "IDENTITY_ASSERTION_RECORDED")
+        ?? events.at(-1);
+      if (!anchorEvent) continue;
+      const latestEventAt = events.at(-1)?.occurredAt ?? reGenesisAt;
+      const startMs = Math.max(Date.parse(reGenesisAt), Date.parse(latestEventAt) + 1);
+      const startAt = new Date(startMs).toISOString();
+      const livelihoodRef = experienceStore.getCurrentLivelihood?.(threadId)?.placeRef ?? null;
+      const homeEpisodeRef = situatedLifeStore.listCurrentPlaceEpisodes(threadId)
+        .find((ep) => ep.episodeKind === "residence" && ep.visibility === "private")?.place?.placeId ?? null;
+      const homePlaceRef = livelihoodRef ?? homeEpisodeRef;
+      if (!homePlaceRef) continue;
+      const res = establishReGenesisStartingSituation({
+        livedNowStore,
+        database: db,
+        threadId,
+        homePlaceRef,
+        anchorEventId: anchorEvent.eventId,
+        startAt,
+        earliestEpochAt: reGenesisAt,
+      });
+      anchored.push({ threadId, ...res });
+      if (res.establishedAt && Date.parse(res.establishedAt) > Date.parse(latestEstablishedAt)) {
+        latestEstablishedAt = res.establishedAt;
+      }
+    }
+  } finally {
+    db.close();
+    situatedLifeStore.close?.();
+    livedNowStore.close?.();
+    experienceStore.close?.();
+    worldStore.close();
+  }
+  return Object.freeze({
+    anchored: Object.freeze(anchored),
+    createdCount: anchored.filter((a) => a.created).length,
+    latestEstablishedAt,
+  });
+}
+
 async function main(argv) {
   const o = options(argv);
   // Before any World module loads, so none keeps the real Date to itself.
@@ -220,6 +283,7 @@ async function main(argv) {
   const [
     { localWorldStateStorage }, { openWorldStore }, { createWorldReconciliationProcess, createWorldReconciliationRuntime },
     { createLivedWorldProcesses }, { createThreadJournalBook }, { openLivedExperienceStore }, { openThreadLifeRestStore },
+    { openLivedNowStore }, { openSituatedLifeStore }, { establishReGenesisStartingSituation },
     { configureWorldOrganismPolicy }, { loadDeploymentManifest, resolveServiceDeployment },
     { meteredReasoningIntegration, routedReasoningIntegration, selectMeaningIntegration, reasoningIntegrationFor },
     { parseModelSpec }, { resolveGeoNamesLocality }, { parseJsonc }, { PRICES, costOf }, { readWorldRun, printWorldRun },
@@ -229,6 +293,8 @@ async function main(argv) {
     import("../../services/world-kernel/src/world-reconciliation-process.mjs"),
     import("../../services/world-kernel/src/lived-world-processes.mjs"), import("../../services/world-kernel/src/thread-journal-book.mjs"),
     import("../../services/world-kernel/src/lived-experience-store.mjs"), import("../../services/world-kernel/src/thread-life-rest-store.mjs"),
+    import("../../services/world-kernel/src/lived-now-store.mjs"), import("../../services/world-kernel/src/situated-life-store.mjs"),
+    import("../../services/world-kernel/src/childhood-places.mjs"),
     import("../../services/world-kernel/src/lived-now-regulation.mjs"), import("../deployment/deployment-manifest.mjs"),
     import("../../infra/deployments/routing/integration-selection.mjs"), import("../../infra/deployments/routing/model-certifications.mjs"),
     import("../../integrations/geography/geonames.mjs"), import("../deployment/cloudflare-operator.mjs"),
@@ -309,7 +375,25 @@ async function main(argv) {
   const embedder = selectMeaningIntegration(integrations.meaning ?? null, { environment: process.env });
   const username = vars.GEONAMES_USERNAME;
 
-  const clock = worldClock(meta.at), startedAt = clock.iso();
+  let startIso = meta.at;
+  if (meta.labDir !== null && Array.isArray(meta.cohortIds) && meta.cohortIds.length > 0) {
+    const labAnchor = ensureLabCohortStartingSituations({
+      storage,
+      databasePath: path,
+      cohortIds: meta.cohortIds,
+      reGenesisAt: meta.at,
+      openWorldStore,
+      openLivedExperienceStore,
+      openLivedNowStore,
+      openSituatedLifeStore,
+      establishReGenesisStartingSituation,
+    });
+    if (Date.parse(labAnchor.latestEstablishedAt) > Date.parse(startIso)) {
+      startIso = labAnchor.latestEstablishedAt;
+    }
+  }
+
+  const clock = worldClock(startIso), startedAt = clock.iso();
   const endMs = clock.ms() + o.days * 86_400_000;
   const alarm = virtualAlarmDriver();
   const reconciliationProcess = createWorldReconciliationProcess({ onError: (entry) => {

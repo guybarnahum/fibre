@@ -9,8 +9,12 @@ import { fileURLToPath } from "node:url";
 import { openWorldStore } from "../src/persistence.mjs";
 import { openSituatedLifeStore } from "../src/situated-life-store.mjs";
 import { openLivedExperienceStore } from "../src/lived-experience-store.mjs";
+import { openLivedNowStore } from "../src/lived-now-store.mjs";
 import { listKnownWorldPlaces } from "../src/live-world-geography.mjs";
-import { admitChildhoodPlaces } from "../src/childhood-places.mjs";
+import {
+  admitChildhoodPlaces,
+  establishReGenesisStartingSituation,
+} from "../src/childhood-places.mjs";
 import {
   admitChildhoodHouseholdRelations,
   relationKindForHouseholdRole,
@@ -64,6 +68,9 @@ test("ADR-0053 childhood home, neighbourhood, and recurring places become real W
     });
 
     assert.match(admitted.city.ref, /^wpl_/u);
+    assert.equal(admitted.city.countryCode, "ET", "city resolves canonical locality geography");
+    assert.equal(admitted.home.countryCode, "ET", "home inherits city locality geography for City Guide discovery");
+    assert.ok(Number.isFinite(admitted.home.lat) && Number.isFinite(admitted.home.long));
     assert.equal(admitted.neighbourhood.parentRef, admitted.city.ref);
     assert.equal(admitted.home.parentRef, admitted.neighbourhood.ref);
     assert.equal(admitted.recurringPlaces.length, 2, "only places recurring >=2 episodes are admitted");
@@ -186,6 +193,91 @@ test("ADR-0053 childhood household members are admitted as named non-live life r
       /real personal name/u,
     );
   } finally {
+    situatedLifeStore.close?.();
+    worldStore.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("establishReGenesisStartingSituation advances frontier and wake boundary to admitted home append-only and idempotently", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fibre-childhood-start-"));
+  const worldPath = path.join(dir, "world.sqlite");
+  const storage = installedWorldStateStorage(worldPath);
+  const worldStore = openWorldStore(storage);
+  const situatedLifeStore = openSituatedLifeStore(storage);
+  const livedNowStore = openLivedNowStore(storage);
+  const db = new DatabaseSync(worldPath);
+
+  try {
+    // Seed one local Addis Ababa public venue so IANA time zone resolves from World truth.
+    livedNowStore.admitPublicPlace({
+      venueIdentity: "fixture:addis-library",
+      displayName: "Abrehot Library",
+      streetAddress: "1 King George VI St",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.03,
+      long: 38.76,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "https://example.org/abrehot",
+      affordances: ["Reading"],
+    });
+
+    const thread = structuredClone(MINA);
+    thread.threadId = "thr_childhood_start_01";
+    thread.identity = { ...thread.identity, name: SYNTHETIC_THREAD_ROSTER[2].name };
+    worldStore.seedThread(thread);
+    const anchorEventId = worldStore.listEvents(thread.threadId)[0].eventId;
+
+    const admitted = admitChildhoodPlaces({
+      database: db,
+      situatedLifeStore,
+      threadId: thread.threadId,
+      birthPlace: { city: "Addis Ababa", country: "Ethiopia" },
+      household: { home: { neighbourhood: "Bole", dwelling: "Two-room compound house in Bole" } },
+      sourceReferences: [anchorEventId],
+      recordedAt: "2026-12-22T00:00:00.002Z",
+    });
+    assert.equal(admitted.home.timeZone, "Africa/Addis_Ababa");
+
+    const first = establishReGenesisStartingSituation({
+      livedNowStore,
+      database: db,
+      threadId: thread.threadId,
+      homePlaceRef: admitted.home.ref,
+      anchorEventId,
+      startAt: "2026-12-22T00:00:00.003Z",
+      earliestEpochAt: "2026-12-22T00:00:00.000Z",
+    });
+    assert.equal(first.created, true);
+    assert.equal(first.placeRef, admitted.home.ref);
+    assert.equal(first.nextBoundaryDueAt, "2026-12-22T00:01:00.004Z");
+
+    const current = livedNowStore.getCurrentSituation(thread.threadId);
+    assert.equal(current?.situationId, first.situationId);
+    assert.equal(current?.location?.placeRef, admitted.home.ref);
+    assert.equal(livedNowStore.currentLocationTimeZone(thread.threadId), "Africa/Addis_Ababa");
+    assert.equal(livedNowStore.coarseCurrentPlace(thread.threadId, admitted.home.ref)?.displayName, "Addis Ababa, Ethiopia");
+    const boundary = livedNowStore.inspectLivedBoundary(thread.threadId);
+    assert.equal(boundary?.situationId, first.situationId);
+    assert.equal(boundary?.dueAt, "2026-12-22T00:01:00.004Z");
+
+    const repeat = establishReGenesisStartingSituation({
+      livedNowStore,
+      database: db,
+      threadId: thread.threadId,
+      homePlaceRef: admitted.home.ref,
+      anchorEventId,
+      startAt: "2026-12-22T00:00:00.005Z",
+      earliestEpochAt: "2026-12-22T00:00:00.000Z",
+    });
+    assert.equal(repeat.created, false);
+    assert.equal(repeat.situationId, first.situationId);
+    assert.equal(livedNowStore.listPlans(thread.threadId, { kind: "personal" }).length, 1);
+  } finally {
+    db.close();
+    livedNowStore.close();
     situatedLifeStore.close?.();
     worldStore.close();
     rmSync(dir, { recursive: true, force: true });

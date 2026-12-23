@@ -19,6 +19,8 @@ import { IDENTIFICATION_CONCERNS } from "#services/birth-center/src/childhood-pa
 import { openSemanticStateStore } from "#services/world-kernel/src/semantic-state-store.mjs";
 import { openLivedExperienceStore } from "#services/world-kernel/src/lived-experience-store.mjs";
 import { openLivedNowStore } from "#services/world-kernel/src/lived-now-store.mjs";
+import { createLivedNowService } from "#services/world-kernel/src/lived-now-service.mjs";
+import { createLivedBoundaryProcess } from "#services/world-kernel/src/lived-now-boundary.mjs";
 import { livedRegulationForLivedHistory } from "#services/world-kernel/src/lived-now-regulation.mjs";
 import { feltSocialBody } from "#services/world-kernel/src/interoceptive-cognition.mjs";
 import { encodeMeaning } from "#services/world-kernel/src/meaning-vectors.mjs";
@@ -408,6 +410,9 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
     assert.equal(admA.identificationsAdmitted, 3);
     assert.equal(admA.feltLedgerRowsAdmitted, 2);
     assert.equal(admA.livelihoodAdmitted, true);
+    assert.match(admA.startingSituationId ?? "", /^sit_/u, "admission establishes a fresh starting CurrentSituation");
+    assert.match(admA.startingPlaceRef ?? "", /^wpl_/u, "starting situation sits at the admitted v4 home");
+    assert.ok(typeof admA.startingBoundaryDueAt === "string", "admission arms the next lived boundary");
 
     // Verify full replay integrity and idempotent re-admission on the working copy
     const copyDriver = createSqliteStateInfraDriver({
@@ -419,7 +424,16 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
     const ids = openIdentityStore(copyStorage);
     const ms = openAutobiographicalMemoryStore(copyStorage);
     const es = openLivedExperienceStore(copyStorage);
+    const lns = openLivedNowStore(copyStorage);
+    const sls = openSituatedLifeStore(copyStorage);
+    const sss = openSemanticStateStore(copyStorage);
     try {
+      const startSit = lns.getCurrentSituation("thr_lab_001");
+      assert.equal(startSit?.situationId, admA.startingSituationId);
+      assert.equal(startSit?.location?.placeRef, admA.startingPlaceRef);
+      const startBoundary = lns.inspectLivedBoundary("thr_lab_001");
+      assert.equal(startBoundary?.situationId, admA.startingSituationId);
+      assert.equal(startBoundary?.dueAt, admA.startingBoundaryDueAt);
       const replayed = ws.getThread("thr_lab_001");
       assert.equal(replayed.identity.birthDate, "1995-04-12");
       assert.match(replayed.currentState.selfModel, /Piassa/u);
@@ -485,7 +499,59 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
         at: "2026-12-20T19:00:00.000Z", family: "trust", triggerKind: null, targetKind: "person",
         valence: "pressed", strength: 0.5, channel: "imagined", sourceRef: "img_1",
       }]), /never imagined/u);
+
+      // Day-1 LivedNow boundary plans cleanly from the new v4 home with zero pre-epoch places
+      const plannedPrompts = [];
+      const livedNow = createLivedNowService({
+        livedNowStore: lns,
+        worldStore: ws,
+        identityStore: ids,
+        semanticStateStore: sss,
+        memoryStore: ms,
+        situatedLifeStore: sls,
+        experienceStore: es,
+        modelAdapter: {
+          async invoke(req) {
+            const ctx = req.input.concern.externalContext;
+            plannedPrompts.push(req.input);
+            const evRef = req.input.developedSelfEvidence?.selected?.[0]?.reference
+              ?? req.input.developedSelfEvidence?.memory?.[0]?.reference ?? null;
+            return {
+              provenance: { provider: "stub", modelId: "stub-day1", providerRequestId: `req_${plannedPrompts.length}` },
+              output: {
+                result: {
+                  stops: [{
+                    startAt: ctx.horizon.startAt,
+                    endAt: ctx.horizon.endAt,
+                    physicalPlaceRef: ctx.startingPlaceRef,
+                    mediatedContext: null,
+                    activity: "Beginning the morning at home.",
+                    outwardActivity: "at home",
+                    wakefulness: "awake",
+                    purpose: "Starting the day.",
+                    companionRefs: [],
+                    travelFromPrevious: "",
+                  }],
+                },
+                evidenceRefs: evRef ? [evRef] : [],
+              },
+            };
+          },
+        },
+      });
+      const boundary = createLivedBoundaryProcess({
+        livedNowStore: lns,
+        livedNow,
+        now: () => new Date(Date.parse(admA.startingBoundaryDueAt) + 1_000).toISOString(),
+      });
+      const tick = await boundary.runOnce();
+      assert.equal(tick.results.every((r) => r.outcome === "advanced"), true, "all re-gen'd Threads advance on Day 1");
+      assert.equal(plannedPrompts.length, 2, "both cohort Threads invoke Day-1 planning");
+      assert.equal(plannedPrompts.some((p) => JSON.stringify(p).includes("per:plce_")), false, "no pre-epoch place leaks into Day-1 planning");
     } finally {
+      sss.close?.();
+      sls.close?.();
+      lns.close?.();
       es.close?.();
       ms.close?.();
       ids.close?.();
@@ -504,6 +570,7 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
     assert.equal(repeat.skillsAdmitted, 0);
     assert.equal(repeat.identificationsAdmitted, 0);
     assert.equal(repeat.feltLedgerRowsAdmitted, 0);
+    assert.equal(repeat.startingPlaceRef, admA.startingPlaceRef);
 
     // Retraction cleanly revokes admitted identifications and clamps prior-epoch felt ledger without deleting rows
     const postRetract = retractThreadForPilotReGenesis({
