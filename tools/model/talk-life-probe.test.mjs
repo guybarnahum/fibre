@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ASKED, VARIANTS, asksAboutLife, chooseTurns, lifeReport, ownPeople, speaksOfOwnLife } from "./talk-life-probe.mjs";
+import { ASKED, VARIANTS, asksAboutLife, chooseTurns, lifeReport, livesOf, ownPeople, speaksOfOwnLife } from "./talk-life-probe.mjs";
 
 const input = {
   developedSelfEvidence: [
@@ -50,4 +50,11 @@ test("round 2: asked about its life, a life on its mind, and asking the other ab
   assert.match(VARIANTS.happening(input).developedSelfEvidence[0].text, /^This morning Liya was unwell/u);
   assert.equal(asksAboutLife("Where did you grow up?"), true);
   assert.equal(asksAboutLife("Do you like the carving?"), false);
+});
+
+test("round 3: knowing something the other once told of their life", () => {
+  const lives = livesOf([{ input: { thread: { threadId: "thr_other" }, developedSelfEvidence: [{ kind: "livelihood", text: "My life now: I repair bicycles at a corner stall. I also sell parts." }] } }]);
+  assert.equal(lives.get("thr_other"), "I repair bicycles at a corner stall.");
+  assert.deepEqual(VARIANTS.known(input, 0, lives).counterparties[0].toldYouBefore, ["I repair bicycles at a corner stall."]);
+  assert.equal(VARIANTS.known(input, 0, new Map()), input, "nothing known, nothing changed");
 });

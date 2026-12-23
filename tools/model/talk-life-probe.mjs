@@ -27,13 +27,19 @@
 //   happening something in its own life is on its mind now (a probe-only
 //             memory: someone of its own unwell this morning, no money for
 //             the clinic): does a present life reach talk when there is one?
+// Round 3 (round 2: asked, 55% spoke of their own life; without being asked,
+// 0% in every arm, and no one asked about the other's life):
+//   known     it knows something of the other's life, as if they had told it
+//             once (probe only: the other Thread's own "my life now", from its
+//             own recorded turns): does knowing someone's life make it ask
+//             about it, or speak of its own?
 // A turn speaks of its own life when what it says names one of its own people
 // (by name, from its evidence) or uses a plain marker of its own life: family
 // words with "my", its past ("when I was", "growing up", "I used to"), home.
 // Read the markers as approximate; the private evidence keeps every answer.
 //
 //   node --env-file-if-exists=.env tools/model/talk-life-probe.mjs --run <fast-forward dir> [--limit 30] [--samples 2]
-//     [--arms fidelity,scene,life,rested,asked,questions,happening] [--model provider:model]
+//     [--arms fidelity,scene,life,rested,asked,questions,happening,known] [--model provider:model]
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
@@ -48,7 +54,7 @@ import { turnOf } from "./model-talk-probe.mjs";
 import { createProgress } from "../shared/progress.mjs";
 
 const PROMPT = "social.live-turn";
-const ARMS = ["fidelity", "scene", "life", "rested", "asked", "questions", "happening"];
+const ARMS = ["fidelity", "scene", "life", "rested", "asked", "questions", "happening", "known"];
 export const ASKED = Object.freeze(["Where did you grow up?", "Do you have family here in Addis?", "What do you do for work?"]);
 const NO_QUESTION_LINE = " Do not keep a conversation going only by asking another question.";
 const ASKS_ABOUT_LIFE = /\b(your (family|mother|father|sister|brother|people|work|job|home|neighbou?rhood|childhood)|where (are|were) you (from|born)|where did you grow up|grow up|what do you do)\b/iu;
@@ -90,7 +96,23 @@ export const VARIANTS = Object.freeze({
   asked: (input, index = 0) => askedAbout(input, index),
   happening: (input) => withHappening(input),
   questions: (input) => input,
+  known: (input, _index, livesOf = new Map()) => {
+    const other = input.counterparties?.[0];
+    const life = livesOf.get(other?.threadId);
+    return life ? { ...input, counterparties: [{ ...other, toldYouBefore: [life] }, ...input.counterparties.slice(1)] } : input;
+  },
 });
+// Each Thread's own "my life now", from its own recorded turns, in the third
+// person as another would have heard it told (probe only).
+export function livesOf(recorded) {
+  const lives = new Map();
+  for (const { input } of recorded) {
+    const id = input.thread?.threadId;
+    const line = (input.developedSelfEvidence ?? []).find((item) => item.kind === "livelihood")?.text;
+    if (id && line && !lives.has(id)) lives.set(id, line.replace(/^My life now:\s*/u, "").split(/(?<=[.!?])\s/u)[0].slice(0, 240));
+  }
+  return lives;
+}
 export const asksAboutLife = (said) => Boolean(said) && ASKS_ABOUT_LIFE.test(said);
 
 // Recorded turns between Threads who know each other, mid-conversation.
@@ -131,6 +153,7 @@ async function main(argv) {
     .filter((line) => line.startsWith('{"event":"model-capture"') && line.includes(`"prompt":"${PROMPT}@${prompt.version}"`))
     .map((line) => ({ input: JSON.parse(JSON.parse(line).capture).input }));
   const turns = chooseTurns(recorded, limit);
+  const lives = livesOf(recorded);
   if (turns.length === 0) { console.log(`no ${PROMPT}@${prompt.version} turns between Threads who know each other in that run`); return; }
   const manifest = await loadDeploymentManifest(join(root, "infra/deployments/environments/cloudflare.yaml"));
   const base = resolveServiceDeployment(manifest, "world-kernel").integrations.encounter;
@@ -166,7 +189,7 @@ async function main(argv) {
     };
     const row = { threadId: turn.input.thread?.threadId ?? null, sample, asWas: await read(turn.input, prompt.text) };
     const systemFor = { fidelity: fidelityPrompt, questions: questionsPrompt };
-    for (const arm of arms) row[arm] = await read(arm === "fidelity" ? turn.input : VARIANTS[arm](turn.input, Math.floor(index / samples)), systemFor[arm] ?? prompt.text);
+    for (const arm of arms) row[arm] = await read(arm === "fidelity" ? turn.input : VARIANTS[arm](turn.input, Math.floor(index / samples), lives), systemFor[arm] ?? prompt.text);
     progress.update(`Talk-life probe · ${++done}/${jobs.length}`);
     return row;
   });
