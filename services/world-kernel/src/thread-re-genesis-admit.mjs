@@ -182,7 +182,7 @@ export function planChildhoodV4Admission({
   storage,
   threadId,
   candidate,
-  reGenesisAt = candidate?.reGenesisAt ?? new Date().toISOString(),
+  reGenesisAt = candidate?.reGenesisAt,
   reason = "pilot_re_genesis",
 } = {}) {
   if (!storage) throw new TypeError("planChildhoodV4Admission requires world storage");
@@ -191,6 +191,9 @@ export function planChildhoodV4Admission({
   }
   if (!candidate || typeof candidate !== "object") {
     throw new TypeError("planChildhoodV4Admission requires a v4 candidate");
+  }
+  if (typeof reGenesisAt !== "string" || !Number.isFinite(Date.parse(reGenesisAt))) {
+    throw new TypeError("planChildhoodV4Admission requires an ISO-8601 reGenesisAt timestamp");
   }
 
   const worldStore = openWorldStore(storage);
@@ -271,7 +274,7 @@ export function admitChildhoodV4Candidate({
   storage,
   threadId,
   candidate,
-  reGenesisAt = candidate?.reGenesisAt ?? new Date().toISOString(),
+  reGenesisAt = candidate?.reGenesisAt,
   reason = "pilot_re_genesis",
 } = {}) {
   if (!storage) throw new TypeError("admitChildhoodV4Candidate requires world storage");
@@ -280,6 +283,9 @@ export function admitChildhoodV4Candidate({
   }
   if (!candidate || typeof candidate !== "object") {
     throw new TypeError("admitChildhoodV4Candidate requires a v4 candidate");
+  }
+  if (typeof reGenesisAt !== "string" || !Number.isFinite(Date.parse(reGenesisAt))) {
+    throw new TypeError("admitChildhoodV4Candidate requires an ISO-8601 reGenesisAt timestamp");
   }
 
   const worldStore = openWorldStore(storage);
@@ -382,6 +388,7 @@ export function admitChildhoodV4Candidate({
 
     // 5. Admit v4 childhood memories as autobiographical_memory_v2 (core memories at 0.92 salience).
     const admittedMemoryIds = [];
+    let memoriesCreated = 0;
     const memoryIdByRef = new Map();
     const coreMemoryIds = [];
     const rawMemories = Array.isArray(candidate.memories) ? candidate.memories : [];
@@ -442,6 +449,7 @@ export function admitChildhoodV4Candidate({
         recordedAt: stamp,
       });
       admittedMemoryIds.push(memoryId);
+      memoriesCreated += 1;
     }
 
     const fallbackEvidence = coreMemoryIds.length > 0
@@ -667,6 +675,7 @@ export function admitChildhoodV4Candidate({
       placesAdmitted: placesResult ? 2 + placesResult.recurringPlaces.length : 0,
       householdRelationsAdmitted: householdRelations.length,
       memoriesAdmitted: admittedMemoryIds.length,
+      memoriesCreated,
       coreMemoriesAdmitted: coreMemoryIds.length,
       interestsAdmitted,
       skillsAdmitted,

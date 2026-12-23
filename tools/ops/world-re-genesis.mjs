@@ -80,7 +80,7 @@ function readGenomeDigestsFromLabCopy(sqlitePath, threadIds) {
   return map;
 }
 
-export function loadLabReGenesisBatch({ labDir, threads = [], reGenesisAtOverride = null } = {}) {
+export function loadLabReGenesisBatch({ labDir, threads = [], expectedReGenesisAt = null } = {}) {
   const reportPath = join(labDir, "report.json");
   const candidatesPath = join(labDir, "candidates.json");
   if (!existsSync(reportPath)) throw new Error(`missing ${reportPath}`);
@@ -105,11 +105,19 @@ export function loadLabReGenesisBatch({ labDir, threads = [], reGenesisAtOverrid
       ?? cohort?.genomeDigest
       ?? fallbackGenomes.get(threadId)
       ?? null;
-    const reGenesisAt = reGenesisAtOverride ?? candidate.reGenesisAt ?? report.reGenesisAt;
+    const candidateReGenesisAt = candidate.reGenesisAt ?? report.reGenesisAt;
+    if (
+      expectedReGenesisAt !== null
+      && Date.parse(candidateReGenesisAt) !== Date.parse(expectedReGenesisAt)
+    ) {
+      throw new Error(
+        `REGENESIS_AT_MISMATCH for ${name} (${threadId}): --re-genesis-at ${expectedReGenesisAt} does not match candidate.reGenesisAt ${candidateReGenesisAt}`,
+      );
+    }
     return Object.freeze({
       threadId,
       name,
-      reGenesisAt,
+      reGenesisAt: candidateReGenesisAt,
       expectedGenomeDigest,
       candidate,
     });
@@ -162,7 +170,7 @@ async function main(argv) {
   const batch = loadLabReGenesisBatch({
     labDir: o.lab,
     threads: o.threads,
-    reGenesisAtOverride: o.reGenesisAt,
+    expectedReGenesisAt: o.reGenesisAt,
   });
 
   const mode = o.apply ? "apply" : "dry-run";

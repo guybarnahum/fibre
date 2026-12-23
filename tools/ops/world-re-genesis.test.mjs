@@ -87,11 +87,17 @@ test("loadLabReGenesisBatch loads candidates, resolves missing genomeDigests fro
     const filtered = loadLabReGenesisBatch({
       labDir: dir,
       threads: [SYNTHETIC_THREAD_ROSTER[1].name.split(" ")[0]],
-      reGenesisAtOverride: "2026-12-23T06:00:00.000Z",
+      expectedReGenesisAt: "2026-12-22T00:00:00.000Z",
     });
     assert.equal(filtered.entries.length, 1);
     assert.equal(filtered.entries[0].threadId, "thr_cli_b");
-    assert.equal(filtered.entries[0].reGenesisAt, "2026-12-23T06:00:00.000Z");
+    assert.equal(filtered.entries[0].reGenesisAt, "2026-12-22T00:00:00.000Z");
+
+    assert.throws(
+      () => loadLabReGenesisBatch({ labDir: dir, expectedReGenesisAt: "2026-12-23T06:00:00.000Z" }),
+      /REGENESIS_AT_MISMATCH/u,
+      "--re-genesis-at checks rather than overrides candidate.reGenesisAt",
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

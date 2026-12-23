@@ -215,6 +215,17 @@ export async function executeThreadReGenesis({
     throw new TypeError("re-genesis requires a v4 candidate object");
   }
   assertIsoTimestamp("re-genesis reGenesisAt", reGenesisAt);
+  if (typeof candidate.reGenesisAt === "string" && candidate.reGenesisAt.trim() !== "") {
+    assertIsoTimestamp("candidate.reGenesisAt", candidate.reGenesisAt);
+    if (Date.parse(candidate.reGenesisAt) !== Date.parse(reGenesisAt)) {
+      throw new ThreadReGenesisRefusalError(
+        409,
+        "REGENESIS_AT_MISMATCH",
+        `request reGenesisAt (${reGenesisAt}) does not match candidate.reGenesisAt (${candidate.reGenesisAt})`,
+        { requestReGenesisAt: reGenesisAt, candidateReGenesisAt: candidate.reGenesisAt },
+      );
+    }
+  }
   if (typeof dryRun !== "boolean") throw new TypeError("re-genesis dryRun must be boolean");
   if (typeof reason !== "string" || !reason.trim() || reason.length > 80) {
     throw new TypeError("re-genesis reason must be 1-80 characters");
@@ -407,6 +418,7 @@ export async function executeThreadReGenesis({
     && totalRetracted === 0
     && !admitted.birthDateUpdated
     && !admitted.selfModelUpdated
+    && (admitted.memoriesCreated ?? 0) === 0
     && admitted.interestsAdmitted === 0
     && admitted.skillsAdmitted === 0
     && admitted.identificationsAdmitted === 0

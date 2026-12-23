@@ -230,7 +230,7 @@ export function inspectRetractableThreadState({
 export function retractThreadForPilotReGenesis({
   storage,
   threadId,
-  retractedAt = new Date().toISOString(),
+  retractedAt,
   reason = PILOT_RE_GENESIS_REASON,
   onlyBefore = null,
 } = {}) {

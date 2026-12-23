@@ -307,7 +307,16 @@ test("re-genesis apply path enforces resting, identity/genome, chronology guards
     assert.equal(badGenomeRes.status, 409);
     assert.equal((await badGenomeRes.json()).error.code, "CANDIDATE_IDENTITY_MISMATCH");
 
-    // 3. Refuse T at or before last lived record (2026-12-20T12:00:00.000Z)
+    // 3. Refuse T mismatch against candidate.reGenesisAt and T at or before last lived record
+    const mismatchTRes = await post({
+      candidate,
+      reGenesisAt: "2026-12-23T06:00:00.000Z",
+      expectedGenomeDigest: seeded.genomeDigest,
+      dryRun: true,
+    });
+    assert.equal(mismatchTRes.status, 409);
+    assert.equal((await mismatchTRes.json()).error.code, "REGENESIS_AT_MISMATCH");
+
     const earlyRes = await post({
       candidate: { ...candidate, reGenesisAt: "2026-12-20T12:00:00.000Z" },
       reGenesisAt: "2026-12-20T12:00:00.000Z",
@@ -355,6 +364,7 @@ test("re-genesis apply path enforces resting, identity/genome, chronology guards
     assert.equal(applyBody.retracted.retracted.engagementReadings, 1);
     assert.equal(applyBody.admitted.birthDate, "1991-06-14");
     assert.equal(applyBody.admitted.memoriesAdmitted, 2);
+    assert.equal(applyBody.admitted.memoriesCreated, 2);
     assert.equal(applyBody.admitted.identificationsAdmitted, 1);
     assert.equal(applyBody.admitted.feltLedgerRowsAdmitted, 1);
     assert.match(applyBody.admitted.startingPlaceRef, /^wpl_/u);
@@ -377,6 +387,7 @@ test("re-genesis apply path enforces resting, identity/genome, chronology guards
     assert.equal(replayBody.idempotentReplay, true);
     assert.equal(replayBody.wrote, false);
     assert.equal(replayBody.retracted.retracted.memories, 0, "replay must never retract newly admitted v4 memories");
+    assert.equal(replayBody.admitted.memoriesCreated, 0, "replay writes zero new memories");
     assert.equal(replayBody.admitted.identificationsAdmitted, 0);
     assert.equal(replayBody.admitted.feltLedgerRowsAdmitted, 0);
     assert.equal(replayBody.verification.ok, true);
