@@ -72,7 +72,14 @@ Prerequisite (Track B): `world:fast-forward` must accept a childhood-lab working
 | **Talk topics** | **Fails.** In about 500 utterances, family 0–2%, childhood 0%, personal work talk near 0; they talk about what is in front of them, as strangers, and after a week still call each other by appearance (names in about 1%). Every live turn carries their memories, family, self-images and interests; the talk does not draw on them. Also: 80% of turns bring nothing new, no one holds their ground (0/188), and ongoing exchanges almost always continue (87–97%). |
 | Solitude | A Thread living alone forms no memories (Mikias and Kadir 0–1 in a week): memories form only from encounters. |
 
-**Decision:** the re-genesis path (G3–G4) goes on; the 8 do not wake (G5) until the talk gap is understood. A probe replays recorded live turns to separate the causes: the model's own small-talk register, staying strangers, and the moment crowding out the self.
+**The talk gap, diagnosed (talk-life probe, five rounds, about $8; 30 recorded turns between Threads who know each other, twice each):**
+- Not the model's register (fidelity framing 0%), not the scene (0%), not clutter (life-only evidence 0%), not tiredness alone (rested 0%), not the prompt's no-question line (0% about their lives), not a worry on its mind (0%), not knowing something of the other (0%).
+- Asked about their lives, they tell them (55%, "In Akaki Kality, with my mother Marta and my sister Selamawit…"). Nobody asks: 0 questions in 26 spoken turns.
+- When the Body wants to hear what has happened in the other's life, they ask (21%: "But tell me, Surafel, what has happened in your life since we last spoke?"). "Drawn to find out who they are" moved them 4%.
+- In the World the Body did feel curiosity (Hassan toward Bontu and Kaleb for days), but a live turn hears four Body lines, ranked, and curiosity had no rank: tiredness, wanting to leave and unease always filled the four. And curiosity fades with time spent near someone (the social Body's knowing), not with what one has learned of them: Kaleb's knowing of Bontu went from 0.04 to 0.97 in four days of shared rooms, though he knows nothing of her life.
+- **Fix, in the Body (Dec 23):** curiosity has its own rank among live lines, just below unease; its words name what it wants ("you want to hear what has been happening in their life"). **Next:** curiosity fades with what the other has actually told of themselves, kept per person (only what was said) and carried into the next meeting.
+
+**Decision:** the re-genesis path (G3–G4) goes on; the 8 do not wake (G5) until a short rehearsal shows their lives reaching their talk. A probe replays recorded live turns to separate the causes: the model's own small-talk register, staying strangers, and the moment crowding out the self.
 
 ## 4. G3: the apply path (to build)
 

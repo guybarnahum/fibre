@@ -240,10 +240,13 @@ const SEEKS=Object.freeze({
   conversation:"It is real conversation you want.",
   closeness:"It is closeness you want.",
 });
+// Curiosity names what it wants to know: their life (talk-life probe, Dec 23:
+// "who they are" moved a live turn to ask 4% of the time; "what has happened
+// in their life" 21%, and asked, Threads told their lives 55% of the time).
 const CURIOSITY=Object.freeze([
-  [0.3,"They are still new to you, and you are a little curious about them."],
-  [0.6,"They are still new to you; you would like to know who they are."],
-  [1.01,"They are still new to you, and you are drawn to find out who they are."],
+  [0.3,"They are still new to you, and you are a little curious about their life."],
+  [0.6,"They are still new to you; you want to hear what has been happening in their life."],
+  [1.01,"They are still new to you, and you are eager to hear what has been happening in their life."],
 ]);
 const CATCHING_UP=Object.freeze([
   [0.3,"It has been a while since you were with them; you wonder how they are."],
@@ -699,6 +702,10 @@ const LIVE_BODY_RULES=Object.freeze([
   {kind:"restore",priority:95,rx:/would restore you\.|would revive you/u},
   {kind:"weary",priority:90,rx:/You have had enough of /u},
   {kind:"stung",priority:88,rx:/stung|slight|short on patience|under your skin|do not give you the regard|count for little|hurts|guarded|not quite at ease|holds back with them|blown hot and cold|You brace around them|raises heat in you|go cool and want distance|keep things calm rather than clash|steer the talk somewhere else|tug at your conscience|sits heavily/u},
+  // Curiosity about the person in front of it (talk-life probe, Dec 23): ranked
+  // below tiredness, wanting to leave and unease it never reached a live turn
+  // in a rehearsed week, though felt for days.
+  {kind:"curious",priority:87,rx:/still new to you|you wonder how they are|what has happened in their life|what has been happening in their life/u},
   {kind:"vicarious",priority:85,rx:/afraid for |heart goes out to |galls you |not sorry to see |glad for |sorry for |sting as if|uneasy for /u},
   {kind:"hungry",priority:80,rx:/hungry for |miss company|little real company|badly want company|You miss /u},
   {kind:"share",priority:60,rx:/Something has lifted you; you want to tell|Something you came across is still with you|on your mind:/u},

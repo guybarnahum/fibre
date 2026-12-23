@@ -53,3 +53,19 @@ test("compactLiveSelfEvidence trims multi-paragraph interest/livelihood blocks c
   const keptMemory = compactLiveSelfEvidence({ kind: "memory", text: memory });
   assert.equal(keptMemory.text, memory, "memories must remain verbatim");
 });
+
+test("curiosity about the person reaches a tired live turn: it outranks wanting company and what was read", () => {
+  const lines = [
+    "Talking is tiring you; it takes effort now.",
+    "Livelier company would revive you more than quiet would.",
+    "You have had enough of this for now; a change of scene would be welcome.",
+    "You have not met anyone new for a while; you are hungry for new faces.",
+    "They are still new to you; you want to hear what has been happening in their life.",
+  ];
+  const kept = liveTurnSocialBody(lines, { spokenSoFar: 3 });
+  assert.equal(kept.length, 4);
+  assert.ok(kept.includes("They are still new to you; you want to hear what has been happening in their life."), "curiosity was dropped");
+  assert.ok(!kept.includes("You have not met anyone new for a while; you are hungry for new faces."));
+  const catchingUp = liveTurnSocialBody([...lines.slice(0, 4), "It has been a long time since you were with them; you want to hear what has happened in their life."], { spokenSoFar: 3 });
+  assert.ok(catchingUp.some((line) => /what has happened in their life/u.test(line)));
+});
