@@ -31,6 +31,7 @@ import { recordStoryRelationalActs } from "./relationship-doors.mjs";
 import { createOpportunitiesStoreMethods } from "./lived-experience-opportunities-store.mjs";
 import { createConsolidationStoreMethods } from "./lived-experience-consolidation-store.mjs";
 import { createDevelopmentStoreMethods } from "./lived-experience-development-store.mjs";
+import { createDecisionStoreMethods } from "./lived-experience-decision-store.mjs";
 import { createReadingStoreMethods } from "./lived-experience-reading-store.mjs";
 import { createSocialContactStoreMethods } from "./lived-experience-social-contact-store.mjs";
 import { createInspectionStoreMethods } from "./lived-experience-inspection-store.mjs";
@@ -63,6 +64,7 @@ export class LivedExperienceStore {
         createOpportunitiesStoreMethods(this.#database, this),
         createConsolidationStoreMethods(this.#database),
         createDevelopmentStoreMethods(this.#database),
+        createDecisionStoreMethods(this.#database),
         createReadingStoreMethods(this.#database),
         createSocialContactStoreMethods(this.#database),
         createInspectionStoreMethods(this.#database, this),

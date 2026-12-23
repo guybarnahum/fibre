@@ -46,11 +46,11 @@ New module names below are proposals. They are written without paths because the
 
 | Module (proposed) | Responsibility |
 |---|---|
-| decision records store | append-only decision records (§3.1); open and close; link outcomes; query by Thread and situation key (indexed) |
-| decision situation | situation keys per call kind (design §4.3); World reversibility priors per option kind (design §4.6) |
-| decision habit | habit projection from enacted history and decision records: strength and record; rebuildable |
+| decision records store (built Dec 22: `decision-record-schema.mjs`, `lived-experience-decision-store.mjs`) | append-only decision records (§3.1); link outcomes; query by Thread and situation key (indexed); epoch-clamped on re-genesis |
+| decision situation (built Dec 22: `decision-situations.mjs`) | situation keys and concerns per call kind (design §4.3); World reversibility priors per option kind come with the full tier (design §4.6) |
+| decision habit (built Dec 22: `decision-habit.mjs`) | habit projection from decision records: usual choice, strength, how often it led somewhere; rebuildable |
 | decision tier | tier from call kind, priors, habit record and state (design §4.6, §4.7) |
-| decision voices | assembles Body (relevant lines, per-option anticipation), Mind (relevant identifications), Self-interest (facts), Their shoes (core) per option; shared with childhood (I7) |
+| decision voices (built Dec 22: `decision-voices.mjs`) | assembles Body, Mind (identifications whose concerns meet the decision's), Self-interest (facts), Their shoes (core); silent voices left out (I9); the fidelity framing (W2) |
 | decision imagine | the full tier's imagine call (prompt `decision.imagine`) |
 | felt ledger store | append-only ledger rows (§3.2); written at stamped moments (B's call sites, `a225d3f`) |
 | development snapshot | daily rebuildable cache of development offsets per Thread |
@@ -123,9 +123,20 @@ core
   evaluateIntrinsicRegulation({ ..., development })          // offsets applied in feltUrges only
   normalizeHappening({ ..., channel: "imagined" })            // allowed; never persisted
 
-world-kernel
-  situationOf({ callKind, context }) -> { key, worldOptions: [{ id, kind, prior }] }
-  habitFor({ threadId, key, records, history }) -> { usual, strength, record: [outcome] }
+world-kernel (built Dec 22)
+  situationOf({ callKind, context }) -> { callKind, key, concerns }
+  identificationsOf(identityView) -> [{ claim, concerns, assertionId }]
+  mindVoice(identifications, concerns) -> [claim]          // concerns null: every self-image (live talk)
+  assembleVoices({ body, mind, selfInterest, theirShoes }) -> { only the voices that have something }
+  withFidelity(systemPrompt) -> systemPrompt + DECISION_FIDELITY
+  experienceStore.recordDecision({ threadId, callKind, situationKey, at, tier, options, voices, choice, why, status }) -> { decisionId, inserted }
+  experienceStore.linkDecisionOutcome({ decisionId, outcomeRef, at }) / listDecisions(threadId, { situationKey, before, limit })
+  experienceStore.linkOutcomeBySubject(threadId, subjectRef, { outcomeRef, at })   // Gemini §12.2: offers and contracts link inside the World
+  (recordDecision takes an optional Thread-private subjectRef such as offer:<id> or contract:<id>)
+  habitFor(decisions) -> { usual, times, of, strength, lastAt, ledSomewhere } | null
+
+world-kernel (proposed)
+  situationOf(...) gains worldOptions: [{ id, kind, prior }] with the full tier
   tierFor({ callKind, options, habit, frame }) -> "habit" | "light" | "full" | "separated"
   imagineOptions({ thread, situation, habit, budget, modelAdapter }) -> [{ id, text, imagined: [happening], doubt }]
   feelOptions({ thread, options, policy, development, regard }) -> [{ id, anticipation, feltStake, theirShoes }]

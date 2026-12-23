@@ -27,6 +27,7 @@
 // `thread_reading_questions` currently enforce `_no_update` triggers and should gain matching
 // `_no_delete` triggers when the next staging schema digest bump is planned.
 import { createHappeningsTable } from "./happenings-schema.mjs";
+import { createDecisionRecordTables } from "./decision-record-schema.mjs";
 
 const readingsTableSql=`
     CREATE TABLE IF NOT EXISTS thread_engagement_readings (
@@ -1033,6 +1034,7 @@ export function createLivedExperienceTables(database) {
   // regard, people in stories and hearsay move into thread_happenings once,
   // counted, and their tables are dropped.
   createHappeningsTable(database);
+  createDecisionRecordTables(database);
   // Install-only additive migration: earlier immutable attention rows have no
   // reason, and their original record digests remain unchanged.
   if(!database.prepare("PRAGMA table_info(thread_encounter_attention)").all()

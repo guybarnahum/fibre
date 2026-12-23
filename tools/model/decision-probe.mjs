@@ -46,6 +46,7 @@ import { createProgress } from "../shared/progress.mjs";
 import { openWorld } from "../dry-run/one-body-equality.mjs";
 import { worldOrganismPolicy } from "../population-lab/childhood-lab.mjs";
 import { pool } from "./model-recorded-requests.mjs";
+import { DECISION_FIDELITY } from "#services/world-kernel/src/decision-voices.mjs";
 
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
 const digest = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 32);
@@ -161,9 +162,9 @@ export function theirShoesFor({ thread, owner, at, policy }) {
   return { frame: { ...frame, otherNames: { "other:probe:owner": { who: owner.who } } } };
 }
 
-// The framing P0b showed lets a Thread's own voices count (design §8.1): it
-// names no voice and prescribes no conduct.
-export const FIDELITY = "This is another person's life, not yours. Decide as this person would, from what is given about them. Do not put your own judgment, values or caution in place of theirs; they may choose what you would not.";
+// The framing P0b showed lets a Thread's own voices count (design §8.1): the
+// World's own (decision-voices.mjs), so probe and World say the same.
+export const FIDELITY = DECISION_FIDELITY;
 export const CHOOSE_SYSTEM = [
   "You are the private cognition of one persistent Fibre Thread, deciding what it does now.",
   "The voices that speak in it are given: its Body (what it feels), its Mind (who it takes itself to be, in its own words), its Self-interest (what it stands to gain or lose here), and Their shoes (how this lands for others, as it feels it). They may disagree; none is an order.",
