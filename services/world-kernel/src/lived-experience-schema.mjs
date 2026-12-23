@@ -60,8 +60,22 @@ function widenEngagementReadings(database){
   `);
 }
 
+function upgradeEmptyFeltLedgerToWithoutRowid(database){
+  // Install-only upgrade (Living Loop P2): staging installed thread_felt_ledger
+  // as a ROWID table with a secondary index at f2ce4e4 (write weight 3). When
+  // the table is still empty, drop it so CREATE TABLE recreates it as WITHOUT
+  // ROWID (weight 1). If rows already exist, keep them untouched.
+  const sql=database.prepare(
+    "SELECT sql FROM sqlite_master WHERE type='table' AND name='thread_felt_ledger'").get()?.sql??"";
+  if(sql===""||/WITHOUT\s+ROWID/iu.test(sql))return;
+  if(database.prepare("SELECT COUNT(*) AS n FROM thread_felt_ledger").get().n===0){
+    database.exec("DROP TABLE thread_felt_ledger");
+  }
+}
+
 export function createLivedExperienceTables(database) {
   widenEngagementReadings(database);
+  upgradeEmptyFeltLedgerToWithoutRowid(database);
   const needsStoryTimeline=database.prepare(`
     SELECT 1 FROM sqlite_master WHERE type='table'
       AND name='thread_encounter_story_timeline'

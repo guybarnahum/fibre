@@ -6,12 +6,14 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 
 import { DEFAULT_ORGANISM_POLICY } from "#core/src/organism-policy.mjs";
 import { installedWorldStateStorage } from "./support/world-state-storage-fixture.mjs";
 import { openWorldStore } from "../src/persistence.mjs";
 import { openLivedExperienceStore } from "../src/lived-experience-store.mjs";
+import { createLivedExperienceTables } from "../src/lived-experience-schema.mjs";
 import { configureWorldOrganismPolicy } from "../src/lived-now-regulation.mjs";
 import { createWorldArrivalPerception } from "../src/world-arrival-perception.mjs";
 import { createPublicVisitorEncounterService } from "../src/public-visitor-encounter.mjs";
@@ -424,6 +426,56 @@ test("adult visitor turns record provocation and remorse in thread_felt_ledger o
   } finally {
     configureWorldOrganismPolicy(DEFAULT_ORGANISM_POLICY);
     experienceStore.close();
+    world.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("schema install upgrades an empty legacy ROWID thread_felt_ledger to WITHOUT ROWID while keeping non-empty rows intact", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fibre-ledger-upgrade-"));
+  const dbPath = join(dir, "world.sqlite");
+  const storage = installedWorldStateStorage(dbPath);
+  const world = openWorldStore(storage);
+  const db = new DatabaseSync(dbPath);
+  try {
+    const thread = structuredClone(MINA);
+    thread.threadId = "thr_ledger_upgrade";
+    thread.provenance.lastEventId = "evt_ledger_upgrade";
+    world.seedThread(thread);
+
+    const legacyDdl = `
+      DROP TABLE thread_felt_ledger;
+      CREATE TABLE thread_felt_ledger (
+        row_id TEXT PRIMARY KEY,
+        thread_id TEXT NOT NULL,
+        at TEXT NOT NULL,
+        family TEXT NOT NULL,
+        trigger_kind TEXT,
+        target_kind TEXT,
+        valence TEXT NOT NULL,
+        strength REAL NOT NULL,
+        channel TEXT NOT NULL,
+        source_ref TEXT NOT NULL,
+        recorded_at TEXT NOT NULL
+      ) STRICT;
+      CREATE INDEX idx_thread_felt_ledger_thread_at ON thread_felt_ledger(thread_id, at, row_id);
+    `;
+
+    // 1. Empty legacy ROWID table upgrades cleanly to WITHOUT ROWID on install
+    db.exec(legacyDdl);
+    createLivedExperienceTables(db);
+    const upgradedSql = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='thread_felt_ledger'").get().sql;
+    assert.match(upgradedSql, /WITHOUT\s+ROWID/iu, "empty legacy thread_felt_ledger should upgrade to WITHOUT ROWID");
+
+    // 2. Non-empty legacy ROWID table keeps all rows untouched
+    db.exec(legacyDdl);
+    db.prepare(`INSERT INTO thread_felt_ledger(row_id,thread_id,at,family,trigger_kind,target_kind,valence,strength,channel,source_ref,recorded_at)
+      VALUES ('flr_keep','thr_ledger_upgrade','2026-12-22T10:00:00.000Z','exploration',NULL,'self','satisfied',0.6,'lived','ep_1','2026-12-22T10:00:00.000Z')`).run();
+    createLivedExperienceTables(db);
+    const keptCount = db.prepare("SELECT COUNT(*) AS n FROM thread_felt_ledger").get().n;
+    assert.equal(keptCount, 1, "non-empty legacy thread_felt_ledger must never drop rows");
+  } finally {
+    db.close();
     world.close();
     rmSync(dir, { recursive: true, force: true });
   }

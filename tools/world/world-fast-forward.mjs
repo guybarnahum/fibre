@@ -10,25 +10,27 @@
 //   npm run world:fast-forward -- [--days 1] [--snapshot <file>] [--label name]
 //     [--route social.live-turn=openai:gpt-5.6-terra] [--policy <json>]
 //     [--rest thr_a,thr_b] [--library .fibre/library/library.sqlite] [--max-cost 5]
-import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { createWriteStream } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { traceWallClock } from "./wall-clock-trace.mjs";
 import { fastForward, virtualAlarmDriver, worldClock } from "./world-time.mjs";
 
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
-const USAGE = "usage: world:fast-forward -- [--days 1] [--snapshot <file>] [--label name] [--route job=provider:model] [--provider-overrides <url|file> | --assert-no-overrides <url|file>] [--policy <json>] [--only <names> | --rest thr_a,thr_b] [--wake-all] [--library <file>] [--work-offers <file>] [--judge <model>] [--max-cost 5]";
+const USAGE = "usage: world:fast-forward -- [--days 1] [--snapshot <file> | --lab <dir>] [--label name] [--route job=provider:model] [--provider-overrides <url|file> | --assert-no-overrides <url|file>] [--policy <json>] [--living-loop-decisions] [--only <names> | --rest thr_a,thr_b] [--wake-all] [--library <file>] [--work-offers <file>] [--judge <model>] [--max-cost 5]";
 
 export function options(argv) {
-  const o = { days: 1, snapshot: null, label: "run", routes: [], providerOverrides: null, assertNoOverrides: null, policy: null, only: [], rest: [], wakeAll: false, library: null, workOffers: null, judge: null, maxCost: 5 };
+  const o = { days: 1, snapshot: null, lab: null, label: "run", routes: [], providerOverrides: null, assertNoOverrides: null, policy: null, livingLoopDecisions: false, only: [], rest: [], wakeAll: false, library: null, workOffers: null, judge: null, maxCost: 5 };
   for (let i = 0; i < argv.length; i += 1) {
     const raw = argv[i];
     if (raw === "--wake-all") { o.wakeAll = true; continue; }
+    if (raw === "--living-loop-decisions") { o.livingLoopDecisions = true; continue; }
     const [name, inline] = raw.split(/=(.*)/su, 2), value = inline ?? argv[++i];
     if (name === "--days") o.days = Number(value);
     else if (name === "--snapshot") o.snapshot = value;
+    else if (name === "--lab") o.lab = value;
     else if (name === "--label") o.label = value;
     else if (name === "--route") { const [job, spec] = String(value).split(/=(.*)/su, 2); o.routes.push({ job, spec }); }
     else if (name === "--provider-overrides") o.providerOverrides = value;
@@ -42,6 +44,9 @@ export function options(argv) {
     else if (name === "--max-cost") o.maxCost = Number(value);
     else throw new TypeError(USAGE);
   }
+  if (o.snapshot !== null && o.lab !== null) {
+    throw new TypeError("--lab cannot be combined with --snapshot");
+  }
   if (o.providerOverrides !== null && o.assertNoOverrides !== null) {
     throw new TypeError("--provider-overrides cannot be combined with --assert-no-overrides");
   }
@@ -51,6 +56,75 @@ export function options(argv) {
   if (!(o.days > 0 && o.days <= 14) || !(o.maxCost > 0) || !/^[a-z0-9-]{1,40}$/u.test(o.label)
     || o.routes.some(({ job, spec }) => !job || !spec)) throw new TypeError(USAGE);
   return o;
+}
+
+// Merge partial --policy JSON overlays (e.g. '{"livingLoopDecisions":true}')
+// or --living-loop-decisions onto wrangler's FIBRE_ORGANISM_POLICY so enabling
+// one flag never silently drops deployed Body families.
+export function resolveOrganismPolicy({ basePolicy, overridePolicy = null, livingLoopDecisions = false }) {
+  const base = typeof basePolicy === "string" ? JSON.parse(basePolicy) : { ...basePolicy };
+  let effective = base;
+  if (overridePolicy !== null && overridePolicy !== undefined) {
+    const parsed = typeof overridePolicy === "string" ? JSON.parse(overridePolicy) : overridePolicy;
+    effective = parsed?.version !== undefined ? { ...parsed } : { ...base, ...parsed };
+  }
+  if (livingLoopDecisions) {
+    effective = { ...effective, livingLoopDecisions: true };
+  }
+  return effective;
+}
+
+// Accept either a staging snapshot (.sqlite + .sqlite.json) or a childhood-lab
+// run directory / working copy (world-genesis-lab-copy.sqlite + report.json).
+export async function resolveFastForwardSource({ snapshot = null, lab = null, newestSnapshotFn = newestSnapshot } = {}) {
+  const readJsonIfPresent = async (file) => {
+    try { return JSON.parse(await readFile(file, "utf8")); } catch { return null; }
+  };
+  const fromLabReport = async (labDir, sqlitePath, report) => {
+    if (typeof report?.reGenesisAt !== "string" || !Number.isFinite(Date.parse(report.reGenesisAt))) {
+      throw new TypeError(`childhood-lab report in ${labDir} has no valid reGenesisAt`);
+    }
+    const sourceMeta = typeof report.snapshotSource === "string"
+      ? await readJsonIfPresent(`${resolve(ROOT, report.snapshotSource)}.json`)
+      : null;
+    const cohortIds = Array.isArray(report.cohort)
+      ? report.cohort.map((c) => c?.threadId).filter((id) => typeof id === "string" && id.length > 0)
+      : [];
+    return Object.freeze({
+      snapshot: sqlitePath,
+      meta: Object.freeze({
+        env: sourceMeta?.env ? `${sourceMeta.env}/genesis-lab` : "genesis-lab",
+        at: report.reGenesisAt,
+        gitSha: sourceMeta?.gitSha ?? "genesis-lab",
+        labDir,
+        cohortIds: Object.freeze(cohortIds),
+      }),
+    });
+  };
+
+  if (lab !== null) {
+    const labDir = resolve(lab);
+    const report = await readJsonIfPresent(join(labDir, "report.json"));
+    if (report === null) throw new TypeError(`childhood-lab report.json not found in ${labDir}`);
+    return fromLabReport(labDir, join(labDir, "world-genesis-lab-copy.sqlite"), report);
+  }
+
+  const target = snapshot === null ? await newestSnapshotFn() : resolve(snapshot);
+  const info = await stat(target).catch(() => null);
+  if (info?.isDirectory()) {
+    const report = await readJsonIfPresent(join(target, "report.json"));
+    if (report === null) throw new TypeError(`snapshot directory ${target} has no report.json`);
+    return fromLabReport(target, join(target, "world-genesis-lab-copy.sqlite"), report);
+  }
+  const sidecar = await readJsonIfPresent(`${target}.json`);
+  if (sidecar !== null) {
+    return Object.freeze({ snapshot: target, meta: Object.freeze({ ...sidecar, cohortIds: null, labDir: null }) });
+  }
+  const siblingReport = await readJsonIfPresent(join(dirname(target), "report.json"));
+  if (siblingReport !== null) {
+    return fromLabReport(dirname(target), target, siblingReport);
+  }
+  throw new Error(`missing snapshot metadata ${target}.json (and no sibling report.json)`);
 }
 
 // Resolve operator-friendly Thread selectors (first name, full name, or thr_... ID)
@@ -163,8 +237,7 @@ async function main(argv) {
     import("../../services/world-kernel/src/world-schema-installation.mjs"), import("../deployment/world-schema-digest.mjs"),
   ]);
 
-  const snapshot = o.snapshot === null ? await newestSnapshot() : resolve(o.snapshot);
-  const meta = JSON.parse(await readFile(`${snapshot}.json`, "utf8"));
+  const { snapshot, meta } = await resolveFastForwardSource({ snapshot: o.snapshot, lab: o.lab });
   const stamp = new Date().toISOString().replaceAll(":", "-");
   const dir = join(ROOT, ".fibre", "fast-forward", `${stamp}-${o.label}`);
   await mkdir(dir, { recursive: true });
@@ -183,8 +256,12 @@ async function main(argv) {
   // As deployed: the organism policy, GeoNames for where a Thread travels, the models.
   const wrangler = parseJsonc(await readFile(join(ROOT, "infra/deployments/world-kernel/cloudflare/wrangler.jsonc"), "utf8"));
   const vars = wrangler.vars ?? {};
-  const policy = o.policy ?? vars.FIBRE_ORGANISM_POLICY;
-  configureWorldOrganismPolicy(policy);
+  const effectivePolicy = resolveOrganismPolicy({
+    basePolicy: vars.FIBRE_ORGANISM_POLICY,
+    overridePolicy: o.policy,
+    livingLoopDecisions: o.livingLoopDecisions,
+  });
+  configureWorldOrganismPolicy(effectivePolicy);
   const manifest = await loadDeploymentManifest(join(ROOT, "infra/deployments/environments/cloudflare.yaml"));
   let liveOverrides = null;
   if (o.providerOverrides !== null || o.assertNoOverrides !== null) {
@@ -267,7 +344,12 @@ async function main(argv) {
   let economySummary = null;
   let libraryStats = null;
   try {
-    if (o.only.length > 0 || o.rest.length > 0 || o.wakeAll) {
+    const effectiveOnly = o.only.length > 0
+      ? o.only
+      : (o.rest.length === 0 && !o.wakeAll && Array.isArray(meta.cohortIds) && meta.cohortIds.length > 0
+        ? [...meta.cohortIds]
+        : []);
+    if (effectiveOnly.length > 0 || o.rest.length > 0 || o.wakeAll) {
       const db = new DatabaseSync(path, { readOnly: true });
       let activeThreads;
       try {
@@ -276,7 +358,7 @@ async function main(argv) {
           return { threadId: row.thread_id, name: st.identity?.name ?? row.thread_id };
         });
       } finally { db.close(); }
-      const selection = resolveThreadSelection({ threads: activeThreads, only: o.only, rest: o.rest, wakeAll: o.wakeAll });
+      const selection = resolveThreadSelection({ threads: activeThreads, only: effectiveOnly, rest: o.rest, wakeAll: o.wakeAll });
       appliedRest = selection.toRest;
       appliedWake = selection.toWake;
       const rest = openThreadLifeRestStore(storage);
@@ -287,10 +369,11 @@ async function main(argv) {
     }
 
     const before = readWorldRun({ path, from: startedAt, to: startedAt });
-    console.log(`World ${meta.env} at ${startedAt} (snapshot ${String(meta.gitSha).slice(0, 7)}) · ${o.days} day${o.days === 1 ? "" : "s"} · ${before.living.length} living Threads`);
+    console.log(`World ${meta.env} at ${startedAt} (snapshot ${String(meta.gitSha).slice(0, 7)}) · ${o.days} day${o.days === 1 ? "" : "s"} · ${before.living.length} living Threads · livingLoopDecisions=${effectivePolicy.livingLoopDecisions === true ? "on" : "off"}`);
+    if (meta.labDir) console.log(`  lab copy: ${meta.labDir}`);
     for (const thread of before.living) console.log(`  ${thread.name} · ${thread.urges}`);
     for (const { job, spec } of o.routes) console.log(`  ${job} thinks with ${spec}`);
-    if (o.policy !== null) console.log("  organism policy overridden");
+    if (o.policy !== null || o.livingLoopDecisions) console.log("  organism policy overridden");
 
     // Optional G1 economic rehearsal harness (Work Market + Banking SQLite stores,
     // real Thread work execution via `interior.work-deliver`, and blind buyer judging).
@@ -365,7 +448,16 @@ async function main(argv) {
       }]),
     ),
   };
-  const report = { snapshot: { at: meta.at, gitSha: meta.gitSha }, label: o.label, routes: o.routes, policy: o.policy,
+  const roCheck = new DatabaseSync(path, { readOnly: true });
+  let decisionsRecorded = 0;
+  try {
+    const hasDecisions = roCheck.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='thread_decision_records'").get();
+    if (hasDecisions) {
+      decisionsRecorded = Number(roCheck.prepare("SELECT COUNT(*) AS n FROM thread_decision_records WHERE at>=?").get(startedAt)?.n ?? 0);
+    }
+  } finally { roCheck.close(); }
+  const report = { snapshot: { at: meta.at, gitSha: meta.gitSha, ...(meta.labDir ? { labDir: meta.labDir } : {}) }, label: o.label, routes: o.routes, policy: o.policy,
+    effectivePolicy, decisionsRecorded,
     library: libraryStats === null ? null : { path: o.library, ...libraryStats },
     economy: economySummary,
     solvency,
@@ -376,6 +468,7 @@ async function main(argv) {
 
   console.log(`\n${startedAt.slice(0, 16)}Z → ${clock.iso().slice(0, 16)}Z: ${result.passes} passes, ${calls} model calls, $${cost.toFixed(2)}`
     + `${report.costPerThreadDay === null ? "" : ` ($${report.costPerThreadDay.toFixed(2)} per Thread-day)`}`
+    + `${decisionsRecorded > 0 ? ` · ${decisionsRecorded} decisions` : ""}`
     + `${failures ? `, ${failures} World failures (events.jsonl)` : ""}${result.stopped ? ` · stopped: ${result.stopped}` : ""}`);
   console.log(`  by job: ${Object.entries(jobs).sort(([, a], [, b]) => b.cost - a.cost)
     .map(([job, { calls: n, cost: c }]) => `${job} ${n} ($${c.toFixed(2)})`).join(" · ")}`);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -170,4 +170,43 @@ test("world:fast-forward --only and --wake-all resolve Thread names to exact wak
 
   assert.throws(() => options(["--only", "Tigist", "--wake-all"]), /--only cannot be combined/u);
   assert.throws(() => resolveThreadSelection({ threads, only: ["Nobody"] }), /unknown Thread selector/u);
+});
+
+test("world:fast-forward accepts childhood-lab working copies via --lab or --snapshot and merges partial --policy overlays", async () => {
+  const { options, resolveFastForwardSource, resolveOrganismPolicy } = await import("./world-fast-forward.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "fibre-ff-lab-"));
+  try {
+    const sqlitePath = join(dir, "world-genesis-lab-copy.sqlite");
+    writeFileSync(sqlitePath, "");
+    writeFileSync(join(dir, "report.json"), JSON.stringify({
+      reGenesisAt: "2026-12-22T00:00:00.000Z",
+      cohort: [{ threadId: "thr_addis_1", name: "Nathan" }, { threadId: "thr_addis_2", name: "Habiba" }],
+    }));
+
+    const parsed = options(["--lab", dir, "--days", "7", "--label", "arm-b", "--living-loop-decisions"]);
+    assert.equal(parsed.lab, dir);
+    assert.equal(parsed.livingLoopDecisions, true);
+    assert.throws(() => options(["--lab", dir, "--snapshot", sqlitePath]), /--lab cannot be combined/u);
+
+    for (const args of [{ lab: dir }, { snapshot: dir }, { snapshot: sqlitePath }]) {
+      const resolved = await resolveFastForwardSource(args);
+      assert.equal(resolved.snapshot, sqlitePath);
+      assert.equal(resolved.meta.at, "2026-12-22T00:00:00.000Z");
+      assert.deepEqual(resolved.meta.cohortIds, ["thr_addis_1", "thr_addis_2"]);
+    }
+
+    const base = { version: "1", inheritedSpread: 1, plasticity: 0, plasticityHalfLifeDays: 30,
+      enabledFamilies: ["exploration", "provocation"], characterFormation: { enabled: true, minSalientResponses: 2 },
+      satisfactionByGain: true };
+    const merged = resolveOrganismPolicy({ basePolicy: JSON.stringify(base), overridePolicy: '{"livingLoopDecisions":true}' });
+    assert.equal(merged.livingLoopDecisions, true);
+    assert.equal(merged.satisfactionByGain, true, "partial --policy must preserve deployed base fields");
+    assert.deepEqual(merged.enabledFamilies, ["exploration", "provocation"]);
+
+    const viaFlag = resolveOrganismPolicy({ basePolicy: base, livingLoopDecisions: true });
+    assert.equal(viaFlag.livingLoopDecisions, true);
+    assert.equal(viaFlag.satisfactionByGain, true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
