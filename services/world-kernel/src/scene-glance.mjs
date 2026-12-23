@@ -504,7 +504,7 @@ export async function readHolding({thread,situation,holdingRef,describeSelf,cata
   // people, and closure rows land so post-sitting Body intensity captures what
   // these pages actually moved (The Living Loop).
   if(experienceStore.getThreadEncounterAttention(thread.threadId,encounter.encounterId)===null){
-    const stamped=typeof intensityAfter==="function"?intensityAfter():null;
+    const stamped=typeof intensityAfter==="function"?intensityAfter({sourceRef:sittingId,at}):null;
     const attention=experienceStore.recordThreadEncounterAttention({threadId:thread.threadId,
       encounterRef:encounter.encounterId,situationId:situation.situationId,occurredAt:at,
       outcome:"noticed",experienceText:output.experienceText.trim(),

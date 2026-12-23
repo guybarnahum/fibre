@@ -875,7 +875,7 @@ export function createLivedExperienceTables(database) {
     -- clamped by recorded_at >= thread_life_epochs.started_at on re-genesis
     -- so childhood historical at timestamps remain intact for sensitive periods.
     CREATE TABLE IF NOT EXISTS thread_felt_ledger (
-      row_id TEXT PRIMARY KEY,
+      row_id TEXT NOT NULL,
       thread_id TEXT NOT NULL,
       at TEXT NOT NULL,
       family TEXT NOT NULL CHECK (length(family) BETWEEN 1 AND 64),
@@ -886,10 +886,9 @@ export function createLivedExperienceTables(database) {
       channel TEXT NOT NULL CHECK (channel IN ('lived','recalled')),
       source_ref TEXT NOT NULL CHECK (length(source_ref) BETWEEN 1 AND 180),
       recorded_at TEXT NOT NULL,
+      PRIMARY KEY (thread_id, at, row_id),
       FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
-    ) STRICT;
-    CREATE INDEX IF NOT EXISTS idx_thread_felt_ledger_thread_at
-      ON thread_felt_ledger(thread_id, at, row_id);
+    ) STRICT, WITHOUT ROWID;
     CREATE TRIGGER IF NOT EXISTS thread_felt_ledger_no_update
       BEFORE UPDATE ON thread_felt_ledger BEGIN
         SELECT RAISE(ABORT, 'thread_felt_ledger is append-only');

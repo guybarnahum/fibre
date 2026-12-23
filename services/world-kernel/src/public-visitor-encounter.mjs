@@ -5,6 +5,7 @@
 import { formVisitorMeetingStance } from "./lived-meeting-cognition.mjs";
 import { respondToLivedEncounter, streamLivedEncounterResponse } from "./lived-encounter-cognition.mjs";
 import { feltIntensity } from "#core/src/felt-intensity.mjs";
+import { feltLedgerRows } from "#core/src/development.mjs";
 import { livedRegulationForLivedHistory } from "./lived-now-regulation.mjs";
 import { feltSocialBody, feltTowardPeople } from "./interoceptive-cognition.mjs";
 import { recognitionOf } from "./encounters.mjs";
@@ -219,7 +220,7 @@ export function createPublicVisitorEncounterService({
       };
 
 
-      const finishAccepted=async(encounterStory,priorContext=null,{stories=[encounterStory],interrupted=false,currentSituationId=null,body=[],feltIntensity:stampedIntensity=null}={})=>{
+      const finishAccepted=async(encounterStory,priorContext=null,{stories=[encounterStory],interrupted=false,currentSituationId=null,body=[],feltIntensity:stampedIntensity=null,frame=null,concerned=new Set()}={})=>{
         const spokenStory=stories.length===1?encounterStory:{
           ...encounterStory,
           story:{
@@ -260,6 +261,17 @@ export function createPublicVisitorEncounterService({
             experienceText,
             ...(stampedIntensity===null?{}:{feltIntensity:stampedIntensity}),
           });
+          if(frame!==null&&typeof experienceStore.appendFeltLedgerRows==="function"){
+            const ledgerRows=feltLedgerRows(frame,{
+              at:encounterStory.occurredAt,
+              channel:"lived",
+              sourceRef:attention.experience?.experienceId??encounterStory.encounterId,
+              concerned,
+            });
+            if(ledgerRows.length>0){
+              experienceStore.appendFeltLedgerRows(input.threadId,ledgerRows,{recordedAt:encounterStory.occurredAt});
+            }
+          }
         }
         if (input.visitorPrincipal !== undefined) {
           experienceStore.recordHumanEncounter?.({
@@ -367,7 +379,7 @@ export function createPublicVisitorEncounterService({
         experienceStore,
       };
       const visitorEntity = input.visitorPrincipal ? `human:${input.visitorPrincipal}` : null;
-      const readVisitorBody = () => {
+      const readVisitorBody = (asOf = input.at) => {
         const frame = typeof livedNowStore.listRecentSituations === "function"
           ? livedRegulationForLivedHistory({
             thread:context.thread,
@@ -378,7 +390,7 @@ export function createPublicVisitorEncounterService({
             ...(visitorEntity === null ? {} : {
               perceivedPeople:[{ threadId:visitorEntity, present:true, evidenceRef:context.situation.situationId }],
             }),
-            asOf:input.at,
+            asOf,
           })
           : null;
         const toward = visitorEntity === null || frame === null
@@ -438,10 +450,13 @@ export function createPublicVisitorEncounterService({
           happenings:stance.happenings,sourceRef:`visit_turn_${input.requestId}`,
           evidenceRefs:[context.situation.situationId],at:input.at});
         if(admittedLive.length>0){
-          ({ frame: visitorFrame, toward: feltTowardVisitor, body: visitorBody } = readVisitorBody());
+          ({ frame: visitorFrame, toward: feltTowardVisitor, body: visitorBody } = readVisitorBody(
+            new Date(Date.parse(input.at)+1).toISOString(),
+          ));
         }
       }
 
+      const visitorConcerned=new Set(visitorEntity===null?[]:[visitorEntity]);
       // A refusal is lived too (ADR-0046, reversed Dec 18): the approach and the
       // Thread's answer become an Encounter Story, so later in the visit the
       // Thread still knows what this visitor asked and that it said no. Still
@@ -483,6 +498,17 @@ export function createPublicVisitorEncounterService({
             situationId:context.situation.situationId,
             occurredAt:input.at,
           });
+        }
+        if(visitorFrame!==null&&typeof experienceStore.appendFeltLedgerRows==="function"){
+          const ledgerRows=feltLedgerRows(visitorFrame,{
+            at:input.at,
+            channel:"lived",
+            sourceRef:refusal.encounterId,
+            concerned:visitorConcerned,
+          });
+          if(ledgerRows.length>0){
+            experienceStore.appendFeltLedgerRows(input.threadId,ledgerRows,{recordedAt:input.at});
+          }
         }
         return complete({
           outcome:stance.decision,
@@ -633,13 +659,15 @@ export function createPublicVisitorEncounterService({
           });
         }
         const turnIntensity=visitorFrame===null?null
-          :feltIntensity(visitorFrame,{concerned:new Set(visitorEntity===null?[]:[visitorEntity])});
+          :feltIntensity(visitorFrame,{concerned:visitorConcerned});
         return finishAccepted(admitted.at(-1),context,{
           stories:admitted,
           interrupted:expression.completion==="interrupted"||changedSituationId!==null,
           currentSituationId:changedSituationId,
           body:visitorBody,
           feltIntensity:turnIntensity,
+          frame:visitorFrame,
+          concerned:visitorConcerned,
         });
       }
 
@@ -655,8 +683,13 @@ export function createPublicVisitorEncounterService({
 
       const encounterStory=admitSpeech(response);
       const turnIntensity=visitorFrame===null?null
-        :feltIntensity(visitorFrame,{concerned:new Set(visitorEntity===null?[]:[visitorEntity])});
-      return finishAccepted(encounterStory,context,{body:visitorBody,feltIntensity:turnIntensity});
+        :feltIntensity(visitorFrame,{concerned:visitorConcerned});
+      return finishAccepted(encounterStory,context,{
+        body:visitorBody,
+        feltIntensity:turnIntensity,
+        frame:visitorFrame,
+        concerned:visitorConcerned,
+      });
     },
   });
 }

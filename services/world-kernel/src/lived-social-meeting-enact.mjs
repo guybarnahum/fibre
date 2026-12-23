@@ -21,6 +21,7 @@
 //      acquaintance update (`recordWorldAcquaintance`), and private experience
 //      formation + consolidation queuing for both speakers and any witnesses.
 import { feltIntensity } from "#core/src/felt-intensity.mjs";
+import { feltLedgerRows } from "#core/src/development.mjs";
 import { runThreadLiveSocialEncounter } from "./lived-social-live-encounter.mjs";
 import { appraiseEncounterAttention, admitEncounterAttention, recognitionFor } from "./lived-encounter-attention.mjs";
 import { queueThreadExperienceConsolidation } from "./lived-experience-consolidation-queue.mjs";
@@ -581,9 +582,8 @@ export async function formAcceptedEncounter(deps, {
       body: frame === null ? [] : feltSocialBody(frame),
       modelAdapter,
     });
-    const stamped = frame === null
-      ? null
-      : feltIntensity(frame, { concerned: new Set(context.otherThreadId ? [context.otherThreadId] : []) });
+    const concerned = new Set(context.otherThreadId ? [context.otherThreadId] : []);
+    const stamped = frame === null ? null : feltIntensity(frame, { concerned });
     const attention = experienceStore.recordThreadEncounterAttention({
       threadId: context.thread.threadId,
       encounterRef: encounterStory.encounterId,
@@ -593,6 +593,19 @@ export async function formAcceptedEncounter(deps, {
       experienceText,
       ...(stamped === null ? {} : { feltIntensity: stamped }),
     });
+    if (frame !== null && typeof experienceStore.appendFeltLedgerRows === "function") {
+      const ledgerRows = feltLedgerRows(frame, {
+        at: encounterStory.occurredAt,
+        channel: "lived",
+        sourceRef: attention.experience?.experienceId ?? encounterStory.encounterId,
+        concerned,
+      });
+      if (ledgerRows.length > 0) {
+        experienceStore.appendFeltLedgerRows(context.thread.threadId, ledgerRows, {
+          recordedAt: encounterStory.occurredAt,
+        });
+      }
+    }
     await queueThreadExperienceConsolidation({
       experienceStore,
       experienceRecord: attention.experience,
@@ -651,8 +664,9 @@ export async function formAcceptedEncounter(deps, {
       }),
       modelAdapter,
     });
+    const witnessConcerned = new Set(participantContexts.map((p) => p.thread.threadId));
     const witnessStamped = appraisal.outcome === "noticed" && witnessFrame !== null
-      ? feltIntensity(witnessFrame, { concerned: new Set(participantContexts.map((p) => p.thread.threadId)) })
+      ? feltIntensity(witnessFrame, { concerned: witnessConcerned })
       : null;
     const attention = experienceStore.recordThreadEncounterAttention({
       threadId: context.thread.threadId,
@@ -665,6 +679,19 @@ export async function formAcceptedEncounter(deps, {
       ...(witnessStamped === null ? {} : { feltIntensity: witnessStamped }),
     });
     if (attention.outcome === "noticed") {
+      if (witnessFrame !== null && typeof experienceStore.appendFeltLedgerRows === "function") {
+        const ledgerRows = feltLedgerRows(witnessFrame, {
+          at: encounterStory.occurredAt,
+          channel: "lived",
+          sourceRef: attention.experience?.experienceId ?? encounterStory.encounterId,
+          concerned: witnessConcerned,
+        });
+        if (ledgerRows.length > 0) {
+          experienceStore.appendFeltLedgerRows(context.thread.threadId, ledgerRows, {
+            recordedAt: encounterStory.occurredAt,
+          });
+        }
+      }
       await queueThreadExperienceConsolidation({
         experienceStore,
         experienceRecord: attention.experience,

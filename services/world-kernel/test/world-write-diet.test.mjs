@@ -822,7 +822,7 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
       "environment-source":12,"environment-noticed":24,
       "idle-reconciliation":0,"social-mid-stop-presence":0,
       "contact-reception-mid-stop":0,
-      "social-four-remarks":187,"social-continued-conversation":142,
+      "social-four-remarks":187,"social-continued-conversation":146,
       // Matched per-activity write ceilings from the November 3 local map.
       // The continued path must also prove audible post-seeding speech.
       // November 5: + one relational-ledger row per act and one row per door
@@ -839,6 +839,9 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
       // December 17 (K5): each relational-ledger row writes its pair-time
       // covering index (eliminating 64x full-pair TEMP B-TREE sorts per pass):
       // social act +1, outreach +1, four remarks +2, continuation +5.
+      // December 22 (Living Loop P2): each lived meeting participant appends
+      // moving Body drives to WITHOUT ROWID thread_felt_ledger (weight 1):
+      // continuation +4 (2 rows per speaker).
     };
     const activities=Object.fromEntries(Object.entries(mapReport.activities)
       .concat(Object.keys(activityCeilings).filter(name=>!(name in mapReport.activities))

@@ -162,6 +162,19 @@ export function createEconomicWorkService({
     ...(experienceStore === null ? {} : { experienceStore }),
   });
 
+  // Compute the Thread's felt Body on the one canonical Body path (ADR-0046, ADR-0050).
+  const feltWorkBody = ({ thread, currentSituation, buyerRef, buyerHistory, at }) => {
+    if (currentSituation === null || typeof livedNowStore.listRecentSituations !== "function") return [];
+    const frame = livedRegulationForLivedHistory({
+      thread, livedNowStore, currentSituation, experienceStore, memoryStore,
+      commitments: [{ targetRef: buyerRef, workOutcomes: buyerHistory.recentOutcomes ?? [] }],
+      asOf: at,
+    });
+    if (frame === null) return [];
+    const commitmentLine = feltStabilityOf(frame, "commitment").get(buyerRef) ?? null;
+    return [...feltSocialBody(frame), ...(commitmentLine === null ? [] : [commitmentLine])];
+  };
+
   return Object.freeze({
     async considerOffer({ threadId, offer: rawOffer, at, openBid = false, parentContractId = null }) {
       assertId("economic work threadId", threadId);
@@ -210,26 +223,9 @@ export function createEconomicWorkService({
       ]);
       const currentSituation = livedNowStore.getCurrentSituation(threadId);
       const currentPlan = livedNowStore.latestPlan(threadId, "personal", { at });
-
-      // Compute the Thread's felt Body on the one canonical Body path (ADR-0046, ADR-0050).
-      const regulationFrame = currentSituation !== null && typeof livedNowStore.listRecentSituations === "function"
-        ? livedRegulationForLivedHistory({
-          thread,
-          livedNowStore,
-          currentSituation,
-          experienceStore,
-          memoryStore,
-          commitments: [{
-            targetRef: offer.buyerRef,
-            workOutcomes: buyerHistoryForThread.recentOutcomes ?? [],
-          }],
-          asOf: at,
-        })
-        : null;
-      const commitmentLine = feltStabilityOf(regulationFrame, "commitment").get(offer.buyerRef) ?? null;
-      const body = regulationFrame === null
-        ? []
-        : [...feltSocialBody(regulationFrame), ...(commitmentLine === null ? [] : [commitmentLine])];
+      const body = feltWorkBody({
+        thread, currentSituation, buyerRef: offer.buyerRef, buyerHistory: buyerHistoryForThread, at,
+      });
 
       const myWorkMaterial = workMaterialForThread({
         experienceStore,
@@ -276,6 +272,14 @@ export function createEconomicWorkService({
         adapter: EXTERNAL_WORK_ADAPTER,
         sourceStores,
         modelAdapter,
+        decision: {
+          callKind: "work-offer",
+          context: { category: offer.craftKind },
+          subjectRef: `offer:${offer.offerId}`,
+          options: [...WORK_DECISIONS],
+          choiceOf: (r) => r.decision,
+          whyOf: (r) => r.privateReason,
+        },
       });
 
       assertPlainObject("external work cognition result", cognition.result);
@@ -319,6 +323,10 @@ export function createEconomicWorkService({
           proposedDeadlineAt,
           outwardPitch: cognition.result.outwardReply,
           submittedAt: at,
+        });
+        experienceStore?.linkOutcomeBySubject?.(threadId, `offer:${offer.offerId}`, {
+          outcomeRef: `bid:${bid.bidId}`,
+          at,
         });
         return Object.freeze({
           decision: cognition.result.decision,
@@ -373,6 +381,10 @@ export function createEconomicWorkService({
         escrowId: escrowHold.escrow.escrowId,
         ...(parentContractId === null ? {} : { parentContractId }),
         acceptedAt: at,
+      });
+      experienceStore?.linkOutcomeBySubject?.(threadId, `offer:${offer.offerId}`, {
+        outcomeRef: `contract:${contract.contractId}`,
+        at,
       });
 
       return Object.freeze({
@@ -438,6 +450,13 @@ export function createEconomicWorkService({
         awardedAt: at,
         note,
       });
+      if (typeof winningBid.actorRef === "string" && winningBid.actorRef.startsWith("thread:")) {
+        experienceStore?.linkOutcomeBySubject?.(
+          winningBid.actorRef.slice("thread:".length),
+          `offer:${offer.offerId}`,
+          { outcomeRef: `contract:${awarded.contract.contractId}`, at },
+        );
+      }
       return Object.freeze({
         offer,
         bid: awarded.bid,
@@ -523,24 +542,9 @@ export function createEconomicWorkService({
         workMarketClient.buyerTrackRecord(contract.buyerRef, { actorRef }),
         Promise.resolve(livedNowStore.getCurrentSituation(threadId)),
       ]);
-      const regulationFrame = currentSituation !== null && typeof livedNowStore.listRecentSituations === "function"
-        ? livedRegulationForLivedHistory({
-          thread,
-          livedNowStore,
-          currentSituation,
-          experienceStore,
-          memoryStore,
-          commitments: [{
-            targetRef: contract.buyerRef,
-            workOutcomes: buyerHistoryForThread.recentOutcomes ?? [],
-          }],
-          asOf: at,
-        })
-        : null;
-      const commitmentLine = feltStabilityOf(regulationFrame, "commitment").get(contract.buyerRef) ?? null;
-      const body = regulationFrame === null
-        ? []
-        : [...feltSocialBody(regulationFrame), ...(commitmentLine === null ? [] : [commitmentLine])];
+      const body = feltWorkBody({
+        thread, currentSituation, buyerRef: contract.buyerRef, buyerHistory: buyerHistoryForThread, at,
+      });
       const { readings, learnedSubjects } = workMaterialForThread({ experienceStore, threadId, at });
       const revision = typeof revisionFeedback === "string" && revisionFeedback.trim() !== ""
         ? Object.freeze({
@@ -581,6 +585,14 @@ export function createEconomicWorkService({
         adapter: EXTERNAL_WORK_DELIVER_ADAPTER,
         sourceStores,
         modelAdapter,
+        decision: {
+          callKind: "work-deliver",
+          context: { category: offer.craftKind },
+          subjectRef: `contract:${contract.contractId}`,
+          options: ["deliver"],
+          choiceOf: () => "deliver",
+          whyOf: (r) => r.privateNote,
+        },
       });
 
       assertPlainObject("external work delivery result", cognition.result);
@@ -601,6 +613,10 @@ export function createEconomicWorkService({
         summary,
         contentText,
         submittedAt: at,
+      });
+      experienceStore?.linkOutcomeBySubject?.(threadId, `contract:${contract.contractId}`, {
+        outcomeRef: `deliverable:${deliverable.deliverableId}`,
+        at,
       });
 
       const privateDelivery = Object.freeze({
@@ -707,50 +723,36 @@ export function createEconomicWorkService({
         if (typeof experienceStore?.recordPerceivedRegard === "function") {
           const regardId = `reg_work_${sha256(canonicalJson({ workerThreadId, outcomeId: outcome.outcomeId, act: regardAct })).slice(0, 32)}`;
           const res = experienceStore.recordPerceivedRegard({
-            regardId,
-            threadId: workerThreadId,
-            personThreadId: buyerEntity,
-            act: regardAct,
-            actorThreadId: buyerEntity,
-            account: regardAccount,
-            evidenceRefs,
-            sourceRef: contract.contractId,
-            asOf: at,
-            channel: "messaged",
+            regardId, threadId: workerThreadId, personThreadId: buyerEntity, act: regardAct,
+            actorThreadId: buyerEntity, account: regardAccount, evidenceRefs,
+            sourceRef: contract.contractId, asOf: at, channel: "messaged",
           });
           bodyHappenings.push(Object.freeze({ happened: regardAct, happeningId: res.regardId, channel: "messaged" }));
         }
         if (typeof experienceStore?.recordLiveHappenings === "function") {
-          const faithWord = paidAsAgreed === false
-            ? "broken"
-            : verdict === "accepted"
-              ? (settledCredits >= contract.agreedCredits ? "kept" : "broken")
-              : null;
+          const faithWord = paidAsAgreed === false ? "broken"
+            : verdict === "accepted" ? (settledCredits >= contract.agreedCredits ? "kept" : "broken") : null;
           if (faithWord !== null) {
             const happeningId = `live_work_${sha256(canonicalJson({ workerThreadId, outcomeId: outcome.outcomeId, happened: faithWord })).slice(0, 32)}`;
-            const faithAccount = faithWord === "kept"
-              ? `Buyer settled ${settledCredits} FCR as agreed for "${contract.title}".`.slice(0, 300)
-              : `Buyer failed to settle payment as agreed for "${contract.title}".`.slice(0, 300);
+            const faithAccount = (faithWord === "kept"
+              ? `Buyer settled ${settledCredits} FCR as agreed for "${contract.title}".`
+              : `Buyer failed to settle payment as agreed for "${contract.title}".`).slice(0, 300);
             experienceStore.recordLiveHappenings({
-              threadId: workerThreadId,
-              party: buyerEntity,
-              at,
-              sourceRef: contract.contractId,
-              evidenceRefs,
+              threadId: workerThreadId, party: buyerEntity, at, sourceRef: contract.contractId, evidenceRefs,
               happenings: [{
-                happeningId,
-                channel: "messaged",
-                subject: "self",
-                subjectName: null,
-                whoKey: null,
-                viaRef: null,
-                happened: faithWord,
-                byRef: buyerEntity,
-                account: faithAccount,
+                happeningId, channel: "messaged", subject: "self", subjectName: null,
+                whoKey: null, viaRef: null, happened: faithWord, byRef: buyerEntity, account: faithAccount,
               }],
             });
             bodyHappenings.push(Object.freeze({ happened: faithWord, happeningId, channel: "messaged" }));
           }
+        }
+        // Link the buyer's verdict back to the Thread's private offer and
+        // delivery decisions strictly inside World Kernel (work-market never sees decision IDs).
+        if (typeof experienceStore?.linkOutcomeBySubject === "function") {
+          const outcomeLink = { outcomeRef: `outcome:${outcome.outcomeId}`, at };
+          experienceStore.linkOutcomeBySubject(workerThreadId, `offer:${contract.offerId}`, outcomeLink);
+          experienceStore.linkOutcomeBySubject(workerThreadId, `contract:${contract.contractId}`, outcomeLink);
         }
       }
 

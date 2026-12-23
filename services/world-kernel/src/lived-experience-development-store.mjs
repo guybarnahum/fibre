@@ -58,7 +58,7 @@ export function createDevelopmentStoreMethods(database) {
     const insert=database.prepare(`
       INSERT INTO thread_felt_ledger(
         row_id,thread_id,at,family,trigger_kind,target_kind,valence,strength,channel,source_ref,recorded_at
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(row_id) DO NOTHING
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING
     `);
     const epoch=threadLifeEpoch(database,threadId)??"";
     let inserted=0;

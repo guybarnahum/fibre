@@ -28,6 +28,10 @@ import {
 import { openWorldStore } from "../src/persistence.mjs";
 import { selfStanding } from "../src/social-body.mjs";
 import { openIdentityStore } from "../src/identity-store.mjs";
+import { identityAssertionId, identityClaimId } from "../src/identity-provenance-domain.mjs";
+import { IDENTITY_ATOMIC_CLAIM_POLICY } from "../src/identity-claim-discipline.mjs";
+import { configureLivingLoop } from "../src/living-loop-policy.mjs";
+import { DECISION_FIDELITY } from "../src/decision-voices.mjs";
 import { openSemanticStateStore } from "../src/semantic-state-store.mjs";
 import { openAutobiographicalMemoryStore } from "../src/autobiographical-memory-store.mjs";
 import { openSituatedLifeStore } from "../src/situated-life-store.mjs";
@@ -688,6 +692,210 @@ test("executeContract runs Thread-owned interior.work-deliver on the bound contr
       executed.deliverable.summary,
     );
   } finally {
+    env.close();
+  }
+});
+
+test("Living Loop light tier wires relevant self-images, habit, and private outcome links through work-offer, work-deliver, and recordBuyerOutcome", async () => {
+  const env = setupFourServices();
+  const threadId = THREAD_FIXTURE.threadId;
+  const originEventId = env.worldStore.listEvents(threadId)[0].eventId;
+
+  const addIdentification = (key, meaning, concerns) => {
+    const claimPredicate = { subject: threadId, predicate: "identifies_as", object: key };
+    const claimId = identityClaimId({ threadId, key, kind: "identification" });
+    const assertionId = identityAssertionId({ claimId, revision: 1, meaning });
+    env.identityStore.recordAssertion({
+      assertionId,
+      claimId,
+      revision: 1,
+      threadId,
+      domain: "self_authored_identity",
+      kind: "identification",
+      claimPredicate,
+      concerns,
+      meaning,
+      provenanceClass: "historical_experienced",
+      authorship: { kind: "thread_self_authored", entityId: threadId },
+      sourceReferences: [originEventId],
+      effectiveAt: "2026-12-20T08:00:00.000Z",
+      recordedAt: "2026-12-20T08:00:00.000Z",
+      visibility: "private",
+      status: "current",
+      projectionClass: "self_model",
+      behavioralStatus: "candidate_causal",
+      admission: {
+        policy: { id: "birth_center_v4_identification", version: "1" },
+        claimDiscipline: { ...IDENTITY_ATOMIC_CLAIM_POLICY },
+        admittedBy: { entityId: "fibre.birth-center-v4", kind: "institution", displayName: "Birth Center" },
+        evidenceClassification: "exogenous",
+        sourceMode: "seed_import",
+      },
+    });
+  };
+
+  try {
+    addIdentification("craft_self", "I finish what I put my hands to without cutting corners.", ["work_and_craft"]);
+    addIdentification("money_self", "I never work for scraps when my rent is due.", ["money_and_property"]);
+    addIdentification("faith_self", "I keep the Sunday fast quietly with my family.", ["faith_and_belonging"]);
+
+    await env.bankingClient.deposit({
+      accountRef: "org:ll_buyer",
+      amount: 500,
+      refId: "seed_ll_buyer",
+      occurredAt: "2026-12-20T08:00:00.000Z",
+      note: "Buyer funding",
+    });
+
+    const seen = [];
+    const modelAdapter = {
+      provider: "stub",
+      modelId: "stub-ll-work-v1",
+      async invoke(req) {
+        seen.push(req);
+        if (String(req.promptRef ?? "").startsWith("interior.work-deliver@")) {
+          return {
+            output: {
+              result: {
+                summary: "Delivered grounded editorial notes.",
+                contentText: "# Editorial Notes\nChecked every section cleanly.",
+                privateNote: "Felt solid and unhurried.",
+              },
+              evidenceRefs: [],
+              conflictingMotives: [],
+              uncertainty: null,
+            },
+            provenance: { provider: "stub", modelId: "stub-ll-work-v1", providerRequestId: `req_del_${seen.length}` },
+          };
+        }
+        const offer = req.input.concern.externalContext.offer;
+        const accept = offer.compensationCredits >= 100;
+        return {
+          output: {
+            result: {
+              decision: accept ? "accept" : "refuse",
+              counterCredits: null,
+              counterDeadlineAt: null,
+              clarifyingQuestion: null,
+              outwardReply: accept ? "I accept this brief." : "I will pass on this offer.",
+              privateReason: accept ? "Fair terms for my craft." : "Too little pay for the scope.",
+            },
+            evidenceRefs: [],
+            conflictingMotives: [],
+            uncertainty: null,
+          },
+          provenance: { provider: "stub", modelId: "stub-ll-work-v1", providerRequestId: `req_off_${seen.length}` },
+        };
+      },
+    };
+
+    const service = createEconomicWorkService({
+      worldReader: env.worldStore,
+      livedNowStore: env.livedNowStore,
+      identityStore: env.identityStore,
+      semanticStateStore: env.semanticStateStore,
+      memoryStore: env.memoryStore,
+      situatedLifeStore: env.situatedLifeStore,
+      experienceStore: env.experienceStore,
+      workMarketClient: env.workMarketClient,
+      bankingClient: env.bankingClient,
+      modelAdapter,
+    });
+
+    const baseOffer = {
+      buyerRef: "org:ll_buyer",
+      title: "Line edit of chapter 1",
+      brief: "Edit chapter 1 for clarity.",
+      craftKind: "editorial",
+      deliverableKind: "editorial_memo",
+      acceptanceCriteria: "Clear edits.",
+      deadlineAt: "2026-12-23T18:00:00.000Z",
+      compensationCredits: 40,
+      permissions: ["read_chapter"],
+    };
+
+    // 1. Flag off (default): no livingLoop block, no fidelity framing, 0 decisions recorded, self-images excluded from general evidence.
+    configureLivingLoop({ livingLoopDecisions: false });
+    await service.considerOffer({ threadId, offer: baseOffer, at: "2026-12-20T09:00:00.000Z" });
+    assert.equal("livingLoop" in seen[0].input, false);
+    assert.equal(seen[0].systemPrompt.includes(DECISION_FIDELITY), false);
+    assert.equal(
+      seen[0].input.developedSelfEvidence.some((e) => /cutting corners|Sunday fast/u.test(e.text)),
+      false,
+      "self-images must not enter general developedSelfEvidence",
+    );
+    assert.equal(env.experienceStore.listDecisions(threadId).length, 0);
+
+    // 2. Flag on: work-offer hears work_and_craft + money_and_property (not faith_and_belonging), records decision, builds habit.
+    configureLivingLoop({ livingLoopDecisions: true });
+    const firstOn = await service.considerOffer({
+      threadId,
+      offer: { ...baseOffer, title: "Line edit of chapter 2", compensationCredits: 50 },
+      at: "2026-12-20T10:00:00.000Z",
+    });
+    assert.equal(firstOn.decision, "refuse");
+    const offerReq1 = seen.at(-1);
+    assert.ok(offerReq1.systemPrompt.endsWith(DECISION_FIDELITY));
+    assert.deepEqual(
+      [...offerReq1.input.livingLoop.whoYouTakeYourselfToBe].sort(),
+      [
+        "I finish what I put my hands to without cutting corners.",
+        "I never work for scraps when my rent is due.",
+      ].sort(),
+    );
+    assert.equal(offerReq1.input.livingLoop.whatYouUsuallyDoHere, undefined);
+
+    // Second editorial offer hears habit ("refuse (the one time before)"), accepts, links contract:<id> privately.
+    const accepted = await service.considerOffer({
+      threadId,
+      offer: { ...baseOffer, title: "Line edit of chapter 3", compensationCredits: 120 },
+      at: "2026-12-20T11:00:00.000Z",
+    });
+    assert.equal(accepted.decision, "accept");
+    const offerReq2 = seen.at(-1);
+    assert.equal(offerReq2.input.livingLoop.whatYouUsuallyDoHere, "refuse (the one time before)");
+
+    // 3. work-deliver stays light tier and hears ONLY work_and_craft / honesty_and_truth (not money_and_property or faith_and_belonging).
+    const delivered = await service.executeContract({
+      contractId: accepted.contract.contractId,
+      threadId,
+      at: "2026-12-20T14:00:00.000Z",
+    });
+    const deliverReq = seen.at(-1);
+    assert.ok(deliverReq.systemPrompt.endsWith(DECISION_FIDELITY));
+    assert.deepEqual(
+      deliverReq.input.livingLoop.whoYouTakeYourselfToBe,
+      ["I finish what I put my hands to without cutting corners."],
+    );
+
+    // 4. recordBuyerOutcome links outcome:<id> back to BOTH the offer decision and delivery decision strictly inside World Kernel.
+    const settled = await service.recordBuyerOutcome({
+      contractId: accepted.contract.contractId,
+      deliverableId: delivered.deliverable.deliverableId,
+      buyerRef: "org:ll_buyer",
+      verdict: "accepted",
+      feedback: "Clean, thorough edits.",
+      at: "2026-12-20T16:00:00.000Z",
+    });
+
+    const offerDecisions = env.experienceStore.listDecisions(threadId, { situationKey: "work-offer:editorial" });
+    const acceptedOfferDecision = offerDecisions.find((d) => d.subjectRef === `offer:${accepted.offer.offerId}`);
+    assert.ok(acceptedOfferDecision, "accepted work-offer decision is recorded with private subjectRef");
+    assert.ok(acceptedOfferDecision.outcomeRefs.includes(`contract:${accepted.contract.contractId}`));
+    assert.ok(acceptedOfferDecision.outcomeRefs.includes(`outcome:${settled.outcome.outcomeId}`));
+
+    const deliverDecisions = env.experienceStore.listDecisions(threadId, { situationKey: "work-deliver:editorial" });
+    const deliverDecision = deliverDecisions.find((d) => d.subjectRef === `contract:${accepted.contract.contractId}`);
+    assert.ok(deliverDecision, "work-deliver decision is recorded with contract subjectRef");
+    assert.ok(deliverDecision.outcomeRefs.includes(`deliverable:${delivered.deliverable.deliverableId}`));
+    assert.ok(deliverDecision.outcomeRefs.includes(`outcome:${settled.outcome.outcomeId}`));
+
+    // Work Market never sees Thread-private decision IDs.
+    const marketDump = JSON.stringify(env.workMarketStore.overview());
+    assert.equal(marketDump.includes(acceptedOfferDecision.decisionId), false);
+    assert.equal(marketDump.includes(deliverDecision.decisionId), false);
+  } finally {
+    configureLivingLoop({ livingLoopDecisions: false });
     env.close();
   }
 });
