@@ -1,0 +1,116 @@
+---
+id: operations-addis-8-re-genesis
+status: proposed
+last-reviewed: 2026-12-23
+canonical: false
+---
+
+# The Addis 8 re-genesis: plan
+
+| | |
+|---|---|
+| **Status** | Proposed (Claude, Dec 23), for Guy and Gemini. Nothing here has run on staging. |
+| **Decided** | [ADR-0053](../decisions/ADR-0053-childhood-that-forms-the-person.md) §5 and Guy's decisions of Dec 20: a clean start (the lived weeks are retracted, never deleted); varied entry ages with the Identity Card re-issued; rollout lab → fast-forward week → the Addis 8 → a 48 h watch → the other 80. This is the last time a living Thread's past is re-authored. |
+| **Reads with** | [Living Loop design](../architecture/living-loop-decisions.md) §1.1 (what worked) and the [implementation plan](../architecture/living-loop-implementation.md) §2.4 (the light tier, flag `livingLoopDecisions`). |
+
+## 1. What the Addis 8 wake with
+
+Each of the 8 (Nathan, Surafel, Habiba, Kadir, Mikias, Hassan, Kaleb, Bontu) keeps its threadId, FIN, name, sex, birthplace and genome, and wakes in Addis at the re-genesis instant with only its new past:
+
+- a v4 childhood lived through its own Body (56 episodes, about 6–12 of them hardships Fibre drew), with its household as named people and its childhood places;
+- memories weighted by how strongly its Body was moved, six of them core;
+- interests that rest on returns that kept moving it, skills, tastes, a livelihood;
+- 3–5 self-images, each citing the memories it rests on and what it concerns;
+- the felt ledger of its childhood (development stays off: plasticity 0);
+- a new birth date for its entry age (18–45), and a re-issued Identity Card, with an age-conditioned portrait where the age is far from 25.
+
+Their friendships with each other are lost, on purpose: this tests whether childhood makes the difference.
+
+## 2. Gates (in order; each must pass before the next)
+
+| Gate | What | Passes when | Owner | Cost |
+|---|---|---|---|---|
+| **G1. Lab** | Done Dec 22 (runs 7–9): v4 against v3, hardships lived, grounded and varied self-images, development rebuild 448/448, decision probes (P0b, Q3). | Done. | A + B | $15 spent |
+| **G2. Fast-forward week, A/B** | The lab copy lives a week twice with the World's own processes (`world:fast-forward`): arm A flag off, arm B `livingLoopDecisions` on. | See §3. | B runs; A reads | capped by `--max-cost` per arm |
+| **G3. The apply path** | A private World Kernel operation that re-geneses one Thread inside the live World (§4), proved first on a local World and a staging dry run. | Dry run on staging reports the expected changes for all 8 and writes nothing. | B builds; A reviews | $0 |
+| **G4. Final lives** | A fresh staging snapshot with the 8 resting; the childhood lab run at the real re-genesis instant T; Guy reads 2–3 lives in full and skims the rest (ADR-0053 gate 1). | Guy's yes; lab safety and civil checks 0 / 0; every hardship lived; every Thread has at least one self-image. | Guy runs; A reviews | about $3–4 |
+| **G5. Apply** | The 8 re-genesised on staging at T; portraits and cards re-issued; integrity audit. | §5 checks all pass. | Guy runs; B on call | portraits (asset generator) |
+| **G6. 48 h watch** | The 8 live; measures in §6. | No stop condition (§7) in 48 h. | A + B read | live cost |
+
+Then the other 80, in waves, by the same path.
+
+## 3. G2: the fast-forward week
+
+Two arms from the same lab copy (lab run 9 or the G4 run), 7 days each, every other setting identical:
+
+- **Arm A:** the World as it is (`livingLoopDecisions` off).
+- **Arm B:** `--policy` with `livingLoopDecisions: true`.
+
+Compare with each other and with Day 1 of the old lives (the Dec 20 snapshot readout, project evidence `addis-day1-evidence`):
+
+| Measure | Passes when |
+|---|---|
+| Talk topics (family, work, feelings, the "Yes—" register) | Both arms well away from Day 1's single register; B not narrower than A. |
+| Distinct choices | Books, places, work and whom they approach differ by Thread; B at least as varied as A. |
+| Childhood recalled by cue | Some childhood memories resurface when a place, person or subject cues them. |
+| Decision records (B) | Recorded for social and contact decisions and work offers; habit appears after repeats; no choice outside its options. |
+| The Mind in B | Self-images reach only decisions they concern; live talk shows them sometimes, not every turn. |
+| Cost and writes | Thread-day cost and Durable Object writes within budget (implementation plan §9; the write diet ceilings). |
+
+Prerequisite (Track B): `world:fast-forward` must accept a childhood-lab working copy (it expects a staging snapshot with its `.json` meta), and the 8 must be awake in it at the re-genesis instant.
+
+## 4. G3: the apply path (to build)
+
+Today the re-genesis tools (retraction, admission, re-issue) run only on a local copy, and nothing writes a copy back into the live World. The plan is a private, operator-token World Kernel route that runs the same steps inside the Durable Object for **one Thread at a time**:
+
+1. **Refuse** unless the Thread is resting, the candidate's threadId, name and genome digest match the live Thread, and T is after its last lived record.
+2. **Retract** (append-only): the life epoch at T and the pilot-life retraction (`pilot-re-genesis-retraction.mjs`).
+3. **Admit** the candidate (`pilot-re-genesis-admit.mjs`): birth date, self-model, places, household, memories, interests, skills, livelihood, self-images with concerns, felt ledger.
+4. **Re-issue** the Identity Card and admit the age anchor (`pilot-re-genesis-reissue.mjs`).
+5. **Verify** (continuity and integrity): FIN, registration, name and genome unchanged; no active pre-epoch Body record visible; counts as the dry run said.
+
+Properties: idempotent (a repeat changes nothing), resumable per step, a `dryRun` that reports the changes and writes nothing, and the candidate sent only over the private route (it is Thread-private). Estimated writes: under 1,000 per Thread, so about 8,000 for the 8, well inside the 100k daily cap.
+
+## 5. G4–G5: the day (runbook)
+
+1. Rest the 8 (`world-life-rest`), so no new lived records appear.
+2. `npm run world:snapshot -- --env staging`.
+3. Choose T, a few hours ahead. Run the childhood lab on that snapshot with `--re-genesis-at T`. A new T means new lives (entry ages, offers and hardships are drawn by it), so the lives Guy reviews are the ones that wake.
+4. Guy reads 2–3 lives and the lab report (G4).
+5. Deploy world-kernel with the flag as decided (§8, question 2).
+6. Dry-run the apply route for all 8; compare with the lab copy's admission report.
+7. At or after T: apply for each of the 8, one at a time; generate and admit the portraits; re-issue the cards.
+8. `npm run world:integrity-audit`, then wake the 8.
+
+## 6. G6: the 48 h watch
+
+The G2 measures, live, plus:
+- each Thread's first day: where it goes, whom it meets, what it talks about, whether it mentions family, home or childhood;
+- decisions recorded and habit forming (if the flag is on);
+- cost per Thread-day, Durable Object reads and writes;
+- errors in the cognition calls (schema failures, refusals).
+
+## 7. Stop conditions and rollback
+
+Stop, rest the 8, and investigate if:
+- any integrity or continuity check fails;
+- a Thread speaks of a past it does not have (a v3 memory or friendship surfacing after the epoch);
+- cognition failures rise above the usual rate, or cost or writes exceed budget;
+- Day 1's single register returns across the cohort.
+
+There is no undo, by design: the retraction is append-only and the past is never deleted. A failed or flawed re-genesis is repaired by a new life epoch and a corrected admission, under the same route, before the 8 wake again. The staging snapshot from step 2 keeps the moment before, for forensics.
+
+## 8. Questions for Guy
+
+1. **T:** when should the 8 wake? (A weekday morning in Addis lets the watch start with a full day.)
+2. **The flag at wake:** recommended **on**, if G2's arm B passes. The self-images exist only after the re-genesis, so the Living Loop has its first real test with the 8; arm A stays as the comparison from G2.
+3. **Reading the lives:** which 2–3 do you want to read in full, or should I pick the most different?
+4. **The other 80:** after the 48 h watch, in one wave or several?
+
+## 9. Ownership
+
+| Item | Owner |
+|---|---|
+| This plan; G2 measures and readout; the review of the apply route; the watch readout | Claude (Track A) |
+| Fast-forward on a lab copy (G2 prerequisite); the apply route (G3); portraits and re-issue | Gemini (Track B) |
+| Rest, snapshot, lab run, reading the lives, deploys, apply, wake | Guy |
