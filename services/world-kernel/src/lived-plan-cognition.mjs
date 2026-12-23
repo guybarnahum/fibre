@@ -528,6 +528,9 @@ export async function formPersonalLivedPlan({
     adapter:flightPlanAdapter({materializedAt,places}),
     sourceStores,
     modelAdapter,
+    // The day's plan hears its Mind (work, family, promises); it is not one
+    // choice among options, so nothing is recorded (Living Loop light tier).
+    decision:{ callKind:"flight-plan", context:{ slot:"day" }, options:null },
   });
   assertPlainObject("personal plan cognition result", cognition.result);
   if (!Array.isArray(cognition.result.stops) || cognition.result.stops.length === 0) {

@@ -26,17 +26,20 @@ export function habitWords({ usual, times, of }) {
   return `${usual} (${times} of the last ${of} times)`;
 }
 
-// decision: { callKind, context, subjectRef?, options: [id], choiceOf(result), whyOf(result) }
+// decision: { callKind, context, subjectRef?, options: [id], choiceOf(result), whyOf(result) }.
+// options null: a call that is not one choice among options (the day's
+// plan): it hears the Mind and the framing, and nothing is recorded.
 export function prepareDecision({ threadId, at, decision, sourceStores }) {
   if (!decision || !livingLoopDecisionsOn()) return null;
   const situation = situationOf({ callKind: decision.callKind, context: decision.context ?? {} });
   const identities = identificationsOf(sourceStores.identityStore?.getCurrentIdentityView?.(threadId));
   const mind = mindVoice(identities, situation.concerns);
-  const records = sourceStores.experienceStore?.listDecisions?.(threadId, { situationKey: situation.key, before: at, limit: 20 }) ?? [];
+  const options = Array.isArray(decision.options) ? decision.options : null;
+  const records = options === null ? [] : sourceStores.experienceStore?.listDecisions?.(threadId, { situationKey: situation.key, before: at, limit: 20 }) ?? [];
   const habit = habitFor(records);
   const heard = {
     ...(mind.length > 0 ? { whoYouTakeYourselfToBe: mind } : {}),
-    ...(habit === null || !decision.options.includes(habit.usual) ? {}
+    ...(habit === null || !options.includes(habit.usual) ? {}
       : { whatYouUsuallyDoHere: habitWords(habit) }),
   };
   return Object.freeze({ situation, mind, habit, input: Object.keys(heard).length === 0 ? null : Object.freeze(heard) });
@@ -46,7 +49,7 @@ export const decisionSystemPrompt = (prepared, prompt) => (prepared === null ? p
 
 // What it chose, as a record; a choice outside its options is not recorded.
 export function recordLightDecision({ prepared, threadId, at, decision, result, sourceStores }) {
-  if (prepared === null || typeof sourceStores.experienceStore?.recordDecision !== "function") return null;
+  if (prepared === null || !Array.isArray(decision.options) || typeof sourceStores.experienceStore?.recordDecision !== "function") return null;
   const choice = decision.choiceOf(result);
   if (typeof choice !== "string" || !decision.options.includes(choice)) return null;
   const why = decision.whyOf?.(result) ?? null;
@@ -56,4 +59,12 @@ export function recordLightDecision({ prepared, threadId, at, decision, result, 
     voices: { ...(prepared.mind.length > 0 ? { mind: prepared.mind } : {}), ...(prepared.input?.whatYouUsuallyDoHere ? { habit: prepared.input.whatYouUsuallyDoHere } : {}) },
     choice, why: typeof why === "string" && why.trim() ? why.trim().slice(0, 600) : null,
   });
+}
+
+// Live talk's small Mind block (design D13): a few of its self-images, so
+// what it values can show in what it says. Nothing when the flag is off.
+export const LIVE_MIND_LIMIT = 3;
+export function liveMindBlock({ threadId, sourceStores }) {
+  if (!livingLoopDecisionsOn()) return [];
+  return mindVoice(identificationsOf(sourceStores.identityStore?.getCurrentIdentityView?.(threadId)), null).slice(0, LIVE_MIND_LIMIT);
 }

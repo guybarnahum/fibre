@@ -190,7 +190,7 @@ export function createLivedWorldProcesses({
         situatedLifeStore: stores.situatedLifeStore, semanticStateStore: stores.semanticStateStore,
         memoryStore: stores.memoryStore, experienceStore,
         contactStore: own(openContactStore(worldStorage)), livedNowStore: stores.livedNowStore,
-        modelAdapter: reasoningFor("encounter"),
+        modelAdapter: reasoningFor("encounter"), identityStore: own(openIdentityStore(worldStorage)),
         // Going over to someone here is the ordinary approach (presence).
         meetingService: meetingService({ livedNow, stores: { ...stores, experienceStore, embodimentStore } }),
         embodimentStore, embedder: meaningEmbedder(), log: log ?? undefined, ...timed,

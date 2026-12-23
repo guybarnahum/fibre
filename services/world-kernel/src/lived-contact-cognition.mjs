@@ -3,6 +3,7 @@
 import { situationInMind } from "./situation-in-mind.mjs";
 import { memoryInMind } from "./memory-in-mind.mjs";
 import { promptRequest } from "./cognition-prompts.mjs";
+import { decisionSystemPrompt, prepareDecision, recordLightDecision } from "./decision-light-tier.mjs";
 import { stableSemanticStatesForPrompt } from "./semantic-state.mjs";
 import {
   assertExactKeys,
@@ -73,6 +74,10 @@ export async function decideLaterContact({
   body=[],
   sameGround=null,
   modelAdapter,
+  // Living Loop light tier: its relevant self-images and habit, recorded
+  // choice (decision-light-tier.mjs); nothing when absent or the flag is off.
+  decisionStores=null,
+  at=null,
 }={}){
   assertPlainObject("contact Thread",thread);
   assertId("contact Thread.threadId",thread.threadId);
@@ -87,6 +92,9 @@ export async function decideLaterContact({
     ...(routableCandidates.some(candidate=>candidate.canWrite)?["contact"]:[]),
     ...(routableCandidates.some(candidate=>typeof candidate.here==="string")?["go_over"]:[]),
     "keep_private"];
+  const decision={ callKind:"contact-decision", context:{}, options:choices,
+    choiceOf:(result)=>result.decision, whyOf:(result)=>result.reason };
+  const prepared=decisionStores===null||at===null?null:prepareDecision({threadId:thread.threadId,at,decision,sourceStores:decisionStores});
   const input={
     thread:{
       threadId:thread.threadId,
@@ -102,13 +110,14 @@ export async function decideLaterContact({
     currentSituation:situationInMind(currentSituation),
     // How this Body feels about company now, in words (ADR-0036).
     ...(body.length===0?{}:{body:[...body]}),
+    ...(prepared?.input?{livingLoop:prepared.input}:{}),
     delayedPrivateResidue:afterthoughts.map((item)=>structuredClone(item)),
     // A fact for its own judgment: whether this residue goes over ground it
     // has covered with people lately (S5b).
     ...(sameGround?{sameGround}:{}),
   };
   const invocation=await modelAdapter.invoke({
-    ...promptRequest("contact.decision",{threadId:thread.threadId}),
+    ...decisionSystemPrompt(prepared,promptRequest("contact.decision",{threadId:thread.threadId})),
     cacheThrough:"autobiographicalMemories",
     input,
     responseSchema:{
@@ -131,6 +140,7 @@ export async function decideLaterContact({
   if(!choices.includes(invocation.output.decision)){
     throw new TypeError("later contact decision is invalid");
   }
+  recordLightDecision({prepared,threadId:thread.threadId,at,decision,result:invocation.output,sourceStores:decisionStores});
   if(invocation.output.decision==="keep_private"){
     if(invocation.output.recipientPartyId!==null){
       throw new TypeError("keep_private cannot select a recipient");

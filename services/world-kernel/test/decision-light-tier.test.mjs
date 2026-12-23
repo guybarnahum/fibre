@@ -71,3 +71,35 @@ test("habit is said in plain words", () => {
   assert.equal(habitWords({ usual: "decline", times: 4, of: 4 }), "decline (each of the last 4 times)");
   assert.equal(habitWords({ usual: "accept", times: 3, of: 5 }), "accept (3 of the last 5 times)");
 });
+
+test("the day's plan hears its Mind but records nothing; live talk gets a small Mind block; both silent when off", async () => {
+  const { prepareDecision, recordLightDecision, liveMindBlock } = await import("../src/decision-light-tier.mjs");
+  const { sourceStores, decisions } = stores();
+  configureLivingLoop({ livingLoopDecisions: false });
+  assert.deepEqual(liveMindBlock({ threadId: THREAD, sourceStores }), []);
+  configureLivingLoop({ livingLoopDecisions: true });
+  try {
+    const plan = { callKind: "flight-plan", context: { slot: "day" }, options: null };
+    const prepared = prepareDecision({ threadId: THREAD, at: "2026-12-23T06:00:00.000Z", decision: plan, sourceStores });
+    assert.equal(prepared.habit, null);
+    assert.equal(recordLightDecision({ prepared, threadId: THREAD, at: "2026-12-23T06:00:00.000Z", decision: plan, result: {}, sourceStores }), null);
+    assert.equal(decisions.length, 0);
+    assert.equal(liveMindBlock({ threadId: THREAD, sourceStores }).length, 2);
+  } finally { configureLivingLoop({ livingLoopDecisions: false }); }
+});
+
+test("the later contact decision hears its relevant self-images and is recorded", async () => {
+  const { decideLaterContact } = await import("../src/lived-contact-cognition.mjs");
+  configureLivingLoop({ livingLoopDecisions: true });
+  try {
+    const { sourceStores, decisions } = stores();
+    const calls = [];
+    const modelAdapter = { async invoke(call) { calls.push(call); return { output: { decision: "keep_private", recipientPartyId: null, reason: "Not yet." }, provenance: {} }; } };
+    await decideLaterContact({ thread: { threadId: THREAD, identity: { name: "Aster Kidane" }, currentState: {} }, afterthoughts: [{ text: "about the stall" }],
+      candidates: [{ partyId: "thr_friend", recipientKind: "thread", displayName: "Selam", relationKind: "friend", factualRoleRefs: [] }], modelAdapter, decisionStores: sourceStores, at: "2026-12-23T09:00:00.000Z" });
+    assert.ok(calls[0].systemPrompt.endsWith(DECISION_FIDELITY));
+    assert.equal("livingLoop" in calls[0].input, false, "no self-image bears on contact, so the Mind is silent");
+    assert.equal(decisions[0].callKind, "contact-decision");
+    assert.equal(decisions[0].choice, "keep_private");
+  } finally { configureLivingLoop({ livingLoopDecisions: false }); }
+});

@@ -391,6 +391,7 @@ export async function startWorldKernelFromEnvironment(
   let contactModelAdapter=null;
   const contactOutreachProcess=createThreadContactProcess({
     worldReader:store,
+    identityStore,
     livedNow:contactLivedNow,
     situatedLifeStore,
     semanticStateStore,

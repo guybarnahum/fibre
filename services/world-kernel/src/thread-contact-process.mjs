@@ -119,6 +119,8 @@ export function createThreadContactProcess({
   contactStore,
   livedNowStore,
   modelAdapter,
+  // Living Loop light tier: its self-images (identity) for the contact decision.
+  identityStore=null,
   // Going over to someone here (presence) is the ordinary approach; without
   // a meeting service, a Thread can only write.
   meetingService=null,
@@ -332,6 +334,8 @@ export function createThreadContactProcess({
         body,
         sameGround:ground,
         modelAdapter,
+        decisionStores:identityStore===null?null:{identityStore,experienceStore},
+        at:contactAt,
       });
       decisionStage=contactStore.recordStage({
         contactAttemptId:attempt.contactAttemptId,

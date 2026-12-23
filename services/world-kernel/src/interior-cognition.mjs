@@ -17,7 +17,7 @@ import {
   sha256,
 } from "./persistence-common.mjs";
 import { THREAD_NATURE } from "./thread-nature.mjs";
-import { decisionSystemPrompt, prepareDecision, recordLightDecision } from "./decision-light-tier.mjs";
+import { decisionSystemPrompt, liveMindBlock, prepareDecision, recordLightDecision } from "./decision-light-tier.mjs";
 
 export const INTERIOR_COGNITION_PROFILE = Object.freeze({
   id:"interior-cognition-single-episode",
@@ -329,8 +329,12 @@ function selectEvidence(threadId, sourceStores, policy, at, focus=null) {
 // The same bounded, Thread-owned evidence Interior Cognition selects, for other
 // cognition in this Thread's present (such as speaking in a conversation),
 // optionally preferring memories and relations involving one person.
+// Live talk's developed self, with a few of its self-images when the Living
+// Loop is on (design D13): its values can show in what it says.
 export function selectDevelopedSelfEvidence({ threadId, sourceStores, at, focusPartyId = null }) {
-  return selectEvidence(threadId, sourceStores, INTERIOR_COGNITION_PROFILE, at, focusPartyId).evidence;
+  const evidence = selectEvidence(threadId, sourceStores, INTERIOR_COGNITION_PROFILE, at, focusPartyId).evidence;
+  const mind = liveMindBlock({ threadId, sourceStores });
+  return mind.length === 0 ? evidence : [...evidence, ...mind.map((text, index) => ({ ref: `self_image_${index + 1}`, kind: "self_image", text }))];
 }
 
 function normalizeConcern(concern) {

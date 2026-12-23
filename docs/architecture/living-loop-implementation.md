@@ -72,8 +72,13 @@ New module names below are proposals. They are written without paths because the
 - **Flag:** organism policy `livingLoopDecisions` (optional boolean, absent = off), read through `living-loop-policy.mjs`.
 - **One hook for every interior decision call:** `runInteriorCognition({ …, decision })` with `decision = { callKind, context, subjectRef?, options, choiceOf(result), whyOf(result) }`. When the flag is on, `decision-light-tier.mjs` adds to the call's input `livingLoop.whoYouTakeYourselfToBe` (the self-images whose concerns meet the decision's) and `livingLoop.whatYouUsuallyDoHere` (habit, in plain words), each only when it has something; adds the fidelity framing to the system prompt; and records the choice (`recordDecision`, tier `light`). Off, the call is unchanged and nothing is recorded.
 - **Self-images are no longer general evidence** in interior calls (flag on or off): since admission they could enter any call as identity evidence, all of them, which is the Q3 run 1 failure. Now they speak only as the Mind of a decision they bear on.
-- **Wired:** `interior.social-initiation` (key: the person faced, or the place for a company) and `interior.social-response` (key: who asked). Gemini wires `interior.work-offer` and `interior.work-deliver` through the same hook with `subjectRef`.
-- **Not yet:** `interior.flight-plan` and `contact.decision` (next), the small Mind block in live talk (D13), outcome links for social choices (a meeting held, a greeting returned).
+- **Wired:**
+  - `interior.social-initiation` (key: the person faced, or the place for a company) and `interior.social-response` (key: who asked); `dd02110`;
+  - `contact.decision` (whether to write to or go over to someone, or keep it private), recorded;
+  - `interior.flight-plan`: hears its Mind (work, family, promises) and the framing; the plan is not one choice among options, so nothing is recorded yet;
+  - live talk (`social.live-turn`): up to three self-images join its developed self (D13).
+  - Gemini wires `interior.work-offer` and `interior.work-deliver` through the same hook with `subjectRef`.
+- **Not yet:** a decision per commitment in the day's plan (keep an appointment or not), outcome links for social choices (a meeting held, a greeting returned), Bench cases 10, 11 and 23 in the live World.
 
 ## 3. Data
 
