@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { VARIANTS, chooseTurns, lifeReport, ownPeople, speaksOfOwnLife } from "./talk-life-probe.mjs";
+
+const input = {
+  developedSelfEvidence: [
+    { kind: "relationship", text: "ancestor with Liya Alemayehu: role: elder sister born: 1983" },
+    { kind: "memory", text: "Sharing the match was exhilarating." },
+    { kind: "semantic_state", text: "need/connection: I want company." },
+    { kind: "interest", text: "Interest — football" },
+  ],
+  currentSituation: { since: "x", place: "Unity Park", activity: "Walk the gardens", purpose: "new faces", outwardActivity: "walking", wakefulness: "awake" },
+  liveInteraction: { spokenSoFar: 3, body: ["Talking is tiring you; it takes effort now.", "You are hungry for new faces."] },
+  counterparties: [{ name: "Aster Kidane" }],
+};
+
+test("a turn speaks of its own life when it names its own people or its own past and home", () => {
+  assert.deepEqual(ownPeople(input), ["Liya"]);
+  assert.equal(speaksOfOwnLife("Liya would have loved this garden.", ["Liya"]), true);
+  assert.equal(speaksOfOwnLife("When I was small we came here on feast days.", []), true);
+  assert.equal(speaksOfOwnLife("My mother sold injera near here.", []), true);
+  assert.equal(speaksOfOwnLife("The light makes the carving clearer.", ["Liya"]), false);
+  assert.equal(speaksOfOwnLife(null, []), false);
+});
+
+test("each arm changes one thing", () => {
+  assert.deepEqual(Object.keys(VARIANTS.scene(input).currentSituation), ["since", "place", "outwardActivity", "wakefulness"]);
+  assert.deepEqual(VARIANTS.life(input).developedSelfEvidence.map((e) => e.kind), ["relationship", "memory"]);
+  assert.deepEqual(VARIANTS.rested(input).liveInteraction.body, ["You are hungry for new faces."]);
+  assert.equal(input.liveInteraction.body.length, 2, "the recorded turn was changed");
+  const turns = chooseTurns([{ input }, { input: { ...input, counterparties: [{ appearance: "a man" }] } }, { input: { ...input, liveInteraction: { spokenSoFar: 1 } } }], 10);
+  assert.equal(turns.length, 1, "only turns between Threads who know each other, mid-conversation");
+});
+
+test("the report counts spoken turns of the Thread's own life per arm", () => {
+  const answer = (said, ownLife) => ({ text: "", turn: { reading: "some_new", said }, ownLife });
+  const report = lifeReport([{ asWas: answer("Nice light.", false), life: answer("My sister would like this.", true) },
+    { asWas: answer(null, false), life: answer("Liya painted signs.", true) }], ["life"]);
+  assert.match(report, /\| asWas \| 2 \| 50% \| 0% \(0\) \|/u);
+  assert.match(report, /\| life \| 2 \| 100% \| 100% \(2\) \|/u);
+});
