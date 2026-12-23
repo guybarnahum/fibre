@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ASKED, VARIANTS, asksAboutLife, chooseTurns, lifeReport, livesOf, ownPeople, speaksOfOwnLife } from "./talk-life-probe.mjs";
+import { ASKED, CURIOUS_LINE, VARIANTS, asksAboutLife, chooseTurns, lifeReport, livesOf, ownPeople, speaksOfOwnLife } from "./talk-life-probe.mjs";
 
 const input = {
   developedSelfEvidence: [
@@ -57,4 +57,9 @@ test("round 3: knowing something the other once told of their life", () => {
   assert.equal(lives.get("thr_other"), "I repair bicycles at a corner stall.");
   assert.deepEqual(VARIANTS.known(input, 0, lives).counterparties[0].toldYouBefore, ["I repair bicycles at a corner stall."]);
   assert.equal(VARIANTS.known(input, 0, new Map()), input, "nothing known, nothing changed");
+});
+
+test("round 4: the Body's own curiosity toward the person, felt now", () => {
+  assert.equal(VARIANTS.curious(input).liveInteraction.body.at(-1), CURIOUS_LINE);
+  assert.equal(input.liveInteraction.body.length, 2, "the recorded turn was changed");
 });

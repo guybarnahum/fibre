@@ -33,13 +33,19 @@
 //             once (probe only: the other Thread's own "my life now", from its
 //             own recorded turns): does knowing someone's life make it ask
 //             about it, or speak of its own?
+// Round 4 (round 3: knowing changed nothing; 0%): the Body's own curiosity
+// toward the person, in the World's own words (interoceptive-cognition.mjs),
+// as if felt now. Today it is felt only by a Body inherited to seek people,
+// and only toward someone still new or long unseen:
+//   curious     "They are still new to you, and you are drawn to find out who they are."
+//   catchingUp  "It has been a long time since you were with them; you want to hear what has happened in their life."
 // A turn speaks of its own life when what it says names one of its own people
 // (by name, from its evidence) or uses a plain marker of its own life: family
 // words with "my", its past ("when I was", "growing up", "I used to"), home.
 // Read the markers as approximate; the private evidence keeps every answer.
 //
 //   node --env-file-if-exists=.env tools/model/talk-life-probe.mjs --run <fast-forward dir> [--limit 30] [--samples 2]
-//     [--arms fidelity,scene,life,rested,asked,questions,happening,known] [--model provider:model]
+//     [--arms fidelity,scene,life,rested,asked,questions,happening,known,curious,catchingUp] [--model provider:model]
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
@@ -54,7 +60,10 @@ import { turnOf } from "./model-talk-probe.mjs";
 import { createProgress } from "../shared/progress.mjs";
 
 const PROMPT = "social.live-turn";
-const ARMS = ["fidelity", "scene", "life", "rested", "asked", "questions", "happening", "known"];
+const ARMS = ["fidelity", "scene", "life", "rested", "asked", "questions", "happening", "known", "curious", "catchingUp"];
+export const CURIOUS_LINE = "They are still new to you, and you are drawn to find out who they are.";
+export const CATCHING_UP_LINE = "It has been a long time since you were with them; you want to hear what has happened in their life.";
+const feltNow = (input, line) => ({ ...input, liveInteraction: { ...input.liveInteraction, body: [...(input.liveInteraction?.body ?? []), line] } });
 export const ASKED = Object.freeze(["Where did you grow up?", "Do you have family here in Addis?", "What do you do for work?"]);
 const NO_QUESTION_LINE = " Do not keep a conversation going only by asking another question.";
 const ASKS_ABOUT_LIFE = /\b(your (family|mother|father|sister|brother|people|work|job|home|neighbou?rhood|childhood)|where (are|were) you (from|born)|where did you grow up|grow up|what do you do)\b/iu;
@@ -96,6 +105,8 @@ export const VARIANTS = Object.freeze({
   asked: (input, index = 0) => askedAbout(input, index),
   happening: (input) => withHappening(input),
   questions: (input) => input,
+  curious: (input) => feltNow(input, CURIOUS_LINE),
+  catchingUp: (input) => feltNow(input, CATCHING_UP_LINE),
   known: (input, _index, livesOf = new Map()) => {
     const other = input.counterparties?.[0];
     const life = livesOf.get(other?.threadId);
