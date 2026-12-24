@@ -33,11 +33,21 @@ const STANCE_LIMIT = 2;
 // What the others told of their own lives (talk-life probe, Dec 23): what
 // makes someone known beyond their face, and what the next meeting can pick up.
 const TOLD_LIMIT = 3;
+// Beats carry their place in the story, so what was told can name the beat.
+function numberedBeats(story) {
+  const copy = structuredClone(story);
+  if (Array.isArray(copy?.beats)) copy.beats = copy.beats.map((beat, n) => ({ n, ...beat }));
+  return copy;
+}
 function normalizeTold(told) {
+  // Each names the spoken beat it was heard in, which World checks before
+  // keeping it (Gemini's review, Dec 24).
   return Object.freeze((Array.isArray(told) ? told : []).slice(0, TOLD_LIMIT)
     .filter((item) => item !== null && typeof item === "object" && typeof item.personRef === "string" && item.personRef.trim()
+      && typeof item.experienceId === "string" && Number.isInteger(item.beat) && item.beat >= 0
       && typeof item.what === "string" && item.what.trim())
-    .map((item) => Object.freeze({ personRef: item.personRef.trim(), what: item.what.trim().slice(0, 240) })));
+    .map((item) => Object.freeze({ personRef: item.personRef.trim(), experienceId: item.experienceId,
+      beat: item.beat, what: item.what.trim().slice(0, 240) })));
 }
 
 function boundedMemories(memories) {
@@ -217,7 +227,7 @@ export async function formConsolidationDecision({
       experienceId: experience.experienceId,
       occurredAt: experience.occurredAt,
       experiencedAs: experience.experienceText ?? null,
-      encounterStory: structuredClone(storyById.get(experience.encounterRef)?.story ?? null),
+      encounterStory: numberedBeats(storyById.get(experience.encounterRef)?.story ?? null),
     })),
     people: people.map((person) => ({
       personRef: person.personRef,
@@ -269,8 +279,9 @@ export async function formConsolidationDecision({
           items: {
             type: "object",
             additionalProperties: false,
-            required: ["personRef", "what"],
-            properties: { personRef: { type: "string", minLength: 1 }, what: { type: "string", minLength: 1, maxLength: 240 } },
+            required: ["personRef", "experienceId", "beat", "what"],
+            properties: { personRef: { type: "string", minLength: 1 }, experienceId: { type: "string", minLength: 1 },
+              beat: { type: "integer", minimum: 0 }, what: { type: "string", minLength: 1, maxLength: 240 } },
           },
         },
         stances: {

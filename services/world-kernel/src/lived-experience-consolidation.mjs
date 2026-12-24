@@ -106,6 +106,14 @@ function peopleIn({threadId,experiences,encounterStories,situation,at,
   return [...threadPeople,...humanPeople];
 }
 
+// A beat this person spoke: a Thread by its own id; a human visitor, who
+// speaks without one, only in an experience that is evidence of them.
+function spokenBy({beat,experienceId,person,threadId}){
+  if(person===undefined||person.personRef===threadId||beat?.kind!=="utterance")return false;
+  return person.kind==="human"?beat.actorThreadId==null&&person.evidenceRefs.includes(experienceId)
+    :beat.actorThreadId===person.personRef;
+}
+
 // A stance is the Thread's own regard for a person, admitted as a private
 // relationship_attitude that supersedes its earlier regard in that aspect.
 // One naming no one who acted here, or prescribing instead of describing, is
@@ -519,14 +527,17 @@ export function createExperienceConsolidationProcess({
     }):{admitted:[],dropped:0};
 
     // What the others told of their own lives, kept as this Thread heard it:
-    // only people who took part, and never itself.
-    let toldAdmitted=0;
+    // only from a beat they themselves spoke in these experiences, never
+    // its own words or a bystander's.
+    let toldAdmitted=0,toldDropped=0;
     if(typeof experienceStore.recordToldOfLife==="function"){
-      const known=new Set(people.map(person=>person.personRef));
       for(const item of decision.toldOfTheirLife??[]){
-        if(!known.has(item.personRef)||item.personRef===consolidation.threadId)continue;
+        const at=experiences.findIndex(experience=>experience.experienceId===item.experienceId);
+        const heard=at<0?null:spokenBy({beat:encounterStories[at]?.story?.beats?.[item.beat],experienceId:item.experienceId,
+          person:people.find(person=>person.personRef===item.personRef),threadId:consolidation.threadId});
+        if(!heard){toldDropped+=1;continue;}
         if(experienceStore.recordToldOfLife({threadId:consolidation.threadId,personRef:item.personRef,what:item.what,
-          at:consolidation.startedAt,sourceRef:consolidation.consolidationId}).inserted)toldAdmitted+=1;
+          at:consolidation.startedAt,sourceRef:`${item.experienceId}#${item.beat}`}).inserted)toldAdmitted+=1;
       }
     }
 
@@ -551,6 +562,7 @@ export function createExperienceConsolidationProcess({
         momentRefs:moments.admitted,
         regardRefs:regard.admitted,
         toldOfLife:toldAdmitted,
+        ...(toldDropped===0?{}:{toldOfLifeDropped:toldDropped}),
       },
     });
 

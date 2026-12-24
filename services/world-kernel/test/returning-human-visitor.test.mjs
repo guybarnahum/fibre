@@ -509,7 +509,8 @@ test("real consolidation loop retains returning-human memory, admits private hum
             (req.input.people ?? []).some((p) => p.personRef === next.expectedPersonRef),
             `consolidation must expose human visitor ${next.expectedPersonRef} in people`,
           );
-          return { output: next.output, provenance: { provider: "mock", modelId: "mock-loop" } };
+          const output = next.told ? { ...next.output, toldOfTheirLife: next.told(req.input) } : next.output;
+          return { output, provenance: { provider: "mock", modelId: "mock-loop" } };
         }
         if (req.clientRequestId.startsWith("experience-interest-") || req.clientRequestId.startsWith("experience-livelihood-")) {
           return { output: { interests: [], skipped: true }, provenance: { provider: "mock", modelId: "mock-loop" } };
@@ -584,11 +585,24 @@ test("real consolidation loop retains returning-human memory, admits private hum
         engagement: "new",
         newToIt: "Their careful questions about Teff harvests.",
       },
+      // What the visitor told of their own life is kept only from a beat they
+      // spoke; one pinned on the Thread's own words is dropped.
+      told: (input) => {
+        const experience = input.experiences[0];
+        const beats = experience.encounterStory?.beats ?? [];
+        const theirs = beats.find((beat) => beat.actorThreadId == null && beat.kind === "utterance");
+        const own = beats.find((beat) => beat.actorThreadId === thread.threadId);
+        return [
+          { personRef: kindVisitor, experienceId: experience.experienceId, beat: theirs.n, what: "They farm Teff with their family." },
+          { personRef: kindVisitor, experienceId: experience.experienceId, beat: own?.n ?? 99, what: "They are moving to Bahir Dar." },
+        ];
+      },
     });
     clockMs = Date.parse("2026-12-10T10:15:00.000Z");
     const runKind = await consolidator.runOnce();
     assert.equal(runKind.failed, 0);
     assert.equal(runKind.completed, 1);
+    assert.deepEqual(exp.listToldOfLife(thread.threadId, kindVisitor).map((item) => item.what), ["They farm Teff with their family."]);
 
     // Visit 1b: Rude visitor meets the Thread on Day 2 -> real consolidation records slight + guardedness.
     currentSit = day2Sit;

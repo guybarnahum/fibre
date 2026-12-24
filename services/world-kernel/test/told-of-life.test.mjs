@@ -42,8 +42,10 @@ test("each thing told eases not knowing their life: three halve it", () => {
 test("reflection keeps what the others told of their own lives, and decisions from before have none", () => {
   const base = { journalEntry: null, afterthoughts: [], stances: [], interests: [], moments: [], regard: [], engagement: null, newToIt: null,
     memory: { outcome: "not_remembered", rememberedContent: null, rememberedMeaning: null, gist: null, confidence: null, uncertainty: [] } };
-  const told = normalizeConsolidationDecision({ ...base, toldOfTheirLife: [{ personRef: "thr_friend", what: " She is preparing for university. " }, { personRef: "", what: "x" }] });
-  assert.deepEqual(told.toldOfTheirLife, [{ personRef: "thr_friend", what: "She is preparing for university." }]);
+  const told = normalizeConsolidationDecision({ ...base, toldOfTheirLife: [
+    { personRef: "thr_friend", experienceId: "exp_1", beat: 2, what: " She is preparing for university. " },
+    { personRef: "thr_friend", experienceId: "exp_1", what: "no beat named" }, { personRef: "", experienceId: "exp_1", beat: 0, what: "x" }] });
+  assert.deepEqual(told.toldOfTheirLife, [{ personRef: "thr_friend", experienceId: "exp_1", beat: 2, what: "She is preparing for university." }]);
   assert.deepEqual(normalizeConsolidationDecision(base).toldOfTheirLife, []);
 });
 
