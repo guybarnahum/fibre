@@ -52,5 +52,22 @@ export function createToldOfLifeStoreMethods(database) {
         SELECT count(*) n FROM thread_told_of_life WHERE thread_id=? AND person_ref=? AND recorded_at>=? AND (? IS NULL OR at<?)
       `).get(threadId, personRef, epoch, before, before).n;
     },
+
+    // Active told-of-life summary across all counterparties for this listener
+    // (epoch-clamped on recorded_at; used by re-genesis inspection and verify).
+    inspectActiveToldOfLife(threadId) {
+      assertId("told-of-life threadId", threadId);
+      if (!ready()) return Object.freeze({ count: 0, latestRecordedAt: null });
+      const epoch = threadLifeEpoch(database, threadId) ?? "";
+      const row = database.prepare(`
+        SELECT count(*) AS n, max(recorded_at) AS latest_recorded_at
+        FROM thread_told_of_life
+        WHERE thread_id=? AND recorded_at>=?
+      `).get(threadId, epoch);
+      return Object.freeze({
+        count: row?.n ?? 0,
+        latestRecordedAt: row?.latest_recorded_at ?? null,
+      });
+    },
   };
 }

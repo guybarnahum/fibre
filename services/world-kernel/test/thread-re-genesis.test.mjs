@@ -120,6 +120,14 @@ function seedLivedThread(storage, { threadId, name, birthDate = "2001-01-10", se
       sourceRef: "enc_v3_old_1",
       at: "2026-12-20T12:00:00.000Z",
     });
+    experience.recordToldOfLife({
+      threadId,
+      personRef: "thr_other_v3_peer",
+      what: "Grew up helping at their aunt's bookshop in Bole.",
+      at: "2026-12-20T11:30:00.000Z",
+      sourceRef: "exp_v3_old_1#2",
+      recordedAt: "2026-12-20T11:45:00.000Z",
+    });
     return {
       threadId,
       name,
@@ -336,6 +344,7 @@ test("re-genesis apply path enforces resting, identity/genome, chronology guards
     assert.equal(dryBody.planned.retract.memories, 1);
     assert.equal(dryBody.planned.retract.interests, 1);
     assert.equal(dryBody.planned.retract.engagementReadings, 1);
+    assert.equal(dryBody.planned.retract.toldOfLife, 1);
     assert.equal(dryBody.planned.retract.lifeEpoch, 1);
     assert.equal(dryBody.planned.admit.birthDateUpdated, true);
     assert.equal(dryBody.planned.admit.memoriesAdmitted, 2);
@@ -362,6 +371,8 @@ test("re-genesis apply path enforces resting, identity/genome, chronology guards
     assert.equal(applyBody.idempotentReplay, false);
     assert.equal(applyBody.retracted.retracted.memories, 1);
     assert.equal(applyBody.retracted.retracted.engagementReadings, 1);
+    assert.equal(applyBody.retracted.retracted.toldOfLife, 1);
+    assert.equal(applyBody.retracted.remainingCurrent.toldOfLife, 0);
     assert.equal(applyBody.admitted.birthDate, "1991-06-14");
     assert.equal(applyBody.admitted.memoriesAdmitted, 2);
     assert.equal(applyBody.admitted.memoriesCreated, 2);
@@ -373,6 +384,15 @@ test("re-genesis apply path enforces resting, identity/genome, chronology guards
     assert.equal(applyBody.verification.ok, true);
     assert.equal(applyBody.verification.civil.genomeDigest, seeded.genomeDigest);
     assert.equal(applyBody.verification.preEpochBodyCounts.engagementReadings, 0);
+    assert.equal(applyBody.verification.preEpochBodyCounts.toldOfLife, 0);
+    const postExp = openLivedExperienceStore(storage);
+    try {
+      assert.equal(postExp.countToldOfLife(threadId, "thr_other_v3_peer"), 0);
+      assert.deepEqual(postExp.listToldOfLife(threadId, "thr_other_v3_peer"), []);
+    } finally {
+      postExp.close?.();
+    }
+    assert.equal(tableCounts(dbPath).thread_told_of_life, 1, "pre-epoch told_of_life row stays preserved append-only");
 
     // 6. Idempotent repeat at the same reGenesisAt writes nothing and keeps v4 records intact
     const countsAfterApply = tableCounts(dbPath);

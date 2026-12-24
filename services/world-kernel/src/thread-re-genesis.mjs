@@ -136,7 +136,8 @@ function verifyPostReGenesisContinuity({
     const body = activeBodySnapshot(experienceStore, threadId);
     for (const key of [
       "readings", "heldReadingQuestions", "repeatedGround", "engagementReadings",
-      "perceivedRegard", "storyPeople", "liveHappenings", "heardEncounters", "knowledgeSubjects",
+      "perceivedRegard", "storyPeople", "liveHappenings", "heardEncounters",
+      "knowledgeSubjects", "toldOfLife",
     ]) {
       if (body.counts[key] !== 0) {
         issues.push(`pre-epoch Body ${key} still visible (${body.counts[key]})`);
@@ -176,6 +177,7 @@ function verifyPostReGenesisContinuity({
         repeatedGround: body.counts.repeatedGround,
         heldReadingQuestions: body.counts.heldReadingQuestions,
         knowledgeSubjects: body.counts.knowledgeSubjects,
+        toldOfLife: body.counts.toldOfLife,
       }),
       activeCounts: Object.freeze({
         feltLedgerRows: activeFeltLedger.length,

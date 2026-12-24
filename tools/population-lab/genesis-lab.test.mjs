@@ -179,6 +179,7 @@ test("pilot_re_genesis retraction archives active v3 memories, interests, skills
       knowledgeSubjects: 0,
       livelihood: 0,
       feltLedgerRows: 0,
+      toldOfLife: 0,
     });
 
     // Civil identity remains active and intact; old memory lineage stays archived (revision 1 + 2)
