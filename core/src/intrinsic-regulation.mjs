@@ -765,6 +765,9 @@ function sharedAsFelt(drives,{percept,policy,urgeProjection,development=null}){
 }
 
 function regulationFrameOf({percept,profile,policy,drives}){
+  // A drive that is not a number is a fault upstream; name it (rehearsal, Dec 24).
+  for(const item of drives)for(const key of ["pressure","urgency","progressError","predictionError"])
+    if(!Number.isFinite(item[key]))throw new TypeError(`drive ${item.family} ${item.targetRef} ${key} is ${item[key]}`);
   const active = drives.filter((item) => item.pressure > 0);
   const maxPressure = active.reduce((maximum, item) => Math.max(maximum, item.pressure), 0);
   const approachPull = drives
