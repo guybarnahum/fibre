@@ -83,8 +83,21 @@ Prerequisite (Track B): `world:fast-forward` must accept a childhood-lab working
   2. *The Body.* Someone met often whose life it knows little of draws curiosity: `lifeUnknown = knowing × (1 − lifeKnown)`, where each thing told raises `lifeKnown = 1 − 2^(−told/3)` (three things halve it). Time near them does not ease it; only what they tell does. Felt as wanting to know their life by a Body inherited to seek people (exploration toward people) or closeness with the familiar (social_contact closeness or familiar_person); others meet it without words. Words: "You have met them often, but know little of their life; you want to hear what has been happening in it." It shares curiosity's live rank.
   3. *The next meeting.* A live counterparty carries `toldYouBefore`: the three latest things they told it, so a talk can pick up where the last left off.
   - $0 dry run on the week arm B (no told records yet): 18 of 36 pairs who met feel it by the week's end (all knowing ≥ 0.54); with three things told, 13; with six, none. The 3-day run: only the 2 pairs who met 22 times.
+- **Rehearsal (Dec 24, 5 days, $12.99, $0.32 per Thread-day; `2026-12-24T05-48-44.565Z-regenesis-told`):**
 
-**Decision:** the re-genesis path (G3–G4) goes on; the 8 do not wake (G5) until a short rehearsal shows their lives reaching their talk. A probe replays recorded live turns to separate the causes: the model's own small-talk register, staying strangers, and the moment crowding out the self.
+  | | curiosity run (3 days) | this run, first 3 days | this run, 5 days |
+  |---|---:|---:|---:|
+  | utterances | 87 | 150 | 258 |
+  | questions | 11% | 17% | 22% |
+  | asks about the other's life | 0 | 0 | 6, plus follow-ups ("What sort of repairs have you been doing?") |
+  | things told, kept | — | 0 | 23 (7 pairs, 4 listeners; 1 dropped by grounding) |
+  | live turns hearing curiosity | 3 of 67 | | 77 of 208 (day 5: 34 of 39) |
+
+  Telling starts on day 4, once pairs know each other by face. Live turns carried `toldYouBefore` 41 times, and talk picked up across days: "I've been thinking seriously about university, especially electrical engineering, after what you told me about tracing faults in radios." What is told is the present (university, repair work, helping at home); childhood and family still almost never come up after five days' acquaintance. Mikias still meets no one. Some kept items were passing news of the day ("he has been all right"), which eases curiosity without telling a life; reflection v11 leaves those out. Genesis note: 4 of the 8 lives in this lab include radio repair; check the spread when the final lives are drawn at G4.
+
+  **Gate:** lives now reach talk and carry over between meetings. Recommended: go on to G4.
+
+**Decision:** the re-genesis path (G3–G4) goes on; the 8 do not wake (G5) until a short rehearsal shows their lives reaching their talk (shown Dec 24, above). A probe replays recorded live turns to separate the causes: the model's own small-talk register, staying strangers, and the moment crowding out the self.
 
 ## 4. G3: the apply path (to build)
 
