@@ -142,7 +142,21 @@ export function loadLabReGenesisBatch({ labDir, threads = [], expectedReGenesisA
   });
 }
 
-function summarizeEntryResult(entry, status, body) {
+const CANONICAL_PORTRAIT_AGE = 25;
+const AGE_ANCHOR_TOLERANCE_YEARS = 4;
+
+// Plain FIA reissue reuses the existing ~25yo official ID photo when the
+// canonical portrait is unchanged. Only auto-reissue FID during re-genesis when
+// the Thread's entry age stays within 21-29; shifted ages (<=20 or >=30) must
+// go through Admin Dashboard Age Anchor + FID Photo Correction -> Approve first.
+export function shouldAutoReissueFid({ requestedReissueFid, entryAge } = {}) {
+  if (!requestedReissueFid) return false;
+  const age = Math.trunc(Number(entryAge));
+  if (!Number.isSafeInteger(age) || age < 18 || age > 45) return false;
+  return Math.abs(age - CANONICAL_PORTRAIT_AGE) <= AGE_ANCHOR_TOLERANCE_YEARS;
+}
+
+function summarizeEntryResult(entry, status, body, { heldFidForAgeAnchor = false } = {}) {
   const shortId = entry.threadId.replace(/^(thr_[0-9a-f]{7})[0-9a-f]+$/u, "$1");
   if (status !== 200 || body?.ok !== true) {
     const code = body?.error?.code ?? `HTTP_${status}`;
@@ -152,12 +166,18 @@ function summarizeEntryResult(entry, status, body) {
   if (body.mode === "dry_run") {
     const r = body.planned.retract;
     const a = body.planned.admit;
-    const anchor = body.ageAnchor?.required ? `anchor@${body.ageAnchor.targetAgeYears}` : "no-anchor";
+    const anchor = body.ageAnchor?.required
+      ? `anchor@${body.ageAnchor.targetAgeYears} (Admin Age Anchor + FID Photo Correction)`
+      : "no-anchor (FID auto-reissue OK)";
     return `  DRY-RUN  ${entry.name} (${shortId}) · retract mem=${r.memories} rel=${r.lifeRelations} pl=${r.placeEpisodes} int=${r.interests} body=${r.readings + r.engagementReadings + r.perceivedRegard + r.liveHappenings} · admit dob=${a.priorBirthDate}->${a.birthDate} mem=${a.memoriesAdmitted}(core=${a.coreMemoriesAdmitted}) id=${a.identificationsAdmitted} ledger=${a.feltLedgerRowsAdmitted} · ${anchor} · wrote=false`;
   }
   const r = body.retracted.retracted;
   const a = body.admitted;
-  const anchor = body.ageAnchor?.required ? `anchor@${body.ageAnchor.targetAgeYears}` : "no-anchor";
+  const anchor = body.ageAnchor?.required
+    ? `anchor@${body.ageAnchor.targetAgeYears}${heldFidForAgeAnchor ? " (FID held for Age Anchor + Photo Correction)" : ""}`
+    : body.fidReissue?.complete
+      ? `fid=rev${body.fidReissue.credential?.revision ?? "?"}`
+      : "no-anchor";
   const tag = body.idempotentReplay ? "REPLAY  " : "APPLIED ";
   return `  ${tag} ${entry.name} (${shortId}) · retracted mem=${r.memories} pl=${r.placeEpisodes} epoch=${r.lifeEpoch} · admitted dob=${a.birthDate} mem=${a.memoriesAdmitted} id=${a.identificationsAdmitted} ledger=${a.feltLedgerRowsAdmitted} · start=${a.startingPlaceRef ? "home" : "none"} · ${anchor} · verify=${body.verification?.ok === true ? "OK" : "FAIL"}`;
 }
@@ -181,6 +201,9 @@ async function main(argv) {
   try {
     for (let i = 0; i < batch.entries.length; i += 1) {
       const entry = batch.entries[i];
+      const entryAge = entry.candidate?.entryAge ?? entry.candidate?.lifeCourse?.entryAge ?? entry.candidate?.household?.entryAge ?? null;
+      const autoReissueFid = shouldAutoReissueFid({ requestedReissueFid: o.reissueFid, entryAge });
+      const heldFidForAgeAnchor = o.reissueFid && !autoReissueFid;
       progress.update(`Thread ${i + 1}/${batch.entries.length} ${entry.name} · ${mode}`);
       const response = await fetch(
         `${baseUrl}/internal/threads/${encodeURIComponent(entry.threadId)}/re-genesis`,
@@ -197,7 +220,7 @@ async function main(argv) {
             expectedGenomeDigest: entry.expectedGenomeDigest,
             dryRun: !o.apply,
             projectPresentation: o.projectPresentation,
-            reissueFid: o.reissueFid,
+            reissueFid: autoReissueFid,
           }),
           signal: AbortSignal.timeout(60_000),
         },
@@ -205,8 +228,8 @@ async function main(argv) {
       const body = await response.json().catch(() => null);
       const ok = response.status === 200 && body?.ok === true;
       if (!ok) failed += 1;
-      results.push({ threadId: entry.threadId, name: entry.name, status: response.status, ok, body });
-      progress.note(summarizeEntryResult(entry, response.status, body));
+      results.push({ threadId: entry.threadId, name: entry.name, status: response.status, ok, heldFidForAgeAnchor, body });
+      progress.note(summarizeEntryResult(entry, response.status, body, { heldFidForAgeAnchor }));
       // On live apply, fail fast on first error so remaining Threads are never touched half-way.
       if (o.apply && !ok) break;
     }

@@ -44,8 +44,78 @@ function parseBirthPlace(birthPlace) {
   throw new TypeError("birthPlace must specify a city");
 }
 
+// Condense descriptive neighbourhood prose (e.g. "A long-established Addis Ababa
+// family in Akaki Kality, near minibus routes...") into a crisp place label
+// ("Akaki Kality"), while leaving short named places ("Piassa") untouched.
+export function conciseNeighbourhoodName(rawNeighbourhood, cityName = "") {
+  const clean = String(rawNeighbourhood ?? "").trim().replace(/\s+/gu, " ");
+  if (!clean) return "";
+  const isProseSentence = clean.length > 42
+    || /[.]/u.test(clean)
+    || /^(?:a|an|the)\s+/iu.test(clean);
+  if (!isProseSentence) return boundedLabel(clean, 60);
+
+  const cityKey = normalizeKey(cityName);
+  const notCity = (candidate) => {
+    const trimmed = String(candidate ?? "").trim().replace(/[.,;:]+$/u, "");
+    if (!trimmed) return null;
+    if (cityKey && normalizeKey(trimmed) === cityKey) return null;
+    if (/^(?:a|an|the|near|with|among|within|on|by|from|central|northern|southern|eastern|western)$/iu.test(trimmed)) {
+      return null;
+    }
+    return trimmed;
+  };
+
+  // "near Kazanchis in Kirkos" -> "Kazanchis, Kirkos"
+  const nearInMatch = /\bnear\s+([A-Z][\p{L}'’-]*(?:\s+[A-Z][\p{L}'’-]*){0,2})\s+in\s+([A-Z][\p{L}'’-]*(?:\s+[A-Z][\p{L}'’-]*){0,2})\b/u.exec(clean);
+  if (nearInMatch) {
+    const a = notCity(nearInMatch[1]);
+    const b = notCity(nearInMatch[2]);
+    if (a && b && normalizeKey(a) !== normalizeKey(b)) return boundedLabel(`${a}, ${b}`, 60);
+    if (b) return boundedLabel(b, 60);
+  }
+
+  // "in Akaki Kality" / "of Kirkos" (skipping city name itself)
+  for (const match of clean.matchAll(/\b(?:in|of)\s+([A-Z][\p{L}'’-]*(?:\s+[A-Z][\p{L}'’-]*){0,2})\b/gu)) {
+    const candidate = notCity(match[1]);
+    if (candidate) return boundedLabel(candidate, 60);
+  }
+
+  // "Gulele neighbourhood" / "Lideta quarter"
+  const beforeKind = /\b([A-Z][\p{L}'’-]*(?:\s+[A-Z][\p{L}'’-]*){0,2})\s+(?:neighbourhood|neighborhood|quarter|district|sub-city|kebele|ward)\b/u.exec(clean);
+  if (beforeKind) {
+    const candidate = notCity(beforeKind[1]);
+    if (candidate) return boundedLabel(candidate, 60);
+  }
+
+  // Fallback: leading clause before comma/preposition, capped cleanly.
+  const lead = clean.split(/[,;.]|\s+(?:near|with|among|within|on)\s+/iu)[0].trim();
+  return boundedLabel(lead || clean, 56);
+}
+
+// Condense long dwelling descriptions ("The family rents a modest two-room
+// compound house with...") into a clean home label ("Home in Akaki Kality" or
+// "Home flat in Kirkos") while keeping concise place labels untouched.
+export function conciseHomeName(rawDwelling, neighbourhoodName) {
+  const clean = String(rawDwelling ?? "").trim().replace(/\s+/gu, " ");
+  const hood = boundedLabel(neighbourhoodName ?? "", 60);
+  const isProse = !clean
+    || clean.length > 56
+    || /[.]/u.test(clean)
+    || /\b(?:rents?|owns?|lives?|share|sharing|cook|cooking|corrugated|latrine|intermittent)\b/iu.test(clean);
+  if (!isProse && normalizeKey(clean) !== normalizeKey(hood)) {
+    return boundedLabel(clean, 60);
+  }
+  const noun = /\b(?:condominium|flat|apartment)\b/iu.test(clean)
+    ? "Home flat"
+    : "Home";
+  return hood ? boundedLabel(`${noun} in ${hood}`, 60) : noun;
+}
+
+const GENERIC_HOME_ECHO_RE = /^(?:the\s+)?(?:family\s+|childhood\s+)?(?:home|compound(?:\s+house|\s+room)?|house|flat|apartment)(?:\s+in\s+.+)?$/iu;
+
 // Extract up to MAX_RECURRING_PLACES childhood places that recurred across
-// episodes, excluding duplicates of the home dwelling or neighbourhood itself.
+// episodes, excluding duplicates or generic echoes of the home/neighbourhood.
 export function recurringChildhoodPlaces({ episodes = [], excludeNames = [] } = {}) {
   const excluded = new Set(excludeNames.map(normalizeKey).filter(Boolean));
   const counts = new Map();
@@ -53,7 +123,7 @@ export function recurringChildhoodPlaces({ episodes = [], excludeNames = [] } = 
   for (const ep of Array.isArray(episodes) ? episodes : []) {
     const raw = boundedLabel(ep?.place ?? "", 120);
     const key = normalizeKey(raw);
-    if (!key || excluded.has(key)) continue;
+    if (!key || excluded.has(key) || GENERIC_HOME_ECHO_RE.test(raw)) continue;
     counts.set(key, (counts.get(key) ?? 0) + 1);
     if (!display.has(key)) display.set(key, raw);
   }
@@ -233,7 +303,7 @@ export function admitChildhoodPlaces({
     geography: resolvedGeography,
   });
 
-  const neighbourhoodName = boundedLabel(household.home.neighbourhood, 120);
+  const neighbourhoodName = conciseNeighbourhoodName(household.home.neighbourhood, cityName);
   const neighbourhood = resolveWorldPlace(database, {
     threadId,
     name: neighbourhoodName,
@@ -244,10 +314,7 @@ export function admitChildhoodPlaces({
     parentRef: city.ref,
   });
 
-  const dwellingRaw = boundedLabel(household.home.dwelling ?? "", 120);
-  const homeName = dwellingRaw && normalizeKey(dwellingRaw) !== normalizeKey(neighbourhoodName)
-    ? dwellingRaw
-    : `Childhood home in ${neighbourhoodName}`;
+  const homeName = conciseHomeName(household.home.dwelling ?? "", neighbourhoodName);
   const home = resolveWorldPlace(database, {
     threadId,
     name: homeName,

@@ -13,7 +13,10 @@ import { openLivedNowStore } from "../src/lived-now-store.mjs";
 import { listKnownWorldPlaces } from "../src/live-world-geography.mjs";
 import {
   admitChildhoodPlaces,
+  conciseHomeName,
+  conciseNeighbourhoodName,
   establishReGenesisStartingSituation,
+  recurringChildhoodPlaces,
 } from "../src/childhood-places.mjs";
 import {
   admitChildhoodHouseholdRelations,
@@ -282,4 +285,46 @@ test("establishReGenesisStartingSituation advances frontier and wake boundary to
     worldStore.close();
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("childhood place naming condenses long dwelling and neighbourhood prose and deduplicates generic home echoes", () => {
+  assert.equal(
+    conciseNeighbourhoodName("A long-established Addis Ababa family in Akaki Kality, near minibus routes and workshops.", "Addis Ababa"),
+    "Akaki Kality",
+  );
+  assert.equal(
+    conciseNeighbourhoodName("A long-established Gulele neighbourhood on Addis Ababa's northern slopes.", "Addis Ababa"),
+    "Gulele",
+  );
+  assert.equal(
+    conciseNeighbourhoodName("A rented compound near Kazanchis in Kirkos, among workshops and kiosks.", "Addis Ababa"),
+    "Kazanchis, Kirkos",
+  );
+  assert.equal(conciseNeighbourhoodName("Piassa", "Addis Ababa"), "Piassa");
+
+  assert.equal(
+    conciseHomeName("The family rents a modest two-room compound house with a corrugated roof and shared tap.", "Akaki Kality"),
+    "Home in Akaki Kality",
+  );
+  assert.equal(
+    conciseHomeName("The family rents a modest two-bedroom condominium flat with reliable electricity and a balcony.", "Kirkos"),
+    "Home flat in Kirkos",
+  );
+  assert.equal(
+    conciseHomeName("Courtyard stone house behind the tailors' lane", "Piassa"),
+    "Courtyard stone house behind the tailors' lane",
+  );
+
+  const recurring = recurringChildhoodPlaces({
+    episodes: [
+      { place: "the family home in Kirkos" },
+      { place: "the family home in Kirkos" },
+      { place: "the family compound house in Lideta" },
+      { place: "the family compound house in Lideta" },
+      { place: "The youth centre in Kirkos" },
+      { place: "The youth centre in Kirkos" },
+    ],
+    excludeNames: ["Addis Ababa", "Kirkos", "Home in Kirkos"],
+  });
+  assert.deepEqual(recurring.map((r) => r.name), ["The youth centre in Kirkos"]);
 });

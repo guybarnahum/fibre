@@ -32,6 +32,8 @@ import { openLivedExperienceStore } from "./lived-experience-store.mjs";
 import { openLivedNowStore } from "./lived-now-store.mjs";
 import {
   admitChildhoodPlaces,
+  conciseHomeName,
+  conciseNeighbourhoodName,
   establishReGenesisStartingSituation,
   recurringChildhoodPlaces,
 } from "./childhood-places.mjs";
@@ -144,14 +146,11 @@ function normalizedCandidateSummary(candidate) {
   );
   let placesCount = 0;
   if (candidate.household?.home?.neighbourhood) {
-    const neighbourhoodName = boundedLabelForPlan(candidate.household.home.neighbourhood, 120);
-    const dwellingRaw = boundedLabelForPlan(candidate.household.home.dwelling ?? "", 120);
-    const homeName = dwellingRaw && dwellingRaw.toLowerCase() !== neighbourhoodName.toLowerCase()
-      ? dwellingRaw
-      : `Childhood home in ${neighbourhoodName}`;
     const cityName = typeof candidate.civil?.birthPlace === "string"
       ? candidate.civil.birthPlace.split(",")[0].trim()
       : (candidate.civil?.birthPlace?.city ?? "");
+    const neighbourhoodName = conciseNeighbourhoodName(candidate.household.home.neighbourhood, cityName);
+    const homeName = conciseHomeName(candidate.household.home.dwelling ?? "", neighbourhoodName);
     const recurring = recurringChildhoodPlaces({
       episodes: candidate.episodes ?? [],
       excludeNames: [cityName, neighbourhoodName, homeName],
@@ -169,12 +168,6 @@ function normalizedCandidateSummary(candidate) {
     validMembers,
     placesCount,
   };
-}
-
-function boundedLabelForPlan(value, max = 120) {
-  const clean = String(value ?? "").trim().replace(/\s+/gu, " ");
-  if (!clean) return "";
-  return clean.length <= max ? clean : `${clean.slice(0, max - 1).trimEnd()}…`;
 }
 
 // Read-only dry-run planner: computes the exact admission report without writing.

@@ -7,6 +7,7 @@ import path from "node:path";
 import {
   loadLabReGenesisBatch,
   parseReGenesisOptions,
+  shouldAutoReissueFid,
 } from "./world-re-genesis.mjs";
 import { installedWorldStateStorage } from "#services/world-kernel/test/support/world-state-storage-fixture.mjs";
 import { openWorldStore } from "#services/world-kernel/src/persistence.mjs";
@@ -39,6 +40,14 @@ test("world-re-genesis CLI parses dry-run safely by default and guards live appl
   assert.equal(single.apply, true);
   assert.equal(single.url, "http://127.0.0.1:8787");
   assert.deepEqual(single.threads, ["thr_1"]);
+
+  // Auto FID reissue only runs for canonical 21-29 ages; shifted ages hold for Age Anchor + Photo Correction.
+  assert.equal(shouldAutoReissueFid({ requestedReissueFid: true, entryAge: 24 }), true);
+  assert.equal(shouldAutoReissueFid({ requestedReissueFid: true, entryAge: 29 }), true);
+  assert.equal(shouldAutoReissueFid({ requestedReissueFid: true, entryAge: 19 }), false);
+  assert.equal(shouldAutoReissueFid({ requestedReissueFid: true, entryAge: 30 }), false);
+  assert.equal(shouldAutoReissueFid({ requestedReissueFid: true, entryAge: 38 }), false);
+  assert.equal(shouldAutoReissueFid({ requestedReissueFid: false, entryAge: 24 }), false);
 });
 
 test("loadLabReGenesisBatch loads candidates, resolves missing genomeDigests from lab copy, and filters by --thread", () => {
