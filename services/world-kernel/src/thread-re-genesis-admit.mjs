@@ -32,10 +32,9 @@ import { openLivedExperienceStore } from "./lived-experience-store.mjs";
 import { openLivedNowStore } from "./lived-now-store.mjs";
 import {
   admitChildhoodPlaces,
-  conciseHomeName,
-  conciseNeighbourhoodName,
   establishReGenesisStartingSituation,
   recurringChildhoodPlaces,
+  resolveChildhoodHomeLabels,
 } from "./childhood-places.mjs";
 import { admitChildhoodHouseholdRelations } from "./childhood-household-relations.mjs";
 import { canonicalJson, sha256 } from "./persistence-common.mjs";
@@ -145,15 +144,14 @@ function normalizedCandidateSummary(candidate) {
     (m) => typeof m?.name === "string" && m.name.trim() !== "" && typeof m?.role === "string" && m.role.trim() !== "",
   );
   let placesCount = 0;
-  if (candidate.household?.home?.neighbourhood) {
+  if (candidate.household?.home?.neighbourhoodName || candidate.household?.home?.neighbourhood) {
     const cityName = typeof candidate.civil?.birthPlace === "string"
       ? candidate.civil.birthPlace.split(",")[0].trim()
       : (candidate.civil?.birthPlace?.city ?? "");
-    const neighbourhoodName = conciseNeighbourhoodName(candidate.household.home.neighbourhood, cityName);
-    const homeName = conciseHomeName(candidate.household.home.dwelling ?? "", neighbourhoodName);
+    const { neighbourhoodName, homeName } = resolveChildhoodHomeLabels(candidate.household.home, cityName);
     const recurring = recurringChildhoodPlaces({
       episodes: candidate.episodes ?? [],
-      excludeNames: [cityName, neighbourhoodName, homeName],
+      excludeNames: [cityName, neighbourhoodName, `${neighbourhoodName}, ${cityName}`, homeName],
     });
     placesCount = 2 + recurring.length;
   }
@@ -350,7 +348,7 @@ export function admitChildhoodV4Candidate({
 
     // 3. Admit childhood home, neighbourhood, and recurring places into World.
     let placesResult = null;
-    if (candidate.household?.home?.neighbourhood) {
+    if (candidate.household?.home?.neighbourhoodName || candidate.household?.home?.neighbourhood) {
       placesResult = admitChildhoodPlaces({
         database: placeDb,
         situatedLifeStore,
@@ -522,7 +520,7 @@ export function admitChildhoodV4Candidate({
           now: selfModel,
           rhythm: boundedText(
             candidate.household?.economy
-              ? `Grew up in ${candidate.household.home?.neighbourhood ?? "the city"} (${candidate.household.economy}).`
+              ? `Grew up in ${candidate.household.home?.neighbourhoodName ?? candidate.household.home?.neighbourhood ?? "the city"} (${candidate.household.economy}).`
               : "Finding a fresh daily rhythm.",
             280,
           ),

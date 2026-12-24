@@ -112,27 +112,88 @@ export function conciseHomeName(rawDwelling, neighbourhoodName) {
   return hood ? boundedLabel(`${noun} in ${hood}`, 60) : noun;
 }
 
-const GENERIC_HOME_ECHO_RE = /^(?:the\s+)?(?:family\s+|childhood\s+)?(?:home|compound(?:\s+house|\s+room)?|house|flat|apartment)(?:\s+in\s+.+)?$/iu;
+const GENERIC_HOME_ECHO_RE = /^(?:the\s+)?(?:(?:family(?:'s|’s)?|grandparents(?:'|’)?|childhood|rented|our)\s+)?(?:(?:two|three|one|small|modest|shared|old|ageing)(?:-?(?:room|bedroom))?\s+)?(?:rented\s+)?(?:[\p{L}'’-]+\s+)?(?:home|compound(?:\s+house|\s+rooms?)?|house|flat|apartment|rooms?)(?:\s+(?:in|near)\s+.+)?$/iu;
+
+const OUTSIDE_HOME_RE = /\b(?:outside|behind|across|beside|opposite|next\s+to|down\s+the\s+lane|away\s+from)\b|\bnear\s+(?:the\s+)?(?:[\p{L}'’-]+\s+)?(?:family|household|compound|home|flat|house|condominium)\b/iu;
+const OTHER_OWNER_RE = /\b(?:neighbou?r(?:'s|’s)?|uncle(?:'s|’s)?|aunt(?:'s|’s)?|friend(?:'s|’s)?|boss(?:'s|’s)?|teacher(?:'s|’s)?)\b/iu;
+const POSSESSIVE_RE = /\b([a-z][\p{L}'’-]*)(?:'s|’s)\b/giu;
+const HOME_ANCHOR_RE = /\b(?:family(?:'s|’s)?\s+(?:home|compound|flat|house)|grandparents(?:'|’)?\s+(?:home|compound|flat|house|rooms?)|our\s+(?:home|compound|flat|house)|household|condominium|compound)\b/iu;
+const HOME_SUBSPACE_RE = /\b(?:cooking\s+(?:yard|area|corner)|sitting\s+room|living\s+room|shared\s+room|front\s+step|compound\s+gate|courtyard|yard|kitchen|balcony|veranda|porch|bedroom|doorstep|terrace|hallway|stairwell|corridor|table|gate|roof)\b/iu;
+
+function hasExternalPossessive(text) {
+  for (const match of text.matchAll(POSSESSIVE_RE)) {
+    const owner = match[1].toLowerCase();
+    if (owner !== "family" && owner !== "grandparent" && owner !== "grandparents") {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Whether a recurring childhood place is an attached sub-space of the Thread's
+// own home (e.g. "the shared cooking yard at the family home in Kirkos",
+// "the sitting room of the family flat in Kirkos") rather than a separate
+// neighbourhood venue. Admitted as a child of `home.ref` so `homeOf()` treats
+// being there as home without attesting a second private place.
+export function isHomeSubspace(rawName) {
+  const clean = String(rawName ?? "").trim().replace(/\s+/gu, " ");
+  if (!clean) return false;
+  if (/\band\b/iu.test(clean)) return false;
+  if (OUTSIDE_HOME_RE.test(clean) || OTHER_OWNER_RE.test(clean) || hasExternalPossessive(clean)) {
+    return false;
+  }
+  return HOME_ANCHOR_RE.test(clean) && HOME_SUBSPACE_RE.test(clean);
+}
+
+// Prefer Birth Center's structured short labels (`neighbourhoodName`,
+// `shortLabel`); fall back to prose extraction only for older v4 candidates.
+export function resolveChildhoodHomeLabels(home, cityName = "") {
+  const explicitHood = boundedLabel(home?.neighbourhoodName ?? "", 60);
+  const neighbourhoodName = explicitHood || conciseNeighbourhoodName(home?.neighbourhood ?? "", cityName);
+  const explicitHome = boundedLabel(home?.shortLabel ?? "", 60);
+  const homeName = explicitHome || conciseHomeName(home?.dwelling ?? "", neighbourhoodName);
+  return Object.freeze({ neighbourhoodName, homeName });
+}
 
 // Extract up to MAX_RECURRING_PLACES childhood places that recurred across
 // episodes, excluding duplicates or generic echoes of the home/neighbourhood.
+// Prefers explicit `episode.atHome` (`boolean`) when Birth Center supplies it;
+// falls back to `isHomeSubspace` only for older lab copies without `atHome`.
 export function recurringChildhoodPlaces({ episodes = [], excludeNames = [] } = {}) {
   const excluded = new Set(excludeNames.map(normalizeKey).filter(Boolean));
   const counts = new Map();
   const display = new Map();
+  const atHomeFlags = new Map();
   for (const ep of Array.isArray(episodes) ? episodes : []) {
     const raw = boundedLabel(ep?.place ?? "", 120);
     const key = normalizeKey(raw);
-    if (!key || excluded.has(key) || GENERIC_HOME_ECHO_RE.test(raw)) continue;
+    if (!key || excluded.has(key)) continue;
+    const explicitAtHome = typeof ep?.atHome === "boolean" ? ep.atHome : null;
+    if (explicitAtHome !== false && !isHomeSubspace(raw) && !hasExternalPossessive(raw) && !OTHER_OWNER_RE.test(raw) && GENERIC_HOME_ECHO_RE.test(raw)) {
+      continue;
+    }
     counts.set(key, (counts.get(key) ?? 0) + 1);
     if (!display.has(key)) display.set(key, raw);
+    if (explicitAtHome !== null) {
+      const state = atHomeFlags.get(key) ?? { sawTrue: false, sawFalse: false };
+      if (explicitAtHome) state.sawTrue = true;
+      else state.sawFalse = true;
+      atHomeFlags.set(key, state);
+    }
   }
   return Object.freeze(
     [...counts.entries()]
       .filter(([, n]) => n >= MIN_RECURRING_EPISODES)
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
       .slice(0, MAX_RECURRING_PLACES)
-      .map(([key, count]) => Object.freeze({ name: display.get(key), episodeCount: count })),
+      .map(([key, count]) => {
+        const name = display.get(key);
+        const flag = atHomeFlags.get(key);
+        const partOfHome = flag !== undefined
+          ? (flag.sawTrue && !flag.sawFalse)
+          : isHomeSubspace(name);
+        return Object.freeze({ name, episodeCount: count, partOfHome });
+      }),
   );
 }
 
@@ -283,7 +344,11 @@ export function admitChildhoodPlaces({
   assertId("childhood places threadId", threadId);
   assertPlainObject("childhood household", household);
   assertPlainObject("childhood household.home", household.home);
-  assertNonEmpty("childhood household.home.neighbourhood", household.home.neighbourhood);
+  const hasNeighbourhood = (typeof household.home.neighbourhoodName === "string" && household.home.neighbourhoodName.trim() !== "")
+    || (typeof household.home.neighbourhood === "string" && household.home.neighbourhood.trim() !== "");
+  if (!hasNeighbourhood) {
+    assertNonEmpty("childhood household.home.neighbourhood", household.home.neighbourhood);
+  }
   assertStringArray("childhood places sourceReferences", sourceReferences);
   if (sourceReferences.length === 0) throw new TypeError("sourceReferences must not be empty");
   assertIsoTimestamp("childhood places recordedAt", recordedAt);
@@ -303,7 +368,7 @@ export function admitChildhoodPlaces({
     geography: resolvedGeography,
   });
 
-  const neighbourhoodName = conciseNeighbourhoodName(household.home.neighbourhood, cityName);
+  const { neighbourhoodName, homeName } = resolveChildhoodHomeLabels(household.home, cityName);
   const neighbourhood = resolveWorldPlace(database, {
     threadId,
     name: neighbourhoodName,
@@ -314,7 +379,6 @@ export function admitChildhoodPlaces({
     parentRef: city.ref,
   });
 
-  const homeName = conciseHomeName(household.home.dwelling ?? "", neighbourhoodName);
   const home = resolveWorldPlace(database, {
     threadId,
     name: homeName,
@@ -353,7 +417,7 @@ export function admitChildhoodPlaces({
 
   const recurring = recurringChildhoodPlaces({
     episodes,
-    excludeNames: [cityName, neighbourhoodName, homeName],
+    excludeNames: [cityName, neighbourhoodName, `${neighbourhoodName}, ${cityName}`, homeName],
   });
   const recurringPlaces = [];
   for (const item of recurring) {
@@ -364,7 +428,7 @@ export function admitChildhoodPlaces({
       country: countryName,
       kind: "place",
       geography: resolvedGeography,
-      parentRef: neighbourhood.ref,
+      parentRef: item.partOfHome ? home.ref : neighbourhood.ref,
     });
     recurringPlaces.push(place);
     placeEpisodes.push(recordEpisodeIfMissing({
@@ -373,7 +437,7 @@ export function admitChildhoodPlaces({
       slotKey: `childhood_place:${normalizeKey(item.name)}`,
       episodeKind: "formative_presence",
       place,
-      visibility: "restricted",
+      visibility: item.partOfHome ? "private" : "restricted",
       sourceReferences,
       startAt,
       endAt,

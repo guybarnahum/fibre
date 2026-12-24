@@ -10,13 +10,14 @@ import { openWorldStore } from "../src/persistence.mjs";
 import { openSituatedLifeStore } from "../src/situated-life-store.mjs";
 import { openLivedExperienceStore } from "../src/lived-experience-store.mjs";
 import { openLivedNowStore } from "../src/lived-now-store.mjs";
-import { householdOf } from "../src/household-presence.mjs";
+import { homeOf, householdHomeWith, householdOf } from "../src/household-presence.mjs";
 import { listKnownWorldPlaces } from "../src/live-world-geography.mjs";
 import {
   admitChildhoodPlaces,
   conciseHomeName,
   conciseNeighbourhoodName,
   establishReGenesisStartingSituation,
+  isHomeSubspace,
   recurringChildhoodPlaces,
 } from "../src/childhood-places.mjs";
 import {
@@ -328,10 +329,267 @@ test("childhood place naming condenses long dwelling and neighbourhood prose and
       { place: "the family home in Kirkos" },
       { place: "the family compound house in Lideta" },
       { place: "the family compound house in Lideta" },
+      { place: "The grandparents' two rented rooms near Kazanchis" },
+      { place: "The grandparents' two rented rooms near Kazanchis" },
+      { place: "The shared cooking yard at the family home in Kirkos" },
+      { place: "The shared cooking yard at the family home in Kirkos" },
       { place: "The youth centre in Kirkos" },
       { place: "The youth centre in Kirkos" },
     ],
     excludeNames: ["Addis Ababa", "Kirkos", "Home in Kirkos"],
   });
-  assert.deepEqual(recurring.map((r) => r.name), ["The youth centre in Kirkos"]);
+  assert.deepEqual(
+    recurring.map((r) => [r.name, r.partOfHome]),
+    [
+      ["The shared cooking yard at the family home in Kirkos", true],
+      ["The youth centre in Kirkos", false],
+    ],
+  );
+
+  // Positive home sub-spaces
+  assert.equal(isHomeSubspace("the shared yard of the family compound in Lideta"), true);
+  assert.equal(isHomeSubspace("the sitting room of the family flat in Kirkos"), true);
+  assert.equal(isHomeSubspace("the household table in the Lideta compound"), true);
+  assert.equal(isHomeSubspace("The compound gate near Kazanchis"), true);
+
+  // Negative: outside, named other owners, or multi-place venues stay neighbourhood places
+  assert.equal(isHomeSubspace("a café near the Lideta compound"), false);
+  assert.equal(isHomeSubspace("The lane outside the family compound in Gulele"), false);
+  assert.equal(isHomeSubspace("Almaz Desta's compound in Akaki Kality"), false);
+  assert.equal(isHomeSubspace("the mechanic's garage and the family home in Akaki Kality"), false);
+  assert.equal(isHomeSubspace("The youth centre in Kirkos"), false);
+});
+
+test("home sub-spaces are admitted as children of home.ref so household presence treats them as home", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fibre-childhood-home-subspace-"));
+  const worldPath = path.join(dir, "world.sqlite");
+  const storage = installedWorldStateStorage(worldPath);
+  const worldStore = openWorldStore(storage);
+  const situatedLifeStore = openSituatedLifeStore(storage);
+  const livedNowStore = openLivedNowStore(storage);
+  const db = new DatabaseSync(worldPath);
+
+  try {
+    livedNowStore.admitPublicPlace({
+      venueIdentity: "fixture:addis-abrehot-sub",
+      displayName: "Abrehot Library",
+      streetAddress: "1 King George VI St",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.03,
+      long: 38.76,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "https://example.org/abrehot",
+      affordances: ["Reading"],
+    });
+
+    const thread = structuredClone(MINA);
+    thread.threadId = "thr_childhood_subspace_01";
+    thread.identity = { ...thread.identity, name: SYNTHETIC_THREAD_ROSTER[3].name };
+    worldStore.seedThread(thread);
+    const anchorEventId = worldStore.listEvents(thread.threadId)[0].eventId;
+
+    const admitted = admitChildhoodPlaces({
+      database: db,
+      situatedLifeStore,
+      threadId: thread.threadId,
+      birthPlace: { city: "Addis Ababa", country: "Ethiopia" },
+      household: {
+        home: {
+          neighbourhood: "Kirkos",
+          dwelling: "The family rents two rooms in an ageing compound house, sharing a water tap, latrine and cooking yard.",
+        },
+      },
+      episodes: [
+        { place: "The shared cooking yard at the family home in Kirkos" },
+        { place: "The shared cooking yard at the family home in Kirkos" },
+        { place: "The youth centre in Kirkos" },
+        { place: "The youth centre in Kirkos" },
+      ],
+      sourceReferences: [anchorEventId],
+      recordedAt: "2026-12-22T00:00:00.002Z",
+    });
+
+    admitChildhoodHouseholdRelations({
+      situatedLifeStore,
+      threadId: thread.threadId,
+      household: {
+        members: [
+          {
+            name: "Eyerusalem Tadesse",
+            role: "mother",
+            birthYear: 1972,
+            occupation: "homemaker",
+            aliveAtEntry: true,
+            livedWithChild: true,
+            livesAt: "The family home in Kirkos, Addis Ababa",
+          },
+          {
+            name: "Samuel Kebede",
+            role: "older brother",
+            birthYear: 1995,
+            occupation: "homemaker",
+            aliveAtEntry: true,
+            livedWithChild: true,
+            livesAt: "Kolfe Keranio, Addis Ababa",
+          },
+        ],
+      },
+      sourceReferences: [anchorEventId],
+      recordedAt: "2026-12-22T00:00:00.002Z",
+    });
+
+    establishReGenesisStartingSituation({
+      livedNowStore,
+      database: db,
+      threadId: thread.threadId,
+      homePlaceRef: admitted.home.ref,
+      anchorEventId,
+      startAt: "2026-12-22T00:00:00.003Z",
+      earliestEpochAt: "2026-12-22T00:00:00.000Z",
+    });
+
+    const yard = admitted.recurringPlaces.find((p) => /cooking yard/iu.test(p.displayName));
+    const youthCentre = admitted.recurringPlaces.find((p) => /youth centre/iu.test(p.displayName));
+    assert.ok(yard, "cooking yard admitted");
+    assert.ok(youthCentre, "youth centre admitted");
+    assert.equal(yard.parentRef, admitted.home.ref, "home sub-space is parented under home.ref");
+    assert.equal(youthCentre.parentRef, admitted.neighbourhood.ref, "neighbourhood venue stays under neighbourhood.ref");
+
+    assert.equal(homeOf({ threadId: thread.threadId, placeRef: yard.ref, livedNowStore })?.ref, admitted.home.ref);
+    assert.equal(homeOf({ threadId: thread.threadId, placeRef: youthCentre.ref, livedNowStore }), null);
+
+    const presentAtYard = householdHomeWith({
+      threadId: thread.threadId,
+      situation: { location: { kind: "place", placeRef: yard.ref }, wakefulness: "awake" },
+      at: "2026-12-22T10:00:00.000Z",
+      livedNowStore,
+    });
+    assert.deepEqual(
+      presentAtYard.map((m) => m.name),
+      ["Eyerusalem Tadesse"],
+      "home sub-space sees household members living at home and excludes moved-out siblings",
+    );
+  } finally {
+    db.close();
+    livedNowStore.close();
+    situatedLifeStore.close?.();
+    worldStore.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("structured Birth Center household and episode fields bypass prose regexes on admission", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fibre-childhood-structured-"));
+  const worldPath = path.join(dir, "world.sqlite");
+  const storage = installedWorldStateStorage(worldPath);
+  const worldStore = openWorldStore(storage);
+  const situatedLifeStore = openSituatedLifeStore(storage);
+  const livedNowStore = openLivedNowStore(storage);
+  const db = new DatabaseSync(worldPath);
+
+  try {
+    livedNowStore.admitPublicPlace({
+      venueIdentity: "fixture:addis-abrehot-struct",
+      displayName: "Abrehot Library",
+      streetAddress: "1 King George VI St",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.03,
+      long: 38.76,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "https://example.org/abrehot",
+      affordances: ["Reading"],
+    });
+
+    const thread = structuredClone(MINA);
+    thread.threadId = "thr_childhood_structured_01";
+    thread.identity = { ...thread.identity, name: SYNTHETIC_THREAD_ROSTER[4].name };
+    worldStore.seedThread(thread);
+    const anchorEventId = worldStore.listEvents(thread.threadId)[0].eventId;
+
+    const admitted = admitChildhoodPlaces({
+      database: db,
+      situatedLifeStore,
+      threadId: thread.threadId,
+      birthPlace: { city: "Addis Ababa", country: "Ethiopia" },
+      household: {
+        home: {
+          neighbourhood: "A long descriptive sentence that would otherwise be regex-trimmed.",
+          neighbourhoodName: "Kazanchis",
+          dwelling: "A long dwelling description about shared taps and corrugated iron.",
+          shortLabel: "The blue-door flat",
+        },
+      },
+      episodes: [
+        // No home keywords in the name, yet explicit atHome: true parents it under home.ref
+        { place: "By the tin charcoal stove", atHome: true },
+        { place: "By the tin charcoal stove", atHome: true },
+        // Mentions "compound" and "yard", yet explicit atHome: false keeps it outside home
+        { place: "The church compound yard", atHome: false },
+        { place: "The church compound yard", atHome: false },
+      ],
+      sourceReferences: [anchorEventId],
+      recordedAt: "2026-12-22T00:00:00.002Z",
+    });
+
+    assert.equal(admitted.neighbourhood.displayName, "Kazanchis");
+    assert.equal(admitted.home.displayName, "The blue-door flat");
+
+    const stove = admitted.recurringPlaces.find((p) => p.displayName === "By the tin charcoal stove");
+    const churchYard = admitted.recurringPlaces.find((p) => p.displayName === "The church compound yard");
+    assert.ok(stove);
+    assert.ok(churchYard);
+    assert.equal(stove.parentRef, admitted.home.ref, "explicit atHome:true parents under home.ref without regexes");
+    assert.equal(churchYard.parentRef, admitted.neighbourhood.ref, "explicit atHome:false stays under neighbourhood.ref");
+
+    const rels = admitChildhoodHouseholdRelations({
+      situatedLifeStore,
+      threadId: thread.threadId,
+      household: {
+        members: [
+          {
+            name: "Alemayehu Getachew",
+            role: "uncle who raised me",
+            relationKind: "social_parent",
+            occupation: "pharmacist",
+            aliveAtEntry: true,
+            livedWithChild: true,
+            livesAtHome: true,
+            dailySchedule: "works",
+            livesAt: "Kazanchis, Addis Ababa",
+          },
+          {
+            name: "Saba Tadesse",
+            role: "mother",
+            relationKind: "biological_parent",
+            occupation: "homemaker",
+            aliveAtEntry: true,
+            livedWithChild: true,
+            livesAtHome: false,
+            dailySchedule: "home",
+            livesAt: "Bole, Addis Ababa",
+          },
+        ],
+      },
+      sourceReferences: [anchorEventId],
+      recordedAt: "2026-12-22T00:00:00.002Z",
+    });
+
+    assert.equal(rels[0].relationKind, "social_parent", "structured relationKind overrides role heuristic");
+    assert.ok(rels[0].relationshipFacts.includes("lives_at_home: yes"));
+    assert.ok(rels[0].relationshipFacts.includes("daily_schedule: works"));
+    assert.equal(rels[1].relationKind, "social_parent", "disallowed biological_parent falls back safely to non-genetic kind");
+    assert.equal(rels[1].geneticContributionRole, "none");
+    assert.ok(rels[1].relationshipFacts.includes("lives_at_home: no"));
+    assert.ok(rels[1].relationshipFacts.includes("daily_schedule: home"));
+  } finally {
+    db.close();
+    livedNowStore.close();
+    situatedLifeStore.close?.();
+    worldStore.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

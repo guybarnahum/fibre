@@ -14,6 +14,16 @@ import { lifeRelationId } from "./situated-life-domain.mjs";
 
 const GENERIC_ROLE_LABEL_RE = /^(?:my\s+)?(?:mother|father|parent|caregiver|sibling|brother|sister|aunt|uncle|grandmother|grandfather|grandparent|cousin|teacher|friend|neighbor|neighbour|classmate|peer|elder|relative|unknown|unnamed)$/iu;
 
+const ALLOWED_HOUSEHOLD_RELATION_KINDS = new Set([
+  "social_parent",
+  "sibling",
+  "ancestor",
+  "child",
+  "social_contact",
+]);
+
+const ALLOWED_DAILY_SCHEDULES = new Set(["home", "works", "studies"]);
+
 const normalizeRole = (role) => String(role ?? "").trim().toLowerCase().replace(/[^a-z0-9]+/gu, "_").replace(/^_|_$/gu, "");
 const cleanFact = (value, max = 140) => {
   const text = String(value ?? "").trim().replace(/\s+/gu, " ");
@@ -69,6 +79,12 @@ function buildRelationshipFacts(member, standing = null) {
   if (typeof member.livedWithChild === "boolean") {
     add("lived_with_child", member.livedWithChild ? "yes" : "no");
   }
+  if (typeof member.livesAtHome === "boolean") {
+    add("lives_at_home", member.livesAtHome ? "yes" : "no");
+  }
+  if (typeof member.dailySchedule === "string" && ALLOWED_DAILY_SCHEDULES.has(member.dailySchedule)) {
+    add("daily_schedule", member.dailySchedule);
+  }
   add("lives_at", member.livesAt);
   add("circumstances", member.circumstances);
   add("standing", standing);
@@ -114,7 +130,9 @@ export function admitChildhoodHouseholdRelations({
     }
     if (!role) throw new TypeError(`household member ${displayName} requires a role`);
 
-    const relationKind = relationKindForHouseholdRole(role);
+    const relationKind = typeof member?.relationKind === "string" && ALLOWED_HOUSEHOLD_RELATION_KINDS.has(member.relationKind)
+      ? member.relationKind
+      : relationKindForHouseholdRole(role);
     const partyId = householdMemberPartyId({ threadId, name: displayName, role });
     if (seenPartyIds.has(partyId)) continue;
     seenPartyIds.add(partyId);
