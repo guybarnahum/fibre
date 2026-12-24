@@ -39,18 +39,26 @@ export const IDENTIFICATIONS_KEPT = 5;
 export const IDENTIFICATION_CONCERNS = Object.freeze(["money_and_property", "honesty_and_truth", "promises_and_loyalty", "work_and_craft",
   "family_and_care", "respect_and_standing", "faith_and_belonging", "fear_and_safety", "others_in_need"]);
 
+// What takes a household member out of the house by day, and what they are
+// to the child, as facts beside the prose (household-presence.mjs reads them).
+export const DAILY_SCHEDULES = Object.freeze(["home", "works", "studies"]);
+export const HOUSEHOLD_RELATION_KINDS = Object.freeze(["social_parent", "sibling", "ancestor", "child", "social_contact"]);
+
 // Caps are ceilings, not targets: about twice what the prompts ask for, so a
 // cut-off is rare and caught (qualityOf).
 export const CHILDHOOD_SCHEMAS = Object.freeze({
   household: obj({
-    home: obj({ neighbourhood: str(320), dwelling: str(400) }),
+    // Prose for the reader beside the facts World reads (Gemini's audit, Dec
+    // 24): never parse what Fibre itself wrote.
+    home: obj({ neighbourhood: str(320), dwelling: str(400), shortLabel: str(60), neighbourhoodName: str(60) }),
     economy: str(600),
     faith: obj({ tradition: str(80), practice: str(400) }),
     languages: arr(str(40), 5, 1),
     schooling: str(480),
     members: arr(obj({ name: str(60), role: str(60), birthYear: { type: "integer", minimum: 1900, maximum: 2030 },
       occupation: str(200), circumstances: str(500), pastime: nstr(200), livedWithChild: { type: "boolean" }, aliveAtEntry: { type: "boolean" },
-      livesAt: str(200) }), 12, 2),
+      livesAt: str(200), livesAtHome: { type: "boolean" }, dailySchedule: { type: "string", enum: [...DAILY_SCHEDULES] },
+      relationKind: { type: "string", enum: [...HOUSEHOLD_RELATION_KINDS] } }), 12, 2),
     eraEvents: arr(obj({ year: { type: "integer", minimum: 1950, maximum: 2030 }, event: str(300), howMet: str(400) }), 8),
   }),
   lifeCourse: obj({
@@ -58,7 +66,7 @@ export const CHILDHOOD_SCHEMAS = Object.freeze({
     turningPoints: arr(obj({ windowId: str(16), what: str(500), people: arr(str(60), 6) }), 4, 2),
   }),
   episodes: obj({
-    episodes: arr(obj({ structureId: nstr(80), befallId: nstr(60), doing: str(120), observableAction: str(1000), people: arr(str(60), 6), place: str(200),
+    episodes: arr(obj({ structureId: nstr(80), befallId: nstr(60), doing: str(120), observableAction: str(1000), people: arr(str(60), 6), place: str(200), atHome: { type: "boolean" },
       happenings: arr(obj({ happened: { type: "string", enum: [...CHILDHOOD_HAPPENING_WORDS] }, to: str(60), by: nstr(60),
         struck: { anyOf: [{ type: "string", enum: ["admire", "ordinary", "dislike"] }, { type: "null" }] } }), 6) }), EPISODES_PER_WINDOW, 1),
   }),

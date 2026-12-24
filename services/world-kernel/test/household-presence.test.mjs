@@ -23,6 +23,12 @@ const RELATIONS = [
 test("the household now: those alive at entry who lived with it, each with what takes them out by day", () => {
   assert.equal(dayOf("student and occasional domestic worker"), "works");
   assert.equal(dayOf("retired municipal labourer"), "home", "a past job is not a day out");
+  assert.equal(dayOf("pharmacist"), "works", "any trade is a day out");
+  assert.equal(dayOf("hairdresser"), "works");
+  assert.equal(dayOf("secondary school student"), "studies");
+  const stated = { ...relation("Selam", { role:"aunt", occupation:"pharmacist", lived:"no" }) };
+  stated.relationshipFacts = [...stated.relationshipFacts, "lives_at_home: yes", "daily_schedule: home"];
+  assert.deepEqual(householdOf([stated]).map((m) => [m.name, m.day]), [["Selam", "home"]], "the facts Genesis states come first");
   const members = householdOf(RELATIONS);
   assert.deepEqual(members.map((m) => [m.name, m.day]), [["Almaz", "home"], ["Tesfaye", "works"], ["Hanna", "studies"]]);
   assert.deepEqual(householdOf([{ relationId:"lrel_v3", relatedParty:{ partyId:"person_x" }, relationshipFacts:["Lives in the household."] }]), [],

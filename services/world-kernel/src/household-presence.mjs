@@ -11,14 +11,16 @@ const fact = (relation, key) => {
   return line === undefined ? null : line.slice(key.length + 1).trim();
 };
 
-// What takes a member out of the house by day, read from their occupation:
-// paid work (a student who also works, works), school, or nothing.
+// What takes a member out of the house by day. Genesis states it as a fact
+// (daily_schedule, Dec 24); for lives admitted before, it is read from the
+// occupation: at home (retired, a homemaker, none), at school only, or else
+// at work, whatever the trade (Gemini's catch: a pharmacist, a hairdresser).
+const SCHEDULES = new Set(["home", "works", "studies"]);
 export function dayOf(occupation) {
-  const text = String(occupation ?? "").toLowerCase();
-  if (/retired|homemaker|housewife|unemployed|not working|infant|toddler/u.test(text)) return "home";
-  if (/work|labou?r|seller|sell|assistant|driver|trader|vendor|clerk|employ|teacher|guard|mechanic|tailor|cook|cleaner|nurse|porter|shop|apprentice|carpenter|builder|weaver|farmer|officer|business/u.test(text)) return "works";
-  if (/student|school|pupil|college|university/u.test(text)) return "studies";
-  return "home";
+  const text = String(occupation ?? "").toLowerCase().trim();
+  if (text === "" || /retired|homemaker|housewife|unemployed|not working|\bnone\b|infant|toddler|baby|too young|disabled|\bill\b/u.test(text)) return "home";
+  if (/student|school|pupil|college|university/u.test(text) && !/work|job|sell|assist|help|labou?r|earn|trade|shop|stall/u.test(text)) return "studies";
+  return "works";
 }
 
 // Whether a member lives at this home now. Genesis records where each lives
@@ -34,19 +36,25 @@ function livesHere(livesAt, homeNames) {
 }
 
 // The household now: the people of its childhood who were alive when it
-// entered the World, lived with it as a child, and live at this home (v4
-// facts). A parent living separately is not home. Relations without these
+// entered the World and live at this home (v4 facts). A parent living separately is not home. Relations without these
 // facts (v3) are left out.
+// Genesis states whether each lives at this home now (lives_at_home, Dec 24);
+// for lives admitted before, it is read from lives_at.
+const livesAtHome = (relation, homeNames) => {
+  const stated = fact(relation, "lives_at_home");
+  if (stated === "yes" || stated === "no") return stated === "yes";
+  return fact(relation, "lived_with_child") === "yes"
+    && (homeNames.length === 0 || livesHere(fact(relation, "lives_at"), homeNames));
+};
 export function householdOf(relations = [], { homeNames = [] } = {}) {
   return Object.freeze(relations.filter((relation) => fact(relation, "alive_at_entry") === "yes"
-    && fact(relation, "lived_with_child") === "yes"
-    && (homeNames.length === 0 || livesHere(fact(relation, "lives_at"), homeNames))
+    && livesAtHome(relation, homeNames)
     && typeof relation.relatedParty?.partyId === "string")
     .map((relation) => Object.freeze({
       partyId: relation.relatedParty.partyId,
       name: relation.relatedParty.displayName ?? null,
       role: fact(relation, "role") ?? relation.relationKind,
-      day: dayOf(fact(relation, "occupation")),
+      day: SCHEDULES.has(fact(relation, "daily_schedule")) ? fact(relation, "daily_schedule") : dayOf(fact(relation, "occupation")),
       relationRef: relation.relationId,
     })));
 }
