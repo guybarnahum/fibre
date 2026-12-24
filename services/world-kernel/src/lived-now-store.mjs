@@ -489,6 +489,11 @@ export class LivedNowStore {
     return this.#database.transaction(() => admitWorldPrivatePlace(this.#database, candidate));
   }
 
+  listHousehold(threadId) {
+    return livedNowQueries.householdRelations(this.#database, threadId, { isCurrent: situatedLifeRecordIsCurrent,
+      parse: (json) => normalizeLifeRelation(parseJson("household relation", json)) });
+  }
+
   getPrivatePlace(threadId, placeRef) {
     this.#requireThread(threadId);
     return getWorldPrivatePlace(this.#database, threadId, placeRef);

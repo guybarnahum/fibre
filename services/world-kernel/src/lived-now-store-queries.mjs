@@ -618,3 +618,13 @@ export function listCurrentLocationEvidence(database, getWorldPlace, { at } = {}
     });
   });
 }
+
+// The current life relations of one Thread, for who of its household is home
+// (household-presence.mjs). Read-only; current revisions only.
+export function householdRelations(db,threadId,{isCurrent,parse}){
+  return db.prepare(`
+    SELECT r.record_json FROM situated_life_current c
+    JOIN life_relation_records r ON r.relation_id=c.lineage_id AND r.revision=c.revision
+    WHERE c.thread_id=? AND c.ledger_kind='life_relation' ORDER BY c.lineage_id
+  `).all(threadId).map((row)=>parse(row.record_json)).filter(isCurrent);
+}

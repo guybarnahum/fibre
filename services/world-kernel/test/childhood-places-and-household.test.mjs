@@ -10,6 +10,7 @@ import { openWorldStore } from "../src/persistence.mjs";
 import { openSituatedLifeStore } from "../src/situated-life-store.mjs";
 import { openLivedExperienceStore } from "../src/lived-experience-store.mjs";
 import { openLivedNowStore } from "../src/lived-now-store.mjs";
+import { householdOf } from "../src/household-presence.mjs";
 import { listKnownWorldPlaces } from "../src/live-world-geography.mjs";
 import {
   admitChildhoodPlaces,
@@ -155,6 +156,7 @@ test("ADR-0053 childhood household members are admitted as named non-live life r
             occupation: "tailor",
             circumstances: "runs a small shop in Piassa",
             aliveAtEntry: true,
+            livedWithChild: true,
             livesAt: "Piassa, Addis Ababa",
           },
           {
@@ -183,6 +185,11 @@ test("ADR-0053 childhood household members are admitted as named non-live life r
     assert.ok(admitted[0].relationshipFacts.some((f) => f.includes("occupation: tailor")));
     assert.equal(admitted[1].relatedParty.displayName, "Dawit Bekele");
     assert.equal(admitted[1].relationKind, "sibling");
+    // Who of the household is home reads these relations back (lived-at-home design, A).
+    const lived = openLivedNowStore(storage);
+    assert.deepEqual(householdOf(lived.listHousehold(thread.threadId)).map((m) => [m.name, m.day]), [["Almaz Tadesse", "works"]],
+      "only those who lived with the child are its household");
+    lived.close?.();
 
     // Rejects bare generic role labels instead of personal names
     assert.throws(

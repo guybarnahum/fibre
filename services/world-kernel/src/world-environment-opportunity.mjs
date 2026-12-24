@@ -149,12 +149,16 @@ export function worldAmbientScene({situation,place,nextBoundaryAt}){
   });
 }
 
+// The deployed World's time when no World clock is passed in (a rehearsal
+// passes its own); the World environment processes share this one reading.
+export const deployedNow=()=>new Date().toISOString();
+
 // One bounded earned opportunity, never a standing weather loop. A distant
 // observer is eligible for consideration: physics/scene evidence, not a radius,
 // determines whether the particular occurrence can reach them.
 export function createWorldEnvironmentOpportunity({
   experienceStore,livedNowStore,worldReader,semanticStateStore,memoryStore,
-  modelAdapter,situatedLifeStore=null,onExperienceQueued=null,now=()=>new Date().toISOString(),
+  modelAdapter,situatedLifeStore=null,onExperienceQueued=null,now=deployedNow,
 }={}){
   for(const method of [
     "listDueEnvironmentalOpportunities","nextEnvironmentalOpportunityAt",
@@ -436,26 +440,24 @@ export function createWorldEnvironmentOpportunity({
 }
 
 /** Reuse the existing World reconciliation alarm for both earned event kinds. */
-export function combineWorldEnvironmentProcesses(initial,evolution,actorPerception){
-  for(const process of [initial,evolution,actorPerception]){
+export function combineWorldEnvironmentProcesses(...processes){
+  for(const process of processes){
     if(typeof process?.runOnce!=="function"){
       throw new TypeError("World occurrence processes must expose runOnce()");
     }
   }
   return Object.freeze({
     async runOnce(){
-      const first=await initial.runOnce();
-      const later=await evolution.runOnce();
-      const actor=await actorPerception.runOnce();
-      const due=[first.nextDueAt,later.nextDueAt,actor.nextDueAt]
-        .filter(Boolean).sort()[0]??null;
+      const runs=[];
+      for(const process of processes)runs.push(await process.runOnce());
+      const due=runs.map((run)=>run.nextDueAt).filter(Boolean).sort()[0]??null;
       return Object.freeze({
-        attempted:first.attempted+later.attempted+actor.attempted,
-        failed:first.failed+later.failed+actor.failed,
-        noticed:first.noticed+later.noticed+actor.noticed,
-        hasDue:first.hasDue||later.hasDue||actor.hasDue,
+        attempted:runs.reduce((n,run)=>n+run.attempted,0),
+        failed:runs.reduce((n,run)=>n+run.failed,0),
+        noticed:runs.reduce((n,run)=>n+run.noticed,0),
+        hasDue:runs.some((run)=>run.hasDue),
         nextDueAt:due,
-        results:Object.freeze([...first.results,...later.results,...actor.results]),
+        results:Object.freeze(runs.flatMap((run)=>run.results)),
       });
     },
   });

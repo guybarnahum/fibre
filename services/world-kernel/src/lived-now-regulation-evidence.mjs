@@ -1,6 +1,8 @@
 // Role in Fibre: Pure World-fact evidence collectors for exploration continuity
 // and lived social-contact hours, extracted from `lived-now-regulation.mjs`.
 // Reads no inherited urge positions (preserving the Body single-path contract).
+import { householdHomeWith } from "./household-presence.mjs";
+
 const MIN_SUSTAINED_SAMENESS_MS = 20 * 60 * 1000;
 const MAX_CONTINUITY_WITNESSES = 64;
 
@@ -103,6 +105,7 @@ const EASE = Object.freeze({
   closeness: Object.freeze({ company: 1, message: 0.25, known: true }),
 });
 const SPECIES_EASE = Object.freeze({ company: 0.5, message: 0.5, known: true });
+const FAMILY_TOGETHER_MS = 30 * 60_000;
 
 // Bounded, provenance-bearing evidence of life without recorded reciprocal contact.
 // This is not proof of subjective loneliness or a complete account of a person's social life.
@@ -158,12 +161,28 @@ export function collectSocialContactEvidence({
   // whether it began by invitation or by choosing to continue an exchange.
   const conversed = experienceStore.listReciprocalConversations(threadId, { ...window, limit: 1 })
     .map((item) => ({ ref: item.encounterRef, occurredAt: item.occurredAt }));
-  const contact = [...recent, ...human, ...conversed].filter((item) =>
+  const ease = orientation === null ? SPECIES_EASE : (EASE[orientation] ?? SPECIES_EASE);
+  // Family at home is company (lived-at-home-and-alone design, B): someone of
+  // its household home with it, at the start or the end of a stretch. Half an
+  // hour or more of it is being together, as a talk is, for a Body eased by
+  // company itself; one that wants talk is only eased while it lasts.
+  const householdRefs = new Set();
+  const household = new Map();
+  const familyHome = (segment) => {
+    const family = [segment.start, segment.until - 1].flatMap((t) =>
+      householdHomeWith({ threadId, situation: segment.situation, at: new Date(t).toISOString(), livedNowStore, cache: household }));
+    for (const member of family) householdRefs.add(member.relationRef);
+    return family.length > 0;
+  };
+  const together = ease.company < 1 ? null : segments.find((segment) =>
+    segment.until - segment.start >= FAMILY_TOGETHER_MS && familyHome(segment));
+  const family = together === undefined || together === null ? []
+    : [{ ref: together.situation.situationId, occurredAt: new Date(together.until).toISOString() }];
+  const contact = [...recent, ...human, ...conversed, ...family].filter((item) =>
     Date.parse(item.occurredAt) >= observedStart
     && Date.parse(item.occurredAt) <= end)
     .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))[0] ?? null;
   const since = contact === null ? observedStart : Date.parse(contact.occurredAt);
-  const ease = orientation === null ? SPECIES_EASE : (EASE[orientation] ?? SPECIES_EASE);
   // A crowd of strangers partly eases a Body inherited to want people around.
   const crowdEases = ambienceEnabled && typeof experienceStore.listAmbience === "function"
     && orientation === "ambient_company";
@@ -173,6 +192,7 @@ export function collectSocialContactEvidence({
   const company = (segment) => {
     const { situation } = segment;
     if (situation.location?.kind !== "place" || situation.wakefulness === "asleep") return false;
+    if (familyHome(segment)) return true;
     const venueRef = livedNowStore.getWorldPlace?.(threadId, situation.location.placeRef, { required: false })
       ?.physicalVenue?.ref ?? null;
     if (venueRef === null || typeof livedNowStore.listCurrentVenueSituations !== "function") return false;
@@ -221,6 +241,7 @@ export function collectSocialContactEvidence({
       firstRef, currentSituation.situationId,
       ...(contact === null ? [] : [contact.ref]),
       ...messages.slice(-2).map((message) => message.ref),
+      ...[...householdRefs].slice(0, 2),
     ])]),
   });
 }

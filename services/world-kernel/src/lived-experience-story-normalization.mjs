@@ -106,8 +106,13 @@ export function normalizeStory(candidate, participantIds) {
       if (beat === null || typeof beat !== "object" || Array.isArray(beat)) {
         throw new TypeError("encounter story beat must be an object");
       }
-      if (!["utterance","action","occurrence"].includes(beat.kind)) {
+      // A stretch is a span of this Thread's own day, lived back at night
+      // (lived-at-home-and-alone design, C); always its own.
+      if (!["utterance","action","occurrence","stretch"].includes(beat.kind)) {
         throw new TypeError("encounter story beat kind is invalid");
+      }
+      if (beat.kind === "stretch" && (beat.actorThreadId ?? null) === null) {
+        throw new TypeError("a stretch is the lived time of a present Thread");
       }
       if (beat.actorThreadId !== null && beat.actorThreadId !== undefined) {
         assertId("encounter story beat.actorThreadId", beat.actorThreadId);

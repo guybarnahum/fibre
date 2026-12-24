@@ -10,6 +10,7 @@ import { createLivedBoundaryProcess, nextLivedBoundary } from "./lived-now-bound
 import { createGenesisFirstLifeProcess } from "./genesis-first-life-process.mjs";
 import { createWorldEnvironmentEvolution } from "./world-environment-evolution.mjs";
 import { combineWorldEnvironmentProcesses, createWorldEnvironmentOpportunity, worldAmbientScene } from "./world-environment-opportunity.mjs";
+import { createWorldDayLived } from "./world-day-lived.mjs";
 import { createWorldArrivalPerception } from "./world-arrival-perception.mjs";
 import {
   createWorldSocialOpportunity, enqueueEnactedSocialReconsideration, enqueueArrivalWitnessSocialNeedBands,
@@ -99,6 +100,14 @@ export function createLivedWorldProcesses({
   async function enqueueWorldOpportunity(situation, previous = null) {
     // Actor action is already World history at the exact enacted time.
     // Plan renewals and activity refreshes are not fabricated arrivals.
+    // Falling asleep: the day just lived comes back to it (world-day-lived.mjs).
+    if (situation.wakefulness === "asleep" && previous !== null && previous.wakefulness !== "asleep") {
+      const days = openLivedExperienceStore(worldStorage);
+      try {
+        const queued = days.enqueueDayLived({ threadId: situation.threadId, situationId: situation.situationId, dueAt: situation.establishedAt });
+        if (queued.inserted) await reconciliationRuntime.requestWakeAt(Date.parse(situation.establishedAt));
+      } finally { days.close(); }
+    }
     const occurrence = enactedActorOccurrence(previous, situation);
     const atPlace = situation.location?.kind === "place" && situation.wakefulness !== "asleep";
     if (occurrence === null && !atPlace) return;
@@ -241,6 +250,8 @@ export function createLivedWorldProcesses({
         // first time someone arrives in front of it.
         createWorldArrivalPerception({ ...shared, embodimentStore: own(openEmbodimentStore(worldStorage)),
           embedder: meaningEmbedder(), log: log ?? undefined, ...(catalogue ? { catalogue } : {}) }),
+        // The day just lived, as a Thread falls asleep.
+        createWorldDayLived(shared),
       ));
     },
     socialOpportunity() {

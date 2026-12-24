@@ -29,6 +29,7 @@
 import { createHappeningsTable } from "./happenings-schema.mjs";
 import { createDecisionRecordTables } from "./decision-record-schema.mjs";
 import { createToldOfLifeTable } from "./told-of-life-schema.mjs";
+import { createDayLivedTable } from "./day-lived-schema.mjs";
 
 const readingsTableSql=`
     CREATE TABLE IF NOT EXISTS thread_engagement_readings (
@@ -1050,6 +1051,7 @@ export function createLivedExperienceTables(database) {
   createHappeningsTable(database);
   createDecisionRecordTables(database);
   createToldOfLifeTable(database);
+  createDayLivedTable(database);
   // Install-only additive migration: earlier immutable attention rows have no
   // reason, and their original record digests remain unchanged.
   if(!database.prepare("PRAGMA table_info(thread_encounter_attention)").all()
