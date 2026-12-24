@@ -308,8 +308,15 @@ function withMeeting(frame,meeting){
 const UNKNOWN_NOW_ABOVE=0.5;
 const PROMISE_ABOVE=0.1;
 const unknownNow=(regard)=>(1-regard.knowing)+0.5*regard.staleness;
+// Known by face but not by life (talk-life probe, Dec 23): someone met often
+// who has told it little of their own life. Each thing they told of
+// themselves (thread_told_of_life) eases it; time spent near them does not.
+// Three things told halve it.
+const LIFE_UNKNOWN_ABOVE=0.4;
+export const lifeKnownFrom=(told)=>1-2**(-Math.max(0,told)/3);
+const lifeUnknownOf=(regard,told)=>regard.knowing*(1-lifeKnownFrom(told));
 const rounded=(value)=>Math.round(value*1e6)/1e6;
-function peoplePercept({thread,people=[],experienceStore,memoryStore=null,at,known=null,self=null,readCache=null}){
+function peoplePercept({thread,people=[],experienceStore,memoryStore=null,at,known=null,self=null,readCache=null,toldOfLife=null}){
   const regards=people.slice(0,4).filter(person=>person.threadId!==thread.threadId).map(person=>({person,
     regard:known??regardWithDoors({thread,otherThreadId:person.threadId,experienceStore,at,readCache})}));
   if(regards.length===0)return null;
@@ -341,9 +348,13 @@ function peoplePercept({thread,people=[],experienceStore,memoryStore=null,at,kno
   const standing=standingPercept({regards,bonds,self,at,standingLocus:standingLocus(thread)});
   // Someone new, someone known whose life has moved on, or someone who lately
   // brought it something new (ADR-0041): each interesting in their own right.
-  const unfamiliarPeople=regards.filter(({regard})=>unknownNow(regard)>UNKNOWN_NOW_ABOVE||(regard.promise??0)>=PROMISE_ABOVE)
+  const lifeUnknown=new Map(regards.map(({person,regard})=>[person.threadId,
+    rounded(lifeUnknownOf(regard,toldOfLife??experienceStore?.countToldOfLife?.(thread.threadId,person.threadId,{before:at})??0))]));
+  const unfamiliarPeople=regards.filter(({person,regard})=>unknownNow(regard)>UNKNOWN_NOW_ABOVE||(regard.promise??0)>=PROMISE_ABOVE
+    ||lifeUnknown.get(person.threadId)>LIFE_UNKNOWN_ABOVE)
     .map(({person,regard})=>({personRef:person.threadId,unfamiliarity:rounded(1-regard.knowing),
-      staleness:regard.staleness,...((regard.promise??0)>0?{promise:regard.promise}:{}),evidenceRefs:[person.evidenceRef]}));
+      staleness:regard.staleness,...((regard.promise??0)>0?{promise:regard.promise}:{}),
+      ...(lifeUnknown.get(person.threadId)>0?{lifeUnknown:lifeUnknown.get(person.threadId)}:{}),evidenceRefs:[person.evidenceRef]}));
   return {
     evidenceRefs:[...new Set(regards.map(({person})=>person.evidenceRef))],
     trust:regards.map(({person,regard})=>({personRef:person.threadId,trust:regard.trust,
@@ -552,14 +563,14 @@ export function livedRegulationForLivedHistory({
 // the other is known and trusted. How far it trusts them is felt too, and
 // someone hardly known is a pull for a Body inherited to seek new people.
 export function socialBodyInConversation({thread,start,regard,turns,asOf,other,self=null,talkedOverNow=0,
-  heardNow=[],weariness=0,learning={competence:0,unfinished:[]},mood=null,ground=null}){
+  heardNow=[],weariness=0,learning={competence:0,unfinished:[]},mood=null,ground=null,toldOfLife=0}){
   const evidenceRefs=[...(start?.evidenceRefs??[]),`self:conversation-turns:${turns}`];
   // Being cut off in this very talk, and how the other's words just landed
   // (ADR-0037 C3b), are felt at once.
   const fresh=[...heardNow].reverse().map(item=>({act:item.act,by:"them",at:asOf,witnesses:item.witnesses??0}));
   const now=talkedOverNow===0&&fresh.length===0?regard:{...regard,lately:[...fresh,
     ...Array.from({length:talkedOverNow},()=>({act:"talked_over",by:"them",at:asOf,witnesses:0})),...(regard.lately??[])]};
-  const {standingPeople,urgeTriggers,memoryJoy:_mj,...people}=peoplePercept({thread,people:[other],at:asOf,known:now,self})??{};
+  const {standingPeople,urgeTriggers,memoryJoy:_mj,...people}=peoplePercept({thread,people:[other],at:asOf,known:now,self,toldOfLife})??{};
   // What learning lately did for it, felt in the talk as everywhere else (ADR-0041).
   const exploration={...(people.exploration??{}),...(weariness>0?{weariness}:{}),
     ...(learning.novelty===undefined?{}:{novelty:learning.novelty})};

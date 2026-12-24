@@ -248,6 +248,11 @@ const CURIOSITY=Object.freeze([
   [0.6,"They are still new to you; you want to hear what has been happening in their life."],
   [1.01,"They are still new to you, and you are eager to hear what has been happening in their life."],
 ]);
+// Met often, yet little known of their life (talk-life probe, Dec 23).
+const KNOW_LITTLE=Object.freeze([
+  [0.3,"You have met them often, but know little of their life; you are a little curious about it."],
+  [1.01,"You have met them often, but know little of their life; you want to hear what has been happening in it."],
+]);
 const CATCHING_UP=Object.freeze([
   [0.3,"It has been a while since you were with them; you wonder how they are."],
   [1.01,"It has been a long time since you were with them; you want to hear what has happened in their life."],
@@ -516,7 +521,9 @@ export function feltTowardPeople(regulationFrame){
       if(!item.attained&&LONGS_FOR[item.inheritedDirection])add(item,LONGS_FOR[item.inheritedDirection]);
       if(item.reminded)add(item,REMINDED);
     }
-    if(item.family==="exploration"&&item.promising&&["people","ideas"].includes(item.inheritedDirection))add(item,PROMISING);
+    if(item.family==="exploration"&&item.knowLittle)
+      {if(item.drawnToLife)add(item,band(KNOW_LITTLE,item.pressure));}
+    else if(item.family==="exploration"&&item.promising&&["people","ideas"].includes(item.inheritedDirection))add(item,PROMISING);
     else if(item.family==="exploration"&&item.inheritedDirection==="people")
       add(item,band(item.catchingUp?CATCHING_UP:CURIOSITY,item.pressure));
   }
@@ -705,7 +712,7 @@ const LIVE_BODY_RULES=Object.freeze([
   // Curiosity about the person in front of it (talk-life probe, Dec 23): ranked
   // below tiredness, wanting to leave and unease it never reached a live turn
   // in a rehearsed week, though felt for days.
-  {kind:"curious",priority:87,rx:/still new to you|you wonder how they are|what has happened in their life|what has been happening in their life/u},
+  {kind:"curious",priority:87,rx:/still new to you|you wonder how they are|what has happened in their life|what has been happening in their life|know little of their life/u},
   {kind:"vicarious",priority:85,rx:/afraid for |heart goes out to |galls you |not sorry to see |glad for |sorry for |sting as if|uneasy for /u},
   {kind:"hungry",priority:80,rx:/hungry for |miss company|little real company|badly want company|You miss /u},
   {kind:"share",priority:60,rx:/Something has lifted you; you want to tell|Something you came across is still with you|on your mind:/u},

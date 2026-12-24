@@ -518,6 +518,18 @@ export function createExperienceConsolidationProcess({
       sourceRef:consolidation.consolidationId,asOf:consolidation.startedAt,
     }):{admitted:[],dropped:0};
 
+    // What the others told of their own lives, kept as this Thread heard it:
+    // only people who took part, and never itself.
+    let toldAdmitted=0;
+    if(typeof experienceStore.recordToldOfLife==="function"){
+      const known=new Set(people.map(person=>person.personRef));
+      for(const item of decision.toldOfTheirLife??[]){
+        if(!known.has(item.personRef)||item.personRef===consolidation.threadId)continue;
+        if(experienceStore.recordToldOfLife({threadId:consolidation.threadId,personRef:item.personRef,what:item.what,
+          at:consolidation.startedAt,sourceRef:consolidation.consolidationId}).inserted)toldAdmitted+=1;
+      }
+    }
+
     const interests=interestsHeld?admitInterestChanges({
       experienceStore,threadId:consolidation.threadId,changes:decision.interests,
       current:experienceStore.listCurrentInterests(consolidation.threadId),
@@ -538,6 +550,7 @@ export function createExperienceConsolidationProcess({
         interestRefs:interests.admitted,
         momentRefs:moments.admitted,
         regardRefs:regard.admitted,
+        toldOfLife:toldAdmitted,
       },
     });
 

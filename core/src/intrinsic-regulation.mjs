@@ -179,6 +179,8 @@ const unit=value=>Math.max(-1,Math.min(1,value));
 const developed=(positions,offset)=>!offset?positions:{...positions,gain:unit((positions?.gain??0)+offset.gain),
   feltThreshold:unit((positions?.feltThreshold??0)+offset.feltThreshold),persistence:unit((positions?.persistence??0)+offset.persistence)};
 
+const LIFE_UNKNOWN_WEIGHT=0.6;
+const DRAWN_TO_LIFE=new Set(["closeness","familiar_person"]);
 function feltUrges({drives,policy,urgeProjection,previousUrges=[],asOf,percept=null,sensitivity=DEFAULT_SENSITIVITY,development=null}){
   const projection=new Map((urgeProjection??[]).map(item=>[item.family,item]));
   const elapsed=(at,since)=>Math.max(0,(Date.parse(at)-Date.parse(since))/1000);
@@ -216,8 +218,11 @@ function feltUrges({drives,policy,urgeProjection,previousUrges=[],asOf,percept=n
     // the same gain that scales a pressure scales what satisfies it.
     const satisfied=policy.satisfactionByGain===true&&item.attained===true&&item.progressError>0
       ?{progressError:roundSigned(Math.min(1,item.progressError*gain))}:{};
+    // Wanting to know someone's life is felt by a Body inherited to seek
+    // people, or to seek closeness with the familiar (social_contact).
+    const drawnToLife=item.knowLittle===true&&(direction==="people"||DRAWN_TO_LIFE.has(projection.get("social_contact")?.orientation));
     return {...item,...satisfied,pressure,urgency:Math.max(item.urgency,pressure),
-      inheritedDirection:direction,
+      inheritedDirection:direction,...(drawnToLife?{drawnToLife}:{}),
       targetAvailability:family.kind==="directional"?"unknown":"available",
       ...(settling?{attained:true,progressError:roundSigned(load)}:{}),
       felt,pressing:pressure>=threshold,
@@ -437,8 +442,11 @@ function basalDrives(percept, profile, { theirShoesAttitude = false, turnAt = EN
   // whether it acts on it is its own.
   // So, too, is someone who lately brought it something new (ADR-0041): the
   // same appetite for the new, turned toward a person who feeds it.
+  // So, too, is someone met often whose life it still knows little of: what
+  // eases it is what they have told of themselves, not time spent near them.
   for (const person of exploration.unfamiliarPeople) {
-    const unknown = Math.min(1, person.unfamiliarity + 0.5 * person.staleness);
+    const life = LIFE_UNKNOWN_WEIGHT * person.lifeUnknown;
+    const unknown = Math.min(1, person.unfamiliarity + 0.5 * person.staleness + life);
     const allure = 0.5 * Math.min(1, unknown + person.promise) * profile.sensitivity.exploration;
     drives.push({...drive({
       family:"exploration",
@@ -447,8 +455,8 @@ function basalDrives(percept, profile, { theirShoesAttitude = false, turnAt = EN
       pressure:allure,
       urgency:allure,
       evidenceRefs:[...new Set([...evidenceRefs,...person.evidenceRefs])],
-    }), ...(person.promise > unknown ? {promising:true}
-      : 0.5 * person.staleness > person.unfamiliarity ? {catchingUp:true} : {})});
+    }), ...(life >= 0.2 && person.lifeUnknown > person.unfamiliarity && life > 0.5 * person.staleness ? {knowLittle:true} : {}),
+    ...(person.promise > unknown ? {promising:true} : 0.5 * person.staleness > person.unfamiliarity ? {catchingUp:true} : {})});
   }
 
   // Wariness: the harm still expected of a person, sharper the less they

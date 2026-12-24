@@ -98,6 +98,9 @@ function normalizeExploration(value = {}) {
         staleness: optionalUnit(`${name}.staleness`, person.staleness) ?? 0,
         // How much they lately brought it something new (ADR-0041).
         promise: optionalUnit(`${name}.promise`, person.promise) ?? 0,
+        // Known by face but not by life: how familiar they are, times how
+        // little they have told it of their own life (talk-life probe, Dec 23).
+        lifeUnknown: optionalUnit(`${name}.lifeUnknown`, person.lifeUnknown) ?? 0,
         evidenceRefs: normalizeRefs(`${name}.evidenceRefs`, person.evidenceRefs),
       };
     }),

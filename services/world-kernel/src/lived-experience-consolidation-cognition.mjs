@@ -30,6 +30,15 @@ const STANCE_ASPECTS = Object.freeze([
   "fondness", "trust", "respect", "attachment", "resentment", "guardedness",
 ]);
 const STANCE_LIMIT = 2;
+// What the others told of their own lives (talk-life probe, Dec 23): what
+// makes someone known beyond their face, and what the next meeting can pick up.
+const TOLD_LIMIT = 3;
+function normalizeTold(told) {
+  return Object.freeze((Array.isArray(told) ? told : []).slice(0, TOLD_LIMIT)
+    .filter((item) => item !== null && typeof item === "object" && typeof item.personRef === "string" && item.personRef.trim()
+      && typeof item.what === "string" && item.what.trim())
+    .map((item) => Object.freeze({ personRef: item.personRef.trim(), what: item.what.trim().slice(0, 240) })));
+}
 
 function boundedMemories(memories) {
   return [...memories]
@@ -103,6 +112,8 @@ export function normalizeConsolidationDecision(output) {
   // What in them was new to it, in its own words (S5b repair).
   const newToIt = typeof output.newToIt === "string" && output.newToIt.trim() !== ""
     ? output.newToIt.trim().slice(0, 200) : null;
+  // Decisions recorded before this existed have none.
+  const toldOfTheirLife = normalizeTold(output.toldOfTheirLife);
 
   assertPlainObject("experience consolidation memory", output.memory);
   const memory = output.memory;
@@ -120,6 +131,7 @@ export function normalizeConsolidationDecision(output) {
       regard,
       engagement,
       newToIt,
+      toldOfTheirLife,
       memory: Object.freeze({
         outcome: "not_remembered",
         rememberedContent: null,
@@ -153,6 +165,7 @@ export function normalizeConsolidationDecision(output) {
     regard,
     engagement,
     newToIt,
+    toldOfTheirLife,
     memory: Object.freeze({
       outcome: "retained",
       rememberedContent: memory.rememberedContent,
@@ -229,7 +242,7 @@ export async function formConsolidationDecision({
     responseSchema: {
       type: "object",
       additionalProperties: false,
-      required: ["journalEntry", "memory", "afterthoughts", "stances", "interests", "moments", "regard", "engagement", "newToIt"],
+      required: ["journalEntry", "memory", "afterthoughts", "stances", "interests", "moments", "regard", "engagement", "newToIt", "toldOfTheirLife"],
       properties: {
         journalEntry: { anyOf: [{ type: "string", minLength: 1 }, { type: "null" }] },
         afterthoughts: {
@@ -250,6 +263,16 @@ export async function formConsolidationDecision({
         regard: readingSchema("regard"),
         engagement: { anyOf: [{ type: "string", enum: [...ENGAGEMENT_READINGS] }, { type: "null" }] },
         newToIt: { anyOf: [{ type: "string", minLength: 1, maxLength: 200 }, { type: "null" }] },
+        toldOfTheirLife: {
+          type: "array",
+          maxItems: TOLD_LIMIT,
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["personRef", "what"],
+            properties: { personRef: { type: "string", minLength: 1 }, what: { type: "string", minLength: 1, maxLength: 240 } },
+          },
+        },
         stances: {
           type: "array",
           maxItems: STANCE_LIMIT,

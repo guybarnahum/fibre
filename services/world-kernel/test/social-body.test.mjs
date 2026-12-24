@@ -130,12 +130,13 @@ test("someone new draws a Body inherited to seek new people, not one oriented el
   const { bodyTowardPeople } = await import("../src/lived-now-regulation.mjs");
   const { feltTowardPeople } = await import("../src/interoceptive-cognition.mjs");
   const { evaluateSalience } = await import("../src/salience-gate.mjs");
-  const store = (known) => ({ listSharedContact:() => known ? talks([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) : [],
-    listPairActs:() => [] });
+  // Known: met often and told it much of their own life.
+  const store = (known, told = known ? 9 : 0) => ({ listSharedContact:() => known ? talks([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) : [],
+    listPairActs:() => [], countToldOfLife:() => told });
   const seeker = { ...bodyOf("exploration_07"), threadId:"thr_seeker" };
   const homebody = { ...bodyOf("exploration_01"), threadId:"thr_homebody" };
   const people = [{ threadId:"thr_stranger", evidenceRef:"sit_stranger_here" }];
-  const frame = (thread, known = false) => bodyTowardPeople({ thread, people, experienceStore:store(known), asOf:AT });
+  const frame = (thread, known = false, told) => bodyTowardPeople({ thread, people, experienceStore:store(known, told), asOf:AT });
   const curiosity = (value) => value.drives.find((item) => item.family === "exploration");
 
   assert.ok(curiosity(frame(seeker)).felt && curiosity(frame(seeker)).inheritedDirection === "people",
@@ -143,6 +144,7 @@ test("someone new draws a Body inherited to seek new people, not one oriented el
   assert.ok(feltTowardPeople(frame(seeker)).get("thr_stranger").length >= 1);
   assert.equal(curiosity(frame(homebody)).inheritedDirection, "places", "a Body oriented to new places was drawn to the person");
   assert.equal(curiosity(frame(seeker, true)), undefined, "a well-known person still counted as new");
+  assert.equal(curiosity(frame(seeker, true, 0))?.knowLittle, true, "met often but told nothing of their life drew no wish to know it");
 
   const gate = (regulationFrame) => evaluateSalience({
     opportunity:{ kind:"actor_presence", subjectRefs:["thr_stranger"] },
@@ -217,7 +219,7 @@ test("an old friend after six months is still known and trusted, and only out of
   const seeker = { ...bodyOf("exploration_07"), threadId:"thr_self" };
   const catchUp = (contacts) => bodyTowardPeople({ thread:seeker, asOf:AT,
     people:[{ threadId:"thr_other", evidenceRef:"sit_other" }],
-    experienceStore:{ listSharedContact:() => contacts, listPairActs:() => [] },
+    experienceStore:{ listSharedContact:() => contacts, listPairActs:() => [], countToldOfLife:() => 9 },
   }).drives.find((item) => item.family === "exploration");
   assert.equal(catchUp(friendship(180))?.catchingUp, true, "a long-unseen friend drew no wish to catch up");
   assert.equal(catchUp(friendship(1)), undefined, "a friend seen yesterday was felt as unknown");

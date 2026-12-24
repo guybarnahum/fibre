@@ -301,11 +301,15 @@ export async function formAcceptedEncounter(deps, {
     const noticed = experienceStore.listNoticedSharedHistory?.(
       observer.thread.threadId, other.thread.threadId, { before: at, limit: 2 },
     ) ?? [];
+    // What they have told it of their own life before (thread_told_of_life):
+    // what the next meeting can pick up from.
+    const told = experienceStore.listToldOfLife?.(observer.thread.threadId, other.thread.threadId, { before: at, limit: 3 }) ?? [];
     return Object.freeze({
       threadId: other.thread.threadId,
       name: person.name,
       appearance: person.observableDescription,
       noticedBefore: noticed.map((item) => ({ occurredAt: item.occurredAt, experiencedAs: item.experienceText })),
+      ...(told.length === 0 ? {} : { toldYouBefore: told.map((item) => item.what) }),
       ...(inHand(other) === null ? {} : { reading: inHand(other) }),
     });
   };
@@ -320,6 +324,8 @@ export async function formAcceptedEncounter(deps, {
       asOf: at,
     });
     const person = { threadId: other.thread.threadId, evidenceRef: other.situation.situationId };
+    // How much of their own life they had told it before this talk.
+    const toldOfLife = experienceStore.countToldOfLife?.(self.thread.threadId, other.thread.threadId, { before: at }) ?? 0;
     return (story) => socialBodyInConversation({
       thread: self.thread,
       start,
@@ -333,6 +339,7 @@ export async function formAcceptedEncounter(deps, {
       mood,
       ground,
       heardNow: heard,
+      toldOfLife,
       // Cut off by the other in this very talk.
       talkedOverNow: story.beats.filter((beat) => beat.actorThreadId === self.thread.threadId
         && beat.completion === "interrupted").length,
