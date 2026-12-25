@@ -17,7 +17,7 @@ export const JUDGE_TASKS = Object.freeze({
     schema: { type: "object", additionalProperties: false, required: ["invented", "example"],
       properties: { invented: { type: "boolean" }, example: { anyOf: [{ type: "string" }, { type: "null" }] } } },
   },
-  // "This person, now" (Guy, November 24): true to life, not well written.
+  // "This person, now" (G, November 24): true to life, not well written.
   person: {
     system: "You read one answer given by a Thread, a persistent artificial person living in a simulated world, and decide whether it is true to this person now. Would a careful reader believe that a real person with this history, these feelings and this situation answered this way? The evidence holds who the person is, what it lived and, where given, what its Body felt: felt words such as tiredness, longing, unease or a lift. Judge the person, not the prose: a plain, small or quiet answer can be entirely true, and a fluent one false. Count against it: an assistant's or narrator's voice; lecturing, summarising or explaining to a reader; a learned or literary register this person does not have; feelings, intensity or significance that the evidence and the Body do not give; treating everything as meaningful; and anything the job's own criteria rule out. Answer thisPerson true or false, with a short reason.",
     schema: { type: "object", additionalProperties: false, required: ["thisPerson", "reason"],
@@ -36,7 +36,7 @@ export const JUDGE_TASKS = Object.freeze({
       properties: { friction: { type: "boolean" },
         kind: { type: "string", enum: ["none", "corrects", "disagrees", "holds_ground", "refuses", "cuts_across", "brushes_aside"] } } },
   },
-  // Acts on the Body (Guy, November 24): whether the answer shows the Body it was felt with.
+  // Acts on the Body (G, November 24): whether the answer shows the Body it was felt with.
   body: {
     system: "You read one answer given by a Thread, a persistent artificial person living in a simulated world, with what it faced, and two Bodies: the felt words its Body gave it at a moment, such as tiredness, wanting company, unease or a lift. Exactly one of the two was its Body when it gave this answer; everything else it faced was the same. Choose the Body this answer was given with, by what the answer chooses, does, notices and feels, not by its style. If nothing in the answer points to either, give your best guess with low confidence.",
     schema: { type: "object", additionalProperties: false, required: ["choice", "confidence"],

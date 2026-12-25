@@ -1,4 +1,4 @@
-// Which models each cognitive job may think with (accepted by Guy, November
+// Which models each cognitive job may think with (accepted by G, November
 // 21, 2026): a certification per prompt version and model, written by
 // model:quality from the accepted absolute bars, and committed beside the
 // validation docs. Measured summaries only; never Thread content. A job routed

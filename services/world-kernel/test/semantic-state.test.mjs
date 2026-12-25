@@ -150,8 +150,8 @@ test("Fibre-owned selection includes requester-specific relationship state and r
     const matching = stateStore.recordState(stateCandidate({
       domain: "relationship_attitude",
       dimension: "guardedness",
-      target: { targetId: "human_guy", kind: "human", displayName: "Guy" },
-      state: "I am somewhat guarded with Guy because a prior request crossed a role boundary I had stated.",
+      target: { targetId: "human_g", kind: "human", displayName: "G" },
+      state: "I am somewhat guarded with G because a prior request crossed a role boundary I had stated.",
       evidenceReferences: ["episode:boundary-crossing"],
     })).state;
     const otherRequester = stateStore.recordState(stateCandidate({
@@ -166,7 +166,7 @@ test("Fibre-owned selection includes requester-specific relationship state and r
       stateStore.listCurrentState(mina.threadId),
       {
         requestId: "req_state_selection",
-        requester: { entityId: "human_guy", kind: "human", displayName: "Guy" },
+        requester: { entityId: "human_g", kind: "human", displayName: "G" },
       },
     );
     assert.deepEqual(selection.selectionPolicy, SEMANTIC_STATE_SELECTION_POLICY);

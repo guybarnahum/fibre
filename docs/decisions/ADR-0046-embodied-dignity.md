@@ -7,7 +7,7 @@ canonical: true
 
 # ADR-0046 — Embodied Dignity: unifying request participation with the Body and retiring the M1–M3 court runtime
 
-**Accepted December 12, 2026** (owner decision by Guy Bar-Nahum). Amends [`docs/concepts/dignity.md`](../concepts/dignity.md) and [`docs/foundations/invariants.md`](../foundations/invariants.md). Builds on [ADR-0036](ADR-0036-social-body.md) (the social Body), [ADR-0037](ADR-0037-status-and-conflict.md) (status, perceived regard, and standing), [ADR-0040](ADR-0040-disclosure.md) (disclosure ledger), and [ADR-0045](ADR-0045-encounters-are-encounters.md) (encounters are encounters).
+**Accepted December 12, 2026** (owner decision by G). Amends [`docs/concepts/dignity.md`](../concepts/dignity.md) and [`docs/foundations/invariants.md`](../foundations/invariants.md). Builds on [ADR-0036](ADR-0036-social-body.md) (the social Body), [ADR-0037](ADR-0037-status-and-conflict.md) (status, perceived regard, and standing), [ADR-0040](ADR-0040-disclosure.md) (disclosure ledger), and [ADR-0045](ADR-0045-encounters-are-encounters.md) (encounters are encounters).
 
 ## Why
 
@@ -50,7 +50,7 @@ Retiring the M1–M3 court does **not** weaken Fibre's governance or consent gua
   - **Kept:** `thread_memories`, rebuilt without its runtime-session key.
   - **Unchanged:** the Persistent Thread Round Trip's lasting guarantees keep the tests named in its amendment.
 
-## Amendment, Dec 18, 2026: a refusal is lived (owner decision, Guy)
+## Amendment, Dec 18, 2026: a refusal is lived (owner decision, G)
 
 Until now, declining created no Encounter Story. This reverses that.
 

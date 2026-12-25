@@ -7,7 +7,7 @@ canonical: true
 
 # ADR-0033 — An ongoing exchange may become a conversation
 
-**Accepted by Guy November 3, 2026; deployed to staging at `2ef5d24`. Actual Thread-chosen continuation in staging remains unobserved.** A Thread already speaking back and forth
+**Accepted by G November 3, 2026; deployed to staging at `2ef5d24`. Actual Thread-chosen continuation in staging remains unobserved.** A Thread already speaking back and forth
 with another may *choose* to continue as a live conversation. Replying is
 never inferred consent. The reciprocal exchange is an observable opportunity,
 not a relationship, obligation, or prescribed social trajectory.
@@ -84,9 +84,9 @@ The local comparison `FIBRE-WORLD-WRITE-MAP` measures four individual
 small-act utterances versus two prior utterances followed by a single live
 conversation. The staging estimate of 45–50 weighted rows per remark and
 35–55 for a single live Story is **calibration only**, not a local result.
-Guy accepted this ADR on November 3, 2026, and deployed `2ef5d24` to staging; direct staging evidence of an actual voluntarily continued exchange remains pending.
+G accepted this ADR on November 3, 2026, and deployed `2ef5d24` to staging; direct staging evidence of an actual voluntarily continued exchange remains pending.
 
-## Amendment — conversation as lived contact (accepted by Guy November 4, 2026)
+## Amendment — conversation as lived contact (accepted by G November 4, 2026)
 
 A Story in which this Thread itself spoke **and** another participant spoke is
 lived reciprocal contact for the Body's existing `social_contact` drive,

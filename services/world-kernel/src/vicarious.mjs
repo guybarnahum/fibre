@@ -3,7 +3,7 @@
 // words World uses for its own life, and how their doings struck it. Here
 // World measures what of that is still with it now, for the regulation core
 // to feel through the reader's own genes, as if it were its own, damped and
-// signed by its attitude toward them (Guy, Dec 8–9: "we need the Threads to
+// signed by its attitude toward them (G, Dec 8–9: "we need the Threads to
 // relate socially and emotionally to others, putting themselves in their
 // shoes"; one way of feeling toward others across channels).
 //

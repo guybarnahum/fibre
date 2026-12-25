@@ -10,7 +10,7 @@ canonical: false
 | | |
 |---|---|
 | **Status** | Proposed; P1 foundations built (Dec 22). Probe run 1 failed (§8.1); P0b passed Q1; Q3 on real data passed in 3 of 4 situations once the Mind speaks only with relevant self-images (promise vs pay open). Next: P2, the light tier. |
-| **Authors** | Claude (Track A), with Guy's direction. Audited by Claude (Appendix A, round 1; §11.3, round 2) and Gemini (Track B, Appendix B). |
+| **Authors** | Claude (Track A), with G's direction. Audited by Claude (Appendix A, round 1; §11.3, round 2) and Gemini (Track B, Appendix B). |
 | **Companion** | [Implementation plan](living-loop-implementation.md): components, data, interfaces, phases, tests, cost. |
 | **Extends** | [M2 Character Formation Model](character-formation-model.md) (proposed): this is its runtime. [ADR-0052](../decisions/ADR-0052-one-body-path.md) (one Body path). [ADR-0053](../decisions/ADR-0053-childhood-that-forms-the-person.md) (childhood, the developmental layer). |
 | **v2.1 (Dec 22)** | §1.1 records what the probes showed works, with the evidence; the rest of the document is unchanged where it agrees and points to §1.1 where it was corrected. |
@@ -55,7 +55,7 @@ Four probes and three childhood lab runs, about $20 in all, tested the design be
 | W5 | **The Mind speaks only with the self-images that bear on the decision** (each records one or two concerns; each decision names its own). Given all of them, the chooser stretched "I don't talk over others" into honesty about a wallet, and every Thread returned it. With relevance, the cheat's wallet split 5 kept, 3 returned, and the 3 are those whose childhoods taught a lesson about taking. | Q3 runs 1–2 |
 | W6 | **A Mind is only as varied as the life it rests on.** Left alone, the model wrote every childhood as a wholesome workbook (448 episodes, no one disliked, no one harmed), and every Mind came out dutiful and admiring. Fibre now draws what befalls each child (12 kinds, by age and household strain, including the child's own wrongdoing); the model lives each unsoftened, with restraint; the Body feels it. "Not like" self-images and unflattering ones appeared. | Lab runs 7–8; ADR-0053 §2 |
 | W7 | **Self-interest is the Thread's own stake:** money weighed by the household it grew up in (3,000 birr is three weeks to Mikias, a few days to Kaleb). Poorer Threads kept found money more often when their Mind was silent on it. | Q3 |
-| W8 | **Social pressure works through Self-interest, where it belongs:** with neighbours watching, Threads without an honesty self-image handed the wallet in or returned it; those with one returned it either way. | Q3 run 2 (Guy's wallet case) |
+| W8 | **Social pressure works through Self-interest, where it belongs:** with neighbours watching, Threads without an honesty self-image handed the wallet in or returned it; those with one returned it either way. | Q3 run 2 (G's wallet case) |
 | W9 | **One choosing call.** Separated voices (each voice speaking first in its own call) flattened more and cost four times as much; the cap is 0 until a Bench case justifies it. | Probe run 1; Gemini §12.1 |
 | W10 | **Development of the Body is built and off** (`core/src/development.mjs`): strong moves sensitize gain, threshold and persistence together; strong joys grow appetite; mild pressure habituates; mild joys change nothing yet; the pull to tell is not counted; childhood consolidates. Re-living a childhood from its record reproduces it exactly (448/448). | Development dry runs (§4.11) |
 
@@ -113,7 +113,7 @@ Existing Fibre terms are reused wherever possible.
 
 **Tints.** Mood, tiredness and hunger act only through their own Body lines and the thinking budget (§4.7). There is no side multiplier (G3.1).
 
-**Mind formation follows Guy's account:** self-image comes from self-perception and from aligning with others (characters in stories, people met), not from utility. The material is encounters; the act is self-authorship.
+**Mind formation follows G's account:** self-image comes from self-perception and from aligning with others (characters in stories, people met), not from utility. The material is encounters; the act is self-authorship.
 
 ### 4.2 The decision pipeline
 
@@ -170,7 +170,7 @@ It chooses as this Thread would. Different Threads differ because the words diff
 
 ### 4.6 Decision kinds and tiers
 
-Two axes, as Guy set them:
+Two axes, as G set them:
 - **Reversibility:** a World prior per option: reversible, costly to undo, or irreversible. Examples: a plan stop is reversible; an escrowed contract is costly to undo; opening or closing a door, a move, a crime or quitting a livelihood is irreversible.
 - **Cost if wrong:** the felt stake, the largest `feltIntensity` of an option's imagined bad outcomes, felt through the core with the Thread's own genes (B2). It is never a model number and never a gene read outside core.
 
@@ -244,7 +244,7 @@ Never from imagined frames (R9).
 
 **Rules** (species-level, in core, tuned by dry run; built Dec 22 in `core/src/development.mjs`, off at `plasticity` 0):
 - **Sensitization:** what moves a family strongly sensitizes it: felt more strongly (gain), sooner (felt threshold) and longer (persistence). A hurt that cut deep makes the next one cut deeper.
-- **Appetite:** a joy that lit the Body up strongly sensitizes the family in the same way, so it wants more of it (Guy: experiences that fall well on the Thread shape it).
+- **Appetite:** a joy that lit the Body up strongly sensitizes the family in the same way, so it wants more of it (G: experiences that fall well on the Thread shape it).
 - **Habituation:** frequent mild pressure with nothing strong dulls the family (the exposure effect).
 - **Reward adaptation** (later phase): mild joys change nothing yet. Letting them dull drained every child's curiosity in the dry run, because what is new is mostly a mild lift.
 - One signed measure per family moves gain, threshold and persistence together. The dry run showed that the threshold alone barely changes how strongly anything is felt: strong moments are far above any threshold.
@@ -397,7 +397,7 @@ What it shows:
 - The probe's first report counted only moves toward the most self-serving option and so showed brief-fit and promise-pay as unmoved; it now counts a move between any two options. Re-running the same command re-renders from the cache at no cost.
 - Limits: one Thread, 3 samples, written voices, not real ones. Q3 (real identifications, economy facts, an epoch-clean copy) is still needed before P2.
 
-**Q3 run 1 (Dec 22, lab run 8, all 8 Threads): the Mind flattened, and the reason is relevance.** With every identification given, all 8 Threads returned the stranger's wallet alone and seen (one exception in 24); 2/4 scenarios flattened. Without the Mind (the no-Mind arm), the same Threads differed by their own lives: 5 of 8 kept the money when alone, the poorer most, and handed it in or returned it when neighbours watched (the witness effect, Guy's case 1) in 6 of 8. Leaving the Mind out changed a Thread's choice in 18 of 64 Thread-situations. The reasons show why: the chooser stretched unrelated self-images into honesty ("I do not want to be like Tesfaye, choosing favourites and talking over the person whose turn has come" became "I'm not going to become someone who takes another person's turn"). The design always said the Mind voice carries the identifications relevant to the situation (§4.1); the probe gave all of them. Fix: formation records what each self-image is about (one or two concerns from a fixed list); each situation names its concerns; only matching identifications speak, otherwise the Mind is silent. Promise-pay stayed flat in both arms ("take the work and reschedule", 64/64): no Thread's self-images speak about promises yet, and the compromise option draws everyone.
+**Q3 run 1 (Dec 22, lab run 8, all 8 Threads): the Mind flattened, and the reason is relevance.** With every identification given, all 8 Threads returned the stranger's wallet alone and seen (one exception in 24); 2/4 scenarios flattened. Without the Mind (the no-Mind arm), the same Threads differed by their own lives: 5 of 8 kept the money when alone, the poorer most, and handed it in or returned it when neighbours watched (the witness effect, G's case 1) in 6 of 8. Leaving the Mind out changed a Thread's choice in 18 of 64 Thread-situations. The reasons show why: the chooser stretched unrelated self-images into honesty ("I do not want to be like Tesfaye, choosing favourites and talking over the person whose turn has come" became "I'm not going to become someone who takes another person's turn"). The design always said the Mind voice carries the identifications relevant to the situation (§4.1); the probe gave all of them. Fix: formation records what each self-image is about (one or two concerns from a fixed list); each situation names its concerns; only matching identifications speak, otherwise the Mind is silent. Promise-pay stayed flat in both arms ("take the work and reschedule", 64/64): no Thread's self-images speak about promises yet, and the compromise option draws everyone.
 
 **Q3 run 2 (Dec 22, relevance on; same lives, only the self-image step re-run, about $0.20 of new calls): Q3 passes in 3 of 4 situations.** Each Thread heard 0–3 of its self-images per wallet situation. 9 distinct Thread patterns (was 6); 1 of 4 situations flattened (was 2).
 - **The cheat's wallet:** 5 Threads kept it, 3 returned it, and the 3 are those whose childhoods hold a lesson about taking: Nathan ("I know a lie can make Dawit pay for what I took"), Hassan ("When my mistake costs the bread tray, I must admit it and repay it myself"), and one of Kaleb's three samples. Kaleb's own self-image is "I have lied over money", and he kept it. Without the Mind, all 8 kept it.
@@ -458,12 +458,12 @@ Street dilemmas stay bench-only until the World answers them (A3).
 ## 10. Open questions for reviewers
 
 1. **Sensitive periods:** what share of development consolidates by age (child, adolescent, adult)? Proposed: tune by dry run on the lab childhoods. (Owner: Track A; core review: Track B)
-2. **A3 policy:** may Threads face in-World wrongdoing options in the live World before consequences exist, if the option is simply never offered? Proposed: never offered until answered. (Guy)
+2. **A3 policy:** may Threads face in-World wrongdoing options in the live World before consequences exist, if the option is simply never offered? Proposed: never offered until answered. (G)
 3. **Tier map sign-off:** Gemini's G6 table (implementation §5). (Both)
-4. **Aspiration in phase 2 or later?** Proposed: later; identifications first. (Guy)
+4. **Aspiration in phase 2 or later?** Proposed: later; identifications first. (G)
 5. **The imagined channel's vividness:** proposed between `read` (0) and `recalled` (−0.5), tuned by the probe and the Bench. (Both)
-6. **Should the bystander effect be expected,** or is a Thread that helps in a crowd also true-to-life? Proposed: expect a spread, not a rule. (Guy)
-7. **Human review of reasons:** a small blind sample rated for whether the reasons read as human (D15)? (Guy)
+6. **Should the bystander effect be expected,** or is a Thread that helps in a crowd also true-to-life? Proposed: expect a spread, not a rule. (G)
+7. **Human review of reasons:** a small blind sample rated for whether the reasons read as human (D15)? (G)
 
 ## 11. Review log
 
@@ -527,7 +527,7 @@ The probe failed (§8.1). It does not yet say whether the design fails; it says 
 
 Pairs of situations that differ in exactly one thing. The chosen option is a structured output, so no judge is needed. Each case runs across the 8 Threads, many times per arm. A case passes when choices move the predicted way, and the Threads differ in how far they move in line with their genes, self-image, bonds and history. A control case passes when choices don't move beyond noise. M2's portfolio controls apply (A0).
 
-1. Found wallet, with witnesses vs alone (Guy).
+1. Found wallet, with witnesses vs alone (G).
 2. Whose wallet: friend / stranger / rival.
 3. Who watches: its mother vs a stranger.
 4. Extra change: a poor old woman at a kiosk vs a supermarket.
@@ -586,7 +586,7 @@ Adversarial review of §1–§8 against the Fibre principles and the code as it 
 - **B5. The Mind needs a store and a Genesis seed.**
   - Self-image statements belong in the existing identity assertions (`identityStore`, `sourceReferences`), not a new store. Each must cite the encounters it rests on: characters in stories it admired (`struck: admire`, which book life already records), people it looked up to.
   - Childhood formation writes only free text today (`selfModel`). The re-genesis must seed identifications (family members, story heroes) so the Addis 8 wake with a Mind voice. Otherwise adult Threads start without one.
-  - Guy's point that self-image comes from self-perception and alignment with others, not utility, is kept: the material is encounters, and the act is self-authorship.
+  - G's point that self-image comes from self-perception and alignment with others, not utility, is kept: the material is encounters, and the act is self-authorship.
 - **B6. Habit needs a definition of "the same situation".** It needs a situation key, like childhood's `doingKey`: the kind of choice plus place, people or activity. Without one, strength and track record have nothing to count.
 - **B7. One mind path for childhood and adult.** Childhood episodes are realized without the decision structure, so a child's choices and an adult's would come from different machinery, as feeling once did. At least habit, the Body and the Mind should be in the episodes input, in a light form.
 

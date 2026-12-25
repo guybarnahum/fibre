@@ -55,7 +55,7 @@ function worldSpec(worldSpecId = "world_slice_d_publish_001") {
     intellectualEnvironment: "Books and ordinary family discussion are available.",
     affordedRoles: ["caregiver", "sibling", "peer", "school_teacher", "librarian"],
     worldAuthorship: {
-      authorId: "human_guy",
+      authorId: "human_g",
       sourcesConsulted: [],
       abstractionMethod: "Ordinary structural conditions only.",
       relocationWitness: "No source character or plot is retained.",

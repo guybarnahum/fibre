@@ -7,12 +7,12 @@ canonical: true
 
 # ADR-0040 — Disclosure: one process for every piece of information, decided by the Thread
 
-**Accepted by Guy, November 22, 2026.** Concept: [Disclosure](../concepts/disclosure.md). It generalises the approved design for information items and foresight (sensitive information, slices I1–I3).
+**Accepted by G, November 22, 2026.** Concept: [Disclosure](../concepts/disclosure.md). It generalises the approved design for information items and foresight (sensitive information, slices I1–I3).
 
 ## Why
 Until now World alone decided what the public saw of where a Thread lives, per home record (`publicGranularity`), with two defaults: "city" for a newborn and "hidden" for any other route. The architecture said so plainly: World disclosure policy, not evidence of the Thread's consent. Fibre's principle is that what a Thread reveals of itself is its own decision.
 
-Guy (Nov 22):
+G (Nov 22):
 - location is not special;
 - any information goes through the same process, which affects Body regulation while consequences are imagined;
 - that process reaches full, partial or no disclosure, in an opaque (by omission) or transparent (said openly) form;

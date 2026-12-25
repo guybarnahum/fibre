@@ -100,7 +100,7 @@ record consultation
 
 Dropping material from ordinary recent availability does not erase history, and Fibre does not canonize a fixed wall-clock horizon such as 72 hours for it.
 
-### How readily a memory comes to mind (accepted by Guy, November 7, 2026)
+### How readily a memory comes to mind (accepted by G, November 7, 2026)
 
 Every retained memory also has an **availability** — how readily it comes to mind — kept as World policy beside the memory, never as part of it. The recollection, its meaning, its evidence and World history are untouched, and nothing is deleted.
 

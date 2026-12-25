@@ -6,7 +6,7 @@ last-reviewed: 2026-11-25
 
 # The mood urge: loci (library v7)
 
-**Status: accepted** by Guy on November 25, 2026, with mood as its own inherited urge (option (a) of the mood design). Published as library v7 ([ADR-0038](../decisions/ADR-0038-body-levels.md), B5). It is the one family v7 adds to the 18 in [library v5/v6](status-and-conflict-urges-library-review.md). `core/test/inherited-urges.test.mjs` checks the rules below on every family.
+**Status: accepted** by G on November 25, 2026, with mood as its own inherited urge (option (a) of the mood design). Published as library v7 ([ADR-0038](../decisions/ADR-0038-body-levels.md), B5). It is the one family v7 adds to the 18 in [library v5/v6](status-and-conflict-urges-library-review.md). `core/test/inherited-urges.test.mjs` checks the rules below on every family.
 
 The texts describe what a Body inherits, never an instruction or a trait. Each is one proposition and one sentence, with no semicolon (`assertAtomicGenomeLocus`).
 

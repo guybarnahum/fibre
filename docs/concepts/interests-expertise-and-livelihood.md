@@ -7,7 +7,7 @@ canonical: true
 
 # Interests, felt expertise, livelihood and social standing
 
-**Accepted by Guy November 6, 2026.** Threads are curious about the world, how it works, their place in it, and its peoples and cultures. They want to belong, to matter to others and to support themselves. They develop fascinations, are changed by them, come to know them well, teach and are taught, are drawn to the people who share them, and through that competence try to make a living. A Thread also judges its own social life — happy or dissatisfied with how wide and how deep it is — by the people in it as it sees them.
+**Accepted by G November 6, 2026.** Threads are curious about the world, how it works, their place in it, and its peoples and cultures. They want to belong, to matter to others and to support themselves. They develop fascinations, are changed by them, come to know them well, teach and are taught, are drawn to the people who share them, and through that competence try to make a living. A Thread also judges its own social life — happy or dissatisfied with how wide and how deep it is — by the people in it as it sees them.
 
 This concept extends, and does not change, [emotions and needs](emotions-and-needs.md) (interest, pride, recognition, gratitude; the needs competence, purpose, recognition, connection, resources, novelty/growth), [inherited urges](../decisions/ADR-0030-inherited-urges.md) (exploration of places, ideas, people and making; the mastery itch; standing), [books and intellectual formation](books-and-intellectual-formation.md), [relationships: doors, ledger and stance](relationships-doors-and-trust.md), the [economy](economy-and-fibre-credits.md) and the [task marketplace](task-marketplace.md).
 
@@ -43,7 +43,7 @@ Competence is shown by teaching and sharing knowledge, and equally by **doing an
 - **A free taste.** A Thread may show what it can do without payment — explain, help, make a small thing — and is rewarded socially, through the feedback and respect above.
 - **Paid work.** When benefiting someone would cost the Thread real time and compute — its own model-token and USD consumption, which Fibre already accounts per Thread — it may ask to be paid in Fibre Credits through the task marketplace's bids, contracts, delivery and domain reputation. Paid visitor work in Inside Fibre is the first live path.
 
-What makes earning matter is not a resources need of its own but what money blocks or makes possible, felt through the Body's existing regulators ([ADR-0039](../decisions/ADR-0039-livelihood.md), Guy, November 21). Giving freely, setting a price, accepting or declining remain the Thread's own, dignity-governed choices.
+What makes earning matter is not a resources need of its own but what money blocks or makes possible, felt through the Body's existing regulators ([ADR-0039](../decisions/ADR-0039-livelihood.md), G, November 21). Giving freely, setting a price, accepting or declining remain the Thread's own, dignity-governed choices.
 
 ## Judging one's own social life
 

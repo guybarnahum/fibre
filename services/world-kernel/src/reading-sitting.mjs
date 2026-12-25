@@ -1,4 +1,4 @@
-// A sitting at a book (book-life design, Guy, Dec 6: "a book is like a
+// A sitting at a book (book-life design, G, Dec 6: "a book is like a
 // conversation with a stranger"; ADR-0042, Dec 7 amendment). A Thread reading
 // does not stop after half a page: one stay at a book covers a stretch of it,
 // about as far as attention carries an ordinary reader (`sittingSpan`). What

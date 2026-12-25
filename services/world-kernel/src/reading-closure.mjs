@@ -1,4 +1,4 @@
-// Closure (ADR-0044; Guy, Dec 8: "the key for closure is the answering of a
+// Closure (ADR-0044; G, Dec 8: "the key for closure is the answering of a
 // question; until it arrives we have some open question, and resolving it
 // gives joy"). While reading, a Thread may come away burning to understand
 // something about a work (cognition's, in its own words: never what will

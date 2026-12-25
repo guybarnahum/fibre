@@ -7,7 +7,7 @@ canonical: true
 
 # ADR-0039 — Livelihood: what a Thread can do, what it does with its life, and what money does to it
 
-**Accepted by Guy, November 21, 2026**, with the livelihood and information slice plan (L1–L6, I1–I3). It realises slice 4 of [interests, felt expertise, livelihood and social standing](../concepts/interests-expertise-and-livelihood.md) and draws on the [economy](../concepts/economy-and-fibre-credits.md) and [task marketplace](../concepts/task-marketplace.md) concepts. It is written with L1 and extended by each later slice.
+**Accepted by G, November 21, 2026**, with the livelihood and information slice plan (L1–L6, I1–I3). It realises slice 4 of [interests, felt expertise, livelihood and social standing](../concepts/interests-expertise-and-livelihood.md) and draws on the [economy](../concepts/economy-and-fibre-credits.md) and [task marketplace](../concepts/task-marketplace.md) concepts. It is written with L1 and extended by each later slice.
 
 ## Why
 
@@ -23,9 +23,9 @@ On staging (November 18–21) all eight Threads lived one life: 22 years old, in
 
 **World attests facts, the Thread decides.** World keeps places, where a Thread actually was (attendance), and later the ledger and prices. Whether to go to work today, to learn, apply, accept, quit or borrow is always the Thread's own choice, with consequences.
 
-**No money urge (Guy).** The wish to earn is an emergent outcome of the Body's existing regulators. Money's absence or presence reaches the Body only as anticipation from one provision fact, through what it blocks or makes possible (energy conservation, blocked wants as frustration, standing, refusals, closure for debts, attachment and reciprocity, remorse, shelter). The concept's earlier "resources need" is replaced by this.
+**No money urge (G).** The wish to earn is an emergent outcome of the Body's existing regulators. Money's absence or presence reaches the Body only as anticipation from one provision fact, through what it blocks or makes possible (energy conservation, blocked wants as frustration, standing, refusals, closure for debts, attachment and reciprocity, remorse, shelter). The concept's earlier "resources need" is replaced by this.
 
-**Work is real (Guy).** Paid work is real-world work done by the Thread's own cognition and tools, never simulated; Fibre is its payroll and bank (L3).
+**Work is real (G).** Paid work is real-world work done by the Thread's own cognition and tools, never simulated; Fibre is its payroll and bank (L3).
 
 **A bigger city.** The live World's admission of Genesis places now admits a school and a market beside learning places. The admission's version names the identity namespace of every admitted place and stays fixed, so each place keeps its reference. A workplace or school a Thread names is a place it discovers when it first goes there, by the same name, city and country.
 
@@ -40,10 +40,10 @@ On staging (November 18–21) all eight Threads lived one life: 22 years old, in
 | L5 | Learning, the path explored with others, reconsidering on triggers (the first trigger, a place it cannot go to, is built) | planned |
 | L3b | Real work on Fibre's task board, with sealed secrets | planned |
 | L6 | Threads in the market with each other | planned |
-| L3c | Real work beyond Fibre's channels | awaiting Guy's decision |
+| L3c | Real work beyond Fibre's channels | awaiting G's decision |
 
 ## Consequences
 
 - **Causal status (L1):** skills and situation are **Context-only** — they reach the plan, social attention, conversation and contact as the Thread's own evidence, and no acceptance criterion yet requires them to change a choice. Attendance is a World fact read by operators only. They become behaviourally causal with L2 (work lived) and L4 (money felt).
-- **Dignity is emergent (Guy):** an external offer of work is appraised by the social Body like any experience. This changes the wording of the invariant "every externally initiated request must pass a dignity appraisal"; the change is recorded here when L3b builds it.
+- **Dignity is emergent (G):** an external offer of work is appraised by the social Body like any experience. This changes the wording of the invariant "every externally initiated request must pass a dignity appraisal"; the change is recorded here when L3b builds it.
 - No permanent constraint. Employers as persistent World actors, caregivers as live Threads, skill fading without use, and inheritance across generations are deferred, each with its extension path in the design.

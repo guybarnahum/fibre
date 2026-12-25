@@ -1,4 +1,4 @@
-// Progress for every long-running Fibre tool, one way (Guy, Dec 21: "do this
+// Progress for every long-running Fibre tool, one way (G, Dec 21: "do this
 // always, for all our tools"). A tool calls progress(text) as it goes:
 // - in a terminal, the text updates one line in place;
 // - under `npm run` (tools/deployment/run-with-progress.mjs), it becomes the

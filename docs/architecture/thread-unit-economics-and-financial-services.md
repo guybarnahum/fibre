@@ -11,7 +11,7 @@ canonical: true
 
 This document records Fibre's target **per-Thread unit economics, tax accounting, financial-services monetization, internal virtual banking, charitable giving program, and payment-rail security posture** once `G1` proves that living Threads can reliably earn external revenue.
 
-- **Status:** `proposed` financial and architectural model (recorded Dec 12, 2026 by Guy Bar-Nahum). Do **not** treat these modeled numbers as measured live revenue or legal/tax advice; confirm exact corporate tax, deferred-liability, and fintech boundaries with a startup CPA and counsel before handling live buyer funds.
+- **Status:** `proposed` financial and architectural model (recorded Dec 12, 2026 by G). Do **not** treat these modeled numbers as measured live revenue or legal/tax advice; confirm exact corporate tax, deferred-liability, and fintech boundaries with a startup CPA and counsel before handling live buyer funds.
 - **Related canonical docs:** [ADR-0047 — Economic Participation](../decisions/ADR-0047-economic-participation.md), [Economy and Fibre Credits](../concepts/economy-and-fibre-credits.md), [World Cost Accounting](world-cost-accounting.md), and [Public AI-Verification Registry](public-ai-verification-registry.md).
 
 **Baseline modeling assumptions (steady-state active working Thread):**

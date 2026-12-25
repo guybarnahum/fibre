@@ -7,7 +7,7 @@ canonical: true
 
 # ADR-0042: The Library, a service for the works of the world
 
-**Proposed November 24, 2026** (amended December 5, 2026 to cover modern open-licence text works inside the same Library store; amended December 7, 2026 for realistic reading sittings with `sittingSpan` and `passagesRead`), on Guy's direction that "books (and other media)" become a separate service, not part of the World Kernel. Not yet accepted. It builds on [ADR-0035](ADR-0035-glance-and-books-at-places.md) (books at places) and [ADR-0041](ADR-0041-knowing.md) (knowing).
+**Proposed November 24, 2026** (amended December 5, 2026 to cover modern open-licence text works inside the same Library store; amended December 7, 2026 for realistic reading sittings with `sittingSpan` and `passagesRead`), on G's direction that "books (and other media)" become a separate service, not part of the World Kernel. Not yet accepted. It builds on [ADR-0035](ADR-0035-glance-and-books-at-places.md) (books at places) and [ADR-0041](ADR-0041-knowing.md) (knowing).
 
 ## Why
 

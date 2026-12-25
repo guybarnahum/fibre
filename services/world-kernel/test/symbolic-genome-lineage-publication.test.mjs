@@ -61,7 +61,7 @@ function worldSpec() {
     intellectualEnvironment: "Books, practical projects, and ordinary disagreement are common at home.",
     affordedRoles: ["teacher", "librarian", "peer", "extended_family"],
     worldAuthorship: {
-      authorId: "human_guy",
+      authorId: "human_g",
       sourcesConsulted: [],
       abstractionMethod: "Ordinary structural conditions without importing a named person or plot.",
       relocationWitness: "No source coordinates or source characters are retained.",

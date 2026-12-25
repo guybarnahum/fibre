@@ -9,7 +9,7 @@ import { openLivedExperienceStore } from "../src/lived-experience-store.mjs";
 import { createEncounterVisualization } from "../src/lived-encounter-visualization.mjs";
 import { MEANING_FLOOR, bodySalience } from "../src/lived-experience-consolidation.mjs";
 
-// The Living Loop (Guy, Dec 21): a memory weighs as much as its moments moved
+// The Living Loop (G, Dec 21): a memory weighs as much as its moments moved
 // the Body; a moment the Thread found a lasting meaning in weighs at least the
 // meaning floor, so it shapes it too.
 const thread = { threadId: "thr_memory_weight" };

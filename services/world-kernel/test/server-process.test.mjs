@@ -24,7 +24,7 @@ function command(overrides = {}) {
       selfModel: "I remain reliable in systems work and now explicitly preview durable changes before accepting them.",
       summary: "Mina added command-preview discipline to her self-model.",
     },
-    actor: { entityId: "human_guy", kind: "human", displayName: "Guy Bar-Nahum" },
+    actor: { entityId: "human_g", kind: "human", displayName: "G" },
     occurredAt: "2026-08-04T23:50:00Z",
     ...overrides,
   };

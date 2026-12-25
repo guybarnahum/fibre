@@ -7,7 +7,7 @@ canonical: true
 
 # ADR-0034 — A Thread's life can rest
 
-**Accepted by Guy November 4, 2026.** To bound model spend, most Threads'
+**Accepted by G November 4, 2026.** To bound model spend, most Threads'
 autonomous lives may rest while a chosen few keep living. Rest is the
 Constitution's "Threads may … become dormant" applied to autonomous life,
 not deletion, retirement, or a runtime status change.

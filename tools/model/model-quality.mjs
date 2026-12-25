@@ -1,5 +1,5 @@
 // What a good answer is, measured on recorded requests of one cognitive job
-// for each candidate model — the standard accepted by Guy on November 25,
+// for each candidate model — the standard accepted by G on November 25,
 // 2026 (v3, docs/validation/model-certification.md): a model is good enough
 // for a job when the Threads it thinks for are true to life and succeed with
 // it, judged against true-to-life bands, never against another model. The

@@ -1,4 +1,4 @@
-// Meaning of exchanges (S5b repair, Guy, November 20): World's fact of how
+// Meaning of exchanges (S5b repair, G, November 20): World's fact of how
 // far an exchange goes over ground a Thread has already covered, by meaning
 // rather than shared words, so ground reworded is still the same ground.
 // Each exchange's words are embedded once, through a replaceable embedding

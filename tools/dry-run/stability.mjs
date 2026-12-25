@@ -1,6 +1,6 @@
 // Role in Fibre: $0 Body dry run of global `stability` (predictability / certainty
 // vs. uncertainty) alongside pure `trust` (expected safety) for manipulative-visitor
-// resistance, repeat-volatility memory, and non-trust dependability (Guy, Dec 17;
+// resistance, repeat-volatility memory, and non-trust dependability (G, Dec 17;
 // ADR-0046 / G4.3 + G2.1; proposed Library v8 `stability` family).
 //
 // Core architectural separation (zero hardcoded trust-crossing rules):

@@ -5,7 +5,7 @@ import { createRepeatedGroundNaming, repeatedGround } from "../src/repeated-grou
 import { decodeMeaning, unit } from "../src/meaning-vectors.mjs";
 import { feltSocialBody } from "../src/interoceptive-cognition.mjs";
 
-// Body-drives plan C1 and C5 (Guy, November 25): a feeling must point at
+// Body-drives plan C1 and C5 (G, November 25): a feeling must point at
 // something to move a Thread, and it must move to say anything.
 const AT = "2026-11-25T18:00:00.000Z";
 const hoursBefore = (hours) => new Date(Date.parse(AT) - hours * 3_600_000).toISOString();

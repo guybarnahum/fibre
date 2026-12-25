@@ -16,7 +16,7 @@ const AMBIENT_MINUTE_MS=60_000;
 const FOLLOWUP_MS=30*60_000;
 const LATELY_MS=24*60*60_000;
 
-// The ambience of a place now (Guy, November 26: "how ambience affects the
+// The ambience of a place now (G, November 26: "how ambience affects the
 // body"): World fact authored with each occasion, never a feeling. Kept with
 // the occasion's decision for its Body to feel through the inherited urges
 // that answer it (sensory_load, thermal_comfort, ambient company), once that

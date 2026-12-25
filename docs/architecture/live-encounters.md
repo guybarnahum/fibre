@@ -78,7 +78,7 @@ If expression is interrupted:
 
 ```text
 Kaleo: "I think the drawing matters because—"
-Guy:   "Wait, not the drawing. The act of drawing."
+G:   "Wait, not the drawing. The act of drawing."
 ```
 
 the emitted Kaleo prefix remains objective history and is marked interrupted. The abandoned unseen completion is discarded.
@@ -181,7 +181,7 @@ Kaleo
   checking today's tasks
 
 while
-  talking with Guy
+  talking with G
 
 while World may also admit
   kettle / door / movement / another person / plan transition

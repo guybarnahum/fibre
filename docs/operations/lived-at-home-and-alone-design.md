@@ -52,7 +52,7 @@ Gemini's review (d) recommended reflecting on a day's stretches together at slee
 - **Cost:** about $0.02 per Thread-day (one experience, one reflection), +6%. Writes: about 45 rows per Thread-day.
 - **$0 dry run** (rehearsal copy, 6 nights each): 2.8–5.3 stretches lived back per day (Mikias 5.3, Kadir 4.8), with family in 6–21 of them each, about 1,500–1,950 characters of story per day. Mikias's day, as World writes it: "16:45–19:45, The youth centre in Kirkos: I want to practise table tennis, work on my serve and rallies, and be among other people for a while. How you felt then: …"
 
-## D. Places hold places, and a walk inside one takes time (Guy, Dec 24)
+## D. Places hold places, and a walk inside one takes time (G, Dec 24)
 
 The rehearsal `regenesis-household` failed 7 plans (Kaleb, Bontu): moving from home to its kitchen or yard, which Gemini now admits as parts of home (`parentRef: home.ref`), was treated as a journey with no travel time.
 
@@ -69,5 +69,5 @@ The rehearsal `regenesis-household` failed 7 plans (Kaleb, Bontu): moving from h
 
 ## Questions
 
-- **Guy:** after the rehearsal, whether a day lived back at sleep is enough, or some stretches (work, practice) should be lived when they end.
+- **G:** after the rehearsal, whether a day lived back at sleep is enough, or some stretches (work, practice) should be lived when they end.
 - **Later:** household members as acting persons (they speak, ask, need), not only present.

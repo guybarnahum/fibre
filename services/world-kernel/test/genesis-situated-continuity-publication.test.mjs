@@ -60,7 +60,7 @@ function worldSpec() {
     intellectualEnvironment: "Books and ordinary family discussion are available.",
     affordedRoles: ["caregiver", "sibling", "peer"],
     worldAuthorship: {
-      authorId: "human_guy",
+      authorId: "human_g",
       sourcesConsulted: [],
       abstractionMethod: "Ordinary structural conditions only.",
       relocationWitness: "No source character or plot is retained.",

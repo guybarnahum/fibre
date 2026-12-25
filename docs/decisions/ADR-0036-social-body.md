@@ -7,7 +7,7 @@ canonical: true
 
 # ADR-0036 — The social Body: hunger, battery, familiarity and trust
 
-**Accepted by Guy, November 9, 2026**, with the twenty loci in the [review](../validation/social-body-urges-library-review.md). Built in slices S1–S6; S1 (library v4 and late expression) is built, the rest are designed.
+**Accepted by G, November 9, 2026**, with the twenty loci in the [review](../validation/social-body-urges-library-review.md). Built in slices S1–S6; S1 (library v4 and late expression) is built, the rest are designed.
 
 ## Why
 
@@ -15,7 +15,7 @@ Conversations ended only when an eight-turn compute guard cut them off, or when 
 
 Six of the eight living Threads (born before the urge library) have no urge genes at all, so their social Bodies are identical.
 
-Guy's direction: behaviour emerges from Body urges and is never coded, and the genome holds the Body urges and nothing else.
+G's direction: behaviour emerges from Body urges and is never coded, and the genome holds the Body urges and nothing else.
 
 ## Decision
 
@@ -26,7 +26,7 @@ Guy's direction: behaviour emerges from Body urges and is never coded, and the g
 **Social energy** is a new directional family, `social_energy`: the battery.
 - **Drain:** social exposure drains it, as gain × (unfamiliarity + expected harm), plus a small effort term.
 - **Charge:** it recharges where this Body is inherited to: `company`, `quiet_company`, `solitude` or `doing`.
-- **Trust lowers the drain; it does not add charge** (Guy: "it drains less").
+- **Trust lowers the drain; it does not add charge** (G: "it drains less").
 
 **Familiarity** is history, not a family. It is how much a Thread has lived around a person: co-presence, noticed encounters, conversations, messages, all already recorded. It lowers the uncertainty part of the drain. Existing loci decide whether the unfamiliar is a cost or a pull: exploration `people`, social_contact `familiar_person`, trust `familiarity`.
 
@@ -75,7 +75,7 @@ Simplifications, each to be reversed by evidence: recovery runs at the species r
 
 ## S5a as built (November 10): curiosity toward the unfamiliar
 
-Guy, November 10: "a stranger is inherently interesting and alluring as it presents new unpredictable behavior. The body urge should kick in and present this as something to be attracted to or avoid depending on the Thread's makeup." The genome already carried it: `exploration`'s `people` orientation ("After predictable company, attention widens toward strangers…").
+G, November 10: "a stranger is inherently interesting and alluring as it presents new unpredictable behavior. The body urge should kick in and present this as something to be attracted to or avoid depending on the Thread's makeup." The genome already carried it: `exploration`'s `people` orientation ("After predictable company, attention widens toward strangers…").
 
 - **Evidence:** a person this Thread perceives and hardly knows (familiarity below one half) raises `exploration` toward that person by half their unfamiliarity, without a boring day first. It cites the World record of their presence. People it knows add nothing.
 - **Where it is felt:** in the glance (a person item may carry `felt`), in choosing whom to approach (the Body frame, and a salience anchor that makes a stranger worth considering), and in live turns with someone new.
@@ -96,7 +96,7 @@ Deferred: subtle exposures from the Thread's own appraisal (a confidence kept, a
 
 ## R1 as built (November 10): knowing, being current, and wounds
 
-Guy, November 10: "Why fade trust? Especially after no contact?" and "time may make us forgive trivial 'sins' but cardinal 'sins' are difficult to forgive." The design and its effect list are in the project's reunion-and-forgiveness proposal, accepted the same day. World computes everything below from its records (`regardOf` in `social-body.mjs`); nothing new is stored.
+G, November 10: "Why fade trust? Especially after no contact?" and "time may make us forgive trivial 'sins' but cardinal 'sins' are difficult to forgive." The design and its effect list are in the project's reunion-and-forgiveness proposal, accepted the same day. World computes everything below from its records (`regardOf` in `social-body.mjs`); nothing new is stored.
 
 **Familiarity becomes two facts about a person:**
 - **Knowing:** contact weighted by depth (a noticed Story with both present 0.25; one in which both spoke 1, plus 0.1 a turn up to 2; a message 0.5). Each contact's weight halves over two years, so an old friend is still known after years. `knowing = 1 − 2^(−depth/4)`: the first meetings teach the most. The 64 most recent contacts of each kind are read; past them a person is fully known.
@@ -128,7 +128,7 @@ Deferred: longing toward an absent person in planning (seeking out where they ar
 
 ## S5b as built (November 11): weariness of the same
 
-Guy, November 11: boredom is "a subjective feeling of the Thread that can bend due to its interests… Someone who is obsessive about trains tolerates train conversation while a typical person would tire of it faster." The design is in the project (`claude/s5b-sameness-design.md`). It follows the split of perceived regard and status (ADR-0037): World states a fact, the Thread reads how something holds it, and the Body accumulates its readings.
+G, November 11: boredom is "a subjective feeling of the Thread that can bend due to its interests… Someone who is obsessive about trains tolerates train conversation while a typical person would tire of it faster." The design is in the project (`claude/s5b-sameness-design.md`). It follows the split of perceived regard and status (ADR-0037): World states a fact, the Thread reads how something holds it, and the Body accumulates its readings.
 
 - **The fact (World, `engagement.mjs`).** How much an exchange repeats this Thread's recent ones over two days (its conversations and messages): the mean of the three closest by shared content words. Above 0.2 it reaches cognition in words, in live turns (`sameGround`), reflection and contact decisions: "You have been over this same ground several times lately." Nothing is felt from the fact itself.
   - Word overlap is an English heuristic and misses repetition in other words. A semantic measure through a provider-neutral port is the extension path.
@@ -151,7 +151,7 @@ Deferred:
 
 ## S5b repaired (November 20): meaning, and what was new
 
-On staging (November 13) S5b was inert: the Threads reworded one subject, so word overlap stayed under its line, and every reading was `engaged` or `absorbed`, which relieved weariness. Guy accepted the repair on November 20 (design in the project, `claude/s5b-repair-design.md`). Weariness became a Body level (ADR-0038).
+On staging (November 13) S5b was inert: the Threads reworded one subject, so word overlap stayed under its line, and every reading was `engaged` or `absorbed`, which relieved weariness. G accepted the repair on November 20 (design in the project, `claude/s5b-repair-design.md`). Weariness became a Body level (ADR-0038).
 
 - **The fact, by meaning (`exchange-meaning.mjs`).** Each exchange's public words (a conversation, a message) are embedded once, through a replaceable embedding port (`meaning`, Workers AI `@cf/baai/bge-m3` through the World's AI binding), and kept a week in `exchange_meanings`: a derived index, never memory, never shown to a Thread. An exchange's sameness is the mean of its three closest cosines to this Thread's exchanges of the last two days, mapped from 0.55 (other ground) to 0.9 (the same said again). In a live conversation the last three turns are also compared with the earlier ones, so a talk that circles back feels it. Above 0.5 the same `sameGround` words reach cognition. The thresholds are provisional, to be set from staging. Without the port, or when it fails, shared words remain the measure.
 - **The reading, of content.** A live turn's first private word and reflection's `engagement` now say what was new to the Thread against what it already knew and had heard or said lately, with its interests in view: `new`, `some_new`, `nothing_new` (and `none` before anything is said). Reflection adds `newToIt`, its own phrase for what was new, shown on the Body panel. Earlier readings stay as history. Prompts: `social.live-turn` v13, `experience.consolidation` v8.
@@ -159,7 +159,7 @@ On staging (November 13) S5b was inert: the Threads reworded one subject, so wor
 
 Deferred: embedding reading sessions (the books Threads read); embedding memories and interests for retrieval; topic tracking across the World. Exchanges no cognition has yet measured add nothing to habituation.
 
-**November 25 (Body-drives plan C5 and C1, approved by Guy):**
+**November 25 (Body-drives plan C5 and C1, approved by G):**
 
 - **A talk counts once.** Counted turn by turn, one dull talk of ten turns filled weariness, and on staging it read near 1 all day, so it said nothing. A talk is now felt as a whole, by its freshest moment and how it ended (peak and end, as affective association already reads a talk): `(min + last) / 2` of its turns' weights. Reflection's readings count as before. The grouping (`talksOf`) is shared with affective association.
 - **What it keeps coming back to, named (`repeated-ground.mjs`).** World finds where the Thread's recent exchanges cluster by meaning: the exchange with the most others within cosine 0.72 (the closest quarter of staging's exchanges, tighter than "ground you have covered" at 0.65, so a shared manner of talking is less often taken for a shared subject), and at least two of them. After each reflection, when that ground has moved (cosine under 0.85 from the last one named) or its name is three days old, the Thread names it in at most eight plain words, from its own words there and never from an interest's label (`experience.repeated-ground` v1). The prompt's examples are deliberately unrelated to staging's own ground, so a name is the Thread's, not the operator's diagnosis repeated; it may answer null when the words share only a manner of talking. The name is kept as a derived index (`thread_repeated_ground`, latest only, never memory), and is current only until the Thread moves on: each reflection looks again, renames it when the cluster has moved and forgets it when there is none, so a stale name lasts at most until the next reflection. Reading the name is one row; the exchanges are read again only at reflection (second review, Nov 26: recomputing the cluster on every conversation turn would have multiplied the World's heaviest reads).
@@ -176,7 +176,7 @@ Deferred: embedding reading sessions (the books Threads read); embedding memorie
 
 ## Presence as built (November 12): going over, being among people, messages that ease
 
-On November 12, two pairs of friends sat in the same library and exchanged 22 messages without speaking. Contact decisions treated every recipient as absent. Messages kept the need for company just under the level that offers another chance to approach, yet never eased what the Body said. And being among people eased nothing, even for a Body whose words asked for exactly that. The design is in the project (`claude/presence-design.md`); Guy's decisions, November 12, are below.
+On November 12, two pairs of friends sat in the same library and exchanged 22 messages without speaking. Contact decisions treated every recipient as absent. Messages kept the need for company just under the level that offers another chance to approach, yet never eased what the Body said. And being among people eased nothing, even for a Body whose words asked for exactly that. The design is in the project (`claude/presence-design.md`); G's decisions, November 12, are below.
 
 - **Who is here:** someone at the same place now whom this Thread has seen during this visit, in a Story they were both in (`listSeenSince`). Being in the same building unseen does not count.
 - **Going over** (`contact.decision` v6, `interior.social-initiation` v5):

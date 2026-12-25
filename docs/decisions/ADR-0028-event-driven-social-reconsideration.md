@@ -7,7 +7,7 @@ canonical: true
 
 # ADR-0028 — Reconsideration within a shared visit
 
-**Accepted by Guy November 6, 2026, as built and live in staging since late October 2026.** A person may freely reconsider another person
+**Accepted by G November 6, 2026, as built and live in staging since late October 2026.** A person may freely reconsider another person
 sharing their lived space, after *their own* life changes materially.
 An earlier refusal, silence or acknowledgment remains history, not a
 permanent prohibition or an obligation to reciprocate. World should
@@ -47,7 +47,7 @@ relationship.
 
 ## Amendment — the Thread chooses whom (November 7, 2026)
 
-**Chosen by Guy November 7, 2026, from staging evidence.** With eight Threads in one library, World picked the single person each Thread could consider — whoever arrived first or appeared in a recent Story — so every choice was "Kadir or nothing" or "Hassan or nothing", and thirteen pairs of strangers spent hours together without one being considered. That made attention **Exogenous** and contradicted [situated perception](../architecture/situated-perception-and-salience.md#a-scene-yields-independent-actor-opportunities) ("Fibre must not arbitrarily choose the first person in the room").
+**Chosen by G November 7, 2026, from staging evidence.** With eight Threads in one library, World picked the single person each Thread could consider — whoever arrived first or appeared in a recent Story — so every choice was "Kadir or nothing" or "Hassan or nothing", and thirteen pairs of strangers spent hours together without one being considered. That made attention **Exogenous** and contradicted [situated perception](../architecture/situated-perception-and-salience.md#a-scene-yields-independent-actor-opportunities) ("Fibre must not arbitrarily choose the first person in the room").
 
 - An arrival, activity change or social-need band now offers the **people present** (up to five, each salient on its own) to one ordinary initiation decision. The Thread names whom it engages (`towardThreadId`), or no one. One model call, as before.
 - The decision keeps everyone it had in view (`consideredThreadIds`), so a choice to engage no one is recalled later toward each of them, and the per-pair bound counts it.
@@ -101,7 +101,7 @@ of deprivation. Existing social salience thresholds are unchanged,
 and the provisional exploration proxy never directly triggers social
 reconsideration.
 
-**Evidence status:** Source implementation is proposed and needs Guy's
+**Evidence status:** Source implementation is proposed and needs G's
 local validation, then natural staging acceptance. Fixture cognition and
 semantic store tests can establish accurate opportunity production,
 decision-time authority and bounds; they cannot establish autonomous

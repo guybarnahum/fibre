@@ -7,11 +7,11 @@ canonical: true
 
 # ADR-0050 — Stability: predictability, certainty, and uncertainty across the Body
 
-**Proposed December 17, 2026** (direction by Guy Bar-Nahum; revised after Claude review; pending owner acceptance). Builds on [ADR-0030](ADR-0030-inherited-urges.md) (inherited urges), [ADR-0036](ADR-0036-social-body.md) (the social Body), [ADR-0038](ADR-0038-body-levels.md) (Body levels and `mood` as Library v7), [ADR-0046](ADR-0046-embodied-dignity.md) (embodied dignity), and [ADR-0051](ADR-0051-unobserved-world.md) (the unobserved World).
+**Proposed December 17, 2026** (direction by G; revised after Claude review; pending owner acceptance). Builds on [ADR-0030](ADR-0030-inherited-urges.md) (inherited urges), [ADR-0036](ADR-0036-social-body.md) (the social Body), [ADR-0038](ADR-0038-body-levels.md) (Body levels and `mood` as Library v7), [ADR-0046](ADR-0046-embodied-dignity.md) (embodied dignity), and [ADR-0051](ADR-0051-unobserved-world.md) (the unobserved World).
 
 ## Why
 
-While dry-running manipulative-visitor resistance ("being used", Guy's Meeting Humans decision #6), an initial draft tried encoding rules around **trust crossings** (counting how many times a person crossed from trusted to untrusted and adding special scars or rebuilding penalties). On review, Guy identified the deeper, true-to-life distinction:
+While dry-running manipulative-visitor resistance ("being used", G's Meeting Humans decision #6), an initial draft tried encoding rules around **trust crossings** (counting how many times a person crossed from trusted to untrusted and adding special scars or rebuilding penalties). On review, G identified the deeper, true-to-life distinction:
 
 - **Trust** is the Body's estimation of **not being hurt** by a person (expected safety, held down by wounds).
 - **Stability** is a **global Body feeling of predictability and dependability** — how certain or uncertain a Thread can feel about its estimation of what a known person, place, or commitment will do next.
@@ -107,7 +107,7 @@ Dry-run before building (`tools/dry-run/stability.mjs`, `tools/dry-run/stability
 
 ## Rollout order and build split (Option D + birth safety)
 
-Bumping `URGE_LIBRARY_VERSION` from `"7"` to `"8"` changes new Thread births immediately even when `stability` is gated off in `DEFAULT_ORGANISM_POLICY`, and Guy's Option D requires running the Visitor Bench before Thread-side behavioral changes. Therefore:
+Bumping `URGE_LIBRARY_VERSION` from `"7"` to `"8"` changes new Thread births immediately even when `stability` is gated off in `DEFAULT_ORGANISM_POLICY`, and G's Option D requires running the Visitor Bench before Thread-side behavioral changes. Therefore:
 
 1. **Now (\$0):** Owner acceptance of this revised ADR-0050. **Hold all `core/` and Library v8 edits until step 2 completes.**
 2. **After model credits return (link-3 gates first):** Run `npm run model:visitor-bench` (baseline visitor conduct) and `npm run model:felt-probe` (testing whether live cognition acts on felt uncertainty/dependability wording and setting the link-3 effect size).

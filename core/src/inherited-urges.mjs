@@ -323,7 +323,7 @@ const STUBBORNNESS=Object.freeze({standing_01:0.86,standing_02:-0.3,standing_03:
 const URGE_LIBRARY_V6_FAMILIES=Object.freeze(URGE_LIBRARY_V5_FAMILIES.map(family=>family.family!=="standing"?family
   :Object.freeze({...family,variants:Object.freeze(family.variants.map(variant=>Object.freeze({...variant,
     positions:Object.freeze({...variant.positions,stubbornness:STUBBORNNESS[variant.variantId]})})))})));
-// Library v7 (ADR-0038 B5, Guy, November 25): mood, the wide effect of a
+// Library v7 (ADR-0038 B5, G, November 25): mood, the wide effect of a
 // feeling. What is felt toward someone or something also spills, in part,
 // into a general tone that colours what comes next and fades back in hours.
 // G is how far a feeling spreads, T how soon a mood is noticed, P how long
@@ -346,7 +346,7 @@ const MOOD_FAMILY=Object.freeze({
   ]),
 });
 const URGE_LIBRARY_V7_FAMILIES=Object.freeze([...URGE_LIBRARY_V6_FAMILIES,MOOD_FAMILY]);
-// Library v8 (ADR-0050, Guy, December 17): stability, the global Body sense of
+// Library v8 (ADR-0050, G, December 17): stability, the global Body sense of
 // predictability and dependability across known people, places and commitments.
 // Unknown is not unstable: stability responds strictly to sequential surprise
 // in an already-observed target. G is how strongly unpredictability unsettles,

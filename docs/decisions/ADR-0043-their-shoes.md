@@ -7,7 +7,7 @@ canonical: true
 
 # ADR-0043 — Their shoes: one record of others across channels, and vicarious feeling through the Thread's own Body
 
-**Proposed December 9, 2026** (dry-run verified via `npm run dry-run:their-shoes`; Row 1 built `8469aa4`; §1 amended and Rows 3–4 dry-run verified by [ADR-0045](ADR-0045-encounters-are-encounters.md) on Dec 11, 2026; pending Guy's acceptance). Builds on [ADR-0030](ADR-0030-inherited-urges.md) (inherited urges), [ADR-0036](ADR-0036-social-body.md) (the social Body), [ADR-0037](ADR-0037-status-and-conflict.md) (standing and slights), [ADR-0038](ADR-0038-body-levels.md) (Body levels, including the proposed Dec 8 B3 missing-easing amendment), [ADR-0040](ADR-0040-disclosure.md) (disclosure ledger), [ADR-0041](ADR-0041-knowing.md) (knowing and slice `b′` book life on the people machinery), and [ADR-0042](ADR-0042-library-service.md) (Library service).
+**Proposed December 9, 2026** (dry-run verified via `npm run dry-run:their-shoes`; Row 1 built `8469aa4`; §1 amended and Rows 3–4 dry-run verified by [ADR-0045](ADR-0045-encounters-are-encounters.md) on Dec 11, 2026; pending G's acceptance). Builds on [ADR-0030](ADR-0030-inherited-urges.md) (inherited urges), [ADR-0036](ADR-0036-social-body.md) (the social Body), [ADR-0037](ADR-0037-status-and-conflict.md) (standing and slights), [ADR-0038](ADR-0038-body-levels.md) (Body levels, including the proposed Dec 8 B3 missing-easing amendment), [ADR-0040](ADR-0040-disclosure.md) (disclosure ledger), [ADR-0041](ADR-0041-knowing.md) (knowing and slice `b′` book life on the people machinery), and [ADR-0042](ADR-0042-library-service.md) (Library service).
 
 ## Why
 
@@ -18,7 +18,7 @@ Stories, jokes, gossip, hearsay, and witnessed moments move people because peopl
   - **understanding questions** belong to cognition (`burning` questions only; `0` fate questions in philosophy, `7/23 = 30%` in stories across both `shoes` and `felt` arms — telling a reader what it feels does not change its questions);
   - **feeling for someone's fate** belongs to the Body (telling Kaleb his heart went out to Jonathan and Simon raised feeling words per experience from `0.23 → 0.42` in stories and `0 → 1.0` in philosophy, carrying that feeling straight into the experience consolidation keeps).
 
-Guy's direction (December 9, 2026): **unify how Threads feel toward others across channels — books, jokes, talk about third parties, and real life — because this is how media leaks into life and psyche.** Build the shared parts once (one record of others, one vicarious evaluation in the Body contract, one easing rule); each channel adds only how readings arrive.
+G's direction (December 9, 2026): **unify how Threads feel toward others across channels — books, jokes, talk about third parties, and real life — because this is how media leaks into life and psyche.** Build the shared parts once (one record of others, one vicarious evaluation in the Body contract, one easing rule); each channel adds only how readings arrive.
 
 ## Decision
 

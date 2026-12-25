@@ -76,6 +76,6 @@ This is not a mockup or a scripted demo. It is **the world — and the Threads i
 
 ## Founder & contact
 
-- **Founder:** Guy Bar-Nahum — `[TBD: email, public links, location, and walkthrough scheduling link]`
+- **Founder:** G — `[TBD: email, public links, location, and walkthrough scheduling link]`
 - **Live staging preview:** `https://staging.insidefibre.com/new-site` · **Status:** `https://status.staging.insidefibre.com`
 - **Full diligence pack:** [`deck-outline.md`](deck-outline.md) · [`diligence-brief.md`](diligence-brief.md) · [`risks-faq-team.md`](risks-faq-team.md) · [`claims.md`](claims.md)

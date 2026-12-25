@@ -45,9 +45,9 @@ function updateSelfModelCommand(overrides = {}) {
       summary: "Mina clarified when she seeks authentication expertise.",
     },
     actor: {
-      entityId: "human_guy",
+      entityId: "human_g",
       kind: "human",
-      displayName: "Guy Bar-Nahum",
+      displayName: "G",
     },
     occurredAt: "2026-08-04T22:30:00Z",
     ...overrides,

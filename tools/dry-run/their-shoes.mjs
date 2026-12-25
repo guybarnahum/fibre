@@ -1,4 +1,4 @@
-// Dry run: in their shoes (claude/their-shoes-design.md; Guy, Dec 8: "we need
+// Dry run: in their shoes (claude/their-shoes-design.md; G, Dec 8: "we need
 // the Threads to relate socially and emotionally to others, putting
 // themselves in their shoes, empathizing with their situation; that is key to
 // learning and internalizing their experiences as the Thread's own").
@@ -75,7 +75,7 @@ export const SPECIES = {
   attitudeRate: 0.4,        // how far one sitting's impression moves its attitude toward someone (as warmth)
   peoplePerSitting: 1.9,
   sittingsPerBook: [6, 30], // a book is set down after this many sittings, finished or not
-  fateHoldsDays: 7, fateHalfLifeDays: 21, floorWeight: 1, // as missing eases (Guy, Dec 8)
+  fateHoldsDays: 7, fateHalfLifeDays: 21, floorWeight: 1, // as missing eases (G, Dec 8)
 };
 
 const pick = (random, table) => { let r = random() * table.reduce((a, [, p]) => a + p, 0); for (const [k, p] of table) { r -= p; if (r < 0) return k; } return table.at(-1)[0]; };

@@ -38,7 +38,7 @@ function story(experienceStore,{threadId,situationId,occurredAt,text,continuatio
     storyVersion:"encounter-story-v0.1",
     ...(continuationOf===null?{}:{continuationOfEncounterRef:continuationOf}),
     beats:[
-      {actorThreadId:null,kind:"utterance",text:`Guy: ${text}`},
+      {actorThreadId:null,kind:"utterance",text:`G: ${text}`},
       {actorThreadId:threadId,kind:"utterance",text:`Kaleo responds to ${text}`},
     ],
   };
@@ -49,7 +49,7 @@ function story(experienceStore,{threadId,situationId,occurredAt,text,continuatio
     visualization:createEncounterVisualization({
       occurredAt,
       story:objective,
-      scene:"Kaleo is eating breakfast while talking with Guy.",
+      scene:"Kaleo is eating breakfast while talking with G.",
       sourceReferences:[situationId,...(continuationOf===null?[]:[continuationOf])],
       depictedThreadRefs:[threadId],
     }),
@@ -112,7 +112,7 @@ test("consolidation clusters nearby experience and forms memory at consolidation
       situationId,
       occurredAt:firstStory.occurredAt,
       encounterRef:firstStory.encounterId,
-      text:"I was curious about why Guy draws fish.",
+      text:"I was curious about why G draws fish.",
     });
     const second=experience(experienceStore,{
       threadId:thread.threadId,
@@ -133,7 +133,7 @@ test("consolidation clusters nearby experience and forms memory at consolidation
     let profileCalls=0;
     const decisions=[
       {
-        journalEntry:"Guy's point about drawing stayed with me more than the fish themselves. I liked having to revise what I thought he meant.",
+        journalEntry:"G's point about drawing stayed with me more than the fish themselves. I liked having to revise what I thought he meant.",
         afterthoughts:[
           {
             kind:"question",
@@ -142,7 +142,7 @@ test("consolidation clusters nearby experience and forms memory at consolidation
         ],
         memory:{
           outcome:"retained",
-          rememberedContent:"I remember talking with Guy over breakfast about drawing fish, and realizing he cared more about how drawing changes attention than about fish themselves.",
+          rememberedContent:"I remember talking with G over breakfast about drawing fish, and realizing he cared more about how drawing changes attention than about fish themselves.",
           rememberedMeaning:"A conversation can become more interesting when I let a correction change the question instead of defending my first interpretation.",
           confidence:0.88,
           salience:0.7,

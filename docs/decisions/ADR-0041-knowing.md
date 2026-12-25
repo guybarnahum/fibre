@@ -7,7 +7,7 @@ canonical: true
 
 # ADR-0041 — Knowing: width and depth, found by chance, felt, shared and valued
 
-**Accepted by Guy, November 23, 2026.** It builds on [ADR-0035](ADR-0035-glance-and-books-at-places.md) (the glance and books at places), [ADR-0036](ADR-0036-social-body.md) (the social Body), [ADR-0037](ADR-0037-status-and-conflict.md) (standing), [ADR-0038](ADR-0038-body-levels.md) (Body levels) and [ADR-0040](ADR-0040-disclosure.md) (disclosure).
+**Accepted by G, November 23, 2026.** It builds on [ADR-0035](ADR-0035-glance-and-books-at-places.md) (the glance and books at places), [ADR-0036](ADR-0036-social-body.md) (the social Body), [ADR-0037](ADR-0037-status-and-conflict.md) (standing), [ADR-0038](ADR-0038-body-levels.md) (Body levels) and [ADR-0040](ADR-0040-disclosure.md) (disclosure).
 
 ## Why
 Staging (November 23): eight Threads at one library and one park talked about nearly one subject. They read 84% of their exchanges as nothing new, and their weariness of the same stood at 0.64–1.0.
@@ -18,7 +18,7 @@ The code showed why:
 - learning was not rewarded;
 - knowledge earned nothing socially.
 
-Guy (Nov 23):
+G (Nov 23):
 - **Discovery:** chance encounters with books should widen interests, from a book to a Thread, to a conversation, to other Threads.
 - **The Body:** a Thread is glad to learn.
 - **Knowledge as social currency:** telling someone something new gives the upper hand in the moment, as teacher or parent.
@@ -45,7 +45,7 @@ Guy (Nov 23):
 
    Felt words are read from the drives, like every other urge's. They reach the glance, contact decisions and the Flight Plan's interoception, which already knows where each book in progress is kept.
 5. **Knowledge and interests are World fact,** as information items in the disclosure ledger. Who knows which subject, how it came, and who learned from whom are recorded.
-6. **Teaching and closeness are emergent, never mechanisms** (Guy, November 23). They arise from low-level social regulation through one primitive, **affective association**: what a Body felt in someone's company becomes part of how it takes them.
+6. **Teaching and closeness are emergent, never mechanisms** (G, November 23). They arise from low-level social regulation through one primitive, **affective association**: what a Body felt in someone's company becomes part of how it takes them.
    - **What counts:** each talk is felt as a whole, as people remember one: by its best moment and how it ended (peak and end), from the Thread's own reading of each turn. A talk that brought something new is warm; one that brought nothing new is a little cool. Being credited or asked for advice by them warms it for a while.
    - **How it settles:** each talk moves its sense of them part of the way toward how that talk felt (the shared level component's tracked baseline), so warmth is what talks with them tend to be. An old friend stays warm between visits; a friend whose talks bring nothing new cools a little, never into a stranger. The more persistent its inherited attachment, the more slowly one talk moves it. The warmth of being valued fades over days.
    - **How it acts:** it deepens or thins the bond, which the existing attachment, longing and reunion drives read. Trust is left to kept and broken faith.
@@ -74,7 +74,7 @@ Nothing is labelled. Width and depth are measured for observation only, never sh
 
 ## Proposed Amendment (Dec 8, 2026): Book life on the people machinery
 
-**Status: proposed (pending Guy's acceptance).** On Guy's direction (Dec 8), book life **reuses the existing people machinery** (`familiarityOf`, `warmthOf`, `bondOf`, `longingOf`) instead of building a parallel liking mechanism. Replaces the earlier Dec 7 draft (`918010d`, whose `book-liking` / `book-felt-glance` patches were not applied).
+**Status: proposed (pending G's acceptance).** On G's direction (Dec 8), book life **reuses the existing people machinery** (`familiarityOf`, `warmthOf`, `bondOf`, `longingOf`) instead of building a parallel liking mechanism. Replaces the earlier Dec 7 draft (`918010d`, whose `book-liking` / `book-felt-glance` patches were not applied).
 
 - **Probe evidence (`1b3c97d`, Dec 8 reading probe on Sol):** Asking recorded readings the same private novelty word live talk records per turn (`new` / `some_new` / `nothing_new`) cleanly separates absorbing from dry books and varies by reader: *Alice* `9 new / 2 some_new / 0 nothing_new`; *Josephus* `0 new` from both readers (`Kaleb: nothing_new 6/10`); *Problems of Philosophy* diverged across readers (`Nathan: 6 new in 14`, `Hassan: 1 in 11`). `some_new` is the common middle (`55%`) even for dry books, so dry books drift lukewarm like a dull acquaintance and only `nothing_new` cools.
 - **Dry-run evidence (Dec 8, `claude/book-life-reuse-dec8.md`):** Running book life on the people machinery showed that because current `longingOf` (`ADR-0036` B3) never eases after long absence, nothing is ever let go and finished books trigger early rereads from day 3. Therefore letting go and rereading wait on the two follow-on slices (missing grows then eases, and `closure`).

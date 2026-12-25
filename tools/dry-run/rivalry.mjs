@@ -1,5 +1,5 @@
 // Dry run: rivalry and mutual regard in the social Body (ADR-0037 extension,
-// Guy, December 3: "Agreement is a proxy to respect, but does not override
+// G, December 3: "Agreement is a proxy to respect, but does not override
 // social tension and forces. If two Threads both think themselves superior,
 // even agreement would not save them from friction. If both think themselves
 // inferior, they should feel good about each other, so even disagreement

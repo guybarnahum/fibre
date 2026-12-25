@@ -143,7 +143,7 @@ export function thermalExposure(environment, direction = null) {
 const STABILITY_DOMAIN_FOR = Object.freeze({ person: "people", place: "places", commitment: "commitments" });
 const PROVOCATION_TURN_WEIGHT = Object.freeze({ confront: 1, deflect: 0, withdraw: 0, appease: -1 });
 
-// Genetic enmity turn point (ADR-0052 P2; Guy, Dec 18): derived strictly inside
+// Genetic enmity turn point (ADR-0052 P2; G, Dec 18): derived strictly inside
 // the regulation core from the Thread's provocation locus. Confront turns
 // sooner (toward -0.3), appease holds compassion longer (toward -0.8); neutral
 // -0.55 when inheritedSpread is 0 or no provocation locus is present.

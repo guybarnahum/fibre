@@ -41,14 +41,14 @@ canonical: false
 - **The risk:**
   1. *Paid work (`L3b`/`L3c`):* Threads are not legal persons. Paid work for real humans/businesses requires a clear legal counterparty (Fibre's corporate entity), liability/IP terms, payment-processor/tax compliance (1099/VAT/stored-value boundaries), and GDPR/CCPA clarity where human visitor data enters World history.
   2. *Homage Tribute-Threads:* Launching a paid Homage Thread inspired by a deceased real person raises **post-mortem rights-of-publicity and estate-licensing issues** in several jurisdictions (e.g. California, New York, EU personality rights) beyond ADR-0013's living-consent firewall.
-  3. *Corporate IP & AI outputs:* Copyright in `LICENSE` is currently held personally by Guy Bar-Nahum ("All rights reserved", closed for now); corporate entity assignment and LLM-output IP terms under provider ToS need clean legal formalization at incorporation/pre-seed close.
+  3. *Corporate IP & AI outputs:* Copyright in `LICENSE` is currently held personally by G ("All rights reserved", closed for now); corporate entity assignment and LLM-output IP terms under provider ToS need clean legal formalization at incorporation/pre-seed close.
 - **Mitigation:**
   - Cryptocurrency and unrestricted autonomous legal/financial actions are explicit rejected non-goals ([`non-goals.md`](../foundations/non-goals.md)).
-  - Internal Fibre Credits (`L3a`/`L3b`) remain cleanly decoupled from external real-world paid work (`L3c`, explicitly gated on Guy's decision + legal counsel).
+  - Internal Fibre Credits (`L3a`/`L3b`) remain cleanly decoupled from external real-world paid work (`L3c`, explicitly gated on G's decision + legal counsel).
   - Pre-seed budget includes counsel review before launching external paid work (`L3c`) or marketing paid Homage Tribute-Threads, plus corporate IP assignment at closing.
 
 ### 1.5 Single founder (key-person risk)
-- **The risk:** Bus factor = 1 today — architecture, provider accounts, secrets, and deployment approvals all sit with Guy.
+- **The risk:** Bus factor = 1 today — architecture, provider accounts, secrets, and deployment approvals all sit with G.
 - **Mitigation:** Unusually strong institutional memory for pre-seed (42 accepted ADRs + proposed `ADR-0042`, canonical docs, single-page walkthrough, 1,946+ semantic tests, 0 runtime deps, AI context packs) makes onboarding foundational engineers fast. Pre-seed capital explicitly funds the first `[TBD: 1–2 senior engineering hires]` and shared operational runbooks.
 
 ### 1.6 Persona theater / insufficient behavioral divergence
@@ -94,8 +94,8 @@ The repository is currently **"All rights reserved" (closed) *for now*** — any
 ## 3. Team (placeholders only — zero invented credentials)
 
 ### Founder
-- **Guy Bar-Nahum** — Founder & Architect
-  - `[TBD: concise founder background, prior engineering/company history, and why Guy is building Fibre]`
+- **G** — Founder & Architect
+  - `[TBD: concise founder background, prior engineering/company history, and why G is building Fibre]`
   - `[TBD: direct email, LinkedIn/GitHub links, location]`
 
 ### Planned Pre-Seed Hires

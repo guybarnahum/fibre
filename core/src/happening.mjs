@@ -128,7 +128,7 @@ export function vividness(channel, ageDays = 0) {
   return -1 + (1 + base) * 2 ** (-ageDays / RECALL_HALF_LIFE_DAYS);
 }
 
-// Who is felt for (Guy, Dec 18; ADR-0052 §2):
+// Who is felt for (G, Dec 18; ADR-0052 §2):
 // - an empathy floor: harm, danger, loss or betrayal to anyone is felt as for
 //   someone met in passing, however little it is known;
 // - dislike turns the feeling into satisfaction at once for standing and

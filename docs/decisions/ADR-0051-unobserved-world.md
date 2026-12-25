@@ -7,10 +7,10 @@ canonical: true
 
 # ADR-0051 — The unobserved World: no compute where no one is looking, and marks for whoever comes
 
-**Accepted by Guy, December 17, 2026.**
+**Accepted by G, December 17, 2026.**
 
 ## Why
-Guy (Dec 17): World events should not consume resources when no Thread or human observes them. When a tree falls in the forest and no one is there, it is not simulated; when a Thread later comes and examines the forest, after several events were skipped, it finds the forest as if they had happened. This is an exception to the true-to-life rule, strictly for cost and compute. The World must be both economical and rich, and catching up must ride on a model call that already runs, never a new one.
+G (Dec 17): World events should not consume resources when no Thread or human observes them. When a tree falls in the forest and no one is there, it is not simulated; when a Thread later comes and examines the forest, after several events were skipped, it finds the forest as if they had happened. This is an exception to the true-to-life rule, strictly for cost and compute. The World must be both economical and rich, and catching up must ride on a model call that already runs, never a new one.
 
 ## Decision
 1. **No observer, no compute.** World events that no Thread perceives (awake and present, or able to perceive them from where it is) and no human is viewing are not generated: no model call, no image, no row beyond what history needs.

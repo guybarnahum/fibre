@@ -26,7 +26,7 @@ test("the same happening reaches the same family through every channel; reading 
   assert.equal(result.rankReadVsMet, 1, "vividness eases damping and never clamps");
 });
 
-// Decided by Guy, Dec 18: a stranger's harm is felt; dislike turns standing
+// Decided by G, Dec 18: a stranger's harm is felt; dislike turns standing
 // and success at once, and harm only past the Thread's own enmity turn point.
 test("who is felt for: an empathy floor, cooling with dislike, turning only past the enmity turn point", () => {
   assert.equal(attitudeFor("safety_threat", 0.04), EMPATHY_FLOOR);

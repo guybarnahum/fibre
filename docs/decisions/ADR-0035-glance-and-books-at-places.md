@@ -7,7 +7,7 @@ canonical: true
 
 # ADR-0035 — A glance on arrival, and books a Thread can meet
 
-**Accepted by Guy November 8, 2026.** Threads read at Abrehot Library every day, but the World held nothing to read, so the whole cohort's talk converged on how to read. Books become World things at places, met through the same attention that meets people. On arrival, that attention is a **glance**: one call over a short ordered list.
+**Accepted by G November 8, 2026.** Threads read at Abrehot Library every day, but the World held nothing to read, so the whole cohort's talk converged on how to read. Books become World things at places, met through the same attention that meets people. On arrival, that attention is a **glance**: one call over a short ordered list.
 
 ## Decision
 
@@ -20,7 +20,7 @@ canonical: true
 **The glance.**
 - On arrival, World lists up to five things the arriver could take in now: the people already present (as this Thread sees them, with `knownAs` for anyone it knows) and up to three books from the display.
 - The order is where the eye falls. It is fixed by the venue and the moment, so different visits find different books from the same kept shelf. It never depends on who is looking or on what they care about.
-- One call (`encounter.glance`, a gate job at the deferred tier) looks over the whole list before anything holds the Thread (Guy, November 9: in 5 of 6 first glances, reading in order made the first item win). It returns the item the Thread takes up, if any, wherever it falls, its immediate experience of it, and one reason it passed the rest.
+- One call (`encounter.glance`, a gate job at the deferred tier) looks over the whole list before anything holds the Thread (G, November 9: in 5 of 6 first glances, reading in order made the first item win). It returns the item the Thread takes up, if any, wherever it falls, its immediate experience of it, and one reason it passed the rest.
 - **The focus:** noticed. **Everything else:** seen and passed.
 - Toward the people present, the arriver's attention to the arrival Story is `noticed` when one of them is the focus. Otherwise it is `not_noticed`, with the Thread's reason.
 - Taking up a book is an observable act. World admits it as a one-beat Story whose action names the holding (`holdingRef`), and the Thread's experience of meeting the book belongs to that Story and is consolidated like any other.

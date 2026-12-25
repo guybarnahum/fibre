@@ -1,4 +1,4 @@
-// Body levels (body-levels design, Guy, November 13): every Body state is a
+// Body levels (body-levels design, G, November 13): every Body state is a
 // baseline, the slow level that what life has been like sets, plus spikes
 // that events add and that fade back to it. A calm Body stung returns to a
 // low baseline; a stubborn one with a grievance returns to a high one.

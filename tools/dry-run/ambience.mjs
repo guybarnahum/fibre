@@ -1,4 +1,4 @@
-// Dry run: ambience, how a place affects the Body (Guy, November 26: "how
+// Dry run: ambience, how a place affects the Body (G, November 26: "how
 // ambience affects the body: calms it, makes it tense, alleviates loneliness;
 // we should get ambience for free"). World events v3/v4 record each place's
 // ambience as World fact (sound, crowding, light, warmth). The core already

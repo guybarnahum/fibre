@@ -1,4 +1,4 @@
-// Role in Fibre: places hold places (Guy, Dec 24). A home holds its rooms,
+// Role in Fibre: places hold places (G, Dec 24). A home holds its rooms,
 // yard and cooking corner; a museum its galleries and cafeteria; a station
 // its halls and platforms. A Thread in the yard is at home. Moving inside a
 // place takes real time, set by the smallest place that holds both ends and

@@ -7,7 +7,7 @@ canonical: true
 
 # Attraction and orientation
 
-**Accepted by Guy November 5, 2026.** A Thread's orientation — who it is drawn to — comes to exist through a mix of inherited tendency and lived encounters, and the two may conflict. Neither source is derived from the Thread's sex, and neither settles the matter alone.
+**Accepted by G November 5, 2026.** A Thread's orientation — who it is drawn to — comes to exist through a mix of inherited tendency and lived encounters, and the two may conflict. Neither source is derived from the Thread's sex, and neither settles the matter alone.
 
 This concept answers the open question "how are attraction and reproductive compatibility modeled without becoming deterministic?" for attraction; reproductive compatibility remains open. It extends [identity and genome](identity-and-genome.md) (orientation is distinct from sex and never derived from it; inherited urges tune the Body, not cognition), [inherited urges (ADR-0030)](../decisions/ADR-0030-inherited-urges.md), [relationships: doors, ledger and stance](relationships-doors-and-trust.md) and [families, couples and reproduction](families-couples-and-reproduction.md).
 

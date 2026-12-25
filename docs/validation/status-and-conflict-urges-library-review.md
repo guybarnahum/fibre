@@ -6,7 +6,7 @@ last-reviewed: 2026-11-10
 
 # Status and conflict urges — loci (library v5)
 
-**Status: accepted** by Guy on November 10, 2026, and published as library v5 ([ADR-0037](../decisions/ADR-0037-status-and-conflict.md)). These are the three new families v5 adds to the 15 in [library v4](social-body-urges-library-review.md); `core/test/inherited-urges.test.mjs` checks the rules below on every family, and `selfRegard`'s on `standing`.
+**Status: accepted** by G on November 10, 2026, and published as library v5 ([ADR-0037](../decisions/ADR-0037-status-and-conflict.md)). These are the three new families v5 adds to the 15 in [library v4](social-body-urges-library-review.md); `core/test/inherited-urges.test.mjs` checks the rules below on every family, and `selfRegard`'s on `standing`.
 
 The texts describe what a Body inherits, never an instruction or a trait. Each is one proposition and one sentence, with no semicolon (`assertAtomicGenomeLocus`).
 
@@ -93,9 +93,9 @@ G = inherited gain, T = felt awareness threshold, P = persistence, S = `selfRega
 
 ## Library v6: `stubbornness` on `standing` (proposed, November 13)
 
-**Status: proposed**, for Guy's review, with [ADR-0037 C3b](../decisions/ADR-0037-status-and-conflict.md#c3b-as-built-november-13-two-signals-and-the-slights-asserting-leaves).
+**Status: proposed**, for G's review, with [ADR-0037 C3b](../decisions/ADR-0037-status-and-conflict.md#c3b-as-built-november-13-two-signals-and-the-slights-asserting-leaves).
 
-Guy, November 13: "A genetic trait of social stubbornness keeps the ego self-view intact even in the face of social feedback from the world… Reasonable Threads adapt, while unreasonable Threads build frustration from the gap they refuse to reconcile." And: persistence "is not the same as social stubbornness. They are unrelated, not even correlated."
+G, November 13: "A genetic trait of social stubbornness keeps the ego self-view intact even in the face of social feedback from the world… Reasonable Threads adapt, while unreasonable Threads build frustration from the gap they refuse to reconcile." And: persistence "is not the same as social stubbornness. They are unrelated, not even correlated."
 
 v6 changes nothing else in the library: every text, orientation and earlier position of v5 is unchanged (checked against v5's frozen digest).
 

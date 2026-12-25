@@ -811,7 +811,7 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
     };
     // Local ceilings use measured fixture writes, not fitted staging averages.
     // Derived from the validated pre-change operation counts and the now
-    // single-B-tree pending queues / retired indexes. Guy validates after-map.
+    // single-B-tree pending queues / retired indexes. G validates after-map.
     const activityCeilings={
       plan:21,"lived-boundary":140,"social-act":17,
       "noticed-experience":10,"consolidation-queue":8,

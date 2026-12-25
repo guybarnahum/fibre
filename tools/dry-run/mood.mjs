@@ -1,4 +1,4 @@
-// Dry run: mood, the wide effect of a feeling (Guy, November 25: "A bad
+// Dry run: mood, the wide effect of a feeling (G, November 25: "A bad
 // experience with one person may color the whole day"). Each felt event keeps
 // its narrow effect on its person and spills a share into a general mood, a
 // Body level that fades back to a baseline set by how life has been going.

@@ -1,5 +1,5 @@
 // Role in Fibre: habit, the first option a Thread considers (Living Loop
-// design §4.3; Guy: habit comes first, with its history of outcomes on its
+// design §4.3; G: habit comes first, with its history of outcomes on its
 // side, and costs least). A projection of what it actually chose before in
 // the same situation, rebuilt from its decision records, never stored as a
 // trait: what it usually does, how settled that is, and how often it led

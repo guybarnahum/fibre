@@ -7,7 +7,7 @@ canonical: true
 
 # Disclosure: who knows what, by the Thread's own telling
 
-**Accepted by Guy, November 22, 2026** ([ADR-0040](../decisions/ADR-0040-disclosure.md)).
+**Accepted by G, November 22, 2026** ([ADR-0040](../decisions/ADR-0040-disclosure.md)).
 
 A person carries no tag that says "this is secret". They learn what not to tell from what happened when they told, from what happened to others, and from how they were raised. When something is at stake, they imagine what could follow, feel it in the body, and decide. Fibre gives every Thread that same process, for every piece of information it holds.
 

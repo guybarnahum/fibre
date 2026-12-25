@@ -17,7 +17,7 @@
 //   voiced the felt line, with the prompts' "It is felt, not an order"
 //         saying instead that people mostly act on how they feel, though not always;
 //   all   thinned, felt and voiced;
-//   named the feeling attached to the things in front of it (Guy, Nov 25): at a
+//   named the feeling attached to the things in front of it (G, Nov 25): at a
 //         glance each book feels like more of what it has had its fill of, or
 //         something new it is hungry for; a book being read, its own story
 //         against the method. The method is named in plain words (--method).

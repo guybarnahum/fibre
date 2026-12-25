@@ -39,7 +39,7 @@ function worldSpec() {
     intellectualEnvironment: "Books and ordinary discussion are available.",
     affordedRoles: ["caregiver", "sibling", "peer", "teacher"],
     worldAuthorship: {
-      authorId: "human_guy",
+      authorId: "human_g",
       sourcesConsulted: [],
       abstractionMethod: "Synthetic publication-boundary fixture.",
       relocationWitness: "No source biography is used as Thread history.",

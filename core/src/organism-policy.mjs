@@ -19,7 +19,7 @@ export function normalizeOrganismPolicy(value){
   // satisfactionByGain (ADR-0053, proposed Dec 21): optional boolean; when on,
   // what satisfies an urge is felt as strongly as its inherited gain makes it
   // (a Body that seeks the new is lit up more by it), as a pressure already is.
-  // On in the World from Dec 21 (Guy: "fix your observations"), shown by the
+  // On in the World from Dec 21 (G: "fix your observations"), shown by the
   // dry run (tools/dry-run/childhood-body.mjs) and lab run 5.
   // livingLoopDecisions (Living Loop P2, Dec 22): optional boolean; when on,
   // a Thread's decisions hear its own voices (its relevant self-images, its

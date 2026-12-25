@@ -56,7 +56,7 @@ function worldSpec() {
     intellectualEnvironment: "Books, art, science demonstrations, conversation and optional public talks are available without assigning conclusions.",
     affordedRoles: ["caregiver", "sibling", "peer", "teacher", "neighbor", "librarian", "mentor", "shopkeeper"],
     worldAuthorship: {
-      authorId: "human_guy",
+      authorId: "human_g",
       sourcesConsulted: [],
       abstractionMethod: "Ordinary portable conditions authored without access to a cohort genome.",
       relocationWitness: "No named source scene, character or target adult outcome is retained.",

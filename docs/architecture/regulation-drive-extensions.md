@@ -156,4 +156,4 @@ spontaneous meeting triggers and measured cost. Existing `emotion:loneliness` an
 
 **Vision check:** This is worthwhile only if a Thread's independently lived scarcity/contact genuinely alters its body, attention, intentions, plans, and possible later experience while preserving individuality and the recipient's autonomy. An extra scalar, panel, prompt, registry, or test count without that effect is not acceptance.
 
-**Next implementer:** read `AGENTS.md`, this plan and linked canonical doctrine first; inspect the current `main` source and keep changes few. Guy owns local `npm run slice:validate` and all staging CLI deployment. Do not create branches. Stop as soon as the causal proof and source/economic boundary are good; do not expand a generic framework.
+**Next implementer:** read `AGENTS.md`, this plan and linked canonical doctrine first; inspect the current `main` source and keep changes few. G owns local `npm run slice:validate` and all staging CLI deployment. Do not create branches. Stop as soon as the causal proof and source/economic boundary are good; do not expand a generic framework.

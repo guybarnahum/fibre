@@ -5,7 +5,7 @@ import { DEFAULT_ORGANISM_POLICY } from "#core/src/organism-policy.mjs";
 import { moodOf } from "../src/social-body.mjs";
 import { feltSocialBody } from "../src/interoceptive-cognition.mjs";
 
-// Mood (ADR-0038 B5, Guy, November 25): "A bad experience with one person may
+// Mood (ADR-0038 B5, G, November 25): "A bad experience with one person may
 // color the whole day." The narrow feeling stays with its person; a share of
 // it spills into a general tone that colours how everyone else is felt, and
 // fades back in hours to how life has been going.

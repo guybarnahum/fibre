@@ -13,7 +13,7 @@
 //   engagement the reader says, in the same private word live talk uses
 //             (new, some_new, nothing_new), whether the pages brought it
 //             anything new: whether a book can be liked through the same
-//             warmth a person is (Guy, Dec 8: reuse, not duplication).
+//             warmth a person is (G, Dec 8: reuse, not duplication).
 // A reading recorded with one passage is asked in the current sitting shape
 // (one passage, the start of a sitting of a page), so the current prompt fits it.
 // Measurement only; evidence stays in .fibre/reading-probe/.

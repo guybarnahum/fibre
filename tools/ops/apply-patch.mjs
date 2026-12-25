@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Role in Fibre: apply one delivered patch to main as its own commit, the one
-// way both tracks do it (Guy, Dec 25):
+// way both tracks do it (G, Dec 25):
 //   node tools/ops/apply-patch.mjs <name> [-m "subject"] [--no-push] [--check]
 // <name> is a file in .fibre/patches (with or without .patch) or a path.
 //

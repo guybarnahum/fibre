@@ -65,7 +65,7 @@ export const SPECIES = Object.freeze({
   discoveryValue: 0.2,
   depthPerDay: 0.35,
   depthValue: 0.1,
-  // Feeder 1: Memory joy (ADR-0038 B3, Guy Dec 8: +0.15 * bond on recall)
+  // Feeder 1: Memory joy (ADR-0038 B3, G Dec 8: +0.15 * bond on recall)
   memoryRecallsPerDay: 0.6,
   memoryJoyWeight: 0.15,
   bonds: Object.freeze([0.1, 0.17, 0.3, 0.5, 0.74]),

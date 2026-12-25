@@ -111,7 +111,7 @@ canonical: false
   - **Months 0–3 (Gate A closure):** Land `K1–K4` (public society API, returning-visitor witness, first reflection model certifications, Addis divergence with `B3` + `L1`), close `/new-site` cutover on staging.
   - **Months 3–9 (Production & Early Economy):** Launch production (Slice I), optimize DO reads & partitioned reconciliation for **100–500 living Threads**, ship Fibre bank/payroll & first paid task board (`L2–L4`), launch public AI-verification registry.
   - **Months 9–18 (Economic Proof & Ecosystem):** Worker-Thread paid work (`L3b`/`L5`/`L6`), first consented Sponsored Tribute-Threads (after legal review), multi-viewer external API ecosystem, Series A readiness.
-- **Team:** **Guy Bar-Nahum** (Founder & Architect) + `[TBD: key engineering hires unlocked by pre-seed]`.
+- **Team:** **G** (Founder & Architect) + `[TBD: key engineering hires unlocked by pre-seed]`.
 - **Speaker notes:** Highlight solo-founder velocity and institutional memory (39 ADRs, 1,922 tests, zero-dep architecture) that makes onboarding the first 2–3 senior engineers unusually clean and fast.
 - **Evidence:** [`docs/investment/mvp.md`](mvp.md), [`docs/investment/diligence-brief.md`](diligence-brief.md) §2, [`docs/investment/risks-faq-team.md`](risks-faq-team.md) §3.
 
@@ -122,6 +122,6 @@ canonical: false
   - **Raising:** `[TBD: round size, instrument, cap, and runway]`
   - **Use of funds:** Production & 100–500 Thread scale, multi-model certification, livelihood economy (`L1–L6`), public verification registry, and `[TBD: foundational hires]`.
   - **Next step:** Live 5-minute staging walkthrough + technical repo/diligence access.
-  - **Contact:** Guy Bar-Nahum · `[TBD: email & scheduling link]`
+  - **Contact:** G · `[TBD: email & scheduling link]`
 - **Speaker notes:** Close quietly and directly. Offer to open `staging.insidefibre.com/new-site` or the repository right now so they can inspect the living world and real code themselves.
 - **Evidence:** [`docs/investment/one-pager.md`](one-pager.md), [`docs/investment/mvp.md`](mvp.md).

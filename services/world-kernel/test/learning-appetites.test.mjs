@@ -65,7 +65,7 @@ test("mastery: a book begun and not gone back to itches as the genome makes it; 
     "a discovery counted as going deeper");
 });
 
-// A book it reads, regarded as anyone is (book life, Guy, Dec 8: reuse, not duplication).
+// A book it reads, regarded as anyone is (book life, G, Dec 8: reuse, not duplication).
 const sittings = (count, word) => Array.from({ length:count }, (_, i) => ({ at:hoursAgo(24 * (5 + count - i)), passages:3, word }));
 const bookStore = (lived) => ({
   listSocialInteractions:() => [], listAcceptedHumanMeetings:() => [], listReciprocalConversations:() => [], listSocialExposures:() => [],

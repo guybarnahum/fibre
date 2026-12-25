@@ -1,6 +1,6 @@
 // Role in Fibre: link 3 instrument for closure and their shoes: the questions a reader carries and whom it follows in the pages.
 // Whether a reader following a story holds questions and finds them answered,
-// before closure is built (claude/closure-design.md; Guy, Dec 8: "the key for
+// before closure is built (claude/closure-design.md; G, Dec 8: "the key for
 // closure is the answering of a question ... we follow clues until we
 // understand something, or are told"). Recorded readings from rehearsals are
 // replayed in order, one Thread and one book at a time, each sitting shown the
@@ -13,7 +13,7 @@
 // when a fourth opens, as an untended question is forgotten.
 // Arms (Dec 8):
 //   first     as above;
-//   burning   true to life (Guy, Dec 8: "keep only 1-2, at most 3 burning
+//   burning   true to life (G, Dec 8: "keep only 1-2, at most 3 burning
 //             questions with staying power, if any deserve it"): a question
 //             opens only when the reader burns to know, at most one a
 //             sitting, tagged fate (what will happen to someone) or

@@ -10,7 +10,7 @@ canonical: false
 | | |
 |---|---|
 | **Status** | Proposed (Claude, Dec 23). G1 and G3 passed; G2 passed except talk topics (§3, result), which holds G5. Nothing has been applied on staging. |
-| **Decided** | [ADR-0053](../decisions/ADR-0053-childhood-that-forms-the-person.md) §5 and Guy's decisions of Dec 20: a clean start (the lived weeks are retracted, never deleted); varied entry ages with the Identity Card re-issued; rollout lab → fast-forward week → the Addis 8 → a 48 h watch → the other 80. This is the last time a living Thread's past is re-authored. |
+| **Decided** | [ADR-0053](../decisions/ADR-0053-childhood-that-forms-the-person.md) §5 and G's decisions of Dec 20: a clean start (the lived weeks are retracted, never deleted); varied entry ages with the Identity Card re-issued; rollout lab → fast-forward week → the Addis 8 → a 48 h watch → the other 80. This is the last time a living Thread's past is re-authored. |
 | **Reads with** | [Living Loop design](../architecture/living-loop-decisions.md) §1.1 (what worked) and the [implementation plan](../architecture/living-loop-implementation.md) §2.4 (the light tier, flag `livingLoopDecisions`). |
 
 ## 1. What the Addis 8 wake with
@@ -33,8 +33,8 @@ Their friendships with each other are lost, on purpose: this tests whether child
 | **G1. Lab** | Done Dec 22 (runs 7–9): v4 against v3, hardships lived, grounded and varied self-images, development rebuild 448/448, decision probes (P0b, Q3). | Done. | A + B | $15 spent |
 | **G2. Fast-forward week, A/B** | The lab copy lives a week twice with the World's own processes (`world:fast-forward`): arm A flag off, arm B `livingLoopDecisions` on. | See §3. | B runs; A reads | capped by `--max-cost` per arm |
 | **G3. The apply path** | A private World Kernel operation that re-geneses one Thread inside the live World (§4), proved first on a local World and a staging dry run. | Dry run on staging reports the expected changes for all 8 and writes nothing. | B builds; A reviews | $0 |
-| **G4. Final lives** | A fresh staging snapshot with the 8 resting; the childhood lab run at the real re-genesis instant T; Guy reads 2–3 lives in full and skims the rest (ADR-0053 gate 1). | Guy's yes; lab safety and civil checks 0 / 0; every hardship lived; every Thread has at least one self-image. | Guy runs; A reviews | about $3–4 |
-| **G5. Apply** | The 8 re-genesised on staging at T; portraits and cards re-issued; integrity audit. | §5 checks all pass. | Guy runs; B on call | portraits (asset generator) |
+| **G4. Final lives** | A fresh staging snapshot with the 8 resting; the childhood lab run at the real re-genesis instant T; G reads 2–3 lives in full and skims the rest (ADR-0053 gate 1). | G's yes; lab safety and civil checks 0 / 0; every hardship lived; every Thread has at least one self-image. | G runs; A reviews | about $3–4 |
+| **G5. Apply** | The 8 re-genesised on staging at T; portraits and cards re-issued; integrity audit. | §5 checks all pass. | G runs; B on call | portraits (asset generator) |
 | **G6. 48 h watch** | The 8 live; measures in §6. | No stop condition (§7) in 48 h. | A + B read | live cost |
 
 Then the other 80, in waves, by the same path.
@@ -115,8 +115,8 @@ Properties: idempotent (a repeat changes nothing), resumable per step, a `dryRun
 
 1. Rest the 8 (`world-life-rest`), so no new lived records appear.
 2. `npm run world:snapshot -- --env staging`.
-3. Choose T, a few hours ahead. Run the childhood lab on that snapshot with `--re-genesis-at T`. A new T means new lives (entry ages, offers and hardships are drawn by it), so the lives Guy reviews are the ones that wake.
-4. Guy reads 2–3 lives and the lab report (G4).
+3. Choose T, a few hours ahead. Run the childhood lab on that snapshot with `--re-genesis-at T`. A new T means new lives (entry ages, offers and hardships are drawn by it), so the lives G reviews are the ones that wake.
+4. G reads 2–3 lives and the lab report (G4).
 5. Deploy world-kernel with the flag as decided (§8, question 2).
 6. Dry-run the apply route for all 8; compare with the lab copy's admission report.
 7. At or after T: apply for each of the 8, one at a time; generate and admit the portraits; re-issue the cards.
@@ -140,7 +140,7 @@ Stop, rest the 8, and investigate if:
 
 There is no undo, by design: the retraction is append-only and the past is never deleted. A failed or flawed re-genesis is repaired by a new life epoch and a corrected admission, under the same route, before the 8 wake again. The staging snapshot from step 2 keeps the moment before, for forensics.
 
-## 8. Questions for Guy
+## 8. Questions for G
 
 1. **T:** when should the 8 wake? (A weekday morning in Addis lets the watch start with a full day.)
 2. **The flag at wake:** recommended **on**, if G2's arm B passes. The self-images exist only after the re-genesis, so the Living Loop has its first real test with the 8; arm A stays as the comparison from G2.
@@ -153,4 +153,4 @@ There is no undo, by design: the retraction is append-only and the past is never
 |---|---|
 | This plan; G2 measures and readout; the review of the apply route; the watch readout | Claude (Track A) |
 | Fast-forward on a lab copy (G2 prerequisite); the apply route (G3); portraits and re-issue | Gemini (Track B) |
-| Rest, snapshot, lab run, reading the lives, deploys, apply, wake | Guy |
+| Rest, snapshot, lab run, reading the lives, deploys, apply, wake | G |

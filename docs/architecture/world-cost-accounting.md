@@ -32,7 +32,7 @@ SymbolicGenome 2,579; SemanticState 551; CivilRegistry 514;
 LivedExperience 465. These are measured *request* counts, not baseline
 idle-Thread usage.
 
-**October 15 controlled staging acceptance:** Guy ran six focused deployment
+**October 15 controlled staging acceptance:** G ran six focused deployment
 tests and the complete 1,614-test validation suite successfully at `d21c4346`.
 The World staging Worker installed its schema explicitly and printed
 `WORLD SCHEMA INSTALLED`. For the same Thread, the first post-correction

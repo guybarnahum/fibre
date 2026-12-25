@@ -107,7 +107,7 @@ test("interruption preserves audible speech and restart sees the changed encount
       && event.actorId==="thr_kaleo"
       && event.text==="I think the fish matter because—"
     ){
-      interruption.abort("Guy began speaking");
+      interruption.abort("G began speaking");
     }
   });
 

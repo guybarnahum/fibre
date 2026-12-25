@@ -7,7 +7,7 @@ canonical: true
 
 # ADR-0049 — Host Safety Rails for Meeting Humans (Option D) and Model-Provider Fallback Visibility
 
-**Accepted December 14–15, 2026** (owner decision by Guy Bar-Nahum). Establishes the true-to-life boundary between the **venue/host** (`thread-presentation`, `insidefibre.com`, `admin-dashboard`, `status-page`) and the **Thread's own voice** (`world-kernel`) when humans meet Threads publicly, and defines how **primary → secondary model fallback** is surfaced in status logs, Admin health, and the public Status Page across moderation, reasoning, and image providers.
+**Accepted December 14–15, 2026** (owner decision by G). Establishes the true-to-life boundary between the **venue/host** (`thread-presentation`, `insidefibre.com`, `admin-dashboard`, `status-page`) and the **Thread's own voice** (`world-kernel`) when humans meet Threads publicly, and defines how **primary → secondary model fallback** is surfaced in status logs, Admin health, and the public Status Page across moderation, reasoning, and image providers.
 
 ## Why
 
@@ -51,7 +51,7 @@ All four rails live strictly at the host edge and never alter `body.utterance` s
    - Public `POST /api/threads/:threadId/conduct-reports` validates category (`claimed_human`, `harmful_advice`, `distress_or_minor_concern`, `scam_or_manipulation`, `harassment_or_abuse`, `other`), optional note (`≤ 1,500` chars; required for `other`), optional `encounterStoryId` / `situationId`, and verified `X-Fibre-Visitor-Witness` (never allowing spoofed principals).
    - Reports persist newest-first in `PRESENTATION_CATALOG` (`conduct-report:` keys, zero D1 schema migrations) with a best-effort `presentation.conduct.reported` activity log entry.
    - Internal `GET /internal/conduct-reports` and `POST /internal/conduct-reports/:reportId/review` (behind `FIBRE_PRIVATE_TOKEN`) are proxied by `admin-dashboard` behind Cloudflare Access + D1 Admin auth to `/conduct` (`apps/admin-dashboard/conduct-ui.js`), injecting the authenticated operator's email as `reviewedBy`.
-   - **Host-only boundary:** Conduct reports remain strictly **host records**. Admin `/conduct` flags and reviews reports for operator monitoring; nothing in `/conduct` modifies a Thread, its voice, or its World history. Thread-facing consequences come later as **World facts the Thread feels** — a recorded complaint, then regard and reputation (Guy's decision 5).
+   - **Host-only boundary:** Conduct reports remain strictly **host records**. Admin `/conduct` flags and reviews reports for operator monitoring; nothing in `/conduct` modifies a Thread, its voice, or its World history. Thread-facing consequences come later as **World facts the Thread feels** — a recorded complaint, then regard and reputation (G's decision 5).
 
 ### 2. Shared Model-Provider Fallback Visibility (Moderation, Reasoning & Image Models)
 

@@ -1,4 +1,4 @@
-// What a Thread keeps coming back to (Body-drives plan C1, approved by Guy,
+// What a Thread keeps coming back to (Body-drives plan C1, approved by G,
 // November 25): its fullness can only point at something if that something
 // has a name. World finds where the Thread's recent exchanges cluster by
 // meaning; the Thread names that ground itself, in a few plain words, from

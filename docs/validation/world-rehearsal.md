@@ -6,7 +6,7 @@ last-reviewed: 2026-11-30
 
 # Rehearsing the World before staging
 
-**Status: proposed** (Claude, November 27, 2026; built at Guy's go-ahead, with Gemini's review). Staging gives one day of evidence per day. A rehearsal lives a copy of the World locally, days at a time, so a change can be tried before it costs a staging day.
+**Status: proposed** (Claude, November 27, 2026; built at G's go-ahead, with Gemini's review). Staging gives one day of evidence per day. A rehearsal lives a copy of the World locally, days at a time, so a change can be tried before it costs a staging day.
 
 ## Where it sits
 

@@ -51,7 +51,7 @@ function worldSpec() {
     intellectualEnvironment: "Books, newspapers, and ordinary discussion are available.",
     affordedRoles: ["caregiver", "librarian", "peer"],
     worldAuthorship: {
-      authorId: "human_guy",
+      authorId: "human_g",
       sourcesConsulted: [],
       abstractionMethod: "Synthetic publication-boundary fixture using ordinary structural conditions.",
       relocationWitness: "No source character or plot is retained.",

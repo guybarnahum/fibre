@@ -187,7 +187,7 @@ function heldOf(treated,locus){
 // the pleasure of being valued more than it holds.
 const WITNESS_LOSS=0.05,WITNESS_LOSS_CAP=0.4;
 const CHRONIC_DAYS=14;
-// Frustration (body levels B2, Guy: "world events spike frustration from the
+// Frustration (body levels B2, G: "world events spike frustration from the
 // base level and it should fade to the base level"): its baseline is the gap
 // it will not reconcile, its self-view held above its treatment; each slight
 // in the last days spikes it, each recognition eases it for a while, an
@@ -247,7 +247,7 @@ export function selfStanding({experienceStore,threadId,at,standingLocus=null}){
     evidenceRefs:Object.freeze(records.slice(0,4).map(record=>record.regardId))});
 }
 
-// Mood (ADR-0038 B5, Guy, November 25: "A bad experience with one person may
+// Mood (ADR-0038 B5, G, November 25: "A bad experience with one person may
 // color the whole day"): what is felt toward someone or something also
 // spills into a general tone. Each felt moment of the last week, from people
 // (a slight, recognition, an approach turned down) and from what it does (a
@@ -433,7 +433,7 @@ export function regardOf({experienceStore,threadId,otherThreadId,at,trustLocus=n
       &&(lastInPerson===null||contact.at>lastInPerson)).map(contact=>contact.at))});
 }
 
-// Anyone this Thread knows of, regarded one way whatever the channel (Guy,
+// Anyone this Thread knows of, regarded one way whatever the channel (G,
 // Dec 8–9: a book is like a conversation with a stranger; "we need
 // unification: this is how media leaks into real life and into our psyche";
 // ADR-0043). `other` names who:
@@ -512,9 +512,9 @@ export function bondOf({regard,doors}){
   return rounded(Math.min(1,regard.knowing*regard.trust*opened*(1+BOND_WARMTH*(regard.warmth??0))));
 }
 
-// Missing a bonded person (body levels B3, Guy, November 13): a baseline
+// Missing a bonded person (body levels B3, G, November 13): a baseline
 // that rises over the first days apart toward the bond, so a light bond is
-// missed faintly and a deep one aches. Then it eases (Guy, December 8:
+// missed faintly and a deep one aches. Then it eases (G, December 8:
 // "missing grows then eases; strong attachments don't go to zero"): it holds
 // a week, then halves every three weeks, more slowly the more persistent the
 // attachment, toward what the bond keeps of it, keeps × bond^(2−P): with an

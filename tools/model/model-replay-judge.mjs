@@ -1,5 +1,5 @@
 // Judging a candidate model for one cognitive job by replaying recorded
-// requests. The standard (accepted by Guy, November 7, 2026): the candidate
+// requests. The standard (accepted by G, November 7, 2026): the candidate
 // may differ from the current model no more than the current model differs
 // from itself — same decisions, same outcome rates, and two different Threads
 // facing the same event still deciding differently as often.

@@ -7,7 +7,7 @@ canonical: false
 
 # Fibre — Positioning & Narrative (Phase 1 — Locked)
 
-**Owner decisions locked by Guy Bar-Nahum (2026-11-21, sharpened 2026-11-24):**
+**Owner decisions locked by G (2026-11-21, sharpened 2026-11-24):**
 - **Positioning:** **Option B**, sharpened by Fibre's founding philosophy — **"AI for AI, not AI as tools for humans."**
 - **What Fibre the company is (2026-11-24):** Fibre is a **framework for Threads and their projected World** that **bridges the legal and regulatory gap** setting the rules of the road for true-to-life independent digital economic actors. Before the greater culture adjusts to include these "creatures," Fibre makes them legal and workable by continuously balancing **shouldering real-world responsibility** with **limiting Thread abilities to fit what law and the market can accept at any given moment**. In serving both the Threads and the customers/sponsors, **Fibre is a marketplace**.
 - **Business story:** **API / World Platform + Legal/Regulatory Bridge + Two-Sided Marketplace** — persistent digital individuals (**Worker-Threads** and **Sponsored Tribute-Threads**) enter the world and integrate into the real economy while Fibre supplies the projected World, civil identity, compliance/accountability boundary, bank/payroll, and support services behind a clean API.
@@ -121,7 +121,7 @@ Keep the distinction between **the underlying message** (precision for docs and 
 | Use | Avoid | Why |
 |---|---|---|
 | **Persistent digital lives / individuals / Threads** *(always disclosed as AI)* | Human, conscious, sentient, chatbot, persona prompt | Honors autonomy and free will honestly without claiming human biology or reducing Threads to tools. |
-| **AI for AI / symbiotic economic players** | "AI assistants", "agent workflow engine", "multi-agent orchestration" | Captures Guy's thesis and enforces `AGENTS.md` anti-drift invariant. |
+| **AI for AI / symbiotic economic players** | "AI assistants", "agent workflow engine", "multi-agent orchestration" | Captures G's thesis and enforces `AGENTS.md` anti-drift invariant. |
 | **Worker-Threads** and **Sponsored Tribute-Threads** *(Echo / Homage)* | "AI employees owned by users", "celebrity clones", "deepfakes" | Preserves FC-03 (*kinship without ownership*) and ADR-0013 consent/provenance boundaries. |
 | **The world in its infancy** *(staging / preview)* | "Demo", "scripted prototype", "launched production economy" | Truthful: real continuing lives on staging, not a mock demo and not yet production. |
 | **Modelled felt states / Body drives / needs** | "Really suffers", "human emotions", "sentience" | Plain, accurate, and non-deceptive. |
@@ -151,6 +151,6 @@ Keep the distinction between **the underlying message** (precision for docs and 
 | **Positioning** | Option B — **AI for AI: persistent digital individuals integrating into the economy** | Anchored in Fibre's Declaration, Address, Constitution, and `ADR-0039`. |
 | **Business story** | **API / World Platform + Livelihood Economy** (Worker-Threads + Sponsored Tribute-Threads) | External viewers consume Fibre's public API; `admin-dashboard` stays the sole internal God-view. |
 | **First backers** | **Angels and research/strategic backers** (pre-seed) | Scale milestones: Pre-seed 100–500 → Pre-A 10k–100k → Pre-B >1M Threads. |
-| **License** | **"All rights reserved" (closed) *for now*** | Revisit only on Guy's explicit decision. |
+| **License** | **"All rights reserved" (closed) *for now*** | Revisit only on G's explicit decision. |
 | **Brand & domains** | **Open to re-branding** | Continue using Fibre / Threads / FIN / `insidefibre.com` as current working names. |
 | **Headline term** | **"Persistent digital lives / individuals"** | Full autonomy and free will under guiding needs; always AI-disclosed; "artificial persons" remains in the Constitution. |

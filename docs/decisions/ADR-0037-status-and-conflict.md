@@ -7,13 +7,13 @@ canonical: true
 
 # ADR-0037 — Status, conflict and remorse in the social Body
 
-**Accepted by Guy, November 10, 2026**, with the design, its slice plan (including perceived regard as Body evidence and `selfRegard` as an inherited position) and the thirty loci in the [review](../validation/status-and-conflict-urges-library-review.md). It builds on [ADR-0030](ADR-0030-inherited-urges.md) (inherited urges) and [ADR-0036](ADR-0036-social-body.md) (the social Body).
+**Accepted by G, November 10, 2026**, with the design, its slice plan (including perceived regard as Body evidence and `selfRegard` as an inherited position) and the thirty loci in the [review](../validation/status-and-conflict-urges-library-review.md). It builds on [ADR-0030](ADR-0030-inherited-urges.md) (inherited urges) and [ADR-0036](ADR-0036-social-body.md) (the social Body).
 
 ## Why
 
 Social animals measure their place among others, contest it, and are slighted, proud, angry and sorry because of it. Fibre's Threads have none of this. They agree at the opening of about a third of their turns, never push back hard, and nothing in a Body registers being talked over, being sought out, or having let someone down.
 
-Guy's direction:
+G's direction:
 - "How do we model harm or the need to do harm? Social animals fight and measure their social place in the graph."
 - "A social animal has a subjective view of its status in the social graph relative to each other person. It also has a subjective view of itself. This status is the basis for feeling slighted, dignity, etc."
 - Behaviour emerges from Body urges and is never coded.
@@ -29,7 +29,7 @@ Guy's direction:
   - A **slight** is less than expected. It triggers `standing_flare` and can feed `provocation`.
   - **Recognition** is more than expected, felt as pride and warmth.
 
-**Perceived regard** (Guy accepted, November 10). Status counts the acts this Thread perceived, from two sources, each kept with its provenance:
+**Perceived regard** (G accepted, November 10). Status counts the acts this Thread perceived, from two sources, each kept with its provenance:
 - World facts: who began a conversation or sent a message, whose proposal was accepted or declined, interrupted turns, who ended a conversation, appointments kept or broken.
 - The Thread's own consolidation, which may report what it took from a conversation about regard, citing the Story's beats. This is recorded as that Thread's perception, never as a fact about the other.
 
@@ -78,7 +78,7 @@ The project's slice plan holds the mechanisms and tests of each slice.
 
 ## C3 as built (November 11): felt status, slights, recognition
 
-`standing` and `standing_flare` are enabled. (How status, self-status and calm are computed was revised by C3b, below; slights, recognition and slights' cost in trust are unchanged.) World computes everything from its records (`social-body.mjs`); nothing new is stored, and no number reaches cognition. Guy's decisions of November 11 shaped it.
+`standing` and `standing_flare` are enabled. (How status, self-status and calm are computed was revised by C3b, below; slights, recognition and slights' cost in trust are unchanged.) World computes everything from its records (`social-body.mjs`); nothing new is stored, and no number reaches cognition. G's decisions of November 11 shaped it.
 
 - **Only regard moves status:** the acts a Thread perceived (C2) and interruptions in its conversations. Writing first, seeking someone out, and accepting or declining move the bond and trust, not status.
 - **Lifts** (actor over target): talked over, corrected before others, left out +1; corrected, overlooked, held ground +0.5; gave way −1; credited, asked advice −0.5. An act counts double for the `standing` orientation it bears on.
@@ -92,7 +92,7 @@ The project's slice plan holds the mechanisms and tests of each slice.
   - **A slight** is a shortfall beyond 0.25. Being corrected before others or left out fires `standing_flare` at that person; refusal by someone close (bond above 0.3) does too. Other slights feed a pull to hold one's own with them.
   - **Recognition** is regard beyond expectation, felt as warmth. It is greater from someone looked up to.
   - In a conversation, being cut off is felt at once.
-- **Slights and trust** (Guy: "private slights build trust… but also resentment; a public slight… trust is broken"):
+- **Slights and trust** (G: "private slights build trust… but also resentment; a public slight… trust is broken"):
   - **a private slight** leaves a trivial wound and counts as being spared (built safety 0.5);
   - **a public one** leaves a moderate wound and costs standing before the witnesses.
 - **Felt in words** in the glance, choosing whom to approach, the contact decision and live turns. Prompts: `contact.decision` v4, `interior.social-initiation` v4, `social.live-turn` v10, `encounter.glance` v6.
@@ -103,9 +103,9 @@ Deferred:
 
 ## C3b as built (November 13): two signals, and the slights asserting leaves
 
-**Status: built, for Guy's acceptance** (design in the project, `claude/standing-asserted-design.md`). It revises how C3 computes status.
+**Status: built, for G's acceptance** (design in the project, `claude/standing-asserted-design.md`). It revises how C3 computes status.
 
-Guy, November 13:
+G, November 13:
 - "Slights should happen, as they are a side effect of social status as it is perceived by a Thread which asserts itself and in doing so slights others around it."
 - "A Thread seeks validation of its own subjective view of its social place… it tests the waters and behaves to others as if its subjective view is shared by others; in case of a mismatch there is a potential for slights that in turn correct the Thread's assessment of others' view of it."
 - "A genetic trait of social stubbornness keeps the ego self-view intact… we should keep these two signals separate. Reasonable Threads adapt while unreasonable Threads build frustration from the gap they refuse to reconcile."

@@ -7,7 +7,7 @@ canonical: false
 
 # Claude Handoff Spec — Gate A World & Presentation Contracts (`K1–K4`)
 
-**Audience:** Shared contract between Claude's active World-kernel / cognition / certification stream on `main` and the investment-readiness / `insidefibre.com` surface track (routed via Guy).
+**Audience:** Shared contract between Claude's active World-kernel / cognition / certification stream on `main` and the investment-readiness / `insidefibre.com` surface track (routed via G).
 **Status (2026-11-22):** Agreed with Claude's peer review. **Ownership:** Claude builds `K1` and `K2` in this repository (`world-kernel` and `thread-presentation`); the surface track builds `insidefibre.com/new-site` against these exact shapes with clean fallbacks and **does not** implement duplicate routes here.
 **Non-negotiables:** Every contract obeys `AGENTS.md`, [ADR-0009](../decisions/ADR-0009-dignity-gates-participation.md), [ADR-0010](../decisions/ADR-0010-interior-exterior-boundary.md), [ADR-0024](../decisions/ADR-0024-live-encounters.md), [ADR-0034](../decisions/ADR-0034-thread-life-can-rest.md), [N6](../validation/n6-public-lived-encounter-slices.md), and [N7.10](../validation/n7-live-encounter-slices.md). Zero private interior crosses public Presentation.
 
@@ -105,7 +105,7 @@ GET /api/society/now
 
 ### Hard privacy & authority boundaries for K1 (aligned 2026-11-22)
 - **`outwardActivity` only (never `activity`):** A situation's `activity` carries the Thread's private Flight Plan intention; only the short observable `outwardActivity` (e.g. `"reading"`, `"walking through the garden"`) crosses `K1` across `presentThreads`, `inTransitThreads`, and `unnamedPlaceThreads`.
-- **No `summary` or conversation text in `recentPublicEncounters` (locked by Guy, 2026-11-22 — true-to-life rule):** Just as in real life, Thread-to-Thread conversations are private to the Threads involved (and Admin's God-view in `admin-dashboard`). Spoken Thread-to-Thread dialogue is **never** published on the public web, and summaries would either leak dialogue or break zero-LLM-on-read. `recentPublicEncounters` carries only `encounterStoryId`, `occurredAt`, `locality`, `placeDisplayName`, `participantThreadIds`, and `participantNames`.
+- **No `summary` or conversation text in `recentPublicEncounters` (locked by G, 2026-11-22 — true-to-life rule):** Just as in real life, Thread-to-Thread conversations are private to the Threads involved (and Admin's God-view in `admin-dashboard`). Spoken Thread-to-Thread dialogue is **never** published on the public web, and summaries would either leak dialogue or break zero-LLM-on-read. `recentPublicEncounters` carries only `encounterStoryId`, `occurredAt`, `locality`, `placeDisplayName`, `participantThreadIds`, and `participantNames`.
 - **Venue `kind` vocabulary:** Mapped from World's place kind to a small public vocabulary: `library | school | market | park | venue`.
 - **Visibility:** Include **only** publicly listable, non-resting Threads (Claude will confirm and record the exact visibility fields here when implementing `K1`). Resting Threads appear only as the aggregate `restingCount` integer.
 - If a Thread's enacted situation has `location.place === null` (private home or unnamed stop), place it in `unnamedPlaceThreads` and **never** infer or leak home/caregiver location.
@@ -180,8 +180,8 @@ What the public sees of where a Thread is now follows that Thread's own disclosu
 - **Capture data ready:** The 24-hour staging capture holds **376 recorded requests**: 65 `encounter.attention`, 52 `body.interoception`, 48 `world.happening`, and 36 reflections (`experience.consolidation`). Memory gists had 0 captures that day and wait.
 - **Certification priority order:** Reflections first (~85% of spend), then `encounter.attention` (risky — Gemma 4 noticed much less than Sol last time, and noticing rate matters even when answers are acceptable), `body.interoception`, and `world.happening`.
 - **Candidates:** Gemma 4 on Workers AI, plus **Gemini 3.6 Flash** as the non-OpenAI fallback.
-- **Estimated judging cost (Guy budget call):** ~$15–$25 per job per candidate (~$150–$250 total for this round).
-- **Visibility rule:** Passing and failing candidates stay visible in [`docs/validation/model-certifications.json`](../validation/model-certifications.json). Routing updates in [`infra/deployments/environments/cloudflare.yaml`](../../infra/deployments/environments/cloudflare.yaml) follow Guy's approval.
+- **Estimated judging cost (G budget call):** ~$15–$25 per job per candidate (~$150–$250 total for this round).
+- **Visibility rule:** Passing and failing candidates stay visible in [`docs/validation/model-certifications.json`](../validation/model-certifications.json). Routing updates in [`infra/deployments/environments/cloudflare.yaml`](../../infra/deployments/environments/cloudflare.yaml) follow G's approval.
 
 ---
 
@@ -206,5 +206,5 @@ What the public sees of where a Thread is now follows that Thread's own disclosu
 |---|---|---|---|
 | **K1** (`GET /api/society/now`) | Claude (World + Presentation) | `/` live strip & `/live` venue/encounter view (`outwardActivity`, no `summary`) | Existing `GET /api/threads/search` with Addis-first ordering and explicit pending-API notice |
 | **K2** (opt-in visitor witness) | Claude (after K1) | `/following` opt-in toggle & `/meet` header | Anonymous `/encounter` + local browser follow list |
-| **K3** (`model-certifications.json`) | Claude (pending Guy ~$150–$250 judging budget) | `/inspect` cost & certification table + Phase 5 unit economics | Shows `2026-11-21` `$2.12/day` baseline, `0` certified models, and preserved Gemma 4 failure |
-| **K4** (`same-ground` + `b3` + `l1`) | Guy deploy + Claude read | Live Addis venue/activity diversity on `/live` & `/progress` | Honest staging note citing Abrehot Library + Unity Park and felt weariness awaiting L1 |
+| **K3** (`model-certifications.json`) | Claude (pending G ~$150–$250 judging budget) | `/inspect` cost & certification table + Phase 5 unit economics | Shows `2026-11-21` `$2.12/day` baseline, `0` certified models, and preserved Gemma 4 failure |
+| **K4** (`same-ground` + `b3` + `l1`) | G deploy + Claude read | Live Addis venue/activity diversity on `/live` & `/progress` | Honest staging note citing Abrehot Library + Unity Park and felt weariness awaiting L1 |

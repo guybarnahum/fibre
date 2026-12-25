@@ -11,7 +11,7 @@ canonical: true
 
 Models are replaceable cognitive machinery. Which model a cognitive job thinks with is decided apart from everything else in Fibre: one job (one prompt) at a time, by measured quality and by cost. A new model, or a cheaper setting of a known one, can be tried at any time without touching Thread code. A job moves to it only when it passes.
 
-**The standard** (v3, accepted by Guy, November 25, 2026, replacing the comparison with Sol of November 24): a model is good enough for a job when the Threads it thinks for are true to life, and Fibre's Threads succeed with it. Rates are judged against **true-to-life bands** drawn from what life is like, never against another model. The model a job runs on now is measured and judged the same way, and shown beside candidates only as context. Why: on November 25 Sol made nothing happen in 100 World occasions, a dead World, and a standard anchored to Sol could not see it.
+**The standard** (v3, accepted by G, November 25, 2026, replacing the comparison with Sol of November 24): a model is good enough for a job when the Threads it thinks for are true to life, and Fibre's Threads succeed with it. Rates are judged against **true-to-life bands** drawn from what life is like, never against another model. The model a job runs on now is measured and judged the same way, and shown beside candidates only as context. Why: on November 25 Sol made nothing happen in 100 World occasions, a dead World, and a standard anchored to Sol could not see it.
 
 ## What is certified
 
@@ -62,7 +62,7 @@ Limits, timeouts and retries are not part of it. They change whether an answer a
   | Attention | notices | 50–85% |
   | Conversation | takes the other's words as friction: corrected, talked over, held ground against, overlooked | 5–20% |
 
-  Every bar is met when the rate seen is on its side, and missed only when it is clearly on the other. Guy's blind verdicts, from the admin Model Quality page, ask the same question as "this person, now" and are compared with the judges' at every run.
+  Every bar is met when the rate seen is on its side, and missed only when it is clearly on the other. G's blind verdicts, from the admin Model Quality page, ask the same question as "this person, now" and are compared with the judges' at every run.
 - **Speed, for live jobs** (`latency: live`: conversation turns, visitors' replies):
   - such a job is asked the way the World asks it, streamed;
   - it is timed to its first words;
@@ -84,7 +84,7 @@ Limits, timeouts and retries are not part of it. They change whether an answer a
 
 - **The register:** `docs/validation/model-certifications.json`, written by each run. It holds measured summaries only, never Thread content, and is committed.
 - **Deployment:** `infra/deployments/environments/cloudflare.yaml` routes a job to a model by naming its prompt id. Validation refuses a route without a passed certification for the job's current prompt version, at the settings it runs with.
-- **Choosing:** `npm run model:options` lists every job with the model it runs on now, its certified alternatives sorted by cost, and their cost per Thread per day. The cheapest model that passes is the candidate to route. Guy routes it.
+- **Choosing:** `npm run model:options` lists every job with the model it runs on now, its certified alternatives sorted by cost, and their cost per Thread per day. The cheapest model that passes is the candidate to route. G routes it.
 
 ## Cadence
 

@@ -7,11 +7,11 @@ canonical: true
 
 # ADR-0052 — One Body path for everything lived
 
-**Accepted by Guy as Fibre's direction, December 18, 2026.** Reviewed by both tracks (Claude, Gemini). The implementation lands in phases (§6). Each phase is its own slice, reviewed and gated. Amends [ADR-0036](ADR-0036-social-body.md) (the social Body), [ADR-0037](ADR-0037-status-and-conflict.md) (perceived regard), [ADR-0043](ADR-0043-their-shoes.md) (their shoes) and [ADR-0045](ADR-0045-encounters-are-encounters.md) (encounters are encounters).
+**Accepted by G as Fibre's direction, December 18, 2026.** Reviewed by both tracks (Claude, Gemini). The implementation lands in phases (§6). Each phase is its own slice, reviewed and gated. Amends [ADR-0036](ADR-0036-social-body.md) (the social Body), [ADR-0037](ADR-0037-status-and-conflict.md) (perceived regard), [ADR-0043](ADR-0043-their-shoes.md) (their shoes) and [ADR-0045](ADR-0045-encounters-are-encounters.md) (encounters are encounters).
 
 ## Why
 
-Guy (Dec 18):
+G (Dec 18):
 - "Encounters should be all processed the same(!) A live-meeting, a book, a memory, etc all should go through the Body the same way. A violent photo should affect the body, a story about a kiss should affect the body, a live meeting should go through the body, a memory of a friend should affect the body."
 - "Refactoring around the unified Body is key fibre principle, this is how animal brains work(!) … make sure we retire older code, not just add code."
 - "We want most behaviors to be influenced by the body machinery … emergent behaviors and not hardcoded prompts … In-their-shoes is a key moral compass for humans, it should be so for Threads."
@@ -45,7 +45,7 @@ core's `happening.mjs` (pure) holds:
   - Reading and hearsay keep today's damping. Nothing clamps, and nothing is felt past first-person strength. The P1 dry run gives the same rank of Threads on every channel (ρ = 1).
 - **`feltFrom(happening, …)`:**
   - happened to **self**: felt through the Thread's own family and genes;
-  - happened to **another**: felt in their shoes, damped and signed by the Thread's attitude toward them, with close to home ([ADR-0043](ADR-0043-their-shoes.md)). Who is felt for (Guy, Dec 18):
+  - happened to **another**: felt in their shoes, damped and signed by the Thread's attitude toward them, with close to home ([ADR-0043](ADR-0043-their-shoes.md)). Who is felt for (G, Dec 18):
     - **empathy floor:** harm, danger, loss or betrayal to anyone is felt as for someone at least met in passing (attitude 0.3), however little the Thread knows them;
     - **dislike** turns the feeling into satisfaction at once for standing and success (a rival humiliated or failing).
     - **For harm, danger, loss or betrayal,** dislike first cools the feeling, from the floor down to nothing at the Thread's own **enmity turn point**. Only past that point does the sign turn, as much as it is past it. Mild annoyance never becomes satisfaction; earned enmity can.

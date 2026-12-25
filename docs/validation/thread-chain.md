@@ -9,7 +9,7 @@ canonical: true
 
 ## Purpose
 
-This measures whether low-level Body regulation produces what it is meant to produce. Each Thread is measured on its own, beside its genes and the life it lived, so genes and experience can be read against every link. Society-wide numbers are context, never the verdict (Guy, November 23).
+This measures whether low-level Body regulation produces what it is meant to produce. Each Thread is measured on its own, beside its genes and the life it lived, so genes and experience can be read against every link. Society-wide numbers are context, never the verdict (G, November 23).
 
 The chain, each link able to fail on its own:
 

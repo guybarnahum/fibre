@@ -53,5 +53,5 @@ The family-keyed S1 birth authority and precise limits are now governed by
 [ADR-0030](ADR-0030-inherited-urges.md) and its
 [architecture](../architecture/inherited-urges.md).
 Follow [ADR-0020](ADR-0020-vision-led-development-discipline.md) and the
-no-unneeded-abstraction rule. Work on `main` only; Guy runs local validation
+no-unneeded-abstraction rule. Work on `main` only; G runs local validation
 and deployment.

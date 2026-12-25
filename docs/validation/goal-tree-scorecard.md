@@ -7,7 +7,7 @@ canonical: true
 
 # Goal Tree & Acceptance Scorecard
 
-**Status: accepted (canonical)** (approved by Guy, November 29, 2026; refined with Claude's review, November 29, 2026). Working backward from Fibre's endgame—**well-incorporated digital economic entities operating shoulder to shoulder with humans**—into extendable, behavioral goals scored on a standardized **`-1.00` to `+1.00`** scientific evidence scale.
+**Status: accepted (canonical)** (approved by G, November 29, 2026; refined with Claude's review, November 29, 2026). Working backward from Fibre's endgame—**well-incorporated digital economic entities operating shoulder to shoulder with humans**—into extendable, behavioral goals scored on a standardized **`-1.00` to `+1.00`** scientific evidence scale.
 
 ## Goal-Driven Development Rule
 

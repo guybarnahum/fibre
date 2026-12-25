@@ -17,7 +17,7 @@ test("Person contact capability is explicit, revocable, and re-grantable", () =>
   try{
     const first=store.registerPersonCapability({
       partyId:"person_guy",
-      displayName:"Guy",
+      displayName:"G",
       registeredAt:"2026-10-07T18:00:00.000Z",
     });
     assert.equal(store.getPersonCapability("person_guy").active,true,
@@ -33,7 +33,7 @@ test("Person contact capability is explicit, revocable, and re-grantable", () =>
 
     const second=store.registerPersonCapability({
       partyId:"person_guy",
-      displayName:"Guy",
+      displayName:"G",
       registeredAt:"2026-10-07T18:10:00.000Z",
     });
     assert.notEqual(second.capabilityId,first.capabilityId,

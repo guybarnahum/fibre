@@ -1,4 +1,4 @@
-// What each World job may think with, and what it costs (Guy, November 21):
+// What each World job may think with, and what it costs (G, November 21):
 // for every cognitive job, the model it runs on now, the models certified for
 // its current prompt version with their cost per 1,000 calls, and, from the
 // latest recorded day (model:captures), its calls and cost per Thread per day.

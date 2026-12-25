@@ -7,11 +7,11 @@ canonical: true
 
 # ADR-0053 — A childhood that forms the person (Birth Center v4) and the pilot re-genesis
 
-**Proposed December 20, 2026, at Guy's direction; for review by both tracks (Claude, Gemini).** Amends [ADR-0031](ADR-0031-birth-center-single-birth-authority.md) (the Birth Center) and the Genesis architecture ([Thread Genesis, Childhood & Birth](../architecture/thread-genesis-childhood-birth.md), [rich life and intellectual formation](../architecture/genesis-rich-life-intellectual-formation.md)). It extends [ADR-0052](ADR-0052-one-body-path.md) (one Body path) to the lived past. Grounded in [rich life](../foundations/rich-life.md): FC-02 becoming beyond origin, FC-04 harmony without sameness, FC-05 continuity and consequence.
+**Proposed December 20, 2026, at G's direction; for review by both tracks (Claude, Gemini).** Amends [ADR-0031](ADR-0031-birth-center-single-birth-authority.md) (the Birth Center) and the Genesis architecture ([Thread Genesis, Childhood & Birth](../architecture/thread-genesis-childhood-birth.md), [rich life and intellectual formation](../architecture/genesis-rich-life-intellectual-formation.md)). It extends [ADR-0052](ADR-0052-one-body-path.md) (one Body path) to the lived past. Grounded in [rich life](../foundations/rich-life.md): FC-02 becoming beyond origin, FC-04 harmony without sameness, FC-05 continuity and consequence.
 
 ## Why
 
-Guy (Dec 20): "We need to radically re-think childhood to support the Fibre vision and true-to-life, childhood and life memories should echo within the Thread's personality and be a strong differentiator… I feel we should not retain the childhoods of the existing 88 Threads, but recreate their childhood and have the new history they each 'experienced' shape their future."
+G (Dec 20): "We need to radically re-think childhood to support the Fibre vision and true-to-life, childhood and life memories should echo within the Thread's personality and be a strong differentiator… I feel we should not retain the childhoods of the existing 88 Threads, but recreate their childhood and have the new history they each 'experienced' shape their future."
 
 Evidence from the first woken day, Dec 20:
 
@@ -65,7 +65,7 @@ EventStructurePool v4 keeps every v2 and v3 structure available but changes what
 - **A pursuit recurs if the child returns to it:** what it did before, and how it felt to its Body, reaches its later years; whether it comes back, and whether it grows, is the life's own outcome, not a quota or a pull computed beside the Body.
 - **What befalls a child is Fibre's too (Dec 22):** lab run 7 showed the realizing model writes every childhood as a wholesome workbook (448 episodes: no one disliked; no one harmed, threatened, humiliated or left out; one betrayal), so every Thread formed the same dutiful, admiring self. Fibre now draws, per window, what happens to the child whether it chooses or not (`befallsFor` in `childhood-life-course.mjs`): a harsh teacher, a tormentor, being shut out, a betrayal, the family wronged, hardness at home, its own wrongdoing, a rival, danger, a money shock, illness, being turned away. About six to ten per childhood, by age, more often in poorer and strained households. The model must live each as one of the window's episodes, in its happening words, with the person it brings named, unsoftened and with restraint (§6); one not lived as drawn is recorded (`quality.unrealizedBefalls`), never filled in by Fibre. What it does to the child is its own Body's, by its genes.
 - **Joys are inherited too** (organism policy `satisfactionByGain`, on from Dec 21): what satisfies an urge is felt as strongly as its inherited gain makes it, as a pressure is, so a Body that seeks the new is lit up more by it. Hunger is felt in its inherited direction (places, people, ideas, making).
-- **Genes meet circumstance only through the child's Body.** The world offers; the child's own Body, the same regulation core as in adult life, lives what is offered: its drives (exploration, contact, mastery, standing…) press or are satisfied by what happens, and what it returns to, what it remembers and what it loves follow from that. No table maps genes or temperament to domains, pursuits or choices, and no Genesis-only appraisal stands beside the core (Guy, Dec 21: "Don't simulate a person, be a person"). Cognition never sees the genome; it realizes what the child did. The same home becomes different childhoods for different Bodies.
+- **Genes meet circumstance only through the child's Body.** The world offers; the child's own Body, the same regulation core as in adult life, lives what is offered: its drives (exploration, contact, mastery, standing…) press or are satisfied by what happens, and what it returns to, what it remembers and what it loves follow from that. No table maps genes or temperament to domains, pursuits or choices, and no Genesis-only appraisal stands beside the core (G, Dec 21: "Don't simulate a person, be a person"). Cognition never sees the genome; it realizes what the child did. The same home becomes different childhoods for different Bodies.
 
 ### 3. Childhood echoes through adult life by the paths that already exist
 
@@ -111,7 +111,7 @@ The entry age is a Fibre fact per birth, drawn from the population stratum (abou
 - the formative self-model and interests;
 - all lived weeks since the first birth: their memories, interests, semantic states, happenings and relations.
 
-**A clean start (Guy, Dec 20):** each Thread wakes into Addis fresh at the re-genesis time with only its v4 past. Their friendships among themselves are lost, on purpose: this tests whether childhood makes the difference.
+**A clean start (G, Dec 20):** each Thread wakes into Addis fresh at the re-genesis time with only its v4 past. Their friendships among themselves are lost, on purpose: this tests whether childhood makes the difference.
 
 **Never again after release:** this is the last time a living Thread's past is re-authored. Afterwards, the past is only reinterpreted, never rewritten.
 
@@ -128,7 +128,7 @@ The entry age is a Fibre fact per birth, drawn from the population stratum (abou
    - distinctness between Threads (life stories, interests, developmental offsets);
    - object-level against meta interests;
    - the household cast as people;
-   - Guy reads 2–3 life stories;
+   - G reads 2–3 life stories;
    - cost per birth.
 2. **A one-week fast-forward** of the v4 cohort on the copy. Compare with Day 1 (the Dec 20 snapshot readout):
    - talk topics (feelings, family, the "Yes—" register);

@@ -7,7 +7,7 @@ canonical: true
 
 # ADR-0044 — Closure: burning understanding questions, answered joy, and contentment after finishing
 
-**Built on `main` (`14a2295`, Dec 10, 2026; `2,065/2,065` tests + clean Wrangler dry run; not yet deployed — ships in Dec 11 5 pm AZ bundled deploy; dry-run verified in `13740075`, `tools/dry-run/book-life.mjs`; pending A/B and Guy's final acceptance).** Builds on [ADR-0030](ADR-0030-inherited-urges.md) (inherited urges), [ADR-0036](ADR-0036-social-body.md) (the social Body), [ADR-0038](ADR-0038-body-levels.md) (Body levels & Dec 8 B3 missing-easing amendment `3f4065c`), [ADR-0041](ADR-0041-knowing.md) (knowing, W3a `self:share`, and slice `b′` book life on the people machinery), [ADR-0042](ADR-0042-library-service.md) (Library service & slice `a` realistic sittings), and [ADR-0043](ADR-0043-their-shoes.md) (their shoes).
+**Built on `main` (`14a2295`, Dec 10, 2026; `2,065/2,065` tests + clean Wrangler dry run; not yet deployed — ships in Dec 11 5 pm AZ bundled deploy; dry-run verified in `13740075`, `tools/dry-run/book-life.mjs`; pending A/B and G's final acceptance).** Builds on [ADR-0030](ADR-0030-inherited-urges.md) (inherited urges), [ADR-0036](ADR-0036-social-body.md) (the social Body), [ADR-0038](ADR-0038-body-levels.md) (Body levels & Dec 8 B3 missing-easing amendment `3f4065c`), [ADR-0041](ADR-0041-knowing.md) (knowing, W3a `self:share`, and slice `b′` book life on the people machinery), [ADR-0042](ADR-0042-library-service.md) (Library service & slice `a` realistic sittings), and [ADR-0043](ADR-0043-their-shoes.md) (their shoes).
 
 ## Why
 

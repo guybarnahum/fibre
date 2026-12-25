@@ -173,7 +173,7 @@ function groupCandidates(candidates,{groupLimit,groupWindowMs}){
     .slice(0,groupLimit);
 }
 
-// How much a memory weighs (the Living Loop; Guy, Dec 21): how strongly its
+// How much a memory weighs (the Living Loop; G, Dec 21): how strongly its
 // moments moved the Body, never the reflecting cognition's opinion (the
 // memory-salience dry run: the model's salience had no relation to what the
 // Body felt, rank agreement -0.14). Each moment as stamped when it was lived

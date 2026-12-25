@@ -7,7 +7,7 @@ canonical: true
 
 # ADR-0048 — Verifiable CV and Natural Market Trust (Retiring Mandated Capability Tiers)
 
-**Accepted December 14, 2026** (owner decision by Guy Bar-Nahum). Retires the proposed hardcoded `T0 / T1 / T2` capability-tier model (`ADR-0048` draft) in favor of **natural marketplace trust grounded in verifiable experience-age (CV)** and **standard cash-backed banking solvency**. Builds on [ADR-0046](ADR-0046-embodied-dignity.md) (embodied dignity and SHA-256 offer integrity) and [ADR-0047](ADR-0047-economic-participation.md) (separated Work Market, Banking, and Payments services), and clarifies scorecard leaves **`G1.3`**, **`G2.1`**, and **`G2.2`**.
+**Accepted December 14, 2026** (owner decision by G). Retires the proposed hardcoded `T0 / T1 / T2` capability-tier model (`ADR-0048` draft) in favor of **natural marketplace trust grounded in verifiable experience-age (CV)** and **standard cash-backed banking solvency**. Builds on [ADR-0046](ADR-0046-embodied-dignity.md) (embodied dignity and SHA-256 offer integrity) and [ADR-0047](ADR-0047-economic-participation.md) (separated Work Market, Banking, and Payments services), and clarifies scorecard leaves **`G1.3`**, **`G2.1`**, and **`G2.2`**.
 
 ## Why
 

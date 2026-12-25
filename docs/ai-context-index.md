@@ -8,7 +8,7 @@ Load only the context needed for your task. Generated packs (`npm run context-pa
 2. **Read current truth:** [`vision/ai-for-ai.md`](vision/ai-for-ai.md), [`state/current-state.md`](state/current-state.md), [`state/current-priorities.md`](state/current-priorities.md), and [`state/public-progress.json`](state/public-progress.json) (ceiling for all outward claims).
 3. **Understand the flow:** [`architecture/how-fibre-works.md`](architecture/how-fibre-works.md).
 4. **Validate once at slice completion:** run **only** `npm run slice:validate` (use `npm run test:focused -- <file>` while iterating). Never stack `check`, `test:all`, and `validate`.
-5. **Never:** put live Thread data, `.fibre/` contents, or `.env` values in Git or public text; claim stored/prompted fields are behaviorally causal; turn Fibre into a generic workflow/chatbot framework; or include `#` comments in paste-ready `zsh` commands for Guy.
+5. **Never:** put live Thread data, `.fibre/` contents, or `.env` values in Git or public text; claim stored/prompted fields are behaviorally causal; turn Fibre into a generic workflow/chatbot framework; or include `#` comments in paste-ready `zsh` commands for G.
 
 ## Context profiles ([`ai-context-manifest.json`](ai-context-manifest.json))
 

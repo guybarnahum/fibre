@@ -1,4 +1,4 @@
-// Dry run: missing someone grows, then eases (Guy, Dec 8: "missing grows then
+// Dry run: missing someone grows, then eases (G, Dec 8: "missing grows then
 // eases; it surfaces when the person is mentioned, in its diminished form;
 // strong attachments don't go to zero, so remembering a loved one brings joy
 // (the memory) and sorrow (missing), while others may go to zero, so

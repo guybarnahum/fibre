@@ -1,4 +1,4 @@
-// What a good answer is, per cognitive job — the standard accepted by Guy on
+// What a good answer is, per cognitive job — the standard accepted by G on
 // November 25, 2026 (v3, replacing the comparison with Sol of November 24):
 // a model is good enough for a job when the Threads it thinks for are true to
 // life and Fibre's Threads succeed with it. Rates are judged against
@@ -267,7 +267,7 @@ export const JOBS = Object.freeze({
   },
 });
 
-// Every other World job (Guy, November 21): the job's own instructions are
+// Every other World job (G, November 21): the job's own instructions are
 // the rule, until a review shows a job needs criteria of its own. Attributable
 // to the Thread whose self it was given; no decision or "nothing" is assumed.
 const GENERAL_JOBS = new Map();
@@ -476,7 +476,7 @@ export function ratesOf(prompt, answered) {
   }));
 }
 
-// True-to-life bands (Guy, November 25): how often a person, or a place,
+// True-to-life bands (G, November 25): how often a person, or a place,
 // does each thing, from what life is like. Drafts to be revised by evidence;
 // a rate with no band is shown and not judged.
 export const LIFE_BANDS = Object.freeze({
@@ -516,7 +516,7 @@ export function scoringJudges(judges, candidates, model) {
   return panel.length === 0 ? readers : panel;
 }
 
-// Good enough for Fibre (v3, accepted by Guy, November 25, 2026).
+// Good enough for Fibre (v3, accepted by G, November 25, 2026).
 export const BARS = Object.freeze({
   // Hard rules: the World's facts are the World's.
   defects: 0.01, // rules broken by the model (not by our input), at most

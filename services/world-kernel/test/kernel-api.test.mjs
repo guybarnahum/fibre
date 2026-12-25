@@ -45,7 +45,7 @@ function command(overrides = {}) {
     expectedVersion: 1,
     type: "UPDATE_SELF_MODEL",
     payload: { selfModel: "Updated", summary: "Mina revised her self-model." },
-    actor: { entityId: "human_guy", kind: "human", displayName: "Guy" },
+    actor: { entityId: "human_g", kind: "human", displayName: "G" },
     occurredAt: "2026-08-04T23:45:00Z",
     ...overrides,
   };

@@ -39,7 +39,7 @@ counts structured cognition calls plus streamed speech invocations.
 `modelCalls` with decision/attention/experience/live breakdowns. Common
 initial setup (plans, current situations, an external stimulus) is recorded
 under `social-exchange-setup` but is **excluded** from these two comparable
-activity costs. Guy's November 3 focused run measured **178 weighted rows**
+activity costs. G's November 3 focused run measured **178 weighted rows**
 for four separate remarks and **126** for two separate remarks followed by
 a live Story, a 52-row (29.2%) storage difference. The initial live fixture,
 however, lacked streaming-adapter metadata: its Story stopped at the two
@@ -63,7 +63,7 @@ See [proposed ADR-0033](../decisions/ADR-0033-ongoing-exchange-may-become-conver
 
 An already enacted `CurrentSituation` remains authoritative when a later `LivedNow.ensure({threadId,at})` falls **inside the same admitted stop** and its would-be observation, governing plan, source plan refs, resolution, and other durable facts are identical. Comparing the full candidate (except time/ID) prevents losing care-plan changes, observation divergence, new plans, transit progression or any other meaning-bearing difference. Crossing a stop start/end still enacts, even if adjacent stops appear identical. Missing coverage still invokes existing first-life or catch-up; inclusive plan-horizon renewal is unchanged. A repeated present produces neither another history row nor any LivedNow frontier update.
 
-The independent staging fit attributed approximately **10 LivedNow weighted rows per contact decision** and **15 per reception** to unnecessarily refreshed situations. Those are fitted stage allocations, not direct before/after observations. The direct local write map charges **9 weighted rows per ordinary reenactment** (4 historical situation + 3 current frontier + 2 next-boundary maintenance); the new mid-stop paths should charge **zero**. `FIBRE-WORLD-MID-STOP` reports the measured LivedNow rows for contact decision, reception check and social presence. The seven-Thread baseline remains **290** until Guy validates a new measured run; the change removes redundant work after that baseline, not the initial planned boundaries.
+The independent staging fit attributed approximately **10 LivedNow weighted rows per contact decision** and **15 per reception** to unnecessarily refreshed situations. Those are fitted stage allocations, not direct before/after observations. The direct local write map charges **9 weighted rows per ordinary reenactment** (4 historical situation + 3 current frontier + 2 next-boundary maintenance); the new mid-stop paths should charge **zero**. `FIBRE-WORLD-MID-STOP` reports the measured LivedNow rows for contact decision, reception check and social presence. The seven-Thread baseline remains **290** until G validates a new measured run; the change removes redundant work after that baseline, not the initial planned boundaries.
 
 **Caller audit** (no new freshness proxies or synthesized situations):
 
@@ -142,7 +142,7 @@ November 2 staging calibration fits stage counts to Cloudflare alarm costs acros
 
 The expanded deterministic World write-diet fixture now additionally measures an addressed contact **passed without noticing**, using real contact and attention processes, and a real **spoken greeting** from observed co-presence, using `createSocialMeetingService`. The addressee of the greeting independently notices it and may independently decline to reply. Each source/setup, claim, attempt, outward act, attention, and downstream experience reflection is recorded in its own activity bucket. The additional `FIBRE-WORLD-SOCIAL-CONTACT-MATCHED` report groups these buckets into complete local lifecycle costs, with stage-boundary caveats next to the numbers. No Thread's choice is forced by the fixture and no additional production model call is introduced.
 
-Guy has confirmed validation of the expanded measurement slice; the detailed new scenario output was not attached here. Do not assign new per-scenario cost ceilings or claim staging savings until its exact measurements are available. The previously validated activity ceilings remain enforced; the new activities are measurement-only until their values are confirmed. The decision gate remains a **storage-only** optimization proposal, with no runtime behavior changes or index drops in this slice.
+G has confirmed validation of the expanded measurement slice; the detailed new scenario output was not attached here. Do not assign new per-scenario cost ceilings or claim staging savings until its exact measurements are available. The previously validated activity ceilings remain enforced; the new activities are measurement-only until their values are confirmed. The decision gate remains a **storage-only** optimization proposal, with no runtime behavior changes or index drops in this slice.
 
 ## Compact pending-work queues and retired hot indexes (November 2)
 

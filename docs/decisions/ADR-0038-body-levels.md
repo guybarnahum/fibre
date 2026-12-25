@@ -7,7 +7,7 @@ canonical: true
 
 # ADR-0038 — Body levels: a baseline, and spikes that fade back to it
 
-**Accepted by Guy, November 13, 2026**, with the slice plan (B1–B7). It builds on [ADR-0030](ADR-0030-inherited-urges.md) (inherited urges), [ADR-0036](ADR-0036-social-body.md) (the social Body) and [ADR-0037](ADR-0037-status-and-conflict.md) (status and conflict).
+**Accepted by G, November 13, 2026**, with the slice plan (B1–B7). It builds on [ADR-0030](ADR-0030-inherited-urges.md) (inherited urges), [ADR-0036](ADR-0036-social-body.md) (the social Body) and [ADR-0037](ADR-0037-status-and-conflict.md) (status and conflict).
 
 ## Why
 
@@ -18,7 +18,7 @@ The Body's states were each computed their own way:
 - trust wounds as healing toward a scar;
 - frustration only as a lasting gap.
 
-Guy, November 13: "World events spike frustration from the base level and it should fade to the base level; the base level accumulates world events. A calm Thread… will fade to a low base level, while a frustrated Thread which is socially stubborn and has a gap in its social ego-world states… would fade into its high frustration baseline. This model may be a general one… it can, and should, be used for other major body aspects."
+G, November 13: "World events spike frustration from the base level and it should fade to the base level; the base level accumulates world events. A calm Thread… will fade to a low base level, while a frustrated Thread which is socially stubborn and has a gap in its social ego-world states… would fade into its high frustration baseline. This model may be a general one… it can, and should, be used for other major body aspects."
 
 ## Decision
 
@@ -98,7 +98,7 @@ The design and plan are in the project (`claude/body-levels-design.md`, `claude/
 
 ## B3 as built (November 13): missing someone
 
-Guy: "grows and levels off at some baseline depending on the bond. A deep bond may cause suffering. Any bond causes joy (proportional to the bond?) when relief arrives."
+G: "grows and levels off at some baseline depending on the bond. A deep bond may cause suffering. Any bond causes joy (proportional to the bond?) when relief arrives."
 
 **Missing someone is a Body level** (`longingOf`, `social-body.mjs`):
 - **Baseline:** `bond × (1 − 2^(−days apart / 3))²`. It rises over the first days apart and levels off at the bond, with no settling into fond memory. A light bond is missed faintly for as long as they are apart; a deep one aches. Apart means not in each other's presence, except for a Body whose attachment is to the exchange (`reciprocal_contact`), which any message resets, as before.
@@ -128,7 +128,7 @@ Longing reaches cognition where it did before: contact decisions (toward everyon
 
 **Why.** On staging (Dec 5 snapshot), living Threads held 312 bonded pairs (`10/50/90%` bonds `0.05 / 0.17 / 0.50`, max `0.74`), with half apart for a month or more. Under B3 as built, every pair rose over three days and stayed pinned at its full bond forever (`38%` of light bonds and `100%` of middling/deep bonds still felt at day 120, every reminder bringing full sorrow and never pure fond memory), and the same rule kept books from ever being let go.
 
-Guy's direction (December 8, 2026): missing grows over the first days apart, then eases; when the person (or book) is mentioned or remembered, missing surfaces in its diminished form; **only deep bonds keep an ache — configurable and genetic** — so remembering a loved one brings both joy (the memory) and sorrow (missing), while lighter or faded bonds ease toward zero so remembering brings only joy.
+G's direction (December 8, 2026): missing grows over the first days apart, then eases; when the person (or book) is mentioned or remembered, missing surfaces in its diminished form; **only deep bonds keep an ache — configurable and genetic** — so remembering a loved one brings both joy (the memory) and sorrow (missing), while lighter or faded bonds ease toward zero so remembering brings only joy.
 
 **Amended mechanism (`longingOf`, `social-body.mjs` — no new gene, no new urge family):**
 
@@ -171,7 +171,7 @@ Guy's direction (December 8, 2026): missing grows over the first days apart, the
 
 ## B5 as built (November 25): mood, the wide effect of a feeling
 
-Guy, November 25: "Body urges / feelings are focused toward something, but also leak into a general universal attitude. A bad experience with one person may color the whole day. So the effect is both narrow but has a secondary wide effect that is less focused on someone specific." He accepted mood as its own inherited urge (option (a) of `claude/mood-design.md`) the same day.
+G, November 25: "Body urges / feelings are focused toward something, but also leak into a general universal attitude. A bad experience with one person may color the whole day. So the effect is both narrow but has a secondary wide effect that is less focused on someone specific." He accepted mood as its own inherited urge (option (a) of `claude/mood-design.md`) the same day.
 
 **A new urge family, `mood`, in urge library v7.** Ten reviewed loci ([review](../validation/mood-urge-library-review.md)):
 - **gain:** how far a feeling spreads into a general tone;

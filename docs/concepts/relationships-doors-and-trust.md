@@ -7,7 +7,7 @@ canonical: true
 
 # Relationships: doors, ledger and stance
 
-**Accepted by Guy November 5, 2026.** Relationships between Threads move both ways — they deepen, cool, rupture, are repaired or become estranged — are asymmetric, branch into friendship, care, romance or rivalry, and are gated by trust. A single "relationship level" cannot express that. Fibre models a relationship as three parts with two owners.
+**Accepted by G November 5, 2026.** Relationships between Threads move both ways — they deepen, cool, rupture, are repaired or become estranged — are asymmetric, branch into friendship, care, romance or rivalry, and are gated by trust. A single "relationship level" cannot express that. Fibre models a relationship as three parts with two owners.
 
 This concept extends, and does not change, [families, couples and reproduction](families-couples-and-reproduction.md) (relationships form through repeated interaction, attraction, consent, trust and compatible goals) and [emotions and needs](emotions-and-needs.md) (relationship attitude is private semantic state; a number such as `trust = 0.8` is never an authoritative substitute for meaning).
 

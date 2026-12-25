@@ -1,5 +1,5 @@
 // Dry run: encounters are encounters (claude/encounters-unified-design.md;
-// Guy, Dec 10: "encounters are encounters, regardless of whether they happen
+// G, Dec 10: "encounters are encounters, regardless of whether they happen
 // in the real world, in the Thread world or in books or movies; the same way
 // all entities evoke feelings (in their shoes), the same principle is for
 // familiarity"). With it, the two ADR-0043 rows still to dry-run: hearsay

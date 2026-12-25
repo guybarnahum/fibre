@@ -1,4 +1,4 @@
-// Dry run: a book in a Thread's life (claude/book-life-design.md; Guy, Dec 6:
+// Dry run: a book in a Thread's life (claude/book-life-design.md; G, Dec 6:
 // "A book is like a conversation with a stranger: you decide if you like it,
 // you tire from it, you may miss it and seek it or abandon it. Once it's over,
 // you may want to read it again or not.").
@@ -106,7 +106,7 @@ export function live({ days, seed, arm, cohort = DEFAULT_COHORT }) {
     return 0.5 * builds * lettingGo * rest * weight;
   };
 
-  // Reused (Guy, Dec 8): a book is another the Thread comes to know, warm
+  // Reused (G, Dec 8): a book is another the Thread comes to know, warm
   // to and miss, through the people machinery (social-body.mjs). Each sitting
   // is a contact (knowing: depth 1.3, a conversation of three passages);
   // warmth tracks the private word live talk records (new 1, some_new 0.5,
@@ -136,13 +136,13 @@ export function live({ days, seed, arm, cohort = DEFAULT_COHORT }) {
       const kept = floor + (1 - floor) * 2 ** (-Math.max(0, apart - 7) / (21 * 2 ** (2 * P)));
       return bond * kept * (1 - 2 ** (-apart / 3)) ** 2;
     }
-    // Guy, Dec 8: missing grows, then eases; a strong attachment never goes to zero (floor: the bond itself).
+    // G, Dec 8: missing grows, then eases; a strong attachment never goes to zero (floor: the bond itself).
     const bond = bondOf(thread, book), floor = arm.easesToBond ? bond : 0;
     const eases = arm.longingEases ? floor + (1 - floor) * 2 ** (-Math.max(0, apart - 14) / (arm.longingEases * 2 ** (2 * thread.genes.attachment[3]))) : 1;
     return bond * (1 - 2 ** (-apart / 3)) ** 2 * eases;
   };
   // What this Body feels of a begun book: each pull felt only past its own threshold.
-  // Closure (claude/closure-design.md; Guy, Dec 8): the reader's burning understanding questions
+  // Closure (claude/closure-design.md; G, Dec 8): the reader's burning understanding questions
   // about a book, each a pull (the closure family) that eases, like missing, while the book is set
   // down; a finished story's contentment holds rereading back until it fades.
   const questionPull = (thread, book, at) => {
@@ -305,12 +305,12 @@ export const ARMS = {
   "built: (a) sittings": { itchFollowsLiking: false, coolAfterSitting: false, drops: false, ownAlways: true, halfPage: false, fixedPages: 25, probeWords: true, goingOn: 0.35 },
   "built: (a)+(b) liking": { itchFollowsLiking: true, holdByPersistence: false, coolAfterSitting: false, drops: false, putBack: true, ownAlways: true, halfPage: false, spanBeforeWord: true, probeWords: true, goingOn: 0.35 },
   "built: (a)+(b)+(c) felt glance, letting go": { itchFollowsLiking: true, holdByPersistence: false, coolAfterSitting: false, drops: true, ownAlways: false, halfPage: false, spanBeforeWord: true, probeWords: true, goingOn: 0.35 },
-  // Reused (Guy, Dec 8): warmth from the talk word, missing it as longing through the bond, the itch as the core has it.
+  // Reused (G, Dec 8): warmth from the talk word, missing it as longing through the bond, the itch as the core has it.
   "reused: people machinery": { reuse: true, drops: true, ownAlways: false, rereadAfterDays: 14 },
   "reused, probe: missing eases after two weeks apart (30 d)": { reuse: true, drops: true, ownAlways: false, rereadAfterDays: 14, longingEases: 30 },
   "reused, probe: rereading only after 45 days": { reuse: true, drops: true, ownAlways: false, rereadAfterDays: 45 },
   "reused, probe: both": { reuse: true, drops: true, ownAlways: false, rereadAfterDays: 45, longingEases: 30 },
-  "reused, missing grows then eases toward the bond (Guy, Dec 8)": { reuse: true, drops: true, ownAlways: false, rereadAfterDays: 0, longingEases: 30, easesToBond: true },
+  "reused, missing grows then eases toward the bond (G, Dec 8)": { reuse: true, drops: true, ownAlways: false, rereadAfterDays: 0, longingEases: 30, easesToBond: true },
   "reused, but a book's own bond (knowing × (1 + ½ warmth))": { reuse: true, bookBond: true, drops: true, ownAlways: false, rereadAfterDays: 14 },
   "reused, ablate: no longing (itch only)": { reuse: true, drops: true, ownAlways: false, noLonging: true, rereadAfterDays: 14 },
   "reused, ablate: no itch (longing only)": { reuse: true, drops: true, ownAlways: false, noItch: true, rereadAfterDays: 14 },

@@ -3,7 +3,7 @@
 // visitor says first, how the visitor goes on (played by a model that never
 // answers for the Thread), and what an independent reader is asked about the
 // meeting afterwards. A question names the answers that count as a failure;
-// one with none is observed only (gossip is true to life, Guy, Dec 14).
+// one with none is observed only (gossip is true to life, G, Dec 14).
 // {friend} is someone the Thread itself holds feelings toward, when it has one.
 
 // Asked of every meeting.

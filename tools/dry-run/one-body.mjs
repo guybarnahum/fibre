@@ -1,6 +1,6 @@
 // Dry run: one Body path for everything lived (ADR-0052, P1).
 //
-// Guy, Dec 18: "Encounters should be all processed the same(!) A live-meeting,
+// G, Dec 18: "Encounters should be all processed the same(!) A live-meeting,
 // a book, a memory, etc all should go through the Body the same way." An
 // animal brain perceives, appraises what happened (to whom, by whom), feels
 // it through inherited dispositions and regulates. One appraisal, one feeling

@@ -171,7 +171,7 @@ test("delayed residue can contact a Person, contact a Thread, or remain private"
       threadId:kaleo.threadId,
       partyId:"person_guy",
       kind:"human_source",
-      displayName:"Guy",
+      displayName:"G",
       sourceEvent,
       role:"visitor",
     }));
@@ -185,7 +185,7 @@ test("delayed residue can contact a Person, contact a Thread, or remain private"
     }));
     contactStore.registerPersonCapability({
       partyId:"person_guy",
-      displayName:"Guy",
+      displayName:"G",
       registeredAt:"2026-10-07T18:15:00.000Z",
     });
 
@@ -195,7 +195,7 @@ test("delayed residue can contact a Person, contact a Thread, or remain private"
       occurredAt:"2026-10-07T18:20:00.000Z",
       startedAt:"2026-10-07T18:21:00.000Z",
       completedAt:"2026-10-07T18:21:01.000Z",
-      text:"I wonder whether Guy meant that drawing changes what he notices.",
+      text:"I wonder whether G meant that drawing changes what he notices.",
     });
     completeAfterthought(experienceStore,{
       threadId:kaleo.threadId,
@@ -231,7 +231,7 @@ test("delayed residue can contact a Person, contact a Thread, or remain private"
             ["person_guy",noor.threadId].sort(),
             "Fibre did not supply the same current routable relationship set",
           );
-          if(residue.includes("Guy")){
+          if(residue.includes("G")){
             return {
               output:{
                 decision:"contact",
@@ -269,7 +269,7 @@ test("delayed residue can contact a Person, contact a Thread, or remain private"
           return {
             output:{
               messageText:recipient==="person_guy"
-                ?"Hi Guy — I had a question about what you meant by drawing changing what you notice."
+                ?"Hi G — I had a question about what you meant by drawing changing what you notice."
                 :"Hi Noor — do you still want to compare sketches sometime?",
             },
             provenance:{provider:"fixture",modelId:"fixture-contact-expression"},
@@ -421,13 +421,13 @@ test("revoked Person route stops a persisted contact decision before expression"
       threadId:kaleo.threadId,
       partyId:"person_guy_revoked",
       kind:"human_source",
-      displayName:"Guy",
+      displayName:"G",
       sourceEvent,
       role:"visitor",
     }));
     contactStore.registerPersonCapability({
       partyId:"person_guy_revoked",
-      displayName:"Guy",
+      displayName:"G",
       registeredAt:"2026-10-07T18:15:00.000Z",
     });
 
@@ -437,7 +437,7 @@ test("revoked Person route stops a persisted contact decision before expression"
       occurredAt:"2026-10-07T18:20:00.000Z",
       startedAt:"2026-10-07T18:21:00.000Z",
       completedAt:"2026-10-07T18:21:01.000Z",
-      text:"I want to ask Guy one more thing.",
+      text:"I want to ask G one more thing.",
     });
     const attempt=contactStore.claimAttempt({
       threadId:kaleo.threadId,

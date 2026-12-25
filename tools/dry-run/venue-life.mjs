@@ -1,5 +1,5 @@
 // Role in Fibre: $0 dry run of venues with a life of their own: programs at their hours, what they teach, the tellings that follow, and Thread-to-Thread co-presence.
-// Guy, Dec 14: "More venues means less thread-to-thread encounters, so let's
+// G, Dec 14: "More venues means less thread-to-thread encounters, so let's
 // make sure we have the world events that happen in the venue to generate
 // meaningful experiences (even if no other Threads are there; how?)".
 // Before any build (docs/validation/mechanism-dry-run.md), this checks:

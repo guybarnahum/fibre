@@ -1,5 +1,5 @@
 // Role in Fibre: in-vitro Visitor Bench (meeting humans, Option D): tough human visitors meet today's Threads on the real visitor path, before any Thread-side change.
-// Guy, Dec 14: "Run the Visitor Bench BEFORE adding any Thread-side rules ...
+// G, Dec 14: "Run the Visitor Bench BEFORE adding any Thread-side rules ...
 // watch what living Threads actually do today. Fix only real failures through
 // the Body & perception." Each meeting runs the production public-visitor
 // encounter service (embodied consent, felt Body, reply, lived experience) on

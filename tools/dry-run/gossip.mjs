@@ -1,5 +1,5 @@
 // Role in Fibre: $0 dry run of gossip as true to life: what a Thread tells of others, felt as reward and risk through its own genes, and what comes of it.
-// Guy, Dec 14: "like humans, threads should be capable of gossip ... Threads
+// G, Dec 14: "like humans, threads should be capable of gossip ... Threads
 // need to understand (through 'in-their-shoes') the social consequences of
 // spreading gossip. But also the social benefits of imparting social knowledge
 // on others. These are conflicting social risks / rewards that each thread
