@@ -63,12 +63,21 @@ export const CHILDHOOD_AFFORDANCES = Object.freeze([
   A("a computer at home or at a parent's office", { classes: ["middle", "comfortable"] }),
 ]);
 
+// A cohort is drawn as a neighbourhood is (gap 3, Dec 25: in a lab of eight,
+// four households had a "retired municipal labourer", two a sign painter, and
+// radios and atlases everywhere): what earlier childhoods of this cohort were
+// already dealt comes after what none was, so a thing repeats only once the
+// rest has gone round. `dealt` counts what this cohort has had so far.
+function deal(items, { seed, label, threadId, dealt, count, keyOf }) {
+  return items.map((item) => ({ item, key: (dealt?.get(keyOf(item)) ?? 0) + unit(`${seed}:${label}:${threadId}:${keyOf(item)}`) }))
+    .sort((x, y) => x.key - y.key).slice(0, count).map(({ item }) => item);
+}
+
 // The particular pursuits around one childhood: ten, by seed, that its class
 // and faith can reach.
-export function localAffordancesFor({ threadId, seed, strata, count = 10 }) {
+export function localAffordancesFor({ threadId, seed, strata, count = 10, dealt = null }) {
   const reachable = CHILDHOOD_AFFORDANCES.filter((a) => (!a.classes || a.classes.includes(strata.class)) && (!a.faith || a.faith === strata.faith));
-  return Object.freeze(reachable.map((a) => ({ a, key: unit(`${seed}:around:${threadId}:${a.what}`) })).sort((x, y) => x.key - y.key)
-    .slice(0, count).map(({ a }) => a));
+  return Object.freeze(deal(reachable, { seed, label: "around", threadId, dealt, count, keyOf: (a) => a.what }));
 }
 
 // What the grown-ups of a household may do in their spare time: drawn for
@@ -114,10 +123,36 @@ export const HOUSEHOLD_PASTIMES = Object.freeze([
   P("volunteers at the mosque on Fridays", { faith: "Muslim" }),
   P("teaches neighbours' children to read"),
 ]);
-export function householdPastimesFor({ threadId, seed, strata, count = 6 }) {
+export function householdPastimesFor({ threadId, seed, strata, count = 6, dealt = null }) {
   const reachable = HOUSEHOLD_PASTIMES.filter((p) => (!p.classes || p.classes.includes(strata.class)) && (!p.faith || p.faith === strata.faith));
-  return Object.freeze(reachable.map((p) => ({ p, key: unit(`${seed}:pastime:${threadId}:${p.what}`) })).sort((x, y) => x.key - y.key)
-    .slice(0, count).map(({ p }) => p.what));
+  return Object.freeze(deal(reachable, { seed, label: "pastime", threadId, dealt, count, keyOf: (p) => p.what }).map((p) => p.what));
+}
+
+// What the other grown-ups of a household do for a living (not the parents,
+// whose work the strata fix): drawn from the trades of a city at about the
+// household's level, each given to at most one member.
+const W = (what, classes) => Object.freeze({ what, classes });
+const ALL = ["poor", "working", "lower middle", "middle", "comfortable"];
+export const HOUSEHOLD_WORK = Object.freeze([
+  W("shoe shiner", ["poor"]), W("porter at the bus station", ["poor"]), W("lottery-ticket seller", ["poor", "working"]),
+  W("night guard at a warehouse", ["poor", "working"]), W("domestic worker", ["poor", "working"]), W("street vendor of roasted corn", ["poor"]),
+  W("charcoal seller", ["poor"]), W("injera baker for a restaurant", ["poor", "working"]), W("laundry worker", ["poor"]),
+  W("bajaj driver", ["poor", "working"]), W("cobbler", ["poor", "working"]), W("waiter at a café", ["poor", "working", "lower middle"]),
+  W("butcher", ["working"]), W("barber", ["working"]), W("mobile-phone repairer", ["working", "lower middle"]),
+  W("metalworker making gates and window grilles", ["working"]), W("house painter", ["working"]), W("plumber", ["working", "lower middle"]),
+  W("baker", ["working"]), W("kiosk keeper", ["working", "lower middle"]), W("cook at a school canteen", ["working"]),
+  W("seamstress", ["working", "lower middle"]), W("traffic police officer", ["lower middle"]), W("bank teller", ["lower middle", "middle"]),
+  W("kindergarten teacher", ["lower middle"]), W("supermarket cashier", ["lower middle"]), W("photographer at a studio", ["working", "lower middle"]),
+  W("driver for an NGO", ["lower middle"]), W("health extension worker", ["lower middle"]), W("lab technician at a clinic", ["lower middle", "middle"]),
+  W("hotel receptionist", ["lower middle", "middle"]), W("software developer", ["middle", "comfortable"]), W("architect", ["middle", "comfortable"]),
+  W("airline ground staff", ["middle"]), W("journalist at a radio station", ["middle"]), W("veterinarian", ["middle"]),
+  W("coffee exporter", ["comfortable"]), W("lawyer", ["middle", "comfortable"]), W("dentist", ["comfortable"]),
+  W("hairdresser", ALL.slice(0, 3)), W("tailor", ALL.slice(0, 3)), W("weaver", ["poor", "working"]), W("carpenter", ["poor", "working"]),
+  W("construction worker", ["poor", "working"]), W("market trader in grain", ["working", "lower middle"]), W("minibus conductor", ["poor", "working"]),
+]);
+export function householdWorkFor({ threadId, seed, strata, count = 6, dealt = null }) {
+  const reachable = HOUSEHOLD_WORK.filter((w) => w.classes.includes(strata.class));
+  return Object.freeze(deal(reachable, { seed, label: "work", threadId, dealt, count, keyOf: (w) => w.what }).map((w) => w.what));
 }
 
 export const affordancesDigest = () => `sha256:${sha256(canonicalJson(CHILDHOOD_AFFORDANCES))}`;

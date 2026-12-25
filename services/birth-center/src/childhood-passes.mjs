@@ -18,7 +18,7 @@
 import { birthCenterPromptText } from "./genesis-prompt-bundle.mjs";
 import { canonicalJson, sha256 } from "./genesis-development-contracts.mjs";
 import { CHILDHOOD_LIFE_COURSE_VERSION, befallsFor, birthDateFor, entryAgeFor, householdStrataFor, lifeWindows, offersFor } from "./childhood-life-course.mjs";
-import { householdPastimesFor, localAffordancesFor } from "./childhood-affordances.mjs";
+import { householdPastimesFor, householdWorkFor, localAffordancesFor } from "./childhood-affordances.mjs";
 import { CHILDHOOD_HAPPENINGS, CHILDHOOD_HAPPENING_WORDS, bodyBetween, doingKey, livedMoment } from "./childhood-body.mjs";
 import { createChildhoodSocialLife } from "./childhood-bonds.mjs";
 import { DEFAULT_ORGANISM_POLICY } from "#core/src/organism-policy.mjs";
@@ -50,7 +50,8 @@ export const CHILDHOOD_SCHEMAS = Object.freeze({
   household: obj({
     // Prose for the reader beside the facts World reads (Gemini's audit, Dec
     // 24): never parse what Fibre itself wrote.
-    home: obj({ neighbourhood: str(320), dwelling: str(400), shortLabel: str(60), neighbourhoodName: str(60) }),
+    home: obj({ neighbourhood: str(320), dwelling: str(400), shortLabel: str(60), neighbourhoodName: str(60),
+      scale: { type: "string", enum: ["dwelling", "compound"] } }),
     economy: str(600),
     faith: obj({ tradition: str(80), practice: str(400) }),
     languages: arr(str(40), 5, 1),
@@ -173,8 +174,10 @@ const YEAR_MS = 365.2425 * 86_400_000;
 const momentAt = (birthDate, age) => new Date(Date.parse(`${birthDate}T12:00:00Z`) + age * YEAR_MS).toISOString();
 
 // One whole childhood for a Thread being re-born (or born) under v4.
+// `dealt`: what earlier childhoods of this cohort were given (around,
+// pastimes, work), counted, so a cohort spreads (childhood-affordances.mjs).
 export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter, onCall = null, avoidNames = [],
-  organismPolicy = DEFAULT_ORGANISM_POLICY }) {
+  organismPolicy = DEFAULT_ORGANISM_POLICY, dealt = {} }) {
   const civil = { name: thread.identity.name, sex: thread.identity.sex, birthPlace: thread.identity.birthPlace?.displayName ?? thread.identity.birthCity,
     languages: thread.identity.languages ?? [], culture: thread.identity.culture ?? [] };
   const genome = { urgeProjection: thread.genome?.urgeProjection ?? null, runtimeBaselines: thread.genome?.runtimeBaselines ?? {} };
@@ -194,15 +197,16 @@ export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter
     origins: civil.culture, enteredFibreAt: reGenesisAt };
   const strata = householdStrataFor({ threadId: thread.threadId, seed, name: civil.name, languages: civil.languages });
 
-  const pastimesInHousehold = householdPastimesFor({ threadId: thread.threadId, seed, strata });
-  const authored = await call("genesis.childhood-household", { facts, household: strata, pastimes: pastimesInHousehold, avoidNames: [...avoidNames] },
-    CHILDHOOD_SCHEMAS.household);
+  const pastimesInHousehold = householdPastimesFor({ threadId: thread.threadId, seed, strata, dealt: dealt.pastimes ?? null });
+  const otherWork = householdWorkFor({ threadId: thread.threadId, seed, strata, dealt: dealt.work ?? null });
+  const authored = await call("genesis.childhood-household", { facts, household: strata, pastimes: pastimesInHousehold, otherWork,
+    avoidNames: [...avoidNames] }, CHILDHOOD_SCHEMAS.household);
   // The child is the subject, never a member of its own household.
   const self = civil.name.toLowerCase();
   const household = { ...authored, members: authored.members.filter((m) => m.name.toLowerCase() !== self && !/subject|self\b/iu.test(m.role)) };
   // What is around this child: the pursuits its world makes reachable, and
   // what the people of its household do. Circumstances, not passions.
-  const around = localAffordancesFor({ threadId: thread.threadId, seed, strata }).map((a) => a.what);
+  const around = localAffordancesFor({ threadId: thread.threadId, seed, strata, dealt: dealt.around ?? null }).map((a) => a.what);
   const pastimes = household.members.filter((m) => m.pastime).map((m) => ({ name: m.name, role: m.role, pastime: m.pastime }));
   const windows = lifeWindowsAll.map(({ windowId: id, minAge, maxAge }) => ({ windowId: id, ages: `${Math.floor(minAge)}–${Math.floor(maxAge)}`,
     years: `${Number(birthDate.slice(0, 4)) + Math.floor(minAge)}–${Number(birthDate.slice(0, 4)) + Math.floor(maxAge)}` }));
@@ -316,7 +320,7 @@ export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter
     threadId: thread.threadId, reGenesisAt, version: "birth-center-v4",
     civil: { name: civil.name, sex: civil.sex, birthPlace: civil.birthPlace, birthDate },
     entryAge,
-    household: { ...household, entryAge, strata },
+    household: { ...household, entryAge, strata, offered: { pastimes: pastimesInHousehold, work: otherWork } },
     lifeCourse: { ...lifeCourse, witnessDigest, offered: offeredByWindow, befalls: befallsByWindow, around, kept },
     episodes, memories, formation, feltLedger, quality,
   });

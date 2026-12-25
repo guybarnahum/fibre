@@ -119,6 +119,10 @@ export function worldOrganismPolicy(file = path.join(ROOT, "infra/deployments/wo
 export function candidateGeneratorFor({ modelAdapter, model, kept = [], progress = createProgress(), cohortSize = null, organismPolicy = DEFAULT_ORGANISM_POLICY }) {
   // Names already given to household members in this cohort, so households differ.
   const usedNames = new Set();
+  // What this cohort's childhoods were dealt so far, so it spreads as a
+  // neighbourhood does (childhood-affordances.mjs).
+  const dealt = { around: new Map(), pastimes: new Map(), work: new Map() };
+  const count = (map, items) => { for (const item of items ?? []) map.set(item, (map.get(item) ?? 0) + 1); };
   return async ({ member, reGenesisAt, workingCopyPath }) => {
     const db = new DatabaseSync(workingCopyPath, { readOnly: true });
     let state;
@@ -126,7 +130,7 @@ export function candidateGeneratorFor({ modelAdapter, model, kept = [], progress
     finally { db.close(); }
     const usageCalls = [];
     const candidate = await composeChildhood({ thread: { ...state, threadId: member.threadId }, reGenesisAt, seed: reGenesisAt, modelAdapter,
-      avoidNames: [...usedNames], organismPolicy,
+      avoidNames: [...usedNames], organismPolicy, dealt,
       onCall: ({ id, step, steps, windowId, name, provenance }) => {
         progress.update(`Childhood lab · Thread ${kept.length + 1}${cohortSize ? `/${cohortSize}` : ""} ${name} · ${step}/${steps} ${id.replace("genesis.childhood-", "")}${windowId ? ` ${windowId}` : ""}`);
         usageCalls.push({ pass: id.replace("genesis.childhood-", ""), model: provenance?.modelId ?? model,
@@ -134,6 +138,9 @@ export function candidateGeneratorFor({ modelAdapter, model, kept = [], progress
           outputTokens: provenance?.usage?.outputTokens ?? 0, fromDiskCache: provenance?.fromDiskCache === true });
       } });
     for (const m of candidate.household.members) usedNames.add(m.name.split(/\s+/u)[0]);
+    count(dealt.around, candidate.lifeCourse.around);
+    count(dealt.pastimes, candidate.household.offered?.pastimes);
+    count(dealt.work, candidate.household.offered?.work);
     kept.push(candidate);
     const loves = candidate.formation.interests.map((i) => i.subject).join("; ");
     const cut = candidate.quality.truncated.length + candidate.quality.foreignScript.length;
