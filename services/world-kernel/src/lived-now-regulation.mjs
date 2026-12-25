@@ -3,7 +3,8 @@
 // questions, and mood feeders into percept frames for evaluateIntrinsicRegulation.
 import { civilParts } from "#core/src/civil-time.mjs";
 import {DEFAULT_ORGANISM_POLICY,normalizeOrganismPolicy} from "#core/src/organism-policy.mjs";
-import { evaluateIntrinsicRegulation, sensoryExposure } from "#core/src/intrinsic-regulation.mjs";
+import { evaluateIntrinsicRegulation as evaluateBody, sensoryExposure } from "#core/src/intrinsic-regulation.mjs";
+import { reportBodyFaults } from "./body-faults.mjs";
 import { selectRegulationAttention } from "#core/src/regulation-attention.mjs";
 import { HAPPENINGS } from "#core/src/happening.mjs";
 import { bodyLevel, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
@@ -122,7 +123,7 @@ export function ambienceOnPlaces({thread,experienceStore,livedNowStore=null,plac
       const part=partOfDay(record.at,timeZone);
       if(!parts.has(part))parts.set(part,record);
     }
-    const line=feltPlaceAmbience([...parts].map(([part,record])=>({part,frame:evaluateIntrinsicRegulation({
+    const line=feltPlaceAmbience([...parts].map(([part,record])=>({part,frame:evaluateIntrinsicRegulation({threadId:thread.threadId,where:"place ambience",
       perceptFrame:{asOf,evidenceRefs:[record.situationId],environment:ambienceEnvironment(record),
         ...(sensoryLoad>0?{internal:{sensoryLoad:Math.round(sensoryLoad*1000)/1000}}:{})},
       runtimeBaselines:thread.genome?.runtimeBaselines??{},urgeProjection:thread.genome?.urgeProjection??null,organismPolicy,
@@ -152,7 +153,7 @@ export function explorationRegulationForLivedContinuity({
   }
   if (!sustainedLivedSameness(previousSituation, currentSituation)) return null;
 
-  return evaluateIntrinsicRegulation({
+  return evaluateIntrinsicRegulation({threadId:thread.threadId,where:"lived sameness",
     perceptFrame:{
       asOf:currentSituation.establishedAt,
       exploration:{ novelty:0 },
@@ -207,6 +208,9 @@ export function socialContactEvidenceForLivedHistory({
 // the persistence that sets, for trust, how fast it forgives and, for
 // attachment, how long longing lasts; nothing when inherited differences are
 // switched off.
+// The core Body, with any drive it had to leave out reported for debugging
+// (body-faults.mjs): which Thread, and where in World it was being felt.
+const evaluateIntrinsicRegulation=({threadId=null,where=null,...args})=>reportBodyFaults(evaluateBody(args),{threadId,where});
 // One accessor for every life (core/src/inherited-locus.mjs).
 function locusOf(thread,family){
   return inheritedLocus({urgeProjection:thread.genome?.urgeProjection??null,family,organismPolicy});
@@ -431,7 +435,7 @@ function othersFor({thread,experienceStore,at,lately={}}){
 export function learningBodyAt({thread,experienceStore,at}){
   const learning=learningOf({thread,experienceStore,at});
   if(learning.novelty===undefined)return null;
-  const frame=evaluateIntrinsicRegulation({
+  const frame=evaluateIntrinsicRegulation({threadId:thread.threadId,where:"learning",
     perceptFrame:{asOf:at,evidenceRefs:[`self:learning:${at}`],exploration:{novelty:learning.novelty},...masteryPercept(learning),...closurePercept(learning.closure??null)},
     runtimeBaselines:thread.genome?.runtimeBaselines??{},urgeProjection:thread.genome?.urgeProjection??null,organismPolicy});
   const drive=(family,targetRef)=>frame.drives.find(item=>item.family===family&&item.targetRef===targetRef)??null;
@@ -519,7 +523,7 @@ export function livedRegulationForLivedHistory({
     &&weariness===0&&novelty===undefined&&competence===0&&unfinished.length===0&&mood===null&&ambience===null
     &&others.length===0&&bookBonds.length===0&&(closure===null||(closure.works.length===0&&closure.understood===0))
     &&stability.length===0)return null;
-  const frame=evaluateIntrinsicRegulation({
+  const frame=evaluateIntrinsicRegulation({threadId:thread.threadId,where:"lived history",
     perceptFrame:{
       asOf,
       evidenceRefs:[...new Set([
@@ -574,7 +578,7 @@ export function socialBodyInConversation({thread,start,regard,turns,asOf,other,s
   // What learning lately did for it, felt in the talk as everywhere else (ADR-0041).
   const exploration={...(people.exploration??{}),...(weariness>0?{weariness}:{}),
     ...(learning.novelty===undefined?{}:{novelty:learning.novelty})};
-  return withTitles(evaluateIntrinsicRegulation({
+  return withTitles(evaluateIntrinsicRegulation({threadId:thread.threadId,where:"conversation",
     perceptFrame:{asOf,evidenceRefs,
       socialEnergy:{depletion:conversationDepletion({start,turns,...regard,weariness,
         frustration:self?.frustration?.level??0}),evidenceRefs},
@@ -614,7 +618,7 @@ export function bodyTowardPeople({thread,people,experienceStore,memoryStore=null
   const percept=peoplePercept({thread,people,experienceStore:store,memoryStore,at:asOf,self,readCache:cache});
   if(percept===null)return null;
   const {standingPeople,urgeTriggers,memoryJoy:_mj,...rest}=percept;
-  return evaluateIntrinsicRegulation({
+  return evaluateIntrinsicRegulation({threadId:thread.threadId,where:"toward people",
     perceptFrame:{asOf,...rest,...standingFrame({self:null,people:{standingPeople,urgeTriggers}})},
     runtimeBaselines:thread.genome?.runtimeBaselines??{},
     urgeProjection:thread.genome?.urgeProjection??null,
@@ -643,7 +647,7 @@ function frameForSituation({ thread, situation, livedNowStore, experienceStore }
 
   const ambience=experienceStore===null?null
     :ambiencePercept({thread,experienceStore,currentSituation:situation,asOf:situation.establishedAt});
-  return evaluateIntrinsicRegulation({
+  return evaluateIntrinsicRegulation({threadId:thread.threadId,where:"situation",
     perceptFrame:{
       asOf:situation.establishedAt,
       evidenceRefs:[...situation.evidenceRefs],

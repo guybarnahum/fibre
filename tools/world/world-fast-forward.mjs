@@ -354,7 +354,7 @@ async function main(argv) {
   }
 
   const events = createWriteStream(join(dir, "events.jsonl"));
-  let calls = 0, cost = 0, failures = 0;
+  let calls = 0, cost = 0, failures = 0, bodyFaults = 0;
   const jobs = {}, endings = {};
   const log = (line) => {
     const text = typeof line === "string" ? line : JSON.stringify(line);
@@ -369,6 +369,9 @@ async function main(argv) {
     jobs[job].calls += 1;
     jobs[job].cost += price;
   };
+  // A Body drive that was not a number, left out and named (body-faults.mjs).
+  const { configureBodyFaultSink } = await import("../../services/world-kernel/src/body-faults.mjs");
+  configureBodyFaultSink((event) => { bodyFaults += 1; log(event); });
   const reasoningFor = (port, { lazy = false } = {}) => meteredReasoningIntegration(
     routedReasoningIntegration(integrations, port, { lazy, environment: process.env }),
     { port, log, captureDepths: ["gate", "deep"] });
@@ -547,13 +550,14 @@ async function main(argv) {
     solvency,
     rested: appliedRest, woken: appliedWake, from: startedAt, to: clock.iso(), passes: result.passes, stopped: result.stopped,
     modelCalls: calls, cost, costPerThreadDay: run.living.length && days > 0 ? cost / (run.living.length * days) : null,
-    jobs, endings, socialChances: run.socialChances, failures, threads: run.living, wallClockReads: trace.sites() };
+    jobs, endings, socialChances: run.socialChances, failures, bodyFaults, threads: run.living, wallClockReads: trace.sites() };
   await writeFile(join(dir, "report.json"), JSON.stringify(report, null, 2));
 
   console.log(`\n${startedAt.slice(0, 16)}Z → ${clock.iso().slice(0, 16)}Z: ${result.passes} passes, ${calls} model calls, $${cost.toFixed(2)}`
     + `${report.costPerThreadDay === null ? "" : ` ($${report.costPerThreadDay.toFixed(2)} per Thread-day)`}`
     + `${decisionsRecorded > 0 ? ` · ${decisionsRecorded} decisions` : ""}`
-    + `${failures ? `, ${failures} World failures (events.jsonl)` : ""}${result.stopped ? ` · stopped: ${result.stopped}` : ""}`);
+    + `${failures ? `, ${failures} World failures (events.jsonl)` : ""}${result.stopped ? ` · stopped: ${result.stopped}` : ""}`
+    + `${bodyFaults ? `\n  BODY FAULTS: ${bodyFaults} frames left out a drive that was not a number (events.jsonl "body-drive-fault": Thread, where, drive, inputs)` : ""}`);
   console.log(`  by job: ${Object.entries(jobs).sort(([, a], [, b]) => b.cost - a.cost)
     .map(([job, { calls: n, cost: c }]) => `${job} ${n} ($${c.toFixed(2)})`).join(" · ")}`);
   console.log(`  conversations ended: ${Object.entries(endings).map(([why, n]) => `${why} ${n}`).join(", ") || "none"}`

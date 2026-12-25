@@ -3,6 +3,7 @@
 // a Thread's inherited genome loci (gain, felt threshold, persistence, direction)
 // and emits felt urges/drives.
 // No other module in Fibre may compute felt needs, satisfactions, or rewards.
+import { withoutFaults } from "./regulation-faults.mjs";
 import {URGE_FAMILY_BY_NAME,SPECIES_STANDARD_ORIENTATION} from "./inherited-urges.mjs";
 import {normalizeOrganismPolicy,organismPolicyDigest,legacySensitivity} from "./organism-policy.mjs";
 import {ENMITY_TURN,attitudeFor} from "./happening.mjs";
@@ -764,10 +765,9 @@ function sharedAsFelt(drives,{percept,policy,urgeProjection,development=null}){
   });
 }
 
-function regulationFrameOf({percept,profile,policy,drives}){
-  // A drive that is not a number is a fault upstream; name it (rehearsal, Dec 24).
-  for(const item of drives)for(const key of ["pressure","urgency","progressError","predictionError"])
-    if(!Number.isFinite(item[key]))throw new TypeError(`drive ${item.family} ${item.targetRef} ${key} is ${item[key]}`);
+function regulationFrameOf({percept,profile,policy,drives:all}){
+  // A drive that is not a number is left out and named (regulation-faults.mjs).
+  const {drives,faults}=withoutFaults(all,percept);
   const active = drives.filter((item) => item.pressure > 0);
   const maxPressure = active.reduce((maximum, item) => Math.max(maximum, item.pressure), 0);
   const approachPull = drives
@@ -785,6 +785,7 @@ function regulationFrameOf({percept,profile,policy,drives}){
     species: profile.species,
     ...(policy===null?{}:{organismPolicyVersion:policy.version,organismPolicyDigest:organismPolicyDigest(policy)}),
     drives,
+    ...(faults.length===0?{}:{faults}),
     intrinsicAffect: {
       activation: round(Math.max(maxPressure, resonance.activation)),
       sensoryLoad: round(sensoryLoad),
