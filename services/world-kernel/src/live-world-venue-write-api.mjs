@@ -17,6 +17,7 @@ const ROUTES=Object.freeze({
 const PUBLIC_FIELDS=[
   "venueIdentity","displayName","streetAddress","locality","country",
   "countryCode","lat","long","timeZone","evidenceRef","affordances",
+  "scale","parentRef",
 ];
 const PRIVATE_FIELDS=[
   "threadId","placeRef","specificPlace","streetAddress","locality",

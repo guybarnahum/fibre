@@ -4,6 +4,7 @@
 // and the new life epoch's starting CurrentSituation at the admitted home.
 // Returning to an admitted childhood place cues recall through the normal World place path.
 import { resolveLocalityGeography } from "#core/src/locality-geography.mjs";
+import { MOVE_MS } from "./place-containment.mjs";
 import {
   assertId,
   assertIsoTimestamp,
@@ -312,6 +313,7 @@ export function hydrateUnlocatedChildhoodPlaces(database, livedNowStore, threadI
       kind: place.placeKind,
       geography: geo,
       parentRef: place.parentRef ?? null,
+      scale: place.scale ?? null,
     });
     if (next.countryCode !== place.countryCode || next.timeZone !== place.timeZone) {
       updated += 1;
@@ -379,6 +381,9 @@ export function admitChildhoodPlaces({
     parentRef: city.ref,
   });
 
+  const homeScale = typeof household.home.scale === "string" && Object.hasOwn(MOVE_MS, household.home.scale)
+    ? household.home.scale
+    : null;
   const home = resolveWorldPlace(database, {
     threadId,
     name: homeName,
@@ -387,6 +392,7 @@ export function admitChildhoodPlaces({
     kind: "place",
     geography: resolvedGeography,
     parentRef: neighbourhood.ref,
+    scale: homeScale,
   });
 
   const placeEpisodes = [];

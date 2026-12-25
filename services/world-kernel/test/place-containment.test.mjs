@@ -1,8 +1,22 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { fileURLToPath } from "node:url";
 
 import { checkPlanTravel } from "../src/lived-plan-cognition.mjs";
 import { FOLD_MS, MOVE_MS, moveWithin, partOf } from "../src/place-containment.mjs";
+import { openWorldStore } from "../src/persistence.mjs";
+import { openSituatedLifeStore } from "../src/situated-life-store.mjs";
+import { openLivedNowStore } from "../src/lived-now-store.mjs";
+import { admitChildhoodPlaces, establishReGenesisStartingSituation } from "../src/childhood-places.mjs";
+import { installedWorldStateStorage } from "./support/world-state-storage-fixture.mjs";
+import { SYNTHETIC_THREAD_ROSTER } from "../../../tools/test-infra/synthetic-threads.mjs";
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const MINA = JSON.parse(readFileSync(path.join(REPO_ROOT, "fixtures/threads/mina.thread.json"), "utf8"));
 
 // Places hold places: a walk inside one takes real time, set by the
 // smallest place holding both ends; across town it is a journey.
@@ -50,4 +64,222 @@ test("a plan may go from a room to the yard without a gap; to a café it must le
     stop("wpl_hall", "2026-12-24T04:00:00.000Z", "2026-12-24T05:00:00.000Z"),
     stop("wpl_platform", "2026-12-24T05:00:00.000Z", "2026-12-24T06:00:00.000Z")] }), /without elapsed transit time/u,
     "a walk long enough to be lived needs its own time");
+});
+
+test("admitted home scale and public venue parts carry scale and parentRef through SQLite LivedNowStore", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fibre-place-containment-"));
+  const dbPath = path.join(dir, "world.sqlite");
+  const storage = installedWorldStateStorage(dbPath);
+  const worldStore = openWorldStore(storage);
+  const situatedLifeStore = openSituatedLifeStore(storage);
+  const store = openLivedNowStore(storage);
+  const db = new DatabaseSync(dbPath);
+
+  try {
+    const thread = structuredClone(MINA);
+    thread.threadId = "thr_containment_sqlite_01";
+    thread.identity = { ...thread.identity, name: SYNTHETIC_THREAD_ROSTER[5].name };
+    worldStore.seedThread(thread);
+    const anchorEventId = worldStore.listEvents(thread.threadId)[0].eventId;
+
+    const museum = store.admitPublicPlace({
+      venueIdentity: "fixture:addis-national-museum",
+      displayName: "National Museum of Ethiopia",
+      streetAddress: "King George VI Street, Addis Ababa",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.0384,
+      long: 38.7621,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "https://example.org/national-museum",
+      affordances: ["Exhibitions", "History"],
+      scale: "building",
+    });
+    const museumCafe = store.admitPublicPlace({
+      venueIdentity: "fixture:addis-national-museum:cafeteria",
+      displayName: "Museum Cafeteria",
+      streetAddress: "King George VI Street, Addis Ababa",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.0384,
+      long: 38.7621,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "https://example.org/national-museum#cafeteria",
+      affordances: ["Coffee", "Sitting"],
+      parentRef: museum.ref,
+    });
+    const museumGallery = store.admitPublicPlace({
+      venueIdentity: "fixture:addis-national-museum:ethnographic-gallery",
+      displayName: "Ethnographic Gallery",
+      streetAddress: "King George VI Street, Addis Ababa",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.0384,
+      long: 38.7621,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "https://example.org/national-museum#gallery",
+      affordances: ["Exhibitions"],
+      parentRef: museum.ref,
+    });
+
+    const merkato = store.admitPublicPlace({
+      venueIdentity: "fixture:addis-merkato",
+      displayName: "Addis Merkato",
+      streetAddress: "Addis Ketema, Addis Ababa",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.0319,
+      long: 38.738,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "https://example.org/merkato",
+      affordances: ["Trade", "Market stalls"],
+      scale: "complex",
+    });
+    const spiceSection = store.admitPublicPlace({
+      venueIdentity: "fixture:addis-merkato:spices",
+      displayName: "Merkato Spice Stalls",
+      streetAddress: "Addis Ketema, Addis Ababa",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.0319,
+      long: 38.738,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "https://example.org/merkato#spices",
+      affordances: ["Food shopping"],
+      parentRef: merkato.ref,
+    });
+    const metalSection = store.admitPublicPlace({
+      venueIdentity: "fixture:addis-merkato:metalwork",
+      displayName: "Merkato Metalwork Yard",
+      streetAddress: "Addis Ketema, Addis Ababa",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.0319,
+      long: 38.738,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "https://example.org/merkato#metalwork",
+      affordances: ["Repair", "Trade"],
+      parentRef: merkato.ref,
+    });
+
+    // Public venue parts walk within building (3 min, folds) and complex (6 min, needs gap).
+    assert.deepEqual(
+      moveWithin({ threadId: thread.threadId, fromRef: museumCafe.ref, toRef: museumGallery.ref, livedNowStore: store }),
+      { containerRef: museum.ref, scale: "building", ms: MOVE_MS.building },
+    );
+    assert.equal(partOf({ threadId: thread.threadId, ref: museumGallery.ref, livedNowStore: store }), "National Museum of Ethiopia");
+    const stop = (ref, startAt, endAt, travel = null) => ({ physicalPlaceRef: ref, startAt, endAt, travelFromPrevious: travel });
+    const foldedMuseum = checkPlanTravel({
+      threadId: thread.threadId,
+      livedNowStore: store,
+      stops: [
+        stop(museumCafe.ref, "2026-12-24T09:00:00.000Z", "2026-12-24T09:30:00.000Z"),
+        stop(museumGallery.ref, "2026-12-24T09:30:00.000Z", "2026-12-24T10:30:00.000Z"),
+      ],
+    });
+    assert.equal(foldedMuseum[1].travelFromPrevious, "A short walk within the same place.");
+
+    assert.deepEqual(
+      moveWithin({ threadId: thread.threadId, fromRef: spiceSection.ref, toRef: metalSection.ref, livedNowStore: store }),
+      { containerRef: merkato.ref, scale: "complex", ms: MOVE_MS.complex },
+    );
+    assert.throws(
+      () => checkPlanTravel({
+        threadId: thread.threadId,
+        livedNowStore: store,
+        stops: [
+          stop(spiceSection.ref, "2026-12-24T09:00:00.000Z", "2026-12-24T09:30:00.000Z"),
+          stop(metalSection.ref, "2026-12-24T09:30:00.000Z", "2026-12-24T10:30:00.000Z"),
+        ],
+      }),
+      /without elapsed transit time/u,
+    );
+
+    // Childhood home with structured scale:"compound" and an atHome:true yard.
+    const admitted = admitChildhoodPlaces({
+      database: db,
+      situatedLifeStore,
+      threadId: thread.threadId,
+      birthPlace: { city: "Addis Ababa", country: "Ethiopia" },
+      household: {
+        home: {
+          neighbourhoodName: "Kirkos",
+          shortLabel: "the family's two rooms in Kirkos",
+          scale: "compound",
+        },
+      },
+      episodes: [
+        { place: "the shared compound yard", atHome: true },
+        { place: "the shared compound yard", atHome: true },
+      ],
+      sourceReferences: [anchorEventId],
+      recordedAt: "2026-12-22T00:00:00.002Z",
+    });
+    establishReGenesisStartingSituation({
+      livedNowStore: store,
+      database: db,
+      threadId: thread.threadId,
+      homePlaceRef: admitted.home.ref,
+      anchorEventId,
+      startAt: "2026-12-22T00:00:00.003Z",
+      earliestEpochAt: "2026-12-22T00:00:00.000Z",
+    });
+
+    const yard = admitted.recurringPlaces[0];
+    assert.equal(admitted.home.scale, "compound");
+    assert.equal(yard.parentRef, admitted.home.ref);
+    assert.deepEqual(
+      moveWithin({ threadId: thread.threadId, fromRef: admitted.home.ref, toRef: yard.ref, livedNowStore: store }),
+      { containerRef: admitted.home.ref, scale: "compound", ms: MOVE_MS.compound },
+    );
+    assert.equal(partOf({ threadId: thread.threadId, ref: yard.ref, livedNowStore: store }), "your home");
+
+    // Rejects unknown scale or unadmitted public parentRef.
+    assert.throws(
+      () => store.admitPublicPlace({
+        venueIdentity: "fixture:bad-scale",
+        displayName: "Bad Scale Place",
+        streetAddress: "1 Main St",
+        locality: "Addis Ababa",
+        country: "Ethiopia",
+        countryCode: "ET",
+        lat: 9.03,
+        long: 38.76,
+        timeZone: "Africa/Addis_Ababa",
+        evidenceRef: "https://example.org/bad-scale",
+        affordances: ["Sitting"],
+        scale: "city",
+      }),
+      /scale must be dwelling, compound, building, or complex/u,
+    );
+    assert.throws(
+      () => store.admitPublicPlace({
+        venueIdentity: "fixture:bad-parent",
+        displayName: "Orphan Part",
+        streetAddress: "1 Main St",
+        locality: "Addis Ababa",
+        country: "Ethiopia",
+        countryCode: "ET",
+        lat: 9.03,
+        long: 38.76,
+        timeZone: "Africa/Addis_Ababa",
+        evidenceRef: "https://example.org/bad-parent",
+        affordances: ["Sitting"],
+        parentRef: "wpl_missing_parent_000000000000",
+      }),
+      /parentRef must name an admitted public venue/u,
+    );
+  } finally {
+    db.close();
+    store.close();
+    situatedLifeStore.close?.();
+    worldStore.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

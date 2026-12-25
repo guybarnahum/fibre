@@ -9,9 +9,18 @@ import { resolveLivePhysicalVenue,resolveLiveWorldPlace } from "./live-world-pla
 import {worldSchemaReady} from "./world-state-storage.mjs";
 import {normalizeVenueSchedule} from "./venue-schedule.mjs";
 import {normalizeShelves} from "./venue-shelves.mjs";
+import {MOVE_MS} from "./place-containment.mjs";
 
 const WORLD_PLACE_AUTHORITY="world-public-place-v1";
 const PRIVATE_PLACE_AUTHORITY="world-private-place-v1";
+
+function placeScale(value){
+  if(value===null||value===undefined)return null;
+  if(typeof value!=="string"||!Object.hasOwn(MOVE_MS,value)){
+    throw new TypeError("World place scale must be dwelling, compound, building, or complex");
+  }
+  return value;
+}
 
 function digest(value){return `sha256:${sha256(canonicalJson(value))}`;}
 function text(name,value){assertNonEmpty(name,value);return value.trim();}
@@ -129,11 +138,12 @@ export function worldPlaceRef({threadId,name,city=null,country=null,kind="place"
     country:nation===null?null:placeKey(nation),...(kind==="place"?{threadId}:{})}))}`;
 }
 
-export function resolveWorldPlace(db,{threadId,name,city=null,country=null,kind="place",geography=null,parentRef=null}={}){
+export function resolveWorldPlace(db,{threadId,name,city=null,country=null,kind="place",geography=null,parentRef=null,scale=null}={}){
   assertId("World place Thread",threadId);
   const title=text("World place name",name);
   const locality=kind==="city"?title:(city===null?null:text("World place city",city));
   const nation=country===null?null:text("World place country",country);
+  const explicitScale=placeScale(scale);
   const ref=worldPlaceRef({threadId,name,city,country,kind});
   const row=db.prepare("SELECT record_json,record_digest FROM world_places WHERE place_ref=?").get(ref);
   const prior=stored(row,"World place");
@@ -156,6 +166,7 @@ export function resolveWorldPlace(db,{threadId,name,city=null,country=null,kind=
     timeZone:prior.timeZone??geography?.timeZone??null,
     evidenceRef:prior.evidenceRef,
   }:geography;
+  const resolvedScale=explicitScale??prior?.scale??null;
   const record=Object.freeze({
     ref,displayName:kind==="city"&&nation!==null?`${title}, ${nation}`:title,
     placeKind:kind,locality,country:nation,
@@ -164,6 +175,7 @@ export function resolveWorldPlace(db,{threadId,name,city=null,country=null,kind=
     timeZone:knownGeo?.timeZone??null,evidenceRef:knownGeo?.evidenceRef??null,
     mapPrecision:knownGeo===null?null:"city",
     ...(kind==="place"?{ownerThreadId:threadId,parentRef}:{}),
+    ...(resolvedScale!==null?{scale:resolvedScale}:{}),
     authority:"world-place-v1",
   });
   if(prior===null){
@@ -182,13 +194,20 @@ export function admitWorldPublicPlace(db,input){
   assertPlainObject("public World place",input);
   const {
     venueIdentity,displayName,streetAddress,locality,country,countryCode,
-    lat,long,timeZone:zone,evidenceRef,affordances,
+    lat,long,timeZone:zone,evidenceRef,affordances,scale=null,parentRef=null,
   }=input;
   for(const [name,value] of Object.entries({
     venueIdentity,displayName,streetAddress,locality,country,countryCode,
     timeZone:zone,evidenceRef,
   }))text(`public World place ${name}`,value);
   coordinates(lat,long);timeZone(zone);
+  const resolvedScale=placeScale(scale);
+  if(parentRef!==null){
+    assertId("public World place parentRef",parentRef);
+    if(getWorldPublicPlace(db,parentRef)===null){
+      throw new TypeError("public World place parentRef must name an admitted public venue");
+    }
+  }
   if(!Array.isArray(affordances)||affordances.length===0||affordances.length>8
     ||affordances.some((item)=>typeof item!=="string"||!item.trim())){
     throw new TypeError("public World place requires bounded real affordances");
@@ -201,13 +220,19 @@ export function admitWorldPublicPlace(db,input){
     ||priorVenue.locality!==locality.trim()||priorVenue.country!==country.trim())){
     throw new IntegrityError("public World venue contradicts an existing attestation");
   }
+  const placeRef=`wpl_${sha256(canonicalJson({venueRef}))}`;
+  if(parentRef!==null&&parentRef===placeRef){
+    throw new TypeError("public World place cannot be its own parent");
+  }
   const record=Object.freeze({
-    ref:`wpl_${sha256(canonicalJson({venueRef}))}`,
+    ref:placeRef,
     placeKind:"public_venue",
     displayName:displayName.trim(),streetAddress:streetAddress.trim(),
     locality:locality.trim(),country:country.trim(),countryCode:countryCode.trim(),
     lat,long,timeZone:zone,evidenceRef:evidenceRef.trim(),
     affordances:Object.freeze([...new Set(affordances.map(s=>s.trim()))]),
+    ...(parentRef!==null?{parentRef}:{}),
+    ...(resolvedScale!==null?{scale:resolvedScale}:{}),
     physicalVenue:Object.freeze({
       ref:venueRef,displayName:displayName.trim(),locality:locality.trim(),
       country:country.trim(),evidenceRef:evidenceRef.trim(),

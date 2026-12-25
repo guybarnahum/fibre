@@ -48,6 +48,7 @@ test("a whole childhood is composed through the passes, and no pass sees the gen
   assert.ok(seen.filter((r) => r.promptRef.startsWith("genesis.childhood-episodes")).some((r) => r.input.befalls.length > 0));
   const from = Date.parse(`${Number(candidate.civil.birthDate.slice(0, 4)) + 6}-01-01`);
   assert.ok(candidate.episodes.every((e) => (e.befallRef || (e.domain && e.structureRef)) && Date.parse(e.at) > from && e.at < candidate.reGenesisAt));
+  assert.ok(candidate.episodes.every((e) => typeof e.atHome === "boolean"), "each realized episode preserves its boolean atHome fact");
   // A harm someone did it is felt by its own Body, toward that person.
   const harmed = candidate.episodes.filter((e) => e.befallRef && e.happenings.some((h) => h.by === "Getu the older boy" && h.happened !== "achieved"));
   assert.ok(harmed.length === 0 || harmed.some((e) => e.intensity > 0), "a harm done to the child left its Body unmoved");

@@ -50,5 +50,6 @@ export function moveWithin({ threadId, fromRef, toRef, livedNowStore }) {
 export function partOf({ threadId, ref, livedNowStore }) {
   const [, holder] = placeChain({ threadId, ref, livedNowStore });
   if (holder === undefined || holder.scale === null) return null;
-  return holder.scale === "dwelling" ? "your home" : holder.place?.physicalVenue?.displayName ?? holder.place?.displayName ?? null;
+  const isHome = holder.scale === "dwelling" || (livedNowStore.getPrivatePlace?.(threadId, holder.ref) ?? null) !== null;
+  return isHome ? "your home" : holder.place?.physicalVenue?.displayName ?? holder.place?.displayName ?? null;
 }

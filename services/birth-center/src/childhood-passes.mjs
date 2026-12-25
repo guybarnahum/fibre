@@ -251,8 +251,8 @@ export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter
       const befall = befalls.find((b) => b.befallId === episode.befallId) ?? null;
       return { episodeId, windowId, at, structureRef: offer?.structureId ?? null, domain: offer?.domain ?? null,
         befallRef: befall?.befallId ?? null, befallKind: befall?.kind ?? null, doing: episode.doing,
-        observableAction: episode.observableAction, people: episode.people, place: episode.place, happenings: episode.happenings,
-        firstTime, deeper, felt: lived.felt, intensity: lived.intensity };
+        observableAction: episode.observableAction, people: episode.people, place: episode.place, atHome: episode.atHome === true,
+        happenings: episode.happenings, firstTime, deeper, felt: lived.felt, intensity: lived.intensity };
     });
     episodes.push(...windowEpisodes);
     // Each befall is lived as one of the episodes, in its own happening words;
