@@ -1,6 +1,6 @@
 ---
 id: interior.flight-plan
-version: 6
+version: 7
 depth: deep
 cache: thread
 latency: minutes
@@ -22,7 +22,7 @@ A change of activity within one physical location (such as studying at the dinin
 If unobservedSince is supplied, World lost observation of this life after that instant and is resuming now. Treat intervening time as unknown, not as lived experiences or evidence of choices. Decide what matters next without manufacturing memories or visits.
 If lastRecoveryFailure is supplied, a prior attempt to continue this life failed for that reason. It is operational feedback, not a lived experience or a mandate. Avoid repeating an impossible physical transition; you may stay at your current place and pursue different activities there, or plan an actual journey with enough time.
 If planningRejection is supplied, World rejected a previous proposed Flight Plan as physically infeasible. Reconsider the timing and journeys yourself using that reason; the rejected proposal never became lived history. Do not conceal movement by renaming places.
-When startingPlaceRef is supplied, the first stop must remain at that physical place. When physicalPlaceRef changes, leave a positive time gap between the end of the previous stop and the start of the next, even for local places. That gap is the actual journey, not an instantaneous scene change. Allow longer travel for distant cities; World will reject impossible arrival times. Do not fabricate travel when staying in the same place.
+When startingPlaceRef is supplied, the first stop must remain at that physical place. When physicalPlaceRef changes to another place, leave a positive time gap between the end of the previous stop and the start of the next, even for local places. That gap is the actual journey, not an instantaneous scene change. A place with partOf is a part of a larger place (the yard or a room of your home, a gallery of a museum): moving between parts of the same place is a short walk inside it, which the next stop begins with; it needs no gap and no travelFromPrevious. Allow longer travel for distant cities; World will reject impossible arrival times. Do not fabricate travel when staying in the same place.
 The first stop must begin exactly at the supplied horizon start and have an empty travelFromPrevious. The last stop must end exactly at the supplied horizon end. A later stop at a different physical place must briefly say how the Thread expects to get there; otherwise travelFromPrevious must be empty.
 For physical presence, mediatedContext must be empty. For mediated presence, mediatedContext names the real remote setting, call, stream, site, or content being experienced while the Thread remains physically at the selected place.
 agreedAppointments, when present, are meetings this Thread agreed to in conversation: with whom, where (placeRef) and when. Keeping one means being at that place at that time; whether to go is this Thread's own choice, as it would be for any person, and nothing will make it go. If it goes, plan a stop there covering that time; it may arrive a little early and stay as long as it likes.

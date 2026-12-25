@@ -1,6 +1,6 @@
 # Lived at home and alone: design for review (Dec 24)
 
-**Status:** A, B and C built (Dec 24, below), after Gemini's review; for a rehearsal. Pre-wake fix 1 of 4 for the Addis 8 ([addis-8-re-genesis.md](addis-8-re-genesis.md)). Evidence: the 5-day rehearsal `2026-12-24T05-48-44.565Z-regenesis-told`, read at $0.
+**Status:** A, B, C and D built (Dec 24, below), after Gemini's review; for a rehearsal. Pre-wake fix 1 of 4 for the Addis 8 ([addis-8-re-genesis.md](addis-8-re-genesis.md)). Evidence: the 5-day rehearsal `2026-12-24T05-48-44.565Z-regenesis-told`, read at $0.
 
 ## What the rehearsal shows
 
@@ -51,6 +51,16 @@ Gemini's review (d) recommended reflecting on a day's stretches together at slee
 - **Reflection:** queued like every Experience, so its own reflection decides what to keep, weighted by what the Body felt.
 - **Cost:** about $0.02 per Thread-day (one experience, one reflection), +6%. Writes: about 45 rows per Thread-day.
 - **$0 dry run** (rehearsal copy, 6 nights each): 2.8–5.3 stretches lived back per day (Mikias 5.3, Kadir 4.8), with family in 6–21 of them each, about 1,500–1,950 characters of story per day. Mikias's day, as World writes it: "16:45–19:45, The youth centre in Kirkos: I want to practise table tennis, work on my serve and rallies, and be among other people for a while. How you felt then: …"
+
+## D. Places hold places, and a walk inside one takes time (Guy, Dec 24)
+
+The rehearsal `regenesis-household` failed 7 plans (Kaleb, Bontu): moving from home to its kitchen or yard, which Gemini now admits as parts of home (`parentRef: home.ref`), was treated as a journey with no travel time.
+
+- **Places nest.** City, then neighbourhood, then a home or venue, then its parts (a yard, a cooking corner, a museum's galleries, a station's platforms). A Thread in the yard is at home; the planner sees `partOf: "your home"` (or the venue's name) on such a place.
+- **A walk inside a place takes real time, never zero**, set by the smallest place that holds both ends (`place-containment.mjs`): a dwelling 30 s, a compound 90 s, a building 3 min, a complex (a station, a campus) 6 min. A place states its `scale` when admitted; a home is a dwelling and a public venue a building otherwise. A neighbourhood or a city is not walked within: moving between two places in it is a journey, as before.
+- **Short walks are part of the next stop.** Under World's smallest lived step (5 min), the walk is the first moments of the next stop: no gap, no transit situation, no extra boundary or writes; World writes its `travelFromPrevious` ("A few steps within home."). A longer walk inside a large place needs its own time, as a journey does.
+- **$0 check** on the rehearsal copy: the two homes with admitted parts (Kaleb's yard and kitchen, Bontu's sitting room and cooking corner) are walks of 30 s, home to part and part to part; each part is `partOf: "your home"`.
+- **Later:** a gap a plan leaves between two parts of one place is still enacted as transit between them (rare); who can meet whom can follow containment (talk in the same room, only "around" elsewhere in the same museum); public venues get their parts and `scale` at admission (Gemini).
 
 ## Validation
 

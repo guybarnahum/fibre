@@ -1,5 +1,6 @@
 // Role in Fibre: Thread-owned daily Flight Plan formation grounded in Body
 // interoception, livelihood, appointments, city venues, and unfinished books.
+import { FOLD_MS, moveWithin, partOf } from "./place-containment.mjs";
 import { civilMoment, isTimeZone } from "#core/src/civil-time.mjs";
 import { projectDailyRhythm } from "./daily-rhythm.mjs";
 import {genesisPlaceLabel} from "./genesis-place-presentation.mjs";
@@ -153,6 +154,14 @@ function planningPlaceFromWorld(reference, place) {
 }
 
 function resolvePlaces(threadId, references, sourceStores) {
+  return resolvedPlaces(threadId, references, sourceStores).map((place) => {
+    // A part of a larger place is known as such: the yard of its home.
+    const holder = partOf({ threadId, ref: place.ref, livedNowStore: sourceStores.livedNowStore });
+    return holder === null ? place : { ...place, partOf: holder };
+  });
+}
+
+function resolvedPlaces(threadId, references, sourceStores) {
   assertStringArray("personal plan availablePlaceRefs", references);
   if (references.length === 0) {
     throw new TypeError("personal plan cognition requires at least one available place");
@@ -312,6 +321,33 @@ function infeasibleTravelBetween(previous,next,index){
     +`stop ${index} ends at ${previous.endAt}; stop ${index+1} starts at ${next.startAt}. `
     +"End the prior stop earlier, start the destination later, or choose to stay at the same place.",
   );
+}
+
+// A new physical place is a journey, not an instantaneous scene switch.
+// The positive gap is enacted as World transit by the existing scheduler.
+// Inside one place (the yard of home, another gallery of the museum) the
+// walk is short and part of the next stop (place-containment.mjs).
+export function checkPlanTravel({threadId,stops,livedNowStore}){
+  for(let i=1;i<stops.length;i++){
+    const previous=stops[i-1],next=stops[i];
+    if(previous.physicalPlaceRef===next.physicalPlaceRef)continue;
+    const walk=livedNowStore?moveWithin({threadId,fromRef:previous.physicalPlaceRef,
+      toRef:next.physicalPlaceRef,livedNowStore}):null;
+    if(walk!==null&&walk.ms<FOLD_MS&&Date.parse(next.startAt)>=Date.parse(previous.endAt)){
+      next.travelFromPrevious??=walk.scale==="dwelling"?"A few steps within home.":"A short walk within the same place.";
+      continue;
+    }
+    if(Date.parse(next.startAt)<=Date.parse(previous.endAt)){
+      throw infeasibleTravelBetween(previous,next,i);
+    }
+    if(next.travelFromPrevious===null){
+      throw invalidFlightPlanTravel(
+        `Flight Plan stop ${i+1} changes physical place but has no travelFromPrevious; `
+        +"describe the intended journey or stay at the previous place.",
+      );
+    }
+  }
+  return stops;
 }
 
 async function resolveNewPlaces({
@@ -549,21 +585,7 @@ export async function formPersonalLivedPlan({
   const available=[...places,...discovery.places];
   const stops = discovery.stops.map((stop, index) =>
     normalizeCognitiveStop(stop, index, available, authoredAt, horizonEnd));
-  // A new physical place is a journey, not an instantaneous scene switch.
-  // The positive gap is enacted as World transit by the existing scheduler.
-  for(let i=1;i<stops.length;i++){
-    const previous=stops[i-1],next=stops[i];
-    if(previous.physicalPlaceRef===next.physicalPlaceRef)continue;
-    if(Date.parse(next.startAt)<=Date.parse(previous.endAt)){
-      throw infeasibleTravelBetween(previous,next,i);
-    }
-    if(next.travelFromPrevious===null){
-      throw invalidFlightPlanTravel(
-        `Flight Plan stop ${i+1} changes physical place but has no travelFromPrevious; `
-        +"describe the intended journey or stay at the previous place.",
-      );
-    }
-  }
+  checkPlanTravel({threadId,stops,livedNowStore:sourceStores?.livedNowStore??null});
   if (stops[0].startAt !== authoredAt) {
     throw new TypeError("personal plan cognition must cover the horizon start");
   }
