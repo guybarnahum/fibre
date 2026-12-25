@@ -11,6 +11,7 @@ import { FOLD_MS, MOVE_MS, moveWithin, partOf } from "../src/place-containment.m
 import { openWorldStore } from "../src/persistence.mjs";
 import { openSituatedLifeStore } from "../src/situated-life-store.mjs";
 import { openLivedNowStore } from "../src/lived-now-store.mjs";
+import { livedPlanId, livedSituationId, plannedPositionAt } from "../src/lived-now.mjs";
 import { admitChildhoodPlaces, establishReGenesisStartingSituation } from "../src/childhood-places.mjs";
 import { installedWorldStateStorage } from "./support/world-state-storage-fixture.mjs";
 import { SYNTHETIC_THREAD_ROSTER } from "../../../tools/test-infra/synthetic-threads.mjs";
@@ -239,6 +240,82 @@ test("admitted home scale and public venue parts carry scale and parentRef throu
       { containerRef: admitted.home.ref, scale: "compound", ms: MOVE_MS.compound },
     );
     assert.equal(partOf({ threadId: thread.threadId, ref: yard.ref, livedNowStore: store }), "your home");
+
+    // Persistence (LivedNowStore.recordPlan) shares walkFolds with checkPlanTravel:
+    // accepts folded walks within a compound home and a building venue without a gap,
+    // and still rejects zero-gap moves inside a complex or across separate venues.
+    const recordPersonalPlan = (label, stops) => store.recordPlan({
+      planId: livedPlanId({ subjectThreadId: thread.threadId, kind: "personal", authoredAt: "2026-12-22T06:00:00.000Z", label }),
+      kind: "personal",
+      subjectThreadId: thread.threadId,
+      owner: { partyId: thread.threadId, kind: "thread" },
+      authoredAt: "2026-12-22T06:00:00.000Z",
+      horizonStart: stops[0].startAt,
+      horizonEnd: stops.at(-1).endAt,
+      sourceReferences: [anchorEventId, ...new Set(stops.map((s) => s.physicalPlaceRef))],
+      cognition: { provider: "fixture", modelId: "containment-test", providerRequestId: null },
+      stops: stops.map((s) => ({
+        physicalPlaceRef: s.physicalPlaceRef,
+        mediatedContext: null,
+        startAt: s.startAt,
+        endAt: s.endAt,
+        activity: "Ordinary activity",
+        outwardActivity: "at home",
+        wakefulness: "awake",
+        purpose: "Ordinary routine.",
+        companionRefs: [],
+        travelFromPrevious: s.travelFromPrevious ?? null,
+      })),
+    });
+
+    const homePlan = recordPersonalPlan("folded-compound-home", [
+      { physicalPlaceRef: admitted.home.ref, startAt: "2026-12-22T06:00:00.000Z", endAt: "2026-12-22T07:00:00.000Z" },
+      { physicalPlaceRef: yard.ref, startAt: "2026-12-22T07:00:00.000Z", endAt: "2026-12-22T08:00:00.000Z", travelFromPrevious: "A short walk within the same place." },
+    ]);
+    assert.equal(homePlan.stops.length, 2, "recordPlan persists folded walk inside compound home");
+    const plannedYard = plannedPositionAt(homePlan, "2026-12-22T07:00:00.000Z");
+    assert.equal(plannedYard.kind, "at_place");
+    assert.equal(plannedYard.location.placeRef, yard.ref, "folded walk plans directly at yard without transit gap");
+    const enactedYard = store.enactCurrentSituation({
+      situationId: livedSituationId({ threadId: thread.threadId, at: "2026-12-22T07:00:00.000Z", governingPlanRef: homePlan.planId }),
+      threadId: thread.threadId,
+      establishedAt: "2026-12-22T07:00:00.000Z",
+      observation: {
+        phase: plannedYard.kind,
+        location: plannedYard.location,
+        mediatedContext: null,
+        activity: plannedYard.activity,
+        outwardActivity: plannedYard.outwardActivity,
+        wakefulness: plannedYard.wakefulness,
+        reason: plannedYard.reason,
+        participantRefs: [],
+        evidenceRefs: [anchorEventId, yard.ref],
+      },
+    });
+    assert.equal(enactedYard.location.placeRef, yard.ref, "folded walk enacts directly at yard without transit gap");
+
+    const museumPlan = recordPersonalPlan("folded-museum-building", [
+      { physicalPlaceRef: museumCafe.ref, startAt: "2026-12-22T09:00:00.000Z", endAt: "2026-12-22T09:30:00.000Z" },
+      { physicalPlaceRef: museumGallery.ref, startAt: "2026-12-22T09:30:00.000Z", endAt: "2026-12-22T10:30:00.000Z", travelFromPrevious: "A short walk within the same place." },
+    ]);
+    assert.equal(museumPlan.stops.length, 2, "recordPlan persists folded walk inside building venue");
+
+    assert.throws(
+      () => recordPersonalPlan("unfolded-complex-gap", [
+        { physicalPlaceRef: spiceSection.ref, startAt: "2026-12-22T11:00:00.000Z", endAt: "2026-12-22T11:30:00.000Z" },
+        { physicalPlaceRef: metalSection.ref, startAt: "2026-12-22T11:30:00.000Z", endAt: "2026-12-22T12:00:00.000Z", travelFromPrevious: "Walk across Merkato." },
+      ]),
+      /requires elapsed transit time/u,
+      "recordPlan still requires transit gap inside a complex",
+    );
+    assert.throws(
+      () => recordPersonalPlan("unfolded-journey-gap", [
+        { physicalPlaceRef: admitted.home.ref, startAt: "2026-12-22T13:00:00.000Z", endAt: "2026-12-22T13:30:00.000Z" },
+        { physicalPlaceRef: museum.ref, startAt: "2026-12-22T13:30:00.000Z", endAt: "2026-12-22T14:30:00.000Z", travelFromPrevious: "Minibus to Arat Kilo." },
+      ]),
+      /requires elapsed transit time/u,
+      "recordPlan still requires transit gap between separate venues",
+    );
 
     // Rejects unknown scale or unadmitted public parentRef.
     assert.throws(

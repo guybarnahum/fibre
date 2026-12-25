@@ -46,6 +46,16 @@ export function moveWithin({ threadId, fromRef, toRef, livedNowStore }) {
   return Object.freeze({ containerRef: common.ref, scale: common.scale, ms: MOVE_MS[common.scale] });
 }
 
+// A walk short enough to fold into the next stop without its own transit
+// situation; returns the move descriptor when it folds, or null otherwise.
+// Shared by checkPlanTravel (planner) and LivedNowStore.#requireFeasibleTravel
+// so planning and persistence always agree.
+export function walkFolds({ threadId, fromRef, toRef, availableMs, livedNowStore }) {
+  if (availableMs < 0 || !livedNowStore) return null;
+  const walk = moveWithin({ threadId, fromRef, toRef, livedNowStore });
+  return walk !== null && walk.ms < FOLD_MS ? walk : null;
+}
+
 // What holds a place, as a Thread knows it: its home, or the venue it is in.
 export function partOf({ threadId, ref, livedNowStore }) {
   const [, holder] = placeChain({ threadId, ref, livedNowStore });

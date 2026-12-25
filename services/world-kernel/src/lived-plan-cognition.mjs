@@ -1,6 +1,6 @@
 // Role in Fibre: Thread-owned daily Flight Plan formation grounded in Body
 // interoception, livelihood, appointments, city venues, and unfinished books.
-import { FOLD_MS, moveWithin, partOf } from "./place-containment.mjs";
+import { partOf, walkFolds } from "./place-containment.mjs";
 import { civilMoment, isTimeZone } from "#core/src/civil-time.mjs";
 import { projectDailyRhythm } from "./daily-rhythm.mjs";
 import {genesisPlaceLabel} from "./genesis-place-presentation.mjs";
@@ -331,9 +331,10 @@ export function checkPlanTravel({threadId,stops,livedNowStore}){
   for(let i=1;i<stops.length;i++){
     const previous=stops[i-1],next=stops[i];
     if(previous.physicalPlaceRef===next.physicalPlaceRef)continue;
-    const walk=livedNowStore?moveWithin({threadId,fromRef:previous.physicalPlaceRef,
-      toRef:next.physicalPlaceRef,livedNowStore}):null;
-    if(walk!==null&&walk.ms<FOLD_MS&&Date.parse(next.startAt)>=Date.parse(previous.endAt)){
+    const availableMs=Date.parse(next.startAt)-Date.parse(previous.endAt);
+    const walk=walkFolds({threadId,fromRef:previous.physicalPlaceRef,
+      toRef:next.physicalPlaceRef,availableMs,livedNowStore});
+    if(walk!==null){
       next.travelFromPrevious??=walk.scale==="dwelling"?"A few steps within home.":"A short walk within the same place.";
       continue;
     }

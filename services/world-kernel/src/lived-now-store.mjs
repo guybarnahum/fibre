@@ -43,6 +43,7 @@ import {
   isModernGenesisWorldPlace,
 } from "./current-thread-location.mjs";
 import { publicWhereaboutsIn } from "./information-disclosure-store.mjs";
+import { walkFolds } from "./place-containment.mjs";
 import { resolveLocalityGeography } from "#core/src/locality-geography.mjs";
 import {
   bindLivePhysicalVenue,
@@ -230,9 +231,8 @@ export class LivedNowStore {
       const to = plan.stops[i];
       if (from.physicalPlaceRef === to.physicalPlaceRef) continue;
       const available = Date.parse(to.startAt) - Date.parse(from.endAt);
-      // A distinct physical place cannot be reached at the exact instant
-      // the previous stay ends, even if both map to the same city centroid.
-      // Historical Flight Plans remain immutable and readable.
+      if (walkFolds({ threadId: plan.subjectThreadId, fromRef: from.physicalPlaceRef, toRef: to.physicalPlaceRef, availableMs: available, livedNowStore: this }) !== null) continue;
+      // Distinct places outside one walkable container need elapsed transit time.
       if (plan.kind === "personal" && plan.materialization === undefined && available <= 0) {
         throw invalidFlightPlanTravel(
           `Flight Plan place change requires elapsed transit time: stops ${i} and ${i + 1}; `
@@ -241,12 +241,8 @@ export class LivedNowStore {
           LivedNowConflictError,
         );
       }
-      const minimum = minimumTravelMilliseconds(point(from.physicalPlaceRef), point(to.physicalPlaceRef));
-      if (available < minimum) {
-        throw invalidFlightPlanTravel(
-          "Flight Plan arrival is too soon for the geographical distance",
-          LivedNowConflictError,
-        );
+      if (available < minimumTravelMilliseconds(point(from.physicalPlaceRef), point(to.physicalPlaceRef))) {
+        throw invalidFlightPlanTravel("Flight Plan arrival is too soon for the geographical distance", LivedNowConflictError);
       }
     }
   }
