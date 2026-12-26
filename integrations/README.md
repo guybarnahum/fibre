@@ -25,6 +25,7 @@ integrations/
     gutenberg-text.mjs
   geography/
     geonames.mjs
+    google-routes.mjs
   library/
     remote-library-client.mjs
     wikipedia.mjs

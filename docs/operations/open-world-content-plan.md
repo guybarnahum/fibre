@@ -43,6 +43,7 @@ Fibre already has the mechanism: the Birth Center's **place population prior** (
    - **A routing service** for foot and road between located places, cached for good per pair and way, as a World fact with its source.
    - **The city's life prior** where no service covers a way (Addis minibus and bajaj): typical door-to-door times between its neighbourhoods, and around one, authored once with waiting included, reviewable in `data/world/places/<place>/life.json`, extended when a new pair appears.
    - **Unknown is asked, never guessed:** a pair nothing covers yet is authored then (an extension call), before the plan is enacted.
+   - **First step (Dec 26):** the Routes adapter (`integrations/geography/google-routes.mjs`) and a probe (`tools/world/journey-probe.mjs`) that times a lab's home neighbourhoods to its city's venues and to each other, on foot, by road and by transit, and shows where Google placed each neighbourhood, before World relies on it.
 4. **Enacted by the World:** the journey starts when the previous stop ends, and the next stop starts on arrival, unless the Thread left more time than the journey takes. The time between is transit, as today.
 
 ## Slices
