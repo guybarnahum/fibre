@@ -237,12 +237,24 @@ function sampleV4Candidate({ threadId, name, birthDate = "1991-06-14", entryAge 
       views: [
         {
           claim: "Work with your hands is the only work nobody can take from you.",
-          provenanceKind: "upbringing_cultural",
+          from: "Almaz Tadesse",
+          stance: "shares",
+          provenanceKind: "relational",
           concerns: ["work_and_craft", "money_and_property"],
           sourceMemoryRefs: ["mem_core_1"],
         },
         {
+          claim: "Borrowing from neighbours binds a house more than doing without.",
+          from: "Dawit Bekele",
+          stance: "turns_from",
+          provenanceKind: "relational",
+          concerns: ["money_and_property"],
+          sourceMemoryRefs: ["mem_core_1"],
+        },
+        {
           claim: "Repairing what already exists beats throwing it away.",
+          from: null,
+          stance: null,
           provenanceKind: "historical_experienced",
           concerns: ["work_and_craft"],
           sourceMemoryRefs: ["mem_2"],
@@ -379,7 +391,7 @@ test("re-genesis apply path enforces resting, identity/genome, chronology guards
     assert.equal(dryBody.planned.admit.memoriesAdmitted, 2);
     assert.equal(dryBody.planned.admit.coreMemoriesAdmitted, 1);
     assert.equal(dryBody.planned.admit.identificationsAdmitted, 1);
-    assert.equal(dryBody.planned.admit.viewsAdmitted, 2);
+    assert.equal(dryBody.planned.admit.viewsAdmitted, 3);
     assert.equal(dryBody.planned.admit.livelihoodAdmitted, false, "admission leaves livelihood for Day-1 formLivelihood");
     assert.equal(dryBody.planned.admit.feltLedgerRowsAdmitted, 1);
     assert.equal(dryBody.planned.admit.startingSituationWillCreate, true);
@@ -410,7 +422,7 @@ test("re-genesis apply path enforces resting, identity/genome, chronology guards
     assert.equal(applyBody.admitted.memoriesAdmitted, 2);
     assert.equal(applyBody.admitted.memoriesCreated, 2);
     assert.equal(applyBody.admitted.identificationsAdmitted, 1);
-    assert.equal(applyBody.admitted.viewsAdmitted, 2);
+    assert.equal(applyBody.admitted.viewsAdmitted, 3);
     assert.equal(applyBody.admitted.livelihoodAdmitted, false);
     assert.equal(applyBody.admitted.feltLedgerRowsAdmitted, 1);
     assert.match(applyBody.admitted.startingPlaceRef, /^wpl_/u);
@@ -418,7 +430,7 @@ test("re-genesis apply path enforces resting, identity/genome, chronology guards
     assert.equal(applyBody.fidReissue.complete, true);
     assert.equal(applyBody.verification.ok, true);
     assert.equal(applyBody.verification.activeCounts.identifications, 1);
-    assert.equal(applyBody.verification.activeCounts.views, 2);
+    assert.equal(applyBody.verification.activeCounts.views, 3);
     assert.equal(applyBody.verification.activeCounts.hasLivelihood, false);
     assert.equal(applyBody.verification.civil.genomeDigest, seeded.genomeDigest);
     assert.equal(applyBody.verification.preEpochBodyCounts.engagementReadings, 0);
@@ -428,19 +440,23 @@ test("re-genesis apply path enforces resting, identity/genome, chronology guards
     try {
       const idView = postIds.getCurrentIdentityView(threadId);
       const admittedViews = viewsOf(idView);
-      assert.equal(admittedViews.length, 2, "viewsOf reads admitted childhood views");
+      assert.equal(admittedViews.length, 3, "viewsOf reads admitted childhood views");
       const rawViewAssertions = idView.assertions.filter((a) => a.domain === "self_authored_identity" && a.kind === "view");
-      assert.equal(rawViewAssertions.length, 2);
+      assert.equal(rawViewAssertions.length, 3);
       for (const a of rawViewAssertions) {
-        assert.equal(a.claimPredicate?.predicate, "holds_view");
         assert.equal(a.visibility, "private");
         assert.equal(a.behavioralStatus, "candidate_causal");
         assert.ok(a.sourceReferences.every((ref) => ref.startsWith("mem_")), "view sources map to admitted memory IDs");
       }
-      assert.deepEqual(
-        rawViewAssertions.map((a) => a.provenanceClass).sort(),
-        ["historical_experienced", "upbringing_cultural"],
-      );
+      const shared = rawViewAssertions.find((a) => a.claimPredicate?.predicate === "shares_view_with");
+      assert.equal(shared?.claimPredicate?.object, "Almaz Tadesse");
+      assert.equal(shared?.provenanceClass, "relational");
+      const turned = rawViewAssertions.find((a) => a.claimPredicate?.predicate === "turns_from_view_of");
+      assert.equal(turned?.claimPredicate?.object, "Dawit Bekele");
+      assert.equal(turned?.provenanceClass, "relational");
+      const own = rawViewAssertions.find((a) => a.claimPredicate?.predicate === "holds_view");
+      assert.equal(own?.claimPredicate?.object, "lived_world");
+      assert.equal(own?.provenanceClass, "historical_experienced");
       assert.deepEqual(
         admittedViews.find((v) => v.claim.includes("hands"))?.concerns,
         ["work_and_craft", "money_and_property"],
@@ -497,7 +513,7 @@ test("re-genesis apply path enforces resting, identity/genome, chronology guards
     assert.equal(resumed.ok, true);
     assert.equal(resumed.admitted.memoriesAdmitted, 2);
     assert.equal(resumed.admitted.identificationsAdmitted, 1);
-    assert.equal(resumed.admitted.viewsAdmitted, 2);
+    assert.equal(resumed.admitted.viewsAdmitted, 3);
     assert.equal(resumed.ageAnchor.required, false, "entryAge 24 stays within canonical 25 window");
     assert.equal(resumed.verification.ok, true);
   } finally {

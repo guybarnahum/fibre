@@ -101,6 +101,25 @@ function normalizeIdentificationMeaning(rawClaim) {
   return boundedText(clean, 300);
 }
 
+function boundedPredicateObject(raw, fallback, predicate) {
+  let object = typeof raw === "string" && raw.trim().length > 0
+    ? raw.trim()
+      .replace(/\s+/gu, " ")
+      .replace(/\s*[;—–]\s*/gu, ", ")
+      .replace(/\band\b/giu, "&")
+      .trim()
+    : fallback;
+  if (!object) object = fallback;
+  while (Buffer.byteLength(canonicalJson({ subject: "self", predicate, object }), "utf8") > MAX_CLAIM_PREDICATE_BYTES) {
+    object = object.slice(0, -1).trimEnd();
+    if (!object) {
+      object = fallback;
+      break;
+    }
+  }
+  return object;
+}
+
 // Encode figure and stance structurally in `claimPredicate` (already required
 // by IdentityStore and projected verbatim on getCurrentIdentityView), keeping
 // `sourceReferences` strictly pure mapped autobiographical memory IDs.
@@ -109,29 +128,27 @@ function identificationClaimPredicate({ figure, stance }) {
   const predicate = hasFigure
     ? (stance === "not_like" ? "identifies_not_like" : "identifies_like")
     : "identifies_as";
-  let object = hasFigure
-    ? figure.trim()
-      .replace(/\s+/gu, " ")
-      .replace(/\s*[;—–]\s*/gu, ", ")
-      .replace(/\band\b/giu, "&")
-      .trim()
-    : "lived_self";
-  if (!object) object = "lived_self";
-  while (Buffer.byteLength(canonicalJson({ subject: "self", predicate, object }), "utf8") > MAX_CLAIM_PREDICATE_BYTES) {
-    object = object.slice(0, -1).trimEnd();
-    if (!object) {
-      object = "lived_self";
-      break;
-    }
-  }
-  return { subject: "self", predicate, object };
+  return {
+    subject: "self",
+    predicate,
+    object: boundedPredicateObject(hasFigure ? figure : null, "lived_self", predicate),
+  };
 }
 
-const VIEW_CLAIM_PREDICATE = Object.freeze({
-  subject: "self",
-  predicate: "holds_view",
-  object: "lived_world",
-});
+// Encode household/person `from` and `stance` (`shares` | `turns_from` | null)
+// structurally in `claimPredicate` for childhood views, mirroring
+// `identificationClaimPredicate` while keeping `sourceReferences` pure memory IDs.
+function viewClaimPredicate({ from, stance }) {
+  const hasFrom = typeof from === "string" && from.trim().length > 0;
+  const predicate = hasFrom
+    ? (stance === "turns_from" ? "turns_from_view_of" : "shares_view_with")
+    : "holds_view";
+  return {
+    subject: "self",
+    predicate,
+    object: boundedPredicateObject(hasFrom ? from : null, "lived_world", predicate),
+  };
+}
 
 function normalizedCandidateSummary(candidate) {
   const selfModel = boundedText(candidate.formation?.selfModel ?? "", 900);
@@ -233,12 +250,14 @@ export function planChildhoodV4Admission({
       viewsToAdmit = 0;
       for (const item of summary.rawViews) {
         const meaning = normalizeIdentificationMeaning(item?.claim);
+        const from = typeof item?.from === "string" && item.from.trim() !== "" ? item.from.trim() : null;
+        const stance = from !== null && (item?.stance === "shares" || item?.stance === "turns_from") ? item.stance : null;
         const claimId = identityClaimId({
           threadId,
           reason,
           kind: "view",
           meaning,
-          claimPredicate: VIEW_CLAIM_PREDICATE,
+          claimPredicate: viewClaimPredicate({ from, stance }),
         });
         if (identityStore.listClaimHistory(threadId, claimId).length === 0) {
           viewsToAdmit += 1;
@@ -618,17 +637,23 @@ export function admitChildhoodV4Candidate({
     }
 
     // 7b. Admit grounded childhood views (docs/operations/views-design.md) as
-    // private `self_authored_identity` assertions (`kind: "view"`, predicate
-    // `holds_view`), carrying provenanceClass from provenanceKind, concerns for
-    // Mind selection, and admitted autobiographical memory IDs.
+    // private `self_authored_identity` assertions (`kind: "view"`), carrying
+    // `from` and `stance` (`shares` | `turns_from` | null) structurally in
+    // `claimPredicate`, provenanceClass from provenanceKind (defaulting to
+    // `relational` when taken from a person), concerns for Mind selection, and
+    // admitted autobiographical memory IDs.
     let viewsAdmitted = 0;
     const rawViews = Array.isArray(candidate.formation?.views) ? candidate.formation.views : [];
     for (const item of rawViews) {
       const meaning = normalizeIdentificationMeaning(item?.claim);
       if (!meaning) continue;
+      const from = typeof item?.from === "string" && item.from.trim() !== "" ? item.from.trim() : null;
+      const stance = from !== null && (item?.stance === "shares" || item?.stance === "turns_from")
+        ? item.stance
+        : null;
       const provenanceClass = ALLOWED_IDENTIFICATION_PROVENANCE.has(item?.provenanceKind)
         ? item.provenanceKind
-        : "historical_experienced";
+        : (from !== null ? "relational" : "historical_experienced");
       const mappedRefs = Array.isArray(item?.sourceMemoryRefs)
         ? item.sourceMemoryRefs.map((ref) => memoryIdByRef.get(String(ref))).filter(Boolean)
         : [];
@@ -636,12 +661,13 @@ export function admitChildhoodV4Candidate({
       const concerns = Array.isArray(item?.concerns)
         ? [...new Set(item.concerns.filter((c) => IDENTITY_CONCERNS.includes(c)))].slice(0, MAX_IDENTITY_CONCERNS)
         : [];
+      const claimPredicate = viewClaimPredicate({ from, stance });
       const claimId = identityClaimId({
         threadId,
         reason,
         kind: "view",
         meaning,
-        claimPredicate: VIEW_CLAIM_PREDICATE,
+        claimPredicate,
       });
       if (identityStore.listClaimHistory(threadId, claimId).length > 0) continue;
       const assertionId = identityAssertionId({
@@ -657,7 +683,7 @@ export function admitChildhoodV4Candidate({
         threadId,
         domain: "self_authored_identity",
         kind: "view",
-        claimPredicate: VIEW_CLAIM_PREDICATE,
+        claimPredicate,
         ...(concerns.length > 0 ? { concerns } : {}),
         meaning,
         provenanceClass,

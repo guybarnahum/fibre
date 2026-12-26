@@ -309,15 +309,27 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
       views: [
         {
           claim: "A family that borrows never gets free of it.",
-          provenanceKind: "upbringing_cultural",
+          from: "Uncle Tesfaye",
+          stance: "shares",
+          provenanceKind: "relational",
           concerns: ["money_and_property", "family_and_care"],
           sourceMemoryRefs: ["mem_ep_1"],
         },
         {
           claim: "Work done with your hands cannot be taken from you.",
-          provenanceKind: "historical_experienced",
+          from: "Father Bekele",
+          stance: "turns_from",
+          provenanceKind: "relational",
           concerns: ["work_and_craft"],
           sourceMemoryRefs: ["mem_ep_1", "mem_ep_3"],
+        },
+        {
+          claim: "Quiet alleys hold better work than main roads.",
+          from: null,
+          stance: null,
+          provenanceKind: "historical_experienced",
+          concerns: ["work_and_craft"],
+          sourceMemoryRefs: ["mem_ep_3"],
         },
       ],
     },
@@ -424,7 +436,7 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
     assert.equal(admA.interestsAdmitted, 2);
     assert.equal(admA.skillsAdmitted, 1);
     assert.equal(admA.identificationsAdmitted, 3);
-    assert.equal(admA.viewsAdmitted, 2);
+    assert.equal(admA.viewsAdmitted, 3);
     assert.equal(admA.feltLedgerRowsAdmitted, 2);
     assert.equal(admA.livelihoodAdmitted, false, "admission leaves livelihood for Day-1 endogenous formLivelihood");
     assert.match(admA.startingSituationId ?? "", /^sit_/u, "admission establishes a fresh starting CurrentSituation");
@@ -497,12 +509,22 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
       assert.equal(selfDeed?.provenanceClass, "historical_experienced");
       assert.equal(selfDeed?.concerns, undefined, "pre-Q3 identifications without concerns remain valid with concerns omitted");
       const admittedViews = idView.assertions.filter((a) => a.domain === "self_authored_identity" && a.kind === "view");
-      assert.equal(admittedViews.length, 2, "all grounded childhood views admitted as private self_authored_identity / view");
-      assert.ok(admittedViews.every((a) => a.claimPredicate?.predicate === "holds_view" && a.visibility === "private" && a.behavioralStatus === "candidate_causal"));
+      assert.equal(admittedViews.length, 3, "all grounded childhood views admitted as private self_authored_identity / view");
+      assert.ok(admittedViews.every((a) => a.visibility === "private" && a.behavioralStatus === "candidate_causal"));
       const borrowView = admittedViews.find((a) => a.meaning.includes("borrows"));
-      assert.equal(borrowView?.provenanceClass, "upbringing_cultural");
+      assert.equal(borrowView?.claimPredicate?.predicate, "shares_view_with");
+      assert.equal(borrowView?.claimPredicate?.object, "Uncle Tesfaye");
+      assert.equal(borrowView?.provenanceClass, "relational");
       assert.deepEqual(borrowView?.concerns, ["money_and_property", "family_and_care"]);
       assert.equal(borrowView?.sourceReferences.length, 1);
+      const handsView = admittedViews.find((a) => a.meaning.includes("hands"));
+      assert.equal(handsView?.claimPredicate?.predicate, "turns_from_view_of");
+      assert.equal(handsView?.claimPredicate?.object, "Father Bekele");
+      assert.equal(handsView?.provenanceClass, "relational");
+      const ownView = admittedViews.find((a) => a.meaning.includes("Quiet alleys"));
+      assert.equal(ownView?.claimPredicate?.predicate, "holds_view");
+      assert.equal(ownView?.claimPredicate?.object, "lived_world");
+      assert.equal(ownView?.provenanceClass, "historical_experienced");
       assert.equal(ids.verifyThreadIdentityIntegrity("thr_lab_001").ok, true);
 
       // Childhood felt ledger admitted with historical `at` preserved under `recorded_at >= lifeEpoch`,
@@ -603,7 +625,7 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
       threadId: "thr_lab_001",
       retractedAt: "2026-12-21T00:00:00.000Z",
     });
-    assert.equal(postRetract.retracted.identityAssertions, 5);
+    assert.equal(postRetract.retracted.identityAssertions, 6);
     assert.equal(postRetract.retracted.feltLedgerRows, 2);
     assert.equal(postRetract.remainingCurrent.formativeIdentityAssertions, 0);
     assert.equal(postRetract.remainingCurrent.feltLedgerRows, 0);
