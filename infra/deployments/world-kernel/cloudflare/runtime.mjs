@@ -14,6 +14,9 @@
 //     store opens; schema installation stays strictly in the operator deploy step.
 //   - Any startup failure closes every already-opened store handle cleanly.
 import {configureWorldOrganismPolicy} from "#services/world-kernel/src/lived-now-regulation.mjs";
+import {configureJourneys} from "#services/world-kernel/src/journeys.mjs";
+import {openJourneyStore} from "#services/world-kernel/src/journey-store.mjs";
+import {journeyBetween} from "#integrations/geography/google-routes.mjs";
 import {DEFAULT_ORGANISM_POLICY} from "#core/src/organism-policy.mjs";
 import { createCloudflareInfraDriver } from "#infra/providers/cloudflare";
 import { createWorkMarketClient } from "#services/work-market/src/index.mjs";
@@ -207,6 +210,10 @@ export function createWorldCloudflareRuntime({
     schemaReady:schemaManaged,
   });
   const worldStore = openWorldStore(worldStorage);
+  // Journeys (open-world plan, O6): timed by Google Maps Routes once per pair,
+  // kept as World facts; without the key World times none, as before.
+  const routesKey=typeof env?.GOOGLE_MAPS_ROUTES_API_KEY==="string"&&env.GOOGLE_MAPS_ROUTES_API_KEY.trim()?env.GOOGLE_MAPS_ROUTES_API_KEY.trim():null;
+  configureJourneys(routesKey===null?{}:{facts:openJourneyStore(worldStorage),route:(ask)=>journeyBetween({...ask,apiKey:routesKey})});
   // Ensure lived-now & lived-experience frontiers exist before any read-only
   // Observatory or directory opens in unmanaged/test runtimes. When the DO
   // schema is already installed (`schemaManaged === true`), both constructors

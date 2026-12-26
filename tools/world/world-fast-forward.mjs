@@ -328,6 +328,14 @@ async function main(argv) {
     livingLoopDecisions: o.livingLoopDecisions,
   });
   configureWorldOrganismPolicy(effectivePolicy);
+  // Journeys as deployed (open-world plan, O6): Google Maps Routes times each
+  // pair once, kept in this World's copy; without a key World times nothing.
+  const [{ configureJourneys }, { openJourneyStore }, { journeyBetween }] = await Promise.all([
+    import("../../services/world-kernel/src/journeys.mjs"), import("../../services/world-kernel/src/journey-store.mjs"),
+    import("../../integrations/geography/google-routes.mjs")]);
+  const routesKey = process.env.GOOGLE_MAPS_ROUTES_API_KEY?.trim() || null;
+  const journeyFacts = openJourneyStore(storage);
+  configureJourneys({ facts: journeyFacts, route: routesKey === null ? null : (ask) => journeyBetween({ ...ask, apiKey: routesKey }) });
   const manifest = await loadDeploymentManifest(join(ROOT, "infra/deployments/environments/cloudflare.yaml"));
   let liveOverrides = null;
   if (o.providerOverrides !== null || o.assertNoOverrides !== null) {
@@ -590,6 +598,12 @@ async function main(argv) {
     console.log("World code read the wall clock (a timing is harmless; World time from it is a leak):");
     for (const { site, reads } of report.wallClockReads.slice(0, 8)) console.log(`  ${reads}× ${site.replace(`${ROOT}/`, "")}`);
   }
+  const journeyCount = new DatabaseSync(path, { readOnly: true });
+  try {
+    const asked = journeyCount.prepare("SELECT COUNT(*) AS n FROM world_journeys").get().n;
+    const placed = journeyCount.prepare("SELECT COUNT(*) AS n FROM world_place_locations").get().n;
+    console.log(`journeys: ${asked} routes timed, ${placed} neighbourhoods placed${routesKey === null ? " (no GOOGLE_MAPS_ROUTES_API_KEY: World timed none)" : ""}`);
+  } finally { journeyCount.close(); }
   console.log(`evidence: ${dir.replace(`${ROOT}/`, "")}/ (report.json, events.jsonl, world.sqlite)`);
 }
 

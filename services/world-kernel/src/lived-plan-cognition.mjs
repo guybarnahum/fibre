@@ -1,5 +1,6 @@
 // Role in Fibre: Thread-owned daily Flight Plan formation grounded in Body
 // interoception, livelihood, appointments, city venues, and unfinished books.
+import { enactJourneys, waysOfGoing } from "./journeys.mjs";
 import { partOf, walkFolds } from "./place-containment.mjs";
 import { civilMoment, isTimeZone } from "#core/src/civil-time.mjs";
 import { projectDailyRhythm } from "./daily-rhythm.mjs";
@@ -36,6 +37,7 @@ const STOP_SCHEMA = Object.freeze({
     "wakefulness",
     "purpose",
     "travelFromPrevious",
+    "wayOfGoing",
   ],
   properties: {
     startAt: { type: "string" },
@@ -48,6 +50,7 @@ const STOP_SCHEMA = Object.freeze({
     wakefulness: { type:"string", enum:["awake","asleep","unknown"] },
     purpose: { type: "string", minLength: 1, maxLength: 500 },
     travelFromPrevious: { type: "string" },
+    wayOfGoing: { type: "string" },
   },
 });
 
@@ -511,6 +514,8 @@ export async function formPersonalLivedPlan({
     throw new TypeError("personal plan sourceStores.worldStore must expose getThread()");
   }
   const thread = worldStore.getThread(threadId);
+  const city = [places.find((place) => place.ref === startingPlaceRef), ...places]
+    .map((place) => waysOfGoing(place?.location ?? null)).find((found) => found !== null) ?? null;
   const dailyRhythm = timeZone === null
     ? null
     : projectDailyRhythm(thread?.genome?.runtimeBaselines ?? {});
@@ -528,6 +533,9 @@ export async function formPersonalLivedPlan({
         // Its own Body in words, and how each place is felt (C3).
         ...(body.length === 0 ? {} : { body:[...body] }),
         availablePlaces:places.map(place=>placesFelt.has(place.ref)?{...place,felt:placesFelt.get(place.ref)}:place),
+        // How people get around this city (data/world/ways.json): World times
+        // the journey by the way the Thread names (open-world plan, O6).
+        ...(city === null ? {} : { waysOfGoing:city.ways.map(way=>({ way:way.name, ...(way.note ? { note:way.note } : {}) })) }),
         ...(planningRejection===null?{}:{planningRejection}),
         ...(lastRecoveryFailure===null?{}:{lastRecoveryFailure}),
         ...(unobservedSince===null?{}:{unobservedSince}),
@@ -587,7 +595,11 @@ export async function formPersonalLivedPlan({
   const available=[...places,...discovery.places];
   const stops = discovery.stops.map((stop, index) =>
     normalizeCognitiveStop(stop, index, available, authoredAt, horizonEnd));
-  checkPlanTravel({threadId,stops,livedNowStore:sourceStores?.livedNowStore??null,cache:placeCache});
+  const livedNowStore=sourceStores?.livedNowStore??null;
+  await enactJourneys({threadId,stops,ways:discovery.stops.map(stop=>String(stop.wayOfGoing??"").trim()),city,at:authoredAt,livedNowStore,cache:placeCache,
+    folds:(previous,next)=>walkFolds({threadId,fromRef:previous.physicalPlaceRef,toRef:next.physicalPlaceRef,availableMs:0,livedNowStore,cache:placeCache})!==null,
+    fixed:(stop)=>workCommitments.some(item=>item.startAt===stop.startAt&&item.endAt===stop.endAt)});
+  checkPlanTravel({threadId,stops,livedNowStore,cache:placeCache});
   if (stops[0].startAt !== authoredAt) {
     throw new TypeError("personal plan cognition must cover the horizon start");
   }

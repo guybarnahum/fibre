@@ -1,0 +1,18 @@
+{
+  "schema": "fibre.city-ways.v1",
+  "about": "How people get around each city, as a Thread would choose: each way's name as people there say it, its physics class (foot: a walking route; road: a road route), how its door-to-door time compares with the class's route time (timeFactor: stops, detours, changes), and how long one typically waits for it. Route times come from a routing service (integrations/geography/google-routes.mjs); this file adds only what no service knows. Journeys within one neighbourhood are walked, in about aroundNeighbourhood.footMinutes. Reviewable: correct what a city is said to hold. Open-world plan, slice O6.",
+  "cities": {
+    "ET/Addis Ababa": {
+      "evidence": "authored by Claude Opus 5.5, Dec 26 2026, from general knowledge of Addis Ababa transport; estimates with ranges, to be corrected by people who know the city. Google Maps Routes has no transit for Addis (journey probe, Dec 26).",
+      "aroundNeighbourhood": { "footMinutes": 12, "rangeMinutes": [5, 25] },
+      "ways": [
+        { "name": "on foot", "class": "foot", "timeFactor": 1, "waitMinutes": 0, "note": "how most short trips are made" },
+        { "name": "minibus taxi", "class": "road", "timeFactor": 1.4, "waitMinutes": 10, "waitRangeMinutes": [3, 30], "note": "the blue-and-white shared minibuses on fixed routes, called out by a conductor; longer trips change at a hub such as Piassa, Megenagna or Merkato; cheap" },
+        { "name": "city bus", "class": "road", "timeFactor": 1.7, "waitMinutes": 15, "waitRangeMinutes": [5, 40], "note": "Anbessa and Sheger buses on main roads; cheapest, slow and crowded at rush hours" },
+        { "name": "light rail", "class": "road", "timeFactor": 1.2, "waitMinutes": 10, "waitRangeMinutes": [5, 20], "note": "two lines only: east-west from Ayat to Tor Hailoch, and north-south from Menelik II Square to Kality; walk to and from its stations" },
+        { "name": "bajaj", "class": "road", "timeFactor": 1.15, "waitMinutes": 3, "waitRangeMinutes": [1, 10], "note": "three-wheeled auto-rickshaw for short hops; kept off the main central roads, common at the city's edges" },
+        { "name": "ride-hail or contract taxi", "class": "road", "timeFactor": 1, "waitMinutes": 8, "waitRangeMinutes": [3, 20], "note": "RIDE or Feres by phone, or a contract taxi; door to door, costs many times a minibus fare" }
+      ]
+    }
+  }
+}

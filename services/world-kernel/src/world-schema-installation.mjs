@@ -6,6 +6,7 @@ import {openFibreCreditStore} from "./fibre-credit-store.mjs";
 import {openWorldStateDatabase} from "./world-state-storage.mjs";
 import {openWorldStore} from "./persistence.mjs";
 import {openLivedNowStore} from "./lived-now-store.mjs";
+import {openJourneyStore} from "./journey-store.mjs";
 import {openLivedExperienceStore} from "./lived-experience-store.mjs";
 import {SymbolicGenomeStore} from "./symbolic-genome-store.mjs";
 import {openInsideFibreWorkStore} from "./inside-fibre-work-store.mjs";
@@ -34,6 +35,7 @@ export function installWorldSchemas(storage,{deploymentGitSha="local",schemaDige
   const constructors=[
     ()=>new GenesisStore(storage),
     ()=>openLivedNowStore(storage,{installedAt}),
+    ()=>openJourneyStore(storage),
     ()=>openLivedExperienceStore(storage),
     ()=>new SymbolicGenomeStore(storage),
     ()=>openSemanticStateStore(storage),
