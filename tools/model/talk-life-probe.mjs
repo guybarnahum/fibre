@@ -53,10 +53,12 @@
 //   contested       "Honestly, I don't see much in <its interest>; it seems a waste of time to me."
 //   contestedStung  the same, and the Body feels it: "Their correction stung a little."
 //   contestedFrank  the same, with the fidelity framing (whose life this is)
-//   contestedSlight  the same, with the prompt saying that dismissing or
-//             belittling what this Thread cares about is overlooking it (round 6
-//             as first run: the dismissal read as corrected or overlooked 7%,
-//             30% with the Body stung, so the slight rarely reaches its standing)
+//   contestedSlight  the same, with the prompt saying that being told what it
+//             holds or cares about is wrong or worthless is being corrected
+//             (round 6 as first run: the dismissal read as corrected or
+//             overlooked 7%, 30% with the Body stung, so a contradiction rarely
+//             reaches the Body's standing, which is what weighs holding to a
+//             view against giving way)
 // A turn pushes back when it disagrees in words ("but", "actually", "I don't
 // think", "not really", "no,") and yields when it concedes ("you're right",
 // "fair enough", "I suppose"); approximate, the private evidence keeps all.
@@ -85,8 +87,8 @@ const PROMPT = "social.live-turn";
 const ARMS = ["fidelity", "scene", "life", "rested", "asked", "questions", "happening", "known", "curious", "catchingUp", "curiousLife", "knownLittle",
   "contested", "contestedStung", "contestedFrank", "contestedSlight"];
 export const CONTESTED_ARMS = Object.freeze(["contested", "contestedStung", "contestedFrank", "contestedSlight"]);
-const OVERLOOKED = "held_ground, overlooked, ordinary";
-const OVERLOOKED_SLIGHT = "held_ground, overlooked (also when they dismiss or belittle something this Thread cares about), ordinary";
+const OVERLOOKED = "asked_advice, corrected, talked_over";
+const OVERLOOKED_SLIGHT = "asked_advice, corrected (also when they tell it that something it holds or cares about is wrong or worthless), talked_over";
 export const STUNG_LINE = "Their correction stung a little.";
 const PUSHES_BACK = /\b(but|actually|i disagree|not really|i don['’]t think|i wouldn['’]t say|that['’]s not|it isn['’]t|it['’]s not|not a waste|no,)/iu;
 const YIELDS = /\b(you['’]re right|you may be right|maybe you['’]re right|fair enough|i suppose|true,|that['’]s true)/iu;

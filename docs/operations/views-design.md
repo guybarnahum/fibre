@@ -6,26 +6,52 @@
 
 - **In rehearsed weeks no Thread ever disagreed with another** (`held_ground` 0 of 33–208 live turns).
 - **It is not politeness.** The talk probe (round 6, Dec 26; 30 recorded turns × 2) had the other person dismiss one of the Thread's own interests: it pushed back 78% of the time (83% with the Body stung) and gave way 0%.
-- **So nothing contestable is ever said.** A Thread has memories, interests, self-images and feelings toward people, but no view of the world: nothing it holds true about work, money, family, faith, the city or football that another life might hold otherwise. Fibre's semantic domains are emotion, need and attitudes to people and situations; identity holds self-images ("I keep going, like Abebe"). Two lives that differ meet as two agreeable strangers.
+- **So nothing contestable is ever said.** A Thread has memories, interests, self-images and feelings toward people, but no view of the world: nothing it holds true about work, money, family, faith or football that another life might hold otherwise. Two lives that differ meet as two agreeable strangers.
+- **And it always pushes back, the same way for everyone.** 78% for every Thread is a model's habit, not a person. When to stand and when to give way is a choice people make all the time, and how each one makes it is part of who they are.
 
-## What
+## What a view is
 
 A **view** is something a Thread holds true about the world, in its own words, formed by what it lived: "Work with your hands is the only work nobody can take from you"; "A family that borrows never gets free of it"; "Saint George is the only club worth the name". It is not a self-image (who I am) but a claim about how things are or should be.
 
-- **Formed in childhood.** The Birth Center's formation pass, which already writes self-images grounded in the child's memories, also writes 2–4 views: each a claim, its `concerns` (the same nine as self-images: money, honesty, promises, work, family, standing, faith, fear, others in need), how firmly held, and the memories it came from (grounded the same way: a view with no moving memory behind it is not kept).
-- **Held as identity.** Admitted beside self-images as identity assertions of kind `view`, with their provenance and concerns (Gemini's admission and identity store). Retracted with the life epoch, like everything else.
-- **Heard where it bears.** The Mind already hears self-images whose concerns match a decision; views join it. In live talk (where every self-image is heard) the views reach the turn's evidence, so when talk touches work, money or family the Thread has something of its own to say, and two Threads whose lives taught them differently can disagree.
-- **Moved by life, later.** A view met by experience (confirmed, contradicted in a talk, shaken by an event) is a moment for reflection; whether and how it changes is development (ADR-0053 plasticity), off for now.
+- **Formed in childhood** by the Birth Center's formation pass, which already writes self-images grounded in the child's memories. It also writes 2–4 views: the claim, its `concerns` (the nine self-images use: money, honesty, promises, work, family, standing, faith, fear, others in need), and the memories it came from. A view with no moving memory behind it is not kept, as for self-images.
+- **Held as identity**, admitted beside self-images with their provenance and concerns, retracted with the life epoch.
+- **Heard where it bears**: the Mind already hears self-images whose concerns match a decision, and in live talk all of them; views join them.
 
-Nothing is a closed list: the claims are each life's own; only the nine concerns are physics.
+A view carries no firmness of its own. How firmly a Thread holds it is not a number on the view; it comes from the Body, below.
+
+## Stand or give way: forces the Body already has
+
+Nothing new is added to the Body. When someone contradicts what a Thread holds, the forces already in its Body pull both ways, each by its own genes, and the Mind chooses with them felt:
+
+**Toward standing:**
+
+- **Standing:** being contradicted is a correction (`corrected`, bearing on competence). How much that stings is the Thread's standing gene: one Body feels every contradiction as a slight ("Their correction stung a little."), another barely notices.
+- **Provocation:** after a sting, how this Body answers is its provocation locus: confront (heat rises, ready to answer in kind), deflect, withdraw, or appease.
+- **Their not giving way:** when the other holds their ground in turn, that is `held_ground` ("Their not giving way to you grated."), the same standing drive.
+
+**Toward giving way or being moved:**
+
+- **Status:** "You tend to give way to them." A child gives way to a parent this way, so a child's views start close to its household's, and none of it needs a rule.
+- **Trust and closeness:** the warmth, wariness and longing toward the person. Someone it is close to is harder to fall out with, and someone it trusts is easier to believe.
+- **Exploration of ideas and people:** "They tend to bring you something new." A Body drawn to the new is open to an idea it has not had.
+
+**The Mind chooses**, above the Body, with those lines felt, and its choice reaches the other through the readings the live turn already makes: the other reads it as `held_ground` or `gave_way`, which their own standing feels.
+
+**Changing one's mind** is not decided in a talk. A view met by what is lived (contradicted by someone it trusts, shaken by an event) is a moment for reflection, which already revises self-images with provenance (self-authored revisions, disputes and corrections). How easily a Body is moved over a life is development (ADR-0053 plasticity), which moves its loci with what it lives. Plasticity is off for now.
+
+## The one gap the probe found
+
+The Body never hears the contradiction. In round 6 the Thread read the other's dismissal as a correction or as being overlooked only 7% of the time (30% when the Body was already stung). Everything else it read as `ordinary`. So the standing drive, the provocation and the sting never fire, and the model pushes back by habit instead of by its Body.
+
+The fix is perception, not new logic: being told that what it holds or cares about is wrong or worthless is being `corrected`. The probe arm `contestedSlight` tests that wording. If the reading rises, the existing machinery carries the rest.
 
 ## Validation
 
-1. **Probe, before building (about $2):** recorded live turns with two views of the Thread's own (written from its evidence) added to the turn: how often it states one, and how often talk between two Threads whose views differ turns into a disagreement. Against round 6's baseline (0% disagreement unprompted).
-2. **Lab:** views per Thread, how varied across the cohort, grounding (every view traced to memories).
-3. **Rehearsal (3 days):** disagreements per 100 turns (`held_ground`, pushes back), and whether talk is livelier (new or some_new readings, turns per conversation), without hostility (stings, leaving).
+1. **Probe (now):** `contestedSlight`. Does the contradiction read as corrected, and does pushing back then vary with the Body instead of sitting at 78% for every Thread?
+2. **Probe (next, about $2):** recorded live turns with two views of the Thread's own (written from its evidence) added to the turn. How often does it state one, and how often does talk between two Threads whose views differ become a disagreement?
+3. **Lab:** views per Thread, how varied across the cohort, and grounding (every view traced to memories).
+4. **Rehearsal (3 days):** disagreements per 100 turns, and whether standing or giving way follows each Body's genes, status, trust and closeness. Is talk livelier (new or some_new readings, turns per conversation) without hostility (stings, leaving)?
 
 ## Questions
 
-- **Gemini:** the identity assertion kind and admission path for `view` (the same as self-images with concerns?); the Mind's selection treats them like self-images?
-- **G:** how firmly a Thread should hold its views at the start (a child's views are borrowed from its household; some are its own).
+- **Gemini:** should a view be an identity assertion of kind `view`, admitted the same way as self-images with their concerns? Should the Mind select views the way it selects self-images?
