@@ -129,6 +129,23 @@ function verifyPostReGenesisContinuity({
     if (idIntegrity.ok !== true) {
       issues.push(`identity ledger integrity failed (${idIntegrity.issues?.join("; ") ?? "unknown"})`);
     }
+    const identityView = identityStore.getCurrentIdentityView(threadId);
+    const activeIdentifications = (identityView?.assertions ?? []).filter(
+      (a) => a.domain === "self_authored_identity" && a.kind === "identification" && (a.status ?? "current") === "current",
+    );
+    const activeViews = (identityView?.assertions ?? []).filter(
+      (a) => a.domain === "self_authored_identity" && a.kind === "view" && (a.status ?? "current") === "current",
+    );
+    if ((admitted.identificationsAdmitted ?? 0) > 0 && activeIdentifications.length < admitted.identificationsAdmitted) {
+      issues.push(`active identifications (${activeIdentifications.length}) below admitted count (${admitted.identificationsAdmitted})`);
+    }
+    if ((admitted.viewsAdmitted ?? 0) > 0 && activeViews.length < admitted.viewsAdmitted) {
+      issues.push(`active views (${activeViews.length}) below admitted count (${admitted.viewsAdmitted})`);
+    }
+    const preEpochViews = activeViews.filter((a) => Date.parse(a.recordedAt) < Date.parse(reGenesisAt));
+    if (preEpochViews.length > 0) {
+      issues.push(`${preEpochViews.length} pre-epoch views still active`);
+    }
     const epoch = experienceStore.latestLifeEpoch(threadId);
     if (epoch === null || Date.parse(epoch) < Date.parse(reGenesisAt)) {
       issues.push(`life epoch (${epoch}) did not advance to ${reGenesisAt}`);
@@ -181,6 +198,8 @@ function verifyPostReGenesisContinuity({
       }),
       activeCounts: Object.freeze({
         feltLedgerRows: activeFeltLedger.length,
+        identifications: activeIdentifications.length,
+        views: activeViews.length,
         interests: experienceStore.listCurrentInterests(threadId, { limit: 100 }).length,
         skills: experienceStore.listCurrentSkills(threadId, { limit: 100 }).length,
         hasLivelihood: experienceStore.getCurrentLivelihood(threadId) !== null,
@@ -424,6 +443,7 @@ export async function executeThreadReGenesis({
     && admitted.interestsAdmitted === 0
     && admitted.skillsAdmitted === 0
     && admitted.identificationsAdmitted === 0
+    && (admitted.viewsAdmitted ?? 0) === 0
     && admitted.feltLedgerRowsAdmitted === 0
     && !admitted.livelihoodAdmitted
     && !admitted.startingSituationCreated;

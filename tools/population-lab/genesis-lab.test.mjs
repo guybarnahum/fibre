@@ -305,6 +305,20 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
           sourceMemoryRefs: ["mem_ep_3"],
         },
       ],
+      views: [
+        {
+          claim: "A family that borrows never gets free of it.",
+          provenanceKind: "upbringing_cultural",
+          concerns: ["money_and_property", "family_and_care"],
+          sourceMemoryRefs: ["mem_ep_1"],
+        },
+        {
+          claim: "Work done with your hands cannot be taken from you.",
+          provenanceKind: "historical_experienced",
+          concerns: ["work_and_craft"],
+          sourceMemoryRefs: ["mem_ep_1", "mem_ep_3"],
+        },
+      ],
     },
     feltLedger: [
       {
@@ -409,6 +423,7 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
     assert.equal(admA.interestsAdmitted, 2);
     assert.equal(admA.skillsAdmitted, 1);
     assert.equal(admA.identificationsAdmitted, 3);
+    assert.equal(admA.viewsAdmitted, 2);
     assert.equal(admA.feltLedgerRowsAdmitted, 2);
     assert.equal(admA.livelihoodAdmitted, true);
     assert.match(admA.startingSituationId ?? "", /^sit_/u, "admission establishes a fresh starting CurrentSituation");
@@ -480,6 +495,13 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
       assert.equal(selfDeed?.claimPredicate?.object, "lived_self");
       assert.equal(selfDeed?.provenanceClass, "historical_experienced");
       assert.equal(selfDeed?.concerns, undefined, "pre-Q3 identifications without concerns remain valid with concerns omitted");
+      const admittedViews = idView.assertions.filter((a) => a.domain === "self_authored_identity" && a.kind === "view");
+      assert.equal(admittedViews.length, 2, "all grounded childhood views admitted as private self_authored_identity / view");
+      assert.ok(admittedViews.every((a) => a.claimPredicate?.predicate === "holds_view" && a.visibility === "private" && a.behavioralStatus === "candidate_causal"));
+      const borrowView = admittedViews.find((a) => a.meaning.includes("borrows"));
+      assert.equal(borrowView?.provenanceClass, "upbringing_cultural");
+      assert.deepEqual(borrowView?.concerns, ["money_and_property", "family_and_care"]);
+      assert.equal(borrowView?.sourceReferences.length, 1);
       assert.equal(ids.verifyThreadIdentityIntegrity("thr_lab_001").ok, true);
 
       // Childhood felt ledger admitted with historical `at` preserved under `recorded_at >= lifeEpoch`,
@@ -570,16 +592,17 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
     assert.equal(repeat.interestsAdmitted, 0);
     assert.equal(repeat.skillsAdmitted, 0);
     assert.equal(repeat.identificationsAdmitted, 0);
+    assert.equal(repeat.viewsAdmitted, 0);
     assert.equal(repeat.feltLedgerRowsAdmitted, 0);
     assert.equal(repeat.startingPlaceRef, admA.startingPlaceRef);
 
-    // Retraction cleanly revokes admitted identifications and clamps prior-epoch felt ledger without deleting rows
+    // Retraction cleanly revokes admitted identifications and views and clamps prior-epoch felt ledger without deleting rows
     const postRetract = retractThreadForPilotReGenesis({
       storage: copyStorage,
       threadId: "thr_lab_001",
       retractedAt: "2026-12-21T00:00:00.000Z",
     });
-    assert.equal(postRetract.retracted.identityAssertions, 3);
+    assert.equal(postRetract.retracted.identityAssertions, 5);
     assert.equal(postRetract.retracted.feltLedgerRows, 2);
     assert.equal(postRetract.remainingCurrent.formativeIdentityAssertions, 0);
     assert.equal(postRetract.remainingCurrent.feltLedgerRows, 0);

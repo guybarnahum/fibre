@@ -124,13 +124,13 @@ export function formatGenesisLabReport(result) {
       "",
       "## Gate 2 Snapshot Admission Summary",
       "",
-      "| Thread | Birth Date | Places | Household | Memories (Core) | Interests | Skills | Identifications | Felt Ledger | Livelihood |",
-      "|---|---|---:|---:|---:|---:|---:|---:|---:|---|",
+      "| Thread | Birth Date | Places | Household | Memories (Core) | Interests | Skills | Identifications | Views | Felt Ledger | Livelihood |",
+      "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|",
     );
     for (const a of result.admissions) {
       const t = result.cohort.find((c) => c.threadId === a.threadId);
       lines.push(
-        `| ${t?.name ?? a.threadId} | ${a.birthDate ?? "—"} | ${a.placesAdmitted} | ${a.householdRelationsAdmitted} | ${a.memoriesAdmitted} (${a.coreMemoriesAdmitted}) | ${a.interestsAdmitted} | ${a.skillsAdmitted} | ${a.identificationsAdmitted ?? 0} | ${a.feltLedgerRowsAdmitted ?? 0} | ${a.livelihoodAdmitted ? "yes" : "reused"} |`,
+        `| ${t?.name ?? a.threadId} | ${a.birthDate ?? "—"} | ${a.placesAdmitted} | ${a.householdRelationsAdmitted} | ${a.memoriesAdmitted} (${a.coreMemoriesAdmitted}) | ${a.interestsAdmitted} | ${a.skillsAdmitted} | ${a.identificationsAdmitted ?? 0} | ${a.viewsAdmitted ?? 0} | ${a.feltLedgerRowsAdmitted ?? 0} | ${a.livelihoodAdmitted ? "yes" : "reused"} |`,
       );
     }
   }

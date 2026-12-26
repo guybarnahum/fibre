@@ -12,6 +12,7 @@ import { openLivedNowStore } from "../src/lived-now-store.mjs";
 import { openLivedExperienceStore } from "../src/lived-experience-store.mjs";
 import { openAutobiographicalMemoryStore } from "../src/autobiographical-memory-store.mjs";
 import { openIdentityStore } from "../src/identity-store.mjs";
+import { viewsOf } from "../src/decision-voices.mjs";
 import { SymbolicGenomeStore } from "../src/symbolic-genome-store.mjs";
 import { buildDeNovoSymbolicGenome } from "../src/symbolic-genome-domain.mjs";
 import {
@@ -220,6 +221,20 @@ function sampleV4Candidate({ threadId, name, birthDate = "1991-06-14", entryAge 
           sourceMemoryRefs: ["mem_core_1"],
         },
       ],
+      views: [
+        {
+          claim: "Work with your hands is the only work nobody can take from you.",
+          provenanceKind: "upbringing_cultural",
+          concerns: ["work_and_craft", "money_and_property"],
+          sourceMemoryRefs: ["mem_core_1"],
+        },
+        {
+          claim: "Repairing what already exists beats throwing it away.",
+          provenanceKind: "historical_experienced",
+          concerns: ["work_and_craft"],
+          sourceMemoryRefs: ["mem_2"],
+        },
+      ],
     },
     feltLedger: [
       {
@@ -350,6 +365,7 @@ test("re-genesis apply path enforces resting, identity/genome, chronology guards
     assert.equal(dryBody.planned.admit.memoriesAdmitted, 2);
     assert.equal(dryBody.planned.admit.coreMemoriesAdmitted, 1);
     assert.equal(dryBody.planned.admit.identificationsAdmitted, 1);
+    assert.equal(dryBody.planned.admit.viewsAdmitted, 2);
     assert.equal(dryBody.planned.admit.feltLedgerRowsAdmitted, 1);
     assert.equal(dryBody.planned.admit.startingSituationWillCreate, true);
     assert.equal(dryBody.ageAnchor.required, true, "entryAge 35 flags required age anchor");
@@ -377,14 +393,41 @@ test("re-genesis apply path enforces resting, identity/genome, chronology guards
     assert.equal(applyBody.admitted.memoriesAdmitted, 2);
     assert.equal(applyBody.admitted.memoriesCreated, 2);
     assert.equal(applyBody.admitted.identificationsAdmitted, 1);
+    assert.equal(applyBody.admitted.viewsAdmitted, 2);
     assert.equal(applyBody.admitted.feltLedgerRowsAdmitted, 1);
     assert.match(applyBody.admitted.startingPlaceRef, /^wpl_/u);
     assert.equal(applyBody.presentation.reconciled, true);
     assert.equal(applyBody.fidReissue.complete, true);
     assert.equal(applyBody.verification.ok, true);
+    assert.equal(applyBody.verification.activeCounts.identifications, 1);
+    assert.equal(applyBody.verification.activeCounts.views, 2);
     assert.equal(applyBody.verification.civil.genomeDigest, seeded.genomeDigest);
     assert.equal(applyBody.verification.preEpochBodyCounts.engagementReadings, 0);
     assert.equal(applyBody.verification.preEpochBodyCounts.toldOfLife, 0);
+    const postIds = openIdentityStore(storage);
+    try {
+      const idView = postIds.getCurrentIdentityView(threadId);
+      const admittedViews = viewsOf(idView);
+      assert.equal(admittedViews.length, 2, "viewsOf reads admitted childhood views");
+      const rawViewAssertions = idView.assertions.filter((a) => a.domain === "self_authored_identity" && a.kind === "view");
+      assert.equal(rawViewAssertions.length, 2);
+      for (const a of rawViewAssertions) {
+        assert.equal(a.claimPredicate?.predicate, "holds_view");
+        assert.equal(a.visibility, "private");
+        assert.equal(a.behavioralStatus, "candidate_causal");
+        assert.ok(a.sourceReferences.every((ref) => ref.startsWith("mem_")), "view sources map to admitted memory IDs");
+      }
+      assert.deepEqual(
+        rawViewAssertions.map((a) => a.provenanceClass).sort(),
+        ["historical_experienced", "upbringing_cultural"],
+      );
+      assert.deepEqual(
+        admittedViews.find((v) => v.claim.includes("hands"))?.concerns,
+        ["work_and_craft", "money_and_property"],
+      );
+    } finally {
+      postIds.close?.();
+    }
     const postExp = openLivedExperienceStore(storage);
     try {
       assert.equal(postExp.countToldOfLife(threadId, "thr_other_v3_peer"), 0);
@@ -409,6 +452,7 @@ test("re-genesis apply path enforces resting, identity/genome, chronology guards
     assert.equal(replayBody.retracted.retracted.memories, 0, "replay must never retract newly admitted v4 memories");
     assert.equal(replayBody.admitted.memoriesCreated, 0, "replay writes zero new memories");
     assert.equal(replayBody.admitted.identificationsAdmitted, 0);
+    assert.equal(replayBody.admitted.viewsAdmitted, 0);
     assert.equal(replayBody.admitted.feltLedgerRowsAdmitted, 0);
     assert.equal(replayBody.verification.ok, true);
     assert.deepEqual(tableCounts(dbPath), countsAfterApply, "idempotent replay must not add duplicate rows");
@@ -430,6 +474,7 @@ test("re-genesis apply path enforces resting, identity/genome, chronology guards
     assert.equal(resumed.ok, true);
     assert.equal(resumed.admitted.memoriesAdmitted, 2);
     assert.equal(resumed.admitted.identificationsAdmitted, 1);
+    assert.equal(resumed.admitted.viewsAdmitted, 2);
     assert.equal(resumed.ageAnchor.required, false, "entryAge 24 stays within canonical 25 window");
     assert.equal(resumed.verification.ok, true);
   } finally {

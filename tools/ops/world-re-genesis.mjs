@@ -169,7 +169,7 @@ function summarizeEntryResult(entry, status, body, { heldFidForAgeAnchor = false
     const anchor = body.ageAnchor?.required
       ? `anchor@${body.ageAnchor.targetAgeYears} (Admin Age Anchor + FID Photo Correction)`
       : "no-anchor (FID auto-reissue OK)";
-    return `  DRY-RUN  ${entry.name} (${shortId}) · retract mem=${r.memories} rel=${r.lifeRelations} pl=${r.placeEpisodes} int=${r.interests} body=${r.readings + r.engagementReadings + r.perceivedRegard + r.liveHappenings} · admit dob=${a.priorBirthDate}->${a.birthDate} mem=${a.memoriesAdmitted}(core=${a.coreMemoriesAdmitted}) id=${a.identificationsAdmitted} ledger=${a.feltLedgerRowsAdmitted} · ${anchor} · wrote=false`;
+    return `  DRY-RUN  ${entry.name} (${shortId}) · retract mem=${r.memories} rel=${r.lifeRelations} pl=${r.placeEpisodes} int=${r.interests} body=${r.readings + r.engagementReadings + r.perceivedRegard + r.liveHappenings} · admit dob=${a.priorBirthDate}->${a.birthDate} mem=${a.memoriesAdmitted}(core=${a.coreMemoriesAdmitted}) id=${a.identificationsAdmitted} views=${a.viewsAdmitted ?? 0} ledger=${a.feltLedgerRowsAdmitted} · ${anchor} · wrote=false`;
   }
   const r = body.retracted.retracted;
   const a = body.admitted;
@@ -179,7 +179,7 @@ function summarizeEntryResult(entry, status, body, { heldFidForAgeAnchor = false
       ? `fid=rev${body.fidReissue.credential?.revision ?? "?"}`
       : "no-anchor";
   const tag = body.idempotentReplay ? "REPLAY  " : "APPLIED ";
-  return `  ${tag} ${entry.name} (${shortId}) · retracted mem=${r.memories} pl=${r.placeEpisodes} epoch=${r.lifeEpoch} · admitted dob=${a.birthDate} mem=${a.memoriesAdmitted} id=${a.identificationsAdmitted} ledger=${a.feltLedgerRowsAdmitted} · start=${a.startingPlaceRef ? "home" : "none"} · ${anchor} · verify=${body.verification?.ok === true ? "OK" : "FAIL"}`;
+  return `  ${tag} ${entry.name} (${shortId}) · retracted mem=${r.memories} pl=${r.placeEpisodes} epoch=${r.lifeEpoch} · admitted dob=${a.birthDate} mem=${a.memoriesAdmitted} id=${a.identificationsAdmitted} views=${a.viewsAdmitted ?? 0} ledger=${a.feltLedgerRowsAdmitted} · start=${a.startingPlaceRef ? "home" : "none"} · ${anchor} · verify=${body.verification?.ok === true ? "OK" : "FAIL"}`;
 }
 
 async function main(argv) {

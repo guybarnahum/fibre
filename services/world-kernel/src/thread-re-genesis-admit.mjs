@@ -127,6 +127,12 @@ function identificationClaimPredicate({ figure, stance }) {
   return { subject: "self", predicate, object };
 }
 
+const VIEW_CLAIM_PREDICATE = Object.freeze({
+  subject: "self",
+  predicate: "holds_view",
+  object: "lived_world",
+});
+
 function normalizedCandidateSummary(candidate) {
   const selfModel = boundedText(candidate.formation?.selfModel ?? "", 900);
   const rawMemories = (Array.isArray(candidate.memories) ? candidate.memories : [])
@@ -137,6 +143,8 @@ function normalizedCandidateSummary(candidate) {
   const rawSkills = (Array.isArray(candidate.formation?.skills) ? candidate.formation.skills : [])
     .filter((item) => boundedText(typeof item === "string" ? item : (item?.skill ?? item?.name ?? ""), 120).length > 0);
   const rawIdentifications = (Array.isArray(candidate.formation?.identifications) ? candidate.formation.identifications : [])
+    .filter((item) => normalizeIdentificationMeaning(item?.claim).length > 0);
+  const rawViews = (Array.isArray(candidate.formation?.views) ? candidate.formation.views : [])
     .filter((item) => normalizeIdentificationMeaning(item?.claim).length > 0);
   const rawFeltLedger = (Array.isArray(candidate.feltLedger) ? candidate.feltLedger : [])
     .filter((row) => row && typeof row === "object");
@@ -162,6 +170,7 @@ function normalizedCandidateSummary(candidate) {
     rawInterests,
     rawSkills,
     rawIdentifications,
+    rawViews,
     rawFeltLedger,
     validMembers,
     placesCount,
@@ -203,6 +212,7 @@ export function planChildhoodV4Admission({
     const alreadyAtEpoch = existingEpoch === reGenesisAt;
 
     let identificationsToAdmit = summary.rawIdentifications.length;
+    let viewsToAdmit = summary.rawViews.length;
     if (alreadyAtEpoch) {
       identificationsToAdmit = 0;
       for (const item of summary.rawIdentifications) {
@@ -218,6 +228,20 @@ export function planChildhoodV4Admission({
         });
         if (identityStore.listClaimHistory(threadId, claimId).length === 0) {
           identificationsToAdmit += 1;
+        }
+      }
+      viewsToAdmit = 0;
+      for (const item of summary.rawViews) {
+        const meaning = normalizeIdentificationMeaning(item?.claim);
+        const claimId = identityClaimId({
+          threadId,
+          reason,
+          kind: "view",
+          meaning,
+          claimPredicate: VIEW_CLAIM_PREDICATE,
+        });
+        if (identityStore.listClaimHistory(threadId, claimId).length === 0) {
+          viewsToAdmit += 1;
         }
       }
     }
@@ -249,6 +273,7 @@ export function planChildhoodV4Admission({
       interestsAdmitted: Math.max(0, summary.rawInterests.length - existingInterests),
       skillsAdmitted: Math.max(0, summary.rawSkills.length - existingSkills),
       identificationsAdmitted: identificationsToAdmit,
+      viewsAdmitted: viewsToAdmit,
       feltLedgerRowsAdmitted: Math.max(0, summary.rawFeltLedger.length - existingFeltLedger),
       livelihoodAdmitted: Boolean(summary.selfModel) && !hasLivelihood,
       startingSituationWillCreate: summary.placesCount > 0 && !hasPostEpochSituation,
@@ -612,6 +637,72 @@ export function admitChildhoodV4Candidate({
       identificationsAdmitted += 1;
     }
 
+    // 7b. Admit grounded childhood views (docs/operations/views-design.md) as
+    // private `self_authored_identity` assertions (`kind: "view"`, predicate
+    // `holds_view`), carrying provenanceClass from provenanceKind, concerns for
+    // Mind selection, and admitted autobiographical memory IDs.
+    let viewsAdmitted = 0;
+    const rawViews = Array.isArray(candidate.formation?.views) ? candidate.formation.views : [];
+    for (const item of rawViews) {
+      const meaning = normalizeIdentificationMeaning(item?.claim);
+      if (!meaning) continue;
+      const provenanceClass = ALLOWED_IDENTIFICATION_PROVENANCE.has(item?.provenanceKind)
+        ? item.provenanceKind
+        : "historical_experienced";
+      const mappedRefs = Array.isArray(item?.sourceMemoryRefs)
+        ? item.sourceMemoryRefs.map((ref) => memoryIdByRef.get(String(ref))).filter(Boolean)
+        : [];
+      const sourceReferences = [...new Set(mappedRefs.length > 0 ? mappedRefs : fallbackEvidence)];
+      const concerns = Array.isArray(item?.concerns)
+        ? [...new Set(item.concerns.filter((c) => IDENTITY_CONCERNS.includes(c)))].slice(0, MAX_IDENTITY_CONCERNS)
+        : [];
+      const claimId = identityClaimId({
+        threadId,
+        reason,
+        kind: "view",
+        meaning,
+        claimPredicate: VIEW_CLAIM_PREDICATE,
+      });
+      if (identityStore.listClaimHistory(threadId, claimId).length > 0) continue;
+      const assertionId = identityAssertionId({
+        claimId,
+        revision: 1,
+        meaning,
+        recordedAt: stamp,
+      });
+      identityStore.recordAssertion({
+        assertionId,
+        claimId,
+        revision: 1,
+        threadId,
+        domain: "self_authored_identity",
+        kind: "view",
+        claimPredicate: VIEW_CLAIM_PREDICATE,
+        ...(concerns.length > 0 ? { concerns } : {}),
+        meaning,
+        provenanceClass,
+        authorship: {
+          kind: "thread_self_authored",
+          entityId: threadId,
+        },
+        sourceReferences,
+        effectiveAt: stamp,
+        recordedAt: stamp,
+        visibility: "private",
+        status: "current",
+        projectionClass: "self_model",
+        behavioralStatus: "candidate_causal",
+        admission: {
+          policy: { id: "birth_center_v4_view", version: "1" },
+          claimDiscipline: { ...IDENTITY_ATOMIC_CLAIM_POLICY },
+          admittedBy: BIRTH_CENTER_V4_ACTOR,
+          evidenceClassification: "exogenous",
+          sourceMode: "seed_import",
+        },
+      });
+      viewsAdmitted += 1;
+    }
+
     // 8. Admit childhood felt ledger rows into the Thread-private append-only
     // felt ledger, mapping `sourceRef` to the admitted autobiographical memory
     // ID where one exists and keeping the episode ID otherwise.
@@ -671,6 +762,7 @@ export function admitChildhoodV4Candidate({
       interestsAdmitted,
       skillsAdmitted,
       identificationsAdmitted,
+      viewsAdmitted,
       feltLedgerRowsAdmitted,
       livelihoodAdmitted,
       startingSituationId: startingSituation?.situationId ?? null,
