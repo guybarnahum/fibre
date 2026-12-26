@@ -87,10 +87,32 @@ export function recoverInterruptedEventTable(database) {
 function initializationFor(storage) {
   let initialization = INITIALIZATION_BY_STORAGE.get(storage);
   if (initialization === undefined) {
-    initialization = { recovered:false, migrated:false };
+    initialization = { recovered:false, migrated:false, lifeEpochs:new Map() };
     INITIALIZATION_BY_STORAGE.set(storage, initialization);
   }
   return initialization;
+}
+
+const FALLBACK_LIFE_EPOCHS = new WeakMap();
+
+function lifeEpochCacheFor(database) {
+  const init = INITIALIZATION_BY_DATABASE.get(database);
+  if (init !== undefined) {
+    if (init.lifeEpochs === undefined) init.lifeEpochs = new Map();
+    return init.lifeEpochs;
+  }
+  let cache = FALLBACK_LIFE_EPOCHS.get(database);
+  if (cache === undefined) {
+    cache = new Map();
+    FALLBACK_LIFE_EPOCHS.set(database, cache);
+  }
+  return cache;
+}
+
+export function invalidateThreadLifeEpoch(database, threadId = null) {
+  const cache = lifeEpochCacheFor(database);
+  if (threadId === null) cache.clear();
+  else cache.delete(threadId);
 }
 
 export function worldStateInitialization(database) {
@@ -111,13 +133,18 @@ export function worldTableExists(database,name){
 }
 
 // Latest append-only life-epoch boundary for a Thread (ADR-0053 pilot_re_genesis),
-// or null when the Thread has no retracted prior life epoch.
+// or null when the Thread has no retracted prior life epoch. Memoized per
+// storage/database session and invalidated when recordLifeEpoch writes.
 export function threadLifeEpoch(database,threadId){
+  const cache=lifeEpochCacheFor(database);
+  if(cache.has(threadId))return cache.get(threadId);
   if(!worldTableExists(database,"thread_life_epochs"))return null;
   try{
-    return database.prepare(
+    const startedAt=database.prepare(
       "SELECT started_at FROM thread_life_epochs WHERE thread_id=? ORDER BY started_at DESC LIMIT 1",
     ).get(threadId)?.started_at??null;
+    cache.set(threadId,startedAt);
+    return startedAt;
   }catch(error){
     if(String(error?.message??"").includes("no such table"))return null;
     throw error;

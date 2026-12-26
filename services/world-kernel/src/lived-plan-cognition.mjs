@@ -153,10 +153,10 @@ function planningPlaceFromWorld(reference, place) {
   });
 }
 
-function resolvePlaces(threadId, references, sourceStores) {
+function resolvePlaces(threadId, references, sourceStores, placeCache = new Map()) {
   return resolvedPlaces(threadId, references, sourceStores).map((place) => {
     // A part of a larger place is known as such: the yard of its home.
-    const holder = partOf({ threadId, ref: place.ref, livedNowStore: sourceStores.livedNowStore });
+    const holder = partOf({ threadId, ref: place.ref, livedNowStore: sourceStores.livedNowStore, cache: placeCache });
     return holder === null ? place : { ...place, partOf: holder };
   });
 }
@@ -327,13 +327,13 @@ function infeasibleTravelBetween(previous,next,index){
 // The positive gap is enacted as World transit by the existing scheduler.
 // Inside one place (the yard of home, another gallery of the museum) the
 // walk is short and part of the next stop (place-containment.mjs).
-export function checkPlanTravel({threadId,stops,livedNowStore}){
+export function checkPlanTravel({threadId,stops,livedNowStore,cache=new Map()}){
   for(let i=1;i<stops.length;i++){
     const previous=stops[i-1],next=stops[i];
     if(previous.physicalPlaceRef===next.physicalPlaceRef)continue;
     const availableMs=Date.parse(next.startAt)-Date.parse(previous.endAt);
     const walk=walkFolds({threadId,fromRef:previous.physicalPlaceRef,
-      toRef:next.physicalPlaceRef,availableMs,livedNowStore});
+      toRef:next.physicalPlaceRef,availableMs,livedNowStore,cache});
     if(walk!==null){
       next.travelFromPrevious??=walk.scale==="dwelling"?"A few steps within home.":"A short walk within the same place.";
       continue;
@@ -477,7 +477,8 @@ export async function formPersonalLivedPlan({
   if(planningRejection!==null)assertNonEmpty("personal plan planningRejection",planningRejection);
   if(unobservedSince!==null)assertIsoTimestamp("personal plan unobservedSince",unobservedSince);
   if(lastRecoveryFailure!==null)assertNonEmpty("personal plan lastRecoveryFailure",lastRecoveryFailure);
-  const places = resolvePlaces(threadId, availablePlaceRefs, sourceStores);
+  const placeCache = new Map();
+  const places = resolvePlaces(threadId, availablePlaceRefs, sourceStores, placeCache);
   if(!Array.isArray(cityGuidePlaces)||cityGuidePlaces.length>6
     ||cityGuidePlaces.some(place=>!places.some(available=>available.ref===place.ref))){
     throw new TypeError("City Guide may suggest only bounded available World places");
@@ -586,7 +587,7 @@ export async function formPersonalLivedPlan({
   const available=[...places,...discovery.places];
   const stops = discovery.stops.map((stop, index) =>
     normalizeCognitiveStop(stop, index, available, authoredAt, horizonEnd));
-  checkPlanTravel({threadId,stops,livedNowStore:sourceStores?.livedNowStore??null});
+  checkPlanTravel({threadId,stops,livedNowStore:sourceStores?.livedNowStore??null,cache:placeCache});
   if (stops[0].startAt !== authoredAt) {
     throw new TypeError("personal plan cognition must cover the horizon start");
   }

@@ -92,6 +92,7 @@ export { LivedNowConflictError, LivedNowNotFoundError };
 export class LivedNowStore {
   #database;
   #readOnly;
+  #verifiedThreads = new Map();
 
   constructor(storage, { readOnly = false, installedAt = null } = {}) {
     this.#readOnly = readOnly;
@@ -116,10 +117,11 @@ export class LivedNowStore {
 
   #requireThread(threadId) {
     assertId("threadId", threadId);
-    const row = this.#database.prepare(
-      "SELECT created_at FROM threads WHERE thread_id=?",
-    ).get(threadId);
+    const cached = this.#verifiedThreads.get(threadId);
+    if (cached !== undefined) return cached;
+    const row = this.#database.prepare("SELECT created_at FROM threads WHERE thread_id=?").get(threadId);
     if (row === undefined) throw new LivedNowNotFoundError(`Thread ${threadId} was not found`);
+    this.#verifiedThreads.set(threadId, row);
     return row;
   }
 
@@ -222,6 +224,7 @@ export class LivedNowStore {
 
   #requireFeasibleTravel(plan) {
     const points = new Map();
+    const placeCache = new Map();
     const point = (ref) => {
       if (!points.has(ref)) points.set(ref, this.#travelPoint(plan.subjectThreadId, ref));
       return points.get(ref);
@@ -231,7 +234,7 @@ export class LivedNowStore {
       const to = plan.stops[i];
       if (from.physicalPlaceRef === to.physicalPlaceRef) continue;
       const available = Date.parse(to.startAt) - Date.parse(from.endAt);
-      if (walkFolds({ threadId: plan.subjectThreadId, fromRef: from.physicalPlaceRef, toRef: to.physicalPlaceRef, availableMs: available, livedNowStore: this }) !== null) continue;
+      if (walkFolds({ threadId: plan.subjectThreadId, fromRef: from.physicalPlaceRef, toRef: to.physicalPlaceRef, availableMs: available, livedNowStore: this, cache: placeCache }) !== null) continue;
       // Distinct places outside one walkable container need elapsed transit time.
       if (plan.kind === "personal" && plan.materialization === undefined && available <= 0) {
         throw invalidFlightPlanTravel(

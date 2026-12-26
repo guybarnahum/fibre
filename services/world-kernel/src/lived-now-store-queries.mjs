@@ -406,7 +406,7 @@ export function listCurrentVenueSituations(database, { venueRef, at, limit = 8, 
       AND json_extract(s.record_json,'$.location.kind')='place'
       AND json_extract(s.record_json,'$.location.placeRef')=v.context_place_ref
       AND COALESCE(json_extract(s.record_json,'$.wakefulness'),'unknown')<>'asleep'
-      AND s.thread_id IN (SELECT thread_id FROM threads WHERE status<>'retired')
+      AND EXISTS (SELECT 1 FROM threads t WHERE t.thread_id=s.thread_id AND t.status<>'retired')
       AND NOT EXISTS (SELECT 1 FROM thread_life_rest life_rest WHERE life_rest.thread_id=s.thread_id)
     ORDER BY v.thread_id LIMIT ?
   `).all(at, at, venueRef, excludeThreadId, excludeThreadId, limit);

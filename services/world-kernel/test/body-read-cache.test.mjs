@@ -314,3 +314,113 @@ test("pass-scoped Body read cache produces bit-for-bit identical regulation fram
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("storage-level read trims memoize threadLifeEpoch with write invalidation, cache #requireThread, and avoid SCAN threads in venue occupancy", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fibre-storage-read-trims-"));
+  let world = null;
+  let livedNow = null;
+  let experience = null;
+  try {
+    const dbPath = join(dir, "world.sqlite");
+    const baseStorage = localWorldStateStorage(dbPath);
+    installWorldSchemas(baseStorage);
+
+    let epochQueries = 0;
+    let threadCheckQueries = 0;
+    const basePort = baseStorage.infraDriver.state;
+    const meteredStorage = {
+      ...baseStorage,
+      infraDriver: {
+        ...baseStorage.infraDriver,
+        state: {
+          ...basePort,
+          open(scopeId, opts) {
+            const db = basePort.open(scopeId, opts);
+            return {
+              ...db,
+              prepare(sql) {
+                const st = db.prepare(sql);
+                const norm = String(sql).replace(/\s+/gu, " ").trim();
+                const isEpoch = norm.includes("FROM thread_life_epochs WHERE thread_id=?");
+                const isThreadCheck = norm === "SELECT created_at FROM threads WHERE thread_id=?";
+                return Object.freeze({
+                  run(...params) { return st.run(...params); },
+                  get(...params) {
+                    if (isEpoch) epochQueries += 1;
+                    if (isThreadCheck) threadCheckQueries += 1;
+                    return st.get(...params);
+                  },
+                  all(...params) { return st.all(...params); },
+                });
+              },
+            };
+          },
+        },
+      },
+    };
+
+    world = openWorldStore(meteredStorage);
+    livedNow = openLivedNowStore(meteredStorage);
+    experience = openLivedExperienceStore(meteredStorage);
+
+    const seed = structuredClone(baseSeed);
+    seed.threadId = "thr_read_trim_a";
+    seed.identity.name = "Abebe";
+    world.seedThread(seed, { commandId: "cmd_trim_a", occurredAt: "2026-12-01T08:00:00.000Z" });
+
+    // 1. threadLifeEpoch memoizes across repeated reads and invalidates when recordLifeEpoch writes.
+    assert.equal(experience.latestLifeEpoch(seed.threadId), null);
+    assert.equal(experience.latestLifeEpoch(seed.threadId), null);
+    assert.equal(epochQueries, 1, "repeated life-epoch reads hit SQLite once per storage session");
+
+    experience.recordLifeEpoch({
+      threadId: seed.threadId,
+      startedAt: "2026-12-22T00:00:00.000Z",
+      reason: "pilot_re_genesis",
+      recordedAt: "2026-12-22T00:00:00.000Z",
+    });
+    assert.equal(experience.latestLifeEpoch(seed.threadId), "2026-12-22T00:00:00.000Z");
+    assert.equal(experience.latestLifeEpoch(seed.threadId), "2026-12-22T00:00:00.000Z");
+    assert.equal(epochQueries, 2, "recordLifeEpoch invalidates the memoized epoch immediately");
+
+    // 2. LivedNowStore.#requireThread memoizes verified threads across repeated lookups.
+    threadCheckQueries = 0;
+    livedNow.listKnownPlaces(seed.threadId);
+    livedNow.listKnownPlaces(seed.threadId);
+    livedNow.listHousehold(seed.threadId);
+    assert.equal(threadCheckQueries, 1, "verified threadId is checked once per LivedNowStore instance");
+
+    // 3. Venue occupancy query uses correlated EXISTS on threads primary key rather than SCAN threads.
+    const rawDb = basePort.open(baseStorage.stateScopeId, { readOnly: true });
+    try {
+      const plan = rawDb.prepare(`EXPLAIN QUERY PLAN
+        SELECT s.situation_id,s.thread_id,s.established_at,s.record_json,s.record_digest
+        FROM live_physical_venue_bindings v
+        JOIN current_situation_frontier f ON f.thread_id=v.thread_id
+        JOIN current_situation_records s ON s.situation_id=(
+          CASE WHEN f.established_at<=? THEN f.situation_id
+          ELSE (SELECT latest.situation_id FROM current_situation_records latest
+            WHERE latest.thread_id=v.thread_id AND latest.established_at<=?
+            ORDER BY latest.established_at DESC,latest.situation_id DESC LIMIT 1)
+          END
+        )
+        WHERE v.venue_ref=?
+          AND (? IS NULL OR v.thread_id<>?)
+          AND json_extract(s.record_json,'$.location.kind')='place'
+          AND json_extract(s.record_json,'$.location.placeRef')=v.context_place_ref
+          AND COALESCE(json_extract(s.record_json,'$.wakefulness'),'unknown')<>'asleep'
+          AND EXISTS (SELECT 1 FROM threads t WHERE t.thread_id=s.thread_id AND t.status<>'retired')
+          AND NOT EXISTS (SELECT 1 FROM thread_life_rest life_rest WHERE life_rest.thread_id=s.thread_id)
+        ORDER BY v.thread_id LIMIT ?
+      `).all().map((r) => r.detail).join(" | ");
+      assert.doesNotMatch(plan, /\bSCAN threads\b/u, `venue occupancy must not scan threads: ${plan}`);
+    } finally {
+      rawDb.close();
+    }
+  } finally {
+    experience?.close();
+    livedNow?.close();
+    world?.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

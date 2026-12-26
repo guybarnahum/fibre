@@ -11,7 +11,7 @@ import {
   sha256,
 } from "./persistence-common.mjs";
 import { translateStorageError } from "./persistence-sqlite.mjs";
-import { clampSinceToEpoch, threadLifeEpoch, worldTableExists } from "./world-state-storage.mjs";
+import { clampSinceToEpoch, invalidateThreadLifeEpoch, threadLifeEpoch, worldTableExists } from "./world-state-storage.mjs";
 import { decodeMeaning } from "./meaning-vectors.mjs";
 import { HAPPENINGS } from "#core/src/happening.mjs";
 
@@ -38,6 +38,7 @@ export function createDevelopmentStoreMethods(database) {
       INSERT INTO thread_life_epochs(thread_id,started_at,reason,recorded_at)
       VALUES (?,?,?,?) ON CONFLICT(thread_id,started_at) DO NOTHING
     `).run(threadId,startedAt,trimmedReason,recordedAt).changes===1;
+    if(inserted)invalidateThreadLifeEpoch(database,threadId);
     return Object.freeze({threadId,startedAt,reason:trimmedReason,recordedAt,inserted});
   },
 

@@ -67,6 +67,44 @@ test("a plan may go from a room to the yard without a gap; to a café it must le
     "a walk long enough to be lived needs its own time");
 });
 
+test("per-plan placeChain cache avoids repeat place lookups while returning identical containment results", () => {
+  let worldReads = 0;
+  let privateReads = 0;
+  const counted = {
+    getWorldPlace(threadId, ref) {
+      worldReads += 1;
+      return PLACES[ref] ?? null;
+    },
+    getPrivatePlace(threadId, ref) {
+      privateReads += 1;
+      return ref === "wpl_home" ? { timeZone: "Africa/Addis_Ababa" } : null;
+    },
+  };
+  const cache = new Map();
+  const stop = (ref, startAt, endAt) => ({ physicalPlaceRef: ref, startAt, endAt, travelFromPrevious: null });
+
+  assert.equal(partOf({ threadId: "thr_x", ref: "wpl_room", livedNowStore: counted, cache }), "your home");
+  assert.equal(partOf({ threadId: "thr_x", ref: "wpl_yard", livedNowStore: counted, cache }), "your home");
+  const checked = checkPlanTravel({
+    threadId: "thr_x",
+    livedNowStore: counted,
+    cache,
+    stops: [
+      stop("wpl_room", "2026-12-24T04:00:00.000Z", "2026-12-24T05:00:00.000Z"),
+      stop("wpl_yard", "2026-12-24T05:00:00.000Z", "2026-12-24T06:00:00.000Z"),
+      stop("wpl_home", "2026-12-24T06:00:00.000Z", "2026-12-24T07:00:00.000Z"),
+      stop("wpl_room", "2026-12-24T07:00:00.000Z", "2026-12-24T08:00:00.000Z"),
+    ],
+  });
+  assert.equal(checked[1].travelFromPrevious, "A few steps within home.");
+  assert.equal(checked[2].travelFromPrevious, "A few steps within home.");
+  assert.equal(checked[3].travelFromPrevious, "A few steps within home.");
+  // Only the 5 distinct refs in the chain (room, yard, home, kirkos, city) should be read once each.
+  assert.equal(worldReads, 5, "each place in the chain is read once per plan cache");
+  // wpl_home has no explicit scale, so getPrivatePlace is consulted once when resolving it and cached.
+  assert.ok(privateReads <= 5, "private-place checks are memoized per node in the plan cache");
+});
+
 test("admitted home scale and public venue parts carry scale and parentRef through SQLite LivedNowStore", () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "fibre-place-containment-"));
   const dbPath = path.join(dir, "world.sqlite");
