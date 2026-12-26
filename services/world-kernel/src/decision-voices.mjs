@@ -33,6 +33,17 @@ export function identificationsOf(identityView) {
     .filter((a) => a.claim.length > 0));
 }
 
+// A Thread's current views (docs/operations/views-design.md): what it holds
+// true about the world, in its own words, with what each is about. Admitted
+// beside its self-images; heard the same way, under their own name.
+export function viewsOf(identityView) {
+  return Object.freeze((identityView?.assertions ?? [])
+    .filter((a) => a.domain === "self_authored_identity" && a.kind === "view" && (a.status ?? "current") === "current")
+    .map((a) => Object.freeze({ claim: String(a.meaning ?? "").trim(), concerns: Array.isArray(a.concerns) ? Object.freeze([...a.concerns]) : null,
+      assertionId: a.assertionId ?? null }))
+    .filter((a) => a.claim.length > 0));
+}
+
 // The Mind for one decision: the identifications whose concerns meet the
 // decision's. One without recorded concerns speaks only where the decision
 // asks for every self-image (concerns null: live talk's small Mind block).

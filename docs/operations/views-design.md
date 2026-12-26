@@ -1,6 +1,6 @@
 # Views: what a Thread holds true about the world, from its own life (design, Dec 26)
 
-**Status:** design for G and Gemini, before building.
+**Status:** formation and the Mind built (Dec 26); admission next (Gemini), then a lab draw and a rehearsal.
 
 ## Why
 
@@ -45,6 +45,12 @@ The Body never hears the contradiction. In round 6 the Thread read the other's d
 
 The fix is perception, not new logic: being told that what it holds or cares about is wrong or worthless is being `corrected`. In the probe arm `contestedSlight` that wording raised the reading from 7% to 100%, so the live turn says it (`social.live-turn` v17) and the existing machinery carries the rest. Whether pushing back then varies with each Body cannot show in a probe, which replays recorded Bodies; the rehearsal shows it.
 
+## Built (Dec 26)
+
+- **Formation** (`genesis.childhood-formation`): up to four `views`, each a claim, its provenance kind, its concerns and the memories it rests on; one resting on no memory that moved the child is dropped (`groundedViews`, the same test as a self-image with no figure).
+- **The Mind** (`decision-voices.mjs`, `decision-light-tier.mjs`): `viewsOf`; a decision hears the views its concerns touch as `whatYouHoldTrue` and records them as the `held` voice; live talk hears all of them (up to 4) as developed-self evidence of kind `view`, and the live turn (v18) says what they are. Never general evidence.
+- **Admission** (Gemini): next.
+
 ## How it is held (Gemini, Dec 26)
 
 - **Identity assertion** of kind `view` in `self_authored_identity`, private, thread-self-authored, `candidate_causal`, with `concerns` and its source memories, the same as self-images. No schema change: the registry already allows the kind, concerns are stored, private assertions stay out of public views, and re-genesis retracts the whole domain.
@@ -56,6 +62,6 @@ The fix is perception, not new logic: being told that what it holds or cares abo
 ## Validation
 
 1. **Probe (done, Dec 26):** `contestedSlight` read the contradiction as corrected 100% of the time (7% before); adopted in live turn v17.
-2. **Probe:** `views` and `viewsContested` (in `tools/model/talk-life-probe.mjs`). Each Thread gets 2–4 views written for the probe from its own evidence, together with what someone whose life went otherwise would say against each. How often does it voice one, how often is it shoehorned into talk that does not touch it, and when the other says the opposite, does it push back, give way, or read it as a correction?
+2. **Probe (done, Dec 26):** given views, a Thread did not bring one up in talk that did not touch it (0%, so nothing shoehorned); when the other said the opposite of one, it voiced its own 58% of the time, pushed back 67%, gave way 23% (0% when an interest was dismissed), and read it as a correction 75%. The answers were measured and its own ("True, necessity does not guarantee care... Still, a good repair can preserve the trace of both."). `views` and `viewsContested` (in `tools/model/talk-life-probe.mjs`). Each Thread gets 2–4 views written for the probe from its own evidence, together with what someone whose life went otherwise would say against each. How often does it voice one, how often is it shoehorned into talk that does not touch it, and when the other says the opposite, does it push back, give way, or read it as a correction?
 3. **Lab:** views per Thread, how varied across the cohort, and grounding (every view traced to memories).
 4. **Rehearsal (3 days):** disagreements per 100 turns, and whether standing or giving way follows each Body's genes, status, trust and closeness. Is talk livelier (new or some_new readings, turns per conversation) without hostility (stings, leaving)?

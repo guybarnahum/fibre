@@ -17,7 +17,7 @@ import {
   sha256,
 } from "./persistence-common.mjs";
 import { THREAD_NATURE } from "./thread-nature.mjs";
-import { decisionSystemPrompt, liveMindBlock, prepareDecision, recordLightDecision } from "./decision-light-tier.mjs";
+import { decisionSystemPrompt, liveMindBlock, liveViewsBlock, prepareDecision, recordLightDecision } from "./decision-light-tier.mjs";
 
 export const INTERIOR_COGNITION_PROFILE = Object.freeze({
   id:"interior-cognition-single-episode",
@@ -187,9 +187,10 @@ function selectEvidence(threadId, sourceStores, policy, at, focus=null) {
       item.visibility !== "protected_source"
       && USABLE_IDENTITY_STATUS.has(item.status)
       && BEHAVIORAL_IDENTITY.has(item.behavioralStatus)
-      // Self-images speak only as the Mind of a decision they bear on
-      // (decision-light-tier.mjs; Living Loop W5), never as general evidence.
-      && item.kind !== "identification")
+      // Self-images and views speak only as the Mind of a decision they bear
+      // on, or in live talk (decision-light-tier.mjs; Living Loop W5), never as
+      // general evidence.
+      && item.kind !== "identification" && item.kind !== "view")
     .sort((left, right) => String(left.assertionId).localeCompare(String(right.assertionId)))
     .slice(0, policy.maximumIdentityAssertions)) {
     owned(threadId, "identity assertion", item.assertionId, item);
@@ -333,8 +334,10 @@ function selectEvidence(threadId, sourceStores, policy, at, focus=null) {
 // Loop is on (design D13): its values can show in what it says.
 export function selectDevelopedSelfEvidence({ threadId, sourceStores, at, focusPartyId = null }) {
   const evidence = selectEvidence(threadId, sourceStores, INTERIOR_COGNITION_PROFILE, at, focusPartyId).evidence;
-  const mind = liveMindBlock({ threadId, sourceStores });
-  return mind.length === 0 ? evidence : [...evidence, ...mind.map((text, index) => ({ ref: `self_image_${index + 1}`, kind: "self_image", text }))];
+  const mind = liveMindBlock({ threadId, sourceStores }), views = liveViewsBlock({ threadId, sourceStores });
+  return mind.length === 0 && views.length === 0 ? evidence : [...evidence,
+    ...mind.map((text, index) => ({ ref: `self_image_${index + 1}`, kind: "self_image", text })),
+    ...views.map((text, index) => ({ ref: `view_${index + 1}`, kind: "view", text }))];
 }
 
 function normalizeConcern(concern) {

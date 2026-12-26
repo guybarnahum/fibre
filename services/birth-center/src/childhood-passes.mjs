@@ -84,6 +84,8 @@ export const CHILDHOOD_SCHEMAS = Object.freeze({
     identifications: arr(obj({ claim: str(300), figure: nstr(80), stance: { anyOf: [{ type: "string", enum: ["like", "not_like"] }, { type: "null" }] },
       provenanceKind: { type: "string", enum: [...IDENTIFICATION_PROVENANCE] },
       concerns: arr({ type: "string", enum: [...IDENTIFICATION_CONCERNS] }, 2, 1), sourceMemoryRefs: arr(str(40), 4, 1) }), 8),
+    views: arr(obj({ claim: str(300), provenanceKind: { type: "string", enum: [...IDENTIFICATION_PROVENANCE] },
+      concerns: arr({ type: "string", enum: [...IDENTIFICATION_CONCERNS] }, 2, 1), sourceMemoryRefs: arr(str(40), 4, 1) }), 4),
   }),
 });
 
@@ -140,6 +142,13 @@ export const clarityOf = (intensity) => (intensity >= 0.75 ? "vivid" : intensity
 // memory that moved it holds. What does not rest on its life is dropped, never rewritten; with none
 // left the Mind is silent at entry rather than written for it.
 const plain = (text) => String(text ?? "").toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N} ]+/gu, " ").replace(/\s+/gu, " ").trim();
+// A view (docs/operations/views-design.md) rests on its life the same way: on
+// memories that exist, one at least that moved it. It measures itself against
+// no one, so it is grounded as a self-image with no figure is.
+export function groundedViews(views, lived) {
+  return groundedIdentifications(views.map((view) => ({ ...view, figure: null, stance: null })), lived)
+    .map(({ figure: _figure, stance: _stance, ...view }) => view);
+}
 export function groundedIdentifications(identifications, { memories, episodes }) {
   const memoryOf = new Map(memories.map((m) => [m.memoryRef, m]));
   const episodeOf = new Map(episodes.map((e) => [e.episodeId, e]));
@@ -311,7 +320,8 @@ export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter
   const salienceOf = new Map(memories.map((m) => [m.memoryRef, m.salience]));
   const formation = { ...formed, interests: formed.interests.map((i) => ({ ...i, evidence: i.evidence.filter((ref) => salienceOf.has(ref)) }))
     .filter((i) => i.evidence.some((ref) => salienceOf.get(ref) >= MOVED)),
-  identifications: groundedIdentifications(formed.identifications ?? [], { memories, episodes }) };
+  identifications: groundedIdentifications(formed.identifications ?? [], { memories, episodes }),
+  views: groundedViews(formed.views ?? [], { memories, episodes }) };
 
   const witnessDigest = `sha256:${sha256(canonicalJson({ version: CHILDHOOD_LIFE_COURSE_VERSION, threadId: thread.threadId, seed, entryAge,
     around, offered: offeredByWindow, befalls: befallsByWindow.map((w) => [w.windowId, w.befalls.map((b) => b.befallId)]),

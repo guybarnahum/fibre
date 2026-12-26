@@ -73,6 +73,11 @@ test("a whole childhood is composed through the passes, and no pass sees the gen
   assert.deepEqual(selves.map((i) => [i.figure, i.stance]), [["Abebe the coach", "like"], [null, null]]);
   assert.ok(selves.every((i) => i.concerns.length >= 1), "a self-image lost what it is about");
   assert.ok(selves.every((i) => i.sourceMemoryRefs.some((ref) => candidate.memories.find((m) => m.memoryRef === ref).salience >= 0.3)));
+  // What it holds true about the world rests on its life too; one resting on
+  // no memory it has is dropped.
+  assert.deepEqual(candidate.formation.views.map((v) => [v.claim, v.provenanceKind, v.concerns]),
+    [["A family that borrows never gets free (fake)", "upbringing_cultural", ["money_and_property"]]]);
+  assert.ok(!("figure" in candidate.formation.views[0]), "a view measures itself against no one");
   const formationInput = seen.at(-1).input;
   assert.ok(formationInput.memories.some((m) => m.people.includes("Abebe the coach")), "formation did not see who was there");
   assert.equal(seen[0].input.pastimes.length, 6, "the household pass did not receive Fibre's pastimes");

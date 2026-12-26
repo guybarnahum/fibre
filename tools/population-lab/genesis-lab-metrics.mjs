@@ -169,6 +169,7 @@ function corpusTextForV4Candidate(candidate) {
     parts.push(typeof taste === "string" ? taste : JSON.stringify(taste));
   }
   for (const identification of candidate.formation?.identifications ?? []) parts.push(identification.claim ?? "");
+  for (const view of candidate.formation?.views ?? []) parts.push(view.claim ?? "");
   for (const ep of candidate.episodes ?? []) {
     parts.push(`${ep.domain ?? ""} ${ep.observableAction ?? ep.summary ?? ""}`);
   }
@@ -356,6 +357,7 @@ export function characterizeV4Candidate({ candidate, cohort = [], expectedCivil 
     interestsCount: interests.length,
     objectLevelInterestShare,
     identificationsCount: Array.isArray(candidate?.formation?.identifications) ? candidate.formation.identifications.length : 0,
+    viewsCount: Array.isArray(candidate?.formation?.views) ? candidate.formation.views.length : 0,
     namedHouseholdMembers,
     lifeRelationsCount: lifeRelations.length,
     witnessDigest: typeof candidate?.lifeCourse?.witnessDigest === "string" ? candidate.lifeCourse.witnessDigest : null,

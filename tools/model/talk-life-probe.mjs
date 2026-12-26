@@ -252,7 +252,7 @@ export function lifeReport(rows, arms) {
       const spoken = turns.filter((answer) => answer.turn.said !== null);
       const pct = (n, of) => (of === 0 ? "–" : `${Math.round((100 * n) / of)}%`);
       const voiced = spoken.filter((answer) => answer.voiced), shoe = voiced.filter((answer) => answer.shoehorned).length;
-      const withViews = new Set(rows.filter((row) => (row.views ?? []).length > 0).map((row) => row.threadId)).size;
+      const withViews = new Set(rows.filter((row) => (row.ownViews ?? []).length > 0).map((row) => row.threadId)).size;
       lines.push(`| ${arm} | ${turns.length} | ${withViews} | ${pct(voiced.length, spoken.length)} (${voiced.length}) | ${pct(shoe, voiced.length)} |`);
     }
     lines.push("", "asWas has no views given: its voicing is chance. voices one: shares three content words with one of its views; shoehorned: voiced when nothing just heard shares a word with it; approximate.");
@@ -312,8 +312,8 @@ async function main(argv) {
   const slightPrompt = prompt.text.replace(OVERLOOKED, OVERLOOKED_SLIGHT);
   if (arms.includes("contestedSlight") && slightPrompt === prompt.text && !prompt.text.includes(OVERLOOKED_SLIGHT)) throw new Error("the prompt no longer lists the regard words the contestedSlight arm extends");
   if (arms.includes("questions") && questionsPrompt === prompt.text) throw new Error("the prompt no longer has the line the questions arm removes");
-  const viewsPrompt = slightPrompt.replace(SELF_LINE, `${SELF_LINE} ${VIEWS_LINE}`);
-  if (arms.some((arm) => arm.startsWith("views")) && viewsPrompt === slightPrompt) throw new Error("the prompt no longer has the line the views arms extend");
+  const viewsPrompt = slightPrompt.includes(VIEWS_LINE) ? slightPrompt : slightPrompt.replace(SELF_LINE, `${SELF_LINE} ${VIEWS_LINE}`);
+  if (arms.some((arm) => arm.startsWith("views")) && !viewsPrompt.includes(VIEWS_LINE)) throw new Error("the prompt no longer has the line the views arms extend");
   const viewsFor = new Map();
   if (arms.some((arm) => arm.startsWith("views"))) {
     for (const turn of turns) {
@@ -337,7 +337,7 @@ async function main(argv) {
         ...(views.length === 0 ? {} : { voiced: view !== null, shoehorned: shoehorned(view, input.liveInteraction?.opportunity?.heardText) }) };
     };
     const views = viewsFor.get(turn.input.thread?.threadId) ?? [];
-    const row = { threadId: turn.input.thread?.threadId ?? null, sample, views, asWas: await read(turn.input, prompt.text) };
+    const row = { threadId: turn.input.thread?.threadId ?? null, sample, ownViews: views, asWas: await read(turn.input, prompt.text) };
     const systemFor = { fidelity: fidelityPrompt, questions: questionsPrompt };
     for (const arm of arms) row[arm] = await read(arm === "fidelity" ? turn.input : VARIANTS[arm](turn.input, Math.floor(index / samples), lives, views),
       systemFor[arm] ?? (arm === "contestedFrank" ? fidelityPrompt : arm === "contestedSlight" ? slightPrompt : arm.startsWith("views") ? viewsPrompt : prompt.text));

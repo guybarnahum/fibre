@@ -103,3 +103,29 @@ test("the later contact decision hears its relevant self-images and is recorded"
     assert.equal(decisions[0].choice, "keep_private");
   } finally { configureLivingLoop({ livingLoopDecisions: false }); }
 });
+
+test("views: a decision hears those it touches under their own name, live talk hears all in their own slot, and none are general evidence", async () => {
+  const { liveViewsBlock } = await import("../src/decision-light-tier.mjs");
+  const { selectDevelopedSelfEvidence } = await import("../src/interior-cognition.mjs");
+  const view = (meaning, concerns, id) => ({ ...identification(meaning, concerns, id), kind: "view" });
+  const { sourceStores } = stores();
+  const withViews = [...ASSERTIONS, view("A man who greets first is the one people trust", ["respect_and_standing"], "asr_v1"),
+    view("God sees what the market does not", ["faith_and_belonging"], "asr_v2")];
+  sourceStores.identityStore = { getCurrentIdentityView: (id) => ({ threadId: id, assertions: withViews }) };
+  configureLivingLoop({ livingLoopDecisions: false });
+  seen.length = 0;
+  await decide(sourceStores, "2026-12-23T08:00:00.000Z");
+  assert.ok(!seen[0].input.developedSelfEvidence.some((e) => /greets first|God sees/u.test(e.text)), "a view spoke as general evidence");
+  assert.deepEqual(liveViewsBlock({ threadId: THREAD, sourceStores }), []);
+  configureLivingLoop({ livingLoopDecisions: true });
+  try {
+    seen.length = 0;
+    await decide(sourceStores, "2026-12-23T09:00:00.000Z");
+    assert.deepEqual(seen[0].input.livingLoop.whatYouHoldTrue, ["A man who greets first is the one people trust"]);
+    assert.equal(seen[0].input.livingLoop.whoYouTakeYourselfToBe.length, 1, "a view crowded or joined the self-images");
+    assert.deepEqual(liveViewsBlock({ threadId: THREAD, sourceStores }), ["A man who greets first is the one people trust", "God sees what the market does not"]);
+    const live = selectDevelopedSelfEvidence({ threadId: THREAD, sourceStores, at: "2026-12-23T09:00:00.000Z" });
+    assert.deepEqual(live.filter((e) => e.kind === "view").map((e) => e.ref), ["view_1", "view_2"]);
+    assert.equal(live.filter((e) => e.kind === "self_image").length, 2);
+  } finally { configureLivingLoop({ livingLoopDecisions: false }); }
+});
