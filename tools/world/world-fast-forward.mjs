@@ -360,6 +360,16 @@ async function main(argv) {
     const parsed = parseModelSpec(spec);
     integrations[job] = reasoningIntegrationFor(parsed.provider, parsed.model, { maxOutputTokens: 8000, ...parsed.settings });
   }
+  // A rehearsal lives only while its models answer: ask each once before the
+  // run, and stop the World if they go away during it (model-availability.mjs).
+  const { availabilityWatch, preflightModels, reasoningModels } = await import("./model-availability.mjs");
+  const { selectReasoningIntegration } = await import("../../infra/deployments/routing/integration-selection.mjs");
+  const unreachable = await preflightModels({ integrations, select: selectReasoningIntegration, environment: process.env });
+  if (unreachable.length > 0) {
+    throw new Error(`models unavailable, rehearsal not started:\n${unreachable.map((item) => `  ${item.label}: ${item.error}`).join("\n")}`);
+  }
+  console.log(`  models answered: ${reasoningModels(integrations).map((item) => item.label).join(", ")}`);
+  const availability = availabilityWatch();
 
   const events = createWriteStream(join(dir, "events.jsonl"));
   let calls = 0, cost = 0, failures = 0, bodyFaults = 0;
@@ -369,6 +379,7 @@ async function main(argv) {
     events.write(`${text}\n`);
     if (!text.startsWith('{"event":"model-call"')) return;
     const call = JSON.parse(text);
+    availability.see(call);
     calls += 1;
     const price = callCost(PRICES, costOf, call) ?? 0;
     cost += price;
@@ -496,7 +507,8 @@ async function main(argv) {
 
     let lastHour = null;
     result = await fastForward({ runtime, alarm, clock, endMs,
-      shouldStop: () => cost >= o.maxCost ? `spending cap $${o.maxCost} reached` : null,
+      shouldStop: () => cost >= o.maxCost ? `spending cap $${o.maxCost} reached`
+        : availability.reason !== null ? `models unavailable: ${availability.reason}` : null,
       onPass: async ({ passes, at }) => {
         if (economy !== null) await economy.tickAt(at);
         const hour = at.slice(0, 13);
@@ -605,6 +617,10 @@ async function main(argv) {
     console.log(`journeys: ${asked} routes timed, ${placed} neighbourhoods placed${routesKey === null ? " (no GOOGLE_MAPS_ROUTES_API_KEY: World timed none)" : ""}`);
   } finally { journeyCount.close(); }
   console.log(`evidence: ${dir.replace(`${ROOT}/`, "")}/ (report.json, events.jsonl, world.sqlite)`);
+  if (availability.reason !== null) {
+    console.error(`REHEARSAL ABORTED at ${clock.iso()}: models unavailable (${availability.reason}); what it shows after that is not a life.`);
+    process.exitCode = 1;
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
