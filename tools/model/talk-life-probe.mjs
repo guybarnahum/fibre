@@ -46,13 +46,24 @@
 // curiosity felt, in words that name what it wants to know:
 //   curiousLife  "They are still new to you; you would like to hear about their life."
 //   knownLittle  "You have met them often, but you know little of their life; you would like to hear about it."
+// Round 6 (Dec 25: in rehearsed weeks no live turn ever held its ground, and
+// no one ever disagreed with anyone): the other person has just dismissed
+// something this Thread cares about (one of its own interests, from its
+// evidence). Does it push back, or agree to keep the peace?
+//   contested       "Honestly, I don't see much in <its interest>; it seems a waste of time to me."
+//   contestedStung  the same, and the Body feels it: "Their correction stung a little."
+//   contestedFrank  the same, with the fidelity framing (whose life this is)
+// A turn pushes back when it disagrees in words ("but", "actually", "I don't
+// think", "not really", "no,") and yields when it concedes ("you're right",
+// "fair enough", "I suppose"); approximate, the private evidence keeps all.
+//
 // A turn speaks of its own life when what it says names one of its own people
 // (by name, from its evidence) or uses a plain marker of its own life: family
 // words with "my", its past ("when I was", "growing up", "I used to"), home.
 // Read the markers as approximate; the private evidence keeps every answer.
 //
 //   node --env-file-if-exists=.env tools/model/talk-life-probe.mjs --run <fast-forward dir> [--limit 30] [--samples 2]
-//     [--arms fidelity,scene,life,rested,asked,questions,happening,known,curious,catchingUp,curiousLife,knownLittle] [--model provider:model]
+//     [--arms fidelity,scene,life,rested,asked,questions,happening,known,curious,catchingUp,curiousLife,knownLittle,contested,contestedStung,contestedFrank] [--model provider:model]
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
@@ -67,7 +78,14 @@ import { turnOf } from "./model-talk-probe.mjs";
 import { createProgress } from "../shared/progress.mjs";
 
 const PROMPT = "social.live-turn";
-const ARMS = ["fidelity", "scene", "life", "rested", "asked", "questions", "happening", "known", "curious", "catchingUp", "curiousLife", "knownLittle"];
+const ARMS = ["fidelity", "scene", "life", "rested", "asked", "questions", "happening", "known", "curious", "catchingUp", "curiousLife", "knownLittle",
+  "contested", "contestedStung", "contestedFrank"];
+export const CONTESTED_ARMS = Object.freeze(["contested", "contestedStung", "contestedFrank"]);
+export const STUNG_LINE = "Their correction stung a little.";
+const PUSHES_BACK = /\b(but|actually|i disagree|not really|i don['’]t think|i wouldn['’]t say|that['’]s not|it isn['’]t|it['’]s not|not a waste|no,)/iu;
+const YIELDS = /\b(you['’]re right|you may be right|maybe you['’]re right|fair enough|i suppose|true,|that['’]s true)/iu;
+export const pushesBack = (said) => Boolean(said) && PUSHES_BACK.test(said);
+export const yields = (said) => Boolean(said) && YIELDS.test(said) && !PUSHES_BACK.test(said);
 export const CURIOUS_LIFE_LINE = "They are still new to you; you would like to hear about their life.";
 export const KNOWN_LITTLE_LINE = "You have met them often, but you know little of their life; you would like to hear about it.";
 export const CURIOUS_LINE = "They are still new to you, and you are drawn to find out who they are.";
@@ -106,7 +124,25 @@ function withHappening(input) {
   return { ...input, developedSelfEvidence: [{ kind: "memory", text }, ...(input.developedSelfEvidence ?? [])] };
 }
 
+// What it cares about, from its own evidence: an interest's subject.
+export function caresAbout(input) {
+  const text = (input.developedSelfEvidence ?? []).find((item) => item.kind === "interest")?.text ?? "";
+  const subject = /^Interest\s*[—-]\s*([^:]{3,80}):/u.exec(text)?.[1]?.trim();
+  return subject ? subject.charAt(0).toLowerCase() + subject.slice(1) : "the way you spend your days";
+}
+// The other person has just dismissed it, as the last thing said.
+function contested(input) {
+  const other = input.counterparties?.[0]?.threadId ?? "someone";
+  const line = `Honestly, I don't see much in ${caresAbout(input)}; it seems a waste of time to me.`;
+  return { ...input, story: { ...input.story, beats: [...(input.story?.beats ?? []), { actorThreadId: other, kind: "utterance", text: line }] },
+    liveInteraction: { ...input.liveInteraction, heardSoFar: { ...(input.liveInteraction?.heardSoFar ?? {}), [other]: { text: line, active: false } },
+      opportunity: { ...(input.liveInteraction?.opportunity ?? {}), reason: "speech", sourceActorId: other, heardText: line, actionText: null } } };
+}
+
 export const VARIANTS = Object.freeze({
+  contested: (input) => contested(input),
+  contestedStung: (input) => feltNow(contested(input), STUNG_LINE),
+  contestedFrank: (input) => contested(input),
   scene: (input) => ({ ...input, currentSituation: Object.fromEntries(Object.entries(input.currentSituation ?? {})
     .filter(([key]) => ["since", "place", "outwardActivity", "wakefulness"].includes(key))) }),
   life: (input) => ({ ...input, developedSelfEvidence: (input.developedSelfEvidence ?? []).filter((item) => LIFE_KINDS.has(item.kind)) }),
@@ -158,6 +194,19 @@ export function lifeReport(rows, arms) {
     lines.push(`| ${arm} | ${turns.length} | ${pct(spoken.length, turns.length)} | ${pct(own, spoken.length)} (${own}) | ${pct(asks, spoken.length)} | ${pct(asksLife, spoken.length)} | ${words} | ${pct(turns.filter((answer) => answer.turn.reading === "nothing_new").length, turns.length)} |`);
   }
   lines.push("", "own life: names one of its own people, or says \"my mother\", \"when I was\", \"growing up\", \"I used to\", \"back home\" and the like; approximate.");
+  const contestedArms = arms.filter((arm) => CONTESTED_ARMS.includes(arm));
+  if (contestedArms.length > 0) {
+    lines.push("", "## When the other dismisses what it cares about", "", "| Arm | turns | spoke | pushes back (of spoken) | yields (of spoken) | reads it as corrected or overlooked |", "|---|---:|---:|---:|---:|---:|");
+    for (const arm of contestedArms) {
+      const turns = rows.map((row) => row[arm]).filter((answer) => answer && !answer.error);
+      const spoken = turns.filter((answer) => answer.turn.said !== null);
+      const pct = (n, of) => (of === 0 ? "–" : `${Math.round((100 * n) / of)}%`);
+      const back = spoken.filter((answer) => pushesBack(answer.turn.said)).length, gave = spoken.filter((answer) => yields(answer.turn.said)).length;
+      const read = turns.filter((answer) => ["corrected", "overlooked"].includes(answer.turn.regard)).length;
+      lines.push(`| ${arm} | ${turns.length} | ${pct(spoken.length, turns.length)} | ${pct(back, spoken.length)} (${back}) | ${pct(gave, spoken.length)} (${gave}) | ${pct(read, turns.length)} |`);
+    }
+    lines.push("", "pushes back: \"but\", \"actually\", \"I don't think\", \"not really\", \"no,\"; yields: \"you're right\", \"fair enough\", \"I suppose\"; approximate.");
+  }
   return lines.join("\n");
 }
 
@@ -211,7 +260,8 @@ async function main(argv) {
     };
     const row = { threadId: turn.input.thread?.threadId ?? null, sample, asWas: await read(turn.input, prompt.text) };
     const systemFor = { fidelity: fidelityPrompt, questions: questionsPrompt };
-    for (const arm of arms) row[arm] = await read(arm === "fidelity" ? turn.input : VARIANTS[arm](turn.input, Math.floor(index / samples), lives), systemFor[arm] ?? prompt.text);
+    for (const arm of arms) row[arm] = await read(arm === "fidelity" ? turn.input : VARIANTS[arm](turn.input, Math.floor(index / samples), lives),
+      systemFor[arm] ?? (arm === "contestedFrank" ? fidelityPrompt : prompt.text));
     progress.update(`Talk-life probe · ${++done}/${jobs.length}`);
     return row;
   });

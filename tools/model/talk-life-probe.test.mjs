@@ -64,3 +64,17 @@ test("round 4: the Body's own curiosity toward the person, felt now", () => {
   assert.equal(VARIANTS.knownLittle(input).liveInteraction.body.at(-1), KNOWN_LITTLE_LINE);
   assert.equal(input.liveInteraction.body.length, 2, "the recorded turn was changed");
 });
+
+test("contested: the other dismisses one of its own interests as the last thing said; pushing back and yielding are told apart", async () => {
+  const { VARIANTS, caresAbout, pushesBack, yields, STUNG_LINE } = await import("./talk-life-probe.mjs");
+  const input = { developedSelfEvidence:[{ kind:"interest", text:"Interest — Pigeons and their keeping: I watch them every morning." }],
+    counterparties:[{ threadId:"thr_other", name:"Aster Kidane" }], story:{ beats:[] }, liveInteraction:{ body:[] } };
+  assert.equal(caresAbout(input), "pigeons and their keeping");
+  const asked = VARIANTS.contestedStung(input);
+  assert.match(asked.story.beats.at(-1).text, /pigeons and their keeping; it seems a waste of time/u);
+  assert.equal(asked.liveInteraction.opportunity.sourceActorId, "thr_other");
+  assert.ok(asked.liveInteraction.body.includes(STUNG_LINE));
+  assert.ok(pushesBack("I don't think so; they keep me steady."));
+  assert.ok(yields("You may be right, it is a small thing."));
+  assert.ok(!yields("You may be right, but I still love them."));
+});
