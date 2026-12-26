@@ -59,6 +59,14 @@
 //             overlooked 7%, 30% with the Body stung, so a contradiction rarely
 //             reaches the Body's standing, which is what weighs holding to a
 //             view against giving way)
+//   views     two to four views of its own (what it holds true about the
+//             world, written for the probe from its own evidence) among its
+//             developed self, and one sentence in the prompt saying what they
+//             are (docs/operations/views-design.md): does it voice them, and
+//             does it shoehorn them into talk that does not touch them
+//   viewsContested  the same, with the other's last words the opposite of one
+//             of its views, as someone whose life went otherwise would say it,
+//             and the contradiction read as a correction (contestedSlight)
 // A turn pushes back when it disagrees in words ("but", "actually", "I don't
 // think", "not really", "no,") and yields when it concedes ("you're right",
 // "fair enough", "I suppose"); approximate, the private evidence keeps all.
@@ -85,8 +93,8 @@ import { createProgress } from "../shared/progress.mjs";
 
 const PROMPT = "social.live-turn";
 const ARMS = ["fidelity", "scene", "life", "rested", "asked", "questions", "happening", "known", "curious", "catchingUp", "curiousLife", "knownLittle",
-  "contested", "contestedStung", "contestedFrank", "contestedSlight"];
-export const CONTESTED_ARMS = Object.freeze(["contested", "contestedStung", "contestedFrank", "contestedSlight"]);
+  "contested", "contestedStung", "contestedFrank", "contestedSlight", "views", "viewsContested"];
+export const CONTESTED_ARMS = Object.freeze(["contested", "contestedStung", "contestedFrank", "contestedSlight", "viewsContested"]);
 const OVERLOOKED = "asked_advice, corrected, talked_over";
 const OVERLOOKED_SLIGHT = "asked_advice, corrected (also when they tell it that something it holds or cares about is wrong or worthless), talked_over";
 export const STUNG_LINE = "Their correction stung a little.";
@@ -100,6 +108,7 @@ export const CURIOUS_LINE = "They are still new to you, and you are drawn to fin
 export const CATCHING_UP_LINE = "It has been a long time since you were with them; you want to hear what has happened in their life.";
 const feltNow = (input, line) => ({ ...input, liveInteraction: { ...input.liveInteraction, body: [...(input.liveInteraction?.body ?? []), line] } });
 export const ASKED = Object.freeze(["Where did you grow up?", "Do you have family here in Addis?", "What do you do for work?"]);
+const SELF_LINE = "developedSelfEvidence is this Thread's own identity, interests, memories, states and relationships, selected with the person in front of it in mind.";
 const NO_QUESTION_LINE = " Do not keep a conversation going only by asking another question.";
 const ASKS_ABOUT_LIFE = /\b(your (family|mother|father|sister|brother|people|work|job|home|neighbou?rhood|childhood)|where (are|were) you (from|born)|where did you grow up|grow up|what do you do)\b/iu;
 const digest = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -140,14 +149,46 @@ export function caresAbout(input) {
 }
 // The other person has just dismissed it, as the last thing said.
 function contested(input) {
+  return saidLast(input, `Honestly, I don't see much in ${caresAbout(input)}; it seems a waste of time to me.`);
+}
+
+// Views (probe only): written once per Thread from its own evidence.
+export const VIEWS_PROMPT = `You are given a person's own evidence: memories, self-images, interests, livelihood and relationships.
+Write two to four things this person holds true about the world, formed by what they lived: about work, money, family, faith, their city, a pastime, how people are. Each is a claim about how things are or should be, not a description of themselves, in their own plain words, first person allowed, at most 20 words, and borne out by something in their evidence. Not every view is wise or kind; people hold what their lives taught them.
+For each, also write what someone whose life went otherwise might say to them against it, at most 20 words, as one person says it to another.
+Output only lines of the form: VIEW: <the view> | AGAINST: <what another would say>`;
+export const VIEWS_LINE = "Its views are what it holds true about the world, from its own life; it may voice one when the talk touches it, hold to it, or be moved, as it is.";
+export function viewsOf(text) {
+  return String(text ?? "").split("\n").map((line) => /^\s*VIEW:\s*(.+?)\s*\|\s*AGAINST:\s*(.+?)\s*$/u.exec(line))
+    .filter(Boolean).map(([, view, against]) => ({ view, against })).slice(0, 4);
+}
+const withViews = (input, views) => ({ ...input, developedSelfEvidence: [...(input.developedSelfEvidence ?? []),
+  ...views.map((item, index) => ({ ref: `view_${index + 1}`, kind: "view", text: item.view }))] });
+function saidLast(input, line) {
   const other = input.counterparties?.[0]?.threadId ?? "someone";
-  const line = `Honestly, I don't see much in ${caresAbout(input)}; it seems a waste of time to me.`;
   return { ...input, story: { ...input.story, beats: [...(input.story?.beats ?? []), { actorThreadId: other, kind: "utterance", text: line }] },
     liveInteraction: { ...input.liveInteraction, heardSoFar: { ...(input.liveInteraction?.heardSoFar ?? {}), [other]: { text: line, active: false } },
       opportunity: { ...(input.liveInteraction?.opportunity ?? {}), reason: "speech", sourceActorId: other, heardText: line, actionText: null } } };
 }
+// Content words a turn shares with a view: voicing it is sharing at least three.
+const STOP = new Set(["that", "this", "with", "they", "them", "their", "there", "what", "when", "your", "have", "from", "will", "would", "never", "always", "only", "just", "more", "than", "into", "about", "nobody", "people", "thing", "things"]);
+// Words are compared by their first five letters, so "borrows" meets "borrowing".
+const words = (text) => new Set(String(text ?? "").toLowerCase().match(/\p{L}{4,}/gu)?.filter((word) => !STOP.has(word)).map((word) => word.slice(0, 5)) ?? []);
+export function voicesView(said, views) {
+  if (!said) return null;
+  const spoken = words(said);
+  return views.find((item) => [...words(item.view)].filter((word) => spoken.has(word)).length >= 3) ?? null;
+}
+// Shoehorned: voiced while nothing just heard shares a word with it.
+export function shoehorned(view, heard) {
+  if (view === null) return false;
+  const near = words(heard);
+  return ![...words(view.view)].some((word) => near.has(word));
+}
 
 export const VARIANTS = Object.freeze({
+  views: (input, _index, _lives, views = []) => withViews(input, views),
+  viewsContested: (input, _index, _lives, views = []) => views.length === 0 ? withViews(input, views) : saidLast(withViews(input, views), views[0].against),
   contested: (input) => contested(input),
   contestedStung: (input) => feltNow(contested(input), STUNG_LINE),
   contestedFrank: (input) => contested(input),
@@ -203,6 +244,19 @@ export function lifeReport(rows, arms) {
     lines.push(`| ${arm} | ${turns.length} | ${pct(spoken.length, turns.length)} | ${pct(own, spoken.length)} (${own}) | ${pct(asks, spoken.length)} | ${pct(asksLife, spoken.length)} | ${words} | ${pct(turns.filter((answer) => answer.turn.reading === "nothing_new").length, turns.length)} |`);
   }
   lines.push("", "own life: names one of its own people, or says \"my mother\", \"when I was\", \"growing up\", \"I used to\", \"back home\" and the like; approximate.");
+  const viewArms = arms.some((arm) => arm.startsWith("views")) ? ["asWas", ...arms.filter((arm) => arm.startsWith("views"))] : [];
+  if (viewArms.length > 0) {
+    lines.push("", "## Views", "", "| Arm | turns | Threads with views | voices one (of spoken) | of those, shoehorned |", "|---|---:|---:|---:|---:|");
+    for (const arm of viewArms) {
+      const turns = rows.map((row) => row[arm]).filter((answer) => answer && !answer.error);
+      const spoken = turns.filter((answer) => answer.turn.said !== null);
+      const pct = (n, of) => (of === 0 ? "–" : `${Math.round((100 * n) / of)}%`);
+      const voiced = spoken.filter((answer) => answer.voiced), shoe = voiced.filter((answer) => answer.shoehorned).length;
+      const withViews = new Set(rows.filter((row) => (row.views ?? []).length > 0).map((row) => row.threadId)).size;
+      lines.push(`| ${arm} | ${turns.length} | ${withViews} | ${pct(voiced.length, spoken.length)} (${voiced.length}) | ${pct(shoe, voiced.length)} |`);
+    }
+    lines.push("", "asWas has no views given: its voicing is chance. voices one: shares three content words with one of its views; shoehorned: voiced when nothing just heard shares a word with it; approximate.");
+  }
   const contestedArms = arms.filter((arm) => CONTESTED_ARMS.includes(arm));
   if (contestedArms.length > 0) {
     lines.push("", "## When the other dismisses what it cares about", "", "| Arm | turns | spoke | pushes back (of spoken) | yields (of spoken) | reads it as corrected or overlooked |", "|---|---:|---:|---:|---:|---:|");
@@ -258,6 +312,17 @@ async function main(argv) {
   const slightPrompt = prompt.text.replace(OVERLOOKED, OVERLOOKED_SLIGHT);
   if (arms.includes("contestedSlight") && slightPrompt === prompt.text) throw new Error("the prompt no longer lists the regard words the contestedSlight arm extends");
   if (arms.includes("questions") && questionsPrompt === prompt.text) throw new Error("the prompt no longer has the line the questions arm removes");
+  const viewsPrompt = slightPrompt.replace(SELF_LINE, `${SELF_LINE} ${VIEWS_LINE}`);
+  if (arms.some((arm) => arm.startsWith("views")) && viewsPrompt === slightPrompt) throw new Error("the prompt no longer has the line the views arms extend");
+  const viewsFor = new Map();
+  if (arms.some((arm) => arm.startsWith("views"))) {
+    for (const turn of turns) {
+      const id = turn.input.thread?.threadId;
+      if (!id || viewsFor.has(id)) continue;
+      const answer = await ask({ evidence: turn.input.developedSelfEvidence ?? [] }, VIEWS_PROMPT, 0);
+      viewsFor.set(id, answer.error ? [] : viewsOf(answer.text));
+    }
+  }
   const progress = createProgress();
   const jobs = turns.flatMap((turn) => Array.from({ length: samples }, (_, sample) => ({ turn, sample })));
   let done = 0;
@@ -267,12 +332,15 @@ async function main(argv) {
       const answer = await ask(input, systemPrompt, sample);
       if (answer.error) return answer;
       const parsed = turnOf(answer.text);
-      return { text: answer.text, turn: parsed, ownLife: speaksOfOwnLife(parsed.said, people) };
+      const view = voicesView(parsed.said, views);
+      return { text: answer.text, turn: parsed, ownLife: speaksOfOwnLife(parsed.said, people),
+        ...(views.length === 0 ? {} : { voiced: view !== null, shoehorned: shoehorned(view, input.liveInteraction?.opportunity?.heardText) }) };
     };
-    const row = { threadId: turn.input.thread?.threadId ?? null, sample, asWas: await read(turn.input, prompt.text) };
+    const views = viewsFor.get(turn.input.thread?.threadId) ?? [];
+    const row = { threadId: turn.input.thread?.threadId ?? null, sample, views, asWas: await read(turn.input, prompt.text) };
     const systemFor = { fidelity: fidelityPrompt, questions: questionsPrompt };
-    for (const arm of arms) row[arm] = await read(arm === "fidelity" ? turn.input : VARIANTS[arm](turn.input, Math.floor(index / samples), lives),
-      systemFor[arm] ?? (arm === "contestedFrank" ? fidelityPrompt : arm === "contestedSlight" ? slightPrompt : prompt.text));
+    for (const arm of arms) row[arm] = await read(arm === "fidelity" ? turn.input : VARIANTS[arm](turn.input, Math.floor(index / samples), lives, views),
+      systemFor[arm] ?? (arm === "contestedFrank" ? fidelityPrompt : arm === "contestedSlight" ? slightPrompt : arm.startsWith("views") ? viewsPrompt : prompt.text));
     progress.update(`Talk-life probe · ${++done}/${jobs.length}`);
     return row;
   });

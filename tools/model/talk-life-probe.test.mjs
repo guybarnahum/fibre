@@ -78,3 +78,20 @@ test("contested: the other dismisses one of its own interests as the last thing 
   assert.ok(yields("You may be right, it is a small thing."));
   assert.ok(!yields("You may be right, but I still love them."));
 });
+
+test("views: written from its own evidence, voiced or shoehorned, and contradicted by another life", async () => {
+  const { VARIANTS, viewsOf, voicesView, shoehorned } = await import("./talk-life-probe.mjs");
+  const views = viewsOf("VIEW: A family that borrows never gets free of the lender. | AGAINST: Borrowing is how my father built his shop.\nnoise\nVIEW: Work with your hands is the only work nobody takes away. | AGAINST: Hands wear out; schooling lasts.");
+  assert.equal(views.length, 2);
+  assert.equal(views[1].against, "Hands wear out; schooling lasts.");
+  const input = { developedSelfEvidence:[], counterparties:[{ threadId:"thr_other", name:"Aster Kidane" }], story:{ beats:[] }, liveInteraction:{ body:[] } };
+  const given = VARIANTS.views(input, 0, new Map(), views);
+  assert.deepEqual(given.developedSelfEvidence.map((item) => item.kind), ["view", "view"]);
+  const contra = VARIANTS.viewsContested(input, 0, new Map(), views);
+  assert.equal(contra.liveInteraction.opportunity.heardText, "Borrowing is how my father built his shop.");
+  const voiced = voicesView("No. A family that borrows from a lender is never free again.", views);
+  assert.equal(voiced, views[0]);
+  assert.equal(voicesView("The rain came early today.", views), null);
+  assert.equal(shoehorned(voiced, "Borrowing is how my father built his shop."), false);
+  assert.equal(shoehorned(voiced, "Did you see the football last night?"), true);
+});

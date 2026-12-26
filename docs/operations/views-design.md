@@ -45,13 +45,17 @@ The Body never hears the contradiction. In round 6 the Thread read the other's d
 
 The fix is perception, not new logic: being told that what it holds or cares about is wrong or worthless is being `corrected`. The probe arm `contestedSlight` tests that wording. If the reading rises, the existing machinery carries the rest.
 
+## How it is held (Gemini, Dec 26)
+
+- **Identity assertion** of kind `view` in `self_authored_identity`, private, thread-self-authored, `candidate_causal`, with `concerns` and its source memories, the same as self-images. No schema change: the registry already allows the kind, concerns are stored, private assertions stay out of public views, and re-genesis retracts the whole domain.
+- **One claim predicate, `holds_view`.** No firm or loose variants: firmness is the Body's. Where a view came from is provenance, already recorded: from the household (`upbringing_cultural`) or from what the child lived (`historical_experienced`).
+- **In decisions**, views matching the decision's concerns, under their own key (`whatYouHoldTrue`, beside `whoYouTakeYourselfToBe`), so a claim about the world is not taken for who the Thread is and does not crowd out its self-images.
+- **In live talk**, their own slot (up to 4) beside the self-images, not sharing theirs.
+- **Kept out of other interior calls**, as self-images are.
+
 ## Validation
 
-1. **Probe (now):** `contestedSlight`. Does the contradiction read as corrected, and does pushing back then vary with the Body instead of sitting at 78% for every Thread?
-2. **Probe (next, about $2):** recorded live turns with two views of the Thread's own (written from its evidence) added to the turn. How often does it state one, and how often does talk between two Threads whose views differ become a disagreement?
+1. **Probe:** `contestedSlight`. Does the contradiction read as corrected, and does pushing back then vary with the Body instead of sitting at 78% for every Thread?
+2. **Probe:** `views` and `viewsContested` (in `tools/model/talk-life-probe.mjs`). Each Thread gets 2–4 views written for the probe from its own evidence, together with what someone whose life went otherwise would say against each. How often does it voice one, how often is it shoehorned into talk that does not touch it, and when the other says the opposite, does it push back, give way, or read it as a correction?
 3. **Lab:** views per Thread, how varied across the cohort, and grounding (every view traced to memories).
 4. **Rehearsal (3 days):** disagreements per 100 turns, and whether standing or giving way follows each Body's genes, status, trust and closeness. Is talk livelier (new or some_new readings, turns per conversation) without hostility (stings, leaving)?
-
-## Questions
-
-- **Gemini:** should a view be an identity assertion of kind `view`, admitted the same way as self-images with their concerns? Should the Mind select views the way it selects self-images?
