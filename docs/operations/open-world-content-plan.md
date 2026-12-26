@@ -31,6 +31,20 @@ Fibre already has the mechanism: the Birth Center's **place population prior** (
 4. **Beside Fibre, reviewable:** each prior is also written to `data/world/places/<place>/life.json`, so a person can read and correct what a city is said to hold. Today's Addis lists become the first such file, so nothing drawn so far is lost.
 5. **Cost:** one call per place (about $0.10), then $0 per birth.
 
+## Where places are, and how long it takes to get between them (Dec 26)
+
+**Why:** a Thread's day plan keeps setting off for the market the minute its morning at home ends, with no time to get there; the World refuses a move that takes no time, and in the v17 rehearsal one Thread lost a morning to it (four attempts). The World must enact the journey, not the Mind guess a gap. But the World does not know how long the journey takes, and must not guess either (G, Dec 26): no constant in code.
+
+**What is missing:** where places are. Homes and childhood places carry only their city's centre (`mapPrecision: city`), so no map can tell a walk to the corner from a ride across town.
+
+1. **Where:** every place is located as precisely as it truly is. A home and a childhood place at their neighbourhood (the Birth Center's structured `neighbourhoodName`, looked up in GeoNames, which Fibre already uses: `mapPrecision: neighbourhood`); a venue at its address when it has one.
+2. **How it goes:** the day plan says how the Thread means to go as a structured field, from the city's own ways of getting around (in Addis on foot, minibus taxi, bajaj, the city bus, the light rail; in London the tube and the bus), never read from the plan's prose. The ways are the city's (its life prior), each tied to a closed physics class (foot, road, rail) for routing.
+3. **How long, from what knows:**
+   - **A routing service** for foot and road between located places, cached for good per pair and way, as a World fact with its source.
+   - **The city's life prior** where no service covers a way (Addis minibus and bajaj): typical door-to-door times between its neighbourhoods, and around one, authored once with waiting included, reviewable in `data/world/places/<place>/life.json`, extended when a new pair appears.
+   - **Unknown is asked, never guessed:** a pair nothing covers yet is authored then (an extension call), before the plan is enacted.
+4. **Enacted by the World:** the journey starts when the previous stop ends, and the next stop starts on arrival, unless the Thread left more time than the journey takes. The time between is transit, as today.
+
 ## Slices
 
 | Slice | What | When | Owner |
@@ -39,9 +53,11 @@ Fibre already has the mechanism: the Birth Center's **place population prior** (
 | **O2** | A place's life in the place prior: schema, `genesis.place-life` prompt, validation, extension call, export to `data/world/places/<place>/life.json`; today's Addis lists as its seed | before the 80 | Claude |
 | **O3** | Childhood draws from the place's life: `childhood-affordances.mjs` and the Addis parts of `childhood-life-course.mjs` (sub-cities, regions, occupations by class, name-to-faith) read the prior; the lists leave the code | before the 80 (the 8 are all Addis; G4 is not blocked) | Claude |
 | **O4** | Retire prose parsing: `LIVE_BODY_RULES` to structured kinds; remove the household, places and relations fallbacks once lab copies carry the fields | after G5 | Claude, Gemini |
+| **O6** | Where places are and how long journeys take: neighbourhood locations (GeoNames) for homes and childhood places; a structured way of going in the day plan; travel times from a routing service and the city's prior, cached as World facts; the World enacts the journey | before the wake | Claude (plan, travel, enactment), Gemini (locations at admission) |
 | **O5** | Catalogues as data files (library lists, art seeds) when next touched | later | Gemini |
 
 ## Validation
 
 - O2: priors for three unlike places (Addis Ababa, Tbilisi, Honolulu): counts, distinctness against each other, a read by G.
+- O6: every place of the 8 located at least to its neighbourhood; travel times read against a map for a few pairs; a rehearsal with no plan refused for want of a journey.
 - O3: a $0 draw of a cohort of 8 per place (no item dealt three times; no Addis item outside Addis), then one lab draw of a non-Addis cohort.
