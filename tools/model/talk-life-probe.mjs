@@ -284,11 +284,11 @@ async function main(argv) {
   await mkdir(cacheDir, { recursive: true });
   const prompt = promptFor(PROMPT);
   const recorded = (await readFile(join(resolve(run), "events.jsonl"), "utf8")).split("\n")
-    .filter((line) => line.startsWith('{"event":"model-capture"') && line.includes(`"prompt":"${PROMPT}@${prompt.version}"`))
+    .filter((line) => line.startsWith('{"event":"model-capture"') && line.includes(`"prompt":"${PROMPT}@`))
     .map((line) => ({ input: JSON.parse(JSON.parse(line).capture).input }));
   const turns = chooseTurns(recorded, limit);
   const lives = livesOf(recorded);
-  if (turns.length === 0) { console.log(`no ${PROMPT}@${prompt.version} turns between Threads who know each other in that run`); return; }
+  if (turns.length === 0) { console.log(`no ${PROMPT} turns between Threads who know each other in that run`); return; }
   const manifest = await loadDeploymentManifest(join(root, "infra/deployments/environments/cloudflare.yaml"));
   const base = resolveServiceDeployment(manifest, "world-kernel").integrations.encounter;
   const spec = parseModelSpec(arg("--model") ?? `${base.provider}:${base.config.model}`);
@@ -310,7 +310,7 @@ async function main(argv) {
   const fidelityPrompt = `${prompt.text}\n${DECISION_FIDELITY}`;
   const questionsPrompt = prompt.text.replace(NO_QUESTION_LINE, "");
   const slightPrompt = prompt.text.replace(OVERLOOKED, OVERLOOKED_SLIGHT);
-  if (arms.includes("contestedSlight") && slightPrompt === prompt.text) throw new Error("the prompt no longer lists the regard words the contestedSlight arm extends");
+  if (arms.includes("contestedSlight") && slightPrompt === prompt.text && !prompt.text.includes(OVERLOOKED_SLIGHT)) throw new Error("the prompt no longer lists the regard words the contestedSlight arm extends");
   if (arms.includes("questions") && questionsPrompt === prompt.text) throw new Error("the prompt no longer has the line the questions arm removes");
   const viewsPrompt = slightPrompt.replace(SELF_LINE, `${SELF_LINE} ${VIEWS_LINE}`);
   if (arms.some((arm) => arm.startsWith("views")) && viewsPrompt === slightPrompt) throw new Error("the prompt no longer has the line the views arms extend");
@@ -347,7 +347,7 @@ async function main(argv) {
   progress.done();
   const stamp = new Date().toISOString().replace(/[:.]/gu, "-");
   await writeFile(join(out, `talk-life-${stamp}.json`), JSON.stringify({ model: spec.label, run, rows }, null, 1));
-  console.log(`${PROMPT}@${prompt.version} · ${turns.length} turns between Threads who know each other × ${samples} · model ${spec.label}`);
+  console.log(`${PROMPT}@${prompt.version} (asked of turns recorded under any version) · ${turns.length} turns between Threads who know each other × ${samples} · model ${spec.label}`);
   console.log(lifeReport(rows, arms));
   console.log(`evidence (private): .fibre/talk-probe/talk-life-${stamp}.json`);
 }

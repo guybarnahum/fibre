@@ -218,10 +218,13 @@ export async function interpretIntrinsicRegulation({
 // The social Body in words, for cognition that acts among people (a live
 // turn, a message): only what this Body feels, never numbers or genes. The
 // frame's pressures remain the evidence; these lines are how they are felt.
+// Each band says what the tired Body wants, not only how it feels: in those
+// words quiet rose with tiredness (33% rested, 38%, 38%, 43% worn out), where
+// the bare feeling gave 43%, 40%, 40% (talk probe, Dec 26).
 const BATTERY=Object.freeze([
-  [0.3,"Talking has begun to tire you a little."],
-  [0.6,"Talking is tiring you; it takes effort now."],
-  [1.01,"You are worn out by talk."],
+  [0.3,"Talking has begun to tire you a little; you would not mind it winding down."],
+  [0.6,"Talking is tiring you; you would rather wind this down soon."],
+  [1.01,"You are worn out by talk; you want to stop now and get back to what you were doing."],
 ]);
 const RESTORES=Object.freeze({
   company:"Livelier company would revive you more than quiet would.",

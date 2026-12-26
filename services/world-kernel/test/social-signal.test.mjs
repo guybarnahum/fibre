@@ -13,7 +13,7 @@ test("social_energy base effort drains familiar talks while strangers still cost
 
 test("liveTurnSocialBody suppresses static praise, stale lift on dull turns, and conflicting share lines, capping to top 4 pressure-first signals", () => {
   const flooded = [
-    "Talking is tiring you; it takes effort now.",
+    "Talking is tiring you; you would rather wind this down soon.",
     "Time alone would restore you.",
     "You feel at ease with your place among these people.",
     "People value you more than you expected.",
@@ -25,7 +25,7 @@ test("liveTurnSocialBody suppresses static praise, stale lift on dull turns, and
   ];
   const filtered = liveTurnSocialBody(flooded, { dull: true, spokenSoFar: 4 });
   assert.ok(filtered.length <= 4, `expected <= 4 lines, got ${filtered.length}`);
-  assert.ok(filtered.includes("Talking is tiring you; it takes effort now."));
+  assert.ok(filtered.includes("Talking is tiring you; you would rather wind this down soon."));
   assert.ok(filtered.includes("Time alone would restore you."));
   assert.ok(filtered.includes("You have had enough of friendly greetings for now; a change of scene would be welcome."));
   assert.ok(!filtered.some((line) => /feel at ease with your place/u.test(line)), "static PLACE.calm must not flood live turns");
@@ -56,7 +56,7 @@ test("compactLiveSelfEvidence trims multi-paragraph interest/livelihood blocks c
 
 test("curiosity about the person reaches a tired live turn: it outranks wanting company and what was read", () => {
   const lines = [
-    "Talking is tiring you; it takes effort now.",
+    "Talking is tiring you; you would rather wind this down soon.",
     "Livelier company would revive you more than quiet would.",
     "You have had enough of this for now; a change of scene would be welcome.",
     "You have not met anyone new for a while; you are hungry for new faces.",
