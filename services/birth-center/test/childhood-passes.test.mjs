@@ -75,9 +75,14 @@ test("a whole childhood is composed through the passes, and no pass sees the gen
   assert.ok(selves.every((i) => i.sourceMemoryRefs.some((ref) => candidate.memories.find((m) => m.memoryRef === ref).salience >= 0.3)));
   // What it holds true about the world rests on its life too; one resting on
   // no memory it has is dropped.
-  assert.deepEqual(candidate.formation.views.map((v) => [v.claim, v.provenanceKind, v.concerns]),
-    [["A family that borrows never gets free (fake)", "upbringing_cultural", ["money_and_property"]]]);
-  assert.ok(!("figure" in candidate.formation.views[0]), "a view measures itself against no one");
+  // One taken from a person names whose it is, and a memory that moved the
+  // child holds that person; one from someone no memory holds is dropped.
+  assert.deepEqual(candidate.formation.views.map((v) => [v.claim, v.provenanceKind, v.from, v.stance, v.concerns]),
+    [["A family that borrows never gets free (fake)", "upbringing_cultural", null, null, ["money_and_property"]],
+      ["Only a coach can see a game whole (fake)", "relational", "Abebe the coach", "shares", ["work_and_craft"]]]);
+  assert.ok(!("figure" in candidate.formation.views[0]), "a view kept the self-image's word for whose it is");
+  assert.ok(seen.find((r) => r.promptRef.startsWith("genesis.childhood-household")).responseSchema.properties.members.items.properties.holds,
+    "household members cannot hold views");
   const formationInput = seen.at(-1).input;
   assert.ok(formationInput.memories.some((m) => m.people.includes("Abebe the coach")), "formation did not see who was there");
   assert.equal(seen[0].input.pastimes.length, 6, "the household pass did not receive Fibre's pastimes");

@@ -79,8 +79,11 @@ export function fakeAdapter() {
     }
     if (output.views && request.input.memories) {
       const held = request.input.memories.find((m) => m.clarity !== "faint") ?? request.input.memories[0];
-      output.views = [{ claim: "A family that borrows never gets free (fake)", provenanceKind: "upbringing_cultural", concerns: ["money_and_property"], sourceMemoryRefs: held ? [held.memoryRef] : [] },
-        { claim: "Nothing rests on this (fake)", provenanceKind: "historical_experienced", concerns: ["work_and_craft"], sourceMemoryRefs: ["mem_none"] }];
+      const refs = held ? [held.memoryRef] : [];
+      output.views = [{ claim: "A family that borrows never gets free (fake)", provenanceKind: "upbringing_cultural", from: null, stance: null, concerns: ["money_and_property"], sourceMemoryRefs: refs },
+        { claim: "Only a coach can see a game whole (fake)", provenanceKind: "relational", from: "Abebe the coach", stance: "shares", concerns: ["work_and_craft"], sourceMemoryRefs: refs },
+        { claim: "Someone no memory holds says so (fake)", provenanceKind: "relational", from: "Nobody Named", stance: "turns_from", concerns: ["faith_and_belonging"], sourceMemoryRefs: refs },
+        { claim: "Nothing rests on this (fake)", provenanceKind: "historical_experienced", from: null, stance: null, concerns: ["work_and_craft"], sourceMemoryRefs: ["mem_none"] }];
     }
     return { output, provenance: { provider: "fake", modelId: "fake", usage: { inputTokens: 0, outputTokens: 0 } } };
   } };
@@ -157,7 +160,9 @@ export function candidateGeneratorFor({ modelAdapter, model, kept = [], progress
     const selves = candidate.formation.identifications ?? [];
     const views = candidate.formation.views ?? [];
     const whence = views.reduce((by, view) => ({ ...by, [view.provenanceKind.replace(/_.*/u, "")]: (by[view.provenanceKind.replace(/_.*/u, "")] ?? 0) + 1 }), {});
-    progress.note(`    views: ${views.length === 0 ? "none grounded" : `${views.length} (${Object.entries(whence).map(([kind, n]) => `${n} ${kind}`).join(", ")})`}`);
+    const taken = views.filter((view) => view.from), turned = taken.filter((view) => view.stance === "turns_from").length;
+    const holding = candidate.household.members.filter((member) => (member.holds ?? []).length > 0).length;
+    progress.note(`    views: ${views.length === 0 ? "none grounded" : `${views.length} (${Object.entries(whence).map(([kind, n]) => `${n} ${kind}`).join(", ")}); from household ${taken.length} (turned from ${turned}); ${holding} members hold views`}`);
     progress.note(`    self-image: ${selves.length === 0 ? "none grounded (Mind silent)" : selves.map((i) => (i.figure ? `${i.stance === "not_like" ? "not like" : "like"} ${i.figure}` : i.provenanceKind.replace(/_/gu, " "))).join("; ")}`);
     return { ...candidate, usageCalls };
   };

@@ -51,6 +51,16 @@ The fix is perception, not new logic: being told that what it holds or cares abo
 - **The Mind** (`decision-voices.mjs`, `decision-light-tier.mjs`): `viewsOf`; a decision hears the views its concerns touch as `whatYouHoldTrue` and records them as the `held` voice; live talk hears all of them (up to 4) as developed-self evidence of kind `view`, and the live turn (v18) says what they are. Never general evidence.
 - **Admission** (Gemini): next.
 
+## From the household (Dec 26)
+
+Two draws gave grounded views that any of the 8 would grant, and the views rehearsal voiced none in 64 turns (held ground 0). Views people argue about mostly come from what their people said and believed, not from what a child did, and households held no views. Now:
+
+- **The household holds:** each grown-up member has up to three things they say and hold true, in their own words, that a neighbour raised otherwise could argue with (work and schooling, money, faith and other faiths, men and women, the young, the city's changes, which team). Members of one household need not agree.
+- **Said in the child's hearing:** an episode may show a grown-up saying one, at a meal or over the news, and how the others took it.
+- **The child's own stance:** a view names `from` (whose it is) and `stance` (`shares`, or `turns_from`: it holds the opposite because of what it lived), or neither when it is its own. One taken from a person is kept only when a memory that moved the child holds that person, the same test as a self-image measured against someone.
+
+So views spread through families and part with them, by each child's own life: two Threads raised in unlike households now hold things the other would dispute.
+
 ## How it is held (Gemini, Dec 26)
 
 - **Identity assertion** of kind `view` in `self_authored_identity`, private, thread-self-authored, `candidate_causal`, with `concerns` and its source memories, the same as self-images. No schema change: the registry already allows the kind, concerns are stored, private assertions stay out of public views, and re-genesis retracts the whole domain.

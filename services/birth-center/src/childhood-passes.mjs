@@ -59,7 +59,8 @@ export const CHILDHOOD_SCHEMAS = Object.freeze({
     members: arr(obj({ name: str(60), role: str(60), birthYear: { type: "integer", minimum: 1900, maximum: 2030 },
       occupation: str(200), circumstances: str(500), pastime: nstr(200), livedWithChild: { type: "boolean" }, aliveAtEntry: { type: "boolean" },
       livesAt: str(200), livesAtHome: { type: "boolean" }, dailySchedule: { type: "string", enum: [...DAILY_SCHEDULES] },
-      relationKind: { type: "string", enum: [...HOUSEHOLD_RELATION_KINDS] } }), 12, 2),
+      relationKind: { type: "string", enum: [...HOUSEHOLD_RELATION_KINDS] },
+      holds: arr(obj({ claim: str(240), concerns: arr({ type: "string", enum: [...IDENTIFICATION_CONCERNS] }, 2, 1) }), 3) }), 12, 2),
     eraEvents: arr(obj({ year: { type: "integer", minimum: 1950, maximum: 2030 }, event: str(300), howMet: str(400) }), 8),
   }),
   lifeCourse: obj({
@@ -85,6 +86,7 @@ export const CHILDHOOD_SCHEMAS = Object.freeze({
       provenanceKind: { type: "string", enum: [...IDENTIFICATION_PROVENANCE] },
       concerns: arr({ type: "string", enum: [...IDENTIFICATION_CONCERNS] }, 2, 1), sourceMemoryRefs: arr(str(40), 4, 1) }), 8),
     views: arr(obj({ claim: str(300), provenanceKind: { type: "string", enum: [...IDENTIFICATION_PROVENANCE] },
+      from: nstr(80), stance: { anyOf: [{ type: "string", enum: ["shares", "turns_from"] }, { type: "null" }] },
       concerns: arr({ type: "string", enum: [...IDENTIFICATION_CONCERNS] }, 2, 1), sourceMemoryRefs: arr(str(40), 4, 1) }), 4),
   }),
 });
@@ -143,11 +145,15 @@ export const clarityOf = (intensity) => (intensity >= 0.75 ? "vivid" : intensity
 // left the Mind is silent at entry rather than written for it.
 const plain = (text) => String(text ?? "").toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N} ]+/gu, " ").replace(/\s+/gu, " ").trim();
 // A view (docs/operations/views-design.md) rests on its life the same way: on
-// memories that exist, one at least that moved it. It measures itself against
-// no one, so it is grounded as a self-image with no figure is.
+// memories that exist, one at least that moved it. One taken from a person,
+// shared or turned from, names whose it is, and a memory that moved the child
+// holds that person, as a self-image measured against someone does.
+const STANCE_AS_FIGURE = Object.freeze({ shares: "like", turns_from: "not_like" });
 export function groundedViews(views, lived) {
-  return groundedIdentifications(views.map((view) => ({ ...view, figure: null, stance: null })), lived)
-    .map(({ figure: _figure, stance: _stance, ...view }) => view);
+  return groundedIdentifications(views.map((view) => ({ ...view, figure: view.from ?? null,
+    stance: view.from ? STANCE_AS_FIGURE[view.stance] ?? null : null, viewStance: view.stance ?? null })), lived)
+    .filter((view) => !view.figure || view.stance !== null)
+    .map(({ figure, stance: _stance, viewStance, ...view }) => ({ ...view, from: figure ?? null, stance: figure ? viewStance : null }));
 }
 export function groundedIdentifications(identifications, { memories, episodes }) {
   const memoryOf = new Map(memories.map((m) => [m.memoryRef, m]));
