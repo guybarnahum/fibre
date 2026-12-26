@@ -258,7 +258,6 @@ export function planChildhoodV4Admission({
     const existingSkills = alreadyAtEpoch
       ? experienceStore.listCurrentSkills(threadId, { limit: 100 }).length
       : 0;
-    const hasLivelihood = alreadyAtEpoch && experienceStore.getCurrentLivelihood(threadId) !== null;
 
     return Object.freeze({
       threadId,
@@ -275,7 +274,9 @@ export function planChildhoodV4Admission({
       identificationsAdmitted: identificationsToAdmit,
       viewsAdmitted: viewsToAdmit,
       feltLedgerRowsAdmitted: Math.max(0, summary.rawFeltLedger.length - existingFeltLedger),
-      livelihoodAdmitted: Boolean(summary.selfModel) && !hasLivelihood,
+      // Livelihood is formed endogenously by the Thread via formLivelihood on
+      // Day 1 rather than synthesized as a canned home-bound placeholder here.
+      livelihoodAdmitted: false,
       startingSituationWillCreate: summary.placesCount > 0 && !hasPostEpochSituation,
     });
   } finally {
@@ -536,33 +537,12 @@ export function admitChildhoodV4Candidate({
       if (res.inserted) skillsAdmitted += 1;
     }
 
-    let livelihoodAdmitted = false;
-    if (selfModel) {
-      const tastes = Array.isArray(candidate.formation?.tastes) ? candidate.formation.tastes.filter(Boolean) : [];
-      const livelihoodRes = experienceStore.recordLivelihood({
-        threadId,
-        livelihood: {
-          now: selfModel,
-          rhythm: boundedText(
-            candidate.household?.economy
-              ? `Grew up in ${candidate.household.home?.neighbourhoodName ?? candidate.household.home?.neighbourhood ?? "the city"} (${candidate.household.economy}).`
-              : "Finding a fresh daily rhythm.",
-            280,
-          ),
-          hopes: tastes.length > 0
-            ? boundedText(`Drawn toward ${tastes.slice(0, 4).join(", ")}.`, 240)
-            : "Finding real footing in everyday life and craft.",
-          worries: "Keeping faith with the people and craft that shaped me.",
-          openQuestions: [],
-          ...(placesResult?.home?.ref ? { place: placesResult.home.ref, placeRef: placesResult.home.ref } : {}),
-        },
-        evidenceRefs: fallbackEvidence,
-        formedBy: "formative_reflection",
-        sourceRef: `${reason}_v4_livelihood`,
-        asOf: stamp,
-      });
-      livelihoodAdmitted = livelihoodRes.inserted === true;
-    }
+    // Livelihood is intentionally not synthesized at admission: leaving
+    // getCurrentLivelihood(threadId) null lets the Thread run formLivelihood
+    // endogenously on Day 1 from its own v4 memories, family, interests, and
+    // skills so it names its own adult rhythm and workplace instead of a canned
+    // home-bound placeholder.
+    const livelihoodAdmitted = false;
 
     // 7. Admit grounded childhood identifications (Living Loop P1 / B5 / G8)
     // as private `self_authored_identity` assertions (`kind: "identification"`),

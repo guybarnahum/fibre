@@ -130,7 +130,7 @@ export function formatGenesisLabReport(result) {
     for (const a of result.admissions) {
       const t = result.cohort.find((c) => c.threadId === a.threadId);
       lines.push(
-        `| ${t?.name ?? a.threadId} | ${a.birthDate ?? "—"} | ${a.placesAdmitted} | ${a.householdRelationsAdmitted} | ${a.memoriesAdmitted} (${a.coreMemoriesAdmitted}) | ${a.interestsAdmitted} | ${a.skillsAdmitted} | ${a.identificationsAdmitted ?? 0} | ${a.viewsAdmitted ?? 0} | ${a.feltLedgerRowsAdmitted ?? 0} | ${a.livelihoodAdmitted ? "yes" : "reused"} |`,
+        `| ${t?.name ?? a.threadId} | ${a.birthDate ?? "—"} | ${a.placesAdmitted} | ${a.householdRelationsAdmitted} | ${a.memoriesAdmitted} (${a.coreMemoriesAdmitted}) | ${a.interestsAdmitted} | ${a.skillsAdmitted} | ${a.identificationsAdmitted ?? 0} | ${a.viewsAdmitted ?? 0} | ${a.feltLedgerRowsAdmitted ?? 0} | ${a.livelihoodAdmitted ? "yes" : "Day-1"} |`,
       );
     }
   }

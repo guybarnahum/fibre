@@ -129,6 +129,19 @@ function seedLivedThread(storage, { threadId, name, birthDate = "2001-01-10", se
       sourceRef: "exp_v3_old_1#2",
       recordedAt: "2026-12-20T11:45:00.000Z",
     });
+    const enc = experience.recordEncounter({
+      threadId,
+      situationId: `sit_v3_${threadId}`,
+      occurredAt: "2026-12-20T11:40:00.000Z",
+      visitorUtterance: "What did you notice in the gallery?",
+      responseText: "The caption skipped a date.",
+    });
+    experience.recordJournalEntry({
+      threadId,
+      aboutEventRef: enc.eventId,
+      writtenAt: "2026-12-20T11:50:00.000Z",
+      entryText: "Old v3 journal reflection about museum captions.",
+    });
     return {
       threadId,
       name,
@@ -360,12 +373,14 @@ test("re-genesis apply path enforces resting, identity/genome, chronology guards
     assert.equal(dryBody.planned.retract.interests, 1);
     assert.equal(dryBody.planned.retract.engagementReadings, 1);
     assert.equal(dryBody.planned.retract.toldOfLife, 1);
+    assert.equal(dryBody.planned.retract.journalEntries, 1);
     assert.equal(dryBody.planned.retract.lifeEpoch, 1);
     assert.equal(dryBody.planned.admit.birthDateUpdated, true);
     assert.equal(dryBody.planned.admit.memoriesAdmitted, 2);
     assert.equal(dryBody.planned.admit.coreMemoriesAdmitted, 1);
     assert.equal(dryBody.planned.admit.identificationsAdmitted, 1);
     assert.equal(dryBody.planned.admit.viewsAdmitted, 2);
+    assert.equal(dryBody.planned.admit.livelihoodAdmitted, false, "admission leaves livelihood for Day-1 formLivelihood");
     assert.equal(dryBody.planned.admit.feltLedgerRowsAdmitted, 1);
     assert.equal(dryBody.planned.admit.startingSituationWillCreate, true);
     assert.equal(dryBody.ageAnchor.required, true, "entryAge 35 flags required age anchor");
@@ -388,12 +403,15 @@ test("re-genesis apply path enforces resting, identity/genome, chronology guards
     assert.equal(applyBody.retracted.retracted.memories, 1);
     assert.equal(applyBody.retracted.retracted.engagementReadings, 1);
     assert.equal(applyBody.retracted.retracted.toldOfLife, 1);
+    assert.equal(applyBody.retracted.retracted.journalEntries, 1);
     assert.equal(applyBody.retracted.remainingCurrent.toldOfLife, 0);
+    assert.equal(applyBody.retracted.remainingCurrent.journalEntries, 0);
     assert.equal(applyBody.admitted.birthDate, "1991-06-14");
     assert.equal(applyBody.admitted.memoriesAdmitted, 2);
     assert.equal(applyBody.admitted.memoriesCreated, 2);
     assert.equal(applyBody.admitted.identificationsAdmitted, 1);
     assert.equal(applyBody.admitted.viewsAdmitted, 2);
+    assert.equal(applyBody.admitted.livelihoodAdmitted, false);
     assert.equal(applyBody.admitted.feltLedgerRowsAdmitted, 1);
     assert.match(applyBody.admitted.startingPlaceRef, /^wpl_/u);
     assert.equal(applyBody.presentation.reconciled, true);
@@ -401,9 +419,11 @@ test("re-genesis apply path enforces resting, identity/genome, chronology guards
     assert.equal(applyBody.verification.ok, true);
     assert.equal(applyBody.verification.activeCounts.identifications, 1);
     assert.equal(applyBody.verification.activeCounts.views, 2);
+    assert.equal(applyBody.verification.activeCounts.hasLivelihood, false);
     assert.equal(applyBody.verification.civil.genomeDigest, seeded.genomeDigest);
     assert.equal(applyBody.verification.preEpochBodyCounts.engagementReadings, 0);
     assert.equal(applyBody.verification.preEpochBodyCounts.toldOfLife, 0);
+    assert.equal(applyBody.verification.preEpochBodyCounts.journalEntries, 0);
     const postIds = openIdentityStore(storage);
     try {
       const idView = postIds.getCurrentIdentityView(threadId);
@@ -432,10 +452,13 @@ test("re-genesis apply path enforces resting, identity/genome, chronology guards
     try {
       assert.equal(postExp.countToldOfLife(threadId, "thr_other_v3_peer"), 0);
       assert.deepEqual(postExp.listToldOfLife(threadId, "thr_other_v3_peer"), []);
+      assert.deepEqual(postExp.listThreadJournalEntries(threadId), [], "pre-epoch journal entries are clamped out of active journal");
+      assert.equal(postExp.getCurrentLivelihood(threadId), null, "livelihood stays unset at entry for endogenous Day-1 formLivelihood");
     } finally {
       postExp.close?.();
     }
     assert.equal(tableCounts(dbPath).thread_told_of_life, 1, "pre-epoch told_of_life row stays preserved append-only");
+    assert.equal(tableCounts(dbPath).thread_journal_entries, 1, "pre-epoch journal row stays preserved append-only");
 
     // 6. Idempotent repeat at the same reGenesisAt writes nothing and keeps v4 records intact
     const countsAfterApply = tableCounts(dbPath);

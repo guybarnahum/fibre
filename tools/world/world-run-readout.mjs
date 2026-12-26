@@ -161,7 +161,10 @@ export function readWorldRun({ path, from, to, captures = [], modelCalls = [] })
     const stories = inRange(`SELECT s.story_json FROM thread_encounter_story_timeline t JOIN encounter_story_records s
       ON s.encounter_id=t.encounter_ref WHERE t.thread_id=? AND t.occurred_at>? AND t.occurred_at<=?`);
     const noticed = inRange(`SELECT COUNT(*) AS n FROM thread_encounter_attention WHERE thread_id=? AND outcome='noticed' AND occurred_at>? AND occurred_at<=?`);
-    const journal = inRange(`SELECT COUNT(*) AS n FROM thread_encounter_journal_entries WHERE thread_id=? AND written_at>? AND written_at<=?`);
+    const journal = inRange(`SELECT (
+      (SELECT COUNT(*) FROM thread_experience_consolidation_journal_entries WHERE thread_id=? AND written_at>? AND written_at<=?)
+      + (SELECT COUNT(*) FROM thread_encounter_journal_entries WHERE thread_id=? AND written_at>? AND written_at<=?)
+    ) AS n`);
     const memories = inRange(`SELECT COUNT(DISTINCT memory_id) AS n FROM autobiographical_memory_records WHERE thread_id=? AND recorded_at>? AND recorded_at<=?`);
     const readings = inRange(`SELECT COUNT(*) AS n FROM thread_readings WHERE thread_id=? AND last_read_at>? AND last_read_at<=?`);
     // How the World's social chances came out: taken, missed because someone
@@ -192,7 +195,7 @@ export function readWorldRun({ path, from, to, captures = [], modelCalls = [] })
         encounters: told.length, withOthers: others.filter((ids) => ids.length > 0).length,
         met: [...new Set(others.flat())].map((id) => String(names.get(id)).split(" ")[0]),
         happenings: told.filter((story) => (story.beats ?? []).some((beat) => beat.kind === "occurrence" && beat.actorThreadId === null)).length,
-        noticed: noticed.get(threadId, from, to).n, journal: journal.get(threadId, from, to).n, memories: memories.get(threadId, from, to).n,
+        noticed: noticed.get(threadId, from, to).n, journal: journal.get(threadId, from, to, threadId, from, to).n, memories: memories.get(threadId, from, to).n,
         readings: readings.get(threadId, from, to).n,
         sensory: (thread.genome?.urgeProjection ?? []).find((item) => item.family === "sensory_load")?.orientation ?? null,
         contactWant: (thread.genome?.urgeProjection ?? []).find((item) => item.family === "social_contact")?.orientation ?? null,

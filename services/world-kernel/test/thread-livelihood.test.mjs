@@ -151,3 +151,31 @@ test("a Thread whose life is spent somewhere it cannot go reconsiders where, in 
       "a reconsidered account still names somewhere it cannot go");
     assert.equal(experience.listCurrentSkills(SELF).length,0,"reconsidering where its days are spent rewrote its skills");
   }));
+
+test("a re-genesised Thread with admitted formative skills forms its own adult livelihood and workplace without duplicating skills",
+  world(async({experience,thread})=>{
+    experience.recordSkill({
+      threadId:SELF,skillId:"skl_v4_bench",status:"current",
+      skill:{skill:"Repairing small radios",how:"Practised beside my grandfather in Merkato."},
+      evidenceRefs:["mem_kiosk"],formedBy:"formative_reflection",sourceRef:"pilot_re_genesis_v4_skl_1",asOf:AT,
+    });
+    const {calls,adapter}=answer({
+      situation:{
+        now:"I repair small radios and chargers six days a week in Merkato.",
+        place:"A radio repair stall in Merkato, Addis Ababa, Ethiopia",
+        rhythm:"Monday to Saturday mornings through late afternoon.",
+        hopes:"Steady regulars who bring good work.",
+        worries:"Spare parts running short.",
+        openQuestions:["Whether to share rent on a bigger bench."],
+        evidenceRefs:["mem_kiosk"],
+      },
+    });
+    await formLivelihood({thread,memories:MEMORIES,experienceStore:experience,modelAdapter:adapter,asOf:AT});
+    assert.equal(calls.length,1);
+    assert.deepEqual(calls[0].responseSchema.required,["situation"],"does not re-ask for skills already admitted");
+    assert.equal(calls[0].input.skills?.length,1,"passes existing childhood skills into livelihood formation");
+    assert.equal(experience.listCurrentSkills(SELF).length,1,"keeps admitted v4 skills without duplicating");
+    const life=experience.getCurrentLivelihood(SELF);
+    assert.equal(life.place,"A radio repair stall in Merkato, Addis Ababa, Ethiopia");
+    assert.match(life.placeRef,/^wpl_/u);
+  }));

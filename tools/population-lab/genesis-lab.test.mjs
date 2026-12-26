@@ -180,6 +180,7 @@ test("pilot_re_genesis retraction archives active v3 memories, interests, skills
       livelihood: 0,
       feltLedgerRows: 0,
       toldOfLife: 0,
+      journalEntries: 0,
     });
 
     // Civil identity remains active and intact; old memory lineage stays archived (revision 1 + 2)
@@ -425,7 +426,7 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
     assert.equal(admA.identificationsAdmitted, 3);
     assert.equal(admA.viewsAdmitted, 2);
     assert.equal(admA.feltLedgerRowsAdmitted, 2);
-    assert.equal(admA.livelihoodAdmitted, true);
+    assert.equal(admA.livelihoodAdmitted, false, "admission leaves livelihood for Day-1 endogenous formLivelihood");
     assert.match(admA.startingSituationId ?? "", /^sit_/u, "admission establishes a fresh starting CurrentSituation");
     assert.match(admA.startingPlaceRef ?? "", /^wpl_/u, "starting situation sits at the admitted v4 home");
     assert.ok(typeof admA.startingBoundaryDueAt === "string", "admission arms the next lived boundary");
@@ -463,7 +464,7 @@ test("ADR-0053 Pass 5 characterization, cohort distinctness, safety/civil gates,
       assert.equal(numericMems[0].retentionState, "retained");
       assert.equal(es.listCurrentInterests("thr_lab_001").length, 2);
       assert.equal(es.listCurrentSkills("thr_lab_001").length, 1);
-      assert.match(es.getCurrentLivelihood("thr_lab_001").now, /Piassa/u);
+      assert.equal(es.getCurrentLivelihood("thr_lab_001"), null, "livelihood stays unset at entry so Day-1 formLivelihood runs endogenously");
 
       // Childhood identifications admitted into self_authored_identity / kind=identification
       const idView = ids.getCurrentIdentityView("thr_lab_001");

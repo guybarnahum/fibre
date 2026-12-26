@@ -237,18 +237,19 @@ export function createInspectionStoreMethods(database, store) {
 
     listThreadJournalEntries(threadId) {
       assertId("journal threadId",threadId);
+      const floor=threadLifeEpoch(database,threadId)??"";
       return database.prepare(`
         SELECT journal_entry_id AS journalEntryId,
                written_at AS writtenAt, entry_text AS entryText
-        FROM thread_experience_consolidation_journal_entries WHERE thread_id=?
+        FROM thread_experience_consolidation_journal_entries WHERE thread_id=? AND written_at>=?
         UNION ALL
         SELECT journal_entry_id, written_at, entry_text
-        FROM thread_encounter_journal_entries WHERE thread_id=?
+        FROM thread_encounter_journal_entries WHERE thread_id=? AND written_at>=?
         UNION ALL
         SELECT journal_entry_id, written_at, entry_text
-        FROM thread_journal_entries WHERE thread_id=?
+        FROM thread_journal_entries WHERE thread_id=? AND written_at>=?
         ORDER BY writtenAt,journalEntryId
-      `).all(threadId,threadId,threadId);
+      `).all(threadId,floor,threadId,floor,threadId,floor);
     },
 
     listThreadExperienceJournal(threadId,{limit=null}={}) {
@@ -256,15 +257,16 @@ export function createInspectionStoreMethods(database, store) {
       if(limit!==null&&(!Number.isSafeInteger(limit)||limit<1||limit>100)){
         throw new TypeError("experience journal inspection must be bounded");
       }
+      const floor=threadLifeEpoch(database,threadId)??"";
       const rows=limit===null?database.prepare(`
         SELECT journal_entry_id,thread_id,about_experience_ref,written_at,entry_text
         FROM thread_encounter_journal_entries
-        WHERE thread_id=? ORDER BY written_at,journal_entry_id
-      `).all(threadId):database.prepare(`
+        WHERE thread_id=? AND written_at>=? ORDER BY written_at,journal_entry_id
+      `).all(threadId,floor):database.prepare(`
         SELECT journal_entry_id,thread_id,about_experience_ref,written_at,entry_text
         FROM thread_encounter_journal_entries
-        WHERE thread_id=? ORDER BY written_at DESC,journal_entry_id DESC LIMIT ?
-      `).all(threadId,limit);
+        WHERE thread_id=? AND written_at>=? ORDER BY written_at DESC,journal_entry_id DESC LIMIT ?
+      `).all(threadId,floor,limit);
       return rows.map((row) => ({
         journalEntryId:row.journal_entry_id,
         threadId:row.thread_id,

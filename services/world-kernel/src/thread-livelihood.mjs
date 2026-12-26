@@ -71,6 +71,8 @@ export async function formLivelihood({thread,memories,interests=[],relations=[],
   const current=experienceStore.getCurrentLivelihood(threadId);
   if(current!==null&&(reconsider===null||current.revision!==reconsider.livelihood.revision))return null;
   if(current===null&&reconsider!==null)return null;
+  const existingSkills=reconsider===null?(experienceStore.listCurrentSkills?.(threadId)??[]):[];
+  const needSkills=reconsider===null&&existingSkills.length===0;
   const formative=[...memories]
     .sort((a,b)=>(b.salience??0)-(a.salience??0)||String(a.memoryId).localeCompare(String(b.memoryId)))
     .slice(0,FORMATIVE_MEMORY_LIMIT);
@@ -82,6 +84,7 @@ export async function formLivelihood({thread,memories,interests=[],relations=[],
     family:relations.map(relation=>({relation:relation.relationKind,name:relation.relatedParty?.displayName??null,
       facts:[...(relation.relationshipFacts??[])]})),
     interests:interests.map(interest=>({subject:interest.subject,draw:interest.draw})),
+    ...(existingSkills.length>0?{skills:existingSkills.map(s=>({skill:s.skill,how:s.how}))}:{}),
     formativeMemories:formative.map(memory=>({memoryId:memory.memoryId,
       subjectPeriod:memory.subjectPeriod??null,...memoryInMind(memory)})),
     places:places.map(place=>({placeRef:place.ref,name:place.displayName??null,kind:place.placeKind??null})),
@@ -92,7 +95,7 @@ export async function formLivelihood({thread,memories,interests=[],relations=[],
   const invocation=await modelAdapter.invoke({
     ...promptRequest("experience.livelihood-formation",{threadId}),
     input,
-    responseSchema:reconsider===null
+    responseSchema:needSkills
       ?{type:"object",additionalProperties:false,required:["skills","situation"],
         properties:{skills:{type:"array",minItems:1,maxItems:SKILL_LIMIT,items:SKILL_SCHEMA},situation:SITUATION_SCHEMA}}
       :{type:"object",additionalProperties:false,required:["situation"],properties:{situation:SITUATION_SCHEMA}},
@@ -103,7 +106,7 @@ export async function formLivelihood({thread,memories,interests=[],relations=[],
   // Only what rests on memories this Thread actually has.
   const own=(refs)=>[...new Set((Array.isArray(refs)?refs:[]).filter(ref=>supplied.has(ref)))];
   const skills=[];
-  for(const item of reconsider===null?(invocation.output.skills??[]).slice(0,SKILL_LIMIT):[]){
+  for(const item of needSkills?(invocation.output.skills??[]).slice(0,SKILL_LIMIT):[]){
     const skill=text(item?.skill,120),how=text(item?.how,400),evidenceRefs=own(item?.evidenceRefs);
     if(skill===null||how===null||evidenceRefs.length===0)continue;
     skills.push(experienceStore.recordSkill({threadId,skillId:skillId({threadId,sourceRef:FORMATIVE_SOURCE,skill}),
