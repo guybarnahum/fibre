@@ -74,6 +74,8 @@ export function interestsInReflection(interests){
 // own formative past: one reflection over its own memories and self-description.
 export async function formFormativeInterests({thread,memories,experienceStore,modelAdapter,asOf}){
   if(experienceStore.hasFormedInterests(thread.threadId))return Object.freeze([]);
+  const epoch=experienceStore.latestLifeEpoch?.(thread.threadId)??null;
+  const formativeSource=epoch===null?FORMATIVE_SOURCE:`${FORMATIVE_SOURCE}:${epoch}`;
   const formative=[...memories]
     .sort((a,b)=>(b.salience??0)-(a.salience??0)||String(a.memoryId).localeCompare(String(b.memoryId)))
     .slice(0,FORMATIVE_MEMORY_LIMIT);
@@ -109,9 +111,9 @@ export async function formFormativeInterests({thread,memories,experienceStore,mo
     if(interest===null||evidenceRefs.length===0)continue;
     recorded.push(experienceStore.recordInterest({
       threadId:thread.threadId,
-      interestId:interestId({threadId:thread.threadId,sourceRef:FORMATIVE_SOURCE,subject:interest.subject}),
+      interestId:interestId({threadId:thread.threadId,sourceRef:formativeSource,subject:interest.subject}),
       status:"current",interest,evidenceRefs,
-      formedBy:FORMATIVE_SOURCE,sourceRef:FORMATIVE_SOURCE,asOf,
+      formedBy:FORMATIVE_SOURCE,sourceRef:formativeSource,asOf,
     }));
   }
   return Object.freeze(recorded);

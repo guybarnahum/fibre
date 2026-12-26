@@ -8,6 +8,7 @@ import { spearmanRho } from "../dry-run/cohort.mjs";
 import { localWorldStateStorage } from "../shared/local-world-state.mjs";
 import { openLivedNowInspectionStore } from "#services/world-kernel/src/lived-now-store.mjs";
 import { openLivedExperienceInspectionStore } from "#services/world-kernel/src/lived-experience-store.mjs";
+import { threadLifeEpoch } from "#services/world-kernel/src/world-state-storage.mjs";
 import { repeatedGround } from "#services/world-kernel/src/repeated-ground.mjs";
 import { closeness, decodeMeaning } from "#services/world-kernel/src/meaning-vectors.mjs";
 import { unboundContext } from "#services/world-kernel/src/live-world-place.mjs";
@@ -80,8 +81,9 @@ export function carryoverOf({ db, experience, threadId, from, to }) {
 // that is a real place, whether it went there in the last seven days, and
 // whether it reconsidered (the learning-place gap, Nov 29).
 export function livelihoodOf({ db, lived, threadId, to, offers = new Map() }) {
+  const floor = threadLifeEpoch(db, threadId) ?? "";
   const row = db.prepare(`SELECT revision, formed_by, as_of, livelihood_json FROM thread_livelihood
-    WHERE thread_id=? ORDER BY revision DESC LIMIT 1`).get(threadId);
+    WHERE thread_id=? AND as_of>=? ORDER BY revision DESC LIMIT 1`).get(threadId, floor);
   if (row === undefined) return null;
   const livelihood = JSON.parse(row.livelihood_json);
   const place = livelihood.placeRef ? lived.getWorldPlace(threadId, livelihood.placeRef, { required: false }) : null;

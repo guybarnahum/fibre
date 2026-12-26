@@ -71,6 +71,8 @@ export async function formLivelihood({thread,memories,interests=[],relations=[],
   const current=experienceStore.getCurrentLivelihood(threadId);
   if(current!==null&&(reconsider===null||current.revision!==reconsider.livelihood.revision))return null;
   if(current===null&&reconsider!==null)return null;
+  const epoch=experienceStore.latestLifeEpoch?.(threadId)??null;
+  const formativeSource=epoch===null?FORMATIVE_SOURCE:`${FORMATIVE_SOURCE}:${epoch}`;
   const existingSkills=reconsider===null?(experienceStore.listCurrentSkills?.(threadId)??[]):[];
   const needSkills=reconsider===null&&existingSkills.length===0;
   const formative=[...memories]
@@ -109,8 +111,8 @@ export async function formLivelihood({thread,memories,interests=[],relations=[],
   for(const item of needSkills?(invocation.output.skills??[]).slice(0,SKILL_LIMIT):[]){
     const skill=text(item?.skill,120),how=text(item?.how,400),evidenceRefs=own(item?.evidenceRefs);
     if(skill===null||how===null||evidenceRefs.length===0)continue;
-    skills.push(experienceStore.recordSkill({threadId,skillId:skillId({threadId,sourceRef:FORMATIVE_SOURCE,skill}),
-      skill:{skill,how},evidenceRefs,formedBy:FORMATIVE_SOURCE,sourceRef:FORMATIVE_SOURCE,asOf}));
+    skills.push(experienceStore.recordSkill({threadId,skillId:skillId({threadId,sourceRef:formativeSource,skill}),
+      skill:{skill,how},evidenceRefs,formedBy:FORMATIVE_SOURCE,sourceRef:formativeSource,asOf}));
   }
   const situation=invocation.output.situation;
   const now=text(situation?.now,600),evidenceRefs=own(situation?.evidenceRefs);
@@ -121,7 +123,7 @@ export async function formLivelihood({thread,memories,interests=[],relations=[],
     openQuestions:(Array.isArray(situation.openQuestions)?situation.openQuestions:[])
       .map(question=>text(question,200)).filter(Boolean).slice(0,3)});
   experienceStore.recordLivelihood({threadId,livelihood,evidenceRefs,
-    ...(reconsider===null?{formedBy:FORMATIVE_SOURCE,sourceRef:FORMATIVE_SOURCE}
+    ...(reconsider===null?{formedBy:FORMATIVE_SOURCE,sourceRef:formativeSource}
       :{formedBy:"consolidation",sourceRef:reconsider.sourceRef}),asOf});
   return Object.freeze({skills,livelihood});
 }

@@ -179,3 +179,47 @@ test("a re-genesised Thread with admitted formative skills forms its own adult l
     assert.equal(life.place,"A radio repair stall in Merkato, Addis Ababa, Ethiopia");
     assert.match(life.placeRef,/^wpl_/u);
   }));
+
+test("after re-genesis epoch, formLivelihood records once under an epoch-scoped sourceRef instead of colliding with v3 formative_reflection",
+  world(async({experience,thread})=>{
+    // Prior v3 life formed livelihood and skill with source_ref = "formative_reflection".
+    experience.recordSkill({
+      threadId:SELF,skillId:"skl_v3_old",status:"current",
+      skill:{skill:"Reading museum captions",how:"Practised in v3."},
+      evidenceRefs:["mem_kiosk"],formedBy:"formative_reflection",sourceRef:"formative_reflection",asOf:"2026-11-28T10:00:00.000Z",
+    });
+    experience.recordLivelihood({
+      threadId:SELF,evidenceRefs:["mem_kiosk"],formedBy:"formative_reflection",
+      sourceRef:"formative_reflection",asOf:"2026-11-28T10:00:00.000Z",
+      livelihood:{now:"Old v3 library days.",place:"Abrehot Library, Addis Ababa, Ethiopia",placeRef:"wpl_old_lib",
+        rhythm:"Every morning.",hopes:"x",worries:"y",openQuestions:[]},
+    });
+    // Retract v3 via life epoch (append-only; v3 row stays in thread_livelihood).
+    const epoch="2026-12-22T00:00:00.000Z";
+    experience.recordLifeEpoch({threadId:SELF,startedAt:epoch,reason:"pilot_re_genesis",recordedAt:epoch});
+    assert.equal(experience.getCurrentLivelihood(SELF),null,"v3 livelihood is hidden after life epoch");
+
+    const {calls,adapter}=answer({
+      skills:[{skill:"Bicycle wheel truing",how:"Fixed neighbourhood bikes in Akaki Kality.",evidenceRefs:["mem_kiosk"]}],
+      situation:{
+        now:"I repair bicycles six days a week at a workshop in Akaki Kality.",
+        place:"A bicycle repair shop in Akaki Kality, Addis Ababa, Ethiopia",
+        rhythm:"Monday to Saturday mornings and afternoons.",
+        hopes:"Steady customers.",worries:"Rising spoke prices.",openQuestions:[],
+        evidenceRefs:["mem_kiosk"],
+      },
+    });
+    // Retract old skill so needSkills exercises recordSkill too, then call formLivelihood twice.
+    experience.recordSkill({
+      threadId:SELF,skillId:"skl_v3_old",status:"let_go",
+      skill:{skill:"Reading museum captions",how:"Retracted."},
+      evidenceRefs:["mem_kiosk"],formedBy:"consolidation",sourceRef:"pilot_re_genesis_retract",asOf:epoch,
+    });
+    await formLivelihood({thread,memories:MEMORIES,experienceStore:experience,modelAdapter:adapter,asOf:"2026-12-22T09:00:00.000Z"});
+    await formLivelihood({thread,memories:MEMORIES,experienceStore:experience,modelAdapter:adapter,asOf:"2026-12-22T12:00:00.000Z"});
+    assert.equal(calls.length,1,"formLivelihood must run exactly once per life epoch, never loop");
+    const after=experience.getCurrentLivelihood(SELF);
+    assert.equal(after?.revision,2,"records a new revision beside preserved v3 revision 1");
+    assert.equal(after?.place,"A bicycle repair shop in Akaki Kality, Addis Ababa, Ethiopia");
+    assert.equal(experience.listCurrentSkills(SELF).length,1,"new epoch skill records cleanly beside v3 skill");
+  }));

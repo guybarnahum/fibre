@@ -3,7 +3,7 @@
 // Computes bounded, K5-safe stored-fact Cohort Swimlane, Directed N×N Social
 // Matrix using the canonical `regardOf` + `socialBodyLoci` evaluators (ADR-0036/0037),
 // and Divergence & Craft Radar (G3.1–G3.3) with zero LLM calls and zero schema inspection.
-import { openWorldStateDatabase } from "./world-state-storage.mjs";
+import { openWorldStateDatabase, threadLifeEpoch } from "./world-state-storage.mjs";
 import { readWorldEventOverview } from "./world-event-observatory.mjs";
 import { openLivedExperienceInspectionStore } from "./lived-experience-store.mjs";
 import { regardOf } from "./social-body.mjs";
@@ -209,7 +209,7 @@ export function readSocietyOverview(storage, { hours = 24, now = new Date().toIS
     const latestLivelihoodStmt = database.prepare(`
       SELECT livelihood_json
       FROM thread_livelihood
-      WHERE thread_id = ?
+      WHERE thread_id = ? AND as_of >= ?
       ORDER BY revision DESC
       LIMIT 1
     `);
@@ -279,7 +279,7 @@ export function readSocietyOverview(storage, { hours = 24, now = new Date().toIS
       const loci = state ? socialBodyLoci(state) : {};
 
       // Livelihood + 7d real-place visit check
-      const liveRow = latestLivelihoodStmt.get(tid);
+      const liveRow = latestLivelihoodStmt.get(tid, threadLifeEpoch(database, tid) ?? "");
       const livelihoodObj = parseJson(liveRow?.livelihood_json);
       const livelihoodPlaceRef = livelihoodObj?.placeRef ?? null;
       const livelihoodLabel = livelihoodObj?.placeName

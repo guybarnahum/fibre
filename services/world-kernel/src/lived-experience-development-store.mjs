@@ -157,9 +157,10 @@ export function createDevelopmentStoreMethods(database) {
 
   hasFormedInterests(threadId){
     assertId("interests threadId",threadId);
+    const floor=threadLifeEpoch(database,threadId)??"";
     return database.prepare(
-      "SELECT 1 FROM thread_interests WHERE thread_id=? LIMIT 1",
-    ).get(threadId)!==undefined;
+      "SELECT 1 FROM thread_interests WHERE thread_id=? AND as_of>=? LIMIT 1",
+    ).get(threadId,floor)!==undefined;
   },
 
   // One revision of one interest, once per source: a retried reflection
