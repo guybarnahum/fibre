@@ -45,14 +45,15 @@ export function createDayLivedStoreMethods(database) {
     },
 
     // The situations of this Thread, in a span, that already left an
-    // Experience; read by time through the stories (never a whole history).
+    // Experience; read by time through the stories (never a whole history:
+    // CROSS JOIN keeps SQLite starting from the day's stories, Gemini's audit).
     situationsWithExperience(threadId, { since, until }) {
       assertId("day lived threadId", threadId);
       assertIsoTimestamp("day lived since", since);
       assertIsoTimestamp("day lived until", until);
       return new Set(database.prepare(`
         SELECT DISTINCT e.situation_id FROM encounter_story_records s
-        JOIN thread_encounter_experiences e ON e.thread_id=? AND e.encounter_ref=s.encounter_id
+        CROSS JOIN thread_encounter_experiences e ON e.thread_id=? AND e.encounter_ref=s.encounter_id
         WHERE s.occurred_at>=? AND s.occurred_at<=?
       `).all(threadId, since, until).map((row) => row.situation_id));
     },

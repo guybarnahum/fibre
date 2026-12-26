@@ -6,7 +6,7 @@
 // the Body felt then), the Thread's experience says how it lived that day,
 // and its reflection decides what to keep. One experience and one
 // reflection per Thread-day; nothing invented: no event, no one's words.
-import { householdHomeWith } from "./household-presence.mjs";
+import { createHouseholdReads, householdHomeWith } from "./household-presence.mjs";
 import { deployedNow } from "./world-environment-opportunity.mjs";
 import { feltSocialBody } from "./interoceptive-cognition.mjs";
 import { createEncounterVisualization } from "./lived-encounter-visualization.mjs";
@@ -83,7 +83,7 @@ export function createWorldDayLived({
     const stretches = unlivedStretches({ threadId: due.threadId, sleep, livedNowStore, livedSituations, notBefore });
     if (stretches.length === 0) return { outcome: "nothing_unlived" };
 
-    const household = new Map();
+    const household = createHouseholdReads();
     const beats = stretches.map((stretch) => {
       const place = livedNowStore.getWorldPlace(due.threadId, stretch.situation.location.placeRef, { required: false });
       const home = [stretch.from, stretch.until].flatMap((at) =>

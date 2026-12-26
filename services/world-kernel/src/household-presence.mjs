@@ -92,21 +92,29 @@ export function homeOf({ threadId, placeRef, livedNowStore }) {
   return parent === null || parent === undefined ? null : { ref: parentRef, private: parent };
 }
 
+// What a pass reads once per Thread and place (Gemini's rows-read audit,
+// Dec 25: about 100 rows a frame without it): where its home is from each
+// place, and its household. A BodyReadCache carries these for a whole pass.
+export const createHouseholdReads = () => ({ homes: new Map(), household: new Map() });
+
 // Who of its household is home with this Thread, where it is at `at`: only
-// at its own home, awake. `cache` (a Map) keeps the household read once for
-// several moments.
+// at its own home, awake.
 export function householdHomeWith({ threadId, situation, at, livedNowStore, cache = null }) {
   if (situation?.location?.kind !== "place" || situation.wakefulness === "asleep") return [];
   if (typeof livedNowStore?.listHousehold !== "function") return [];
-  const home = homeOf({ threadId, placeRef: situation.location.placeRef, livedNowStore });
+  const reads = cache?.homes instanceof Map && cache?.household instanceof Map ? cache : createHouseholdReads();
+  const homeKey = `${threadId}\0${situation.location.placeRef}`;
+  if (!reads.homes.has(homeKey)) reads.homes.set(homeKey, homeOf({ threadId, placeRef: situation.location.placeRef, livedNowStore }));
+  const home = reads.homes.get(homeKey);
   if (home === null || typeof home.private.timeZone !== "string") return [];
-  let members = cache?.get(home.ref);
+  const membersKey = `${threadId}\0${home.ref}`;
+  let members = reads.household.get(membersKey);
   if (members === undefined) {
     const place = livedNowStore.getWorldPlace?.(threadId, home.ref, { required: false }) ?? null;
     const area = place?.parentRef ? livedNowStore.getWorldPlace?.(threadId, place.parentRef, { required: false }) : null;
     const homeNames = [place?.displayName, area?.displayName, home.private.specificPlace].filter((name) => typeof name === "string");
     members = householdOf(livedNowStore.listHousehold(threadId), { homeNames });
-    cache?.set(home.ref, members);
+    reads.household.set(membersKey, members);
   }
   return membersHomeAt(members, { at, timeZone: home.private.timeZone });
 }

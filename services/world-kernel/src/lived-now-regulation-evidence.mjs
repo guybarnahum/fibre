@@ -1,7 +1,7 @@
 // Role in Fibre: Pure World-fact evidence collectors for exploration continuity
 // and lived social-contact hours, extracted from `lived-now-regulation.mjs`.
 // Reads no inherited urge positions (preserving the Body single-path contract).
-import { householdHomeWith } from "./household-presence.mjs";
+import { createHouseholdReads, householdHomeWith } from "./household-presence.mjs";
 
 const MIN_SUSTAINED_SAMENESS_MS = 20 * 60 * 1000;
 const MAX_CONTINUITY_WITNESSES = 64;
@@ -121,6 +121,7 @@ export function collectSocialContactEvidence({
   ambientCrowd = 0.45,
   ambientEase = 0.55,
   notBefore = null,
+  readCache = null,
 }) {
   if (currentSituation === null || experienceStore === null || experienceStore === undefined) return null;
   if (currentSituation.threadId !== threadId) throw new TypeError("social contact situation belongs to another Thread");
@@ -167,7 +168,7 @@ export function collectSocialContactEvidence({
   // hour or more of it is being together, as a talk is, for a Body eased by
   // company itself; one that wants talk is only eased while it lasts.
   const householdRefs = new Set();
-  const household = new Map();
+  const household = readCache ?? createHouseholdReads();
   const familyHome = (segment) => {
     const family = [segment.start, segment.until - 1].flatMap((t) =>
       householdHomeWith({ threadId, situation: segment.situation, at: new Date(t).toISOString(), livedNowStore, cache: household }));

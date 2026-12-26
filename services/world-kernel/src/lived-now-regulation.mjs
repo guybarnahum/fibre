@@ -187,7 +187,7 @@ function requireMethod(owner, name) {
 
 export function socialContactEvidenceForLivedHistory({
   threadId,currentSituation,livedNowStore,experienceStore,asOf=currentSituation?.establishedAt,
-  thread=null,notBefore=experienceStore?.latestLifeEpoch?.(threadId)??null,
+  thread=null,notBefore=experienceStore?.latestLifeEpoch?.(threadId)??null,readCache=null,
 }) {
   return collectSocialContactEvidence({
     threadId,
@@ -201,6 +201,7 @@ export function socialContactEvidenceForLivedHistory({
     ambientCrowd: AMBIENT_CROWD,
     ambientEase: AMBIENT_EASE,
     notBefore,
+    readCache,
   });
 }
 
@@ -490,7 +491,7 @@ export function livedRegulationForLivedHistory({
     livedNowStore,currentSituation:decisionSituation,notBefore:lifeEpoch,
   });
   const contact=store===null?null:socialContactEvidenceForLivedHistory({
-    threadId:thread.threadId,currentSituation,livedNowStore,experienceStore:store,asOf,thread,notBefore:lifeEpoch,
+    threadId:thread.threadId,currentSituation,livedNowStore,experienceStore:store,asOf,thread,notBefore:lifeEpoch,readCache:cache,
   });
   const socialEnergy=store===null?null:socialEnergyEvidence({
     threadId:thread.threadId,experienceStore:store,asOf,trustLocus:trustLocus(thread),
