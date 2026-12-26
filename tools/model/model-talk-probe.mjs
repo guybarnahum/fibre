@@ -22,11 +22,17 @@
 //   exit, exitWorn  the prompt offering one more act, LEAVE (a brief word as
 //         it goes, and the talk is over for it), with the Body as it was or
 //         worn out: whether leaving is missing as an act, not only as a feeling.
+// Round 2 (Dec 26: removing tiredness made turns 12 points less quiet, so the
+// Body is heard, but a little tired, tiring and worn out all came to 40–43%:
+// no more for more tired, and LEAVE taken 5%). The bands in words that name
+// what the tired Body wants, as curiosity's did (catching up, 4% → 21%):
+//   littleWant, tiringWant, wornWant  the band, saying what it would rather do
+//   wornWantExit  worn out in those words, with LEAVE offered
 // Besides going quiet, a turn may close the talk in words, as the prompt asks
 // ("a brief goodbye or a word that it is returning to what it was doing"):
 // counted by a few plain closing phrases, so read it as approximate.
 //
-//   npm run model:talk-probe -- --run <fast-forward dir> [--limit 40] [--arms none,little,tiring,worn,voiced,lean,alone,exit,exitWorn] [--model provider:model] [--older]
+//   npm run model:talk-probe -- --run <fast-forward dir> [--limit 40] [--arms none,little,tiring,worn,voiced,lean,alone,exit,exitWorn,littleWant,tiringWant,wornWant,wornWantExit] [--model provider:model] [--older]
 //
 // --older asks turns recorded under an earlier version of the prompt with the
 // current one (the input is the World's; only the prompt's words changed).
@@ -47,13 +53,16 @@ import { createCloudflareEmbeddingAdapter } from "#integrations/ai/embedding/clo
 const PROMPT = "social.live-turn";
 // The Body's tiredness of talk in the World's own words (interoceptive-cognition.mjs).
 export const TIREDNESS = Object.freeze({ none: null, little: "Talking has begun to tire you a little.",
-  tiring: "Talking is tiring you; it takes effort now.", worn: "You are worn out by talk." });
+  tiring: "Talking is tiring you; it takes effort now.", worn: "You are worn out by talk.",
+  littleWant: "Talking has begun to tire you a little; you would not mind it winding down.",
+  tiringWant: "Talking is tiring you; you would rather wind this down soon.",
+  wornWant: "You are worn out by talk; you want to stop now and get back to what you were doing." });
 const TIRED_LINE = /tire you|tiring you|worn out by talk/u;
 const RESTORE_LINE = /would restore you|would revive you/u;
 const FELT = "It is felt, not an order; this Thread may talk on while tired or leave while fresh, as its own judgment and the moment decide.";
 const VOICED = "It is how this person feels now, and people mostly act on how they feel, though not always.";
 const SPOKE = /^(SAY|INTRODUCE|PROPOSE|AGREE):/u;
-const ARMS = ["none", "little", "tiring", "worn", "voiced", "lean", "alone", "exit", "exitWorn"];
+const ARMS = ["none", "little", "tiring", "worn", "voiced", "lean", "alone", "exit", "exitWorn", "littleWant", "tiringWant", "wornWant", "wornWantExit"];
 const SILENT_LINE = "SILENT when this Thread does not want to contribute now; write nothing after it.";
 const LEAVE_LINE = "LEAVE: followed by only the brief words, if any, this Thread says as it goes. Use it when this Thread wants to end the conversation now and go back to what it was doing; the talk is then over for it.";
 export const withLeave = (text) => text.replace(SILENT_LINE, `${SILENT_LINE}\n${LEAVE_LINE}`);
@@ -107,7 +116,7 @@ function args(argv) {
     else throw new Error(`unknown option ${name}`);
   }
   if (!o.run || !(o.limit >= 2) || o.arms.some((arm) => !ARMS.includes(arm))) {
-    throw new Error("usage: model:talk-probe -- --run <fast-forward dir> [--limit 40] [--arms none,little,tiring,worn,voiced,lean,alone,exit,exitWorn] [--model provider:model] [--older]");
+    throw new Error("usage: model:talk-probe -- --run <fast-forward dir> [--limit 40] [--arms none,little,tiring,worn,voiced,lean,alone,exit,exitWorn,littleWant,tiringWant,wornWant,wornWantExit] [--model provider:model] [--older]");
   }
   return o;
 }
@@ -161,7 +170,9 @@ async function main() {
     tiring: (t) => ask(tiredAt(t.input, "tiring"), prompt.text), worn: (t) => ask(tiredAt(t.input, "worn"), prompt.text),
     voiced: (t) => ask(tiredAt(t.input, "worn"), voicedPrompt), lean: (t) => ask(leaner(t.input), prompt.text),
     alone: (t) => ask(onlyWorn(t.input), prompt.text), exit: (t) => ask(t.input, leavePrompt),
-    exitWorn: (t) => ask(tiredAt(t.input, "worn"), leavePrompt) };
+    exitWorn: (t) => ask(tiredAt(t.input, "worn"), leavePrompt),
+    littleWant: (t) => ask(tiredAt(t.input, "littleWant"), prompt.text), tiringWant: (t) => ask(tiredAt(t.input, "tiringWant"), prompt.text),
+    wornWant: (t) => ask(tiredAt(t.input, "wornWant"), prompt.text), wornWantExit: (t) => ask(tiredAt(t.input, "wornWant"), leavePrompt) };
   const answered = await pool(turns, o.concurrency, async (turn) => {
     const results = Object.fromEntries(await Promise.all([["asWas", () => ask(turn.input, prompt.text)], ...o.arms.map((arm) => [arm, () => arms[arm](turn)])]
       .map(async ([arm, run]) => [arm, await run()])));

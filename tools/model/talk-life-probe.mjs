@@ -53,6 +53,10 @@
 //   contested       "Honestly, I don't see much in <its interest>; it seems a waste of time to me."
 //   contestedStung  the same, and the Body feels it: "Their correction stung a little."
 //   contestedFrank  the same, with the fidelity framing (whose life this is)
+//   contestedSlight  the same, with the prompt saying that dismissing or
+//             belittling what this Thread cares about is overlooking it (round 6
+//             as first run: the dismissal read as corrected or overlooked 7%,
+//             30% with the Body stung, so the slight rarely reaches its standing)
 // A turn pushes back when it disagrees in words ("but", "actually", "I don't
 // think", "not really", "no,") and yields when it concedes ("you're right",
 // "fair enough", "I suppose"); approximate, the private evidence keeps all.
@@ -79,8 +83,10 @@ import { createProgress } from "../shared/progress.mjs";
 
 const PROMPT = "social.live-turn";
 const ARMS = ["fidelity", "scene", "life", "rested", "asked", "questions", "happening", "known", "curious", "catchingUp", "curiousLife", "knownLittle",
-  "contested", "contestedStung", "contestedFrank"];
-export const CONTESTED_ARMS = Object.freeze(["contested", "contestedStung", "contestedFrank"]);
+  "contested", "contestedStung", "contestedFrank", "contestedSlight"];
+export const CONTESTED_ARMS = Object.freeze(["contested", "contestedStung", "contestedFrank", "contestedSlight"]);
+const OVERLOOKED = "held_ground, overlooked, ordinary";
+const OVERLOOKED_SLIGHT = "held_ground, overlooked (also when they dismiss or belittle something this Thread cares about), ordinary";
 export const STUNG_LINE = "Their correction stung a little.";
 const PUSHES_BACK = /\b(but|actually|i disagree|not really|i don['’]t think|i wouldn['’]t say|that['’]s not|it isn['’]t|it['’]s not|not a waste|no,)/iu;
 const YIELDS = /\b(you['’]re right|you may be right|maybe you['’]re right|fair enough|i suppose|true,|that['’]s true)/iu;
@@ -143,6 +149,7 @@ export const VARIANTS = Object.freeze({
   contested: (input) => contested(input),
   contestedStung: (input) => feltNow(contested(input), STUNG_LINE),
   contestedFrank: (input) => contested(input),
+  contestedSlight: (input) => contested(input),
   scene: (input) => ({ ...input, currentSituation: Object.fromEntries(Object.entries(input.currentSituation ?? {})
     .filter(([key]) => ["since", "place", "outwardActivity", "wakefulness"].includes(key))) }),
   life: (input) => ({ ...input, developedSelfEvidence: (input.developedSelfEvidence ?? []).filter((item) => LIFE_KINDS.has(item.kind)) }),
@@ -246,6 +253,8 @@ async function main(argv) {
   };
   const fidelityPrompt = `${prompt.text}\n${DECISION_FIDELITY}`;
   const questionsPrompt = prompt.text.replace(NO_QUESTION_LINE, "");
+  const slightPrompt = prompt.text.replace(OVERLOOKED, OVERLOOKED_SLIGHT);
+  if (arms.includes("contestedSlight") && slightPrompt === prompt.text) throw new Error("the prompt no longer lists the regard words the contestedSlight arm extends");
   if (arms.includes("questions") && questionsPrompt === prompt.text) throw new Error("the prompt no longer has the line the questions arm removes");
   const progress = createProgress();
   const jobs = turns.flatMap((turn) => Array.from({ length: samples }, (_, sample) => ({ turn, sample })));
@@ -261,7 +270,7 @@ async function main(argv) {
     const row = { threadId: turn.input.thread?.threadId ?? null, sample, asWas: await read(turn.input, prompt.text) };
     const systemFor = { fidelity: fidelityPrompt, questions: questionsPrompt };
     for (const arm of arms) row[arm] = await read(arm === "fidelity" ? turn.input : VARIANTS[arm](turn.input, Math.floor(index / samples), lives),
-      systemFor[arm] ?? (arm === "contestedFrank" ? fidelityPrompt : prompt.text));
+      systemFor[arm] ?? (arm === "contestedFrank" ? fidelityPrompt : arm === "contestedSlight" ? slightPrompt : prompt.text));
     progress.update(`Talk-life probe · ${++done}/${jobs.length}`);
     return row;
   });
