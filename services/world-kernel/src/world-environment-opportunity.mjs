@@ -2,6 +2,7 @@
 // (world.happening@4) grounded in real locality, venue, weekday, and hour.
 import { MARK_LASTS, markFrom, scheduleNow, sinceLastHere } from "./place-marks.mjs";
 import { mentionsCityNews } from "./city-news-spread.mjs";
+import { ensureCityNews } from "./city-news-authoring.mjs";
 import { localMoment } from "./appointments.mjs";
 import { promptRequest } from "./cognition-prompts.mjs";
 import { genesisPlaceLabel } from "./genesis-place-presentation.mjs";
@@ -159,7 +160,7 @@ export const deployedNow=()=>new Date().toISOString();
 // determines whether the particular occurrence can reach them.
 export function createWorldEnvironmentOpportunity({
   experienceStore,livedNowStore,worldReader,semanticStateStore,memoryStore,
-  modelAdapter,situatedLifeStore=null,onExperienceQueued=null,now=deployedNow,
+  modelAdapter,situatedLifeStore=null,onExperienceQueued=null,now=deployedNow,log=null,
 }={}){
   for(const method of [
     "listDueEnvironmentalOpportunities","nextEnvironmentalOpportunityAt",
@@ -289,6 +290,18 @@ export function createWorldEnvironmentOpportunity({
               const sinceAnyoneWasLastHere=typeof experienceStore.listPlaceMarks==="function"
                 ?sinceLastHere({lastSeenAt:experienceStore.placeLastSeenAt(marksRef,{before:opportunity.dueAt}),
                   marks:experienceStore.listPlaceMarks(marksRef,{at:opportunity.dueAt}),at:opportunity.dueAt}):null;
+              // What the city talks about today, written the first time anyone
+              // settles in it that day (city-news-authoring.mjs); news is never
+              // worth a lost happening, so a failure here is only logged.
+              if(physicalVenue!==null&&physicalVenue.locality){
+                try{
+                  await ensureCityNews({experienceStore,locality:physicalVenue.locality,countryCode:physicalVenue.countryCode??null,
+                    timeZone:place.timeZone??null,at:opportunity.dueAt,modelAdapter,
+                    places:livedNowStore.listPublicPlacesByLocality?.({locality:physicalVenue.locality,countryCode:physicalVenue.countryCode??null,limit:12})??[]});
+                }catch(error){
+                  log?.(JSON.stringify({event:"city-news-authoring-failed",locality:physicalVenue.locality,message:String(error?.message??error).slice(0,200)}));
+                }
+              }
               const cityNewsItem=physicalVenue!==null&&physicalVenue.locality
                 ?(experienceStore.listUnheardCityNews?.(opportunity.threadId,physicalVenue.locality,{at:opportunity.dueAt,limit:1})?.[0]??null)
                 :null;

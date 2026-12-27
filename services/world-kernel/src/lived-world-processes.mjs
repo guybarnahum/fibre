@@ -244,7 +244,7 @@ export function createLivedWorldProcesses({
         onExperienceQueued: wakes(), ...timed,
       };
       return built.environment = register("setEnvironmentEvolutionProcess", combineWorldEnvironmentProcesses(
-        createWorldEnvironmentOpportunity(shared),
+        createWorldEnvironmentOpportunity({ ...shared, log }),
         createWorldEnvironmentEvolution(shared),
         // A library's display is filled from the public-domain catalogue the
         // first time someone arrives in front of it.
