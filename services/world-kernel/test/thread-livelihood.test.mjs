@@ -321,3 +321,68 @@ test("when city waysOfGoing is active, resolveNewPlaces defers zero-gap timing t
       journeyDb.close();
     }
   }));
+
+test("structured newPlace { name, city, country } resolves workplaces and Flight Plan destinations without comma splitting",
+  world(async({experience,livedNow,thread})=>{
+    const {adapter}=answer({
+      skills:[{skill:"Organising municipal records",how:"Sorting enquiry logs.",evidenceRefs:["mem_kiosk"]}],
+      situation:{
+        now:"I sort municipal enquiry files.",
+        place:null,
+        newPlace:{name:"A municipal office",city:"Addis Ababa",country:"Ethiopia"},
+        rhythm:"Weekdays.",hopes:"Steady post.",worries:"Backlogs.",openQuestions:[],evidenceRefs:["mem_kiosk"],
+      },
+    });
+    await formLivelihood({thread,memories:MEMORIES,experienceStore:experience,livedNowStore:livedNow,modelAdapter:adapter,asOf:AT});
+    const life=experience.getCurrentLivelihood(SELF);
+    const office=livedNow.getWorldPlace(SELF,life.placeRef,{required:false});
+    assert.ok(office,"structured livelihood newPlace resolved immediately into world_places");
+    assert.equal(office.placeKind,"place","structured { name, city, country } never misclassifies a workplace as a city");
+    assert.equal(office.displayName,"A municipal office");
+    assert.equal(office.locality,"Addis Ababa");
+    assert.equal(office.country,"Ethiopia");
+
+    // Structured stop.newPlace in Flight Plan (specific place + whole city) with physicalPlaceRef: "".
+    const home=livedNow.resolvePlace({threadId:SELF,name:"Kirkos",city:"Addis Ababa",country:"Ethiopia",kind:"place"}).place;
+    const journeyDb=new DatabaseSync(":memory:");
+    createJourneyTables(journeyDb);
+    const facts=journeyFacts(journeyDb);
+    configureJourneys({
+      facts,
+      route:async()=>({ms:12*60_000,distanceM:3500,
+        from:{lat:9.0025,long:38.763},to:{lat:9.0319,long:38.738},
+        source:{provider:"google-routes",travelMode:"DRIVE"}}),
+    });
+    try{
+      const plan=await formPersonalLivedPlan({
+        threadId:SELF,authoredAt:"2026-12-23T03:00:00.000Z",horizonEnd:"2026-12-23T12:00:00.000Z",
+        worldTimeZone:"Africa/Addis_Ababa",startingPlaceRef:home.ref,availablePlaceRefs:[home.ref],
+        sourceReferences:["evt_structured_new_place"],
+        sourceStores:{
+          worldStore:{getThread:()=>thread},identityStore:{getCurrentIdentityView:()=>({threadId:SELF,assertions:[]})},
+          semanticStateStore:{listCurrentState:()=>[]},memoryStore:{listCurrentMemories:()=>[]},
+          situatedLifeStore:{listCurrentPlaceEpisodes:()=>[],listCurrentLifeRelations:()=>[]},
+          livedNowStore:livedNow,
+        },
+        modelAdapter:{async invoke(){
+          return {output:{result:{stops:[
+            {startAt:"2026-12-23T03:00:00.000Z",endAt:"2026-12-23T05:00:00.000Z",physicalPlaceRef:home.ref,newPlace:null,
+              presenceMode:"physical",wakefulness:"awake",mediatedContext:"",activity:"Eat breakfast",
+              outwardActivity:"eating",purpose:"Morning",travelFromPrevious:"",wayOfGoing:""},
+            {startAt:"2026-12-23T05:00:00.000Z",endAt:"2026-12-23T12:00:00.000Z",physicalPlaceRef:"",
+              newPlace:{name:"A neighbourhood tailoring shop",city:"Addis Ababa",country:"Ethiopia"},
+              presenceMode:"physical",wakefulness:"awake",mediatedContext:"",activity:"Pick up a mended coat",
+              outwardActivity:"visiting a shop",purpose:"Errand",travelFromPrevious:"Take a minibus taxi.",wayOfGoing:"minibus taxi"},
+          ]},evidenceRefs:[],conflictingMotives:[],uncertainty:null},provenance:{provider:"fixture",modelId:"day"}};
+        }},
+      });
+      const resolvedShop=livedNow.getWorldPlace(SELF,plan.stops[1].physicalPlaceRef,{required:false});
+      assert.equal(resolvedShop.placeKind,"place");
+      assert.equal(resolvedShop.displayName,"A neighbourhood tailoring shop");
+      assert.equal(resolvedShop.locality,"Addis Ababa");
+      assert.ok(Date.parse(plan.stops[1].startAt)>Date.parse(plan.stops[0].endAt),"O6 timed structured newPlace journey");
+    }finally{
+      configureJourneys({});
+      journeyDb.close();
+    }
+  }));

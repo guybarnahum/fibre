@@ -7,6 +7,8 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
 import { openWorldStore } from "../src/persistence.mjs";
+import { openAutobiographicalMemoryStore } from "../src/autobiographical-memory-store.mjs";
+import { openSemanticStateStore } from "../src/semantic-state-store.mjs";
 import { openLivedExperienceStore } from "../src/lived-experience-store.mjs";
 import { openLivedNowStore } from "../src/lived-now-store.mjs";
 import { openSituatedLifeStore } from "../src/situated-life-store.mjs";
@@ -14,6 +16,7 @@ import { happeningsOf } from "../src/happenings.mjs";
 import { heardLatelyForTalk, mentionsCityNews, recordSharedCityNewsSpread } from "../src/city-news-spread.mjs";
 import { takeLiveSocialTurn } from "../src/lived-social-encounter-cognition.mjs";
 import { createWorldDayLived } from "../src/world-day-lived.mjs";
+import { createWorldEnvironmentOpportunity } from "../src/world-environment-opportunity.mjs";
 import { admitChildhoodPlaces, establishReGenesisStartingSituation } from "../src/childhood-places.mjs";
 import { admitChildhoodHouseholdRelations } from "../src/childhood-household-relations.mjs";
 import { livedPlanId, livedSituationId } from "../src/lived-now.mjs";
@@ -406,6 +409,149 @@ test("world-day-lived delivers one unheard civic item at home when a working hou
     assert.ok(evening.situationId);
   } finally {
     placeDb.close();
+    experience.close();
+    situatedLife.close();
+    livedNow.close();
+    worldStore.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("world.happening records heard city news strictly from structured heardAroundHere boolean, never prose matching", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fibre-city-news-opp-"));
+  const storage = installedWorldStateStorage(path.join(dir, "world.sqlite"));
+  const worldStore = openWorldStore(storage);
+  const livedNow = openLivedNowStore(storage);
+  const situatedLife = openSituatedLifeStore(storage);
+  const experience = openLivedExperienceStore(storage);
+  const memory = openAutobiographicalMemoryStore(storage);
+  const semantic = openSemanticStateStore(storage);
+  try {
+    const t = seedThread(worldStore, "thr_cnews_opp_1", SYNTHETIC_THREAD_ROSTER[3].name);
+    const cafe = livedNow.admitPublicPlace({
+      venueIdentity: "tomoca-piassa",
+      displayName: "Tomoca Coffee (Piassa)",
+      streetAddress: "Wavel Street, Piassa",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.033,
+      long: 38.751,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "fixture:tomoca",
+      affordances: ["coffee", "conversation"],
+    });
+    experience.publishCityNews({
+      locality: "Addis Ababa",
+      publishedAt: "2026-12-22T06:00:00.000Z",
+      expiresAt: "2026-12-24T06:00:00.000Z",
+      headline: "Minibus fares between Piassa and Kirkos rose by five birr this morning",
+      summary: "Drivers cite fuel queue delays along the Piassa-Kirkos corridor.",
+      concerns: ["money_and_property"],
+      sourceKind: "world_bulletin",
+      sourceRef: "city_bulletin:2026-12-22:fares",
+    });
+
+    const seedEvent = t.provenance.lastEventId;
+    const enactAt = (at) => {
+      const endAt = new Date(Date.parse(at) + 3 * 3600_000).toISOString();
+      const dueAt = new Date(Date.parse(at) + 10 * 60_000).toISOString();
+      const planId = livedPlanId({ subjectThreadId: t.threadId, kind: "personal", authoredAt: at });
+      livedNow.recordPlan({
+        planId,
+        kind: "personal",
+        subjectThreadId: t.threadId,
+        owner: { partyId: t.threadId, kind: "thread" },
+        authoredAt: at,
+        horizonStart: at,
+        horizonEnd: endAt,
+        sourceReferences: [seedEvent, cafe.ref],
+        cognition: { provider: "fixture", modelId: "city-news-test", providerRequestId: null },
+        stops: [{
+          startAt: at,
+          endAt,
+          physicalPlaceRef: cafe.ref,
+          mediatedContext: null,
+          activity: "Drinking coffee at Tomoca.",
+          outwardActivity: "drinking coffee",
+          wakefulness: "awake",
+          purpose: "Take a break.",
+          companionRefs: [],
+          travelFromPrevious: null,
+        }],
+      });
+      const sit = livedNow.enactCurrentSituation({
+        situationId: livedSituationId({ threadId: t.threadId, at }),
+        threadId: t.threadId,
+        establishedAt: at,
+        observation: {
+          phase: "at_place",
+          location: { kind: "place", placeRef: cafe.ref },
+          mediatedContext: null,
+          activity: "Drinking coffee at Tomoca.",
+          outwardActivity: "drinking coffee",
+          wakefulness: "awake",
+          reason: "Take a break.",
+          participantRefs: [],
+          evidenceRefs: [seedEvent, cafe.ref],
+        },
+      });
+      experience.enqueueEnvironmentalOpportunity({
+        threadId: t.threadId,
+        situationId: sit.situationId,
+        dueAt,
+        kind: "stay",
+      });
+      return dueAt;
+    };
+
+    // 1. heardAroundHere: false -> records nothing even if occurrenceText echoes headline words.
+    const due1 = enactAt("2026-12-22T09:00:00.000Z", "false");
+    const runWith = (heardFlag, occurrenceText, nowAt) => createWorldEnvironmentOpportunity({
+      experienceStore: experience,
+      livedNowStore: livedNow,
+      worldReader: worldStore,
+      situatedLifeStore: situatedLife,
+      memoryStore: memory,
+      semanticStateStore: semantic,
+      modelAdapter: {
+        async invoke(req) {
+          if (req.clientRequestId?.startsWith("world-initial-opportunity_")) {
+            return {
+              output: {
+                likelihood: 1,
+                occurrenceText,
+                potentialObserverThreadIds: [t.threadId],
+                ambience: { texture: "Busy espresso counter.", sound: "lively", crowding: "busy", light: "soft", warmth: "warm" },
+                leavesMark: null,
+                markLasts: null,
+                heardAroundHere: heardFlag,
+              },
+              provenance: { provider: "stub", modelId: "stub" },
+            };
+          }
+          return {
+            output: { outcome: "noticed", experienceText: "I heard chatter by the counter.", passedReason: null },
+            provenance: { provider: "stub", modelId: "stub" },
+          };
+        },
+      },
+      now: () => nowAt,
+    }).runOnce();
+
+    await runWith(false, "Two men argue over minibus fares between Piassa and Kirkos.", due1);
+    assert.equal(experience.listHeardCityNews(t.threadId, { at: due1 }).length, 0,
+      "heardAroundHere: false must never record city news via prose word-matching");
+
+    // 2. heardAroundHere: true -> records hearing even when occurrenceText paraphrases completely.
+    const due2 = enactAt("2026-12-22T12:00:00.000Z", "true");
+    await runWith(true, "The radio behind the bar announces a small morning hike on the downtown commuter lines.", due2);
+    const heard = experience.listHeardCityNews(t.threadId, { at: due2 });
+    assert.equal(heard.length, 1, "heardAroundHere: true records situated hearing without prose matching");
+    assert.equal(heard[0].from, "overheard at Tomoca Coffee (Piassa)");
+  } finally {
+    semantic.close();
+    memory.close();
     experience.close();
     situatedLife.close();
     livedNow.close();

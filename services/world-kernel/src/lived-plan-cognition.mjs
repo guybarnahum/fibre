@@ -13,10 +13,11 @@ import {
   assertNonEmpty,
   assertPlainObject,
   assertStringArray,
+  canonicalJson,
 } from "./persistence-common.mjs";
 import { runInteriorCognition } from "./interior-cognition.mjs";
 import { placeEpisodeRevisionRef } from "./situated-life-evidence.mjs";
-import { proposedPlace } from "./live-world-geography.mjs";
+import { NEW_PLACE_SCHEMA, proposedPlace } from "./live-world-geography.mjs";
 import {
   livedPlanId,
   normalizeLivedPlan,
@@ -30,6 +31,7 @@ const STOP_SCHEMA = Object.freeze({
     "startAt",
     "endAt",
     "physicalPlaceRef",
+    "newPlace",
     "presenceMode",
     "mediatedContext",
     "activity",
@@ -43,6 +45,7 @@ const STOP_SCHEMA = Object.freeze({
     startAt: { type: "string" },
     endAt: { type: "string" },
     physicalPlaceRef: { type: "string" },
+    newPlace: { anyOf: [NEW_PLACE_SCHEMA, { type: "null" }] },
     presenceMode: { type: "string", enum: ["physical", "mediated"] },
     mediatedContext: { type: "string" },
     activity: { type: "string", minLength: 1, maxLength: 500 },
@@ -94,6 +97,7 @@ function flightPlanAdapter({materializedAt,places}){
             properties:{
               ...STOP_SCHEMA.properties,
               physicalPlaceRef:{type:"string",enum:knownRefs},
+              newPlace:{type:"null"},
             },
           },
         },
@@ -359,9 +363,18 @@ async function resolveNewPlaces({
   resolveDestinationGeography,availablePlaces,city=null,
 }){
   const offered=new Set(availablePlaces.map(place=>place.ref));
-  // An exact, unique label from the supplied World context is the same
-  // destination, not a new discovery. Ambiguous labels never choose a ref.
+  const requestPayloads=new Map();
+  // Prefer structured `stop.newPlace: { name, city, country }`. Exact unique
+  // labels from supplied World context map to that known place; legacy comma
+  // strings in `physicalPlaceRef` remain only for older recorded fixtures.
   const normalized=stops.map(stop=>{
+    if(stop.newPlace!==null&&stop.newPlace!==undefined){
+      if(materializedAt!==null)throw new TypeError("retrospective life cannot discover present-day places");
+      if(offered.has(stop.physicalPlaceRef))return stop;
+      const key=`new_place:${canonicalJson(stop.newPlace)}`;
+      requestPayloads.set(key,stop.newPlace);
+      return {...stop,physicalPlaceRef:key};
+    }
     if(offered.has(stop.physicalPlaceRef)
       ||typeof stop.physicalPlaceRef!=="string")return stop;
     const label=stop.physicalPlaceRef.trim().toLocaleLowerCase("en-US");
@@ -382,7 +395,7 @@ async function resolveNewPlaces({
     throw new TypeError("World place resolution is required");
   const choices=[],resolved=new Map();
   for(const request of requests){
-    const place=proposedPlace(request);
+    const place=proposedPlace(requestPayloads.get(request)??request);
     // Without O6 city waysOfGoing, enforce manual travel gaps before creating
     // a new World place. When waysOfGoing is supplied, enactJourneys times the
     // trip first and checkPlanTravel enforces any untimed zero-gap transition.

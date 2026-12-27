@@ -112,9 +112,44 @@ export function listKnownWorldPlaces(db,threadId,{limit=24}={}){
   ).all(threadId,limit).map(row=>stored(row,"World place",worldSchemaReady(db))));
 }
 
+// Structured shape for a Thread-proposed new destination: never relies on
+// comma-splitting Thread prose (`name: null` names a whole city).
+export const NEW_PLACE_SCHEMA=Object.freeze({
+  type:"object",
+  additionalProperties:false,
+  required:["name","city","country"],
+  properties:{
+    name:{anyOf:[{type:"string",minLength:1,maxLength:120},{type:"null"}]},
+    city:{type:"string",minLength:1,maxLength:120},
+    country:{type:"string",minLength:1,maxLength:120},
+  },
+});
+
+export function formatProposedPlace(place){
+  return place.kind==="city"?`${place.city}, ${place.country}`:`${place.name}, ${place.city}, ${place.country}`;
+}
+
 // A place name is a fleeting Thread-authored proposal, never durable
 // World authority. Every admitted Flight Plan still cites physical place refs.
+// Accepts structured `{ name, city, country }` first, with legacy comma-separated
+// string parsing kept only for older recorded fixtures and replays.
 export function proposedPlace(value){
+  if(value&&typeof value==="object"&&!Array.isArray(value)){
+    const city=typeof value.city==="string"?value.city.trim():"";
+    const country=typeof value.country==="string"?value.country.trim():"";
+    const rawName=value.name===null||value.name===undefined?"":(typeof value.name==="string"?value.name.trim():null);
+    if(rawName===null||!city||!country||city.length>120||country.length>120||rawName.length>120
+      ||/^(?:wpl_|per:)/u.test(city)||/^(?:wpl_|per:)/u.test(country)||/^(?:wpl_|per:)/u.test(rawName)){
+      throw new TypeError("new destination needs a valid city and country");
+    }
+    const isCity=rawName===""||placeKey(rawName)===placeKey(city);
+    return {
+      name:isCity?city:rawName,
+      kind:isCity?"city":"place",
+      city,
+      country,
+    };
+  }
   const parts=typeof value==="string"?value.split(",").map(s=>s.trim()).filter(Boolean):[];
   if(parts.length<2||parts.some(s=>s.length>120)
     ||value.startsWith("wpl_")||value.startsWith("per:")){

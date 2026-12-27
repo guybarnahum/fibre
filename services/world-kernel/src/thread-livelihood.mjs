@@ -3,7 +3,7 @@
 import {promptRequest} from "./cognition-prompts.mjs";
 import {assertPlainObject,canonicalJson,sha256} from "./persistence-common.mjs";
 import {memoryInMind} from "./memory-in-mind.mjs";
-import {proposedPlace,worldPlaceRef} from "./live-world-geography.mjs";
+import {formatProposedPlace,NEW_PLACE_SCHEMA,proposedPlace,worldPlaceRef} from "./live-world-geography.mjs";
 import {unboundContext} from "./live-world-place.mjs";
 
 // A Thread's livelihood (ADR-0039, slice L1): what it can do, and what it is
@@ -22,8 +22,9 @@ const SKILL_SCHEMA=Object.freeze({type:"object",additionalProperties:false,requi
   properties:{skill:{type:"string",minLength:3,maxLength:120},how:prose(400),
     evidenceRefs:{type:"array",minItems:1,maxItems:6,items:{type:"string",minLength:1}}}});
 const SITUATION_SCHEMA=Object.freeze({type:"object",additionalProperties:false,
-  required:["now","place","rhythm","hopes","worries","openQuestions","evidenceRefs"],
-  properties:{now:prose(600),place:{anyOf:[prose(200),{type:"null"}]},rhythm:prose(300),hopes:prose(300),
+  required:["now","place","newPlace","rhythm","hopes","worries","openQuestions","evidenceRefs"],
+  properties:{now:prose(600),place:{anyOf:[prose(200),{type:"null"}]},
+    newPlace:{anyOf:[NEW_PLACE_SCHEMA,{type:"null"}]},rhythm:prose(300),hopes:prose(300),
     worries:prose(300),openQuestions:{type:"array",maxItems:3,items:prose(200)},
     evidenceRefs:{type:"array",minItems:1,maxItems:6,items:{type:"string",minLength:1}}}});
 
@@ -35,8 +36,24 @@ export function skillId({threadId,sourceRef,skill}){
 
 // Where its working or learning days are spent, as World can name it: a place
 // it already knows, or a newly named workplace resolved immediately as known
-// World geography (a Thread already knows where it works).
-function livelihoodPlace({threadId,place,offered,livedNowStore=null}){
+// World geography (a Thread already knows where it works). Prefers structured
+// `newPlace: { name, city, country }`; legacy string `place` kept only for
+// older recorded fixtures.
+function livelihoodPlace({threadId,place,newPlace=null,offered,livedNowStore=null}){
+  if(newPlace!==null&&newPlace!==undefined){
+    let named;
+    try{
+      named=proposedPlace(newPlace);
+    }catch{
+      return {place:null,placeRef:null};
+    }
+    const label=formatProposedPlace(named);
+    if(typeof livedNowStore?.resolvePlace==="function"){
+      const resolved=livedNowStore.resolvePlace({threadId,...named});
+      return {place:label,placeRef:resolved.place.ref};
+    }
+    return {place:label,placeRef:worldPlaceRef({threadId,...named})};
+  }
   if(place===null)return {place:null,placeRef:null};
   if(/^(wpl_|per:)/u.test(place))return offered.has(place)?{place,placeRef:place}:{place:null,placeRef:null};
   let named;
@@ -124,7 +141,8 @@ export async function formLivelihood({thread,memories,interests=[],relations=[],
   const now=text(situation?.now,600),evidenceRefs=own(situation?.evidenceRefs);
   if(now===null||evidenceRefs.length===0)return Object.freeze({skills,livelihood:null});
   const livelihood=Object.freeze({now,
-    ...livelihoodPlace({threadId,place:text(situation.place,200),offered:new Set(places.map(place=>place.ref)),livedNowStore}),
+    ...livelihoodPlace({threadId,place:text(situation.place,200),newPlace:situation.newPlace??null,
+      offered:new Set(places.map(place=>place.ref)),livedNowStore}),
     rhythm:text(situation.rhythm,300),hopes:text(situation.hopes,300),worries:text(situation.worries,300),
     openQuestions:(Array.isArray(situation.openQuestions)?situation.openQuestions:[])
       .map(question=>text(question,200)).filter(Boolean).slice(0,3)});

@@ -1,6 +1,6 @@
 ---
 id: experience.livelihood-formation
-version: 2
+version: 3
 depth: deep
 cache: thread
 latency: minutes
@@ -15,7 +15,8 @@ There is no level or score; do not rank or rate.
 
 situation: what this person is doing with its life now, at its age, in its city, as its own past makes plausible: studying something, working somewhere or for someone, helping in a family business, apprenticed, looking for work, caring for family, or something else its life shows. It may be unsettled or in between. Use this person's own particulars; lives differ, so do not default to study or to books unless these memories lead there.
 - now: two or three sentences in its own words: what it does, and what that life is like.
-- place: where it spends those working or learning days, or null. Use a placeRef from places when it is one of them; otherwise name a real kind of place naturally as "name, city, country" (for example "A phone repair stall in Merkato, Addis Ababa, Ethiopia"). Never invent a reference.
+- place: a placeRef from places when its working or learning days are spent at one of them; otherwise null. Never invent a reference.
+- newPlace: when those days are spent at a real kind of place absent from places, an object `{ "name": ..., "city": ..., "country": ... }` (for example `{ "name": "A phone repair stall in Merkato", "city": "Addis Ababa", "country": "Ethiopia" }`, or `"name": null` for a whole city); otherwise null. Set at most one of place or newPlace.
 - rhythm: one sentence on its usual week (which days, mornings or evenings, how long).
 - hopes: one sentence; worries: one sentence.
 - openQuestions: zero to three questions it is still turning over about its path.

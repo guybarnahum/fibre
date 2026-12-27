@@ -1,7 +1,6 @@
 // Role in Fibre: World-authored ordinary happenings and place ambience
 // (world.happening@4) grounded in real locality, venue, weekday, and hour.
 import { MARK_LASTS, markFrom, scheduleNow, sinceLastHere } from "./place-marks.mjs";
-import { mentionsCityNews } from "./city-news-spread.mjs";
 import { ensureCityNews } from "./city-news-authoring.mjs";
 import { localMoment } from "./appointments.mjs";
 import { promptRequest } from "./cognition-prompts.mjs";
@@ -39,7 +38,7 @@ const AMBIENCE_SCHEMA=Object.freeze({type:"object",additionalProperties:false,
 // And (ADR-0051) whether that happening, should it come, leaves a lasting
 // mark for whoever comes next, and how long it would last.
 export const HAPPENING_SCHEMA=Object.freeze({type:"object",additionalProperties:false,
-  required:["likelihood","occurrenceText","potentialObserverThreadIds","ambience","leavesMark","markLasts"],
+  required:["likelihood","occurrenceText","potentialObserverThreadIds","ambience","leavesMark","markLasts","heardAroundHere"],
   properties:{
     likelihood:{type:"number",minimum:0,maximum:1},
     occurrenceText:{type:"string",minLength:1,maxLength:800},
@@ -47,6 +46,7 @@ export const HAPPENING_SCHEMA=Object.freeze({type:"object",additionalProperties:
     ambience:AMBIENCE_SCHEMA,
     leavesMark:{anyOf:[{type:"string",minLength:1,maxLength:200},{type:"null"}]},
     markLasts:{anyOf:[{type:"string",enum:Object.keys(MARK_LASTS)},{type:"null"}]},
+    heardAroundHere:{type:"boolean"},
   }});
 
 // Whether the happening comes is chance (World events v4, Nov 27). Asked once
@@ -335,11 +335,12 @@ export function createWorldEnvironmentOpportunity({
               });
               assertPlainObject("World initial opportunity output",result.output);
               assertExactKeys("World initial opportunity output",result.output,[
-                "likelihood","occurrenceText","potentialObserverThreadIds","ambience","leavesMark","markLasts",
+                "likelihood","occurrenceText","potentialObserverThreadIds","ambience","leavesMark","markLasts","heardAroundHere",
               ]);
               const output=result.output;
               if(typeof output.likelihood!=="number"||!(output.likelihood>=0&&output.likelihood<=1)
-                ||!Array.isArray(output.potentialObserverThreadIds)){
+                ||!Array.isArray(output.potentialObserverThreadIds)
+                ||(output.heardAroundHere!==undefined&&typeof output.heardAroundHere!=="boolean")){
                 throw new TypeError("World initial outcome is invalid");
               }
               assertNonEmpty("World initial occurrence",output.occurrenceText);
@@ -359,9 +360,7 @@ export function createWorldEnvironmentOpportunity({
                 presence:selected,occurredAt:opportunity.dueAt,
                 ambience:ambienceOf(output.ambience),likelihood:output.likelihood,
                 ...(outcome==="changed"&&markFrom(output)!==null?{mark:markFrom(output)}:{}),
-                ...(outcome==="changed"&&cityNewsItem!==null
-                  &&(mentionsCityNews(output.occurrenceText,cityNewsItem.headline)
-                    ||mentionsCityNews(output.occurrenceText,cityNewsItem.summary??""))
+                ...(outcome==="changed"&&cityNewsItem!==null&&output.heardAroundHere===true
                   ?{cityNews:{
                     newsId:cityNewsItem.newsId,headline:cityNewsItem.headline,
                     subjectName:cityNewsItem.subjectName,happened:cityNewsItem.happened,

@@ -1,6 +1,6 @@
 ---
 id: world.happening
-version: 5
+version: 6
 depth: gate
 cache: shared
 latency: minutes
@@ -29,5 +29,7 @@ Authority: only physicalVenue identifies a shared venue. If it is null, the plac
 Always write the happening that would come, in one or two concise, objective sentences, and select one or two candidate Thread IDs who could actually perceive it. Being able to perceive never implies noticing.
 
 Say also whether the happening, should it come, leaves a lasting mark someone arriving later could still find: leavesMark, the trace in a few words (a branch across the lower path; puddles by the gate; a poster for Friday's concert by the door), and markLasts, how long it would stay: hours, days or weeks. Most happenings leave nothing: a sound, a passer-by or a remark leave no mark, and then both are null.
+
+When heardAroundHere is supplied in the input, it is one piece of ordinary city talk circulating in this town today (headline, summary, and real with source if real). You do not have to bring it into the scene; most occasions are about the place itself. When the happening naturally passes that city talk on (someone at the next table mentioning it, a radio behind the counter, a vendor calling it out), weave it naturally into occurrenceText and set heardAroundHere: true; otherwise set heardAroundHere: false. Always set heardAroundHere: false when no heardAroundHere was supplied.
 
 Whether or not it comes, also describe the place's ambience now, as World fact, never as anyone's feeling: texture, one short sentence of what anyone there would see, hear and smell of its ordinary texture at this hour; sound, how loud it is (silent, quiet, murmur, lively, loud); crowding, how many people are about (alone, few, some, busy, crowded); light (dark, dim, soft, bright, glaring); and warmth, as the air would feel to someone there (cold, cool, mild, warm, hot), true to this town, season and hour.
