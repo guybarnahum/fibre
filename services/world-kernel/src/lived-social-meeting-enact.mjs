@@ -38,6 +38,7 @@ import { recentExchanges } from "./engagement.mjs";
 import { namedGround } from "./repeated-ground.mjs";
 import { learnedFromTelling } from "./knowledge.mjs";
 import { recordTellings } from "./hearsay.mjs";
+import { heardLatelyForTalk, recordSharedCityNewsSpread } from "./city-news-spread.mjs";
 import {
   compatible,
   contextFor,
@@ -448,6 +449,7 @@ export async function formAcceptedEncounter(deps, {
             { required: false })?.displayName ?? null : null,
         counterparts: Object.freeze([personAsPerceivedBy(self, other)]),
         bookInHand: inHand(self),
+        heardLately: heardLatelyForTalk({ experienceStore, threadId: self.thread.threadId, at }),
       }),
     });
   };
@@ -518,6 +520,24 @@ export async function formAcceptedEncounter(deps, {
     });
   } catch (error) {
     log?.(JSON.stringify({ event: "hearsay-record-failed", at, encounterRef: encounterStory.encounterId,
+      message: String(error?.message ?? error).slice(0, 200) }));
+  }
+  // Civic news a speaker passed on in live talk: record a hearing for listeners
+  // with the speaker as `from` (Slice N1). Recording only; never touches talk.
+  try {
+    const meetingPlace = participantContexts[0]?.perspective?.placeName ?? null;
+    recordSharedCityNewsSpread({
+      beats: story.beats.filter((beat) => beat.kind === "utterance" && beat.actorThreadId),
+      participantIds,
+      placeName: meetingPlace,
+      at,
+      sourceRef: encounterStory.encounterId,
+      worldReader,
+      situatedLifeStore,
+      experienceStore,
+    });
+  } catch (error) {
+    log?.(JSON.stringify({ event: "city-news-spread-failed", at, encounterRef: encounterStory.encounterId,
       message: String(error?.message ?? error).slice(0, 200) }));
   }
 

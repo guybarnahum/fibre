@@ -106,6 +106,9 @@ export function activeBodySnapshot(experienceStore, threadId) {
   const journalEntries = typeof experienceStore.listThreadJournalEntries === "function"
     ? experienceStore.listThreadJournalEntries(threadId)
     : [];
+  const heardCityNews = typeof experienceStore.inspectActiveHeardCityNews === "function"
+    ? experienceStore.inspectActiveHeardCityNews(threadId)
+    : { count: 0, latestRecordedAt: null };
 
   const timestamps = [
     ...readings.map((r) => r.lastReadAt),
@@ -124,6 +127,7 @@ export function activeBodySnapshot(experienceStore, threadId) {
     ...feltLedgerRows.map((row) => row.recordedAt),
     toldOfLife.latestRecordedAt,
     ...journalEntries.map((entry) => entry.writtenAt),
+    heardCityNews.latestRecordedAt,
   ];
 
   const counts = {
@@ -140,6 +144,7 @@ export function activeBodySnapshot(experienceStore, threadId) {
     feltLedgerRows: feltLedgerRows.length,
     toldOfLife: toldOfLife.count,
     journalEntries: journalEntries.length,
+    heardCityNews: heardCityNews.count,
   };
   const total = Object.values(counts).reduce((sum, n) => sum + n, 0)
     + socialInteractions.length
@@ -227,6 +232,7 @@ export function inspectRetractableThreadState({
         feltLedgerRows: willRecordLifeEpoch ? body.counts.feltLedgerRows : 0,
         toldOfLife: willRecordLifeEpoch ? body.counts.toldOfLife : 0,
         journalEntries: willRecordLifeEpoch ? body.counts.journalEntries : 0,
+        heardCityNews: willRecordLifeEpoch ? body.counts.heardCityNews : 0,
         lifeEpoch: willRecordLifeEpoch ? 1 : 0,
       }),
     });
@@ -284,6 +290,7 @@ export function retractThreadForPilotReGenesis({
     feltLedgerRows: 0,
     toldOfLife: 0,
     journalEntries: 0,
+    heardCityNews: 0,
     lifeEpoch: 0,
   };
 
@@ -462,6 +469,7 @@ export function retractThreadForPilotReGenesis({
         counts.feltLedgerRows = preBody.counts.feltLedgerRows;
         counts.toldOfLife = preBody.counts.toldOfLife;
         counts.journalEntries = preBody.counts.journalEntries;
+        counts.heardCityNews = preBody.counts.heardCityNews;
       }
     }
 
@@ -502,6 +510,7 @@ export function retractThreadForPilotReGenesis({
         feltLedgerRows: postBody.counts.feltLedgerRows,
         toldOfLife: postBody.counts.toldOfLife,
         journalEntries: postBody.counts.journalEntries,
+        heardCityNews: postBody.counts.heardCityNews,
       }),
     });
   } finally {

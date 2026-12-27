@@ -6,7 +6,7 @@
 // the Body felt then), the Thread's experience says how it lived that day,
 // and its reflection decides what to keep. One experience and one
 // reflection per Thread-day; nothing invented: no event, no one's words.
-import { createHouseholdReads, householdHomeWith } from "./household-presence.mjs";
+import { createHouseholdReads, homeOf, householdHomeWith } from "./household-presence.mjs";
 import { deployedNow } from "./world-environment-opportunity.mjs";
 import { feltSocialBody } from "./interoceptive-cognition.mjs";
 import { createEncounterVisualization } from "./lived-encounter-visualization.mjs";
@@ -47,12 +47,13 @@ export function unlivedStretches({ threadId, sleep, livedNowStore, livedSituatio
 }
 
 // One stretch as World writes it: facts only.
-export function stretchBeat({ threadId, stretch, place, household, body }) {
+export function stretchBeat({ threadId, stretch, place, household, body, newsTold = null }) {
   const timeZone = place?.timeZone ?? "UTC";
   const where = place?.physicalVenue?.displayName ?? place?.displayName ?? "a place you know";
   const doing = String(stretch.situation.activity ?? stretch.situation.outwardActivity ?? "").trim().replace(/\.$/u, "");
   const parts = [`${localClock(stretch.from, timeZone)}–${localClock(stretch.until, timeZone)}, ${where}${doing ? `: ${doing}` : ""}.`];
   if (household.length > 0) parts.push(`At home with you: ${household.map(named).join(", ")}.`);
+  if (newsTold !== null) parts.push(`In conversation at home, ${newsTold.from} mentioned: ${newsTold.headline}. ${newsTold.summary}`);
   if (body.length > 0) parts.push(`How you felt then: ${body.slice(0, BODY_LINES).join(" ")}`);
   return Object.freeze({ actorThreadId: threadId, kind: "stretch", text: parts.join(" ").slice(0, 900) });
 }
@@ -84,13 +85,32 @@ export function createWorldDayLived({
     if (stretches.length === 0) return { outcome: "nothing_unlived" };
 
     const household = createHouseholdReads();
+    let homeNewsHeard = null;
     const beats = stretches.map((stretch) => {
       const place = livedNowStore.getWorldPlace(due.threadId, stretch.situation.location.placeRef, { required: false });
       const home = [stretch.from, stretch.until].flatMap((at) =>
         householdHomeWith({ threadId: due.threadId, situation: stretch.situation, at, livedNowStore, cache: household }));
+      const uniqueHome = [...new Map(home.map((member) => [member.partyId, member])).values()];
+      let newsTold = null;
+      const locality = place?.locality
+        ?? homeOf({ threadId: due.threadId, placeRef: stretch.situation.location.placeRef, livedNowStore })?.private?.locality
+        ?? null;
+      if (homeNewsHeard === null && uniqueHome.length > 0 && locality
+        && typeof experienceStore.listUnheardCityNews === "function") {
+        // Household members who go out to work or study bring home what the city is talking about.
+        const messenger = uniqueHome.find((m) => m.day === "works" || m.day === "studies") ?? uniqueHome[0];
+        const item = experienceStore.listUnheardCityNews(due.threadId, locality, { at: stretch.until, limit: 1 })[0] ?? null;
+        if (item !== null) {
+          const from = named(messenger);
+          const where = place?.displayName ?? "home";
+          newsTold = { from, headline: item.headline, summary: item.summary };
+          homeNewsHeard = { item, from, where, heardAt: stretch.until };
+        }
+      }
       return stretchBeat({ threadId: due.threadId, stretch, place,
-        household: [...new Map(home.map((member) => [member.partyId, member])).values()],
-        body: bodyAt({ thread, situation: stretch.situation, at: new Date(Date.parse(stretch.until) - 60_000).toISOString() }) });
+        household: uniqueHome,
+        body: bodyAt({ thread, situation: stretch.situation, at: new Date(Date.parse(stretch.until) - 60_000).toISOString() }),
+        newsTold });
     });
     const story = { storyVersion: "encounter-story-v0.1", beats };
     const encounterStory = experienceStore.recordEncounterStory({
@@ -101,6 +121,19 @@ export function createWorldDayLived({
         scene: "A Thread's own day, as it comes back to it at night.",
         sourceReferences: [sleep.situationId, ...stretches.map((stretch) => stretch.situation.situationId)] }),
     });
+    if (homeNewsHeard !== null && typeof experienceStore.recordHeardCityNews === "function") {
+      experienceStore.recordHeardCityNews({
+        threadId: due.threadId,
+        newsId: homeNewsHeard.item.newsId,
+        heardAt: homeNewsHeard.heardAt,
+        what: homeNewsHeard.item.headline,
+        where: homeNewsHeard.where,
+        from: homeNewsHeard.from,
+        sourceRef: encounterStory.encounterId,
+        subjectName: homeNewsHeard.item.subjectName ?? null,
+        happened: homeNewsHeard.item.happened ?? null,
+      });
+    }
     const experienceText = await formThreadEncounterExperience({
       thread, situation: sleep, encounterStory,
       semanticStates: semanticStateStore?.listCurrentState?.(due.threadId) ?? [],

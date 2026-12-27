@@ -80,6 +80,9 @@ function socialLiveInput({
       // The book it has in hand here, if any (ADR-0035).
       ...(perspective.bookInHand?{bookInHand:perspective.bookInHand}:{}),
     },
+    // Civic news this Thread actually heard lately (Slice N1, max 2 within 48 h).
+    ...(Array.isArray(perspective.heardLately)&&perspective.heardLately.length>0
+      ?{heardLately:structuredClone(perspective.heardLately)}:{}),
     counterparties:structuredClone(perspective.counterparts),
     story:structuredClone(story),
     liveInteraction:{

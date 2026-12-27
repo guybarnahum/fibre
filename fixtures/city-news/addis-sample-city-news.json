@@ -1,0 +1,46 @@
+[
+  {
+    "locality": "Addis Ababa",
+    "dayOffset": 0,
+    "ttlHours": 72,
+    "headline": "Municipal crews cleared roadside stalls along the approaches to Merkato",
+    "summary": "Unlicensed tables and plastic-sheet stalls along the pavement outside Merkato were moved off the road at dawn; licensed shopkeepers welcomed the clearer walkway while street sellers argued over where to set up.",
+    "concerns": ["work_and_craft", "respect_and_standing"],
+    "sourceKind": "world_bulletin",
+    "sourceRef": "bulletin:addis:merkato-roadside-stalls",
+    "subjectName": "roadside vendors outside Merkato",
+    "happened": "left_out"
+  },
+  {
+    "locality": "Addis Ababa",
+    "dayOffset": 0,
+    "ttlHours": 72,
+    "headline": "Blue-and-white minibus fares crept up five birr on the Piassa and Kirkos lines",
+    "summary": "Drivers cited spare-part and fuel costs for adding five birr to short cross-town hops from Piassa toward Kirkos and Bole, sparking debate at morning taxi queues over whether commuters or drivers carry the squeeze.",
+    "concerns": ["money_and_property", "honesty_and_truth"],
+    "sourceKind": "world_bulletin",
+    "sourceRef": "bulletin:addis:minibus-fares"
+  },
+  {
+    "locality": "Addis Ababa",
+    "dayOffset": 1,
+    "ttlHours": 48,
+    "headline": "Saint George edged Ethiopian Coffee 2-1 in a late derby winner",
+    "summary": "A stoppage-time header gave Saint George the derby over Ethiopian Coffee, leaving cafés from Lideta to Bole arguing over an uncalled foul in the build-up.",
+    "concerns": ["respect_and_standing", "faith_and_belonging"],
+    "sourceKind": "world_bulletin",
+    "sourceRef": "bulletin:addis:derby-saint-george-coffee",
+    "subjectName": "Saint George FC",
+    "happened": "achieved"
+  },
+  {
+    "locality": "Addis Ababa",
+    "dayOffset": 1,
+    "ttlHours": 72,
+    "headline": "Genna preparations are filling Shiro Meda and Merkato as white cotton and butter prices climb",
+    "summary": "With Ethiopian Christmas approaching on January 7, weaving stalls at Shiro Meda are busy with orders for netela cloth while households trade tips on whether to buy teff and spiced butter early or wait.",
+    "concerns": ["faith_and_belonging", "family_and_care"],
+    "sourceKind": "world_bulletin",
+    "sourceRef": "bulletin:addis:genna-preparations"
+  }
+]

@@ -19,10 +19,10 @@ import { traceWallClock } from "./wall-clock-trace.mjs";
 import { fastForward, virtualAlarmDriver, worldClock } from "./world-time.mjs";
 
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
-const USAGE = "usage: world:fast-forward -- [--days 1] [--snapshot <file> | --lab <dir>] [--label name] [--route job=provider:model] [--provider-overrides <url|file> | --assert-no-overrides <url|file>] [--policy <json>] [--living-loop-decisions] [--only <names> | --rest thr_a,thr_b] [--wake-all] [--library <file>] [--work-offers <file>] [--judge <model>] [--max-cost 5]";
+const USAGE = "usage: world:fast-forward -- [--days 1] [--snapshot <file> | --lab <dir>] [--label name] [--route job=provider:model] [--provider-overrides <url|file> | --assert-no-overrides <url|file>] [--policy <json>] [--living-loop-decisions] [--only <names> | --rest thr_a,thr_b] [--wake-all] [--library <file>] [--work-offers <file>] [--city-news <file>] [--judge <model>] [--max-cost 5]";
 
 export function options(argv) {
-  const o = { days: 1, snapshot: null, lab: null, label: "run", routes: [], providerOverrides: null, assertNoOverrides: null, policy: null, livingLoopDecisions: false, only: [], rest: [], wakeAll: false, library: null, workOffers: null, judge: null, maxCost: 5 };
+  const o = { days: 1, snapshot: null, lab: null, label: "run", routes: [], providerOverrides: null, assertNoOverrides: null, policy: null, livingLoopDecisions: false, only: [], rest: [], wakeAll: false, library: null, workOffers: null, cityNews: null, judge: null, maxCost: 5 };
   for (let i = 0; i < argv.length; i += 1) {
     const raw = argv[i];
     if (raw === "--wake-all") { o.wakeAll = true; continue; }
@@ -40,6 +40,7 @@ export function options(argv) {
     else if (name === "--rest") o.rest = String(value).split(",").map((s) => s.trim()).filter(Boolean);
     else if (name === "--library") o.library = value;
     else if (name === "--work-offers") o.workOffers = value;
+    else if (name === "--city-news") o.cityNews = value;
     else if (name === "--judge") o.judge = value;
     else if (name === "--max-cost") o.maxCost = Number(value);
     else throw new TypeError(USAGE);
@@ -56,6 +57,35 @@ export function options(argv) {
   if (!(o.days > 0 && o.days <= 14) || !(o.maxCost > 0) || !/^[a-z0-9-]{1,40}$/u.test(o.label)
     || o.routes.some(({ job, spec }) => !job || !spec)) throw new TypeError(USAGE);
   return o;
+}
+
+// Seed a rehearsal fixture of ordinary civic news items into `world_city_news`
+// relative to the rehearsal's start time (Slice N1).
+export function seedRehearsalCityNews({ experienceStore, items, startedAt }) {
+  const baseMs = Date.parse(startedAt);
+  let inserted = 0;
+  for (const raw of Array.isArray(items) ? items : []) {
+    const publishedAt = typeof raw.publishedAt === "string"
+      ? raw.publishedAt
+      : new Date(baseMs + Number(raw.dayOffset ?? 0) * 86_400_000).toISOString();
+    const expiresAt = typeof raw.expiresAt === "string"
+      ? raw.expiresAt
+      : new Date(Date.parse(publishedAt) + Number(raw.ttlHours ?? 72) * 3_600_000).toISOString();
+    const res = experienceStore.publishCityNews({
+      locality: raw.locality,
+      publishedAt,
+      expiresAt,
+      headline: raw.headline,
+      summary: raw.summary,
+      concerns: raw.concerns ?? [],
+      sourceKind: raw.sourceKind ?? "world_bulletin",
+      sourceRef: raw.sourceRef,
+      subjectName: raw.subjectName ?? null,
+      happened: raw.happened ?? null,
+    });
+    if (res.inserted) inserted += 1;
+  }
+  return inserted;
 }
 
 // Merge partial --policy JSON overlays (e.g. '{"livingLoopDecisions":true}')
@@ -480,6 +510,12 @@ async function main(argv) {
     for (const thread of before.living) console.log(`  ${thread.name} · ${thread.urges}`);
     for (const { job, spec } of o.routes) console.log(`  ${job} thinks with ${spec}`);
     if (o.policy !== null || o.livingLoopDecisions) console.log("  organism policy overridden");
+
+    if (o.cityNews !== null) {
+      const items = JSON.parse(await readFile(resolve(o.cityNews), "utf8"));
+      const count = seedRehearsalCityNews({ experienceStore: journalExperienceStore, items, startedAt });
+      console.log(`  city-news loaded: ${o.cityNews} (${count} civic items published)`);
+    }
 
     // Optional G1 economic rehearsal harness (Work Market + Banking SQLite stores,
     // real Thread work execution via `interior.work-deliver`, and blind buyer judging).

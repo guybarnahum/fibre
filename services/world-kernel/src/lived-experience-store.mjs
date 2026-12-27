@@ -34,6 +34,7 @@ import { createDevelopmentStoreMethods } from "./lived-experience-development-st
 import { createDecisionStoreMethods } from "./lived-experience-decision-store.mjs";
 import { createToldOfLifeStoreMethods } from "./lived-experience-told-store.mjs";
 import { createDayLivedStoreMethods } from "./lived-experience-day-store.mjs";
+import { createCityNewsStoreMethods } from "./lived-experience-city-news-store.mjs";
 import { createReadingStoreMethods } from "./lived-experience-reading-store.mjs";
 import { createSocialContactStoreMethods } from "./lived-experience-social-contact-store.mjs";
 import { createInspectionStoreMethods } from "./lived-experience-inspection-store.mjs";
@@ -69,6 +70,7 @@ export class LivedExperienceStore {
         createDecisionStoreMethods(this.#database),
         createToldOfLifeStoreMethods(this.#database),
         createDayLivedStoreMethods(this.#database),
+        createCityNewsStoreMethods(this.#database, this),
         createReadingStoreMethods(this.#database),
         createSocialContactStoreMethods(this.#database),
         createInspectionStoreMethods(this.#database, this),

@@ -1,6 +1,7 @@
 // Role in Fibre: World-authored ordinary happenings and place ambience
 // (world.happening@4) grounded in real locality, venue, weekday, and hour.
 import { MARK_LASTS, markFrom, scheduleNow, sinceLastHere } from "./place-marks.mjs";
+import { mentionsCityNews } from "./city-news-spread.mjs";
 import { localMoment } from "./appointments.mjs";
 import { promptRequest } from "./cognition-prompts.mjs";
 import { genesisPlaceLabel } from "./genesis-place-presentation.mjs";
@@ -288,6 +289,9 @@ export function createWorldEnvironmentOpportunity({
               const sinceAnyoneWasLastHere=typeof experienceStore.listPlaceMarks==="function"
                 ?sinceLastHere({lastSeenAt:experienceStore.placeLastSeenAt(marksRef,{before:opportunity.dueAt}),
                   marks:experienceStore.listPlaceMarks(marksRef,{at:opportunity.dueAt}),at:opportunity.dueAt}):null;
+              const cityNewsItem=physicalVenue!==null&&physicalVenue.locality
+                ?(experienceStore.listUnheardCityNews?.(opportunity.threadId,physicalVenue.locality,{at:opportunity.dueAt,limit:1})?.[0]??null)
+                :null;
               const input={
                 place,
                 occurrenceAt:opportunity.dueAt,
@@ -305,6 +309,10 @@ export function createWorldEnvironmentOpportunity({
                 lately,
                 ...(placeNow===null?{}:{placeNow}),
                 ...(sinceAnyoneWasLastHere===null?{}:{sinceAnyoneWasLastHere}),
+                ...(cityNewsItem===null?{}:{heardAroundHere:{
+                  headline:cityNewsItem.headline,summary:cityNewsItem.summary,
+                  ...(cityNewsItem.isReal?{real:true,source:cityNewsItem.sourceRef}:{}),
+                }}),
               };
               const result=await modelAdapter.invoke({
                 ...promptRequest("world.happening"),
@@ -338,6 +346,13 @@ export function createWorldEnvironmentOpportunity({
                 presence:selected,occurredAt:opportunity.dueAt,
                 ambience:ambienceOf(output.ambience),likelihood:output.likelihood,
                 ...(outcome==="changed"&&markFrom(output)!==null?{mark:markFrom(output)}:{}),
+                ...(outcome==="changed"&&cityNewsItem!==null
+                  &&(mentionsCityNews(output.occurrenceText,cityNewsItem.headline)
+                    ||mentionsCityNews(output.occurrenceText,cityNewsItem.summary??""))
+                  ?{cityNews:{
+                    newsId:cityNewsItem.newsId,headline:cityNewsItem.headline,
+                    subjectName:cityNewsItem.subjectName,happened:cityNewsItem.happened,
+                  }}:{}),
               };
               // Everyone present at the place shares its ambience: at a shared
               // venue each visitor there now, elsewhere the person alone; one
@@ -388,6 +403,23 @@ export function createWorldEnvironmentOpportunity({
             if(decision.mark&&typeof experienceStore.recordPlaceMark==="function"){
               experienceStore.recordPlaceMark({placeRef:venue?.ref??situation.location.placeRef,
                 mark:decision.mark.text,lasts:decision.mark.lasts,leftAt:decision.occurredAt,sourceRef:encounterId});
+            }
+            // Situated civic news heard by observers present at this public venue.
+            if(decision.cityNews&&venue!==null&&typeof experienceStore.recordHeardCityNews==="function"){
+              const where=venue.displayName;
+              for(const observer of decision.presence){
+                experienceStore.recordHeardCityNews({
+                  threadId:observer.threadId,
+                  newsId:decision.cityNews.newsId,
+                  heardAt:decision.occurredAt,
+                  what:decision.cityNews.headline,
+                  where,
+                  from:`overheard at ${where}`,
+                  sourceRef:encounterId,
+                  subjectName:decision.cityNews.subjectName??null,
+                  happened:decision.cityNews.happened??null,
+                });
+              }
             }
             for(const presence of encounter.threadPresence){
               const observerSituation=livedNowStore.getSituation(presence.situationId,{
