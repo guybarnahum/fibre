@@ -155,6 +155,16 @@ export function worldAmbientScene({situation,place,nextBoundaryAt}){
 // passes its own); the World environment processes share this one reading.
 export const deployedNow=()=>new Date().toISOString();
 
+// Where a city's talk may be about: its public places, and the neighbourhoods
+// this Thread knows in it (places directly in the city), read once a day.
+function cityPlacesFor({livedNowStore,threadId,venue}){
+  const venues=livedNowStore.listPublicPlacesByLocality?.({locality:venue.locality,countryCode:venue.countryCode??null,limit:12})??[];
+  const neighbourhoods=(livedNowStore.listKnownPlaces?.(threadId,{limit:64})??[]).filter(known=>known.parentRef
+    &&known.locality===venue.locality&&livedNowStore.getWorldPlace?.(threadId,known.parentRef,{required:false})?.placeKind==="city")
+    .map(known=>({displayName:known.displayName,neighbourhood:true}));
+  return [...neighbourhoods,...venues];
+}
+
 // One bounded earned opportunity, never a standing weather loop. A distant
 // observer is eligible for consideration: physics/scene evidence, not a radius,
 // determines whether the particular occurrence can reach them.
@@ -297,7 +307,7 @@ export function createWorldEnvironmentOpportunity({
                 try{
                   await ensureCityNews({experienceStore,locality:physicalVenue.locality,countryCode:physicalVenue.countryCode??null,
                     timeZone:place.timeZone??null,at:opportunity.dueAt,modelAdapter,
-                    places:livedNowStore.listPublicPlacesByLocality?.({locality:physicalVenue.locality,countryCode:physicalVenue.countryCode??null,limit:12})??[]});
+                    placesOf:()=>cityPlacesFor({livedNowStore,threadId:opportunity.threadId,venue:physicalVenue})});
                 }catch(error){
                   log?.(JSON.stringify({event:"city-news-authoring-failed",locality:physicalVenue.locality,message:String(error?.message??error).slice(0,200)}));
                 }

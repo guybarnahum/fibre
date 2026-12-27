@@ -39,8 +39,10 @@ const localDateOf = (at, timeZone) => new Intl.DateTimeFormat("en-CA", { timeZon
 const weekdayOf = (at, timeZone) => new Intl.DateTimeFormat("en-GB", { timeZone: timeZone ?? "UTC", weekday: "long" }).format(new Date(at));
 
 // What the day's talk is about: the concern the city has heard least of in the
-// last two weeks (by chance among the least), and where (a place of the city,
-// or the city at large), by a seed of the city and the day. Deterministic.
+// last two weeks (by chance among the least), and where (one of its
+// neighbourhoods, one of its places, or the city at large), a place named
+// lately less often, by a seed of the city and the day. Deterministic.
+const whereOf = (item) => String(item.sourceRef ?? "").split(":").slice(2).join(":") || null;
 export function drawCityNewsSubject({ locality, localDate, recent = [], places = [] }) {
   const heard = new Map(IDENTITY_CONCERNS.map((concern) => [concern, 0]));
   for (const item of recent) for (const concern of item.concerns ?? []) if (heard.has(concern)) heard.set(concern, heard.get(concern) + 1);
@@ -52,28 +54,33 @@ export function drawCityNewsSubject({ locality, localDate, recent = [], places =
     return list.at(-1);
   };
   const concern = pick(IDENTITY_CONCERNS, (_, index) => weights[index], "concern");
-  const where = pick([null, ...places], () => 1, "place");
-  return Object.freeze({ concern, place: where === null ? null : Object.freeze({ name: where.displayName, ...(where.description ? { description: where.description } : {}) }) });
+  const named = new Map();
+  for (const item of recent) { const at = whereOf(item); if (at) named.set(at, (named.get(at) ?? 0) + 1); }
+  const where = pick([null, ...places], (place) => (place === null ? 2 : 1) / (1 + (named.get(place?.displayName) ?? 0)) ** 2, "place");
+  return Object.freeze({ concern, place: where === null ? null : Object.freeze({ name: where.displayName,
+    ...(where.neighbourhood ? { kind: "a neighbourhood of the city" } : {}), ...(where.description ? { description: where.description } : {}) }) });
 }
 
 // The day's news for a city, authored at most once a local day. In one process
 // a city's authoring runs once even when many arrive at once.
 const authoring = new Map();
-export async function ensureCityNews({ experienceStore, locality, countryCode = null, timeZone = null, at, places = [], modelAdapter }) {
+// placesOf: the city's neighbourhoods and places, read only when the day's
+// news is written (not at every settling).
+export async function ensureCityNews({ experienceStore, locality, countryCode = null, timeZone = null, at, places = [], placesOf = null, modelAdapter }) {
   if (!locality || typeof experienceStore?.publishCityNews !== "function" || typeof modelAdapter?.invoke !== "function") return [];
   const localDate = localDateOf(at, timeZone);
   const key = `${countryCode}/${locality}|${localDate}`;
   if (!authoring.has(key)) {
-    authoring.set(key, author({ experienceStore, locality, timeZone, at, places, modelAdapter, localDate })
+    authoring.set(key, author({ experienceStore, locality, timeZone, at, places, placesOf, modelAdapter, localDate })
       .finally(() => { if (authoring.size > 64) authoring.delete(authoring.keys().next().value); }));
   }
   return authoring.get(key);
 }
 
-async function author({ experienceStore, locality, timeZone, at, places, modelAdapter, localDate }) {
+async function author({ experienceStore, locality, timeZone, at, places, placesOf, modelAdapter, localDate }) {
   const recent = experienceStore.listRecentCityNews(locality, { since: new Date(Date.parse(at) - 14 * DAY).toISOString(), until: at, limit: 30 });
   if (recent.some((item) => item.sourceKind === "world_bulletin" && localDateOf(item.publishedAt, timeZone) === localDate)) return [];
-  const subject = drawCityNewsSubject({ locality, localDate, recent, places });
+  const subject = drawCityNewsSubject({ locality, localDate, recent, places: placesOf === null ? places : placesOf() });
   const input = {
     city: locality, localDate, weekday: weekdayOf(at, timeZone),
     about: { concern: subject.concern, ...(subject.place === null ? { where: "the city at large" } : { where: subject.place }) },
@@ -89,7 +96,7 @@ async function author({ experienceStore, locality, timeZone, at, places, modelAd
     published.push(experienceStore.publishCityNews({
       locality, publishedAt: at, expiresAt: new Date(Date.parse(at) + item.shelfHours * HOUR).toISOString(),
       headline: item.headline, summary: item.summary, concerns: item.concerns, sourceKind: "world_bulletin",
-      sourceRef: `world.city-news:${localDate}`, subjectName, happened: subjectName === null ? null : item.happened,
+      sourceRef: `world.city-news:${localDate}${subject.place === null ? "" : `:${subject.place.name}`}`, subjectName, happened: subjectName === null ? null : item.happened,
     }));
   }
   return published;

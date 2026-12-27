@@ -35,3 +35,13 @@ test("a city's news is written once a local day, from the drawn subject, and pub
   assert.equal(asked.length, 1, "the same local day was written again");
   assert.deepEqual(CITY_NEWS_SCHEMA.properties.items.items.properties.happened.anyOf[0].enum.includes("left_out"), true);
 });
+
+test("a neighbourhood can be the day's place, and a place named lately is drawn less", () => {
+  const places = [{ displayName: "Kirkos", neighbourhood: true }, { displayName: "National Museum of Ethiopia" }];
+  const recent = Array.from({ length: 4 }, () => ({ concerns: ["work_and_craft"], sourceRef: "world.city-news:2026-12-20:National Museum of Ethiopia" }));
+  const draws = Array.from({ length: 60 }, (_, i) => drawCityNewsSubject({ locality: "Addis Ababa", localDate: `day-${i}`, recent, places }));
+  const museum = draws.filter((day) => day.place?.name === "National Museum of Ethiopia").length;
+  const kirkos = draws.filter((day) => day.place?.name === "Kirkos");
+  assert.ok(museum <= 4, `the museum, named four times lately, was drawn ${museum} of 60 days`);
+  assert.ok(kirkos.length >= 10 && kirkos.every((day) => day.place.kind === "a neighbourhood of the city"));
+});
