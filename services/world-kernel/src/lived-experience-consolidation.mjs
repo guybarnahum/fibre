@@ -392,7 +392,7 @@ export function createExperienceConsolidationProcess({
           relations:situatedLifeStore?.listCurrentLifeRelations?.(consolidation.threadId)??[],
           places,city:places.map(place=>place.locality&&place.country?`${place.locality}, ${place.country}`:null)
             .find(Boolean)??null,
-          experienceStore,modelAdapter,asOf:consolidation.startedAt,
+          experienceStore,livedNowStore,modelAdapter,asOf:consolidation.startedAt,
           reconsider:stranded===null?null:{livelihood:stranded,sourceRef:consolidation.consolidationId},
         });
       }

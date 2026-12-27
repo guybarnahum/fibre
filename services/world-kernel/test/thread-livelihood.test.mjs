@@ -3,13 +3,17 @@ import test from "node:test";
 import { mkdtempSync,readFileSync,rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { installedWorldStateStorage } from "./support/world-state-storage-fixture.mjs";
 import { openWorldStore } from "../src/persistence.mjs";
+import { openLivedNowStore } from "../src/lived-now-store.mjs";
 import { openLivedExperienceStore } from "../src/lived-experience-store.mjs";
 import { openAutobiographicalMemoryStore } from "../src/autobiographical-memory-store.mjs";
 import { openSemanticStateStore } from "../src/semantic-state-store.mjs";
 import { selectDevelopedSelfEvidence } from "../src/interior-cognition.mjs";
 import { formPersonalLivedPlan } from "../src/lived-plan-cognition.mjs";
+import { configureJourneys } from "../src/journeys.mjs";
+import { createJourneyTables, journeyFacts } from "../src/journey-store.mjs";
 import { worldPlaceRef } from "../src/live-world-geography.mjs";
 import { attendedHours, formLivelihood, livelihoodForPlanning, livelihoodPlaceOffer, strandedLivelihood } from "../src/thread-livelihood.mjs";
 import { LIVE_WORLD_PLACE_POLICY } from "../src/live-world-place.mjs";
@@ -25,7 +29,8 @@ function world(run){
   return async()=>{
     const directory=mkdtempSync(join(tmpdir(),"fibre-livelihood-"));
     const storage=installedWorldStateStorage(join(directory,"world.sqlite"));
-    const stores={world:openWorldStore(storage),experience:openLivedExperienceStore(storage),
+    const stores={world:openWorldStore(storage),livedNow:openLivedNowStore(storage),
+      experience:openLivedExperienceStore(storage),
       memory:openAutobiographicalMemoryStore(storage),semantic:openSemanticStateStore(storage)};
     try{
       const thread=structuredClone(seed);
@@ -222,4 +227,97 @@ test("after re-genesis epoch, formLivelihood records once under an epoch-scoped 
     assert.equal(after?.revision,2,"records a new revision beside preserved v3 revision 1");
     assert.equal(after?.place,"A bicycle repair shop in Akaki Kality, Addis Ababa, Ethiopia");
     assert.equal(experience.listCurrentSkills(SELF).length,1,"new epoch skill records cleanly beside v3 skill");
+  }));
+
+test("formLivelihood immediately resolves a newly named workplace into known World places for planning",
+  world(async({experience,livedNow,thread})=>{
+    const BAKERY="An injera bakery in Akaki Kality, Addis Ababa, Ethiopia";
+    const {adapter}=answer({
+      skills:[{skill:"Stacking injera bundles",how:"Before sunrise three mornings a week.",evidenceRefs:["mem_kiosk"]}],
+      situation:{
+        now:"I work three mornings a week at an injera bakery in Akaki Kality.",
+        place:BAKERY,rhythm:"Three mornings a week before sunrise.",
+        hopes:"Steadier work.",worries:"Missing shifts.",openQuestions:[],evidenceRefs:["mem_kiosk"],
+      },
+    });
+    await formLivelihood({thread,memories:MEMORIES,experienceStore:experience,livedNowStore:livedNow,modelAdapter:adapter,asOf:AT});
+    const life=experience.getCurrentLivelihood(SELF);
+    const knownPlace=livedNow.getWorldPlace(SELF,life.placeRef,{required:false});
+    assert.ok(knownPlace,"newly named livelihood place must be resolved immediately into world_places");
+    assert.equal(knownPlace.displayName,"An injera bakery in Akaki Kality");
+    assert.equal(knownPlace.locality,"Addis Ababa");
+    assert.ok(livedNow.listKnownPlaces(SELF).some(p=>p.ref===life.placeRef),
+      "workplace must appear in thread_known_places for Flight Plan availablePlaces");
+    const forPlan=livelihoodForPlanning({experienceStore:experience,livedNowStore:livedNow,threadId:SELF});
+    assert.equal(forPlan.placeRef,life.placeRef,"livelihoodForPlanning exposes workplace by placeRef immediately");
+    assert.equal(forPlan.placeName,"An injera bakery in Akaki Kality");
+    assert.equal(forPlan.newPlace,undefined,"resolved workplace no longer requires newPlace discovery");
+  }));
+
+test("when city waysOfGoing is active, resolveNewPlaces defers zero-gap timing to O6 enactJourneys and checkPlanTravel",
+  world(async({livedNow,thread})=>{
+    const home=livedNow.resolvePlace({threadId:SELF,name:"Kirkos",city:"Addis Ababa",country:"Ethiopia",kind:"place"}).place;
+    const journeyDb=new DatabaseSync(":memory:");
+    createJourneyTables(journeyDb);
+    const facts=journeyFacts(journeyDb);
+    const officeName="A municipal office in Bole, Addis Ababa, Ethiopia";
+    configureJourneys({
+      facts,
+      route:async()=>({ms:15*60_000,distanceM:4200,
+        from:{lat:9.0025,long:38.763},to:{lat:9.0319,long:38.738},
+        source:{provider:"google-routes",travelMode:"DRIVE"}}),
+    });
+    try{
+      const plan=await formPersonalLivedPlan({
+        threadId:SELF,authoredAt:"2026-12-23T03:00:00.000Z",horizonEnd:"2026-12-23T12:00:00.000Z",
+        worldTimeZone:"Africa/Addis_Ababa",startingPlaceRef:home.ref,availablePlaceRefs:[home.ref],
+        sourceReferences:["evt_o6_new_place"],
+        sourceStores:{
+          worldStore:{getThread:()=>thread},identityStore:{getCurrentIdentityView:()=>({threadId:SELF,assertions:[]})},
+          semanticStateStore:{listCurrentState:()=>[]},memoryStore:{listCurrentMemories:()=>[]},
+          situatedLifeStore:{listCurrentPlaceEpisodes:()=>[],listCurrentLifeRelations:()=>[]},
+          livedNowStore:livedNow,
+        },
+        modelAdapter:{async invoke(){
+          return {output:{result:{stops:[
+            {startAt:"2026-12-23T03:00:00.000Z",endAt:"2026-12-23T05:00:00.000Z",physicalPlaceRef:home.ref,
+              presenceMode:"physical",wakefulness:"awake",mediatedContext:"",activity:"Eat and prepare for work",
+              outwardActivity:"eating",purpose:"Start the morning",travelFromPrevious:"",wayOfGoing:""},
+            {startAt:"2026-12-23T05:00:00.000Z",endAt:"2026-12-23T12:00:00.000Z",physicalPlaceRef:officeName,
+              presenceMode:"physical",wakefulness:"awake",mediatedContext:"",activity:"Sort municipal enquiry records",
+              outwardActivity:"working at a desk",purpose:"Work day",travelFromPrevious:"Take a minibus taxi to the office.",wayOfGoing:"minibus taxi"},
+          ]},evidenceRefs:[],conflictingMotives:[],uncertainty:null},provenance:{provider:"fixture",modelId:"day"}};
+        }},
+      });
+      assert.equal(plan.stops.length,2);
+      assert.match(plan.stops[1].physicalPlaceRef,/^wpl_/u,"new destination resolved to World placeRef");
+      assert.ok(Date.parse(plan.stops[1].startAt)>Date.parse(plan.stops[0].endAt),
+        "O6 enactJourneys shifted arrival forward instead of resolveNewPlaces rejecting the zero-gap stop");
+
+      // Without a valid wayOfGoing (and with zero gap), checkPlanTravel still refuses.
+      await assert.rejects(formPersonalLivedPlan({
+        threadId:SELF,authoredAt:"2026-12-23T03:00:00.000Z",horizonEnd:"2026-12-23T12:00:00.000Z",
+        worldTimeZone:"Africa/Addis_Ababa",startingPlaceRef:home.ref,availablePlaceRefs:[home.ref],
+        sourceReferences:["evt_o6_no_way"],
+        sourceStores:{
+          worldStore:{getThread:()=>thread},identityStore:{getCurrentIdentityView:()=>({threadId:SELF,assertions:[]})},
+          semanticStateStore:{listCurrentState:()=>[]},memoryStore:{listCurrentMemories:()=>[]},
+          situatedLifeStore:{listCurrentPlaceEpisodes:()=>[],listCurrentLifeRelations:()=>[]},
+          livedNowStore:livedNow,
+        },
+        modelAdapter:{async invoke(){
+          return {output:{result:{stops:[
+            {startAt:"2026-12-23T03:00:00.000Z",endAt:"2026-12-23T05:00:00.000Z",physicalPlaceRef:home.ref,
+              presenceMode:"physical",wakefulness:"awake",mediatedContext:"",activity:"At home",
+              outwardActivity:"resting",purpose:"Morning",travelFromPrevious:"",wayOfGoing:""},
+            {startAt:"2026-12-23T05:00:00.000Z",endAt:"2026-12-23T12:00:00.000Z",physicalPlaceRef:"A workshop in Bole, Addis Ababa, Ethiopia",
+              presenceMode:"physical",wakefulness:"awake",mediatedContext:"",activity:"Work",
+              outwardActivity:"working",purpose:"Work",travelFromPrevious:"Go there.",wayOfGoing:""},
+          ]},evidenceRefs:[],conflictingMotives:[],uncertainty:null},provenance:{provider:"fixture",modelId:"day"}};
+        }},
+      }),/without elapsed transit time/u);
+    }finally{
+      configureJourneys({});
+      journeyDb.close();
+    }
   }));

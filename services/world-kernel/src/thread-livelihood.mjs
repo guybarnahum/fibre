@@ -34,16 +34,22 @@ export function skillId({threadId,sourceRef,skill}){
 }
 
 // Where its working or learning days are spent, as World can name it: a place
-// it already knows, or the reference a named new place will have once it goes.
-function livelihoodPlace({threadId,place,offered}){
+// it already knows, or a newly named workplace resolved immediately as known
+// World geography (a Thread already knows where it works).
+function livelihoodPlace({threadId,place,offered,livedNowStore=null}){
   if(place===null)return {place:null,placeRef:null};
   if(/^(wpl_|per:)/u.test(place))return offered.has(place)?{place,placeRef:place}:{place:null,placeRef:null};
+  let named;
   try{
-    const named=proposedPlace(place);
-    return {place,placeRef:worldPlaceRef({threadId,...named})};
+    named=proposedPlace(place);
   }catch{
     return {place:null,placeRef:null};
   }
+  if(typeof livedNowStore?.resolvePlace==="function"){
+    const resolved=livedNowStore.resolvePlace({threadId,...named});
+    return {place,placeRef:resolved.place.ref};
+  }
+  return {place,placeRef:worldPlaceRef({threadId,...named})};
 }
 
 // The places a Thread can name as where its days are spent: real ones only.
@@ -66,7 +72,7 @@ export function strandedLivelihood({experienceStore,livedNowStore,threadId}){
 // for its situation only, when its account names somewhere it cannot go
 // (reconsider: that account, and the reflection it is reconsidered in).
 export async function formLivelihood({thread,memories,interests=[],relations=[],places=[],city=null,
-  experienceStore,modelAdapter,asOf,reconsider=null}){
+  experienceStore,livedNowStore=null,modelAdapter,asOf,reconsider=null}){
   const threadId=thread.threadId;
   const current=experienceStore.getCurrentLivelihood(threadId);
   if(current!==null&&(reconsider===null||current.revision!==reconsider.livelihood.revision))return null;
@@ -118,7 +124,7 @@ export async function formLivelihood({thread,memories,interests=[],relations=[],
   const now=text(situation?.now,600),evidenceRefs=own(situation?.evidenceRefs);
   if(now===null||evidenceRefs.length===0)return Object.freeze({skills,livelihood:null});
   const livelihood=Object.freeze({now,
-    ...livelihoodPlace({threadId,place:text(situation.place,200),offered:new Set(places.map(place=>place.ref))}),
+    ...livelihoodPlace({threadId,place:text(situation.place,200),offered:new Set(places.map(place=>place.ref)),livedNowStore}),
     rhythm:text(situation.rhythm,300),hopes:text(situation.hopes,300),worries:text(situation.worries,300),
     openQuestions:(Array.isArray(situation.openQuestions)?situation.openQuestions:[])
       .map(question=>text(question,200)).filter(Boolean).slice(0,3)});

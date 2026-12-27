@@ -356,7 +356,7 @@ export function checkPlanTravel({threadId,stops,livedNowStore,cache=new Map()}){
 
 async function resolveNewPlaces({
   threadId,stops,startingPlaceRef,materializedAt,sourceStores,
-  resolveDestinationGeography,availablePlaces,
+  resolveDestinationGeography,availablePlaces,city=null,
 }){
   const offered=new Set(availablePlaces.map(place=>place.ref));
   // An exact, unique label from the supplied World context is the same
@@ -383,19 +383,24 @@ async function resolveNewPlaces({
   const choices=[],resolved=new Map();
   for(const request of requests){
     const place=proposedPlace(request);
-    for(let index=1;index<normalized.length;index++){
-      const stop=normalized[index];
-      if(stop.physicalPlaceRef!==request)continue;
-      const previous=normalized[index-1];
-      if(previous.physicalPlaceRef!==request){
-        if(Date.parse(stop.startAt)<=Date.parse(previous.endAt)){
-          throw infeasibleTravelBetween(previous,stop,index);
-        }
-        if(!stop.travelFromPrevious?.trim()){
-          throw invalidFlightPlanTravel(
-            `Flight Plan stop ${index+1} changes physical place but has no travelFromPrevious; `
-            +"describe the intended journey or stay at the previous place.",
-          );
+    // Without O6 city waysOfGoing, enforce manual travel gaps before creating
+    // a new World place. When waysOfGoing is supplied, enactJourneys times the
+    // trip first and checkPlanTravel enforces any untimed zero-gap transition.
+    if(city===null){
+      for(let index=1;index<normalized.length;index++){
+        const stop=normalized[index];
+        if(stop.physicalPlaceRef!==request)continue;
+        const previous=normalized[index-1];
+        if(previous.physicalPlaceRef!==request){
+          if(Date.parse(stop.startAt)<=Date.parse(previous.endAt)){
+            throw infeasibleTravelBetween(previous,stop,index);
+          }
+          if(!stop.travelFromPrevious?.trim()){
+            throw invalidFlightPlanTravel(
+              `Flight Plan stop ${index+1} changes physical place but has no travelFromPrevious; `
+              +"describe the intended journey or stay at the previous place.",
+            );
+          }
         }
       }
     }
@@ -590,7 +595,7 @@ export async function formPersonalLivedPlan({
 
   const discovery=await resolveNewPlaces({
     threadId,stops:cognition.result.stops,startingPlaceRef,materializedAt,
-    sourceStores,resolveDestinationGeography,availablePlaces:places,
+    sourceStores,resolveDestinationGeography,availablePlaces:places,city,
   });
   const available=[...places,...discovery.places];
   const stops = discovery.stops.map((stop, index) =>
