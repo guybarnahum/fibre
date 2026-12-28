@@ -6,6 +6,7 @@
 //
 // CLI usage:
 //   node tools/world/load-wider-world-news.mjs --db <world.sqlite> --library <library.sqlite> --at <iso> [--country ET] [--allow-stale-anchor]
+import { resolveLocalityGeography } from "#core/src/locality-geography.mjs";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -86,15 +87,17 @@ export function cohortCountryCodesFromWorld(database, { threadIds = null } = {})
     const code = typeof value === "string" ? value.trim().toUpperCase() : "";
     if (ISO_COUNTRY_RX.test(code)) codes.add(code);
   };
-  if (worldTableExists(database, "world_places")) {
-    const rows = Array.isArray(threadIds) && threadIds.length > 0
-      ? database.prepare(`
-          SELECT DISTINCT json_extract(record_json, '$.countryCode') AS cc
-          FROM world_places
-          WHERE thread_id IN (${threadIds.map(() => "?").join(",")})
-        `).all(...threadIds)
-      : database.prepare("SELECT DISTINCT json_extract(record_json, '$.countryCode') AS cc FROM world_places").all();
-    for (const row of rows) collect(row?.cc);
+  // The cohort's countries: the cities its Threads know (a World city names
+  // its country, resolved to a code through Fibre's locality data).
+  if (worldTableExists(database, "world_places") && worldTableExists(database, "thread_known_places")) {
+    const ids = Array.isArray(threadIds) && threadIds.length > 0 ? threadIds : null;
+    const rows = database.prepare(`
+      SELECT DISTINCT json_extract(p.record_json, '$.locality') AS locality, json_extract(p.record_json, '$.country') AS country
+      FROM thread_known_places k JOIN world_places p ON p.place_ref = k.place_ref
+      WHERE json_extract(p.record_json, '$.placeKind') = 'city'
+        ${ids === null ? "" : `AND k.thread_id IN (${ids.map(() => "?").join(",")})`}
+    `).all(...(ids ?? []));
+    for (const row of rows) collect(resolveLocalityGeography([row.locality, row.country].filter(Boolean).join(", "))?.countryCode);
   }
   if (codes.size === 0 && worldTableExists(database, "world_public_places")) {
     const rows = database.prepare("SELECT DISTINCT country_code AS cc FROM world_public_places").all();
@@ -211,7 +214,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const experienceStore = openLivedExperienceStore(storage);
   const countries = args.countries.length > 0
     ? args.countries
-    : storage.withDatabase((database) => cohortCountryCodesFromWorld(database));
+    : (() => {
+      const database = new DatabaseSync(path.resolve(args.db), { readOnly: true });
+      try { return cohortCountryCodesFromWorld(database); } finally { database.close(); }
+    })();
   const summary = loadWiderWorldNewsFromLibrary({
     experienceStore,
     libraryPath: args.library,

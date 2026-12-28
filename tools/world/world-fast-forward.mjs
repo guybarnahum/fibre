@@ -489,9 +489,15 @@ async function main(argv) {
   const worldStore = openWorldStore(storage);
   const journalExperienceStore = openLivedExperienceStore(storage);
   if (o.library !== null) {
-    const countryCodes = storage.withDatabase((database) => cohortCountryCodesFromWorld(database, {
-      threadIds: Array.isArray(meta.cohortIds) && meta.cohortIds.length > 0 ? meta.cohortIds : null,
-    }));
+    // The local storage carries no database handle; read the cohort's
+    // countries from the World copy directly, read-only.
+    const countryDb = new DatabaseSync(path, { readOnly: true });
+    let countryCodes;
+    try {
+      countryCodes = cohortCountryCodesFromWorld(countryDb, {
+        threadIds: Array.isArray(meta.cohortIds) && meta.cohortIds.length > 0 ? meta.cohortIds : null,
+      });
+    } finally { countryDb.close(); }
     const wider = loadWiderWorldNewsFromLibrary({
       experienceStore: journalExperienceStore,
       libraryPath: resolve(o.library),
