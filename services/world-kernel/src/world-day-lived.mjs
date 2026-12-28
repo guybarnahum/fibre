@@ -6,6 +6,8 @@
 // the Body felt then), the Thread's experience says how it lived that day,
 // and its reflection decides what to keep. One experience and one
 // reflection per Thread-day; nothing invented: no event, no one's words.
+import { heardProvenance, nextNewsFor } from "./world-news-draw.mjs";
+import { resolveLocalityGeography } from "#core/src/locality-geography.mjs";
 import { createHouseholdReads, homeOf, householdHomeWith } from "./household-presence.mjs";
 import { deployedNow } from "./world-environment-opportunity.mjs";
 import { feltSocialBody } from "./interoceptive-cognition.mjs";
@@ -53,7 +55,8 @@ export function stretchBeat({ threadId, stretch, place, household, body, newsTol
   const doing = String(stretch.situation.activity ?? stretch.situation.outwardActivity ?? "").trim().replace(/\.$/u, "");
   const parts = [`${localClock(stretch.from, timeZone)}–${localClock(stretch.until, timeZone)}, ${where}${doing ? `: ${doing}` : ""}.`];
   if (household.length > 0) parts.push(`At home with you: ${household.map(named).join(", ")}.`);
-  if (newsTold !== null) parts.push(`In conversation at home, ${newsTold.from} mentioned: ${newsTold.headline}. ${newsTold.summary}`);
+  if (newsTold !== null) parts.push(`In conversation at home, ${newsTold.from} mentioned: ${newsTold.headline}. ${newsTold.summary}`
+    + (newsTold.attribution ? ` (reported by ${newsTold.attribution})` : ""));
   if (body.length > 0) parts.push(`How you felt then: ${body.slice(0, BODY_LINES).join(" ")}`);
   // Who of its household was there, as World people: lived time together
   // (encountersOf reads it as a day with them, P2b).
@@ -103,11 +106,15 @@ export function createWorldDayLived({
         && typeof experienceStore.listUnheardCityNews === "function") {
         // Household members who go out to work or study bring home what the city is talking about.
         const messenger = uniqueHome.find((m) => m.day === "works" || m.day === "studies") ?? uniqueHome[0];
-        const item = experienceStore.listUnheardCityNews(due.threadId, locality, { at: stretch.until, limit: 1 })[0] ?? null;
+        // The country the home is in, from Fibre's locality data (a home's
+        // World record names its country, not its code).
+        const countryCode = place?.physicalVenue?.countryCode ?? place?.countryCode
+          ?? resolveLocalityGeography([locality, place?.country].filter(Boolean).join(", "))?.countryCode ?? null;
+        const item = nextNewsFor({ experienceStore, threadId: due.threadId, locality, countryCode, at: stretch.until });
         if (item !== null) {
           const from = named(messenger);
           const where = place?.displayName ?? "home";
-          newsTold = { from, headline: item.headline, summary: item.summary };
+          newsTold = { from, headline: item.headline, summary: item.summary, ...(item.isReal && item.attribution ? { attribution: item.attribution } : {}) };
           homeNewsHeard = { item, from, where, heardAt: stretch.until };
         }
       }
@@ -136,6 +143,7 @@ export function createWorldDayLived({
         sourceRef: encounterStory.encounterId,
         subjectName: homeNewsHeard.item.subjectName ?? null,
         happened: homeNewsHeard.item.happened ?? null,
+        ...heardProvenance(homeNewsHeard.item),
       });
     }
     const experienceText = await formThreadEncounterExperience({

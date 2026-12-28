@@ -10,6 +10,7 @@ import { createEncounterVisualization } from "./lived-encounter-visualization.mj
 import { placeForSituation } from "./lived-environmental-encounter.mjs";
 import { hereOf } from "./place-presence.mjs";
 import { STORIES_READ, featuringOf, peopleHere } from "./world-people-perception.mjs";
+import { heardProvenance, newsAsHeard, nextNewsFor } from "./world-news-draw.mjs";
 import {
   assertExactKeys,assertNonEmpty,assertPlainObject,canonicalJson,sha256,
 } from "./persistence-common.mjs";
@@ -341,7 +342,8 @@ export function createWorldEnvironmentOpportunity({
                 }
               }
               const cityNewsItem=physicalVenue!==null&&physicalVenue.locality
-                ?(experienceStore.listUnheardCityNews?.(viewerId,physicalVenue.locality,{at:opportunity.dueAt,limit:1})?.[0]??null)
+                ?nextNewsFor({experienceStore,threadId:viewerId,locality:physicalVenue.locality,
+                  countryCode:physicalVenue.countryCode??null,at:opportunity.dueAt})
                 :null;
               const input={
                 place,
@@ -361,10 +363,7 @@ export function createWorldEnvironmentOpportunity({
                 ...(here.input.length===0?{}:{peopleHere:here.input}),
                 ...(placeNow===null?{}:{placeNow}),
                 ...(sinceAnyoneWasLastHere===null?{}:{sinceAnyoneWasLastHere}),
-                ...(cityNewsItem===null?{}:{heardAroundHere:{
-                  headline:cityNewsItem.headline,summary:cityNewsItem.summary,
-                  ...(cityNewsItem.isReal?{real:true,source:cityNewsItem.sourceRef}:{}),
-                }}),
+                ...(cityNewsItem===null?{}:{heardAroundHere:newsAsHeard(cityNewsItem)}),
               };
               const result=await modelAdapter.invoke({
                 ...promptRequest("world.happening"),
@@ -410,6 +409,7 @@ export function createWorldEnvironmentOpportunity({
                   ?{cityNews:{
                     newsId:cityNewsItem.newsId,headline:cityNewsItem.headline,
                     subjectName:cityNewsItem.subjectName,happened:cityNewsItem.happened,
+                    ...heardProvenance(cityNewsItem),
                   }}:{}),
               };
               // Everyone present at the place shares its ambience: at a shared
@@ -477,6 +477,8 @@ export function createWorldEnvironmentOpportunity({
                   sourceRef:encounterId,
                   subjectName:decision.cityNews.subjectName??null,
                   happened:decision.cityNews.happened??null,
+                  scope:decision.cityNews.scope??"city",isReal:decision.cityNews.isReal===true,
+                  attribution:decision.cityNews.attribution??null,license:decision.cityNews.license??null,url:decision.cityNews.url??null,
                 });
               }
             }
