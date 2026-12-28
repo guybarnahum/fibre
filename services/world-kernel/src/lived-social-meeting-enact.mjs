@@ -437,6 +437,7 @@ export async function formAcceptedEncounter(deps, {
           threadId: self.thread.threadId,
           at,
           focusPartyId: other.thread.threadId,
+          talk: true,
           sourceStores: {
             worldStore: worldReader,
             identityStore,

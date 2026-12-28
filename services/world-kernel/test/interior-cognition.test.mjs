@@ -440,4 +440,16 @@ test("mature Thread evidence selection guarantees retained lived memories and fo
     4,
     "all 4 retained memories must reach flight-plan cognition even when interests and states crowd the cap",
   );
+
+  // Live talk hears a smaller self: the person faced and shared memories in
+  // full, two interests, one skill, and its other people named briefly.
+  const talking = selectDevelopedSelfEvidence({ threadId: "thr_habiba", sourceStores: stores, at: AT, focusPartyId: "thr_kaleb", talk: true });
+  const count = (kind) => talking.filter((item) => item.kind === kind).length;
+  assert.ok(talking.length <= 14);
+  assert.equal(count("memory"), 4, "talk keeps every retained memory");
+  assert.equal(count("interest"), 2);
+  assert.ok(count("skill") <= 1);
+  assert.equal(talking.find((item) => item.ref === "rel_kaleb")?.text, "friend with Dawit: Often compares books at Abrehot Library.");
+  assert.ok(talking.filter((item) => item.kind === "relationship" && item.ref !== "rel_kaleb").every((item) => item.text.length <= 160));
+  assert.ok(JSON.stringify(talking).length < JSON.stringify(facingKaleb).length);
 });

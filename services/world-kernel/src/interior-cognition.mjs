@@ -30,6 +30,23 @@ export const INTERIOR_COGNITION_PROFILE = Object.freeze({
   maximumEvidenceBytes:8192,
 });
 
+// Live talk hears a smaller developed self (rehearsal n0-neighbours2, Dec 28:
+// 61% of a live turn's input was this evidence and 3% its Body; household
+// records alone were a third of it, about no one in the conversation). What
+// bears on talk with someone leads: the person faced, shared memories, views
+// and self-images, a few interests; the rest of its people and skills are
+// named briefly, as a mind recalls them in passing.
+export const LIVE_TALK_PROFILE = Object.freeze({
+  ...INTERIOR_COGNITION_PROFILE,
+  id:"live-talk",
+  maximumEvidenceItems:14,
+  maximumEvidenceBytes:4096,
+  maximumInterests:2,
+  maximumSkills:1,
+  maximumOtherRelations:2,
+  otherRelationChars:160,
+});
+
 const USABLE_IDENTITY_STATUS = new Set(["current","corrected"]);
 const BEHAVIORAL_IDENTITY = new Set(["accepted_causal","candidate_causal"]);
 const USABLE_MEMORY_STATUS = new Set(["current","corrected"]);
@@ -165,6 +182,7 @@ function selectEvidence(threadId, sourceStores, policy, at, focus=null) {
   for (const interest of sourceStores.experienceStore?.listCurrentInterests?.(threadId) ?? []) {
     interestCandidates.push(evidenceCandidate(interest.interestId, "interest", compactEvidenceProse(interestText(interest))));
   }
+  interestCandidates.splice(policy.maximumInterests ?? Infinity);
 
   // What it is doing with its life now, and what it can do (livelihood L1).
   const livelihoodCandidates = [];
@@ -180,6 +198,7 @@ function selectEvidence(threadId, sourceStores, policy, at, focus=null) {
       skillCandidates.push(evidenceCandidate(skill.skillId, "skill", skillText(skill)));
     }
   }
+  skillCandidates.splice(policy.maximumSkills ?? Infinity);
 
   const identityCandidates = [];
   for (const item of [...(identityView.assertions ?? [])]
@@ -247,7 +266,10 @@ function selectEvidence(threadId, sourceStores, policy, at, focus=null) {
     .map(relationCandidate);
   const otherRelationCandidates = relationships
     .filter((item) => !focusIds.has(item.relatedParty?.partyId))
-    .map(relationCandidate);
+    .slice(0, policy.maximumOtherRelations ?? Infinity)
+    .map(relationCandidate)
+    .map((item) => policy.otherRelationChars === undefined ? item
+      : { ...item, text: compactEvidenceProse(item.text, policy.otherRelationChars) });
 
   // Two-pass admission so retained lived memories, focus-person shared memories,
   // and focus relationships are never starved out of the 16-item cap by verbose
@@ -332,8 +354,8 @@ function selectEvidence(threadId, sourceStores, policy, at, focus=null) {
 // optionally preferring memories and relations involving one person.
 // Live talk's developed self, with a few of its self-images when the Living
 // Loop is on (design D13): its values can show in what it says.
-export function selectDevelopedSelfEvidence({ threadId, sourceStores, at, focusPartyId = null }) {
-  const evidence = selectEvidence(threadId, sourceStores, INTERIOR_COGNITION_PROFILE, at, focusPartyId).evidence;
+export function selectDevelopedSelfEvidence({ threadId, sourceStores, at, focusPartyId = null, talk = false }) {
+  const evidence = selectEvidence(threadId, sourceStores, talk ? LIVE_TALK_PROFILE : INTERIOR_COGNITION_PROFILE, at, focusPartyId).evidence;
   const mind = liveMindBlock({ threadId, sourceStores }), views = liveViewsBlock({ threadId, sourceStores });
   return mind.length === 0 && views.length === 0 ? evidence : [...evidence,
     ...mind.map((text, index) => ({ ref: `self_image_${index + 1}`, kind: "self_image", text })),
