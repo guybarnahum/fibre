@@ -14,6 +14,8 @@ import { TONES } from "#core/src/happening.mjs";
 
 export const ENTITY_KINDS = Object.freeze(["thread", "human", "world_person", "work", "figure", "place"]);
 export const ENTITY_CHANNELS = Object.freeze(["met", "messaged", "witnessed", "read", "watched", "heard_of", "told_about"]);
+const WORLD_PERSON_ENTITY_RX = /^world_person:[A-Za-z0-9][A-Za-z0-9._:-]{0,200}$/u;
+export const isWorldPersonEntity = (ref) => typeof ref === "string" && WORLD_PERSON_ENTITY_RX.test(ref);
 // Every channel other than `met` opens only the conversation door (0.2 bond
 // ceiling; ADR-0045 §3, dry-run:encounters: 0% vs 45% figures outranking friends).
 export const NON_MET_DOORS = Object.freeze(["conversation"]);
@@ -180,6 +182,36 @@ export function encountersOf({ experienceStore, livedNowStore = null, threadId, 
     }));
     const heard = at ? mapHeard(target.ref, experienceStore.heardEncounters?.(threadId, { entity: target.ref, until: at, limit: 16 }) ?? []) : [];
     return Object.freeze([...direct, ...heard].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)));
+  }
+  if (target.kind === "world_person") {
+    const regardRows = at
+      ? experienceStore.listPerceivedRegard?.(threadId, target.ref, { before: at, limit: 48 }) ?? []
+      : [];
+    const direct = regardRows.map((row) => Object.freeze({
+      entity: target.ref,
+      channel: "met",
+      at: row.asOf,
+      depth: 1,
+      source: row.sourceRef,
+    }));
+    const stories = at
+      ? experienceStore.listRecentOccurrenceStories?.(threadId, { until: at, limit: 48, noticedOnly: true }) ?? []
+      : [];
+    const seen = [];
+    for (const story of stories) {
+      const hasPerson = (story?.story?.beats ?? []).some((beat) =>
+        Array.isArray(beat?.featuring) && beat.featuring.includes(target.ref));
+      if (!hasPerson) continue;
+      seen.push(Object.freeze({
+        entity: target.ref,
+        channel: "witnessed",
+        at: story.occurredAt,
+        depth: 1,
+        encounterRef: story.encounterId,
+      }));
+    }
+    const heard = at ? mapHeard(target.ref, experienceStore.heardEncounters?.(threadId, { entity: target.ref, until: at, limit: 16 }) ?? []) : [];
+    return Object.freeze([...direct, ...seen, ...heard].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)));
   }
   if (target.kind === "work") {
     const sittings = experienceStore.readingContacts?.(threadId, target.workRef, { before: at }) ?? [];

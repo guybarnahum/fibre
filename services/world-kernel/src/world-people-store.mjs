@@ -450,26 +450,44 @@ export function listWorldPeopleAtHere(db, { hereRef, viewerThreadId = null, at =
 
 // Evaluate which World people anchored at `hereRef` are physically present at
 // `(at, timeZone)`, attaching latest dated `world_person_facts` (`LIMIT 3`).
+// When `timeZone` is omitted/null, resolves it from the place via
+// `resolveHereTimeZone` (cached per pass when `cache` is passed). When `limit`
+// is provided, stops before reading facts for people past the cap.
 export function listPresentWorldPeople(db, {
   hereRef,
   at,
-  timeZone,
+  timeZone = null,
   viewerThreadId = null,
   includeFacts = true,
+  limit = null,
   cache = null,
 } = {}) {
   if (typeof hereRef !== "string" || !hereRef) return Object.freeze([]);
   assertIsoTimestamp("world people presence at", at);
-  if (!isTimeZone(timeZone)) return Object.freeze([]);
+  if (limit !== null && (!Number.isSafeInteger(limit) || limit < 1 || limit > 32)) {
+    throw new TypeError("world people presence limit must be 1-32");
+  }
+  let zone = typeof timeZone === "string" && isTimeZone(timeZone) ? timeZone : null;
+  if (zone === null) {
+    const tzKey = `tz\0${hereRef}`;
+    if (cache?.placePeople instanceof Map && cache.placePeople.has(tzKey)) {
+      zone = cache.placePeople.get(tzKey);
+    } else {
+      zone = resolveHereTimeZone(db, hereRef);
+      if (cache?.placePeople instanceof Map) cache.placePeople.set(tzKey, zone);
+    }
+  }
+  if (!isTimeZone(zone)) return Object.freeze([]);
 
   const anchored = listWorldPeopleAtHere(db, { hereRef, viewerThreadId, at, cache });
   if (anchored.length === 0) return Object.freeze([]);
 
-  const parts = civilParts(at, timeZone);
+  const parts = civilParts(at, zone);
   const localDate = `${parts.year}-${parts.month}-${parts.day}`;
   const present = [];
   for (const person of anchored) {
-    let hereNow = isWithinPresenceWindows(person.presenceWindows, { at, timeZone });
+    if (limit !== null && present.length >= limit) break;
+    let hereNow = isWithinPresenceWindows(person.presenceWindows, { at, timeZone: zone });
     if (!hereNow && person.presenceSource === "derived-backfill" && person.dailySchedule === "works") {
       // Matches legacy `household-presence.mjs`: ~1 day in 7 a worker stays home.
       hereNow = deterministicDraw({ partyId: person.sourcePartyId ?? person.personId, date: localDate, draw: "stays-home" })

@@ -21,7 +21,16 @@ import {
 } from "../src/world-people-store.mjs";
 import { householdHomeWith } from "../src/household-presence.mjs";
 import { createBodyReadCache } from "../src/body-read-cache.mjs";
-import { doorsForEntity, ENTITY_KINDS, NON_MET_DOORS, normalizeEntity } from "../src/encounters.mjs";
+import {
+  doorsForEntity,
+  encountersOf,
+  ENTITY_KINDS,
+  isWorldPersonEntity,
+  NON_MET_DOORS,
+  normalizeEntity,
+} from "../src/encounters.mjs";
+import { createEncounterVisualization } from "../src/lived-encounter-visualization.mjs";
+import { retractThreadForPilotReGenesis } from "../src/thread-re-genesis-retraction.mjs";
 import { readableHeardEntity } from "../src/happenings.mjs";
 import { livedPlanId, livedSituationId } from "../src/lived-now.mjs";
 import { installedWorldStateStorage } from "./support/world-state-storage-fixture.mjs";
@@ -521,6 +530,197 @@ test("sibling neighbourhood people loader validates openingHours, backfill reads
     assert.equal(backfilled.households.length, 1);
     assert.equal(backfilled.households[0].peopleTotal, 1);
     assert.equal(backfilled.households[0].created, 1);
+  } finally {
+    db.close();
+    situatedLife.close();
+    experience.close();
+    livedNow.close();
+    worldStore.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("world_person encountersOf, normalized perceived regard, listPresentWorldPeople limit/timeZone fallback, and epoch-clamped listRecentOccurrenceStories work end to end", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fibre-world-people-encounters-"));
+  const dbPath = path.join(dir, "world.sqlite");
+  const storage = installedWorldStateStorage(dbPath);
+  const worldStore = openWorldStore(storage);
+  const livedNow = openLivedNowStore(storage);
+  const experience = openLivedExperienceStore(storage);
+  const situatedLife = openSituatedLifeStore(storage);
+  const db = new DatabaseSync(dbPath);
+
+  try {
+    const thread = seedThread(worldStore, "thr_wpl_enc1", SYNTHETIC_THREAD_ROSTER[3].name);
+    resolveWorldPlace(db, { name: "Addis Ababa", country: "Ethiopia", kind: "city", geography: ADDIS_GEO });
+
+    // Admit home + 3 household members to prove limit and timeZone: null fallback.
+    const admitted = admitChildhoodPlaces({
+      database: db,
+      situatedLifeStore: situatedLife,
+      experienceStore: experience,
+      threadId: thread.threadId,
+      birthPlace: "Addis Ababa, Ethiopia",
+      household: {
+        strata: { subCity: "Kirkos" },
+        home: { subCityName: "Kirkos", neighbourhoodName: "Kazanchis", shortLabel: "the rooms in Kazanchis", scale: "dwelling" },
+      },
+      sourceReferences: [thread.provenance.lastEventId],
+      recordedAt: AT,
+    });
+    const hh = admitHouseholdWorldPeople({
+      database: db,
+      threadId: thread.threadId,
+      homePlaceRef: admitted.home.ref,
+      household: {
+        members: [
+          { name: "Almaz Tadesse", role: "mother", aliveAtEntry: true, livesAtHome: true, dailySchedule: "home" },
+          { name: "Dawit Bekele", role: "uncle", aliveAtEntry: true, livesAtHome: true, dailySchedule: "home" },
+          { name: "Rahel Girma", role: "aunt", aliveAtEntry: true, livesAtHome: true, dailySchedule: "home" },
+        ],
+      },
+      sourceReferences: [thread.provenance.lastEventId],
+      recordedAt: AT,
+    });
+    assert.equal(hh.people.length, 3);
+    const almaz = hh.people.find((p) => p.displayName === "Almaz Tadesse");
+    assert.ok(almaz);
+    assert.equal(isWorldPersonEntity(almaz.entityRef), true);
+    assert.equal(isWorldPersonEntity("thread:thr_123"), false);
+
+    // 1. listPresentWorldPeople falls back to resolveHereTimeZone when timeZone is null, and respects limit.
+    const cache = createBodyReadCache();
+    const capped = livedNow.listPresentWorldPeople({
+      hereRef: admitted.home.ref,
+      at: "2026-12-22T10:00:00.000Z",
+      timeZone: null,
+      viewerThreadId: thread.threadId,
+      limit: 2,
+      cache,
+    });
+    assert.equal(capped.length, 2);
+    assert.equal(cache.placePeople.get(`tz\0${admitted.home.ref}`), "Africa/Addis_Ababa");
+
+    // Establish a situation so stories & attention can be recorded.
+    const sit = enactAtPlace(livedNow, thread, admitted.home.ref, {
+      startAt: AT,
+      endAt: "2026-12-22T20:00:00.000Z",
+      activity: "Resting at home.",
+    });
+    const sitId = sit.situationId;
+
+    const recordFeaturingStory = (occurredAt, text, noticed) => {
+      const story = {
+        storyVersion: "encounter-story-v0.1",
+        beats: [{ actorThreadId: null, kind: "occurrence", text, featuring: [almaz.entityRef] }],
+      };
+      const enc = experience.recordEncounterStory({
+        occurredAt,
+        threadPresence: [{ threadId: thread.threadId, situationId: sitId }],
+        story,
+        visualization: createEncounterVisualization({
+          occurredAt,
+          scene: "At home.",
+          story,
+          sourceReferences: [sitId],
+          depictedThreadRefs: [],
+        }),
+      });
+      if (noticed) {
+        experience.recordThreadEncounterAttention({
+          threadId: thread.threadId,
+          encounterRef: enc.encounterId,
+          situationId: sitId,
+          occurredAt,
+          outcome: "noticed",
+          experienceText: `Noticed: ${text}`,
+        });
+      }
+      return enc;
+    };
+
+    // Pre-epoch story (before re-genesis at 2026-12-22T09:00:00.000Z) vs post-epoch noticed + unnoticed stories.
+    recordFeaturingStory("2026-12-21T10:00:00.000Z", "Pre-epoch morning scene with Almaz.", true);
+    retractThreadForPilotReGenesis({
+      storage,
+      threadId: thread.threadId,
+      retractedAt: "2026-12-22T00:00:00.000Z",
+    });
+    const postNoticed = recordFeaturingStory("2026-12-22T11:00:00.000Z", "Almaz set the kettle beside the charcoal.", true);
+    recordFeaturingStory("2026-12-22T12:00:00.000Z", "Almaz stepped across the yard unnoticed.", false);
+
+    // 2. listRecentOccurrenceStories clamps at threadLifeEpoch and supports noticedOnly.
+    const allPost = experience.listRecentOccurrenceStories(thread.threadId, {
+      since: "2026-12-10T00:00:00.000Z",
+      until: "2026-12-22T18:00:00.000Z",
+      limit: 24,
+    });
+    assert.equal(allPost.length, 2, "pre-epoch story must be clamped out");
+    const noticedPost = experience.listRecentOccurrenceStories(thread.threadId, {
+      since: "2026-12-10T00:00:00.000Z",
+      until: "2026-12-22T18:00:00.000Z",
+      limit: 24,
+      noticedOnly: true,
+    });
+    assert.equal(noticedPost.length, 1);
+    assert.equal(noticedPost[0].encounterId, postNoticed.encounterId);
+
+    // 3. Perceived regard normalizes bare person_hh_* and canonical world_person:* keys identically.
+    experience.recordPerceivedRegard({
+      regardId: "reg_wp_bare",
+      threadId: thread.threadId,
+      personThreadId: almaz.personId,
+      act: "credited",
+      actorThreadId: almaz.personId,
+      account: "Almaz spoke warmly of my careful work.",
+      evidenceRefs: ["exp_wp_1"],
+      sourceRef: postNoticed.encounterId,
+      asOf: "2026-12-22T11:30:00.000Z",
+    });
+    experience.recordPerceivedRegard({
+      regardId: "reg_wp_prefixed",
+      threadId: thread.threadId,
+      personThreadId: almaz.entityRef,
+      act: "corrected",
+      actorThreadId: almaz.entityRef,
+      account: "Almaz corrected how I stacked the plates.",
+      evidenceRefs: ["exp_wp_2"],
+      sourceRef: "exp_wp_2",
+      asOf: "2026-12-22T13:00:00.000Z",
+    });
+    const byPrefixed = experience.listPerceivedRegard(thread.threadId, almaz.entityRef, { before: "2026-12-22T18:00:00.000Z" });
+    const byBare = experience.listPerceivedRegard(thread.threadId, almaz.personId, { before: "2026-12-22T18:00:00.000Z" });
+    assert.equal(byPrefixed.length, 2);
+    assert.equal(byBare.length, 2);
+    assert.ok(byPrefixed.every((r) => r.personThreadId === almaz.entityRef && r.actorThreadId === almaz.entityRef));
+
+    // Hearsay about a World person also joins encountersOf cleanly.
+    experience.recordHeardEncounter({
+      threadId: thread.threadId,
+      entity: almaz.entityRef,
+      tellerThreadId: "thr_teller",
+      at: "2026-12-22T14:00:00.000Z",
+      tone: 0.4,
+      happened: "helped",
+      sourceRef: "story_heard_wp_1",
+    });
+
+    // 4. encountersOf returns witnessed + met + told_about chronologically without crowding listLiveHappenings.
+    const encs = encountersOf({
+      experienceStore: experience,
+      livedNowStore: livedNow,
+      threadId: thread.threadId,
+      entity: almaz.entityRef,
+      at: "2026-12-22T18:00:00.000Z",
+    });
+    assert.deepEqual(
+      encs.map((e) => e.channel),
+      ["witnessed", "met", "met", "told_about"],
+    );
+    assert.equal(experience.listLiveHappenings(thread.threadId, null, {
+      since: "2026-12-22T00:00:00.000Z",
+      before: "2026-12-22T18:00:00.000Z",
+    }).length, 0, "sightings and regard must not crowd reading='live' happenings");
   } finally {
     db.close();
     situatedLife.close();

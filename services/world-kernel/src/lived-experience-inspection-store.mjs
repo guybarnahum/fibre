@@ -235,6 +235,42 @@ export function createInspectionStoreMethods(database, store) {
       return rows.map(({encounter_ref})=>store.getEncounterStory(encounter_ref));
     },
 
+    // One-query, epoch-clamped read of a Thread's recent Encounter Stories for
+    // occurrence/featuring inspection (skips encounter_story_thread_presence).
+    listRecentOccurrenceStories(threadId,{since=null,until,limit=24,noticedOnly=false}={}) {
+      assertId("occurrence stories threadId", threadId);
+      assertIsoTimestamp("occurrence stories until", until);
+      if(since!==null&&since!==undefined)assertIsoTimestamp("occurrence stories since", since);
+      if(!Number.isSafeInteger(limit)||limit<1||limit>100){
+        throw new TypeError("recent occurrence stories limit must be 1-100");
+      }
+      const epoch=threadLifeEpoch(database,threadId);
+      const floor=epoch!==null&&(since===null||since===undefined||epoch>since)?epoch:(since??"");
+      if(floor>until)return Object.freeze([]);
+      const rows=noticedOnly
+        ?database.prepare(`
+            SELECT t.encounter_ref,t.occurred_at,r.story_json
+            FROM thread_encounter_story_timeline t
+            JOIN encounter_story_records r ON r.encounter_id=t.encounter_ref
+            JOIN thread_encounter_attention a
+              ON a.thread_id=t.thread_id AND a.encounter_ref=t.encounter_ref AND a.outcome='noticed'
+            WHERE t.thread_id=? AND t.occurred_at>=? AND t.occurred_at<=?
+            ORDER BY t.occurred_at DESC,t.encounter_ref DESC LIMIT ?
+          `).all(threadId,floor,until,limit)
+        :database.prepare(`
+            SELECT t.encounter_ref,t.occurred_at,r.story_json
+            FROM thread_encounter_story_timeline t
+            JOIN encounter_story_records r ON r.encounter_id=t.encounter_ref
+            WHERE t.thread_id=? AND t.occurred_at>=? AND t.occurred_at<=?
+            ORDER BY t.occurred_at DESC,t.encounter_ref DESC LIMIT ?
+          `).all(threadId,floor,until,limit);
+      return Object.freeze(rows.map((row)=>Object.freeze({
+        encounterId:row.encounter_ref,
+        occurredAt:row.occurred_at,
+        story:JSON.parse(row.story_json),
+      })));
+    },
+
     listThreadJournalEntries(threadId) {
       assertId("journal threadId",threadId);
       const floor=threadLifeEpoch(database,threadId)??"";

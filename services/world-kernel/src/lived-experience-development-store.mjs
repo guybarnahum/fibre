@@ -291,7 +291,6 @@ export function createDevelopmentStoreMethods(database) {
     if(!Array.isArray(evidenceRefs)||evidenceRefs.length===0)
       throw new TypeError("perceived regard rests on at least one experience");
     if(HAPPENINGS[act]?.self?.lift===undefined)throw new TypeError(`perceived regard act ${act} is not regard`);
-    if(actorThreadId!==threadId&&actorThreadId!==personThreadId)throw new TypeError("perceived regard is between the Thread and the person");
     // One happening in the one store (ADR-0052 §4), from this Thread's side.
     const person=/^(?:human|thread|figure|world_person):/u.test(personThreadId)
       ?personThreadId
@@ -300,12 +299,16 @@ export function createDevelopmentStoreMethods(database) {
         :personThreadId.startsWith("person_")
           ?`human:${personThreadId}`
           :`thread:${personThreadId}`;
+    const party=person.startsWith("world_person:")?person:personThreadId;
+    const actorIsSelf=actorThreadId===threadId;
+    const actorIsPerson=actorThreadId===personThreadId||actorThreadId===party||actorThreadId===person;
+    if(!actorIsSelf&&!actorIsPerson)throw new TypeError("perceived regard is between the Thread and the person");
     const inserted=database.prepare(`
       INSERT INTO thread_happenings(happening_id,thread_id,reading,channel,at,party,subject,happened,by_ref,account,
         source_ref,evidence_refs_json)
       VALUES (?,?,'regard',?,?,?,?,?,?,?,?,?) ON CONFLICT(happening_id) DO NOTHING
-    `).run(regardId,threadId,channel,asOf,personThreadId,actorThreadId===threadId?person:"self",act,
-      actorThreadId===threadId?"self":person,account,sourceRef,canonicalJson(evidenceRefs)).changes===1;
+    `).run(regardId,threadId,channel,asOf,party,actorIsSelf?person:"self",act,
+      actorIsSelf?"self":person,account,sourceRef,canonicalJson(evidenceRefs)).changes===1;
     return Object.freeze({regardId,inserted});
   },
 
@@ -359,6 +362,23 @@ export function createDevelopmentStoreMethods(database) {
     if(!Number.isSafeInteger(limit)||limit<1||limit>96)throw new TypeError("perceived regard must be bounded");
     const epoch=threadLifeEpoch(database,threadId);
     if(epoch!==null&&epoch>=before)return Object.freeze([]);
+    const isWorldPerson=personThreadId.startsWith("world_person:")
+      ||personThreadId.startsWith("person_hh_")
+      ||personThreadId.startsWith("person_pl_");
+    if(isWorldPerson){
+      const canonical=personThreadId.startsWith("world_person:")?personThreadId:`world_person:${personThreadId}`;
+      const bare=canonical.slice("world_person:".length);
+      return Object.freeze(database.prepare(`
+        SELECT r.happening_id AS regard_id,? AS person_thread_id,r.happened AS act,
+          CASE WHEN r.by_ref='self' THEN r.thread_id ELSE ? END AS actor_thread_id,
+          r.account,r.evidence_refs_json,r.source_ref,r.at AS as_of,
+          (SELECT COUNT(*) FROM thread_encounter_experiences e
+            JOIN encounter_story_thread_presence p ON p.encounter_ref=e.encounter_ref
+            WHERE e.experience_id=json_extract(r.evidence_refs_json,'$[0]')) AS present
+        FROM thread_happenings r WHERE r.thread_id=? AND r.reading='regard' AND r.party IN (?,?) AND r.at>=? AND r.at<?
+        ORDER BY r.at DESC,r.happening_id LIMIT ?
+      `).all(canonical,canonical,threadId,canonical,bare,epoch??"",before,limit).map(regardFromRow));
+    }
     return Object.freeze(database.prepare(`
       SELECT r.happening_id AS regard_id,r.party AS person_thread_id,r.happened AS act,
         CASE WHEN r.by_ref='self' THEN r.thread_id ELSE r.party END AS actor_thread_id,

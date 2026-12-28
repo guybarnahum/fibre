@@ -1,7 +1,7 @@
 // Role in Fibre: Stateless content-addressed IDs and Encounter Story /
 // Visualization normalization for `LivedExperienceStore`.
 // Keeps pure domain validation separate from SQLite persistence orchestration.
-import { isWorldPersonEntity } from "./world-people-perception.mjs";
+import { isWorldPersonEntity } from "./encounters.mjs";
 import {
   assertId,
   assertNonEmpty,
