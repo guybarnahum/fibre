@@ -17,3 +17,12 @@ test("a neighbourhood's common places are checked as World will check them: no r
   assert.throws(() => checkedPlaces({ places: [place("a café", { openingHours: [{ days: [1], from: "25:00", to: "26:00" }] })] }, { neighbourhood: "Kirkos" }), /HH:MM/u);
   assert.equal(PLACES_SCHEMA.properties.places.minItems, 4);
 });
+
+test("the neighbourhoods are the ones Fibre's lives were born into, from structured fields, each once, with the city from Fibre's locality data", async () => {
+  const { neighbourhoodsOf } = await import("./author-neighbourhood-places.mjs");
+  const born = (neighbourhoodName, birthPlace) => ({ civil: { birthPlace }, household: { home: { neighbourhoodName } } });
+  assert.deepEqual(neighbourhoodsOf([born("Kirkos", "Addis Ababa, Ethiopia"), born("Kirkos", "Addis Ababa, Ethiopia"), born("Lideta", "Addis Ababa, Ethiopia"),
+    born("Nowhere", "Atlantis, Sea"), { civil: { birthPlace: "Addis Ababa, Ethiopia" }, household: { home: {} } }]),
+  [{ neighbourhood: "Kirkos", locality: "Addis Ababa", country: "Ethiopia", countryCode: "ET" },
+    { neighbourhood: "Lideta", locality: "Addis Ababa", country: "Ethiopia", countryCode: "ET" }]);
+});

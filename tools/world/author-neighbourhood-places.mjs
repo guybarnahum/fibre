@@ -1,26 +1,26 @@
 // Role in Fibre: a neighbourhood's common places, the ones everyone who lives
-// there knows and uses (its market, its churches and mosque, a café, a youth
-// centre, a minibus stop), authored once per neighbourhood and kept beside
-// Fibre as data a person can read and correct (life-around design, N0).
-// World admits them as shared public places under the shared neighbourhood,
-// so neighbours can be co-present in them (Gemini's loader and admission).
+// there knows and uses, authored once per neighbourhood and kept beside Fibre
+// as data a person can read and correct (life-around design, N0). Nothing about
+// which neighbourhoods exist or what kinds of place they hold is in code: the
+// neighbourhoods are the ones Fibre's lives were born into (the lab's
+// candidates: each household's structured neighbourhood and birthplace), and
+// what each holds is the World's authoring, as data. World admits them as
+// shared public places under the shared neighbourhood (Gemini's loader).
 //
-//   node --env-file-if-exists=.env tools/world/author-neighbourhood-places.mjs \
-//     --city "Addis Ababa" --country Ethiopia --country-code ET --time-zone Africa/Addis_Ababa \
-//     --neighbourhoods "Kirkos,Lideta,Yeka,Gulele,Akaki Kality" [--model provider:model] [--force]
+//   node --env-file-if-exists=.env tools/world/author-neighbourhood-places.mjs --lab <genesis-lab dir> [--model provider:model] [--force]
 //
 // Writes data/world/places/<city>/<neighbourhood>.json (schema
 // fibre.neighbourhood-places.v1). An existing file is kept unless --force.
-// Descriptive names, never invented proper names: "the Kirkos market", "the
-// neighbourhood's Orthodox church"; a proper name only for a real place the
-// model is certain of, with its evidence when it has one.
+// Descriptive names, never invented proper names; a proper name only for a
+// real place the model is certain of, with its evidence when it has one.
 import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { loadDeploymentManifest, resolveServiceDeployment } from "../deployment/deployment-manifest.mjs";
 import { reasoningIntegrationFor, selectReasoningIntegration } from "#infra/deployments/routing/integration-selection.mjs";
 import { parseModelSpec } from "#infra/deployments/routing/model-certifications.mjs";
 import { normalizeVenueSchedule } from "#services/world-kernel/src/venue-schedule.mjs";
+import { resolveLocalityGeography } from "#core/src/locality-geography.mjs";
 
 export const SCHEMA = "fibre.neighbourhood-places.v1";
 const WINDOW = { type: "object", additionalProperties: false, required: ["days", "from", "to"],
@@ -45,13 +45,13 @@ export const PLACES_SCHEMA = Object.freeze({
 });
 
 export const SYSTEM_PROMPT = `You are Fibre's World. Name the common places of one neighbourhood of a real city: the places everyone who lives there knows and uses in ordinary life, where neighbours run into each other.
-Give four to ten: its market or shops, its places of worship as its people actually have them, a café or coffee house or two, a place the young gather, a minibus or bus stop, a clinic or a school if people pass there daily, whatever this neighbourhood really has. Not tourist sites, not places in other neighbourhoods, and not anyone's home.
-displayName: as residents would say it, descriptive unless you are certain of the real proper name: "the Kirkos market", "the neighbourhood's Orthodox church", "a coffee house on the main road", "the mosque near the market". Never invent a proper name. properName: true only when the displayName is a real place's real name you are certain of; then evidenceRef is an https link that attests it when you know one, otherwise null.
-kind: one or two words (market, church, mosque, café, youth centre, minibus stop, clinic).
+Give four to ten, whatever this neighbourhood really has and its people really use, as they would be in this city: not tourist sites, not places in other neighbourhoods, and not anyone's home.
+displayName: as residents would say it, descriptive unless you are certain of the real proper name. Never invent a proper name. properName: true only when the displayName is a real place's real name you are certain of; then evidenceRef is an https link that attests it when you know one, otherwise null.
+kind: what kind of place it is, in a word or two, as people there would say.
 description: one or two sentences of what it is like and who is there, concretely.
 affordances: what people do there, a few short phrases.
 openingHours: its local hours as it really runs, days 0 (Sunday) to 6, 24-hour HH:MM.
-programs: what happens there at set times, at their real hours, when it has any: liturgy, Friday prayer, market days, a football screening, a coffee ceremony, choir practice. Empty when none.
+programs: what happens there at set times, at their real hours, when it has any; empty when none.
 Return JSON matching the supplied schema.`;
 
 const slug = (text) => String(text).toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/gu, "");
@@ -70,38 +70,51 @@ export function checkedPlaces(output, { neighbourhood }) {
   });
 }
 
-function args(argv) {
-  const arg = (name, fallback = null) => { const i = argv.indexOf(name); return i < 0 ? fallback : argv[i + 1]; };
-  const o = { city: arg("--city"), country: arg("--country"), countryCode: arg("--country-code"), timeZone: arg("--time-zone"),
-    neighbourhoods: String(arg("--neighbourhoods", "")).split(",").map((name) => name.trim()).filter(Boolean),
-    model: arg("--model"), force: argv.includes("--force") };
-  if (!o.city || !o.country || !/^[A-Z]{2}$/u.test(o.countryCode ?? "") || !o.timeZone || o.neighbourhoods.length === 0) {
-    throw new Error("usage: author-neighbourhood-places --city <city> --country <country> --country-code XX --time-zone <IANA> --neighbourhoods \"A,B\" [--model provider:model] [--force]");
+// The neighbourhoods Fibre's lives were born into, from structured fields only
+// (each household's neighbourhoodName and the child's birthplace), with the
+// city's geography from Fibre's locality dataset.
+export function neighbourhoodsOf(candidates) {
+  const found = new Map();
+  for (const candidate of candidates) {
+    const neighbourhood = candidate?.household?.home?.neighbourhoodName?.trim();
+    const city = resolveLocalityGeography(candidate?.civil?.birthPlace ?? "");
+    if (!neighbourhood || city === null) continue;
+    const key = `${city.place}|${neighbourhood.toLowerCase()}`;
+    if (!found.has(key)) found.set(key, { neighbourhood, locality: city.city, country: city.country, countryCode: city.countryCode });
   }
-  return o;
+  return [...found.values()];
+}
+
+// One neighbourhood's common places, authored and checked (no file written).
+export async function authorNeighbourhoodPlaces({ neighbourhood, locality, country, adapter }) {
+  const result = await adapter.invoke({ systemPrompt: SYSTEM_PROMPT, input: { neighbourhood, city: locality, country },
+    responseSchema: PLACES_SCHEMA, promptRef: "world.neighbourhood-places@1", latency: "minutes",
+    clientRequestId: `neighbourhood-places_${slug(`${country}-${locality}-${neighbourhood}`).slice(0, 80)}` });
+  return checkedPlaces(result.output, { neighbourhood });
 }
 
 async function main(argv) {
-  const o = args(argv);
+  const arg = (name, fallback = null) => { const i = argv.indexOf(name); return i < 0 ? fallback : argv[i + 1]; };
+  const lab = arg("--lab");
+  if (!lab) throw new Error("usage: author-neighbourhood-places --lab <genesis-lab dir> [--model provider:model] [--force]");
+  const raw = JSON.parse(await readFile(join(resolve(lab), "candidates.json"), "utf8"));
+  const neighbourhoods = neighbourhoodsOf(Array.isArray(raw) ? raw : raw.candidates ?? []);
+  if (neighbourhoods.length === 0) throw new Error("no neighbourhoods with a known city in that lab");
   const root = resolve(new URL("../..", import.meta.url).pathname);
   const manifest = await loadDeploymentManifest(join(root, "infra/deployments/environments/cloudflare.yaml"));
   const base = resolveServiceDeployment(manifest, "world-kernel").integrations.encounter;
-  const spec = parseModelSpec(o.model ?? `${base.provider}:${base.config.model}`);
+  const spec = parseModelSpec(arg("--model") ?? `${base.provider}:${base.config.model}`);
   const { deferredServiceTier: _deferred, ...config } = spec.provider === base.provider ? base.config : {};
   const adapter = selectReasoningIntegration(reasoningIntegrationFor(spec.provider, spec.model, { ...config, maxOutputTokens: 12000, ...spec.settings }),
     { environment: process.env });
-  const dir = join(root, "data/world/places", slug(o.city));
-  await mkdir(dir, { recursive: true });
-  for (const neighbourhood of o.neighbourhoods) {
-    const file = join(dir, `${slug(neighbourhood)}.json`);
-    if (existsSync(file) && !o.force) { console.log(`kept     ${file.replace(`${root}/`, "")} (exists; --force to author again)`); continue; }
-    const input = { neighbourhood, city: o.city, country: o.country };
-    const result = await adapter.invoke({ systemPrompt: SYSTEM_PROMPT, input, responseSchema: PLACES_SCHEMA, promptRef: "world.neighbourhood-places@1",
-      clientRequestId: `neighbourhood-places_${slug(`${o.countryCode}-${o.city}-${neighbourhood}`).slice(0, 80)}`, latency: "minutes" });
-    const places = checkedPlaces(result.output, { neighbourhood });
-    const record = { schema: SCHEMA, neighbourhood, locality: o.city, country: o.country, countryCode: o.countryCode, timeZone: o.timeZone,
-      mapPrecision: "neighbourhood", evidence: `authored by ${spec.label ?? `${spec.provider}:${spec.model}`} on ${new Date().toISOString().slice(0, 10)}; descriptive names unless properName; review and correct freely`,
-      places };
+  for (const at of neighbourhoods) {
+    const dir = join(root, "data/world/places", slug(at.locality));
+    const file = join(dir, `${slug(at.neighbourhood)}.json`);
+    if (existsSync(file) && !argv.includes("--force")) { console.log(`kept     ${file.replace(`${root}/`, "")} (exists; --force to author again)`); continue; }
+    const places = await authorNeighbourhoodPlaces({ ...at, adapter });
+    await mkdir(dir, { recursive: true });
+    const record = { schema: SCHEMA, ...at, mapPrecision: "neighbourhood",
+      evidence: `authored by ${spec.provider}:${spec.model} on ${new Date().toISOString().slice(0, 10)}; descriptive names unless properName; review and correct freely`, places };
     await writeFile(file, `${JSON.stringify(record, null, 2)}\n`);
     console.log(`authored ${file.replace(`${root}/`, "")}: ${places.map((place) => place.displayName).join("; ")}`);
   }
