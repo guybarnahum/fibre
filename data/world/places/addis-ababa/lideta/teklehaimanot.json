@@ -1,0 +1,217 @@
+{
+  "schema": "fibre.neighbourhood-places.v1",
+  "neighbourhood": "Teklehaimanot",
+  "subCity": "Lideta",
+  "locality": "Addis Ababa",
+  "country": "Ethiopia",
+  "countryCode": "ET",
+  "mapPrecision": "neighbourhood",
+  "evidence": "authored by openai:gpt-5.6-sol on 2026-12-28; descriptive names unless properName; review and correct freely",
+  "places": [
+    {
+      "displayName": "Teklehaimanot Church",
+      "kind": "Orthodox church",
+      "neighbourhood": "Teklehaimanot",
+      "description": "The neighbourhood's prominent Ethiopian Orthodox church and a familiar meeting point, busy with worshippers, candle sellers and passers-by.",
+      "affordances": [
+        "attend liturgy",
+        "pray",
+        "light candles",
+        "meet neighbours"
+      ],
+      "openingHours": [
+        {
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "06:00",
+          "to": "18:00"
+        }
+      ],
+      "programs": [
+        {
+          "what": "morning prayers and liturgy",
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "06:00",
+          "to": "09:00"
+        }
+      ],
+      "properName": false,
+      "evidenceRef": null
+    },
+    {
+      "displayName": "the neighbourhood mosque",
+      "kind": "mosque",
+      "neighbourhood": "Teklehaimanot",
+      "description": "A local Muslim prayer place serving households in the close-set streets around Teklehaimanot. The entrances and nearby lanes become especially active around congregational prayer.",
+      "affordances": [
+        "pray",
+        "attend Friday prayer",
+        "meet neighbours"
+      ],
+      "openingHours": [
+        {
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "05:00",
+          "to": "20:00"
+        }
+      ],
+      "programs": [
+        {
+          "what": "Friday congregational prayer",
+          "days": [
+            5
+          ],
+          "from": "12:30",
+          "to": "14:00"
+        }
+      ],
+      "properName": false,
+      "evidenceRef": null
+    },
+    {
+      "displayName": "Teklehaimanot market",
+      "kind": "street market",
+      "neighbourhood": "Teklehaimanot",
+      "description": "A dense local market area where residents buy vegetables, spices, household basics and inexpensive clothing. Shoppers, porters and small traders fill the lanes through the day.",
+      "affordances": [
+        "buy produce",
+        "shop for household goods",
+        "buy clothes",
+        "meet neighbours"
+      ],
+      "openingHours": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "08:00",
+          "to": "18:30"
+        },
+        {
+          "days": [
+            0
+          ],
+          "from": "09:00",
+          "to": "17:00"
+        }
+      ],
+      "properName": false,
+      "evidenceRef": null
+    },
+    {
+      "displayName": "the bus and minibus stops",
+      "kind": "transit stops",
+      "neighbourhood": "Teklehaimanot",
+      "description": "The roadside stopping points linking Teklehaimanot with Merkato, Mexico and other parts of Addis Ababa. Conductors call destinations while commuters queue, board and change vehicles.",
+      "affordances": [
+        "catch a minibus",
+        "catch a city bus",
+        "change routes",
+        "wait with neighbours"
+      ],
+      "openingHours": [
+        {
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "05:30",
+          "to": "22:00"
+        }
+      ],
+      "properName": false,
+      "evidenceRef": null
+    },
+    {
+      "displayName": "the corner groceries",
+      "kind": "small shops",
+      "neighbourhood": "Teklehaimanot",
+      "description": "Tiny street-facing shops selling bread, milk, bottled drinks, soap, phone credit and other daily necessities. They are regular stopping places for nearby households and children running errands.",
+      "affordances": [
+        "buy groceries",
+        "top up phone credit",
+        "buy bread",
+        "chat with shopkeepers"
+      ],
+      "openingHours": [
+        {
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "07:00",
+          "to": "21:00"
+        }
+      ],
+      "properName": false,
+      "evidenceRef": null
+    },
+    {
+      "displayName": "the coffee and tea rooms",
+      "kind": "cafes",
+      "neighbourhood": "Teklehaimanot",
+      "description": "Modest neighbourhood rooms serving buna, tea, soft drinks and simple snacks to traders, drivers and residents. People sit briefly, exchange news and watch the street.",
+      "affordances": [
+        "drink coffee",
+        "have tea",
+        "eat a snack",
+        "talk with neighbours"
+      ],
+      "openingHours": [
+        {
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "07:00",
+          "to": "20:00"
+        }
+      ],
+      "properName": false,
+      "evidenceRef": null
+    }
+  ]
+}

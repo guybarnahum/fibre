@@ -1,0 +1,184 @@
+{
+  "schema": "fibre.neighbourhood-places.v1",
+  "neighbourhood": "Kazanchis",
+  "subCity": "Kirkos",
+  "locality": "Addis Ababa",
+  "country": "Ethiopia",
+  "countryCode": "ET",
+  "mapPrecision": "neighbourhood",
+  "evidence": "authored by openai:gpt-5.6-sol on 2026-12-28; descriptive names unless properName; review and correct freely",
+  "places": [
+    {
+      "displayName": "UNECA compound",
+      "kind": "office compound",
+      "neighbourhood": "Kazanchis",
+      "description": "The large United Nations compound anchors the western edge of Kazanchis. Staff, delegates, drivers and nearby office workers stream through the surrounding streets on weekdays.",
+      "affordances": [
+        "go to work",
+        "attend meetings",
+        "meet colleagues",
+        "use nearby cafés"
+      ],
+      "openingHours": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "from": "08:00",
+          "to": "17:30"
+        }
+      ],
+      "properName": true,
+      "evidenceRef": "https://www.uneca.org/contact-us"
+    },
+    {
+      "displayName": "St. Joseph Catholic Church",
+      "kind": "church",
+      "neighbourhood": "Kazanchis",
+      "description": "A long-established Catholic church and school compound amid Kazanchis offices and hotels. Parishioners gather for Mass, while pupils, parents and workers keep the entrance busy through the week.",
+      "affordances": [
+        "attend Mass",
+        "pray",
+        "meet parishioners",
+        "drop off pupils"
+      ],
+      "openingHours": [
+        {
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "06:00",
+          "to": "19:00"
+        }
+      ],
+      "properName": true,
+      "evidenceRef": null
+    },
+    {
+      "displayName": "Kazanchis Orthodox church",
+      "kind": "church",
+      "neighbourhood": "Kazanchis",
+      "description": "The neighbourhood’s Ethiopian Orthodox church compound is a familiar gathering point, especially early in the morning and on feast days. Worshippers pause at its gates while commuters and vendors pass outside.",
+      "affordances": [
+        "pray",
+        "attend liturgy",
+        "light candles",
+        "meet neighbours"
+      ],
+      "openingHours": [
+        {
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "05:30",
+          "to": "19:00"
+        }
+      ],
+      "properName": false,
+      "evidenceRef": null
+    },
+    {
+      "displayName": "Kazanchis minibus stops",
+      "kind": "transport stops",
+      "neighbourhood": "Kazanchis",
+      "description": "Clusters of blue-and-white minibuses load along the main roads through Kazanchis. Office workers, residents and hotel staff queue here for trips toward Mexico, Piassa, Bole and other parts of Addis Ababa.",
+      "affordances": [
+        "catch a minibus",
+        "change routes",
+        "wait for transport",
+        "buy from street vendors"
+      ],
+      "openingHours": [
+        {
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "06:00",
+          "to": "22:00"
+        }
+      ],
+      "properName": false,
+      "evidenceRef": null
+    },
+    {
+      "displayName": "Kazanchis cafés and coffee rooms",
+      "kind": "cafés",
+      "neighbourhood": "Kazanchis",
+      "description": "Small coffee rooms and hotel-side cafés serve buna, tea, pastries and quick meals to residents and the dense weekday office crowd. They are common places for colleagues and neighbours to sit briefly and talk.",
+      "affordances": [
+        "drink coffee",
+        "eat breakfast",
+        "meet colleagues",
+        "take a break"
+      ],
+      "openingHours": [
+        {
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "07:00",
+          "to": "21:00"
+        }
+      ],
+      "properName": false,
+      "evidenceRef": null
+    },
+    {
+      "displayName": "Kazanchis groceries and kiosks",
+      "kind": "local shops",
+      "neighbourhood": "Kazanchis",
+      "description": "Corner groceries and street-facing kiosks supply bread, milk, bottled water, phone credit and household basics. Compound residents, guards and office workers use them throughout the day.",
+      "affordances": [
+        "buy groceries",
+        "buy bread",
+        "top up airtime",
+        "pick up household basics"
+      ],
+      "openingHours": [
+        {
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "07:00",
+          "to": "21:00"
+        }
+      ],
+      "properName": false,
+      "evidenceRef": null
+    }
+  ]
+}
