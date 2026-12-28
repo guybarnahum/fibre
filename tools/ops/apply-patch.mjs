@@ -4,12 +4,13 @@
 //   node tools/ops/apply-patch.mjs <name> [-m "subject"] [--no-push] [--check]
 // <name> is a file in .fibre/patches (with or without .patch) or a path.
 //
-// It prints the patch's name clearly, refuses a patch already applied (its
-// digest is in a commit trailer, or it reverses cleanly onto HEAD), sets
-// anyone else's uncommitted work aside and restores it afterwards, brings
-// main up to date, applies, validates the slice, and commits with the
-// patch's own message and trailers, then pushes. If anything fails, the
-// patch is taken back out and the other work restored.
+// It prints the patch's name clearly, sets anyone else's uncommitted work
+// aside, brings main up to date, and only then refuses a patch already
+// applied: its digest is in a commit trailer, or main's committed tree
+// already holds it (never the working tree, which may hold someone's
+// uncommitted copy of the same change: G, Dec 28). Then it applies, validates
+// the slice, commits with the patch's own message and trailers, and pushes.
+// If anything fails, the patch is taken back out and the other work restored.
 //
 // A patch carries its message in lines before the diff, which `git apply`
 // ignores:
@@ -18,7 +19,7 @@
 //   Fibre-Patch-Trailer: Co-Authored-By: …
 import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createProgress } from "../shared/progress.mjs";
@@ -68,6 +69,20 @@ export function appliedIn(logText, digest) {
   return hit === undefined ? null : hit.split("\t")[0].trim();
 }
 
+// Whether the committed tree (HEAD) already holds the patch: checked on a
+// scratch index read from HEAD, so neither the working tree nor the staged
+// index (anyone's uncommitted work) can make an unapplied patch look applied.
+export function heldByCommittedTree(file, root = ROOT) {
+  const index = execFileSync("git", ["rev-parse", "--git-path", `apply-patch-${process.pid}.index`], { cwd: root, encoding: "utf8" }).trim();
+  const env = { ...process.env, GIT_INDEX_FILE: path.resolve(root, index) };
+  try {
+    if (spawnSync("git", ["read-tree", "HEAD"], { cwd: root, env, stdio: "ignore" }).status !== 0) return false;
+    return spawnSync("git", ["apply", "--cached", "--reverse", "--check", file], { cwd: root, env, stdio: "ignore" }).status === 0;
+  } finally {
+    rmSync(path.resolve(root, index), { force: true });
+  }
+}
+
 const git = (args, { quiet = false } = {}) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8", stdio: quiet ? ["ignore", "pipe", "ignore"] : ["ignore", "pipe", "pipe"] });
 const gitOk = (args) => spawnSync("git", args, { cwd: ROOT, stdio: "ignore" }).status === 0;
 
@@ -84,16 +99,6 @@ async function main() {
   console.log(`  file    ${path.relative(ROOT, file)}\n  digest  ${digest}\n  subject ${subject ?? "(none: pass -m)"}`);
   if (subject === null) throw new Error("the patch carries no Fibre-Patch-Message; pass -m \"subject\"");
 
-  const earlier = appliedIn(git(["log", LOG_FORMAT, "-n", "400"]), digest);
-  if (earlier !== null) throw new Error(`REJECTED: ${name} was already applied in ${earlier}`);
-  if (gitOk(["apply", "--reverse", "--check", file])) throw new Error(`REJECTED: ${name} is already in the tree (it reverses cleanly)`);
-  if (o.check) {
-    const ok = gitOk(["apply", "--check", file]);
-    console.log(ok ? "  check   applies cleanly to the working tree" : "  check   does NOT apply to the working tree");
-    process.exitCode = ok ? 0 : 1;
-    return;
-  }
-
   const progress = createProgress();
   const dirty = git(["status", "--porcelain"]).trim() !== "";
   const stash = `apply-patch:${name}`;
@@ -103,7 +108,16 @@ async function main() {
     progress.update(`${name}: bringing main up to date`);
     git(["fetch", "-q"]);
     git(["merge", "--ff-only", "-q", "origin/main"]);
+    progress.done?.();
+    // Applied or not is a fact of main as committed, after it is up to date.
+    const earlier = appliedIn(git(["log", LOG_FORMAT, "-n", "400"]), digest);
+    if (earlier !== null) throw new Error(`REJECTED: ${name} was already applied in ${earlier}`);
+    if (heldByCommittedTree(file)) throw new Error(`REJECTED: ${name} is already in main's committed tree (it reverses cleanly onto ${git(["log", "--format=%h", "-1"]).trim()})`);
     if (!gitOk(["apply", "--check", "--index", file])) throw new Error(`${name} does not apply to origin/main`);
+    if (o.check) {
+      console.log("  check   applies cleanly to main");
+      return;
+    }
     git(["apply", "--index", file]);
     applied = true;
     progress.update(`${name}: validating the slice (log: .fibre/slice.log)`);
@@ -119,8 +133,9 @@ async function main() {
     if (o.push) git(["push", "-q"]);
     console.log(`  APPLIED ${name}: ${git(["log", "--oneline", "-1"]).trim()}${o.push ? " (pushed)" : " (not pushed)"}`);
   } catch (error) {
+    progress.done?.();
     if (applied) git(["reset", "-q", "--hard", "HEAD"]);
-    console.log(`  NOT APPLIED ${name}: ${error.message}`);
+    console.log(error.message.startsWith("REJECTED") ? `  ${error.message}` : `  NOT APPLIED ${name}: ${error.message}`);
     process.exitCode = 1;
   } finally {
     if (dirty) {

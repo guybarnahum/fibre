@@ -29,3 +29,32 @@ test("a patch already applied is found by the digest in its commit", () => {
   assert.equal(appliedIn(log, digest), "abc1234");
   assert.equal(appliedIn(log, "sha256:0000000000000000"), null);
 });
+
+test("applied or not is decided by main's committed tree: someone's uncommitted copy of the change never makes a patch look applied", async () => {
+  const { heldByCommittedTree } = await import("./apply-patch.mjs");
+  const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
+  const { execFileSync } = await import("node:child_process");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const repo = mkdtempSync(join(tmpdir(), "fibre-apply-patch-"));
+  const git = (...args) => execFileSync("git", args, { cwd: repo, stdio: "ignore" });
+  try {
+    git("init", "-q");
+    git("config", "user.email", "t@example.com");
+    git("config", "user.name", "t");
+    writeFileSync(join(repo, "a.txt"), "old\n");
+    git("add", "a.txt");
+    git("commit", "-q", "-m", "start");
+    const file = join(repo, "change.patch");
+    writeFileSync(file, PATCH);
+    assert.equal(heldByCommittedTree(file, repo), false);
+    writeFileSync(join(repo, "a.txt"), "new\n");
+    assert.equal(heldByCommittedTree(file, repo), false, "an uncommitted copy made the patch look applied");
+    git("add", "a.txt");
+    assert.equal(heldByCommittedTree(file, repo), false, "a staged copy made the patch look applied");
+    git("commit", "-q", "-m", "change");
+    assert.equal(heldByCommittedTree(file, repo), true);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
