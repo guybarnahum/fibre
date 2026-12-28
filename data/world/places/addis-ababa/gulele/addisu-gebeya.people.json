@@ -1,0 +1,595 @@
+{
+  "schema": "fibre.neighbourhood-people.v1",
+  "neighbourhood": "Addisu Gebeya",
+  "subCity": "Gulele",
+  "locality": "Addis Ababa",
+  "country": "Ethiopia",
+  "countryCode": "ET",
+  "evidence": "authored by openai:gpt-5.6-sol on 2026-12-28; invented ordinary people; review and correct freely",
+  "people": [
+    {
+      "placeDisplayName": "Addisu Gebeya market",
+      "displayName": "Wubit Assefa",
+      "role": "the spice seller by the grain shops",
+      "manner": "She remembers what each household buys and bargains firmly without hurrying anyone.",
+      "occupation": "spice and grain trader",
+      "birthYear": 1978,
+      "presenceWindows": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "08:30",
+          "to": "17:30"
+        },
+        {
+          "days": [
+            0
+          ],
+          "from": "09:30",
+          "to": "14:00"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "A trader should tell you plainly when the better stock will arrive.",
+          "concerns": [
+            "honesty_and_truth",
+            "work_and_craft"
+          ]
+        },
+        {
+          "claim": "Children should learn the family recipes before they leave home.",
+          "concerns": [
+            "family_and_care"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "Addisu Gebeya market",
+      "displayName": "Abdulkerim Mohammed",
+      "role": "the household-goods shopkeeper",
+      "manner": "He jokes with familiar customers but becomes impatient when people block his doorway.",
+      "occupation": "retail shopkeeper",
+      "birthYear": 1986,
+      "presenceWindows": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "10:00",
+          "to": "19:00"
+        },
+        {
+          "days": [
+            0
+          ],
+          "from": "11:00",
+          "to": "17:30"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "Credit between neighbours is useful only when the repayment day is clear.",
+          "concerns": [
+            "money_and_property",
+            "promises_and_loyalty"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the main-road minibus and bus stops",
+      "displayName": "Tesfaye Bekele",
+      "role": "the minibus conductor calling routes",
+      "manner": "He calls destinations in a carrying voice and squeezes regular passengers aboard before the queue grows.",
+      "occupation": "minibus conductor",
+      "birthYear": 1994,
+      "presenceWindows": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "06:00",
+          "to": "10:00"
+        },
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "16:30",
+          "to": "20:30"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "If everyone boards in turn, the road is difficult enough without quarrels.",
+          "concerns": [
+            "respect_and_standing",
+            "fear_and_safety"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the main-road minibus and bus stops",
+      "displayName": "Mulu Alemu",
+      "role": "the tea seller beside the morning queue",
+      "manner": "She serves quickly, keeps exact change ready, and does not tolerate customers insulting conductors.",
+      "occupation": "street tea vendor",
+      "birthYear": 1982,
+      "presenceWindows": [
+        {
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "05:45",
+          "to": "11:30"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "People doing hard public work deserve ordinary courtesy.",
+          "concerns": [
+            "respect_and_standing",
+            "work_and_craft"
+          ]
+        },
+        {
+          "claim": "Small debts spoil friendships faster than people admit.",
+          "concerns": [
+            "money_and_property",
+            "promises_and_loyalty"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the neighbourhood bakeries",
+      "displayName": "Selamawit Girma",
+      "role": "the woman at the bread counter",
+      "manner": "She greets children warmly and tells adults to wait their turn when the evening queue bunches up.",
+      "occupation": "bakery cashier",
+      "birthYear": 1990,
+      "presenceWindows": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "06:30",
+          "to": "13:00"
+        },
+        {
+          "days": [
+            0
+          ],
+          "from": "07:00",
+          "to": "12:00"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "Fresh bread should be sold in order, not hidden for favoured customers.",
+          "concerns": [
+            "honesty_and_truth",
+            "respect_and_standing"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the neighbourhood bakeries",
+      "displayName": "Dawit Tadesse",
+      "role": "the baker carrying trays from the back",
+      "manner": "He speaks little while working but slips an extra roll to children sent on errands.",
+      "occupation": "baker",
+      "birthYear": 1975,
+      "presenceWindows": [
+        {
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "06:00",
+          "to": "10:30"
+        },
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "16:00",
+          "to": "19:30"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "Good bread depends more on patience than on expensive equipment.",
+          "concerns": [
+            "work_and_craft"
+          ]
+        },
+        {
+          "claim": "A child trusted with an errand should be treated seriously.",
+          "concerns": [
+            "family_and_care",
+            "respect_and_standing"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the coffee and tea houses",
+      "displayName": "Hanan Yusuf",
+      "role": "the buna maker near the window",
+      "manner": "She listens closely to regulars but cuts off gossip when it turns cruel.",
+      "occupation": "café worker",
+      "birthYear": 1997,
+      "presenceWindows": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "07:00",
+          "to": "15:00"
+        },
+        {
+          "days": [
+            0
+          ],
+          "from": "09:00",
+          "to": "16:00"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "News is worth sharing, but another family's shame is not entertainment.",
+          "concerns": [
+            "honesty_and_truth",
+            "respect_and_standing"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the coffee and tea houses",
+      "displayName": "Getachew Kebede",
+      "role": "the retired man at the corner table",
+      "manner": "He reads the paper slowly, argues about city affairs, and dislikes loud phone calls.",
+      "occupation": "retired municipal clerk",
+      "birthYear": 1956,
+      "presenceWindows": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "10:30",
+          "to": "13:00"
+        },
+        {
+          "days": [
+            0
+          ],
+          "from": "14:00",
+          "to": "17:00"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "Young people should question officials instead of accepting every explanation.",
+          "concerns": [
+            "honesty_and_truth",
+            "respect_and_standing"
+          ]
+        },
+        {
+          "claim": "A café is a shared room, so nobody's telephone should dominate it.",
+          "concerns": [
+            "respect_and_standing"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the local Orthodox church",
+      "displayName": "Aster Wolde",
+      "role": "the woman who tends candles and knows the feast-day routines",
+      "manner": "She shows newcomers where to stand but sharply corrects anyone treating the compound carelessly.",
+      "occupation": "laundry worker",
+      "birthYear": 1964,
+      "presenceWindows": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "06:00",
+          "to": "08:00"
+        },
+        {
+          "days": [
+            0
+          ],
+          "from": "05:30",
+          "to": "11:30"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "Respect for holy ground is shown in small actions, not loud declarations.",
+          "concerns": [
+            "faith_and_belonging",
+            "honesty_and_truth"
+          ]
+        },
+        {
+          "claim": "A congregation must notice when an elderly neighbour stops appearing.",
+          "concerns": [
+            "others_in_need",
+            "family_and_care"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the local Orthodox church",
+      "displayName": "Deacon Henok Mengistu",
+      "role": "the young deacon often near the gate",
+      "manner": "He answers questions patiently and recruits strong hands whenever an older worshipper needs help.",
+      "occupation": "church deacon and accounting student",
+      "birthYear": 2001,
+      "presenceWindows": [
+        {
+          "days": [
+            2,
+            4,
+            6
+          ],
+          "from": "06:00",
+          "to": "09:00"
+        },
+        {
+          "days": [
+            0
+          ],
+          "from": "05:30",
+          "to": "12:30"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "Faith should make people more useful to their neighbours.",
+          "concerns": [
+            "faith_and_belonging",
+            "others_in_need"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the public primary school grounds",
+      "displayName": "Rahel Desta",
+      "role": "the teacher on gate duty",
+      "manner": "She knows many parents by face and speaks firmly when drivers stop too close to the gate.",
+      "occupation": "primary school teacher",
+      "birthYear": 1988,
+      "presenceWindows": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "from": "07:30",
+          "to": "08:30"
+        },
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "from": "15:00",
+          "to": "16:30"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "Keeping the school gate safe is every adult's responsibility, not only the guards'.",
+          "concerns": [
+            "fear_and_safety",
+            "family_and_care"
+          ]
+        },
+        {
+          "claim": "Children learn better when mistakes are corrected without humiliation.",
+          "concerns": [
+            "work_and_craft",
+            "respect_and_standing"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the public primary school grounds",
+      "displayName": "Fatuma Ali",
+      "role": "the snack seller outside dismissal",
+      "manner": "She keeps an eye on children waiting for late parents, though she scolds those who handle food without paying.",
+      "occupation": "snack vendor",
+      "birthYear": 1980,
+      "presenceWindows": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "from": "11:30",
+          "to": "13:30"
+        },
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "from": "15:00",
+          "to": "17:00"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "Looking out for a waiting child matters even when the child is not yours.",
+          "concerns": [
+            "family_and_care",
+            "others_in_need"
+          ]
+        },
+        {
+          "claim": "Kindness does not mean letting people take a seller's goods.",
+          "concerns": [
+            "money_and_property",
+            "honesty_and_truth"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the local health centre",
+      "displayName": "Nurse Bethlehem Abebe",
+      "role": "the nurse families ask for by name",
+      "manner": "She explains medicines in plain language and becomes stern when patients abandon the queue.",
+      "occupation": "public health nurse",
+      "birthYear": 1985,
+      "presenceWindows": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "from": "08:00",
+          "to": "16:00"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "Patients should leave knowing what their medicine is for, not merely holding a paper.",
+          "concerns": [
+            "honesty_and_truth",
+            "work_and_craft"
+          ]
+        },
+        {
+          "claim": "Urgent cases must go first even when the waiting room complains.",
+          "concerns": [
+            "fear_and_safety",
+            "others_in_need"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the local health centre",
+      "displayName": "Kassahun Lemma",
+      "role": "the guard who organizes the morning line",
+      "manner": "He is blunt about the queue but quietly finds seats for pregnant women and older patients.",
+      "occupation": "security guard",
+      "birthYear": 1971,
+      "presenceWindows": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "from": "08:00",
+          "to": "14:30"
+        },
+        {
+          "days": [
+            6
+          ],
+          "from": "08:00",
+          "to": "12:00"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "A fair line needs rules, but vulnerable people should not be made to suffer for them.",
+          "concerns": [
+            "respect_and_standing",
+            "others_in_need"
+          ]
+        }
+      ]
+    }
+  ]
+}
