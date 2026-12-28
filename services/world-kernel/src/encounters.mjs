@@ -216,7 +216,29 @@ export function encountersOf({ experienceStore, livedNowStore = null, threadId, 
           depth: moment.turns,
         }));
       }
+      for (const feeling of history.felt ?? []) {
+        const feltMs = Date.parse(feeling.at);
+        const tone = STRUCK[feeling.struck];
+        if (!Number.isFinite(feltMs) || feltMs >= atMs || tone === undefined) continue;
+        childhood.push(Object.freeze({
+          entity: target.ref,
+          channel: "met",
+          at: feeling.at,
+          depth: 1,
+          tone,
+        }));
+      }
     }
+    const adultTones = at
+      ? (experienceStore.listWorldPersonTones?.(threadId, target.ref, { before: at, limit: 48 }) ?? []).map((row) => Object.freeze({
+        entity: target.ref,
+        channel: "met",
+        at: row.at,
+        depth: 1,
+        tone: row.tone,
+        source: row.sourceRef,
+      }))
+      : [];
     const regardRows = at
       ? experienceStore.listPerceivedRegard?.(threadId, target.ref, { before: at, limit: 48 }) ?? []
       : [];
@@ -244,7 +266,7 @@ export function encountersOf({ experienceStore, livedNowStore = null, threadId, 
       }));
     }
     const heard = at ? mapHeard(target.ref, experienceStore.heardEncounters?.(threadId, { entity: target.ref, until: at, limit: 16 }) ?? []) : [];
-    return Object.freeze([...childhood, ...direct, ...seen, ...heard].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)));
+    return Object.freeze([...childhood, ...adultTones, ...direct, ...seen, ...heard].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)));
   }
   if (target.kind === "work") {
     const sittings = experienceStore.readingContacts?.(threadId, target.workRef, { before: at }) ?? [];

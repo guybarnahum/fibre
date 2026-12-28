@@ -15,6 +15,10 @@ import { clampSinceToEpoch, invalidateThreadLifeEpoch, threadLifeEpoch, worldTab
 import { decodeMeaning } from "./meaning-vectors.mjs";
 import { HAPPENINGS } from "#core/src/happening.mjs";
 import { getWorldPersonChildhoodHistory as readWorldPersonChildhoodHistory } from "./world-people-store.mjs";
+import {
+  listWorldPersonTones as readWorldPersonTones,
+  recordWorldPersonTone as writeWorldPersonTone,
+} from "./world-people-names.mjs";
 
 // One act of regard as this Thread perceived it, with how many others saw it.
 function regardFromRow(row){
@@ -446,6 +450,15 @@ export function createDevelopmentStoreMethods(database) {
       }));
     });
     return Object.freeze(out);
+  },
+
+  // Adult talk tone toward a World person (append-only, separate from reading='live').
+  recordWorldPersonTone(input){
+    return writeWorldPersonTone(database,input);
+  },
+
+  listWorldPersonTones(threadId,entityRef,options){
+    return readWorldPersonTones(database,threadId,entityRef,options);
   },
 
   // The regard this Thread perceived with anyone, newest first: its own

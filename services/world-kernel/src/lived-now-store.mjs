@@ -87,6 +87,7 @@ import {
 import {
   admitWorldPerson as writeWorldPerson,
   appendWorldPersonFact as writeWorldPersonFact,
+  learnWorldPersonName as writeLearnedWorldPersonName,
   listPresentWorldPeople as readPresentWorldPeople,
   listWorldPeopleAtHere as readWorldPeopleAtHere,
   resolveHereTimeZone,
@@ -528,6 +529,11 @@ export class LivedNowStore {
   appendWorldPersonFact(input) {
     if (this.#readOnly) throw new LivedNowConflictError("read-only World cannot append a World person fact");
     return this.#database.transaction(() => writeWorldPersonFact(this.#database, input));
+  }
+  learnWorldPersonName(input) {
+    if (this.#readOnly) throw new LivedNowConflictError("read-only World cannot record a learned World person name");
+    this.#requireThread(input?.threadId);
+    return this.#database.transaction(() => writeLearnedWorldPersonName(this.#database, input));
   }
   listWorldPeopleAtHere(options) { return readWorldPeopleAtHere(this.#database, options); }
   listPresentWorldPeople(options) { return readPresentWorldPeople(this.#database, options); }

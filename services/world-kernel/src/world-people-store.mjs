@@ -7,7 +7,7 @@
 // for older labs), what they hold, and dated World facts. Behaviour never lives
 // here. Provider-neutral and Cloudflare DO safe (zero `node:fs` or wall-clock).
 import { civilParts, isTimeZone } from "#core/src/civil-time.mjs";
-import { HAPPENINGS } from "#core/src/happening.mjs";
+import { HAPPENINGS, TONES } from "#core/src/happening.mjs";
 import {
   IntegrityError,
   assertId,
@@ -27,6 +27,14 @@ import { IDENTITY_CONCERNS, MAX_IDENTITY_CONCERNS } from "./identity-provenance-
 import { householdMemberPartyId } from "./childhood-household-relations.mjs";
 import { dayOf } from "./household-presence.mjs";
 import { isInsidePrivatePlace } from "./place-presence.mjs";
+import {
+  THREAD_KNOWN_WORLD_PERSON_NAMES_SQL,
+  batchKnownNamesForViewer,
+  hasLearnedWorldPersonName,
+  learnWorldPersonName,
+} from "./world-people-names.mjs";
+
+export { hasLearnedWorldPersonName, learnWorldPersonName };
 
 export const NEIGHBOURHOOD_PEOPLE_SCHEMA = "fibre.neighbourhood-people.v1";
 export const PRESENCE_SOURCES = Object.freeze(["authored", "derived-backfill"]);
@@ -97,6 +105,7 @@ export function createWorldPeopleTables(db) {
     CREATE TRIGGER IF NOT EXISTS world_person_facts_no_delete
       BEFORE DELETE ON world_person_facts
       BEGIN SELECT RAISE(ABORT,'world_person_facts is append-only'); END;
+    ${THREAD_KNOWN_WORLD_PERSON_NAMES_SQL}
   `);
 }
 
@@ -199,11 +208,20 @@ function normalizeChildhoodHistory(raw) {
     acts.push(Object.freeze({ at, act, by, door }));
     if (acts.length >= 128) break;
   }
+  const felt = [];
+  for (const item of Array.isArray(raw.felt) ? raw.felt : []) {
+    const at = isoOrNull(item?.at);
+    const struck = typeof item?.struck === "string" ? item.struck.trim() : "";
+    if (at === null || TONES.struck[struck] === undefined) continue;
+    felt.push(Object.freeze({ at, struck }));
+    if (felt.length >= 256) break;
+  }
   return Object.freeze({
     stays: Object.freeze(stays),
     met: Object.freeze(met),
     regard: Object.freeze(regard),
     acts: Object.freeze(acts),
+    felt: Object.freeze(felt),
   });
 }
 
@@ -474,19 +492,44 @@ export function resolveHereTimeZone(db, hereRef) {
 
 // Read all `world_people` rows anchored at `hereRef`, memoized per pass in
 // `cache.placePeople`. Enforces epoch clamping and private-home door privacy.
+// When uncached with `viewerThreadId` + `at`, joins `thread_known_world_person_names`
+// in the same query (`nameKnownToViewer`) at 0 extra per-person queries.
 export function listWorldPeopleAtHere(db, { hereRef, viewerThreadId = null, at = null, cache = null } = {}) {
   if (typeof hereRef !== "string" || !hereRef) return Object.freeze([]);
   if (!worldTableExists(db, "world_people")) return Object.freeze([]);
 
   let rawRecords = cache?.placePeople instanceof Map ? cache.placePeople.get(hereRef) : undefined;
+  let joinedKnown = null;
   if (rawRecords === undefined) {
     const trusted = worldSchemaReady(db);
-    const rows = db.prepare(`
-      SELECT record_json,record_digest FROM world_people
-      WHERE here_ref=? ORDER BY scope_ref,person_id LIMIT 32
-    `).all(hereRef);
-    rawRecords = Object.freeze(rows.map((row) => storedWorldPerson(row, trusted)));
-    if (cache?.placePeople instanceof Map) cache.placePeople.set(hereRef, rawRecords);
+    const joinNames = viewerThreadId !== null && at !== null
+      && !(cache?.placePeople instanceof Map)
+      && worldTableExists(db, "thread_known_world_person_names");
+    if (joinNames) {
+      const epoch = threadLifeEpoch(db, viewerThreadId) ?? "";
+      const rows = db.prepare(`
+        SELECT p.record_json,p.record_digest,
+          EXISTS(
+            SELECT 1 FROM thread_known_world_person_names k
+            WHERE k.thread_id=? AND k.person_id=p.person_id AND k.learned_at>=? AND k.learned_at<=?
+          ) AS name_known
+        FROM world_people p
+        WHERE p.here_ref=? ORDER BY p.scope_ref,p.person_id LIMIT 32
+      `).all(viewerThreadId, epoch, at, hereRef);
+      joinedKnown = new Set();
+      rawRecords = Object.freeze(rows.map((row) => {
+        const person = storedWorldPerson(row, trusted);
+        if (row.name_known === 1) joinedKnown.add(person.personId);
+        return person;
+      }));
+    } else {
+      const rows = db.prepare(`
+        SELECT record_json,record_digest FROM world_people
+        WHERE here_ref=? ORDER BY scope_ref,person_id LIMIT 32
+      `).all(hereRef);
+      rawRecords = Object.freeze(rows.map((row) => storedWorldPerson(row, trusted)));
+      if (cache?.placePeople instanceof Map) cache.placePeople.set(hereRef, rawRecords);
+    }
   }
 
   const visible = [];
@@ -505,13 +548,16 @@ export function listWorldPeopleAtHere(db, { hereRef, viewerThreadId = null, at =
         }
       }
     }
-    visible.push(person);
+    visible.push(joinedKnown === null
+      ? person
+      : Object.freeze({ ...person, nameKnownToViewer: (person.visibility === "private" && person.ownerThreadId === viewerThreadId) || joinedKnown.has(person.personId) }));
   }
   return Object.freeze(visible);
 }
 
 // Evaluate which World people anchored at `hereRef` are physically present at
-// `(at, timeZone)`, attaching latest dated `world_person_facts` (`LIMIT 3`).
+// `(at, timeZone)`, attaching latest dated `world_person_facts` (`LIMIT 3`) and
+// `nameKnownToViewer` (joined in 1 query when uncached, batched when cached).
 // When `timeZone` is omitted/null, resolves it from the place via
 // `resolveHereTimeZone` (cached per pass when `cache` is passed). When `limit`
 // is provided, stops before reading facts for people past the cap.
@@ -543,6 +589,7 @@ export function listPresentWorldPeople(db, {
 
   const anchored = listWorldPeopleAtHere(db, { hereRef, viewerThreadId, at, cache });
   if (anchored.length === 0) return Object.freeze([]);
+  const batchedKnown = batchKnownNamesForViewer(db, { viewerThreadId, hereRef, at, people: anchored, cache });
 
   const parts = civilParts(at, zone);
   const localDate = `${parts.year}-${parts.month}-${parts.day}`;
@@ -570,6 +617,11 @@ export function listPresentWorldPeople(db, {
         if (cache?.placePeople instanceof Map) cache.placePeople.set(factsKey, recentFacts);
       }
     }
+    const nameKnownToViewer = viewerThreadId !== null && (
+      typeof person.nameKnownToViewer === "boolean"
+        ? person.nameKnownToViewer
+        : ((person.visibility === "private" && person.ownerThreadId === viewerThreadId) || batchedKnown.has(person.personId))
+    );
     present.push(Object.freeze({
       personId: person.personId,
       entityRef: person.entityRef,
@@ -587,6 +639,7 @@ export function listPresentWorldPeople(db, {
       presenceSource: person.presenceSource,
       birthYear: person.birthYear,
       occupation: person.occupation,
+      nameKnownToViewer,
     }));
   }
   return Object.freeze(present);

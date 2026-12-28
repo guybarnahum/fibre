@@ -32,6 +32,7 @@ import {
 import { createEncounterVisualization } from "../src/lived-encounter-visualization.mjs";
 import { retractThreadForPilotReGenesis } from "../src/thread-re-genesis-retraction.mjs";
 import { bondOf, regardOfOther } from "../src/social-body.mjs";
+import { peopleHere } from "../src/world-people-perception.mjs";
 import { readableHeardEntity } from "../src/happenings.mjs";
 import { livedPlanId, livedSituationId } from "../src/lived-now.mjs";
 import { installedWorldStateStorage } from "./support/world-state-storage-fixture.mjs";
@@ -931,6 +932,295 @@ test("admitted household childhoodHistory gives real day-1 regard, trust, warmth
       retractedAt: "2026-12-24T00:00:00.000Z",
     });
     assert.equal(experience.childhoodRegardOf(thread.threadId, mother.entityRef, { before: "2026-12-24T01:00:00.000Z" }).length, 0);
+  } finally {
+    db.close();
+    situatedLife.close();
+    experience.close();
+    livedNow.close();
+    worldStore.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("learnWorldPersonName is append-only, epoch-clamped, re-learnable after re-genesis, and joined onto listPresentWorldPeople as nameKnownToViewer", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fibre-world-people-names-"));
+  const dbPath = path.join(dir, "world.sqlite");
+  const storage = installedWorldStateStorage(dbPath);
+  const worldStore = openWorldStore(storage);
+  const livedNow = openLivedNowStore(storage);
+  const experience = openLivedExperienceStore(storage);
+  const situatedLife = openSituatedLifeStore(storage);
+  const db = new DatabaseSync(dbPath);
+
+  try {
+    const tA = seedThread(worldStore, "thr_name_a", SYNTHETIC_THREAD_ROSTER[0].name);
+    const tB = seedThread(worldStore, "thr_name_b", SYNTHETIC_THREAD_ROSTER[1].name);
+    resolveWorldPlace(db, { name: "Addis Ababa", country: "Ethiopia", kind: "city", geography: ADDIS_GEO });
+
+    const admittedPlaces = admitNeighbourhoodCommonPlaces({
+      database: db,
+      recordedAt: AT,
+      threadIds: [tA.threadId, tB.threadId],
+      record: {
+        schema: "fibre.neighbourhood-places.v1",
+        neighbourhood: "Kazanchis",
+        subCity: "Kirkos",
+        locality: "Addis Ababa",
+        country: "Ethiopia",
+        countryCode: "ET",
+        mapPrecision: "neighbourhood",
+        evidence: "fixture:kazanchis-names",
+        places: [{
+          displayName: "Kazanchis corner tea stall",
+          kind: "tea stall",
+          neighbourhood: "Kazanchis",
+          description: "Tin counter under an awning.",
+          affordances: ["drink tea", "chat"],
+          openingHours: [{ days: [0, 1, 2, 3, 4, 5, 6], from: "07:00", to: "20:00" }],
+          properName: false,
+          evidenceRef: null,
+        }],
+      },
+    });
+    const stallVenueRef = admittedPlaces.commonPlaces[0].physicalVenue.ref;
+    const [regular] = admitNeighbourhoodPeopleRecord({
+      database: db,
+      recordedAt: AT,
+      record: {
+        schema: NEIGHBOURHOOD_PEOPLE_SCHEMA,
+        neighbourhood: "Kazanchis",
+        subCity: "Kirkos",
+        locality: "Addis Ababa",
+        country: "Ethiopia",
+        countryCode: "ET",
+        evidence: "fixture:kazanchis-tea-regular",
+        people: [{
+          placeDisplayName: "Kazanchis corner tea stall",
+          displayName: "Meseret Abebe",
+          role: "tea seller",
+          manner: "quick with change, listens more than she speaks",
+          presenceWindows: [{ days: [0, 1, 2, 3, 4, 5, 6], from: "07:00", to: "19:00" }],
+        }],
+      },
+    });
+
+    const morningBefore = "2026-12-22T07:00:00.000Z";
+    const learnedAt = "2026-12-22T08:30:00.000Z";
+    const morningAfter = "2026-12-22T09:00:00.000Z";
+
+    // 1. Before learning, regular is unnamed to both Threads.
+    const beforeA = livedNow.listPresentWorldPeople({ hereRef: stallVenueRef, at: morningBefore, viewerThreadId: tA.threadId });
+    assert.equal(beforeA.length, 1);
+    assert.equal(beforeA[0].nameKnownToViewer, false);
+    const seenBefore = peopleHere({ livedNowStore: livedNow, viewerThreadId: tA.threadId, hereRef: stallVenueRef, at: morningBefore, timeZone: "Africa/Addis_Ababa" });
+    assert.equal(seenBefore.input[0].name, undefined);
+
+    // 2. Learning name is idempotent within a life epoch and append-only.
+    const first = livedNow.learnWorldPersonName({
+      threadId: tA.threadId,
+      entityRef: regular.entityRef,
+      learnedAt,
+      sourceRef: "enc_talk_1",
+    });
+    assert.equal(first.inserted, true);
+    assert.equal(first.personId, regular.personId);
+    const repeat = livedNow.learnWorldPersonName({
+      threadId: tA.threadId,
+      entityRef: regular.entityRef,
+      learnedAt: "2026-12-22T08:45:00.000Z",
+      sourceRef: "enc_talk_2",
+    });
+    assert.equal(repeat.inserted, false, "second learning in same life epoch is an idempotent no-op");
+    assert.throws(
+      () => db.prepare("DELETE FROM thread_known_world_person_names WHERE thread_id=?").run(tA.threadId),
+      /append-only/u,
+    );
+    assert.throws(
+      () => db.prepare("UPDATE thread_known_world_person_names SET source_ref='tampered' WHERE thread_id=?").run(tA.threadId),
+      /append-only/u,
+    );
+
+    // 3. Joined onto listPresentWorldPeople (both uncached and cached) only for tA at >= learnedAt.
+    assert.equal(livedNow.listPresentWorldPeople({ hereRef: stallVenueRef, at: morningBefore, viewerThreadId: tA.threadId })[0].nameKnownToViewer, false);
+    assert.equal(livedNow.listPresentWorldPeople({ hereRef: stallVenueRef, at: morningAfter, viewerThreadId: tA.threadId })[0].nameKnownToViewer, true);
+    assert.equal(livedNow.listPresentWorldPeople({ hereRef: stallVenueRef, at: morningAfter, viewerThreadId: tB.threadId })[0].nameKnownToViewer, false);
+    const cache = createBodyReadCache();
+    assert.equal(livedNow.listPresentWorldPeople({ hereRef: stallVenueRef, at: morningAfter, viewerThreadId: tA.threadId, cache })[0].nameKnownToViewer, true);
+    assert.equal(livedNow.listPresentWorldPeople({ hereRef: stallVenueRef, at: morningAfter, viewerThreadId: tB.threadId, cache })[0].nameKnownToViewer, false);
+
+    // peopleHere shows the learned name in solo scenes, and still hides it in shared scenes.
+    const soloSeen = peopleHere({ livedNowStore: livedNow, viewerThreadId: tA.threadId, hereRef: stallVenueRef, at: morningAfter, timeZone: "Africa/Addis_Ababa" });
+    assert.equal(soloSeen.input[0].name, "Meseret Abebe");
+    const sharedSeen = peopleHere({ livedNowStore: livedNow, viewerThreadId: tA.threadId, hereRef: stallVenueRef, at: morningAfter, timeZone: "Africa/Addis_Ababa", shared: true });
+    assert.equal(sharedSeen.input[0].name, undefined);
+
+    // 4. Rehearsal backfill preserves names learned during the run and leaves others empty.
+    ensureCohortHouseholdWorldPeople({
+      database: db,
+      situatedLifeStore: situatedLife,
+      threadIds: [tA.threadId, tB.threadId],
+      root: dir,
+      recordedAt: AT,
+    });
+    assert.equal(livedNow.listPresentWorldPeople({ hereRef: stallVenueRef, at: morningAfter, viewerThreadId: tA.threadId })[0].nameKnownToViewer, true);
+    assert.equal(livedNow.listPresentWorldPeople({ hereRef: stallVenueRef, at: morningAfter, viewerThreadId: tB.threadId })[0].nameKnownToViewer, false);
+
+    // 5. Re-genesis clamps pre-epoch learned names without deleting rows, and allows re-learning in the new epoch.
+    retractThreadForPilotReGenesis({
+      storage,
+      threadId: tA.threadId,
+      retractedAt: "2026-12-23T00:00:00.000Z",
+    });
+    const nextDay = "2026-12-23T08:00:00.000Z";
+    assert.equal(livedNow.listPresentWorldPeople({ hereRef: stallVenueRef, at: nextDay, viewerThreadId: tA.threadId })[0].nameKnownToViewer, false);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM thread_known_world_person_names WHERE thread_id=?").get(tA.threadId).n, 1, "prior life row preserved append-only");
+    const relearned = livedNow.learnWorldPersonName({
+      threadId: tA.threadId,
+      entityRef: regular.entityRef,
+      learnedAt: "2026-12-23T08:15:00.000Z",
+      sourceRef: "enc_talk_new_life",
+    });
+    assert.equal(relearned.inserted, true, "same regular can be re-learned in a new life epoch");
+    assert.equal(livedNow.listPresentWorldPeople({ hereRef: stallVenueRef, at: "2026-12-23T09:00:00.000Z", viewerThreadId: tA.threadId })[0].nameKnownToViewer, true);
+  } finally {
+    db.close();
+    situatedLife.close();
+    experience.close();
+    livedNow.close();
+    worldStore.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("childhood felt tones and adult recordWorldPersonTone move warmth and bond in regardOfOther without crowding live happenings", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fibre-world-people-warmth-"));
+  const dbPath = path.join(dir, "world.sqlite");
+  const storage = installedWorldStateStorage(dbPath);
+  const worldStore = openWorldStore(storage);
+  const livedNow = openLivedNowStore(storage);
+  const experience = openLivedExperienceStore(storage);
+  const situatedLife = openSituatedLifeStore(storage);
+  const db = new DatabaseSync(dbPath);
+
+  try {
+    const thread = seedThread(worldStore, "thr_warm_1", SYNTHETIC_THREAD_ROSTER[5].name);
+    resolveWorldPlace(db, { name: "Addis Ababa", country: "Ethiopia", kind: "city", geography: ADDIS_GEO });
+    const home = admitChildhoodPlaces({
+      database: db,
+      situatedLifeStore: situatedLife,
+      experienceStore: experience,
+      threadId: thread.threadId,
+      birthPlace: "Addis Ababa, Ethiopia",
+      household: {
+        strata: { subCity: "Kirkos" },
+        home: { subCityName: "Kirkos", neighbourhoodName: "Kazanchis", shortLabel: "the rooms in Kazanchis", scale: "dwelling" },
+      },
+      sourceReferences: [thread.provenance.lastEventId],
+      recordedAt: AT,
+    }).home;
+
+    const stay = [{ from: "2002-05-06T12:00:00.000Z", to: "2026-12-22T00:00:00.000Z" }];
+    const hh = admitHouseholdWorldPeople({
+      database: db,
+      threadId: thread.threadId,
+      homePlaceRef: home.ref,
+      household: {
+        members: [
+          {
+            name: "Selamawit Bekele",
+            role: "mother",
+            aliveAtEntry: true,
+            livesAtHome: true,
+            dailySchedule: "home",
+            childhoodHistory: {
+              stays: stay,
+              met: [],
+              regard: [],
+              acts: [],
+              felt: [
+                { at: "2020-04-10T12:00:00.000Z", struck: "admire" },
+                { at: "2024-09-12T12:00:00.000Z", struck: "admire" },
+              ],
+            },
+          },
+          {
+            name: "Tewodros Bekele",
+            role: "brother",
+            aliveAtEntry: true,
+            livesAtHome: true,
+            dailySchedule: "home",
+            childhoodHistory: { stays: stay, met: [], regard: [], acts: [], felt: [] },
+          },
+          {
+            name: "Yonas Bekele",
+            role: "uncle",
+            aliveAtEntry: true,
+            livesAtHome: true,
+            dailySchedule: "home",
+            childhoodHistory: {
+              stays: stay,
+              met: [],
+              regard: [],
+              acts: [],
+              felt: [
+                { at: "2020-04-10T12:00:00.000Z", struck: "dislike" },
+                { at: "2024-09-12T12:00:00.000Z", struck: "dislike" },
+              ],
+            },
+          },
+        ],
+      },
+      sourceReferences: [home.ref],
+      recordedAt: AT,
+    });
+    const mother = hh.people.find((p) => p.displayName === "Selamawit Bekele");
+    const brother = hh.people.find((p) => p.displayName === "Tewodros Bekele");
+    const uncle = hh.people.find((p) => p.displayName === "Yonas Bekele");
+    const day1 = "2026-12-22T12:00:00.000Z";
+    const homeDoors = ["time", "place", "care"];
+
+    const mReg = regardOfOther({ experienceStore: experience, livedNowStore: livedNow, threadId: thread.threadId, other: mother.entityRef, at: day1 });
+    const bReg = regardOfOther({ experienceStore: experience, livedNowStore: livedNow, threadId: thread.threadId, other: brother.entityRef, at: day1 });
+    const uReg = regardOfOther({ experienceStore: experience, livedNowStore: livedNow, threadId: thread.threadId, other: uncle.entityRef, at: day1 });
+    assert.ok(mReg.warmth > bReg.warmth && bReg.warmth > uReg.warmth, `expected admire (${mReg.warmth}) > neutral (${bReg.warmth}) > dislike (${uReg.warmth})`);
+    assert.ok(bondOf({ regard: mReg, doors: homeDoors }) > bondOf({ regard: bReg, doors: homeDoors }));
+    assert.ok(bondOf({ regard: bReg, doors: homeDoors }) > bondOf({ regard: uReg, doors: homeDoors }));
+
+    // Adult talk tone via recordWorldPersonTone moves brother warmer and is append-only & separate from reading='live'.
+    const tone1 = experience.recordWorldPersonTone({
+      threadId: thread.threadId,
+      entityRef: brother.entityRef,
+      at: "2026-12-22T15:00:00.000Z",
+      struck: "admire",
+      sourceRef: "enc_talk_bro_1",
+    });
+    assert.equal(tone1.inserted, true);
+    assert.equal(experience.recordWorldPersonTone({
+      threadId: thread.threadId,
+      entityRef: brother.entityRef,
+      at: "2026-12-22T15:00:00.000Z",
+      struck: "admire",
+      sourceRef: "enc_talk_bro_1",
+    }).inserted, false, "idempotent on identical (threadId, personId, at, sourceRef)");
+    assert.throws(
+      () => db.prepare("DELETE FROM thread_world_person_tones WHERE thread_id=?").run(thread.threadId),
+      /append-only/u,
+    );
+
+    const bAfter = regardOfOther({ experienceStore: experience, livedNowStore: livedNow, threadId: thread.threadId, other: brother.entityRef, at: "2026-12-22T18:00:00.000Z" });
+    assert.ok(bAfter.warmth > bReg.warmth, `adult admire talk must raise brother warmth (${bReg.warmth} -> ${bAfter.warmth})`);
+    assert.equal(experience.listLiveHappenings(thread.threadId, null, {
+      since: "2026-12-22T00:00:00.000Z",
+      before: "2026-12-22T23:59:59.000Z",
+    }).length, 0, "adult world-person tones must not enter thread_happenings reading='live'");
+
+    // Re-genesis clamps adult world-person tones without deleting rows.
+    retractThreadForPilotReGenesis({
+      storage,
+      threadId: thread.threadId,
+      retractedAt: "2026-12-23T00:00:00.000Z",
+    });
+    assert.equal(experience.listWorldPersonTones(thread.threadId, brother.entityRef, { before: "2026-12-23T12:00:00.000Z" }).length, 0);
   } finally {
     db.close();
     situatedLife.close();
