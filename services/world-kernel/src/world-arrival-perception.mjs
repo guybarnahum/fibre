@@ -22,6 +22,7 @@ import {feltInReading,feltOnBooks,feltSocialBody,feltTowardPeople,fullOfItsGroun
 import {createExchangeMeaning} from "./exchange-meaning.mjs";
 import {namedGround} from "./repeated-ground.mjs";
 import {closeness} from "./meaning-vectors.mjs";
+import {hereOf} from "./place-presence.mjs";
 
 // Which books on offer are more of the ground this Thread keeps coming back
 // to, and which are something other, by meaning: a book near that ground (at
@@ -78,9 +79,19 @@ export function createWorldArrivalPerception({
             ?livedNowStore.getWorldPlace(
               arrival.threadId,arrival.location.placeRef,{required:false},
             ):null;
+          const arrivalHere=arrival?.location?.kind==="place"
+            ?hereOf(livedNowStore,arrival.threadId,arrival.location.placeRef):null;
+          const arrivalInside=arrivalHere===null?false
+            :arrivalHere.kind!=="private"
+              ||typeof livedNowStore.isInsidePrivatePlace!=="function"
+              ||livedNowStore.isInsidePrivatePlace({
+                placeRef:arrivalHere.hereRef,ownerThreadId:arrivalHere.ownerThreadId,
+                threadId:arrival.threadId,at:obligation.dueAt,
+              });
           const eligible=arrival?.provenance==="world_enacted"
             &&arrival?.establishedAt===obligation.dueAt
-            &&place?.physicalVenue?.ref===obligation.venueRef;
+            &&arrivalInside
+            &&arrivalHere?.hereRef===obligation.venueRef;
           const witnesses=eligible?obligation.witnesses.flatMap(candidate=>{
             // A resting life is not co-present anywhere.
             if(livedNowStore.threadLifeRests(candidate.threadId))return [];
@@ -94,17 +105,21 @@ export function createWorldArrivalPerception({
               ||situation.wakefulness==="asleep"){
               return [];
             }
-            const witnessPlace=livedNowStore.getWorldPlace(
-              candidate.threadId,situation.location.placeRef,{required:false},
-            );
-            return witnessPlace?.physicalVenue?.ref===obligation.venueRef
-              ?[situation]:[];
+            const witnessHere=hereOf(livedNowStore,candidate.threadId,situation.location.placeRef);
+            if(witnessHere?.hereRef!==obligation.venueRef)return [];
+            if(witnessHere.kind==="private"
+              &&typeof livedNowStore.isInsidePrivatePlace==="function"
+              &&!livedNowStore.isInsidePrivatePlace({
+                placeRef:witnessHere.hereRef,ownerThreadId:witnessHere.ownerThreadId,
+                threadId:candidate.threadId,at:obligation.dueAt,
+              }))return [];
+            return [situation];
           }):[];
           let encounterRef=null,glanced=false;
-          const venueName=!eligible?null:typeof place.physicalVenue.displayName==="string"
+          const venueName=!eligible?null:typeof place?.physicalVenue?.displayName==="string"
             &&place.physicalVenue.displayName.trim()
             ?place.physicalVenue.displayName.trim()
-            :place.displayName?.trim()??null;
+            :arrivalHere?.displayName?.trim()??place?.displayName?.trim()??null;
           if(eligible&&!venueName)throw new TypeError("admitted arrival venue has no name");
           // A delayed process must not author retroactive psychological
           // attention using present-day private state. Its objective World
@@ -159,7 +174,7 @@ export function createWorldArrivalPerception({
               story,
               visualization:createEncounterVisualization({
                 occurredAt:obligation.dueAt,story,
-                scene:`At ${place.physicalVenue.displayName??"an admitted shared venue"}.`,
+                scene:`At ${place?.physicalVenue?.displayName??venueName??"an admitted shared place"}.`,
                 sourceReferences:[arrival.situationId,obligation.venueRef],
                 depictedThreadRefs:[],
               }),

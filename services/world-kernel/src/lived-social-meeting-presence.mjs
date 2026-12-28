@@ -22,6 +22,7 @@
 import { meetingPresenceCompatible } from "./lived-meeting-cognition.mjs";
 import { socialVenueVisitSince } from "./world-social-opportunity.mjs";
 import { lifeRelationId } from "./situated-life-domain.mjs";
+import { hereOf, hereRefOf } from "./place-presence.mjs";
 
 const MEMORY_LIMIT = 6;
 
@@ -74,7 +75,30 @@ export function contextFor({ threadId, worldReader, livedNowStore, semanticState
   });
 }
 
-export function compatible(left, right, livedNowStore) {
+function isInsideHere(livedNowStore, here, situation, at = null) {
+  if (here === null) return false;
+  if (here.kind !== "private") return true;
+  if (typeof livedNowStore.isInsidePrivatePlace !== "function") return true;
+  return livedNowStore.isInsidePrivatePlace({
+    placeRef: here.hereRef,
+    ownerThreadId: here.ownerThreadId,
+    threadId: situation.threadId,
+    at: at ?? situation.establishedAt,
+  });
+}
+
+export function compatible(left, right, livedNowStore, at = null) {
+  const leftHere = left.situation.location?.kind === "place"
+    ? hereOf(livedNowStore, left.thread.threadId, left.situation.location.placeRef)
+    : null;
+  const rightHere = right.situation.location?.kind === "place"
+    ? hereOf(livedNowStore, right.thread.threadId, right.situation.location.placeRef)
+    : null;
+  if (leftHere !== null || rightHere !== null) {
+    if (leftHere?.kind === "private" && !isInsideHere(livedNowStore, leftHere, left.situation, at)) return false;
+    if (rightHere?.kind === "private" && !isInsideHere(livedNowStore, rightHere, right.situation, at)) return false;
+    return meetingPresenceCompatible(left.situation, right.situation, { leftHere, rightHere });
+  }
   return meetingPresenceCompatible(left.situation, right.situation, {
     leftWorldPlaces: livedNowStore.listWorldPlaces(left.thread.threadId),
     rightWorldPlaces: livedNowStore.listWorldPlaces(right.thread.threadId),
@@ -262,27 +286,32 @@ export function createMeetingPresenceHelpers({
   }
 
   async function discoverCoPresent(initiator, at, counterpartyThreadId = null, companyThreadIds = null) {
-    // Indexed venue authority finds current people, including long-stayers.
+    // Indexed "here" authority finds current people at public venues AND inside
+    // private places (with rooms/yard folded to home root and closed doors enforced).
     // Explicit /meet retains its existing general discovery semantics.
-    const venue = boundedVenueDiscovery && initiator.situation.location?.kind === "place"
-      ? livedNowStore.getWorldPlace(
-        initiator.thread.threadId,
-        initiator.situation.location.placeRef,
-        { required: false },
-      )?.physicalVenue?.ref ?? null : null;
+    const initiatorHere = boundedVenueDiscovery && initiator.situation.location?.kind === "place"
+      ? hereOf(livedNowStore, initiator.thread.threadId, initiator.situation.location.placeRef)
+      : null;
+    const venue = initiatorHere !== null && isInsideHere(livedNowStore, initiatorHere, initiator.situation, at)
+      ? initiatorHere.hereRef
+      : null;
     // An arrival actually noticed by someone earns consideration of that
     // specific other person, not an arbitrary first person at the venue.
     // Confirm actual present place again: observation does not grant contact.
     const target = counterpartyThreadId === null ? null
       : livedNowStore.getCurrentSituation(counterpartyThreadId);
-    const targetVenue = target?.location?.kind === "place"
-      ? livedNowStore.getWorldPlace(
-        counterpartyThreadId, target.location.placeRef, { required: false },
-      )?.physicalVenue?.ref ?? null : null;
-    const atVenue = (situation) => situation !== null && situation.wakefulness !== "asleep"
-      && situation.location?.kind === "place" && venue !== null
-      && livedNowStore.getWorldPlace(situation.threadId, situation.location.placeRef,
-        { required: false })?.physicalVenue?.ref === venue;
+    const targetHere = target?.location?.kind === "place"
+      ? hereOf(livedNowStore, counterpartyThreadId, target.location.placeRef)
+      : null;
+    const targetVenue = targetHere !== null && isInsideHere(livedNowStore, targetHere, target, at)
+      ? targetHere.hereRef
+      : null;
+    const atVenue = (situation) => {
+      if (situation === null || situation.wakefulness === "asleep"
+        || situation.location?.kind !== "place" || venue === null) return false;
+      const h = hereOf(livedNowStore, situation.threadId, situation.location.placeRef);
+      return h?.hereRef === venue && isInsideHere(livedNowStore, h, situation, at);
+    };
     const situations = companyThreadIds !== null
       // The company present when this chance was earned, still here now.
       ? companyThreadIds.map((threadId) => livedNowStore.getCurrentSituation(threadId)).filter(atVenue)
@@ -326,14 +355,14 @@ export function createMeetingPresenceHelpers({
         semanticStates: Object.freeze([]),
         memories: Object.freeze([]),
       });
-      if (!compatible(initiator, candidate, livedNowStore)) continue;
+      if (!compatible(initiator, candidate, livedNowStore, at)) continue;
 
       // People already talking with someone else are occupied, not company
       // to be approached; a specific person who addressed this Thread stays.
       if (boundedVenueDiscovery && counterpartyThreadId === null
         && inConversation(candidateSituation.threadId, at)) continue;
       const refreshed = await currentContext(candidateSituation.threadId, at);
-      if (refreshed !== null && compatible(initiator, refreshed, livedNowStore)) {
+      if (refreshed !== null && compatible(initiator, refreshed, livedNowStore, at)) {
         discovered.push(refreshed);
         // The Thread considers the people present together, a bounded few.
         if (boundedVenueDiscovery && (counterpartyThreadId !== null
@@ -364,8 +393,7 @@ export function createMeetingPresenceHelpers({
         counterpartyThreadId: counterparty.thread.threadId,
       })) return null;
     const venue = initiator.situation.location?.kind === "place"
-      ? livedNowStore.getWorldPlace(initiator.thread.threadId,
-        initiator.situation.location.placeRef, { required: false })?.physicalVenue?.ref ?? null
+      ? hereRefOf(livedNowStore, initiator.thread.threadId, initiator.situation.location.placeRef)
       : null;
     const since = venue === null ? null : sharedVisitSince(initiator, counterparty, venue);
     if (since === null) return null;

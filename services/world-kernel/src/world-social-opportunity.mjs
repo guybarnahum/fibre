@@ -7,21 +7,20 @@ import {
 } from "./lived-now-regulation.mjs";
 import { threadRegulatorProfile } from "#core/src/intrinsic-regulation.mjs";
 import { nextLivedBoundary } from "./lived-now-boundary.mjs";
+import { hereOf, hereRefOf } from "./place-presence.mjs";
 
 
 const RECONSIDERATION_BANDS=Object.freeze([0.4,0.6]);
 
-// Same proven physical venue across enacted changes; never infer a visit
-// start from a plan. Unbounded history is uncertainty, not an invitation.
+// Same proven physical "here" across enacted changes (public venue or private
+// home root with rooms/yards folded); never infer a visit start from a plan.
 export function socialVenueVisitSince(lived,situation,venue){
   let cursor=situation;
   for(let i=0;i<16;i++){
     const previous=lived.getPreviousSituation(cursor.threadId,cursor.establishedAt);
     if(previous===null)return cursor.establishedAt;
     if(previous.location?.kind!=="place"||previous.wakefulness==="asleep"
-      ||lived.getWorldPlace(previous.threadId,previous.location.placeRef,{
-        required:false,
-      })?.physicalVenue?.ref!==venue)return cursor.establishedAt;
+      ||hereRefOf(lived,previous.threadId,previous.location.placeRef)!==venue)return cursor.establishedAt;
     cursor=previous;
   }
   return null;
@@ -111,19 +110,24 @@ export function enqueueEnactedSocialReconsideration({
 }){
   if(situation.location?.kind!=="place"||situation.wakefulness==="asleep"
     ||!thread)return [];
-  const venue=livedNowStore.getWorldPlace(
-    situation.threadId,situation.location.placeRef,{required:false},
-  )?.physicalVenue?.ref??null;
-  if(venue===null||!eligibleVenueCompany(
+  const here=hereOf(livedNowStore,situation.threadId,situation.location.placeRef);
+  if(here===null)return [];
+  // A visitor outside a closed private door is not inside company yet.
+  if(here.kind==="private"&&situation.threadId!==here.ownerThreadId
+    &&typeof livedNowStore.isInsidePrivatePlace==="function"
+    &&!livedNowStore.isInsidePrivatePlace({
+      placeRef:here.hereRef,ownerThreadId:here.ownerThreadId,
+      threadId:situation.threadId,at:situation.establishedAt,
+    }))return [];
+  const venue=here.hereRef;
+  if(!eligibleVenueCompany(
     livedNowStore,situation,venue,situation.establishedAt,
   ))return [];
   const visitSince=socialVenueVisitSince(livedNowStore,situation,venue);
   if(visitSince===null)return [];
   const scheduled=[];
   const former=previous?.location?.kind==="place"
-    ?livedNowStore.getWorldPlace(
-      previous.threadId,previous.location.placeRef,{required:false},
-    )?.physicalVenue?.ref:null;
+    ?hereRefOf(livedNowStore,previous.threadId,previous.location.placeRef):null;
   if(former===venue&&previous.wakefulness!=="asleep"
     &&previous.activity!==situation.activity){
     const result=experienceStore.enqueueSocialOpportunity({
@@ -154,9 +158,16 @@ export function socialNeedBandReached({
 function atVenue(lived,situation,venue){
   if(situation?.location?.kind!=="place"||situation.wakefulness==="asleep"
     ||venue===null)return false;
-  return lived.getWorldPlace(situation.threadId,situation.location.placeRef,{
-    required:false,
-  })?.physicalVenue?.ref===venue;
+  const here=hereOf(lived,situation.threadId,situation.location.placeRef);
+  if(here?.hereRef!==venue)return false;
+  if(here.kind==="private"&&situation.threadId!==here.ownerThreadId
+    &&typeof lived.isInsidePrivatePlace==="function"){
+    return lived.isInsidePrivatePlace({
+      placeRef:here.hereRef,ownerThreadId:here.ownerThreadId,
+      threadId:situation.threadId,at:situation.establishedAt,
+    });
+  }
+  return true;
 }
 
 function continuouslyPresent(lived,threadId,venue,since,at){

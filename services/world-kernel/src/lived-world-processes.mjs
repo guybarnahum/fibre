@@ -125,13 +125,20 @@ export function createLivedWorldProcesses({
         });
         if (later.inserted) await reconciliationRuntime.requestWakeAt(Date.parse(scene.dueAt));
       }
-      const venue = place?.physicalVenue?.ref ?? null;
+      const here = lived.hereOf?.(situation.threadId, situation.location.placeRef) ?? null;
+      const venue = here?.hereRef ?? place?.physicalVenue?.ref ?? null;
+      const visitorAtClosedDoor = here?.kind === "private"
+        && situation.threadId !== here.ownerThreadId
+        && !lived.isInsidePrivatePlace?.({
+          placeRef: here.hereRef, ownerThreadId: here.ownerThreadId,
+          threadId: situation.threadId, at: situation.establishedAt,
+        });
       const reconsiderationWakes = enqueueEnactedSocialReconsideration({
         situation, previous, thread: worldStore.getThread(situation.threadId, { required: false }),
         livedNowStore: lived, experienceStore: store, nextBoundaryAt: nextLivedBoundary(lived, situation),
       });
       for (const dueAt of reconsiderationWakes) await reconciliationRuntime.requestWakeAt(Date.parse(dueAt));
-      if (venue !== null && occurrence?.kind === "arrival") {
+      if (venue !== null && !visitorAtClosedDoor && occurrence?.kind === "arrival") {
         const witnesses = coPresentAtActorArrival(lived, occurrence, venue).slice(0, 2)
           .map((item) => ({ threadId: item.threadId, situationId: item.situationId }));
         // Empty venues do not manufacture company, but a library still has books.

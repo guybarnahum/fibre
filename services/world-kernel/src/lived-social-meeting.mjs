@@ -36,6 +36,7 @@ import { evaluateSalience } from "./salience-gate.mjs";
 import { livedRegulationForLivedHistory } from "./lived-now-regulation.mjs";
 import { feltSocialBody, projectInteroception } from "./interoceptive-cognition.mjs";
 import { createExchangeMeaning } from "./exchange-meaning.mjs";
+import { hereRefOf } from "./place-presence.mjs";
 import {
   COMPANY_LIMIT,
   companySalience,
@@ -306,9 +307,8 @@ export function createSocialMeetingService({
           // Explicit reconsideration already supplies its witnessed start.
           const venue = boundedVenueDiscovery && counterpartyThreadId !== null
             && initiator.situation.location?.kind === "place"
-            ? livedNowStore.getWorldPlace(
-              initiator.thread.threadId, initiator.situation.location.placeRef, { required: false },
-            )?.physicalVenue?.ref ?? null : null;
+            ? hereRefOf(livedNowStore, initiator.thread.threadId, initiator.situation.location.placeRef)
+            : null;
           const decisionVisitSince = visitSince ?? (venue === null || single === null ? null
             : presence.sharedVisitSince(initiator, single.counterparty, venue));
           // Neither person may already be in a conversation with someone else.

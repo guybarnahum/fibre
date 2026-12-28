@@ -74,6 +74,17 @@ import {
   listKnownWorldPublicPlaces,
 } from "./live-world-geography.mjs";
 import {
+  coarsePrivatePlaceForViewer,
+  getKnownPrivatePlace as readKnownPrivatePlace,
+  getPrivateDoorDecision as readPrivateDoorDecision,
+  isInsidePrivatePlace as checkInsidePrivatePlace,
+  learnWorldPrivatePlace,
+  listKnownPrivatePlaces as readKnownPrivatePlaces,
+  listPrivateDoorKnockers as readPrivateDoorKnockers,
+  recordPrivateDoorDecision as writePrivateDoorDecision,
+  resolveHerePlace,
+} from "./place-presence.mjs";
+import {
   CARE_AUTHORITY_RELATION_KINDS,
   LivedNowConflictError,
   LivedNowNotFoundError,
@@ -474,10 +485,35 @@ export class LivedNowStore {
     return learnVisitedWorldPublicPlaces(this.#database, threadId);
   }
 
-  listKnownPublicPlaces(threadId, { limit = 24 } = {}) {
+  listKnownPublicPlaces(threadId, options = {}) {
     this.#requireThread(threadId);
-    return listKnownWorldPublicPlaces(this.#database, threadId, { limit });
+    return listKnownWorldPublicPlaces(this.#database, threadId, options);
   }
+  hereOf(threadId, placeRef) {
+    if (threadId !== null && threadId !== undefined) this.#requireThread(threadId);
+    return resolveHerePlace(this.#database, threadId, placeRef);
+  }
+  learnPrivatePlace(input) {
+    if (this.#readOnly) throw new LivedNowConflictError("read-only World cannot teach a private place");
+    this.#requireThread(input?.threadId);
+    return this.#database.transaction(() => learnWorldPrivatePlace(this.#database, input));
+  }
+  getKnownPrivatePlace(threadId, placeRef) { this.#requireThread(threadId); return readKnownPrivatePlace(this.#database, threadId, placeRef); }
+  listKnownPrivatePlaces(threadId, options) { this.#requireThread(threadId); return readKnownPrivatePlaces(this.#database, threadId, options); }
+  recordPrivateDoorDecision(input) {
+    if (this.#readOnly) throw new LivedNowConflictError("read-only World cannot record a door decision");
+    this.#requireThread(input?.visitorThreadId);
+    if (input?.decidedByKind === "host" && input?.outcome === "opened") {
+      const inside = this.listCurrentVenueSituations({ venueRef: input.placeRef, at: input.decidedAt, limit: 8 });
+      if (!inside.some((s) => s.threadId === input.decidedByRef)) {
+        throw new LivedNowConflictError("host cannot open a private door while not awake inside");
+      }
+    }
+    return this.#database.transaction(() => writePrivateDoorDecision(this.#database, input));
+  }
+  getPrivateDoorDecision(input) { return readPrivateDoorDecision(this.#database, input); }
+  isInsidePrivatePlace(input) { return checkInsidePrivatePlace(this.#database, input); }
+  listPrivateDoorKnockers(input) { return readPrivateDoorKnockers(this.#database, input); }
 
   admitPrivatePlace(candidate) {
     if (this.#readOnly) throw new LivedNowConflictError("read-only World cannot locate a private place");
@@ -543,11 +579,15 @@ export class LivedNowStore {
 
   coarseCurrentPlace(threadId, placeRef) {
     const privatePlace = this.getPrivatePlace(threadId, placeRef);
-    // undefined: no World disclosure authority; null: explicitly hidden.
     if (privatePlace !== null) return coarseWorldPlace(privatePlace);
-    // No home on record: the city World already discloses for this Thread's
-    // own Genesis context (a sibling place admitted at city level), the same
-    // rule the Thread directory uses. A hidden sibling discloses nothing.
+    // Visiting another Thread's home (or a room/yard of a home): coarse locality only,
+    // respecting the owner's hidden setting and never disclosing the home's identity.
+    const privateCoarse = coarsePrivatePlaceForViewer(this.#database, {
+      placeRef,
+      getPrivatePlace: getWorldPrivatePlace,
+      coarsePlace: coarseWorldPlace,
+    });
+    if (privateCoarse !== undefined) return privateCoarse;
     const city = this.#genesisContextCity(threadId, placeRef);
     return city === null ? undefined : Object.freeze({ displayName: `${city.city}, ${city.country}`, region: null });
   }
@@ -607,109 +647,29 @@ export class LivedNowStore {
     return place;
   }
 
-  // -------------------------------------------------------------------------
   // Due-boundary wake queue & frontier queries (delegated to lived-now-store-queries)
-  // -------------------------------------------------------------------------
-
-  getSituation(situationId, options) {
-    return livedNowQueries.getSituation(this.#database, situationId, options);
-  }
-
-  scheduleNextLivedBoundary(input) {
-    return livedNowQueries.scheduleNextLivedBoundary(
-      this.#database, this.#readOnly, (id) => this.getCurrentSituation(id), input,
-    );
-  }
-
-  repairLostLivedBoundaries(options) {
-    return livedNowQueries.repairLostLivedBoundaries(this.#database, this.#readOnly, options);
-  }
-
-  continuityAuditDue(at) {
-    return livedNowQueries.continuityAuditDue(this.#database, at);
-  }
-
-  recordContinuityAudit(options) {
-    return livedNowQueries.recordContinuityAudit(this.#database, this.#readOnly, options);
-  }
-
-  nextLivedBoundaryAt() {
-    return livedNowQueries.nextLivedBoundaryAt(this.#database);
-  }
-
-  listDueLivedBoundaries(options) {
-    return livedNowQueries.listDueLivedBoundaries(this.#database, options);
-  }
-
-  failLivedBoundary(input) {
-    return livedNowQueries.failLivedBoundary(this.#database, this.#readOnly, input);
-  }
-
-  threadLifeRests(threadId) {
-    return livedNowQueries.threadLifeRests(this.#database, threadId);
-  }
-
-  inspectLivedBoundary(threadId) {
-    return livedNowQueries.inspectLivedBoundary(
-      this.#database, this.#readOnly, (id) => this.#requireThread(id), threadId,
-    );
-  }
-
-  settleLivedBoundary(input) {
-    return livedNowQueries.settleLivedBoundary(this.#database, this.#readOnly, input);
-  }
-
-  getCurrentSituation(threadId) {
-    return livedNowQueries.getCurrentSituation(
-      this.#database, (id) => this.#requireThread(id), threadId,
-    );
-  }
-
-  getSituationAt(threadId, at) {
-    return livedNowQueries.getSituationAt(
-      this.#database, (id) => this.#requireThread(id), threadId, at,
-    );
-  }
-
-  listSituationsDuring(threadId, from, to) {
-    return livedNowQueries.listSituationsDuring(
-      this.#database, (id) => this.#requireThread(id), threadId, from, to,
-    );
-  }
-
-  getPreviousSituation(threadId, before) {
-    return livedNowQueries.getPreviousSituation(
-      this.#database, (id) => this.#requireThread(id), threadId, before,
-    );
-  }
-
-  listRecentSituations(threadId, options) {
-    return livedNowQueries.listRecentSituations(
-      this.#database, (id) => this.#requireThread(id), threadId, options,
-    );
-  }
-
-  listCurrentSituations(options) {
-    return livedNowQueries.listCurrentSituations(this.#database, options);
-  }
-
-  listCurrentVenueSituations(options) {
-    return livedNowQueries.listCurrentVenueSituations(this.#database, options);
-  }
-
-  listRecentCurrentSituations(options) {
-    return livedNowQueries.listRecentCurrentSituations(this.#database, options);
-  }
-
-  listLocatedGenesisContexts(threadIds) {
-    return livedNowQueries.listLocatedGenesisContexts(this.#database, threadIds);
-  }
-
-  listCurrentLocationEvidence(options) {
-    return livedNowQueries.listCurrentLocationEvidence(
-      this.#database, (id, ref, opts) => this.getWorldPlace(id, ref, opts), options,
-    );
-  }
+  getSituation(situationId, options) { return livedNowQueries.getSituation(this.#database, situationId, options); }
+  scheduleNextLivedBoundary(input) { return livedNowQueries.scheduleNextLivedBoundary(this.#database, this.#readOnly, (id) => this.getCurrentSituation(id), input); }
+  repairLostLivedBoundaries(options) { return livedNowQueries.repairLostLivedBoundaries(this.#database, this.#readOnly, options); }
+  continuityAuditDue(at) { return livedNowQueries.continuityAuditDue(this.#database, at); }
+  recordContinuityAudit(options) { return livedNowQueries.recordContinuityAudit(this.#database, this.#readOnly, options); }
+  nextLivedBoundaryAt() { return livedNowQueries.nextLivedBoundaryAt(this.#database); }
+  listDueLivedBoundaries(options) { return livedNowQueries.listDueLivedBoundaries(this.#database, options); }
+  failLivedBoundary(input) { return livedNowQueries.failLivedBoundary(this.#database, this.#readOnly, input); }
+  threadLifeRests(threadId) { return livedNowQueries.threadLifeRests(this.#database, threadId); }
+  inspectLivedBoundary(threadId) { return livedNowQueries.inspectLivedBoundary(this.#database, this.#readOnly, (id) => this.#requireThread(id), threadId); }
+  settleLivedBoundary(input) { return livedNowQueries.settleLivedBoundary(this.#database, this.#readOnly, input); }
+  getCurrentSituation(threadId) { return livedNowQueries.getCurrentSituation(this.#database, (id) => this.#requireThread(id), threadId); }
+  getSituationAt(threadId, at) { return livedNowQueries.getSituationAt(this.#database, (id) => this.#requireThread(id), threadId, at); }
+  listSituationsDuring(threadId, from, to) { return livedNowQueries.listSituationsDuring(this.#database, (id) => this.#requireThread(id), threadId, from, to); }
+  getPreviousSituation(threadId, before) { return livedNowQueries.getPreviousSituation(this.#database, (id) => this.#requireThread(id), threadId, before); }
+  listRecentSituations(threadId, options) { return livedNowQueries.listRecentSituations(this.#database, (id) => this.#requireThread(id), threadId, options); }
+  listCurrentSituations(options) { return livedNowQueries.listCurrentSituations(this.#database, options); }
+  listCurrentVenueSituations(options) { return livedNowQueries.listCurrentVenueSituations(this.#database, options); }
+  listCurrentHereSituations(options) { return livedNowQueries.listCurrentVenueSituations(this.#database, options); }
+  listRecentCurrentSituations(options) { return livedNowQueries.listRecentCurrentSituations(this.#database, options); }
+  listLocatedGenesisContexts(threadIds) { return livedNowQueries.listLocatedGenesisContexts(this.#database, threadIds); }
+  listCurrentLocationEvidence(options) { return livedNowQueries.listCurrentLocationEvidence(this.#database, (id, ref, opts) => this.getWorldPlace(id, ref, opts), options); }
 
   // -------------------------------------------------------------------------
   // Enacting CurrentSituation (append-only + frontier advance + venue learning)

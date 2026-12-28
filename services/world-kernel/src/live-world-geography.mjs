@@ -10,6 +10,7 @@ import {worldSchemaReady} from "./world-state-storage.mjs";
 import {normalizeVenueSchedule} from "./venue-schedule.mjs";
 import {normalizeShelves} from "./venue-shelves.mjs";
 import {MOVE_MS} from "./place-containment.mjs";
+import {createPlacePresenceTables,getKnownPrivatePlace} from "./place-presence.mjs";
 
 const WORLD_PLACE_AUTHORITY="world-public-place-v1";
 const PRIVATE_PLACE_AUTHORITY="world-private-place-v1";
@@ -88,6 +89,7 @@ export function createLiveWorldGeographyTables(db){
   db.exec(`CREATE INDEX IF NOT EXISTS idx_world_public_places_discovery
     ON world_public_places(country_code,locality,place_ref)
     WHERE json_extract(discovery_json,'$.listed')=1`);
+  createPlacePresenceTables(db);
 }
 
 function placeKey(value){return text("World place name",value).normalize("NFKC").toLocaleLowerCase("en-US");}
@@ -106,7 +108,11 @@ export function getWorldPlaceEntity(db,threadId,placeRef){
   const row=db.prepare(`SELECT p.record_json,p.record_digest
     FROM world_places p JOIN thread_known_places k ON k.place_ref=p.place_ref
     WHERE p.place_ref=? AND k.thread_id=?`).get(placeRef,threadId);
-  return stored(row,"World place",worldSchemaReady(db));
+  const place=stored(row,"World place",worldSchemaReady(db));
+  if(place!==null&&place.placeKind==="place"&&place.ownerThreadId&&place.ownerThreadId!==threadId){
+    return getKnownPrivatePlace(db,threadId,place.ref)===null?null:place;
+  }
+  return place;
 }
 
 export function listKnownWorldPlaces(db,threadId,{limit=24}={}){
@@ -365,15 +371,47 @@ export function learnVisitedWorldPublicPlaces(db,threadId){
     WHERE r.thread_id=? AND json_extract(r.record_json,'$.phase')='at_place'`).run(threadId).changes;
 }
 
-export function listKnownWorldPublicPlaces(db,threadId,{limit=24}={}){
+// Order known public places by local relevance (own known neighbourhood or
+// requested parent first, then recent visits when supplied, then locality and
+// display name) rather than hash order, so growing place lists never drop local
+// or recently visited places by SHA-256 prefix.
+export function listKnownWorldPublicPlaces(db,threadId,{limit=24,nearParentRef=null,recentPlaceRefs=null}={}){
   assertId("known venues Thread",threadId);
   if(!Number.isSafeInteger(limit)||limit<1||limit>64){
     throw new TypeError("known World public places need bounded limit");
   }
-  return Object.freeze(db.prepare(`SELECT p.record_json,p.record_digest,p.discovery_json,p.appearance_json
+  const hasRecent=Array.isArray(recentPlaceRefs)&&recentPlaceRefs.length>0;
+  const recentRank=hasRecent?new Map(recentPlaceRefs.map((ref,idx)=>[ref,idx])):null;
+  const sql=`SELECT p.place_ref,p.locality,p.record_json,p.record_digest,p.discovery_json,p.appearance_json,
+      CASE
+        WHEN ? IS NOT NULL AND json_extract(p.record_json,'$.parentRef')=? THEN 0
+        WHEN EXISTS (
+          SELECT 1 FROM thread_known_places kh
+          JOIN world_places hp ON hp.place_ref=kh.place_ref
+          WHERE kh.thread_id=k.thread_id
+            AND json_extract(hp.record_json,'$.placeKind')='neighbourhood'
+            AND hp.place_ref=json_extract(p.record_json,'$.parentRef')
+        ) THEN 1
+        ELSE 2
+      END AS near_rank
     FROM thread_known_places k JOIN world_public_places p ON p.place_ref=k.place_ref
-    WHERE k.thread_id=? ORDER BY p.place_ref LIMIT ?`).all(threadId,limit)
-    .map(row=>publicPlaceFromRow(row,db)));
+    WHERE k.thread_id=?
+    ORDER BY near_rank ASC,p.locality COLLATE NOCASE,json_extract(p.record_json,'$.displayName') COLLATE NOCASE,p.place_ref
+    LIMIT ?`;
+  const fetchLimit=hasRecent?Math.min(64,Math.max(limit*2,48)):limit;
+  const rows=db.prepare(sql).all(nearParentRef,nearParentRef,threadId,fetchLimit);
+  if(recentRank!==null){
+    rows.sort((a,b)=>{
+      const ra=recentRank.get(a.place_ref);
+      const rb=recentRank.get(b.place_ref);
+      const ha=ra!==undefined?0:1;
+      const hb=rb!==undefined?0:1;
+      if(ha!==hb)return ha-hb;
+      if(ra!==undefined&&rb!==undefined&&ra!==rb)return ra-rb;
+      return a.near_rank-b.near_rank;
+    });
+  }
+  return Object.freeze(rows.slice(0,limit).map(row=>publicPlaceFromRow(row,db)));
 }
 
 export function getWorldPublicPlace(db,placeRef){

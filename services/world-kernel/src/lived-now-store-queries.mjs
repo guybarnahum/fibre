@@ -39,6 +39,11 @@ import {
   situationFromRow,
   worldPlaceEvidence,
 } from "./lived-now-store-schema.mjs";
+import {
+  foldPrivatePlaceRoot,
+  isInsidePrivatePlace,
+  privatePlaceMemberRefs,
+} from "./place-presence.mjs";
 
 // ---------------------------------------------------------------------------
 // Due lived-boundary wake queue & daily continuity audit
@@ -381,7 +386,69 @@ export function listCurrentSituations(database, { at, livingOnly = false, includ
   });
 }
 
-// The venue index narrows the search; the result limit applies only after
+// One "here" co-presence index across public venues (`venue_*`) and private
+// places (`wpl_*`, folding a home's rooms and yard to the home root). At a
+// private place, only the owner and visitors whose door was opened for this
+// visit are co-present inside; visitors still at the door stay outside.
+function listCurrentPrivatePlaceSituations(database, { placeRef, at, limit, excludeThreadId }) {
+  if (!worldTableExists(database, "world_places")) return [];
+  const rawRow = database.prepare("SELECT record_json FROM world_places WHERE place_ref=?").get(placeRef);
+  if (!rawRow) return [];
+  const root = foldPrivatePlaceRoot(database, JSON.parse(rawRow.record_json));
+  if (root === null) return [];
+  const members = privatePlaceMemberRefs(database, root.ref, root.ownerThreadId);
+  const placeholders = members.map(() => "?").join(",");
+  const frontierRows = database.prepare(`
+    SELECT f.situation_id,f.thread_id AS thread_id,f.established_at,f.record_json,f.record_digest
+    FROM current_situation_frontier f
+    JOIN threads t ON t.thread_id=f.thread_id
+    WHERE f.place_ref IN (${placeholders})
+      AND f.established_at<=?
+      AND (? IS NULL OR f.thread_id<>?)
+      AND COALESCE(f.wakefulness,'unknown')<>'asleep'
+      AND t.status<>'retired'
+      AND NOT EXISTS (SELECT 1 FROM thread_life_rest life_rest WHERE life_rest.thread_id=f.thread_id)
+    ORDER BY f.thread_id LIMIT ?
+  `).all(...members, at, excludeThreadId, excludeThreadId, limit * 2);
+
+  const memberSet = new Set(members);
+  const futureRows = database.prepare(`
+    SELECT s.situation_id,s.thread_id,s.established_at,s.record_json,s.record_digest
+    FROM current_situation_frontier f
+    JOIN threads t ON t.thread_id=f.thread_id
+    JOIN current_situation_records s ON s.situation_id=(
+      SELECT latest.situation_id FROM current_situation_records latest
+      WHERE latest.thread_id=f.thread_id AND latest.established_at<=?
+      ORDER BY latest.established_at DESC,latest.situation_id DESC LIMIT 1
+    )
+    WHERE f.established_at>?
+      AND (? IS NULL OR f.thread_id<>?)
+      AND json_extract(s.record_json,'$.location.kind')='place'
+      AND COALESCE(json_extract(s.record_json,'$.wakefulness'),'unknown')<>'asleep'
+      AND t.status<>'retired'
+      AND NOT EXISTS (SELECT 1 FROM thread_life_rest life_rest WHERE life_rest.thread_id=f.thread_id)
+    ORDER BY s.thread_id
+  `).all(at, at, excludeThreadId, excludeThreadId)
+    .filter((row) => memberSet.has(JSON.parse(row.record_json).location?.placeRef));
+
+  const trusted = worldSchemaReady(database);
+  const present = new Map();
+  for (const row of [...frontierRows, ...futureRows]) {
+    if (present.has(row.thread_id)) continue;
+    if (!isInsidePrivatePlace(database, {
+      placeRef: root.ref,
+      ownerThreadId: root.ownerThreadId,
+      threadId: row.thread_id,
+      at,
+    })) {
+      continue;
+    }
+    present.set(row.thread_id, situationFromRow(row, trusted));
+  }
+  return [...present.values()].sort((a, b) => a.threadId.localeCompare(b.threadId)).slice(0, limit);
+}
+
+// The venue/here index narrows the search; the result limit applies only after
 // resolving each Thread's latest enacted presence, not to historical bindings.
 export function listCurrentVenueSituations(database, { venueRef, at, limit = 8, excludeThreadId = null } = {}) {
   assertId("shared venue reference", venueRef);
@@ -389,6 +456,9 @@ export function listCurrentVenueSituations(database, { venueRef, at, limit = 8, 
   if (excludeThreadId !== null) assertId("excluded venue Thread", excludeThreadId);
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 16) {
     throw new TypeError("venue presence limit must be 1-16");
+  }
+  if (venueRef.startsWith("wpl_")) {
+    return listCurrentPrivatePlaceSituations(database, { placeRef: venueRef, at, limit, excludeThreadId });
   }
   const rows = database.prepare(`
     SELECT s.situation_id,s.thread_id,s.established_at,s.record_json,s.record_digest

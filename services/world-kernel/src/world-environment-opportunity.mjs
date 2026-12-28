@@ -8,6 +8,7 @@ import { genesisPlaceLabel } from "./genesis-place-presentation.mjs";
 import { admitEncounterAttention } from "./lived-encounter-attention.mjs";
 import { createEncounterVisualization } from "./lived-encounter-visualization.mjs";
 import { placeForSituation } from "./lived-environmental-encounter.mjs";
+import { hereOf } from "./place-presence.mjs";
 import {
   assertExactKeys,assertNonEmpty,assertPlainObject,canonicalJson,sha256,
 } from "./persistence-common.mjs";
@@ -213,11 +214,21 @@ export function createWorldEnvironmentOpportunity({
             const origin=timed
               ?observedPlace(livedNowStore,opportunity.threadId,
                 situation.location.placeRef,opportunity.threadId):null;
+            const originHere=timed
+              ?hereOf(livedNowStore,opportunity.threadId,situation.location.placeRef):null;
             const physicalVenue=origin?.physicalVenue??null;
-            const venueCandidates=timed&&physicalVenue!==null
+            const coPresenceKey=physicalVenue?.ref
+              ??(originHere?.kind==="private"
+                &&(typeof livedNowStore.isInsidePrivatePlace!=="function"
+                  ||livedNowStore.isInsidePrivatePlace({
+                    placeRef:originHere.hereRef,ownerThreadId:originHere.ownerThreadId,
+                    threadId:opportunity.threadId,at:opportunity.dueAt,
+                  }))
+                ?originHere.hereRef:null);
+            const venueCandidates=timed&&coPresenceKey!==null
               &&typeof livedNowStore.listCurrentVenueSituations==="function"
               ?livedNowStore.listCurrentVenueSituations({
-                venueRef:physicalVenue.ref,at:opportunity.dueAt,limit:8,
+                venueRef:coPresenceKey,at:opportunity.dueAt,limit:8,
               }):[];
             const venueObservers=venueCandidates.filter((item)=>
               item.location?.kind==="place"
@@ -233,10 +244,9 @@ export function createWorldEnvironmentOpportunity({
                   &&(opportunity.kind==="stay"
                     ?Date.parse(opportunity.dueAt)>Date.parse(situation.establishedAt)
                     :age<=FRESH_MS));
-            // A private scene can only expose its owner. A verified shared
-            // venue uses the presence index, including long-stayers; recent
-            // exterior situations may additionally witness a distant event
-            // when the World author finds actual perceptibility.
+            // A private scene exposes only people actually inside (owner and
+            // visitors whose door was opened). A verified public venue uses the
+            // presence index plus recent exterior situations for distant events.
             const recentCandidates=eligible&&physicalVenue!==null
               ?livedNowStore.listRecentCurrentSituations({
                 at:opportunity.dueAt,
@@ -244,11 +254,15 @@ export function createWorldEnvironmentOpportunity({
                 limit:8,
               }):[];
             const byThread=new Map();
+            const privateInsideIds=originHere?.kind==="private"
+              ?new Set(venueObservers.map((item)=>item.threadId))
+              :null;
             for(const candidate of [current,...venueCandidates,...recentCandidates]){
               if(candidate?.location?.kind!=="place"
                 ||candidate.wakefulness==="asleep"
                 ||Date.parse(candidate.establishedAt)>Date.parse(opportunity.dueAt))continue;
-              if(physicalVenue===null&&candidate.threadId!==opportunity.threadId)continue;
+              if(physicalVenue===null&&candidate.threadId!==opportunity.threadId
+                &&!(privateInsideIds?.has(candidate.threadId)))continue;
               if(!byThread.has(candidate.threadId))byThread.set(candidate.threadId,candidate);
               if(byThread.size===8)break;
             }

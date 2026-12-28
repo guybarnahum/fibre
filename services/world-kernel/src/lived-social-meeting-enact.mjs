@@ -33,6 +33,7 @@ import { feltSocialBody } from "./interoceptive-cognition.mjs";
 import { observablePerson } from "./world-observable-person.mjs";
 import { selectDevelopedSelfEvidence } from "./interior-cognition.mjs";
 import { admitMeetingProposal } from "./appointments.mjs";
+import { hereOf, hereRefOf } from "./place-presence.mjs";
 import { bookInHand } from "./scene-glance.mjs";
 import { recentExchanges } from "./engagement.mjs";
 import { namedGround } from "./repeated-ground.mjs";
@@ -99,7 +100,9 @@ export async function enactSmallSocialAct(deps, { initiator, counterparty, at, s
   const place = currentLeft.situation.location?.kind === "place"
     ? livedNowStore.getWorldPlace(currentLeft.thread.threadId,
       currentLeft.situation.location.placeRef, { required: false }) : null;
-  const venue = place?.physicalVenue?.ref ?? null;
+  const here = currentLeft.situation.location?.kind === "place"
+    ? hereOf(livedNowStore, currentLeft.thread.threadId, currentLeft.situation.location.placeRef) : null;
+  const venue = here?.hereRef ?? place?.physicalVenue?.ref ?? null;
   const gesture = initiation.act === "acknowledge";
   const description = observablePerson({
     threadId: currentLeft.thread.threadId,
@@ -276,13 +279,12 @@ export async function formAcceptedEncounter(deps, {
 
   // The book a participant has in hand here, which anyone can see.
   const inHand = (participant) => {
-    const place = participant.situation.location?.kind === "place"
-      ? livedNowStore.getWorldPlace?.(participant.thread.threadId, participant.situation.location.placeRef,
-        { required: false }) : null;
+    const venueRef = participant.situation.location?.kind === "place"
+      ? hereRefOf(livedNowStore, participant.thread.threadId, participant.situation.location.placeRef) : null;
     const book = bookInHand({
       experienceStore,
       threadId: participant.thread.threadId,
-      venueRef: place?.physicalVenue?.ref ?? null,
+      venueRef,
       at,
     });
     return book === null ? null : `"${book.title}" by ${book.by}`;
@@ -582,6 +584,10 @@ export async function formAcceptedEncounter(deps, {
     ? livedNowStore.getWorldPlace?.(
       initiator.thread.threadId, latestInitiator.situation.location.placeRef, { required: false },
     ) ?? null : null;
+  const latestHere = latestInitiator.situation.location?.kind === "place"
+    ? hereOf(livedNowStore, initiator.thread.threadId, latestInitiator.situation.location.placeRef) : null;
+  const acquaintanceVenue = place?.physicalVenue
+    ?? (latestHere?.kind === "private" ? { ref: latestHere.hereRef, displayName: "a private home" } : null);
   if (continuation === null) {
     recordWorldAcquaintance({
       situatedLifeStore,
@@ -591,7 +597,7 @@ export async function formAcceptedEncounter(deps, {
       initiatorThreadId: initiator.thread.threadId,
       counterpartyThreadId: counterparty.thread.threadId,
       at,
-      venue: place?.physicalVenue ?? null,
+      venue: acquaintanceVenue,
     });
   }
 

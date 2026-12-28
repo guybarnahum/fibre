@@ -7,6 +7,7 @@ import { createEncounterVisualization } from "./lived-encounter-visualization.mj
 import { queueThreadExperienceConsolidation } from "./lived-experience-consolidation-queue.mjs";
 import { planningLocalityForPlace,planningPublicDiscoveries } from "./lived-now-service.mjs";
 import { assertPlainObject,canonicalJson,sha256 } from "./persistence-common.mjs";
+import { hereOf, hereRefOf } from "./place-presence.mjs";
 
 // Appointments: two Threads agree in conversation to meet at a place and time
 // (the time door). Each later decides for itself whether to go; World reads
@@ -117,12 +118,27 @@ export async function admitMeetingProposal({encounterStory,threads,livedNowStore
   const resolved=await resolveProposal({thread:proposer,proposal,places,at,earliest,latest,modelAdapter});
   if(resolved===null)return Object.freeze({outcome:"unresolved"});
   // Being told where is learning a place, whether or not one agrees to go.
-  livedNowStore.learnPublicPlace(partner.threadId,resolved.place.ref);
+  // Public venues enter `thread_known_places`; private places (e.g. a home)
+  // carry factual provenance in `thread_known_private_places` (N1).
+  const resolvedHere=hereOf(livedNowStore,proposer.threadId,resolved.place.ref);
+  const hereRef=resolvedHere?.hereRef??resolved.place.physicalVenue?.ref??resolved.place.ref;
+  if(resolved.place.physicalVenue?.ref){
+    livedNowStore.learnPublicPlace(partner.threadId,resolved.place.ref);
+  }else if(typeof livedNowStore.learnPrivatePlace==="function"){
+    livedNowStore.learnPrivatePlace({
+      threadId:partner.threadId,
+      placeRef:resolved.place.ref,
+      learnedHow:"proposal",
+      learnedFromThreadId:proposer.threadId,
+      sourceRef:encounterStory.encounterId,
+      learnedAt:at,
+    });
+  }
   if(proposal.agreedBy!==partner.threadId)return Object.freeze({outcome:"proposed",placeRef:resolved.place.ref});
   const appointment=experienceStore.recordAppointment({
     appointmentId:`apt_${sha256(canonicalJson({encounterRef:encounterStory.encounterId})).slice(0,32)}`,
     proposerThreadId:proposer.threadId,partnerThreadId:partner.threadId,
-    placeRef:resolved.place.ref,venueRef:resolved.place.physicalVenue.ref,
+    placeRef:resolved.place.ref,venueRef:hereRef,
     placeName:resolved.place.displayName,startsAt:resolved.startsAt,agreedAt:at,
     encounterRef:encounterStory.encounterId,
   });
@@ -153,9 +169,12 @@ export function appointmentsForPlanning({experienceStore,livedNowStore,embodimen
 function wasThere(livedNowStore,threadId,appointment){
   const from=new Date(Date.parse(appointment.startsAt)-APPOINTMENT_EARLY_MS).toISOString();
   const to=new Date(Date.parse(appointment.startsAt)+APPOINTMENT_LATE_MS).toISOString();
-  return livedNowStore.listSituationsDuring(threadId,from,to).some(situation=>
-    situation.location?.kind==="place"&&situation.location.placeRef===appointment.placeRef
-    &&situation.wakefulness!=="asleep");
+  return livedNowStore.listSituationsDuring(threadId,from,to).some(situation=>{
+    if(situation.location?.kind!=="place"||situation.wakefulness==="asleep")return false;
+    if(situation.location.placeRef===appointment.placeRef)return true;
+    const here=hereRefOf(livedNowStore,threadId,situation.location.placeRef);
+    return here!==null&&here===appointment.venueRef;
+  });
 }
 
 // Each party's plain experience of the outcome: a fact, never its meaning.

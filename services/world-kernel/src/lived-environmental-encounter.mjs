@@ -13,6 +13,7 @@ import {
   sha256,
 } from "./persistence-common.mjs";
 import { placeEpisodeRevisionRef } from "./situated-life-evidence.mjs";
+import { hereOf } from "./place-presence.mjs";
 
 const MEMORY_LIMIT = 6;
 const SHARED_WORLD_FOLLOWUP_DELAY_MS = 30 * 60_000;
@@ -139,16 +140,18 @@ function existingEnvironmentalStory(experienceStore, threadId, situation, at) {
 function sharedObservers(context, at, livedNowStore) {
   const situation=context.situation;
   if(situation.location?.kind!=="place")return null;
-  const place=livedNowStore.getWorldPlace(
-    context.thread.threadId,situation.location.placeRef,{required:false},
-  );
-  const venueRef=place?.physicalVenue?.ref;
-  if(typeof venueRef!=="string")return null;
+  const here=hereOf(livedNowStore,context.thread.threadId,situation.location.placeRef);
+  if(here===null)return null;
+  if(here.kind==="private"&&typeof livedNowStore.isInsidePrivatePlace==="function"
+    &&!livedNowStore.isInsidePrivatePlace({
+      placeRef:here.hereRef,ownerThreadId:here.ownerThreadId,
+      threadId:context.thread.threadId,at,
+    }))return null;
   const others=livedNowStore.listCurrentVenueSituations({
-    venueRef,at,limit:1,excludeThreadId:context.thread.threadId,
+    venueRef:here.hereRef,at,limit:1,excludeThreadId:context.thread.threadId,
   });
   return Object.freeze({
-    placeRef:venueRef,
+    placeRef:here.hereRef,
     presence:Object.freeze([
       {threadId:context.thread.threadId,situationId:situation.situationId},
       ...others.map((other)=>({threadId:other.threadId,situationId:other.situationId})),

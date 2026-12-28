@@ -53,6 +53,8 @@ const SOCIAL_INITIATION_ADAPTER = Object.freeze({
 export function meetingPresenceCompatible(left, right, {
   leftWorldPlaces = [],
   rightWorldPlaces = [],
+  leftHere = undefined,
+  rightHere = undefined,
 } = {}) {
   assertPlainObject("left current situation", left);
   assertPlainObject("right current situation", right);
@@ -60,6 +62,10 @@ export function meetingPresenceCompatible(left, right, {
     && left.mediatedContext.trim() !== ""
     && left.mediatedContext === right.mediatedContext) return true;
   if (left.location?.kind !== "place" || right.location?.kind !== "place") return false;
+
+  if (leftHere !== undefined || rightHere !== undefined) {
+    return typeof leftHere?.hereRef === "string" && leftHere.hereRef === rightHere?.hereRef;
+  }
 
   const leftVenue=leftWorldPlaces.find((place)=>
     place.ref===left.location.placeRef)?.physicalVenue?.ref;
