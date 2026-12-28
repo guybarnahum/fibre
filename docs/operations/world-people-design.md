@@ -92,6 +92,10 @@ Grounded in `regenesis-livelihood` (`8 Threads × 3 days = 24 Thread-days`): bas
 
 **What would break the budget (explicitly forbidden):** uncapped multi-turn World-person chats (4 talks × 6 turns adds +$0.40/Thread-day alone), scanning `encounter_story_records` for shared history, or reading `world_people` per regulation frame without `BodyReadCache`.
 
+## The life around a Thread
+
+Neighbourhood texture, shared neighbourhoods, the wider world, stories at home, heroes and views moved by life: `docs/operations/life-around-design.md` (G, Dec 28).
+
 ## Slices, order, and gates
 
 **Order: `P0 → P1 → P2 → M1 → P3`.** Fix Thread-to-Thread vitality (M1) *before* spending tokens on World-person talk (P3), so P2 solves silent homes/workplaces at ~$0 extra cost, M1 proves Threads meet and enrich each other weekly without P3 masking or crowding them out, and P3 adds bounded talk on top of a healthy baseline.
