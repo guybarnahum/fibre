@@ -52,7 +52,7 @@ export const PEOPLE_SCHEMA = Object.freeze({
 
 export const SYSTEM_PROMPT = `You are Fibre's World. Name the regulars of one neighbourhood of a real city: the people who are at its common places day after day, whom anyone who lives there comes to know by sight and then by name.
 places are the neighbourhood's common places with their hours; residentsSay is how households living there describe it. For the places that have them, give the one to three people who keep or work them or are always there, as this city's people really are: not every place has regulars, and not every regular works there.
-Invent ordinary people with names that fit this city, its faiths and its languages; never a real private person, and never a famous one.
+Invent ordinary people with names that fit this city, its faiths and its languages; never a real private person, and never a famous one. Every name is new: no given name and family name together that is in avoidNames, and no two of them sharing a full name.
 placeDisplayName: exactly one of the places' displayName.
 role: what they are at that place, in a few words, as a neighbour would say it.
 manner: how they are with people there, in one plain sentence a neighbour could say of them; people differ, and not everyone is pleasant.
@@ -62,7 +62,8 @@ holds: zero to two things they hold true about ordinary life, as they would say 
 Return JSON matching the supplied schema.`;
 
 // The authored regulars, checked as World will admit them; throws on any defect.
-export function checkedPeople(output, { places }) {
+export function checkedPeople(output, { places, avoidNames = [] }) {
+  const avoided = new Set([...avoidNames].map((name) => name.trim().toLowerCase()));
   const byName = new Map(places.map((place) => [place.displayName.trim().toLowerCase(), place]));
   const seen = new Set();
   return output.people.map((person, i) => {
@@ -70,6 +71,9 @@ export function checkedPeople(output, { places }) {
     if (place === undefined) throw new TypeError(`people[${i}] is at ${person.placeDisplayName}, not one of the neighbourhood's places`);
     const key = person.displayName.trim().toLowerCase();
     if (seen.has(key)) throw new TypeError(`people[${i}] repeats ${person.displayName}`);
+    if (avoided.has(key)) {
+      throw new TypeError(`people[${i}] ${person.displayName} is already someone else in Fibre`);
+    }
     seen.add(key);
     if (!windowsWithinOpeningHours(person.presenceWindows, place.openingHours)) {
       throw new TypeError(`people[${i}] ${person.displayName} is at ${place.displayName} outside its hours`);
@@ -100,15 +104,22 @@ export async function neighbourhoodPlacesFiles(root) {
 }
 
 // One neighbourhood's regulars, authored and checked (no file written).
-export async function authorNeighbourhoodPeople({ record, residentsSay = [], adapter }) {
+// A defect found in checking is told back once, as a person would be told what
+// was wrong with what they wrote; a second defect leaves the neighbourhood
+// without regulars for now (the caller says so and goes on).
+export async function authorNeighbourhoodPeople({ record, residentsSay = [], avoidNames = [], adapter }) {
   const places = record.places.map((place) => ({ displayName: place.displayName, kind: place.kind, description: place.description,
     openingHours: place.openingHours }));
-  const result = await adapter.invoke({ systemPrompt: SYSTEM_PROMPT,
-    input: { neighbourhood: record.neighbourhood, subCity: record.subCity ?? null, city: record.locality, country: record.country, residentsSay, places },
-    responseSchema: PEOPLE_SCHEMA, promptRef: "world.place-people@1", latency: "minutes",
-    clientRequestId: `neighbourhood-people_${[record.countryCode, record.locality, record.subCity ?? "", record.neighbourhood].join("-")
-      .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").slice(0, 80)}` });
-  return checkedPeople(result.output, { places: record.places });
+  const ask = async (defect) => {
+    const result = await adapter.invoke({ systemPrompt: SYSTEM_PROMPT,
+      input: { neighbourhood: record.neighbourhood, subCity: record.subCity ?? null, city: record.locality, country: record.country, residentsSay, places,
+        avoidNames: [...avoidNames], ...(defect === null ? {} : { previousAttemptRejected: defect }) },
+      responseSchema: PEOPLE_SCHEMA, promptRef: "world.place-people@2", latency: "minutes",
+      clientRequestId: `neighbourhood-people_${[record.countryCode, record.locality, record.subCity ?? "", record.neighbourhood, defect === null ? "" : "again"].join("-")
+        .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").slice(0, 90)}` });
+    return checkedPeople(result.output, { places: record.places, avoidNames });
+  };
+  try { return await ask(null); } catch (error) { return ask(error.message); }
 }
 
 async function main(argv) {
@@ -124,10 +135,27 @@ async function main(argv) {
   const raw = lab === null ? [] : JSON.parse(await readFile(join(resolve(lab), "candidates.json"), "utf8"));
   const said = new Map(neighbourhoodsOf(Array.isArray(raw) ? raw : raw.candidates ?? [])
     .map((at) => [[at.locality, at.subCity ?? "", at.neighbourhood].join("|").toLowerCase(), at.residentsSay]));
-  for (const { peopleFile, record } of await neighbourhoodPlacesFiles(root)) {
+  // Names already someone in Fibre: the lab's Threads and their households,
+  // and every regular already authored, so no one is two people.
+  const avoidNames = new Set();
+  for (const candidate of Array.isArray(raw) ? raw : raw.candidates ?? []) {
+    for (const name of [candidate.civil?.name, ...(candidate.household?.members ?? []).map((member) => member.name)]) {
+      if (typeof name === "string" && name.trim() !== "") avoidNames.add(name.trim());
+    }
+  }
+  const files = await neighbourhoodPlacesFiles(root);
+  for (const { peopleFile } of files) {
+    if (existsSync(peopleFile) && !argv.includes("--force")) {
+      for (const person of JSON.parse(await readFile(peopleFile, "utf8")).people ?? []) avoidNames.add(person.displayName);
+    }
+  }
+  for (const { peopleFile, record } of files) {
     if (existsSync(peopleFile) && !argv.includes("--force")) { console.log(`kept     ${peopleFile.replace(`${root}/`, "")} (exists; --force to author again)`); continue; }
     const residentsSay = said.get([record.locality, record.subCity ?? "", record.neighbourhood].join("|").toLowerCase()) ?? [];
-    const people = await authorNeighbourhoodPeople({ record, residentsSay, adapter });
+    let people;
+    try { people = await authorNeighbourhoodPeople({ record, residentsSay, avoidNames, adapter }); }
+    catch (error) { console.log(`skipped  ${peopleFile.replace(`${root}/`, "")}: ${error.message}`); continue; }
+    for (const person of people) avoidNames.add(person.displayName);
     const out = { schema: SCHEMA, neighbourhood: record.neighbourhood, subCity: record.subCity ?? null, locality: record.locality,
       country: record.country, countryCode: record.countryCode,
       evidence: `authored by ${spec.provider}:${spec.model} on ${new Date().toISOString().slice(0, 10)}; invented ordinary people; review and correct freely`,

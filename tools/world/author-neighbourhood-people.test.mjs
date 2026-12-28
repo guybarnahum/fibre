@@ -15,4 +15,20 @@ test("a neighbourhood's regulars are checked as World will admit them: at one of
   assert.throws(() => checkedPeople({ people: [person("Almaz Tadesse", { presenceWindows: [{ days: [0], from: "08:00", to: "10:00" }] })] },
     { places: [coffeeRoom] }), /outside its hours/u);
   assert.equal(PEOPLE_SCHEMA.properties.people.items.properties.holds.maxItems, 2);
+  assert.throws(() => checkedPeople({ people: [person("Fatuma Ali")] }, { places: [coffeeRoom], avoidNames: ["fatuma ali"] }), /already someone else/u);
+});
+
+test("a rejected attempt is told back once; a second defect gives up on that neighbourhood", async () => {
+  const { authorNeighbourhoodPeople } = await import("./author-neighbourhood-people.mjs");
+  const record = { neighbourhood: "Kazanchis", subCity: "Kirkos", locality: "Addis Ababa", country: "Ethiopia", countryCode: "ET", places: [coffeeRoom] };
+  const inputs = [];
+  const answers = [[person("Almaz Tadesse", { presenceWindows: [{ days: [0], from: "08:00", to: "10:00" }] })], [person("Almaz Tadesse")]];
+  const adapter = { invoke: async (request) => { inputs.push(request.input); return { output: { people: answers[inputs.length - 1] } }; } };
+  const people = await authorNeighbourhoodPeople({ record, avoidNames: ["Hawa Kedir"], adapter });
+  assert.equal(people[0].displayName, "Almaz Tadesse");
+  assert.equal(inputs[0].previousAttemptRejected, undefined);
+  assert.match(inputs[1].previousAttemptRejected, /outside its hours/u);
+  assert.deepEqual(inputs[1].avoidNames, ["Hawa Kedir"]);
+  const never = { invoke: async () => ({ output: { people: answers[0] } }) };
+  await assert.rejects(authorNeighbourhoodPeople({ record, adapter: never }), /outside its hours/u);
 });
