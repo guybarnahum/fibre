@@ -107,6 +107,37 @@ export function householdHomeWith({ threadId, situation, at, livedNowStore, cach
   if (!reads.homes.has(homeKey)) reads.homes.set(homeKey, homeOf({ threadId, placeRef: situation.location.placeRef, livedNowStore }));
   const home = reads.homes.get(homeKey);
   if (home === null || typeof home.private.timeZone !== "string") return [];
+  // Prefer `world_people` when this home has admitted household World people
+  // (one source of truth across P0/P1 and Body regulation); fall back to legacy
+  // `life_relation_records` only for pre-P0 lives.
+  if (typeof livedNowStore.listWorldPeopleAtHere === "function"
+    && typeof livedNowStore.listPresentWorldPeople === "function") {
+    const anchored = livedNowStore.listWorldPeopleAtHere({
+      hereRef: home.ref,
+      viewerThreadId: threadId,
+      at,
+      cache,
+    });
+    if (anchored.length > 0) {
+      return Object.freeze(livedNowStore.listPresentWorldPeople({
+        hereRef: home.ref,
+        at,
+        timeZone: home.private.timeZone,
+        viewerThreadId: threadId,
+        includeFacts: false,
+        cache,
+      }).map((person) => Object.freeze({
+        partyId: person.sourcePartyId ?? person.personId,
+        personId: person.personId,
+        entityRef: person.entityRef,
+        name: person.displayName,
+        role: person.role,
+        relationRef: person.sourceRelationId,
+        presenceSource: person.presenceSource,
+        holds: person.holds,
+      })));
+    }
+  }
   const membersKey = `${threadId}\0${home.ref}`;
   let members = reads.household.get(membersKey);
   if (members === undefined) {

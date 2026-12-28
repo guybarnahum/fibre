@@ -11,6 +11,7 @@ import {normalizeVenueSchedule} from "./venue-schedule.mjs";
 import {normalizeShelves} from "./venue-shelves.mjs";
 import {MOVE_MS} from "./place-containment.mjs";
 import {createPlacePresenceTables,getKnownPrivatePlace} from "./place-presence.mjs";
+import {createWorldPeopleTables} from "./world-people-store.mjs";
 
 const WORLD_PLACE_AUTHORITY="world-public-place-v1";
 const PRIVATE_PLACE_AUTHORITY="world-private-place-v1";
@@ -90,6 +91,7 @@ export function createLiveWorldGeographyTables(db){
     ON world_public_places(country_code,locality,place_ref)
     WHERE json_extract(discovery_json,'$.listed')=1`);
   createPlacePresenceTables(db);
+  createWorldPeopleTables(db);
 }
 
 function placeKey(value){return text("World place name",value).normalize("NFKC").toLocaleLowerCase("en-US");}

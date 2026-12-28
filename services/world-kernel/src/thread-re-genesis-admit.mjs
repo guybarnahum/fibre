@@ -37,6 +37,7 @@ import {
   resolveChildhoodHomeLabels,
 } from "./childhood-places.mjs";
 import { admitChildhoodHouseholdRelations } from "./childhood-household-relations.mjs";
+import { admitHouseholdWorldPeople } from "./world-people-store.mjs";
 import { canonicalJson, sha256 } from "./persistence-common.mjs";
 
 const BIRTH_CENTER_V4_ACTOR = Object.freeze({
@@ -415,14 +416,18 @@ export function admitChildhoodV4Candidate({
     );
     const householdRelations = validMembers.length > 0
       ? admitChildhoodHouseholdRelations({
-        situatedLifeStore,
-        threadId,
+        situatedLifeStore, threadId,
         household: { ...candidate.household, members: validMembers },
         formationRelations: candidate.formation?.lifeRelations ?? [],
-        sourceReferences: [anchorEventId],
-        recordedAt: stamp,
-      })
-      : [];
+        sourceReferences: [anchorEventId], recordedAt: stamp,
+      }) : [];
+    // 4b. Admit living at-home household members into `world_people` anchored at home.ref.
+    const householdWorldPeople = validMembers.length > 0 && placesResult?.home?.ref
+      ? admitHouseholdWorldPeople({
+        database: placeDb, threadId, homePlaceRef: placesResult.home.ref,
+        household: { ...candidate.household, members: validMembers },
+        householdRelations, sourceReferences: [anchorEventId], recordedAt: stamp,
+      }) : { people: [], created: 0, updated: 0 };
 
     // 5. Admit v4 childhood memories as autobiographical_memory_v2 (core memories at 0.92 salience).
     const admittedMemoryIds = [];
@@ -740,40 +745,24 @@ export function admitChildhoodV4Candidate({
     // life epoch at its admitted home (or livelihood place) through LivedNowStore
     // so Day 1 planning begins from the new v4 home rather than a retracted
     // pre-epoch place episode.
-    const homePlaceRef = placesResult?.home?.ref
-      ?? experienceStore.getCurrentLivelihood?.(threadId)?.placeRef
-      ?? null;
-    const startingSituation = homePlaceRef !== null
-      ? establishReGenesisStartingSituation({
-        livedNowStore,
-        database: placeDb,
-        threadId,
-        homePlaceRef,
-        anchorEventId,
-        startAt: nextIso(stamp, reGenesisAt),
-        earliestEpochAt: lifeEpoch ?? reGenesisAt,
-      })
-      : null;
+    const homePlaceRef = placesResult?.home?.ref ?? experienceStore.getCurrentLivelihood?.(threadId)?.placeRef ?? null;
+    const startingSituation = homePlaceRef === null ? null : establishReGenesisStartingSituation({
+      livedNowStore, database: placeDb, threadId, homePlaceRef, anchorEventId,
+      startAt: nextIso(stamp, reGenesisAt), earliestEpochAt: lifeEpoch ?? reGenesisAt,
+    });
 
     // Re-read Thread through WorldStore to verify full event-stream replay integrity.
     const verifiedThread = worldStore.getThread(threadId);
     return Object.freeze({
-      threadId,
-      birthDate: verifiedThread.identity.birthDate ?? null,
-      birthDateUpdated,
-      selfModelUpdated,
+      threadId, birthDate: verifiedThread.identity.birthDate ?? null, birthDateUpdated, selfModelUpdated,
       placesAdmitted: placesResult ? 2 + placesResult.recurringPlaces.length : 0,
       commonPlacesLearned: placesResult?.learnedCommonPlaceRefs?.length ?? 0,
       householdRelationsAdmitted: householdRelations.length,
-      memoriesAdmitted: admittedMemoryIds.length,
-      memoriesCreated,
-      coreMemoriesAdmitted: coreMemoryIds.length,
-      interestsAdmitted,
-      skillsAdmitted,
-      identificationsAdmitted,
-      viewsAdmitted,
-      feltLedgerRowsAdmitted,
-      livelihoodAdmitted,
+      householdWorldPeopleAdmitted: householdWorldPeople.created,
+      householdWorldPeopleTotal: householdWorldPeople.people.length,
+      memoriesAdmitted: admittedMemoryIds.length, memoriesCreated, coreMemoriesAdmitted: coreMemoryIds.length,
+      interestsAdmitted, skillsAdmitted, identificationsAdmitted, viewsAdmitted,
+      feltLedgerRowsAdmitted, livelihoodAdmitted,
       startingSituationId: startingSituation?.situationId ?? null,
       startingPlaceRef: startingSituation?.placeRef ?? null,
       startingBoundaryDueAt: startingSituation?.nextBoundaryDueAt ?? null,
@@ -781,13 +770,8 @@ export function admitChildhoodV4Candidate({
       version: verifiedThread.version,
     });
   } finally {
-    placeDb.close();
-    livedNowStore.close?.();
-    experienceStore.close?.();
-    situatedLifeStore.close?.();
-    memoryStore.close?.();
-    identityStore.close?.();
-    identityUpdateStore.close();
-    worldStore.close();
+    for (const store of [placeDb, livedNowStore, experienceStore, situatedLifeStore, memoryStore, identityStore, identityUpdateStore, worldStore]) {
+      store?.close?.();
+    }
   }
 }

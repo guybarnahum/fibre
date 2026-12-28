@@ -85,6 +85,13 @@ import {
   resolveHerePlace,
 } from "./place-presence.mjs";
 import {
+  admitWorldPerson as writeWorldPerson,
+  appendWorldPersonFact as writeWorldPersonFact,
+  listPresentWorldPeople as readPresentWorldPeople,
+  listWorldPeopleAtHere as readWorldPeopleAtHere,
+  resolveHereTimeZone,
+} from "./world-people-store.mjs";
+import {
   CARE_AUTHORITY_RELATION_KINDS,
   LivedNowConflictError,
   LivedNowNotFoundError,
@@ -514,6 +521,22 @@ export class LivedNowStore {
   getPrivateDoorDecision(input) { return readPrivateDoorDecision(this.#database, input); }
   isInsidePrivatePlace(input) { return checkInsidePrivatePlace(this.#database, input); }
   listPrivateDoorKnockers(input) { return readPrivateDoorKnockers(this.#database, input); }
+  admitWorldPerson(input) {
+    if (this.#readOnly) throw new LivedNowConflictError("read-only World cannot admit a World person");
+    return this.#database.transaction(() => writeWorldPerson(this.#database, input));
+  }
+  appendWorldPersonFact(input) {
+    if (this.#readOnly) throw new LivedNowConflictError("read-only World cannot append a World person fact");
+    return this.#database.transaction(() => writeWorldPersonFact(this.#database, input));
+  }
+  listWorldPeopleAtHere(options) { return readWorldPeopleAtHere(this.#database, options); }
+  listPresentWorldPeople(options) { return readPresentWorldPeople(this.#database, options); }
+  presentAtHere({ hereRef, at, timeZone = null, viewerThreadId = null, excludeThreadId = null, limit = 8, includeFacts = true, cache = null } = {}) {
+    const threads = this.listCurrentVenueSituations({ venueRef: hereRef, at, limit, excludeThreadId });
+    const zone = timeZone ?? resolveHereTimeZone(this.#database, hereRef);
+    const worldPeople = zone ? readPresentWorldPeople(this.#database, { hereRef, at, timeZone: zone, viewerThreadId, includeFacts, cache }) : Object.freeze([]);
+    return Object.freeze({ hereRef, threads: Object.freeze(threads), worldPeople });
+  }
 
   admitPrivatePlace(candidate) {
     if (this.#readOnly) throw new LivedNowConflictError("read-only World cannot locate a private place");

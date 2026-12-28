@@ -13,16 +13,22 @@ import { TONES } from "#core/src/happening.mjs";
 // Someone heard of, named as the hearer knows them, never by an opaque id.
 export function readableHeardEntity(entity){
   const raw=String(entity??"").trim();
+  if(raw.startsWith("world_person:")){
+    const id=raw.slice("world_person:".length).trim();
+    if(id&&!/^person_(?:hh|pl)_[0-9a-f]{12,}$/i.test(id))return id.replace(/[_-]+/g," ").trim();
+    return "someone you heard about";
+  }
   if(raw.startsWith("figure:")||raw.startsWith("human:")){
     const label=raw.slice(raw.indexOf(":")+1).replace(/[_-]+/g," ").trim();
-    if(label&&!/^(?:thr|hum|fig)_[0-9a-f]{12,}$/i.test(label))return label;
+    if(label&&!/^(?:thr|hum|fig|person_(?:hh|pl))_[0-9a-f]{12,}$/i.test(label)&&!/^person\s+(?:hh|pl)\s+[0-9a-f]{12,}$/i.test(label))return label;
+    return "someone you heard about";
   }
   if(raw.startsWith("thread:")){
     const id=raw.slice("thread:".length).trim();
     if(id&&!/^thr_[0-9a-f]{12,}$/i.test(id))return id;
     return "someone you heard about";
   }
-  return /^(?:thr|hum|fig|work)_[0-9a-f]{12,}$/i.test(raw)?"someone you heard about":raw;
+  return /^(?:thr|hum|fig|work|person_(?:hh|pl))_[0-9a-f]{12,}$/i.test(raw)?"someone you heard about":raw;
 }
 
 const HEARD_LIMIT=24;

@@ -12,7 +12,7 @@ import { DAY_MS, fade } from "#core/src/body-level.mjs";
 import { knownPersonName } from "./world-observable-person.mjs";
 import { TONES } from "#core/src/happening.mjs";
 
-export const ENTITY_KINDS = Object.freeze(["thread", "human", "work", "figure", "place"]);
+export const ENTITY_KINDS = Object.freeze(["thread", "human", "world_person", "work", "figure", "place"]);
 export const ENTITY_CHANNELS = Object.freeze(["met", "messaged", "witnessed", "read", "watched", "heard_of", "told_about"]);
 // Every channel other than `met` opens only the conversation door (0.2 bond
 // ceiling; ADR-0045 §3, dry-run:encounters: 0% vs 45% figures outranking friends).
@@ -36,9 +36,9 @@ export const figureLinkStrength = (confirmedAt, at) => {
   return Math.round(fade(1, Date.parse(at) - Date.parse(confirmedAt), LINK_HALF_LIFE_DAYS * DAY_MS) * 1e6) / 1e6;
 };
 
-// Canonical typed entity ref: thread:<id> | human:<id> | work:<ref> |
-// figure:<workRef>:<whoKey> | place:<ref>. Accepts canonical strings or legacy
-// descriptor objects ({kind:"thread"|"work"|"story"|"figure"|"place", ...}).
+// Canonical typed entity ref: thread:<id> | human:<id> | world_person:<id> |
+// work:<ref> | figure:<workRef>:<whoKey> | place:<ref>. Accepts canonical
+// strings or legacy descriptor objects.
 export function normalizeEntity(input) {
   if (typeof input === "string") {
     const trimmed = input.trim();
@@ -49,6 +49,10 @@ export function normalizeEntity(input) {
     if (trimmed.startsWith("human:")) {
       const humanId = trimmed.slice(6);
       return Object.freeze({ kind: "human", ref: trimmed, humanId });
+    }
+    if (trimmed.startsWith("world_person:")) {
+      const personId = trimmed.slice(13);
+      return Object.freeze({ kind: "world_person", ref: trimmed, personId });
     }
     if (trimmed.startsWith("work:")) {
       const workRef = trimmed.slice(5);
@@ -76,6 +80,9 @@ export function normalizeEntity(input) {
     }
     if (input.kind === "human") {
       return Object.freeze({ kind: "human", ref: `human:${input.humanId}`, humanId: input.humanId });
+    }
+    if (input.kind === "world_person") {
+      return Object.freeze({ kind: "world_person", ref: `world_person:${input.personId}`, personId: input.personId });
     }
     if (input.kind === "work") {
       return Object.freeze({ kind: "work", ref: `work:${input.workRef}`, workRef: input.workRef });

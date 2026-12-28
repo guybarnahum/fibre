@@ -179,6 +179,10 @@ function verifyPostReGenesisContinuity({
       }
     }
 
+    const activeHouseholdPeople = admitted.startingPlaceRef !== null
+      ? livedNowStore.listWorldPeopleAtHere({ hereRef: admitted.startingPlaceRef, viewerThreadId: threadId })
+      : [];
+
     return Object.freeze({
       ok: issues.length === 0,
       issues: Object.freeze(issues),
@@ -203,6 +207,7 @@ function verifyPostReGenesisContinuity({
         feltLedgerRows: activeFeltLedger.length,
         identifications: activeIdentifications.length,
         views: activeViews.length,
+        householdWorldPeople: activeHouseholdPeople.length,
         interests: experienceStore.listCurrentInterests(threadId, { limit: 100 }).length,
         skills: experienceStore.listCurrentSkills(threadId, { limit: 100 }).length,
         hasLivelihood: experienceStore.getCurrentLivelihood(threadId) !== null,
@@ -449,6 +454,7 @@ export async function executeThreadReGenesis({
     && admitted.skillsAdmitted === 0
     && admitted.identificationsAdmitted === 0
     && (admitted.viewsAdmitted ?? 0) === 0
+    && (admitted.householdWorldPeopleAdmitted ?? 0) === 0
     && admitted.feltLedgerRowsAdmitted === 0
     && !admitted.livelihoodAdmitted
     && !admitted.startingSituationCreated;

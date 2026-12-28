@@ -257,6 +257,7 @@ export function ensureLabCohortStartingSituations({
   openSituatedLifeStore,
   establishReGenesisStartingSituation,
   ensureCohortNeighbourhoodPlaces = null,
+  ensureCohortHouseholdWorldPeople = null,
 }) {
   const worldStore = openWorldStore(storage);
   const experienceStore = openLivedExperienceStore(storage);
@@ -265,12 +266,21 @@ export function ensureLabCohortStartingSituations({
   const db = new DatabaseSync(databasePath);
   const anchored = [];
   let neighbourhoodPlaces = [];
+  let worldPeople = null;
   let latestEstablishedAt = reGenesisAt;
   try {
     if (typeof ensureCohortNeighbourhoodPlaces === "function") {
       neighbourhoodPlaces = ensureCohortNeighbourhoodPlaces({
         database: db,
         livedNowStore,
+        threadIds: cohortIds,
+        recordedAt: reGenesisAt,
+      });
+    }
+    if (typeof ensureCohortHouseholdWorldPeople === "function") {
+      worldPeople = ensureCohortHouseholdWorldPeople({
+        database: db,
+        situatedLifeStore,
         threadIds: cohortIds,
         recordedAt: reGenesisAt,
       });
@@ -312,6 +322,7 @@ export function ensureLabCohortStartingSituations({
   return Object.freeze({
     anchored: Object.freeze(anchored),
     neighbourhoodPlaces: Object.freeze(neighbourhoodPlaces),
+    worldPeople,
     createdCount: anchored.filter((a) => a.created).length,
     latestEstablishedAt,
   });
@@ -329,7 +340,7 @@ async function main(argv) {
     { meteredReasoningIntegration, routedReasoningIntegration, selectMeaningIntegration, reasoningIntegrationFor },
     { parseModelSpec }, { resolveGeoNamesLocality }, { parseJsonc }, { PRICES, costOf }, { readWorldRun, printWorldRun },
     { readGutenbergPassage }, { installWorldSchemas }, { readWorldSchemaDigest },
-    { ensureCohortNeighbourhoodPlaces },
+    { ensureCohortNeighbourhoodPlaces }, { ensureCohortHouseholdWorldPeople },
   ] = await Promise.all([
     import("../shared/local-world-state.mjs"), import("../../services/world-kernel/src/persistence.mjs"),
     import("../../services/world-kernel/src/world-reconciliation-process.mjs"),
@@ -343,7 +354,7 @@ async function main(argv) {
     import("../model/model-recorded-requests.mjs"), import("./world-run-readout.mjs"),
     import("../../integrations/books/gutenberg-text.mjs"),
     import("../../services/world-kernel/src/world-schema-installation.mjs"), import("../deployment/world-schema-digest.mjs"),
-    import("./load-neighbourhood-places.mjs"),
+    import("./load-neighbourhood-places.mjs"), import("./load-world-people.mjs"),
   ]);
 
   const { snapshot, meta } = await resolveFastForwardSource({ snapshot: o.snapshot, lab: o.lab });
@@ -453,6 +464,7 @@ async function main(argv) {
       openSituatedLifeStore,
       establishReGenesisStartingSituation,
       ensureCohortNeighbourhoodPlaces: (input) => ensureCohortNeighbourhoodPlaces({ ...input, labDir: meta.labDir }),
+      ensureCohortHouseholdWorldPeople: (input) => ensureCohortHouseholdWorldPeople({ ...input, labDir: meta.labDir }),
     });
     if (Date.parse(labAnchor.latestEstablishedAt) > Date.parse(startIso)) {
       startIso = labAnchor.latestEstablishedAt;

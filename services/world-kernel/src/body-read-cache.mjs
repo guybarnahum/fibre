@@ -34,9 +34,10 @@ export function createBodyReadCache() {
     storeResults: new WeakMap(),
     engagementRanges: new WeakMap(),
     storeProxies: new WeakMap(),
-    // Where a Thread's home is from each place, and its household (household-presence.mjs).
+    // Where a Thread's home is from each place, its household, and present World people.
     homes: new Map(),
     household: new Map(),
+    placePeople: new Map(),
   };
 }
 

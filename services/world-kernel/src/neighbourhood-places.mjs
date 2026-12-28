@@ -128,9 +128,7 @@ function recommendationDateFor(record, recordedAt) {
   if (typeof recordedAt === "string" && /^\d{4}-\d{2}-\d{2}/u.test(recordedAt)) {
     return recordedAt.slice(0, 10);
   }
-  const match = /\b(\d{4}-\d{2}-\d{2})\b/u.exec(String(record?.evidence ?? ""));
-  if (match) return match[1];
-  return "2026-01-01";
+  throw new TypeError("admitNeighbourhoodCommonPlaces requires recordedAt (ISO date/timestamp)");
 }
 
 export function validateNeighbourhoodPlacesRecord(record) {

@@ -37,14 +37,17 @@ export function readNeighbourhoodPlacesFile({ root = DEFAULT_ROOT, locality, sub
   return parsed;
 }
 
+// Uses structured fields only (`home.neighbourhoodName`, `home.subCityName ??
+// strata.subCity`, and `resolveLocalityGeography(birthPlace)`) — never parses
+// prose `home.neighbourhood` or comma-splits `birthPlace`.
 export function readNeighbourhoodPlacesForCandidate(candidate, { root = DEFAULT_ROOT } = {}) {
-  const neighbourhood = candidate?.household?.home?.neighbourhoodName?.trim()
-    || candidate?.household?.home?.neighbourhood?.trim()
-    || null;
+  const neighbourhood = typeof candidate?.household?.home?.neighbourhoodName === "string"
+    ? candidate.household.home.neighbourhoodName.trim()
+    : "";
   const rawSubCity = (candidate?.household?.home?.subCityName ?? candidate?.household?.strata?.subCity ?? "").trim() || null;
   const birthPlace = candidate?.civil?.birthPlace ?? candidate?.birthPlace ?? "";
   const city = resolveLocalityGeography(birthPlace);
-  const locality = city?.city ?? (typeof birthPlace === "string" ? birthPlace.split(",")[0]?.trim() : null);
+  const locality = city?.city ?? null;
   if (!neighbourhood || !locality) return null;
   const subCity = rawSubCity && rawSubCity.toLowerCase() !== neighbourhood.toLowerCase()
     ? rawSubCity

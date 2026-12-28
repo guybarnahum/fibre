@@ -293,11 +293,13 @@ export function createDevelopmentStoreMethods(database) {
     if(HAPPENINGS[act]?.self?.lift===undefined)throw new TypeError(`perceived regard act ${act} is not regard`);
     if(actorThreadId!==threadId&&actorThreadId!==personThreadId)throw new TypeError("perceived regard is between the Thread and the person");
     // One happening in the one store (ADR-0052 §4), from this Thread's side.
-    const person=/^(?:human|thread|figure):/u.test(personThreadId)
+    const person=/^(?:human|thread|figure|world_person):/u.test(personThreadId)
       ?personThreadId
-      :personThreadId.startsWith("person_")
-        ?`human:${personThreadId}`
-        :`thread:${personThreadId}`;
+      :personThreadId.startsWith("person_hh_")||personThreadId.startsWith("person_pl_")
+        ?`world_person:${personThreadId}`
+        :personThreadId.startsWith("person_")
+          ?`human:${personThreadId}`
+          :`thread:${personThreadId}`;
     const inserted=database.prepare(`
       INSERT INTO thread_happenings(happening_id,thread_id,reading,channel,at,party,subject,happened,by_ref,account,
         source_ref,evidence_refs_json)
