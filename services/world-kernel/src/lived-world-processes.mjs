@@ -247,6 +247,7 @@ export function createLivedWorldProcesses({
         semanticStateStore: own(openSemanticStateStore(worldStorage)),
         memoryStore: own(openAutobiographicalMemoryStore(worldStorage)),
         situatedLifeStore: own(openSituatedLifeStore(worldStorage)),
+        identityStore: own(openIdentityStore(worldStorage)),
         modelAdapter: reasoningFor("encounter"),
         onExperienceQueued: wakes(), ...timed,
       };

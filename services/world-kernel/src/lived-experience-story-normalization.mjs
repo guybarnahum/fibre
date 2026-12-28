@@ -1,6 +1,7 @@
 // Role in Fibre: Stateless content-addressed IDs and Encounter Story /
 // Visualization normalization for `LivedExperienceStore`.
 // Keeps pure domain validation separate from SQLite persistence orchestration.
+import { isWorldPersonEntity } from "./world-people-perception.mjs";
 import {
   assertId,
   assertNonEmpty,
@@ -155,6 +156,15 @@ export function normalizeStory(candidate, participantIds) {
         if(beat.kind!=="occurrence")throw new TypeError("only an occurrence can carry an absent author's words");
         assertId("encounter story beat.authorThreadId",authorThreadId);
       }
+      // The World people an occurrence came from or showed (P2 "seen").
+      const featuring=beat.featuring??null;
+      if(featuring!==null){
+        if(beat.kind!=="occurrence"||(beat.actorThreadId??null)!==null||!Array.isArray(featuring)
+          ||featuring.length===0||featuring.length>2||!featuring.every(isWorldPersonEntity)
+          ||new Set(featuring).size!==featuring.length){
+          throw new TypeError("only a World occurrence can feature World people");
+        }
+      }
       // A pause: a non-verbal moment in talk (a smile, a nod, a doubt).
       const pause=beat.pause??false;
       if(typeof pause!=="boolean"||(pause&&beat.kind!=="action"))
@@ -172,6 +182,7 @@ export function normalizeStory(candidate, participantIds) {
         ...(holdingRef===null?{}:{holdingRef}),
         ...(pause?{pause:true}:{}),
         ...(authorThreadId===null?{}:{authorThreadId}),
+        ...(featuring===null?{}:{featuring:[...featuring]}),
       };
     }),
   };

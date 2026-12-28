@@ -9,6 +9,7 @@ import { admitEncounterAttention } from "./lived-encounter-attention.mjs";
 import { createEncounterVisualization } from "./lived-encounter-visualization.mjs";
 import { placeForSituation } from "./lived-environmental-encounter.mjs";
 import { hereOf } from "./place-presence.mjs";
+import { STORIES_READ, featuringOf, peopleHere } from "./world-people-perception.mjs";
 import {
   assertExactKeys,assertNonEmpty,assertPlainObject,canonicalJson,sha256,
 } from "./persistence-common.mjs";
@@ -39,7 +40,7 @@ const AMBIENCE_SCHEMA=Object.freeze({type:"object",additionalProperties:false,
 // And (ADR-0051) whether that happening, should it come, leaves a lasting
 // mark for whoever comes next, and how long it would last.
 export const HAPPENING_SCHEMA=Object.freeze({type:"object",additionalProperties:false,
-  required:["likelihood","occurrenceText","potentialObserverThreadIds","ambience","leavesMark","markLasts","heardAroundHere"],
+  required:["likelihood","occurrenceText","potentialObserverThreadIds","ambience","leavesMark","markLasts","heardAroundHere","featuring"],
   properties:{
     likelihood:{type:"number",minimum:0,maximum:1},
     occurrenceText:{type:"string",minLength:1,maxLength:800},
@@ -48,6 +49,8 @@ export const HAPPENING_SCHEMA=Object.freeze({type:"object",additionalProperties:
     leavesMark:{anyOf:[{type:"string",minLength:1,maxLength:200},{type:"null"}]},
     markLasts:{anyOf:[{type:"string",enum:Object.keys(MARK_LASTS)},{type:"null"}]},
     heardAroundHere:{type:"boolean"},
+    // Which of peopleHere the happening comes from or shows (their keys).
+    featuring:{type:"array",maxItems:2,items:{type:"string"}},
   }});
 
 // Whether the happening comes is chance (World events v4, Nov 27). Asked once
@@ -108,8 +111,8 @@ function worldPlaceFacts({livedNowStore,situatedLifeStore,threadId,situation,ori
 
 // The World's own happenings this person was present for in the past day,
 // newest first, at most five.
-export function latelyShown({experienceStore,threadId,at}){
-  return (experienceStore.listEncounterStories?.(threadId,{limit:12})??[])
+export function latelyShown({experienceStore,threadId,at,stories=null}){
+  return (stories??experienceStore.listEncounterStories?.(threadId,{limit:12})??[])
     .filter(story=>story!==null&&Date.parse(story.occurredAt)<=Date.parse(at)
       &&Date.parse(at)-Date.parse(story.occurredAt)<=LATELY_MS)
     .flatMap(story=>(story.story?.beats??[]).filter(beat=>beat.kind==="occurrence"&&beat.actorThreadId===null)
@@ -171,7 +174,7 @@ function cityPlacesFor({livedNowStore,threadId,venue}){
 // determines whether the particular occurrence can reach them.
 export function createWorldEnvironmentOpportunity({
   experienceStore,livedNowStore,worldReader,semanticStateStore,memoryStore,
-  modelAdapter,situatedLifeStore=null,onExperienceQueued=null,now=deployedNow,log=null,
+  modelAdapter,situatedLifeStore=null,identityStore=null,onExperienceQueued=null,now=deployedNow,log=null,
 }={}){
   for(const method of [
     "listDueEnvironmentalOpportunities","nextEnvironmentalOpportunityAt",
@@ -303,7 +306,13 @@ export function createWorldEnvironmentOpportunity({
                 threadId:opportunity.threadId,situation,origin});
               // What the World has already shown this person in the past day,
               // so the same rooster is not news twice (World events v3, Nov 26).
-              const lately=latelyShown({experienceStore,threadId:opportunity.threadId,at:opportunity.dueAt});
+              const stories=experienceStore.listEncounterStories?.(opportunity.threadId,{limit:STORIES_READ})??[];
+              const lately=latelyShown({experienceStore,threadId:opportunity.threadId,at:opportunity.dueAt,stories});
+              // The World people here now (P2 "seen"): the place's regulars or
+              // the household at home, as presence physics puts them here.
+              const here=peopleHere({livedNowStore,identityStore,stories,viewerThreadId:opportunity.threadId,
+                hereRef:physicalVenue?.ref??(originHere?.kind==="private"?originHere.hereRef:null),
+                at:opportunity.dueAt,timeZone:place.timeZone});
               // The unobserved World (ADR-0051): the place caught up at $0 for
               // this same call. What its own schedule says of now, and since
               // anyone was last here, the marks still to be found.
@@ -344,6 +353,7 @@ export function createWorldEnvironmentOpportunity({
                 },
                 potentialObservers:candidateScenes,
                 lately,
+                ...(here.input.length===0?{}:{peopleHere:here.input}),
                 ...(placeNow===null?{}:{placeNow}),
                 ...(sinceAnyoneWasLastHere===null?{}:{sinceAnyoneWasLastHere}),
                 ...(cityNewsItem===null?{}:{heardAroundHere:{
@@ -359,7 +369,7 @@ export function createWorldEnvironmentOpportunity({
               });
               assertPlainObject("World initial opportunity output",result.output);
               assertExactKeys("World initial opportunity output",result.output,[
-                "likelihood","occurrenceText","potentialObserverThreadIds","ambience","leavesMark","markLasts","heardAroundHere",
+                "likelihood","occurrenceText","potentialObserverThreadIds","ambience","leavesMark","markLasts","heardAroundHere","featuring",
               ]);
               const output=result.output;
               if(typeof output.likelihood!=="number"||!(output.likelihood>=0&&output.likelihood<=1)
@@ -369,6 +379,7 @@ export function createWorldEnvironmentOpportunity({
               }
               assertNonEmpty("World initial occurrence",output.occurrenceText);
               const outcome=happeningOutcome(input,output);
+              const featuring=featuringOf(output.featuring,here.refs);
               const byId=new Map(candidateScenes.map((scene)=>[scene.threadId,scene]));
               const selected=(outcome==="changed"?output.potentialObserverThreadIds:[]).map((id)=>{
                 const scene=byId.get(id);
@@ -384,6 +395,7 @@ export function createWorldEnvironmentOpportunity({
                 presence:selected,occurredAt:opportunity.dueAt,
                 ambience:ambienceOf(output.ambience),likelihood:output.likelihood,
                 ...(outcome==="changed"&&markFrom(output)!==null?{mark:markFrom(output)}:{}),
+                ...(outcome==="changed"&&featuring.length>0?{featuring:[...featuring]}:{}),
                 ...(outcome==="changed"&&cityNewsItem!==null&&output.heardAroundHere===true
                   ?{cityNews:{
                     newsId:cityNewsItem.newsId,headline:cityNewsItem.headline,
@@ -415,7 +427,8 @@ export function createWorldEnvironmentOpportunity({
             const venue=origin?.physicalVenue??null;
             const story={
               storyVersion:"encounter-story-v0.1",
-              beats:[{actorThreadId:null,kind:"occurrence",text:decision.occurrenceText}],
+              beats:[{actorThreadId:null,kind:"occurrence",text:decision.occurrenceText,
+                ...(Array.isArray(decision.featuring)&&decision.featuring.length>0?{featuring:decision.featuring}:{})}],
             };
             const encounter=experienceStore.recordEncounterStory({
               occurredAt:decision.occurredAt,
