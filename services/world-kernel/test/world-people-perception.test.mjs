@@ -89,7 +89,7 @@ test("a happening at a place can come from a regular who is there, and the story
         }
         if(request.promptRef?.startsWith("encounter.world-talk")){
           talkInputs.push(request.input);
-          return {output:{says:"Yes, the usual, thank you.",goesOn:true,happenings:[{happened:"credited",by:"them",account:"She remembered my usual."}]}};
+          return {output:{says:"Yes, the usual, thank you.",goesOn:true,struck:"admire",happenings:[{happened:"credited",by:"them",account:"She remembered my usual."}]}};
         }
         if(request.promptRef?.startsWith("world.person-reply")){
           return {output:{says:"Almaz, by the way. You come every morning now.",ends:true,givesName:true}};

@@ -14,4 +14,6 @@ test("a lab drawn before members carried their childhood record gains it, replay
   assert.deepEqual(grandfather.childhoodHistory.stays, []);
   assert.deepEqual(grandfather.childhoodHistory.met.map((m) => m.at), ["2009-01-01T12:00:00Z"]);
   assert.equal(withChildhoodHistory(done), done, "a member that has its record is left alone");
+  const older = { ...done, household: { members: done.household.members.map((m) => ({ ...m, childhoodHistory: { ...m.childhoodHistory, felt: undefined } })) } };
+  assert.ok(withChildhoodHistory(older).household.members.every((m) => Array.isArray(m.childhoodHistory.felt)), "a record from before felt is replayed again");
 });

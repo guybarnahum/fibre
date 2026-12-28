@@ -11,7 +11,7 @@
 // No behaviour in code: whether the Thread answers, how, and how long it goes
 // on are its own; what the World person says is the World's, from their
 // record (role, manner, life lately, views only where the talk touches them).
-import { HAPPENINGS, HAPPENING_WORDS } from "#core/src/happening.mjs";
+import { HAPPENINGS, HAPPENING_WORDS, TONES } from "#core/src/happening.mjs";
 import { promptRequest } from "./cognition-prompts.mjs";
 import { assertNonEmpty, assertPlainObject, canonicalJson, sha256 } from "./persistence-common.mjs";
 import { selectDevelopedSelfEvidence } from "./interior-cognition.mjs";
@@ -27,12 +27,15 @@ export const DAILY = 2;
 const LINE_MAX = 400;
 const REGARD = Object.freeze(HAPPENING_WORDS.filter((word) => HAPPENINGS[word]?.self?.lift !== undefined));
 const HAPPENINGS_MAX = 2;
+// How being with them struck it, in the Body's own tone words.
+const STRUCK = Object.freeze(Object.keys(TONES.struck));
 
 const THREAD_SCHEMA = Object.freeze({
-  type: "object", additionalProperties: false, required: ["says", "goesOn", "happenings"],
+  type: "object", additionalProperties: false, required: ["says", "goesOn", "struck", "happenings"],
   properties: {
     says: { anyOf: [{ type: "string", minLength: 1, maxLength: LINE_MAX }, { type: "null" }] },
     goesOn: { type: "boolean" },
+    struck: { type: "string", enum: [...STRUCK] },
     happenings: { type: "array", maxItems: HAPPENINGS_MAX, items: { type: "object", additionalProperties: false,
       required: ["happened", "by", "account"], properties: {
         happened: { type: "string", enum: [...REGARD] }, by: { type: "string", enum: ["me", "them"] },
@@ -59,14 +62,14 @@ export function exchangesToday({ stories, at, timeZone }) {
 const threadLine = (output) => {
   assertPlainObject("world talk Thread output", output);
   if (output.says !== null && (typeof output.says !== "string" || output.says.trim() === "")) throw new TypeError("world talk says is invalid");
-  if (typeof output.goesOn !== "boolean" || !Array.isArray(output.happenings) || output.happenings.length > HAPPENINGS_MAX) {
+  if (typeof output.goesOn !== "boolean" || !STRUCK.includes(output.struck) || !Array.isArray(output.happenings) || output.happenings.length > HAPPENINGS_MAX) {
     throw new TypeError("world talk output is invalid");
   }
   for (const item of output.happenings) {
     if (!REGARD.includes(item?.happened) || !["me", "them"].includes(item?.by)) throw new TypeError("world talk happening is invalid");
     assertNonEmpty("world talk happening account", item.account);
   }
-  return Object.freeze({ says: output.says === null ? null : output.says.trim().slice(0, LINE_MAX), goesOn: output.goesOn,
+  return Object.freeze({ says: output.says === null ? null : output.says.trim().slice(0, LINE_MAX), goesOn: output.goesOn, struck: output.struck,
     happenings: Object.freeze(output.happenings.map((item) => Object.freeze({ happened: item.happened, by: item.by, account: item.account.trim().slice(0, 300) }))) });
 };
 const personLine = (output) => {
@@ -87,7 +90,7 @@ export async function talkWithWorldPerson({ thread, person, knownAs, place, loca
   const talk = [{ who: "them", said: opening.text }];
   const beats = [{ actorThreadId: null, kind: "occurrence", text: opening.text, featuring: [person.entityRef] }];
   const happenings = [];
-  let givesName = false;
+  let givesName = false, struck = null;
   for (let turn = 0; turn < TURNS; turn += 1) {
     const threadInput = { them: knownAs, place, localTime, developedSelf, ...(body.length > 0 ? { body } : {}),
       ...(heardLately.length > 0 ? { heardLately } : {}), talkSoFar: talk };
@@ -95,6 +98,7 @@ export async function talkWithWorldPerson({ thread, person, knownAs, place, loca
       cacheThrough: "developedSelf", input: threadInput, responseSchema: THREAD_SCHEMA,
       clientRequestId: `world-talk_${sha256(canonicalJson({ threadId: thread.threadId, opening, turn, talk })).slice(0, 48)}` })).output);
     happenings.push(...mine.happenings);
+    struck = mine.struck;
     if (mine.says === null) break;
     talk.push({ who: "me", said: mine.says });
     beats.push({ actorThreadId: thread.threadId, kind: "utterance", text: mine.says, spokenText: mine.says });
@@ -110,7 +114,7 @@ export async function talkWithWorldPerson({ thread, person, knownAs, place, loca
     beats.push({ actorThreadId: null, kind: "occurrence", text: theirs.says, featuring: [person.entityRef] });
     if (theirs.ends) break;
   }
-  return Object.freeze({ beats: Object.freeze(beats), happenings: Object.freeze(happenings), givesName,
+  return Object.freeze({ beats: Object.freeze(beats), happenings: Object.freeze(happenings), givesName, struck,
     spoke: beats.some((beat) => beat.kind === "utterance") });
 }
 
@@ -153,6 +157,10 @@ export async function liveWorldTalk({ thread, situation, addressedBy, place, loc
       actorThreadId: item.by === "me" ? thread.threadId : addressedBy.person.entityRef, account: item.account,
       evidenceRefs: [attention.experience?.experienceId ?? encounterStory.encounterId], sourceRef: encounterStory.encounterId, asOf: occurredAt });
   }
+  // How time with them felt, the Thread's own reading of the exchange: the
+  // tone its warmth toward them moves by (as talks between Threads do).
+  if (talk.struck !== null) experienceStore.recordWorldPersonTone?.({ threadId: thread.threadId, entityRef: addressedBy.person.entityRef,
+    at: occurredAt, struck: talk.struck, sourceRef: encounterStory.encounterId });
   if (talk.givesName) livedNowStore.learnWorldPersonName?.({ threadId: thread.threadId, entityRef: addressedBy.person.entityRef,
     learnedAt: occurredAt, sourceRef: encounterStory.encounterId });
   await queueThreadExperienceConsolidation({ experienceStore, experienceRecord: attention.experience, queuedAt: occurredAt, onQueued: onExperienceQueued });

@@ -15,12 +15,14 @@ import { DEFAULT_ORGANISM_POLICY } from "#core/src/organism-policy.mjs";
 // One candidate with its members' childhood record, replayed from its episodes.
 export function withChildhoodHistory(candidate, { organismPolicy = DEFAULT_ORGANISM_POLICY } = {}) {
   const members = candidate?.household?.members ?? [];
-  if (members.length === 0 || members.every((member) => member.childhoodHistory !== undefined)) return candidate;
+  // A record without felt (backfilled before Dec 28's warmth fix) is replayed again.
+  const complete = (member) => member.childhoodHistory !== undefined && member.childhoodHistory?.felt !== undefined;
+  if (members.length === 0 || members.every(complete)) return candidate;
   const social = createChildhoodSocialLife({ members, birthDate: candidate.civil.birthDate, genome: {}, organismPolicy });
   for (const episode of [...(candidate.episodes ?? [])].sort((a, b) => String(a.at).localeCompare(String(b.at)))) {
     social.live({ at: episode.at, episodeRef: episode.episodeId, present: episode.people ?? [], happenings: episode.happenings ?? [] });
   }
-  return { ...candidate, household: { ...candidate.household, members: members.map((member) => member.childhoodHistory !== undefined ? member
+  return { ...candidate, household: { ...candidate.household, members: members.map((member) => complete(member) ? member
     : { ...member, childhoodHistory: social.historyOf(member.name, { until: candidate.reGenesisAt }) }) } };
 }
 
