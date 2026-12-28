@@ -24,8 +24,9 @@ const contentTokens = (text) => new Set(
     .filter((word) => word.length >= 4 && !STOPWORDS.has(word)),
 );
 
-// Clean prompt-ready view of what this Thread heard lately in the city:
-// at most 2 items from the last 48 h, each { what, where, from, when }.
+// Clean prompt-ready view of what this Thread heard lately (city, country, or
+// world): at most 2 items from the last 48 h, each { what, where, from, when }
+// plus scope / real / attribution / url for real open-licence wider-world items.
 export function heardLatelyForTalk({ experienceStore, threadId, at }) {
   if (typeof experienceStore?.listHeardCityNews !== "function") return Object.freeze([]);
   const rows = experienceStore.listHeardCityNews(threadId, {
@@ -38,6 +39,10 @@ export function heardLatelyForTalk({ experienceStore, threadId, at }) {
     where: row.where,
     from: row.from,
     when: row.when,
+    ...(row.scope && row.scope !== "city" ? { scope: row.scope } : {}),
+    ...(row.isReal ? { real: true } : {}),
+    ...(row.isReal && row.attribution ? { attribution: row.attribution } : {}),
+    ...(row.isReal && row.url ? { url: row.url } : {}),
   })));
 }
 
@@ -120,6 +125,11 @@ export function recordSharedCityNewsSpread({
           tellerThreadId: tellerId,
           subjectName: item.subjectName,
           happened: item.happened,
+          scope: item.scope ?? "city",
+          isReal: item.isReal === true,
+          attribution: item.attribution ?? null,
+          license: item.license ?? null,
+          url: item.url ?? null,
         });
         if (res.inserted) recorded.push({ hearerId, tellerId, newsId: item.newsId, from });
       }

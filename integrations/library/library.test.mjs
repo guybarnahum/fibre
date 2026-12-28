@@ -319,6 +319,10 @@ test("Global Voices adapter strips images/HTML and rejects partner posts lacking
     url: "https://globalvoices.org/2026/12/01/ok/",
     plainText: "Original Global Voices reporting.",
   }).admitted, true);
+  assert.equal(verifyGlobalVoicesPostLicense({
+    url: "https://globalvoices.org/2026/12/13/partner/",
+    plainText: "This article was originally published on Partner Press and is republished on Global Voices under a content partnership agreement.",
+  }).admitted, false, "content partnership agreement republications must fail closed");
 
   const fakeFetch = async () => new Response(JSON.stringify(posts), {
     status: 200,

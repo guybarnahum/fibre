@@ -1,10 +1,12 @@
-// Role in Fibre: Shared city news and per-Thread situated hearing tables
-// (Slice N1, Dec 26). `world_city_news` holds ordinary civic items circulating
-// in a locality (1–2/day, 24–72 h shelf life); `thread_heard_news` holds what
-// each Thread actually heard, where, and from whom (private to the listener,
-// clamped on re-genesis by recorded_at >= thread_life_epochs.started_at).
-// Install-only (createLivedExperienceTables); both tables are append-only,
-// STRICT, and WITHOUT ROWID.
+// Role in Fibre: Shared city & wider-world news and per-Thread situated hearing
+// tables. `world_city_news` holds ordinary civic items (`scope: 'city'`) and
+// verified open-licence country/regional or world reporting (`scope: 'country'
+// | 'world'`, strictly `live_feed`, `is_real: 1`, with attribution, license,
+// and URL). `thread_heard_news` holds what each Thread actually heard, where,
+// and from whom (private to the listener, clamped on re-genesis by
+// recorded_at >= thread_life_epochs.started_at). Install-only
+// (createLivedExperienceTables); both tables are append-only, STRICT, and
+// WITHOUT ROWID.
 export const CITY_NEWS_TABLES_SQL = `
     CREATE TABLE IF NOT EXISTS world_city_news (
       locality TEXT NOT NULL CHECK (length(locality) BETWEEN 1 AND 120),
@@ -19,6 +21,10 @@ export const CITY_NEWS_TABLES_SQL = `
       is_real INTEGER NOT NULL DEFAULT 0 CHECK (is_real IN (0, 1)),
       subject_name TEXT CHECK (subject_name IS NULL OR length(subject_name) BETWEEN 1 AND 120),
       happened TEXT CHECK (happened IS NULL OR length(happened) BETWEEN 1 AND 60),
+      scope TEXT NOT NULL DEFAULT 'city' CHECK (scope IN ('city','country','world')),
+      attribution TEXT CHECK (attribution IS NULL OR length(attribution) BETWEEN 1 AND 240),
+      license TEXT CHECK (license IS NULL OR length(license) BETWEEN 1 AND 60),
+      url TEXT CHECK (url IS NULL OR length(url) BETWEEN 1 AND 400),
       PRIMARY KEY (locality, published_at, news_id)
     ) STRICT, WITHOUT ROWID;
     CREATE TRIGGER IF NOT EXISTS world_city_news_no_update
@@ -41,6 +47,11 @@ export const CITY_NEWS_TABLES_SQL = `
       recorded_at TEXT NOT NULL,
       subject_name TEXT CHECK (subject_name IS NULL OR length(subject_name) BETWEEN 1 AND 120),
       happened TEXT CHECK (happened IS NULL OR length(happened) BETWEEN 1 AND 60),
+      scope TEXT NOT NULL DEFAULT 'city' CHECK (scope IN ('city','country','world')),
+      is_real INTEGER NOT NULL DEFAULT 0 CHECK (is_real IN (0, 1)),
+      attribution TEXT CHECK (attribution IS NULL OR length(attribution) BETWEEN 1 AND 240),
+      license TEXT CHECK (license IS NULL OR length(license) BETWEEN 1 AND 60),
+      url TEXT CHECK (url IS NULL OR length(url) BETWEEN 1 AND 400),
       PRIMARY KEY (thread_id, news_id),
       FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
     ) STRICT, WITHOUT ROWID;
@@ -54,6 +65,32 @@ export const CITY_NEWS_TABLES_SQL = `
       END;
 `;
 
+const WORLD_CITY_NEWS_MIGRATIONS = Object.freeze([
+  ["scope", "TEXT NOT NULL DEFAULT 'city' CHECK (scope IN ('city','country','world'))"],
+  ["attribution", "TEXT CHECK (attribution IS NULL OR length(attribution) BETWEEN 1 AND 240)"],
+  ["license", "TEXT CHECK (license IS NULL OR length(license) BETWEEN 1 AND 60)"],
+  ["url", "TEXT CHECK (url IS NULL OR length(url) BETWEEN 1 AND 400)"],
+]);
+
+const THREAD_HEARD_NEWS_MIGRATIONS = Object.freeze([
+  ["scope", "TEXT NOT NULL DEFAULT 'city' CHECK (scope IN ('city','country','world'))"],
+  ["is_real", "INTEGER NOT NULL DEFAULT 0 CHECK (is_real IN (0, 1))"],
+  ["attribution", "TEXT CHECK (attribution IS NULL OR length(attribution) BETWEEN 1 AND 240)"],
+  ["license", "TEXT CHECK (license IS NULL OR length(license) BETWEEN 1 AND 60)"],
+  ["url", "TEXT CHECK (url IS NULL OR length(url) BETWEEN 1 AND 400)"],
+]);
+
+function addMissingColumns(database, table, migrations) {
+  const existing = new Set(database.prepare(`PRAGMA table_info(${table})`).all().map((row) => row.name));
+  for (const [column, declaration] of migrations) {
+    if (!existing.has(column)) {
+      database.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${declaration}`);
+    }
+  }
+}
+
 export function createCityNewsTables(database) {
   database.exec(CITY_NEWS_TABLES_SQL);
+  addMissingColumns(database, "world_city_news", WORLD_CITY_NEWS_MIGRATIONS);
+  addMissingColumns(database, "thread_heard_news", THREAD_HEARD_NEWS_MIGRATIONS);
 }

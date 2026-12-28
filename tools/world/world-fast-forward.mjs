@@ -73,6 +73,7 @@ export function seedRehearsalCityNews({ experienceStore, items, startedAt }) {
       : new Date(Date.parse(publishedAt) + Number(raw.ttlHours ?? 72) * 3_600_000).toISOString();
     const res = experienceStore.publishCityNews({
       locality: raw.locality,
+      scope: raw.scope ?? "city",
       publishedAt,
       expiresAt,
       headline: raw.headline,
@@ -80,6 +81,9 @@ export function seedRehearsalCityNews({ experienceStore, items, startedAt }) {
       concerns: raw.concerns ?? [],
       sourceKind: raw.sourceKind ?? "world_bulletin",
       sourceRef: raw.sourceRef,
+      attribution: raw.attribution ?? null,
+      license: raw.license ?? null,
+      url: raw.url ?? null,
       subjectName: raw.subjectName ?? null,
       happened: raw.happened ?? null,
     });
@@ -341,6 +345,7 @@ async function main(argv) {
     { parseModelSpec }, { resolveGeoNamesLocality }, { parseJsonc }, { PRICES, costOf }, { readWorldRun, printWorldRun },
     { readGutenbergPassage }, { installWorldSchemas }, { readWorldSchemaDigest },
     { ensureCohortNeighbourhoodPlaces }, { ensureCohortHouseholdWorldPeople },
+    { cohortCountryCodesFromWorld, loadWiderWorldNewsFromLibrary },
   ] = await Promise.all([
     import("../shared/local-world-state.mjs"), import("../../services/world-kernel/src/persistence.mjs"),
     import("../../services/world-kernel/src/world-reconciliation-process.mjs"),
@@ -355,6 +360,7 @@ async function main(argv) {
     import("../../integrations/books/gutenberg-text.mjs"),
     import("../../services/world-kernel/src/world-schema-installation.mjs"), import("../deployment/world-schema-digest.mjs"),
     import("./load-neighbourhood-places.mjs"), import("./load-world-people.mjs"),
+    import("./load-wider-world-news.mjs"),
   ]);
 
   const { snapshot, meta } = await resolveFastForwardSource({ snapshot: o.snapshot, lab: o.lab });
@@ -482,6 +488,22 @@ async function main(argv) {
     now: clock.ms, storage, intervalMs: 5_000 });
   const worldStore = openWorldStore(storage);
   const journalExperienceStore = openLivedExperienceStore(storage);
+  if (o.library !== null) {
+    const countryCodes = storage.withDatabase((database) => cohortCountryCodesFromWorld(database, {
+      threadIds: Array.isArray(meta.cohortIds) && meta.cohortIds.length > 0 ? meta.cohortIds : null,
+    }));
+    const wider = loadWiderWorldNewsFromLibrary({
+      experienceStore: journalExperienceStore,
+      libraryPath: resolve(o.library),
+      countryCodes,
+      at: startedAt,
+      shelfHours: Math.max(72, o.days * 24),
+      allowStaleAnchor: true,
+    });
+    if (wider.insertedCount > 0) {
+      console.log(`  wider-world news: ${wider.countryPublished.length} regional (${countryCodes.join(",") || "none"}) + ${wider.worldPublished.length} world (CC BY 3.0${wider.staleAnchored ? `, anchored ${wider.anchorAt.slice(0, 10)}` : ""})`);
+    }
+  }
   const journal = createThreadJournalBook({ storage, experienceStore: journalExperienceStore });
   const processes = createLivedWorldProcesses({
     worldStorage: storage, worldStore, reconciliationRuntime: runtime, reconciliationProcess,
