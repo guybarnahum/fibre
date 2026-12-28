@@ -9,9 +9,9 @@
   "people": [
     {
       "placeDisplayName": "the main-road minibus stops",
-      "displayName": "Tesfaye Bekele",
-      "role": "the morning line caller",
-      "manner": "He calls destinations in a carrying voice and tells queue-jumpers to go to the back.",
+      "displayName": "Tewodros Amare",
+      "role": "the minibus caller everyone hears first",
+      "manner": "He calls destinations sharply but makes sure older passengers get a seat before the rush closes in.",
       "occupation": "minibus assistant",
       "birthYear": 1998,
       "presenceWindows": [
@@ -35,27 +35,27 @@
             4,
             5
           ],
-          "from": "16:30",
+          "from": "16:00",
           "to": "20:00"
         }
       ],
       "holds": [
         {
-          "claim": "If everyone waits their turn, the whole line moves faster.",
+          "claim": "A queue only works when somebody is willing to defend it.",
           "concerns": [
             "respect_and_standing",
-            "work_and_craft"
+            "honesty_and_truth"
           ]
         }
       ]
     },
     {
       "placeDisplayName": "the main-road minibus stops",
-      "displayName": "Muluwork Alemu",
-      "role": "the woman selling tissues and gum",
-      "manner": "She remembers regular commuters but has little patience for bargaining over small coins.",
+      "displayName": "Muna Seid",
+      "role": "the woman selling tissues and phone cards",
+      "manner": "She remembers regular commuters and dislikes anyone handling her goods without asking.",
       "occupation": "street vendor",
-      "birthYear": 1976,
+      "birthYear": 1987,
       "presenceWindows": [
         {
           "days": [
@@ -72,21 +72,21 @@
       ],
       "holds": [
         {
-          "claim": "Small money still deserves careful counting.",
+          "claim": "Small money earned honestly is better than waiting for a grand opportunity.",
           "concerns": [
             "money_and_property",
-            "honesty_and_truth"
+            "work_and_craft"
           ]
         }
       ]
     },
     {
       "placeDisplayName": "the neighbourhood kiosks",
-      "displayName": "Samira Mohammed",
-      "role": "the kiosk keeper",
-      "manner": "She greets children by name and refuses credit firmly when an old balance is unpaid.",
+      "displayName": "Alemnesh Tadesse",
+      "role": "the kiosk keeper behind the narrow counter",
+      "manner": "She keeps a running account for trusted households but questions children closely about what they were sent to buy.",
       "occupation": "shopkeeper",
-      "birthYear": 1987,
+      "birthYear": 1974,
       "presenceWindows": [
         {
           "days": [
@@ -99,7 +99,7 @@
             6
           ],
           "from": "07:30",
-          "to": "13:30"
+          "to": "13:00"
         },
         {
           "days": [
@@ -117,28 +117,28 @@
       ],
       "holds": [
         {
-          "claim": "Credit between neighbours only works when both sides keep their word.",
+          "claim": "Credit should be given by character, not by a person's clothes.",
           "concerns": [
             "money_and_property",
-            "promises_and_loyalty"
+            "honesty_and_truth"
           ]
         },
         {
-          "claim": "Children should be sent home with the exact change.",
+          "claim": "Children must learn to return the exact change.",
           "concerns": [
-            "honesty_and_truth",
-            "family_and_care"
+            "family_and_care",
+            "honesty_and_truth"
           ]
         }
       ]
     },
     {
       "placeDisplayName": "the neighbourhood kiosks",
-      "displayName": "Bereket Tadesse",
-      "role": "the young man who covers evenings",
-      "manner": "He talks easily about football and sometimes keeps customers waiting while he finishes a story.",
+      "displayName": "Bereket Mulugeta",
+      "role": "the nephew who covers the evening counter",
+      "manner": "He jokes with schoolchildren and sometimes keeps adults waiting while he finishes a message on his phone.",
       "occupation": "college student and shop assistant",
-      "birthYear": 2002,
+      "birthYear": 2003,
       "presenceWindows": [
         {
           "days": [
@@ -156,29 +156,30 @@
             6
           ],
           "from": "13:00",
-          "to": "21:00"
+          "to": "20:00"
         }
       ],
       "holds": [
         {
-          "claim": "Study matters, but knowing people is how work is found.",
+          "claim": "Young people should not be expected to inherit every old way of doing things.",
           "concerns": [
-            "work_and_craft",
-            "respect_and_standing"
+            "respect_and_standing",
+            "family_and_care"
           ]
         }
       ]
     },
     {
       "placeDisplayName": "the coffee and tea cafés",
-      "displayName": "Eyerusalem Getachew",
-      "role": "the woman at the coffee counter",
-      "manner": "She serves quickly, listens more than she speaks, and stops insults before they become quarrels.",
-      "occupation": "café worker",
-      "birthYear": 1991,
+      "displayName": "Hirut Kassahun",
+      "role": "the woman pouring coffee by the doorway",
+      "manner": "She listens more than she speaks and cuts off gossip when it turns cruel.",
+      "occupation": "café owner",
+      "birthYear": 1981,
       "presenceWindows": [
         {
           "days": [
+            0,
             1,
             2,
             3,
@@ -187,38 +188,7 @@
             6
           ],
           "from": "06:30",
-          "to": "14:30"
-        }
-      ],
-      "holds": [
-        {
-          "claim": "People can argue about politics without humiliating one another.",
-          "concerns": [
-            "respect_and_standing",
-            "honesty_and_truth"
-          ]
-        }
-      ]
-    },
-    {
-      "placeDisplayName": "the coffee and tea cafés",
-      "displayName": "Abdi Nuru",
-      "role": "the driver at the corner table",
-      "manner": "He jokes with newcomers but complains loudly whenever tea or fuel prices rise.",
-      "occupation": "taxi driver",
-      "birthYear": 1983,
-      "presenceWindows": [
-        {
-          "days": [
-            1,
-            2,
-            3,
-            4,
-            5,
-            6
-          ],
-          "from": "07:00",
-          "to": "08:15"
+          "to": "12:30"
         },
         {
           "days": [
@@ -229,26 +199,74 @@
             5
           ],
           "from": "15:30",
-          "to": "16:30"
+          "to": "19:00"
         }
       ],
       "holds": [
         {
-          "claim": "A driver who neglects his vehicle is gambling with other people's lives.",
+          "claim": "News belongs in a café, but another family's shame does not.",
           "concerns": [
-            "work_and_craft",
-            "fear_and_safety"
+            "honesty_and_truth",
+            "respect_and_standing"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the coffee and tea cafés",
+      "displayName": "Abdulkerim Omer",
+      "role": "the driver at the corner table",
+      "manner": "He greets everyone loudly and argues about fares even when nobody has asked.",
+      "occupation": "shared-taxi driver",
+      "birthYear": 1966,
+      "presenceWindows": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "09:30",
+          "to": "11:00"
+        },
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "from": "17:30",
+          "to": "19:30"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "Fuel prices decide more of a driver's life than officials admit.",
+          "concerns": [
+            "money_and_property",
+            "honesty_and_truth"
+          ]
+        },
+        {
+          "claim": "A promise made over coffee still counts as a promise.",
+          "concerns": [
+            "promises_and_loyalty"
           ]
         }
       ]
     },
     {
       "placeDisplayName": "the injera and vegetable stalls",
-      "displayName": "Almaz Kebede",
-      "role": "the injera seller",
-      "manner": "She folds each order neatly and gives blunt advice about buying only what a household can finish.",
+      "displayName": "Tiruwork Endale",
+      "role": "the injera seller with the covered baskets",
+      "manner": "She is patient with careful buyers but refuses prolonged bargaining over a few birr.",
       "occupation": "injera seller",
-      "birthYear": 1968,
+      "birthYear": 1970,
       "presenceWindows": [
         {
           "days": [
@@ -265,7 +283,6 @@
         },
         {
           "days": [
-            0,
             1,
             2,
             3,
@@ -279,21 +296,21 @@
       ],
       "holds": [
         {
-          "claim": "Food should not be wasted just to make a table look generous.",
+          "claim": "Good injera should bring customers back without loud advertising.",
           "concerns": [
-            "money_and_property",
-            "family_and_care"
+            "work_and_craft",
+            "honesty_and_truth"
           ]
         }
       ]
     },
     {
       "placeDisplayName": "the injera and vegetable stalls",
-      "displayName": "Hana Wolde",
-      "role": "the vegetable stall keeper",
-      "manner": "She weighs produce carefully and answers price complaints without softening her voice.",
+      "displayName": "Gemechu Dibaba",
+      "role": "the vegetable seller who weighs by hand first",
+      "manner": "He talks easily with regulars but becomes stubborn when anyone accuses him of hiding bad produce.",
       "occupation": "produce trader",
-      "birthYear": 1980,
+      "birthYear": 1989,
       "presenceWindows": [
         {
           "days": [
@@ -305,158 +322,7 @@
             6
           ],
           "from": "07:00",
-          "to": "19:00"
-        },
-        {
-          "days": [
-            0
-          ],
-          "from": "09:00",
-          "to": "17:00"
-        }
-      ],
-      "holds": [
-        {
-          "claim": "A fair scale matters more than friendly talk.",
-          "concerns": [
-            "honesty_and_truth",
-            "work_and_craft"
-          ]
-        }
-      ]
-    },
-    {
-      "placeDisplayName": "the local Orthodox church",
-      "displayName": "Wondimu Assefa",
-      "role": "the gate attendant",
-      "manner": "He knows the older worshippers by name and sharply moves idle groups away from the entrance.",
-      "occupation": "church compound caretaker",
-      "birthYear": 1959,
-      "presenceWindows": [
-        {
-          "days": [
-            0,
-            1,
-            2,
-            3,
-            4,
-            5,
-            6
-          ],
-          "from": "05:30",
-          "to": "09:30"
-        },
-        {
-          "days": [
-            0,
-            3,
-            5
-          ],
-          "from": "15:30",
-          "to": "18:30"
-        }
-      ],
-      "holds": [
-        {
-          "claim": "A holy place should be open to the troubled, but its gate must stay orderly.",
-          "concerns": [
-            "faith_and_belonging",
-            "fear_and_safety"
-          ]
-        }
-      ]
-    },
-    {
-      "placeDisplayName": "the local Orthodox church",
-      "displayName": "Tigist Mengistu",
-      "role": "the early-morning worshipper",
-      "manner": "She speaks gently to mourners and notices quickly when an elderly neighbour has been absent.",
-      "occupation": "laundry worker",
-      "birthYear": 1972,
-      "presenceWindows": [
-        {
-          "days": [
-            0,
-            2,
-            4,
-            6
-          ],
-          "from": "05:45",
-          "to": "07:30"
-        }
-      ],
-      "holds": [
-        {
-          "claim": "Faith is shown by checking on someone who has disappeared from the usual places.",
-          "concerns": [
-            "faith_and_belonging",
-            "others_in_need"
-          ]
-        }
-      ]
-    },
-    {
-      "placeDisplayName": "the public water points",
-      "displayName": "Rahel Desta",
-      "role": "the woman who keeps the queue",
-      "manner": "She marks whose jerrycan came first and scolds anyone trying to add extra containers later.",
-      "occupation": "domestic worker",
-      "birthYear": 1985,
-      "presenceWindows": [
-        {
-          "days": [
-            1,
-            2,
-            3,
-            4,
-            5,
-            6
-          ],
-          "from": "06:15",
-          "to": "08:00"
-        },
-        {
-          "days": [
-            1,
-            2,
-            3,
-            4,
-            5
-          ],
-          "from": "17:00",
-          "to": "18:30"
-        }
-      ],
-      "holds": [
-        {
-          "claim": "At the tap, a person's place belongs to the container that arrived, not to whoever shouts loudest.",
-          "concerns": [
-            "honesty_and_truth",
-            "respect_and_standing"
-          ]
-        }
-      ]
-    },
-    {
-      "placeDisplayName": "the public water points",
-      "displayName": "Yonas Girma",
-      "role": "the water-point attendant",
-      "manner": "He helps older people lift full cans but closes the tap when arguments turn threatening.",
-      "occupation": "water seller and attendant",
-      "birthYear": 1994,
-      "presenceWindows": [
-        {
-          "days": [
-            0,
-            1,
-            2,
-            3,
-            4,
-            5,
-            6
-          ],
-          "from": "06:00",
-          "to": "12:00"
+          "to": "11:30"
         },
         {
           "days": [
@@ -469,26 +335,191 @@
             6
           ],
           "from": "15:00",
-          "to": "19:00"
+          "to": "19:30"
         }
       ],
       "holds": [
         {
-          "claim": "Water should go first to households that have none stored, not to people filling every barrel they own.",
+          "claim": "Customers deserve a fair measure, not endless bargaining.",
           "concerns": [
-            "others_in_need",
-            "family_and_care"
+            "money_and_property",
+            "honesty_and_truth"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the local Orthodox church",
+      "displayName": "Woldeyes Gebru",
+      "role": "the elderly man usually beside the gate",
+      "manner": "He offers quiet greetings, notices who has been absent and scolds people who block the entrance.",
+      "occupation": "retired municipal clerk",
+      "birthYear": 1948,
+      "presenceWindows": [
+        {
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "05:45",
+          "to": "08:00"
+        },
+        {
+          "days": [
+            0,
+            3,
+            6
+          ],
+          "from": "16:30",
+          "to": "18:30"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "A neighbourhood that forgets its elders loses its memory.",
+          "concerns": [
+            "family_and_care",
+            "respect_and_standing"
+          ]
+        },
+        {
+          "claim": "Faith is shown by helping quietly, not by being seen at every service.",
+          "concerns": [
+            "faith_and_belonging",
+            "others_in_need"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the local Orthodox church",
+      "displayName": "Saron Tamrat",
+      "role": "the young choir member arranging hymn books",
+      "manner": "She is reserved with strangers but quick to find a chair or cup of water for anyone unwell.",
+      "occupation": "secondary-school teacher",
+      "birthYear": 1995,
+      "presenceWindows": [
+        {
+          "days": [
+            0,
+            6
+          ],
+          "from": "06:00",
+          "to": "10:30"
+        },
+        {
+          "days": [
+            2,
+            4
+          ],
+          "from": "17:00",
+          "to": "18:45"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "Service at church should include practical care outside its gate.",
+          "concerns": [
+            "faith_and_belonging",
+            "others_in_need"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the public water points",
+      "displayName": "Birtukan Shanko",
+      "role": "the woman who keeps the jerrycan line moving",
+      "manner": "She is brisk and fair, though she has no patience for anyone trying to place extra containers ahead of others.",
+      "occupation": "laundry worker",
+      "birthYear": 1978,
+      "presenceWindows": [
+        {
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "06:15",
+          "to": "08:30"
+        },
+        {
+          "days": [
+            1,
+            3,
+            5
+          ],
+          "from": "16:30",
+          "to": "18:30"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "Water should be shared by household need, not by who can shout loudest.",
+          "concerns": [
+            "fear_and_safety",
+            "others_in_need"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the public water points",
+      "displayName": "Netsanet Workneh",
+      "role": "the teenager collecting water for several compounds",
+      "manner": "She moves quickly, lends her rope when asked and complains openly when the tap pressure drops.",
+      "occupation": "domestic worker",
+      "birthYear": 2004,
+      "presenceWindows": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "07:00",
+          "to": "09:00"
+        },
+        {
+          "days": [
+            0,
+            2,
+            4,
+            6
+          ],
+          "from": "16:00",
+          "to": "18:30"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "People who fetch the water should have a say in how it is rationed.",
+          "concerns": [
+            "work_and_craft",
+            "respect_and_standing"
           ]
         }
       ]
     },
     {
       "placeDisplayName": "the local pharmacies",
-      "displayName": "Liya Hailemariam",
-      "role": "the pharmacist behind the counter",
-      "manner": "She asks direct questions, explains doses twice, and will not sell antibiotics just because someone insists.",
+      "displayName": "Lulit Ashenafi",
+      "role": "the pharmacist who asks careful questions",
+      "manner": "She speaks plainly about medicines and will not sell antibiotics merely because a customer insists.",
       "occupation": "pharmacist",
-      "birthYear": 1989,
+      "birthYear": 1986,
       "presenceWindows": [
         {
           "days": [
@@ -505,20 +536,20 @@
           "days": [
             6
           ],
-          "from": "08:30",
-          "to": "14:00"
+          "from": "10:00",
+          "to": "15:00"
         }
       ],
       "holds": [
         {
-          "claim": "Refusing the wrong medicine is part of caring for a customer.",
+          "claim": "Refusing the wrong medicine is part of caring for a patient.",
           "concerns": [
             "work_and_craft",
             "fear_and_safety"
           ]
         },
         {
-          "claim": "People deserve a plain explanation of what they are taking.",
+          "claim": "Health advice should be understandable, not impressive-sounding.",
           "concerns": [
             "honesty_and_truth",
             "others_in_need"
@@ -528,11 +559,11 @@
     },
     {
       "placeDisplayName": "the local pharmacies",
-      "displayName": "Dawit Mekonnen",
-      "role": "the evening counter assistant",
-      "manner": "He is courteous with worried parents but becomes impatient when customers demand a diagnosis from the doorway.",
+      "displayName": "Eyob Mekuria",
+      "role": "the evening pharmacy assistant",
+      "manner": "He is courteous but becomes impatient when customers ask him to diagnose serious symptoms at the counter.",
       "occupation": "pharmacy technician",
-      "birthYear": 1996,
+      "birthYear": 1993,
       "presenceWindows": [
         {
           "days": [
@@ -543,16 +574,16 @@
             4,
             5
           ],
-          "from": "15:00",
+          "from": "16:00",
           "to": "21:00"
         }
       ],
       "holds": [
         {
-          "claim": "Some illnesses need a clinic, however inconvenient or expensive the visit may be.",
+          "claim": "Some illnesses need a clinic, however inconvenient or expensive that may be.",
           "concerns": [
             "fear_and_safety",
-            "money_and_property"
+            "honesty_and_truth"
           ]
         }
       ]

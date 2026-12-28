@@ -1,0 +1,527 @@
+{
+  "schema": "fibre.neighbourhood-people.v1",
+  "neighbourhood": "Balcha",
+  "subCity": "Lideta",
+  "locality": "Addis Ababa",
+  "country": "Ethiopia",
+  "countryCode": "ET",
+  "evidence": "authored by openai:gpt-5.6-sol on 2026-12-28; invented ordinary people; review and correct freely",
+  "people": [
+    {
+      "placeDisplayName": "Balcha Hospital",
+      "displayName": "Nurse Kalkidan Abate",
+      "role": "the triage nurse many families recognize",
+      "manner": "She speaks briskly when the queue is long but explains twice if someone looks lost.",
+      "occupation": "registered nurse",
+      "birthYear": 1988,
+      "presenceWindows": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "from": "07:00",
+          "to": "15:30"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "A patient should be told plainly what happens next, even on a crowded day.",
+          "concerns": [
+            "honesty_and_truth",
+            "work_and_craft"
+          ]
+        },
+        {
+          "claim": "Relatives must also rest if they want to care for someone properly.",
+          "concerns": [
+            "family_and_care"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "Balcha Hospital",
+      "displayName": "Tesfaye Dagne",
+      "role": "the porter at the main entrance",
+      "manner": "He remembers faces quickly and points people onward with few words.",
+      "occupation": "hospital porter",
+      "birthYear": 1971,
+      "presenceWindows": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "08:00",
+          "to": "16:00"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "People who can walk should make room first for the very sick.",
+          "concerns": [
+            "others_in_need",
+            "respect_and_standing"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the pharmacies by Balcha Hospital",
+      "displayName": "Ruth Tadesa",
+      "role": "the dispenser who checks prescriptions carefully",
+      "manner": "She is patient with questions but refuses to guess when handwriting is unclear.",
+      "occupation": "pharmacy technician",
+      "birthYear": 1993,
+      "presenceWindows": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "from": "09:00",
+          "to": "18:00"
+        },
+        {
+          "days": [
+            6
+          ],
+          "from": "10:00",
+          "to": "16:00"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "It is better to send someone back to the clinic than sell the wrong medicine.",
+          "concerns": [
+            "work_and_craft",
+            "honesty_and_truth"
+          ]
+        },
+        {
+          "claim": "Medicine prices should be stated before anything is opened.",
+          "concerns": [
+            "money_and_property",
+            "honesty_and_truth"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the pharmacies by Balcha Hospital",
+      "displayName": "Abdulaziz Sherif",
+      "role": "the stock clerk carrying boxes between shops",
+      "manner": "He jokes with familiar customers but becomes sharp when people block the doorway.",
+      "occupation": "pharmacy stock clerk",
+      "birthYear": 1998,
+      "presenceWindows": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "11:00",
+          "to": "19:30"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "A debt between neighbours should have a clear date, not endless excuses.",
+          "concerns": [
+            "money_and_property",
+            "promises_and_loyalty"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the Balcha minibus stops",
+      "displayName": "Mulugeta Fisseha",
+      "role": "the conductor calling the central routes",
+      "manner": "He calls destinations in a carrying voice and argues hard over who was first in line.",
+      "occupation": "minibus conductor",
+      "birthYear": 1985,
+      "presenceWindows": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "06:00",
+          "to": "10:00"
+        },
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "16:00",
+          "to": "20:30"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "A queue only works when latecomers are made to go behind.",
+          "concerns": [
+            "respect_and_standing",
+            "honesty_and_truth"
+          ]
+        },
+        {
+          "claim": "Drivers should not wait for one last passenger after everyone else is ready.",
+          "concerns": [
+            "work_and_craft",
+            "respect_and_standing"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the Balcha minibus stops",
+      "displayName": "Samrawit Legesse",
+      "role": "the commuter selling tissues while she waits",
+      "manner": "She greets the regular drivers warmly and ignores anyone who tries to bargain too long.",
+      "occupation": "street vendor",
+      "birthYear": 1979,
+      "presenceWindows": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "from": "06:30",
+          "to": "09:30"
+        },
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "from": "17:00",
+          "to": "19:00"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "Small sellers deserve the same courtesy as people behind a counter.",
+          "concerns": [
+            "respect_and_standing",
+            "work_and_craft"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the neighbourhood Orthodox church",
+      "displayName": "Deacon Natnael Zewge",
+      "role": "the deacon often near the gate after prayers",
+      "manner": "He listens quietly to older parishioners but is stern with children running through services.",
+      "occupation": "church deacon and bookkeeper",
+      "birthYear": 1982,
+      "presenceWindows": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "from": "06:00",
+          "to": "08:30"
+        },
+        {
+          "days": [
+            0,
+            6
+          ],
+          "from": "06:00",
+          "to": "12:00"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "Faith is shown more by visiting the sick than by speaking loudly about it.",
+          "concerns": [
+            "faith_and_belonging",
+            "others_in_need"
+          ]
+        },
+        {
+          "claim": "Children should learn reverence before they are allowed every freedom.",
+          "concerns": [
+            "family_and_care",
+            "respect_and_standing"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the neighbourhood Orthodox church",
+      "displayName": "Weynshet Gashaw",
+      "role": "the parish elder who attends most morning prayers",
+      "manner": "She notices every absence and asks direct questions when someone returns.",
+      "occupation": "retired primary school teacher",
+      "birthYear": 1954,
+      "presenceWindows": [
+        {
+          "days": [
+            0,
+            2,
+            4,
+            6
+          ],
+          "from": "05:45",
+          "to": "09:00"
+        },
+        {
+          "days": [
+            3
+          ],
+          "from": "15:30",
+          "to": "18:00"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "Neighbours should know when an elderly person has not been seen for two days.",
+          "concerns": [
+            "family_and_care",
+            "others_in_need"
+          ]
+        },
+        {
+          "claim": "Young people are not disrespectful merely because they ask why.",
+          "concerns": [
+            "respect_and_standing",
+            "honesty_and_truth"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the small groceries and kiosks",
+      "displayName": "Alemayehu Kifle",
+      "role": "the kiosk keeper by the hospital road",
+      "manner": "He keeps conversation short during rush hour and remembers which households buy on credit.",
+      "occupation": "kiosk owner",
+      "birthYear": 1967,
+      "presenceWindows": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "07:00",
+          "to": "13:00"
+        },
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "16:00",
+          "to": "20:30"
+        },
+        {
+          "days": [
+            0
+          ],
+          "from": "09:00",
+          "to": "18:00"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "Credit is for known households, not for anyone with a convincing story.",
+          "concerns": [
+            "money_and_property",
+            "promises_and_loyalty"
+          ]
+        },
+        {
+          "claim": "A shopkeeper should never change yesterday's price for one desperate customer.",
+          "concerns": [
+            "honesty_and_truth",
+            "work_and_craft"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the small groceries and kiosks",
+      "displayName": "Siham Mustefa",
+      "role": "the daughter who runs the counter after school hours",
+      "manner": "She is quick with phone credit and corrects customers who speak over her.",
+      "occupation": "college student and shop assistant",
+      "birthYear": 2002,
+      "presenceWindows": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "from": "16:30",
+          "to": "20:30"
+        },
+        {
+          "days": [
+            6
+          ],
+          "from": "08:00",
+          "to": "17:00"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "Being young does not mean a customer may treat you like a child.",
+          "concerns": [
+            "respect_and_standing"
+          ]
+        },
+        {
+          "claim": "Family work should still leave time for study.",
+          "concerns": [
+            "family_and_care",
+            "work_and_craft"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the coffee and tea rooms",
+      "displayName": "Meklit Berhane",
+      "role": "the woman who pours buna at the front table",
+      "manner": "She welcomes quiet customers but cuts off gossip when it turns cruel.",
+      "occupation": "café proprietor",
+      "birthYear": 1976,
+      "presenceWindows": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "07:30",
+          "to": "15:00"
+        },
+        {
+          "days": [
+            0
+          ],
+          "from": "09:00",
+          "to": "16:00"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "Conversation is welcome, but another family's trouble is not entertainment.",
+          "concerns": [
+            "honesty_and_truth",
+            "respect_and_standing"
+          ]
+        },
+        {
+          "claim": "Someone waiting at the hospital should be allowed to sit before being pressed to order.",
+          "concerns": [
+            "others_in_need",
+            "money_and_property"
+          ]
+        }
+      ]
+    },
+    {
+      "placeDisplayName": "the coffee and tea rooms",
+      "displayName": "Getnet Wondwossen",
+      "role": "the taxi driver at the corner table",
+      "manner": "He talks loudly about traffic and buys tea for drivers he trusts.",
+      "occupation": "taxi driver",
+      "birthYear": 1963,
+      "presenceWindows": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "10:00",
+          "to": "12:00"
+        },
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "17:00",
+          "to": "19:00"
+        }
+      ],
+      "holds": [
+        {
+          "claim": "A driver who promises to return for a passenger must return even if a better fare appears.",
+          "concerns": [
+            "promises_and_loyalty",
+            "work_and_craft"
+          ]
+        },
+        {
+          "claim": "Too much politeness in traffic only lets reckless people push ahead.",
+          "concerns": [
+            "fear_and_safety",
+            "respect_and_standing"
+          ]
+        }
+      ]
+    }
+  ]
+}
