@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { composeChildhood } from "../src/childhood-passes.mjs";
 import { BEFALLS, befallsFor, birthDateFor, entryAgeFor, householdStrataFor, lifeWindows, offersFor } from "../src/childhood-life-course.mjs";
-import { chooseCore, clarityOf, groundedIdentifications, qualityOf } from "../src/childhood-passes.mjs";
+import { CHILDHOOD_SCHEMAS, chooseCore, clarityOf, groundedIdentifications, qualityOf } from "../src/childhood-passes.mjs";
 import { fakeAdapter } from "../../../tools/population-lab/childhood-lab.mjs";
 
 // ADR-0053: Fibre fixes the facts of a childhood; the model realizes them,
@@ -184,4 +184,13 @@ test("what befalls a child is Fibre's fact: by age, more often in a poorer or st
   assert.equal(kinds.size, BEFALLS.length, "some kind of hardship never befell anyone");
   assert.deepEqual(befallsFor({ threadId: "thr_1", seed: "s", window: lifeWindows(30)[2], strata: { class: "poor" } }),
     befallsFor({ threadId: "thr_1", seed: "s", window: lifeWindows(30)[2], strata: { class: "poor" } }), "not deterministic");
+});
+
+test("each household member's hours at home are authored as data, in the venue-schedule shape, never derived from a role in code", () => {
+  const member = CHILDHOOD_SCHEMAS.household.properties.members.items;
+  assert.ok(member.required.includes("presenceWindows"));
+  const window = member.properties.presenceWindows.items;
+  assert.deepEqual(window.required, ["days", "from", "to"]);
+  assert.ok(new RegExp(window.properties.from.pattern, "u").test("05:30"));
+  assert.ok(!new RegExp(window.properties.to.pattern, "u").test("25:00"));
 });

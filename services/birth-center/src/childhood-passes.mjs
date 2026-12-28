@@ -47,6 +47,11 @@ export const HOUSEHOLD_RELATION_KINDS = Object.freeze(["social_parent", "sibling
 
 // Caps are ceilings, not targets: about twice what the prompts ask for, so a
 // cut-off is rare and caught (qualityOf).
+// When a member is at home and awake, as their own life makes it (data World
+// reads for who is home; no role → hours rule in code). Venue-schedule shape.
+const CLOCK = { type: "string", pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" };
+const HOME_WINDOW = obj({ days: arr({ type: "integer", minimum: 0, maximum: 6 }, 7, 1), from: CLOCK, to: CLOCK });
+
 export const CHILDHOOD_SCHEMAS = Object.freeze({
   household: obj({
     // Prose for the reader beside the facts World reads (Gemini's audit, Dec
@@ -60,6 +65,7 @@ export const CHILDHOOD_SCHEMAS = Object.freeze({
     members: arr(obj({ name: str(60), role: str(60), birthYear: { type: "integer", minimum: 1900, maximum: 2030 },
       occupation: str(200), circumstances: str(500), pastime: nstr(200), livedWithChild: { type: "boolean" }, aliveAtEntry: { type: "boolean" },
       livesAt: str(200), livesAtHome: { type: "boolean" }, dailySchedule: { type: "string", enum: [...DAILY_SCHEDULES] },
+      presenceWindows: arr(HOME_WINDOW, 7),
       relationKind: { type: "string", enum: [...HOUSEHOLD_RELATION_KINDS] },
       holds: arr(obj({ claim: str(240), concerns: arr({ type: "string", enum: [...IDENTIFICATION_CONCERNS] }, 2, 1) }), 3) }), 12, 2),
     eraEvents: arr(obj({ year: { type: "integer", minimum: 1950, maximum: 2030 }, event: str(300), howMet: str(400) }), 8),
