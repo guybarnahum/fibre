@@ -36,10 +36,14 @@ export function featuredLately({ stories, at }) {
 }
 
 // The people here now, as the happening is told of them, each under a short
-// key, and the World entity each key stands for. What a person holds comes
-// in only when it touches a view this Thread holds itself (concern-gated:
-// not every visit is an argument).
-export function peopleHere({ livedNowStore, identityStore = null, stories = [], viewerThreadId, hereRef, at, timeZone }) {
+// key, and the World entity each key stands for. A name is given only where
+// the Thread knows it: its own household. Anyone else it sees as anyone
+// would (the woman at the counter) until it learns their name from them,
+// never by a count of visits. What a person holds comes in only when it
+// touches a view this Thread holds itself (concern-gated: not every visit is
+// an argument). Shared (more than one Thread could perceive it): nothing one
+// Thread privately knows or holds shapes the scene (Gemini's audit, Dec 28).
+export function peopleHere({ livedNowStore, identityStore = null, stories = [], viewerThreadId, hereRef, at, timeZone, shared = false }) {
   const none = Object.freeze({ input: Object.freeze([]), refs: new Map() });
   if (typeof hereRef !== "string" || typeof timeZone !== "string" || typeof livedNowStore?.listPresentWorldPeople !== "function") return none;
   const present = livedNowStore.listPresentWorldPeople({ hereRef, at, timeZone, viewerThreadId, includeFacts: true }).slice(0, PEOPLE);
@@ -52,17 +56,19 @@ export function peopleHere({ livedNowStore, identityStore = null, stories = [], 
     const key = `p${index + 1}`;
     refs.set(key, Object.freeze({ entityRef: person.entityRef, name: person.displayName }));
     const seen = featured.get(person.entityRef) ?? [];
-    const holds = (person.holds ?? []).filter((hold) => (hold.concerns ?? []).some((concern) => ownConcerns.has(concern)))
+    const holds = shared ? [] : (person.holds ?? []).filter((hold) => (hold.concerns ?? []).some((concern) => ownConcerns.has(concern)))
       .map((hold) => hold.claim);
     const life = (person.recentFacts ?? []).map((fact) => fact.fact).filter((fact) => typeof fact === "string" && fact.trim() !== "");
+    const ownHousehold = person.visibility === "private" && person.ownerThreadId === viewerThreadId;
     return Object.freeze({
-      key, name: person.displayName, role: person.role,
+      key, ...(ownHousehold && !shared ? { name: person.displayName, household: true } : {}),
+      ...(person.visibility === "private" && !ownHousehold ? { theirHousehold: true } : {}),
+      role: person.role,
       ...(person.manner ? { manner: person.manner } : {}),
-      ...(person.visibility === "private" ? { household: true } : {}),
       ...(life.length > 0 ? { lifeLately: life } : {}),
       ...(holds.length > 0 ? { holds } : {}),
-      seenBefore: seen.length,
-      ...(seen.length > 0 ? { withThisPersonLately: seen.slice(-WITH_THEM_LATELY).map((item) => item.text) } : {}),
+      ...(shared ? {} : { seenBefore: seen.length }),
+      ...(shared || seen.length === 0 ? {} : { withThisPersonLately: seen.slice(-WITH_THEM_LATELY).map((item) => item.text) }),
     });
   });
   return Object.freeze({ input: Object.freeze(input), refs });

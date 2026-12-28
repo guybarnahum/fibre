@@ -306,11 +306,16 @@ export function createWorldEnvironmentOpportunity({
                 threadId:opportunity.threadId,situation,origin});
               // What the World has already shown this person in the past day,
               // so the same rooster is not news twice (World events v3, Nov 26).
-              const stories=experienceStore.listEncounterStories?.(opportunity.threadId,{limit:STORIES_READ})??[];
-              const lately=latelyShown({experienceStore,threadId:opportunity.threadId,at:opportunity.dueAt,stories});
+              // Whose eyes the occasion is seen through: the one present now
+              // (a scene's first witness may have left; Gemini's audit, Dec 28).
+              const viewerId=sceneWitness?.threadId??opportunity.threadId;
+              const stories=experienceStore.listEncounterStories?.(viewerId,{limit:STORIES_READ})??[];
+              const lately=latelyShown({experienceStore,threadId:viewerId,at:opportunity.dueAt,stories});
               // The World people here now (P2 "seen"): the place's regulars or
-              // the household at home, as presence physics puts them here.
-              const here=peopleHere({livedNowStore,identityStore,stories,viewerThreadId:opportunity.threadId,
+              // the household at home, as presence physics puts them here. With
+              // more than one possible observer, nothing one Thread privately
+              // knows of them shapes what another reads.
+              const here=peopleHere({livedNowStore,identityStore,stories,viewerThreadId:viewerId,shared:candidateScenes.length>1,
                 hereRef:physicalVenue?.ref??(originHere?.kind==="private"?originHere.hereRef:null),
                 at:opportunity.dueAt,timeZone:place.timeZone});
               // The unobserved World (ADR-0051): the place caught up at $0 for
@@ -336,7 +341,7 @@ export function createWorldEnvironmentOpportunity({
                 }
               }
               const cityNewsItem=physicalVenue!==null&&physicalVenue.locality
-                ?(experienceStore.listUnheardCityNews?.(opportunity.threadId,physicalVenue.locality,{at:opportunity.dueAt,limit:1})?.[0]??null)
+                ?(experienceStore.listUnheardCityNews?.(viewerId,physicalVenue.locality,{at:opportunity.dueAt,limit:1})?.[0]??null)
                 :null;
               const input={
                 place,
@@ -379,7 +384,7 @@ export function createWorldEnvironmentOpportunity({
               }
               assertNonEmpty("World initial occurrence",output.occurrenceText);
               const outcome=happeningOutcome(input,output);
-              const featuring=featuringOf(output.featuring,here.refs);
+              const featuring=outcome==="changed"?featuringOf(output.featuring,here.refs):Object.freeze([]);
               const byId=new Map(candidateScenes.map((scene)=>[scene.threadId,scene]));
               const selected=(outcome==="changed"?output.potentialObserverThreadIds:[]).map((id)=>{
                 const scene=byId.get(id);

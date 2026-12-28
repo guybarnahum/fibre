@@ -23,11 +23,11 @@ test("the people here are offered by key, their views only where they touch one 
   const livedNowStore={listPresentWorldPeople:({hereRef,timeZone})=>hereRef==="venue_cafe"&&timeZone==="Africa/Addis_Ababa"?[
     person("person_pl_almaz01","Almaz Tadesse",{holds:[{claim:"Credit ruins a shop.",concerns:["money_and_property"]},{claim:"Saints keep a house.",concerns:["faith_and_practice"]}],
       recentFacts:[{fact:"Her landlord raised the rent."}]}),
-    person("person_hh_grandpa01","Tesfa",{role:"grandfather",visibility:"private"})]:[]};
+    person("person_hh_grandpa01","Tesfa",{role:"grandfather",visibility:"private",ownerThreadId:"thr_a"})]:[]};
   const identityStore={getCurrentIdentityView:()=>({assertions:[view("Debts should be paid on time.",["money_and_property"])]})};
   const here=peopleHere({livedNowStore,identityStore,stories,viewerThreadId:"thr_a",hereRef:"venue_cafe",at:AT,timeZone:"Africa/Addis_Ababa"});
-  assert.deepEqual(here.input.map(p=>[p.key,p.name,p.holds??null,p.seenBefore,p.household??false]),
-    [["p1","Almaz Tadesse",["Credit ruins a shop."],1,false],["p2","Tesfa",null,0,true]]);
+  assert.deepEqual(here.input.map(p=>[p.key,p.name??null,p.holds??null,p.seenBefore,p.household??false]),
+    [["p1",null,["Credit ruins a shop."],1,false],["p2","Tesfa",null,0,true]],"a regular is unnamed until learned; its own household by name");
   assert.deepEqual(here.input[0].withThisPersonLately,["Almaz raises the price of a second cup."]);
   assert.deepEqual(here.input[0].lifeLately,["Her landlord raised the rent."]);
   assert.doesNotMatch(JSON.stringify(here.input),/person_pl_|person_hh_|world_person:/u,"no opaque ids reach the World's words");
@@ -37,6 +37,12 @@ test("the people here are offered by key, their views only where they touch one 
   assert.throws(()=>featuringOf(["p1","p1"],here.refs),/twice/u);
   assert.equal(peopleHere({livedNowStore,viewerThreadId:"thr_a",hereRef:null,at:AT,timeZone:"Africa/Addis_Ababa"}).input.length,0);
   assert.equal(featuredLately({stories,at:AT}).get(ALMAZ).length,1,"only the last two weeks count");
+  // A guest at another's home does not know its household's names.
+  const guest=peopleHere({livedNowStore,identityStore,stories,viewerThreadId:"thr_guest",hereRef:"venue_cafe",at:AT,timeZone:"Africa/Addis_Ababa"});
+  assert.deepEqual([guest.input[1].name??null,guest.input[1].theirHousehold],[null,true]);
+  // Shared with another possible observer: nothing private to one Thread.
+  const shared=peopleHere({livedNowStore,identityStore,stories,viewerThreadId:"thr_a",hereRef:"venue_cafe",at:AT,timeZone:"Africa/Addis_Ababa",shared:true});
+  assert.ok(shared.input.every(p=>p.name===undefined&&p.holds===undefined&&p.seenBefore===undefined&&p.withThisPersonLately===undefined));
 });
 
 test("only a World occurrence can feature World people, and only by their World entity", () => {
@@ -85,7 +91,8 @@ test("a happening at a place can come from a regular who is there, and the story
     });
     const run=await process.runOnce();
     assert.equal(run.failed,0,JSON.stringify(run.results));
-    assert.equal(inputs[0].peopleHere[0].name,"Almaz Tadesse");
+    assert.equal(inputs[0].peopleHere[0].role,"keeps the coffee room");
+    assert.equal(inputs[0].peopleHere[0].name,undefined,"a regular is not named before the Thread learns the name");
     const [story]=experience.listEncounterStories(thread.threadId);
     assert.deepEqual(story.story.beats[0].featuring,[ALMAZ]);
   }finally{experience.close();rmSync(directory,{recursive:true,force:true});}
