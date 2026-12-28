@@ -121,8 +121,22 @@ export function listKnownWorldPlaces(db,threadId,{limit=24}={}){
     throw new TypeError("known World places need bounded limit");
   return Object.freeze(db.prepare(`SELECT p.record_json,p.record_digest
     FROM thread_known_places k JOIN world_places p ON p.place_ref=k.place_ref
-    WHERE k.thread_id=? ORDER BY p.place_ref LIMIT ?`
+    WHERE k.thread_id=? AND json_extract(p.record_json,'$.supersededBy') IS NULL ORDER BY p.place_ref LIMIT ?`
   ).all(threadId,limit).map(row=>stored(row,"World place",worldSchemaReady(db))));
+}
+
+// A Thread's private copy of a place that is now one shared place (a pre-N0
+// neighbourhood): kept, never deleted, but no longer among what the Thread
+// knows to go to, so it cannot go to its own copy instead of where its
+// neighbours are.
+export function supersedeWorldPlace(db,placeRef,byRef){
+  assertId("superseded World place",placeRef);assertId("superseding World place",byRef);
+  const place=stored(db.prepare("SELECT record_json,record_digest FROM world_places WHERE place_ref=?").get(placeRef),"World place");
+  if(place===null||place.placeKind!=="place")return null;
+  if(place.supersededBy===byRef)return place;
+  const record=Object.freeze({...place,supersededBy:byRef});
+  db.prepare("UPDATE world_places SET record_json=?,record_digest=? WHERE place_ref=?").run(canonicalJson(record),digest(record),placeRef);
+  return record;
 }
 
 // Structured shape for a Thread-proposed new destination: never relies on

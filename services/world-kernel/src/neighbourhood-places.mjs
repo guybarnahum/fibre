@@ -18,6 +18,7 @@ import {
   learnWorldPublicPlace,
   resolveWorldPlace,
   setWorldPublicPlaceDiscovery,
+  supersedeWorldPlace,
 } from "./live-world-geography.mjs";
 import { worldTableExists } from "./world-state-storage.mjs";
 
@@ -404,6 +405,7 @@ export function upgradeThreadNeighbourhoodToShared({ database, livedNowStore, th
     });
     reparented += 1;
   }
+  supersedeWorldPlace(database, legacyHood.ref, shared.ref);
 
   return Object.freeze({
     neighbourhood: shared,

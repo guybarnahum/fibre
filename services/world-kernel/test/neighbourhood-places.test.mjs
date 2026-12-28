@@ -645,6 +645,10 @@ test("neighbourhood common-place loader discovers three-scale and two-scale data
       subCities: new Map([[tC.threadId, "Kirkos"], [tD.threadId, "Kirkos"]]) });
     assert.deepEqual(addis.map((x) => x.neighbourhoodRef), [kazEntry.neighbourhoodRef, kazEntry.neighbourhoodRef]);
     assert.ok(addis.every((x) => x.subCity === "Kirkos" && x.commonPlacesLearned === kazEntry.commonPlacesCount));
+    // Its private pre-N0 copy is kept but no longer among the places it knows
+    // to go to: one Kazanchis, the one its neighbours share.
+    const kazanchises = livedNow.listKnownPlaces(tC.threadId, { limit: 64 }).filter((place) => place.displayName === "Kazanchis");
+    assert.deepEqual(kazanchises.map((place) => place.ref), [kazEntry.neighbourhoodRef]);
   } finally {
     db.close();
     livedNow.close();
