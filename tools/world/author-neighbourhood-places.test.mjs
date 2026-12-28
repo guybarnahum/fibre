@@ -14,18 +14,24 @@ test("a neighbourhood's common places are checked as World will check them: no r
     [["the Kirkos market", "Kirkos", null], ["the neighbourhood's Orthodox church", "Kirkos", "Sunday liturgy"]]);
   assert.throws(() => checkedPlaces({ places: [place("the Kirkos market"), place("The Kirkos Market")] }, { neighbourhood: "Kirkos" }), /repeats/u);
   assert.throws(() => checkedPlaces({ places: [place("a café", { evidenceRef: "https://example.org" })] }, { neighbourhood: "Kirkos" }), /no proper name/u);
+  for (const search of ["https://www.openstreetmap.org/search?query=Balcha%20Hospital", "https://www.google.com/maps/search/?api=1&query=Zefmesh"]) {
+    assert.throws(() => checkedPlaces({ places: [place("Balcha Hospital", { properName: true, evidenceRef: search })] }, { neighbourhood: "Balcha" }), /is a search/u);
+  }
+  assert.equal(checkedPlaces({ places: [place("Balcha Hospital", { properName: true, evidenceRef: "https://en.wikipedia.org/wiki/Balcha_Hospital" })] },
+    { neighbourhood: "Balcha" })[0].evidenceRef, "https://en.wikipedia.org/wiki/Balcha_Hospital");
   assert.throws(() => checkedPlaces({ places: [place("a café", { openingHours: [{ days: [1], from: "25:00", to: "26:00" }] })] }, { neighbourhood: "Kirkos" }), /HH:MM/u);
   assert.equal(PLACES_SCHEMA.properties.places.minItems, 4);
 });
 
 test("the neighbourhoods are the ones Fibre's lives were born into, at three scales from structured fields, each once, never a sub-city named as a neighbourhood", async () => {
   const { neighbourhoodsOf } = await import("./author-neighbourhood-places.mjs");
-  const born = (neighbourhoodName, subCityName, birthPlace = "Addis Ababa, Ethiopia") => ({ civil: { birthPlace }, household: { home: { neighbourhoodName, subCityName } } });
+  const born = (neighbourhoodName, subCityName, birthPlace = "Addis Ababa, Ethiopia") => ({ civil: { birthPlace }, household: { home: { neighbourhoodName, subCityName,
+    neighbourhood: `lanes of ${neighbourhoodName}` } } });
   const fixedOnly = { civil: { birthPlace: "Addis Ababa, Ethiopia" }, household: { strata: { subCity: "Lideta" }, home: { neighbourhoodName: "Coca" } } };
   assert.deepEqual(neighbourhoodsOf([born("Kazanchis", "Kirkos"), born("Kazanchis", "Kirkos"), fixedOnly, born("Kirkos", "Kirkos"),
     born("Nowhere", null, "Atlantis, Sea"), { civil: { birthPlace: "Addis Ababa, Ethiopia" }, household: { home: {} } }]),
-  [{ neighbourhood: "Kazanchis", subCity: "Kirkos", locality: "Addis Ababa", country: "Ethiopia", countryCode: "ET" },
-    { neighbourhood: "Coca", subCity: "Lideta", locality: "Addis Ababa", country: "Ethiopia", countryCode: "ET" }]);
+  [{ neighbourhood: "Kazanchis", subCity: "Kirkos", locality: "Addis Ababa", country: "Ethiopia", countryCode: "ET", residentsSay: ["lanes of Kazanchis"] },
+    { neighbourhood: "Coca", subCity: "Lideta", locality: "Addis Ababa", country: "Ethiopia", countryCode: "ET", residentsSay: [] }]);
 });
 
 test("a neighbourhood's authoring is told the city's venues the World already holds, so it does not repeat them", async () => {

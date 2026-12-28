@@ -46,8 +46,9 @@ export const PLACES_SCHEMA = Object.freeze({
 
 export const SYSTEM_PROMPT = `You are Fibre's World. Name the common places of one neighbourhood of a real city: the places everyone who lives there knows and uses in ordinary life, where neighbours run into each other.
 The neighbourhood is a few streets people call by one name, inside the sub-city given (when one is given), not the sub-city or the city as a whole: its own small places, a short walk from its homes, not the city's landmarks.
+residentsSay is how households living there describe their neighbourhood: what they say is there is there, so the places you name agree with it.
 Give four to ten, whatever this neighbourhood really has and its people really use, as they would be in this city: not tourist sites, not places in other neighbourhoods, not anyone's home, and none of cityVenues, which the World already holds.
-displayName: as residents would say it, descriptive unless you are certain of the real proper name. Never invent a proper name. properName: true only when the displayName is a real place's real name you are certain of; then evidenceRef is an https link that attests it when you know one, otherwise null.
+displayName: as residents would say it, descriptive unless you are certain of the real proper name. Never invent a proper name. properName: true only when the displayName is a real place's real name you are certain of; then evidenceRef is an https link to a page about that very place when you know one, never a search or map query, otherwise null.
 kind: what kind of place it is, in a word or two, as people there would say.
 description: one or two sentences of what it is like and who is there, concretely.
 affordances: what people do there, a few short phrases.
@@ -65,6 +66,8 @@ export function checkedPlaces(output, { neighbourhood }) {
     if (seen.has(key)) throw new TypeError(`places[${i}] repeats ${place.displayName}`);
     seen.add(key);
     if (place.properName === false && place.evidenceRef !== null) throw new TypeError(`places[${i}] has evidence but no proper name`);
+    // A search is not evidence: it attests nothing about the place.
+    if (place.evidenceRef !== null && /[?&](q|query|api)=|\/search\b/iu.test(place.evidenceRef)) throw new TypeError(`places[${i}] evidence is a search, not a page about ${place.displayName}`);
     const schedule = normalizeVenueSchedule({ openingHours: place.openingHours, ...(place.programs.length > 0 ? { programs: place.programs } : {}) });
     return { displayName: place.displayName.trim(), kind: place.kind.trim(), neighbourhood, description: place.description.trim(),
       affordances: place.affordances.map((item) => item.trim()), ...schedule, properName: place.properName, evidenceRef: place.evidenceRef };
@@ -87,7 +90,9 @@ export function neighbourhoodsOf(candidates) {
     if (!neighbourhood || city === null) continue;
     if (neighbourhood.toLowerCase() === subCity?.toLowerCase() || neighbourhood.toLowerCase() === city.city.toLowerCase()) continue;
     const key = `${city.place}|${subCity?.toLowerCase() ?? ""}|${neighbourhood.toLowerCase()}`;
-    if (!found.has(key)) found.set(key, { neighbourhood, subCity, locality: city.city, country: city.country, countryCode: city.countryCode });
+    if (!found.has(key)) found.set(key, { neighbourhood, subCity, locality: city.city, country: city.country, countryCode: city.countryCode, residentsSay: [] });
+    const said = home.neighbourhood?.trim();
+    if (said && found.get(key).residentsSay.length < 4 && !found.get(key).residentsSay.includes(said)) found.get(key).residentsSay.push(said);
   }
   return [...found.values()];
 }
@@ -106,9 +111,9 @@ export async function cityVenuesOf(root, { locality, countryCode }) {
 }
 
 // One neighbourhood's common places, authored and checked (no file written).
-export async function authorNeighbourhoodPlaces({ neighbourhood, subCity = null, locality, country, cityVenues = [], adapter }) {
-  const result = await adapter.invoke({ systemPrompt: SYSTEM_PROMPT, input: { neighbourhood, subCity, city: locality, country, cityVenues },
-    responseSchema: PLACES_SCHEMA, promptRef: "world.neighbourhood-places@2", latency: "minutes",
+export async function authorNeighbourhoodPlaces({ neighbourhood, subCity = null, locality, country, cityVenues = [], residentsSay = [], adapter }) {
+  const result = await adapter.invoke({ systemPrompt: SYSTEM_PROMPT, input: { neighbourhood, subCity, city: locality, country, residentsSay, cityVenues },
+    responseSchema: PLACES_SCHEMA, promptRef: "world.neighbourhood-places@3", latency: "minutes",
     clientRequestId: `neighbourhood-places_${slug(`${country}-${locality}-${subCity ?? ""}-${neighbourhood}`).slice(0, 80)}` });
   return checkedPlaces(result.output, { neighbourhood });
 }
@@ -133,7 +138,8 @@ async function main(argv) {
     if (existsSync(file) && !argv.includes("--force")) { console.log(`kept     ${file.replace(`${root}/`, "")} (exists; --force to author again)`); continue; }
     const places = await authorNeighbourhoodPlaces({ ...at, cityVenues: await cityVenuesOf(root, at), adapter });
     await mkdir(dir, { recursive: true });
-    const record = { schema: SCHEMA, ...at, mapPrecision: "neighbourhood",
+    const { residentsSay: _said, ...area } = at;
+    const record = { schema: SCHEMA, ...area, mapPrecision: "neighbourhood",
       evidence: `authored by ${spec.provider}:${spec.model} on ${new Date().toISOString().slice(0, 10)}; descriptive names unless properName; review and correct freely`, places };
     await writeFile(file, `${JSON.stringify(record, null, 2)}\n`);
     console.log(`authored ${file.replace(`${root}/`, "")}: ${places.map((place) => place.displayName).join("; ")}`);
