@@ -348,7 +348,10 @@ export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter
     threadId: thread.threadId, reGenesisAt, version: "birth-center-v4",
     civil: { name: civil.name, sex: civil.sex, birthPlace: civil.birthPlace, birthDate },
     entryAge,
-    household: { ...household, entryAge, strata, offered: { pastimes: pastimesInHousehold, work: otherWork } },
+    // Each member carries the lived record of the childhood with them
+    // (childhoodHistory), so the World's Body knows them on day one.
+    household: { ...household, entryAge, strata, offered: { pastimes: pastimesInHousehold, work: otherWork },
+      members: household.members.map((member) => ({ ...member, childhoodHistory: social.historyOf(member.name, { until: reGenesisAt }) })) },
     lifeCourse: { ...lifeCourse, witnessDigest, offered: offeredByWindow, befalls: befallsByWindow, around, kept },
     episodes, memories, formation, feltLedger, quality,
   });

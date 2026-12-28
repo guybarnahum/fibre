@@ -49,8 +49,8 @@ test("only a World occurrence can feature World people, and only by their World 
   const ids=new Set(["thr_a"]);
   const ok=normalizeStory({beats:[{actorThreadId:null,kind:"occurrence",text:"Almaz laughs.",featuring:[ALMAZ]}]},ids);
   assert.deepEqual(ok.beats[0].featuring,[ALMAZ]);
-  assert.throws(()=>normalizeStory({beats:[{actorThreadId:"thr_a",kind:"utterance",text:"Hi",featuring:[ALMAZ]}]},ids),/World occurrence/u);
-  assert.throws(()=>normalizeStory({beats:[{actorThreadId:null,kind:"occurrence",text:"x",featuring:["thread:thr_a"]}]},ids),/World occurrence/u);
+  assert.throws(()=>normalizeStory({beats:[{actorThreadId:"thr_a",kind:"utterance",text:"Hi",featuring:[ALMAZ]}]},ids),/World occurrence or a stretch/u);
+  assert.throws(()=>normalizeStory({beats:[{actorThreadId:null,kind:"occurrence",text:"x",featuring:["thread:thr_a"]}]},ids),/World occurrence or a stretch/u);
 });
 
 test("a happening at a place can come from a regular who is there, and the story keeps who it came from", async () => {
@@ -65,7 +65,7 @@ test("a happening at a place can come from a regular who is there, and the story
   const experience=openLivedExperienceStore(storage);
   try{
     experience.enqueueEnvironmentalOpportunity({threadId:thread.threadId,situationId:situation.situationId,dueAt:DUE,kind:"stay"});
-    const inputs=[];
+    const inputs=[],attentionInputs=[];
     const process=createWorldEnvironmentOpportunity({
       experienceStore:experience,
       livedNowStore:{
@@ -85,7 +85,9 @@ test("a happening at a place can come from a regular who is there, and the story
             potentialObserverThreadIds:[thread.threadId],ambience:{texture:"Cups and steam.",sound:"murmur",crowding:"few",light:"soft",warmth:"warm"},
             leavesMark:null,markLasts:null,heardAroundHere:false,featuring:["p1"]}};
         }
-        return {output:{outcome:"noticed",experienceText:"I notice the price.",passedReason:null},provenance:{provider:"fixture",modelId:"attention"}};
+        attentionInputs.push({input:request.input,schema:request.responseSchema});
+        return {output:{outcome:"noticed",experienceText:"I notice the price.",passedReason:null,
+          happenings:[{key:"p1",happened:"overlooked",by:"them",account:"She served the man behind me first."}]},provenance:{provider:"fixture",modelId:"attention"}};
       }},
       now:()=>DUE,
     });
@@ -95,5 +97,10 @@ test("a happening at a place can come from a regular who is there, and the story
     assert.equal(inputs[0].peopleHere[0].name,undefined,"a regular is not named before the Thread learns the name");
     const [story]=experience.listEncounterStories(thread.threadId);
     assert.deepEqual(story.story.beats[0].featuring,[ALMAZ]);
+    // Felt: the Thread's own attention reads what she showed it, as it knows her.
+    assert.deepEqual(attentionInputs[0].input.peopleInIt,[{key:"p1",as:"keeps the coffee room"}]);
+    assert.doesNotMatch(JSON.stringify(attentionInputs[0].input),/world_person:|person_pl_/u,"no World ids reach the Thread");
+    const regard=experience.listPerceivedRegard(thread.threadId,ALMAZ,{before:"2027-01-01T00:00:00.000Z"});
+    assert.deepEqual(regard.map(r=>[r.act,r.actorThreadId]),[["overlooked",ALMAZ]]);
   }finally{experience.close();rmSync(directory,{recursive:true,force:true});}
 });

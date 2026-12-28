@@ -43,3 +43,16 @@ test("one who left and came back is met with the joy of reunion", () => {
   assert.ok(back.frame.drives.some((d) => d.family === "attachment_proximity" && d.attained), JSON.stringify(back.felt));
   assert.ok(back.intensity > 0.3);
 });
+
+test("each person of the childhood leaves its lived record for the World to keep: years together, moments, regard and acts, never a bond", () => {
+  const life = createChildhoodSocialLife({ members, birthDate: "1995-03-01", genome, organismPolicy: policy });
+  life.live({ at: "2003-05-01T12:00:00Z", episodeRef: "ep_1", present: ["Almaz Bekele"],
+    happenings: [{ happened: "credited", to: "self", by: "Almaz Bekele" }, { happened: "kept", to: "Almaz Bekele", by: "self" }] });
+  const record = life.historyOf("Almaz Bekele", { until: "2026-12-22T00:00:00.000Z" });
+  assert.deepEqual(record.stays, [{ from: "1995-03-01T12:00:00.000Z", to: "2026-12-22T00:00:00.000Z" }]);
+  assert.deepEqual(record.met, [{ at: "2003-05-01T12:00:00Z", turns: 5 }]);
+  assert.deepEqual(record.regard.map((r) => [r.act, r.by]), [["credited", "them"]]);
+  assert.deepEqual(record.acts.map((a) => [a.act, a.by]), [["kept", "self"]]);
+  assert.ok(!("bond" in record) && !("trust" in record), "only what was lived, nothing the Body derives");
+  assert.equal(life.historyOf("Nobody", { until: "2026-12-22T00:00:00.000Z" }), null);
+});

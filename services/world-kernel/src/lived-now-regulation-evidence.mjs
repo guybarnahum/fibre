@@ -2,6 +2,7 @@
 // and lived social-contact hours, extracted from `lived-now-regulation.mjs`.
 // Reads no inherited urge positions (preserving the Body single-path contract).
 import { createHouseholdReads, householdHomeWith } from "./household-presence.mjs";
+import { bondOf, regardOfOther } from "./social-body.mjs";
 
 const MIN_SUSTAINED_SAMENESS_MS = 20 * 60 * 1000;
 const MAX_CONTINUITY_WITNESSES = 64;
@@ -106,6 +107,8 @@ const EASE = Object.freeze({
 });
 const SPECIES_EASE = Object.freeze({ company: 0.5, message: 0.5, known: true });
 const FAMILY_TOGETHER_MS = 30 * 60_000;
+// Living in one home: time and place together, and care (as in childhood).
+const HOME_DOORS = Object.freeze(["time", "place", "care"]);
 
 // Bounded, provenance-bearing evidence of life without recorded reciprocal contact.
 // This is not proof of subjective loneliness or a complete account of a person's social life.
@@ -175,8 +178,27 @@ export function collectSocialContactEvidence({
     for (const member of family) householdRefs.add(member.relationRef);
     return family.length > 0;
   };
+  // A Body that wants closeness is eased at home only as far as it is close
+  // to who is there (world-people design, bond-gated closeness): its bond
+  // with each, read by the one social Body from their lives together (a
+  // childhood record, then adult days). Not a reset by mere presence; no
+  // threshold. Household people from before P0 (no World entity) ease as
+  // before. Each bond is read once per evidence.
+  const bonds = new Map();
+  const bondWith = (member, at) => {
+    if (typeof member.entityRef !== "string") return 1;
+    if (!bonds.has(member.entityRef)) {
+      const regard = regardOfOther({ experienceStore, livedNowStore, threadId, other: member.entityRef, at });
+      bonds.set(member.entityRef, bondOf({ regard, doors: HOME_DOORS }));
+    }
+    return bonds.get(member.entityRef);
+  };
+  const closeAtHome = (segment) => Math.max(0, ...[segment.start, segment.until - 1].flatMap((t) =>
+    householdHomeWith({ threadId, situation: segment.situation, at: new Date(t).toISOString(), livedNowStore, cache: household }))
+    .map((member) => bondWith(member, asOf)));
   const together = ease.company < 1 ? null : segments.find((segment) =>
-    segment.until - segment.start >= FAMILY_TOGETHER_MS && familyHome(segment));
+    segment.until - segment.start >= FAMILY_TOGETHER_MS && familyHome(segment)
+    && (orientation !== "closeness" || closeAtHome(segment) >= 1));
   const family = together === undefined || together === null ? []
     : [{ ref: together.situation.situationId, occurredAt: new Date(together.until).toISOString() }];
   const contact = [...recent, ...human, ...conversed, ...family].filter((item) =>
@@ -193,7 +215,7 @@ export function collectSocialContactEvidence({
   const company = (segment) => {
     const { situation } = segment;
     if (situation.location?.kind !== "place" || situation.wakefulness === "asleep") return false;
-    if (familyHome(segment)) return true;
+    if (familyHome(segment)) return orientation === "closeness" ? closeAtHome(segment) : true;
     const venueRef = livedNowStore.getWorldPlace?.(threadId, situation.location.placeRef, { required: false })
       ?.physicalVenue?.ref ?? null;
     if (venueRef === null || typeof livedNowStore.listCurrentVenueSituations !== "function") return false;
@@ -213,11 +235,17 @@ export function collectSocialContactEvidence({
     })
       .some((record) => record.situationId === segment.situation.situationId
         && (crowdingMap[record.crowding] ?? 0) >= ambientCrowd);
+  // How fast the need builds in a stretch: company eases it by the share this
+  // Body takes from company, scaled by how close it is to them (1 among
+  // people a closeness-seeking Body is not close to eases nothing).
+  const rateAmong = (among, segment) => among === false || among === 0
+    ? (amongStrangers(segment) ? 1 - ambientEase : 1)
+    : 1 - ease.company * (among === true ? 1 : among);
   const lived = segments.filter((segment) => segment.until > since).reverse()
     .map((segment) => ({
       start: Math.max(since, segment.start),
       until: segment.until,
-      rate: company(segment) ? 1 - ease.company : amongStrangers(segment) ? 1 - ambientEase : 1,
+      rate: rateAmong(company(segment), segment),
     }));
   const messages = experienceStore.listSocialExposures(threadId, { ...window, limit: 16 })
     .filter((item) => item.kind === "message" && Date.parse(item.at) > since)

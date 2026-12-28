@@ -126,5 +126,23 @@ export function createChildhoodSocialLife({ members = [], birthDate, genome = {}
       standing, lost: [...lost], names: new Map([...people.values()].map((p) => [p.ref, p.name])),
     });
   }
-  return Object.freeze({ live, loci });
+  // The lived record of one person of the childhood, as the World keeps it
+  // for its household's World people (P2b, Gemini Dec 28): the years they
+  // lived together, the moments they were there, the regard shown and the
+  // acts between them, by whom ("self": the child, "them": the person).
+  // Nothing derived (no knowing, trust or bond): the World's social Body
+  // reads these on day one as it read them here, and adult life continues.
+  function historyOf(name, { until }) {
+    const person = people.get(personRef(name));
+    if (person === undefined) return null;
+    const cut = Date.parse(until);
+    const by = (actor) => (actor === CHILD ? "self" : "them");
+    return Object.freeze({
+      stays: person.stays.filter((s) => s.from < cut).map((s) => ({ from: iso(s.from), to: s.to === null || s.to > cut ? until : iso(s.to) })),
+      met: person.met.filter((m) => m.at < until).map((m) => ({ at: m.at, turns: m.turns })),
+      regard: person.regard.filter((r) => r.asOf < until).map((r) => ({ at: r.asOf, act: r.act, by: by(r.actorThreadId), witnesses: r.witnesses })),
+      acts: person.acts.filter((a) => a.occurredAt < until).map((a) => ({ at: a.occurredAt, act: a.kind, by: by(a.actorThreadId), door: a.door })),
+    });
+  }
+  return Object.freeze({ live, loci, historyOf });
 }

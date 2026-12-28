@@ -55,7 +55,11 @@ export function stretchBeat({ threadId, stretch, place, household, body, newsTol
   if (household.length > 0) parts.push(`At home with you: ${household.map(named).join(", ")}.`);
   if (newsTold !== null) parts.push(`In conversation at home, ${newsTold.from} mentioned: ${newsTold.headline}. ${newsTold.summary}`);
   if (body.length > 0) parts.push(`How you felt then: ${body.slice(0, BODY_LINES).join(" ")}`);
-  return Object.freeze({ actorThreadId: threadId, kind: "stretch", text: parts.join(" ").slice(0, 900) });
+  // Who of its household was there, as World people: lived time together
+  // (encountersOf reads it as a day with them, P2b).
+  const featuring = [...new Set(household.map((member) => member.entityRef).filter((ref) => typeof ref === "string"))].slice(0, 8);
+  return Object.freeze({ actorThreadId: threadId, kind: "stretch", text: parts.join(" ").slice(0, 900),
+    ...(featuring.length > 0 ? { featuring } : {}) });
 }
 
 export function createWorldDayLived({

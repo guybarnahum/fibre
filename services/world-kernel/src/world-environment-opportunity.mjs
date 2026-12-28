@@ -400,7 +400,12 @@ export function createWorldEnvironmentOpportunity({
                 presence:selected,occurredAt:opportunity.dueAt,
                 ambience:ambienceOf(output.ambience),likelihood:output.likelihood,
                 ...(outcome==="changed"&&markFrom(output)!==null?{mark:markFrom(output)}:{}),
-                ...(outcome==="changed"&&featuring.length>0?{featuring:[...featuring]}:{}),
+                ...(outcome==="changed"&&featuring.length>0?{featuring:[...featuring],
+                  // As the observers know each: by name only where given.
+                  featuringAs:featuring.map(entityRef=>{
+                    const shown=here.input.find(person=>here.refs.get(person.key)?.entityRef===entityRef);
+                    return {entityRef,as:shown?.name??shown?.role??"someone here"};
+                  })}:{}),
                 ...(outcome==="changed"&&cityNewsItem!==null&&output.heardAroundHere===true
                   ?{cityNews:{
                     newsId:cityNewsItem.newsId,headline:cityNewsItem.headline,
@@ -496,6 +501,7 @@ export function createWorldEnvironmentOpportunity({
                     limit:6,newestFirst:true,
                   }):[],
                 experienceStore,modelAdapter,onExperienceQueued,worldReader,
+                peopleInIt:(decision.featuringAs??[]).map((person,index)=>({key:`p${index+1}`,as:person.as,entityRef:person.entityRef})),
               });
               if(attention.outcome==="noticed")noticed+=1;
             }

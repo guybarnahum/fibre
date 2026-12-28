@@ -6,6 +6,7 @@ import { promptRequest } from "./cognition-prompts.mjs";
 import { stableSemanticStatesForPrompt } from "./semantic-state.mjs";
 import { queueThreadExperienceConsolidation } from "./lived-experience-consolidation-queue.mjs";
 import { recognitionOf } from "./encounters.mjs";
+import { HAPPENINGS, HAPPENING_WORDS } from "#core/src/happening.mjs";
 import {
   assertExactKeys,
   assertId,
@@ -16,6 +17,12 @@ import {
 } from "./persistence-common.mjs";
 
 const MAX_MEMORIES = 6;
+// What one of the World's people in a noticed occasion did to this Thread,
+// or it to them, as it read it itself (P2b "felt"): the regard words only.
+// The World writes no feeling; the Thread's own reading goes to its regard,
+// and its genes decide how that lands.
+export const REGARD_WORDS = Object.freeze(HAPPENING_WORDS.filter((word) => HAPPENINGS[word]?.self?.lift !== undefined));
+const FELT_MAX = 2;
 
 function requestId(input) {
   return `encounter-attention_${sha256(canonicalJson(input))}`;
@@ -43,6 +50,7 @@ export async function appraiseEncounterAttention({
   selfRole=null,
   venueName=null,
   knownAs=()=>null,
+  peopleInIt=[],
   modelAdapter,
 }) {
   assertPlainObject("attention Thread", thread);
@@ -74,8 +82,10 @@ export async function appraiseEncounterAttention({
         beats:encounterStory.story.beats.map(beat=>{
           const self=beat.actorThreadId===thread.threadId;
           const known=self||!beat.actorThreadId?null:knownAs(beat.actorThreadId);
+          // Who an occurrence featured is World bookkeeping, never shown as ids.
+          const {featuring:_featuring,...shown}=structuredClone(beat);
           return {
-            ...structuredClone(beat),self,...(known?{knownAs:known}:{}),
+            ...shown,self,...(known?{knownAs:known}:{}),
             ...(self&&selfRole==="arriver"&&beat.kind==="action"
               ?{text:venueName?`You arrive at ${venueName}.`:"You arrive here."}
               :self&&selfRole==="witness"&&beat.kind==="occurrence"
@@ -86,7 +96,9 @@ export async function appraiseEncounterAttention({
         }),
       },
     },
+    ...(peopleInIt.length>0?{peopleInIt:peopleInIt.map(({key,as})=>({key,as}))}:{}),
   };
+  const felt=peopleInIt.length>0;
 
   const invocation = await modelAdapter.invoke({
     ...promptRequest("encounter.attention",{threadId:thread.threadId}),
@@ -96,18 +108,24 @@ export async function appraiseEncounterAttention({
     responseSchema:{
       type:"object",
       additionalProperties:false,
-      required:["outcome","experienceText","passedReason"],
+      required:["outcome","experienceText","passedReason",...(felt?["happenings"]:[])],
       properties:{
         outcome:{ type:"string", enum:["noticed","not_noticed"] },
         experienceText:{ anyOf:[{ type:"string", minLength:1, maxLength:1200 },{ type:"null" }] },
         passedReason:{ anyOf:[{type:"string",minLength:1,maxLength:300},{type:"null"}] },
+        ...(felt?{happenings:{type:"array",maxItems:FELT_MAX,items:{type:"object",additionalProperties:false,
+          required:["key","happened","by","account"],properties:{
+            key:{type:"string",enum:peopleInIt.map(person=>person.key)},
+            happened:{type:"string",enum:[...REGARD_WORDS]},
+            by:{type:"string",enum:["me","them"]},
+            account:{type:"string",minLength:1,maxLength:300}}}}}:{}),
       },
     },
     clientRequestId:requestId(input),
   });
 
   assertPlainObject("attention output", invocation.output);
-  assertExactKeys("attention output", invocation.output, ["outcome","experienceText","passedReason"]);
+  assertExactKeys("attention output", invocation.output, ["outcome","experienceText","passedReason","happenings"]);
   if (!["noticed","not_noticed"].includes(invocation.output.outcome)) {
     throw new TypeError("attention outcome is invalid");
   }
@@ -123,10 +141,21 @@ export async function appraiseEncounterAttention({
       throw new TypeError("attention passedReason exceeds 300 characters");
   }
 
+  const byKey=new Map(peopleInIt.map(person=>[person.key,person.entityRef]));
+  const raw=invocation.output.outcome==="noticed"&&felt?invocation.output.happenings??[]:[];
+  if(!Array.isArray(raw)||raw.length>FELT_MAX)throw new TypeError("attention happenings are invalid");
+  const happenings=raw.map(item=>{
+    assertPlainObject("attention happening",item);
+    if(!byKey.has(item.key)||!REGARD_WORDS.includes(item.happened)||!["me","them"].includes(item.by))
+      throw new TypeError("attention happening is invalid");
+    assertNonEmpty("attention happening account",item.account);
+    return Object.freeze({entityRef:byKey.get(item.key),happened:item.happened,by:item.by,account:item.account.trim().slice(0,300)});
+  });
   return Object.freeze({
     outcome:invocation.output.outcome,
     experienceText:invocation.output.experienceText,
     passedReason:invocation.output.passedReason,
+    happenings:Object.freeze(happenings),
     cognition:Object.freeze({
       provider:invocation.provenance.provider,
       modelId:invocation.provenance.modelId,
@@ -166,6 +195,7 @@ export async function admitEncounterAttention({
   venueName=null,
   worldReader=null,
   situatedLifeStore=null,
+  peopleInIt=[],
 }){
   let attention=experienceStore.getThreadEncounterAttention(
     thread.threadId,encounterStory.encounterId,
@@ -175,6 +205,7 @@ export async function admitEncounterAttention({
       thread,situation,encounterStory,semanticStates,memories,body,modelAdapter,selfRole,venueName,
       knownAs:recognitionFor({thread,worldReader,situatedLifeStore,experienceStore,
         at:encounterStory.occurredAt}),
+      peopleInIt,
     });
     attention=experienceStore.recordThreadEncounterAttention({
       threadId:thread.threadId,
@@ -186,6 +217,16 @@ export async function admitEncounterAttention({
       passedReason:appraisal.passedReason,
       ...(appraisal.outcome==="noticed"&&feltIntensity!==null?{feltIntensity}:{}),
     });
+    // How it read what one of the World's people showed it, in its own regard.
+    for(const [index,item] of appraisal.happenings.entries()){
+      experienceStore.recordPerceivedRegard?.({
+        regardId:`regard_${sha256(canonicalJson({threadId:thread.threadId,encounter:encounterStory.encounterId,index})).slice(0,40)}`,
+        threadId:thread.threadId,personThreadId:item.entityRef,act:item.happened,
+        actorThreadId:item.by==="me"?thread.threadId:item.entityRef,account:item.account,
+        evidenceRefs:[attention.experience?.experienceId??encounterStory.encounterId],
+        sourceRef:encounterStory.encounterId,asOf:encounterStory.occurredAt,
+      });
+    }
   }
   if(attention.outcome==="noticed"){
     await queueThreadExperienceConsolidation({

@@ -459,30 +459,40 @@ export function regardOfOther({experienceStore,livedNowStore=null,threadId,other
     :{at:item.at,kind:"conversation",turns:item.depth,...(item.weight!==undefined?{weight:item.weight}:{})});
   if(contacts.length===0)return NO_ONE;
   const {knowing,current}=familiarityOf(contacts,at);
+  // A person met in the flesh (a returning visitor, or one of the World's
+  // people: the household, a regular; P2b) is held through the same regard,
+  // trust, warmth and standing; a World person's record carries the years of
+  // a childhood together (childhoodRegardOf) where there were any.
+  const personal=target.kind==="human"||target.kind==="world_person";
   // Direct human visitors (ADR-0045 human: / G4.3 K2) engage the Thread's own
   // inherited trust locus, perceived regard, and affective warmth so kind vs
   // slighting returning visitors diverge through the one shared Body path.
   const directContacts=target.kind==="human"
     ?encounters.filter(item=>item.channel==="met").map(item=>({at:item.at,kind:"conversation",turns:item.depth}))
-    :contacts;
-  const weights=target.kind==="human"?(TRUST_WEIGHTS[trustLocus?.orientation]??SPECIES_TRUST):SPECIES_TRUST;
-  const pace=target.kind==="human"?2**(2*(trustLocus?.persistence??0)):1;
-  const regard=target.kind==="human"
-    ?regardActsOf(regardShownHappenings({contacts:directContacts,threadId,person:`human:${target.humanId}`,
-      records:experienceStore?.listPerceivedRegard?.(threadId,target.humanId,{before:at})??[]}),at)
+    :target.kind==="world_person"
+      ?encounters.filter(item=>item.channel!=="told_about").map(item=>({at:item.at,kind:"conversation",turns:item.depth}))
+      :contacts;
+  const weights=personal?(TRUST_WEIGHTS[trustLocus?.orientation]??SPECIES_TRUST):SPECIES_TRUST;
+  const pace=personal?2**(2*(trustLocus?.persistence??0)):1;
+  const records=target.kind==="human"?experienceStore?.listPerceivedRegard?.(threadId,target.humanId,{before:at})??[]
+    :target.kind==="world_person"?[...(experienceStore?.childhoodRegardOf?.(threadId,target.ref,{before:at})??[]),
+      ...(experienceStore?.listPerceivedRegard?.(threadId,target.ref,{before:at})??[])]:[];
+  const regard=personal
+    ?regardActsOf(regardShownHappenings({contacts:directContacts,threadId,person:target.kind==="human"?`human:${target.humanId}`:target.ref,
+      records}),at)
     :[];
-  const slights=target.kind==="human"
+  const slights=personal
     ?slightsOf(regard)
     :[];
   const lived=livedTrust({contacts:directContacts,acts:slights,at,weights,pace});
   const apart=rounded(days(contacts.at(-1).at,at));
   const felt=target.kind==="work"
     ?warmthOf({experienceStore,threadId,contacts,regard:[],at,attachmentLocus})
-    :target.kind==="human"
+    :personal
       ?warmthOf({experienceStore,threadId,contacts:directContacts,regard,
         extraFelt:encounters.filter(item=>item.tone!==undefined),at,attachmentLocus})
       :Object.freeze({warmth:rounded(warmthFrom({felt:encounters.filter(item=>item.tone!==undefined),at,attachmentLocus})),promise:0});
-  const standing=target.kind==="human"?{
+  const standing=personal?{
     hurt:rounded(lived.hurt),
     revived:lived.revived,
     status:rounded(heldOf(treatedOf(regard,standingLocus?.orientation??null),standingLocus)),

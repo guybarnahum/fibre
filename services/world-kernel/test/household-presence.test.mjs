@@ -92,3 +92,29 @@ test("an evening at home with family eases the need for company, as being togeth
   assert.equal(talk.observedUnmetHours, 8.5, "a Body that wants talk is eased only while family is there");
   assert.equal(talk.buildRate, 0.75);
 });
+
+test("a Body that wants closeness is eased at home as far as it is close to who is there: a mother of a lifetime, not a lodger met once", () => {
+  const MOTHER = "world_person:person_hh_mother01";
+  const evening = (days) => socialContactEvidenceForLivedHistory({
+    threadId:SELF, currentSituation:DAY.at(-1), asOf:"2026-12-23T18:00:00.000Z", thread:body("social_contact_09"),
+    livedNowStore:{
+      getPreviousSituation:(threadId, before) => [...DAY].reverse().find((item) => item.establishedAt < before) ?? null,
+      getWorldPlace:(threadId, placeRef) => placeRef === "wpl_home" ? { ref:placeRef } : { ref:placeRef, physicalVenue:{ ref:placeRef } },
+      getPrivatePlace:(threadId, placeRef) => placeRef === "wpl_home" ? { timeZone:ADDIS } : null,
+      listHousehold:() => [], listCurrentVenueSituations:() => [],
+      listWorldPeopleAtHere:() => [{ personId:"person_hh_mother01" }],
+      listPresentWorldPeople:() => [{ personId:"person_hh_mother01", entityRef:MOTHER, displayName:"Almaz", role:"mother", holds:[] }],
+    },
+    experienceStore:{
+      listSocialInteractions:() => [], listAcceptedHumanMeetings:() => [], listReciprocalConversations:() => [],
+      listSocialExposures:() => [], listOpenDoors:() => [], listPerceivedRegard:() => [], heardEncounters:() => [],
+      // Days lived with her, as the World keeps them (stretches featuring her).
+      listRecentOccurrenceStories:() => Array.from({ length:days }, (_, i) => ({ encounterId:`enc_${i}`,
+        occurredAt:new Date(Date.parse("2026-12-22T18:00:00.000Z") - i * 86_400_000).toISOString(),
+        story:{ beats:[{ kind:"stretch", text:"x", featuring:[MOTHER] }] } })),
+    },
+  }).observedUnmetHours;
+  const close = evening(40), barely = evening(1);
+  assert.ok(close < barely, `close ${close} barely ${barely}: closeness eased by bond, not mere presence`);
+  assert.ok(barely <= 10 && close > 0, "neither alone, nor fully together by presence alone");
+});
