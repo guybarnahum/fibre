@@ -54,14 +54,16 @@ export function peopleHere({ livedNowStore, identityStore = null, stories = [], 
   const refs = new Map();
   const input = present.map((person, index) => {
     const key = `p${index + 1}`;
-    refs.set(key, Object.freeze({ entityRef: person.entityRef, name: person.displayName }));
+    refs.set(key, Object.freeze({ entityRef: person.entityRef, name: person.displayName, holds: (person.holds ?? []).map((hold) => hold.claim) }));
     const seen = featured.get(person.entityRef) ?? [];
     const holds = shared ? [] : (person.holds ?? []).filter((hold) => (hold.concerns ?? []).some((concern) => ownConcerns.has(concern)))
       .map((hold) => hold.claim);
     const life = (person.recentFacts ?? []).map((fact) => fact.fact).filter((fact) => typeof fact === "string" && fact.trim() !== "");
     const ownHousehold = person.visibility === "private" && person.ownerThreadId === viewerThreadId;
+    // A name it learned from them in talk (P3), as the World keeps it.
+    const named = ownHousehold || person.nameKnownToViewer === true;
     return Object.freeze({
-      key, ...(ownHousehold && !shared ? { name: person.displayName, household: true } : {}),
+      key, ...(named && !shared ? { name: person.displayName } : {}), ...(ownHousehold && !shared ? { household: true } : {}),
       ...(person.visibility === "private" && !ownHousehold ? { theirHousehold: true } : {}),
       role: person.role,
       ...(person.manner ? { manner: person.manner } : {}),

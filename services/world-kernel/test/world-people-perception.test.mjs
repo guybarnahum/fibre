@@ -65,7 +65,7 @@ test("a happening at a place can come from a regular who is there, and the story
   const experience=openLivedExperienceStore(storage);
   try{
     experience.enqueueEnvironmentalOpportunity({threadId:thread.threadId,situationId:situation.situationId,dueAt:DUE,kind:"stay"});
-    const inputs=[],attentionInputs=[];
+    const inputs=[],attentionInputs=[],talkInputs=[],learned=[],logs=[];
     const process=createWorldEnvironmentOpportunity({
       experienceStore:experience,
       livedNowStore:{
@@ -75,6 +75,8 @@ test("a happening at a place can come from a regular who is there, and the story
         listCurrentVenueSituations:()=>[structuredClone(situation)],
         listRecentCurrentSituations:()=>[structuredClone(situation)],
         listPresentWorldPeople:()=>[person("person_pl_almaz01","Almaz Tadesse")],
+        learnWorldPersonName:(input)=>learned.push(input),
+        getPreviousSituation:()=>null,
       },
       worldReader:{getThread:()=>structuredClone(thread)},
       semanticStateStore:{listCurrentState:()=>[]},memoryStore:{listCurrentMemories:()=>[]},
@@ -83,13 +85,23 @@ test("a happening at a place can come from a regular who is there, and the story
           inputs.push(request.input);
           return {output:{likelihood:1,occurrenceText:"The woman at the counter sets down a second cup and names its new price.",
             potentialObserverThreadIds:[thread.threadId],ambience:{texture:"Cups and steam.",sound:"murmur",crowding:"few",light:"soft",warmth:"warm"},
-            leavesMark:null,markLasts:null,heardAroundHere:false,featuring:["p1"]}};
+            leavesMark:null,markLasts:null,heardAroundHere:false,featuring:["p1"],addresses:"p1"}};
+        }
+        if(request.promptRef?.startsWith("encounter.world-talk")){
+          talkInputs.push(request.input);
+          return {output:{says:"Yes, the usual, thank you.",goesOn:true,happenings:[{happened:"credited",by:"them",account:"She remembered my usual."}]}};
+        }
+        if(request.promptRef?.startsWith("world.person-reply")){
+          return {output:{says:"Almaz, by the way. You come every morning now.",ends:true,givesName:true}};
+        }
+        if(request.clientRequestId.startsWith("encounter-experience_")){
+          return {output:{experienceText:"She knew my usual."},provenance:{provider:"fixture",modelId:"experience"}};
         }
         attentionInputs.push({input:request.input,schema:request.responseSchema});
         return {output:{outcome:"noticed",experienceText:"I notice the price.",passedReason:null,
           happenings:[{key:"p1",happened:"overlooked",by:"them",account:"She served the man behind me first."}]},provenance:{provider:"fixture",modelId:"attention"}};
       }},
-      now:()=>DUE,
+      now:()=>DUE,log:(line)=>logs.push(line),
     });
     const run=await process.runOnce();
     assert.equal(run.failed,0,JSON.stringify(run.results));
@@ -100,7 +112,13 @@ test("a happening at a place can come from a regular who is there, and the story
     // Felt: the Thread's own attention reads what she showed it, as it knows her.
     assert.deepEqual(attentionInputs[0].input.peopleInIt,[{key:"p1",as:"keeps the coffee room"}]);
     assert.doesNotMatch(JSON.stringify(attentionInputs[0].input),/world_person:|person_pl_/u,"no World ids reach the Thread");
+    assert.deepEqual(logs,[]);
     const regard=experience.listPerceivedRegard(thread.threadId,ALMAZ,{before:"2027-01-01T00:00:00.000Z"});
-    assert.deepEqual(regard.map(r=>[r.act,r.actorThreadId]),[["overlooked",ALMAZ]]);
+    assert.deepEqual(regard.map(r=>[r.act,r.actorThreadId]).sort(),[["credited",ALMAZ],["overlooked",ALMAZ]]);
+    // Addressed and noticed: it answered her, she gave her name, and the talk is a story it lives back.
+    assert.equal(talkInputs[0].them,"keeps the coffee room","the Thread knows her only as she is seen, until she says her name");
+    const talked=experience.listEncounterStories(thread.threadId).find(item=>item.story.beats.some(beat=>beat.kind==="utterance"));
+    assert.deepEqual(talked.story.beats.map(beat=>beat.kind),["occurrence","utterance","occurrence"]);
+    assert.equal(learned.length,1,"a name given is learned");
   }finally{experience.close();rmSync(directory,{recursive:true,force:true});}
 });

@@ -20,12 +20,14 @@ export function probeWorldPeople(db, { since }) {
     JOIN encounter_story_records r ON r.encounter_id=t.encounter_ref WHERE t.occurred_at>=?`).all(since);
   const perThread = new Map();
   const of = (threadId) => {
-    if (!perThread.has(threadId)) perThread.set(threadId, { occasions: 0, featured: 0, stretches: 0, stretchesWithHousehold: 0, byDay: new Map(), leaks: 0 });
+    if (!perThread.has(threadId)) perThread.set(threadId, { occasions: 0, featured: 0, stretches: 0, stretchesWithHousehold: 0, byDay: new Map(), leaks: 0, talks: 0, turns: 0 });
     return perThread.get(threadId);
   };
   for (const row of stories) {
     const t = of(row.thread_id);
     const story = JSON.parse(row.story_json);
+    const spoken = (story.beats ?? []).filter((beat) => beat.kind === "utterance" && beat.actorThreadId === row.thread_id).length;
+    if (spoken > 0 && (story.beats ?? []).some((beat) => (beat.featuring ?? []).length > 0)) { t.talks += 1; t.turns += spoken; }
     for (const beat of story.beats ?? []) {
       if (LEAK.test(String(beat.text ?? "")) || LEAK.test(String(beat.spokenText ?? ""))) t.leaks += 1;
       if (beat.kind === "occurrence" && (beat.actorThreadId ?? null) === null) {
@@ -66,7 +68,7 @@ function main(argv) {
   try {
     const since = db.prepare("SELECT min(occurred_at) AS at FROM thread_encounter_story_timeline WHERE occurred_at>='2026-12-22'").get()?.at ?? "2026-12-22";
     const { perThread, regard, heard } = probeWorldPeople(db, { since });
-    let total = { occasions: 0, featured: 0, repeatsNextDay: 0, people: 0, stretches: 0, withHousehold: 0, leaks: 0 };
+    let total = { occasions: 0, featured: 0, repeatsNextDay: 0, people: 0, stretches: 0, withHousehold: 0, leaks: 0, talks: 0, turns: 0 };
     for (const [threadId, t] of perThread) {
       let repeats = 0;
       for (const days of t.byDay.values()) {
@@ -74,9 +76,10 @@ function main(argv) {
         for (let k = 1; k < sorted.length; k += 1) if (Date.parse(sorted[k]) - Date.parse(sorted[k - 1]) === 86_400_000) repeats += 1;
       }
       const felt = regard.filter((r) => r.thread_id === threadId).length;
-      console.log(`${threadId.slice(0, 12)}: occasions ${t.occasions}, from World people ${t.featured} (${t.byDay.size} people, next-day repeats ${repeats}), felt ${felt}, home stretches ${t.stretchesWithHousehold}/${t.stretches} with household, leaks ${t.leaks}`);
+      console.log(`${threadId.slice(0, 12)}: occasions ${t.occasions}, from World people ${t.featured} (${t.byDay.size} people, next-day repeats ${repeats}), felt ${felt}, talks ${t.talks} (${t.turns} turns), home stretches ${t.stretchesWithHousehold}/${t.stretches} with household, leaks ${t.leaks}`);
       total = { occasions: total.occasions + t.occasions, featured: total.featured + t.featured, repeatsNextDay: total.repeatsNextDay + repeats,
-        people: total.people + t.byDay.size, stretches: total.stretches + t.stretches, withHousehold: total.withHousehold + t.stretchesWithHousehold, leaks: total.leaks + t.leaks };
+        people: total.people + t.byDay.size, stretches: total.stretches + t.stretches, withHousehold: total.withHousehold + t.stretchesWithHousehold, leaks: total.leaks + t.leaks,
+        talks: total.talks + t.talks, turns: total.turns + t.turns };
     }
     const acts = {};
     for (const r of regard) acts[`${r.happened}${r.by_ref === "self" ? " (by me)" : ""}`] = (acts[`${r.happened}${r.by_ref === "self" ? " (by me)" : ""}`] ?? 0) + 1;
@@ -84,6 +87,7 @@ function main(argv) {
     for (const h of heard) scopes[h.scope ?? "city"] = (scopes[h.scope ?? "city"] ?? 0) + 1;
     const real = heard.filter((h) => h.is_real === 1);
     console.log(`all: ${total.featured}/${total.occasions} occasions came from World people (${total.people} person-Thread pairs, ${total.repeatsNextDay} next-day repeats); felt ${regard.length} ${JSON.stringify(acts)}`);
+    console.log(`talks with World people: ${total.talks} (${total.turns} Thread turns)`);
     console.log(`home: ${total.withHousehold}/${total.stretches} day-lived stretches with household present`);
     console.log(`news heard: ${JSON.stringify(scopes)}; real ${real.length}, of them attributed ${real.filter((h) => h.attribution).length}`);
     console.log(`leaks of World ids into what Threads read: ${total.leaks}`);

@@ -11,6 +11,7 @@ import { placeForSituation } from "./lived-environmental-encounter.mjs";
 import { hereOf } from "./place-presence.mjs";
 import { STORIES_READ, featuringOf, peopleHere } from "./world-people-perception.mjs";
 import { heardProvenance, newsAsHeard, nextNewsFor } from "./world-news-draw.mjs";
+import { liveWorldTalk } from "./world-person-talk.mjs";
 import {
   assertExactKeys,assertNonEmpty,assertPlainObject,canonicalJson,sha256,
 } from "./persistence-common.mjs";
@@ -41,7 +42,7 @@ const AMBIENCE_SCHEMA=Object.freeze({type:"object",additionalProperties:false,
 // And (ADR-0051) whether that happening, should it come, leaves a lasting
 // mark for whoever comes next, and how long it would last.
 export const HAPPENING_SCHEMA=Object.freeze({type:"object",additionalProperties:false,
-  required:["likelihood","occurrenceText","potentialObserverThreadIds","ambience","leavesMark","markLasts","heardAroundHere","featuring"],
+  required:["likelihood","occurrenceText","potentialObserverThreadIds","ambience","leavesMark","markLasts","heardAroundHere","featuring","addresses"],
   properties:{
     likelihood:{type:"number",minimum:0,maximum:1},
     occurrenceText:{type:"string",minLength:1,maxLength:800},
@@ -52,6 +53,9 @@ export const HAPPENING_SCHEMA=Object.freeze({type:"object",additionalProperties:
     heardAroundHere:{type:"boolean"},
     // Which of peopleHere the happening comes from or shows (their keys).
     featuring:{type:"array",maxItems:2,items:{type:"string"}},
+    // The key of the one of peopleHere whose happening is said or done to the
+    // person (P3: they may answer); null otherwise.
+    addresses:{anyOf:[{type:"string"},{type:"null"}]},
   }});
 
 // Whether the happening comes is chance (World events v4, Nov 27). Asked once
@@ -168,6 +172,17 @@ function cityPlacesFor({livedNowStore,threadId,venue}){
     &&known.locality===venue.locality&&livedNowStore.getWorldPlace?.(threadId,known.parentRef,{required:false})?.placeKind==="city")
     .map(known=>({displayName:known.displayName,neighbourhood:true}));
   return [...neighbourhoods,...venues];
+}
+
+// The one of peopleHere who addressed the person, as the talk needs them:
+// how the person knows them, their own record for the World's side, and
+// where and when (P3).
+function addressedByOf({here,key,viewerId,opening,place,localTime}){
+  const ref=here.refs.get(key),shown=here.input.find(person=>person.key===key);
+  return {entityRef:ref.entityRef,viewerThreadId:viewerId,opening,as:shown?.name??shown?.role??"someone here",
+    household:shown?.household===true,place:place.name,localTime,timeZone:place.timeZone,
+    person:{entityRef:ref.entityRef,displayName:ref.name,role:shown?.role??"",...(shown?.manner?{manner:shown.manner}:{}),
+      ...(shown?.lifeLately?{lifeLately:shown.lifeLately}:{}),...(ref.holds?.length?{holds:ref.holds}:{})}};
 }
 
 // One bounded earned opportunity, never a standing weather loop. A distant
@@ -310,7 +325,8 @@ export function createWorldEnvironmentOpportunity({
               // Whose eyes the occasion is seen through: the one present now
               // (a scene's first witness may have left; Gemini's audit, Dec 28).
               const viewerId=sceneWitness?.threadId??opportunity.threadId;
-              const stories=experienceStore.listEncounterStories?.(viewerId,{limit:STORIES_READ})??[];
+              const stories=experienceStore.listRecentOccurrenceStories?.(viewerId,{until:opportunity.dueAt,limit:STORIES_READ})
+                ??experienceStore.listEncounterStories?.(viewerId,{limit:STORIES_READ})??[];
               const lately=latelyShown({experienceStore,threadId:viewerId,at:opportunity.dueAt,stories});
               // The World people here now (P2 "seen"): the place's regulars or
               // the household at home, as presence physics puts them here. With
@@ -373,7 +389,7 @@ export function createWorldEnvironmentOpportunity({
               });
               assertPlainObject("World initial opportunity output",result.output);
               assertExactKeys("World initial opportunity output",result.output,[
-                "likelihood","occurrenceText","potentialObserverThreadIds","ambience","leavesMark","markLasts","heardAroundHere","featuring",
+                "likelihood","occurrenceText","potentialObserverThreadIds","ambience","leavesMark","markLasts","heardAroundHere","featuring","addresses",
               ]);
               const output=result.output;
               if(typeof output.likelihood!=="number"||!(output.likelihood>=0&&output.likelihood<=1)
@@ -405,6 +421,11 @@ export function createWorldEnvironmentOpportunity({
                     const shown=here.input.find(person=>here.refs.get(person.key)?.entityRef===entityRef);
                     return {entityRef,as:shown?.name??shown?.role??"someone here"};
                   })}:{}),
+                // Who, if anyone, said or did it to the person: they may answer.
+                ...(outcome==="changed"&&typeof output.addresses==="string"&&here.refs.has(output.addresses)
+                  &&featuring.includes(here.refs.get(output.addresses).entityRef)
+                  &&selected.some(item=>item.threadId===viewerId)?{addressedBy:addressedByOf({here,key:output.addresses,
+                    viewerId,opening:output.occurrenceText.trim(),place,localTime:place.timeZone===null?null:localMoment(opportunity.dueAt,place.timeZone)})}:{}),
                 ...(outcome==="changed"&&cityNewsItem!==null&&output.heardAroundHere===true
                   ?{cityNews:{
                     newsId:cityNewsItem.newsId,headline:cityNewsItem.headline,
@@ -506,6 +527,17 @@ export function createWorldEnvironmentOpportunity({
                 peopleInIt:(decision.featuringAs??[]).map((person,index)=>({key:`p${index+1}`,as:person.as,entityRef:person.entityRef})),
               });
               if(attention.outcome==="noticed")noticed+=1;
+              // Addressed, and it noticed: it may answer (P3).
+              if(attention.outcome==="noticed"&&decision.addressedBy?.viewerThreadId===presence.threadId){
+                try{
+                  await liveWorldTalk({thread,situation:observerSituation,addressedBy:decision.addressedBy,
+                    place:decision.addressedBy.place,localTime:decision.addressedBy.localTime,timeZone:decision.addressedBy.timeZone,
+                    at:encounter.occurredAt,modelAdapter,onExperienceQueued,stores:{experienceStore,livedNowStore,worldReader,
+                      identityStore,semanticStateStore,memoryStore,situatedLifeStore}});
+                }catch(error){
+                  log?.(JSON.stringify({event:"world-talk-failed",message:String(error?.message??error).slice(0,200)}));
+                }
+              }
             }
           }
           experienceStore.completeEnvironmentalOpportunity({
