@@ -386,3 +386,50 @@ test("structured newPlace { name, city, country } resolves workplaces and Flight
       journeyDb.close();
     }
   }));
+
+test("livelihoodPlace maps exact unique offered place labels to their refs and refuses ambiguous labels",
+  world(async({experience,livedNow,thread})=>{
+    const gulele=livedNow.resolvePlace({threadId:SELF,name:"Gulele",city:"Addis Ababa",country:"Ethiopia",kind:"place"}).place;
+    const rooms=livedNow.resolvePlace({threadId:SELF,name:"the family's rooms in Kirkos",city:"Addis Ababa",country:"Ethiopia",kind:"place"}).place;
+    const offered=[
+      {ref:gulele.ref,displayName:"Gulele",placeKind:"place"},
+      {ref:rooms.ref,displayName:"the family's rooms in Kirkos",placeKind:"place"},
+      {ref:"wpl_dup_1",displayName:"a café",placeKind:"place"},
+      {ref:"wpl_dup_2",displayName:"a café",placeKind:"place"},
+    ];
+
+    // 1. Exact unique label in situation.place ("Gulele") resolves to its offered ref.
+    const {adapter:a1}=answer({
+      skills:[{skill:"Painting ironwork",how:"Small local jobs.",evidenceRefs:["mem_kiosk"]}],
+      situation:{now:"I take odd jobs around Gulele.",place:"Gulele",newPlace:null,
+        rhythm:"When jobs come.",hopes:"Steadier work.",worries:"Slow weeks.",openQuestions:[],evidenceRefs:["mem_kiosk"]},
+    });
+    await formLivelihood({thread,memories:MEMORIES,places:offered,experienceStore:experience,livedNowStore:livedNow,modelAdapter:a1,asOf:AT});
+    assert.equal(experience.getCurrentLivelihood(SELF)?.placeRef,gulele.ref,
+      "exact unique offered displayName maps to its existing placeRef");
+
+    // 2. Offered displayName placed inside structured newPlace reuses the existing ref instead of creating a duplicate.
+    const epoch2="2026-12-01T00:00:00.000Z";
+    experience.recordLifeEpoch({threadId:SELF,startedAt:epoch2,reason:"pilot_re_genesis",recordedAt:epoch2});
+    const {adapter:a2}=answer({
+      skills:[],
+      situation:{now:"Helping at home while preparing for university.",place:null,
+        newPlace:{name:"the family's rooms in Kirkos",city:"Addis Ababa",country:"Ethiopia"},
+        rhythm:"Daily at home.",hopes:"University.",worries:"Costs.",openQuestions:[],evidenceRefs:["mem_kiosk"]},
+    });
+    await formLivelihood({thread,memories:MEMORIES,places:offered,experienceStore:experience,livedNowStore:livedNow,modelAdapter:a2,asOf:"2026-12-01T09:00:00.000Z"});
+    assert.equal(experience.getCurrentLivelihood(SELF)?.placeRef,rooms.ref,
+      "offered displayName inside newPlace reuses the admitted ref");
+
+    // 3. Ambiguous label ("a café") never guesses and leaves placeRef null.
+    const epoch3="2026-12-10T00:00:00.000Z";
+    experience.recordLifeEpoch({threadId:SELF,startedAt:epoch3,reason:"pilot_re_genesis",recordedAt:epoch3});
+    const {adapter:a3}=answer({
+      skills:[],
+      situation:{now:"Helping at a café.",place:"a café",newPlace:null,
+        rhythm:"Mornings.",hopes:"Steady shifts.",worries:"None.",openQuestions:[],evidenceRefs:["mem_kiosk"]},
+    });
+    await formLivelihood({thread,memories:MEMORIES,places:offered,experienceStore:experience,livedNowStore:livedNow,modelAdapter:a3,asOf:"2026-12-10T09:00:00.000Z"});
+    assert.equal(experience.getCurrentLivelihood(SELF)?.placeRef,null,
+      "ambiguous offered label must never guess a placeRef");
+  }));

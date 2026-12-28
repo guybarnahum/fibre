@@ -34,12 +34,23 @@ export function skillId({threadId,sourceRef,skill}){
   return `skl_${sha256(canonicalJson({threadId,sourceRef,skill})).slice(0,32)}`;
 }
 
+// An exact, unique label from the offered places is that place itself, never a
+// new destination or a dropped null; ambiguous labels never guess.
+function matchOfferedLabel(value,places){
+  if(typeof value!=="string")return null;
+  const label=value.trim().toLocaleLowerCase("en-US");
+  if(!label)return null;
+  const matching=places.filter(item=>item?.displayName?.trim().toLocaleLowerCase("en-US")===label);
+  return matching.length===1?matching[0].ref:null;
+}
+
 // Where its working or learning days are spent, as World can name it: a place
-// it already knows, or a newly named workplace resolved immediately as known
-// World geography (a Thread already knows where it works). Prefers structured
-// `newPlace: { name, city, country }`; legacy string `place` kept only for
-// older recorded fixtures.
-function livelihoodPlace({threadId,place,newPlace=null,offered,livedNowStore=null}){
+// it already knows (by ref or exact unique offered displayName), or a newly
+// named workplace resolved immediately as known World geography (a Thread
+// already knows where it works). Prefers structured `newPlace: { name, city, country }`;
+// legacy comma-string `place` kept only for older recorded fixtures.
+function livelihoodPlace({threadId,place,newPlace=null,places=[],livedNowStore=null}){
+  const offered=new Set(places.map(item=>item.ref));
   if(newPlace!==null&&newPlace!==undefined){
     let named;
     try{
@@ -48,6 +59,8 @@ function livelihoodPlace({threadId,place,newPlace=null,offered,livedNowStore=nul
       return {place:null,placeRef:null};
     }
     const label=formatProposedPlace(named);
+    const existingRef=matchOfferedLabel(named.name,places)??matchOfferedLabel(label,places);
+    if(existingRef!==null)return {place:existingRef,placeRef:existingRef};
     if(typeof livedNowStore?.resolvePlace==="function"){
       const resolved=livedNowStore.resolvePlace({threadId,...named});
       return {place:label,placeRef:resolved.place.ref};
@@ -56,6 +69,8 @@ function livelihoodPlace({threadId,place,newPlace=null,offered,livedNowStore=nul
   }
   if(place===null)return {place:null,placeRef:null};
   if(/^(wpl_|per:)/u.test(place))return offered.has(place)?{place,placeRef:place}:{place:null,placeRef:null};
+  const matchedRef=matchOfferedLabel(place,places);
+  if(matchedRef!==null)return {place:matchedRef,placeRef:matchedRef};
   let named;
   try{
     named=proposedPlace(place);
@@ -142,7 +157,7 @@ export async function formLivelihood({thread,memories,interests=[],relations=[],
   if(now===null||evidenceRefs.length===0)return Object.freeze({skills,livelihood:null});
   const livelihood=Object.freeze({now,
     ...livelihoodPlace({threadId,place:text(situation.place,200),newPlace:situation.newPlace??null,
-      offered:new Set(places.map(place=>place.ref)),livedNowStore}),
+      places,livedNowStore}),
     rhythm:text(situation.rhythm,300),hopes:text(situation.hopes,300),worries:text(situation.worries,300),
     openQuestions:(Array.isArray(situation.openQuestions)?situation.openQuestions:[])
       .map(question=>text(question,200)).filter(Boolean).slice(0,3)});
