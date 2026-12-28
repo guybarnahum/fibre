@@ -24,3 +24,10 @@ test("a real report keeps its source and attribution through hearing; the town's
   assert.deepEqual(heardProvenance(real), { scope: "world", isReal: true, attribution: "Global Voices (CC BY 3.0)", license: "CC-BY-3.0", url: "https://globalvoices.org/x" });
   assert.deepEqual(newsAsHeard(item("n_city", "city")), { headline: "city headline", summary: "s", scope: "city" });
 });
+
+test("a venue's country is known for its news even though the venue projection carries no code", async () => {
+  const { countryCodeOf } = await import("../src/world-environment-opportunity.mjs");
+  assert.equal(countryCodeOf({ origin: null, physicalVenue: { locality: "Addis Ababa", country: "Ethiopia" } }), "ET");
+  assert.equal(countryCodeOf({ origin: { countryCode: "GE" }, physicalVenue: { locality: "Addis Ababa", country: "Ethiopia" } }), "GE");
+  assert.equal(countryCodeOf({ origin: null, physicalVenue: { locality: "Atlantis", country: "Sea" } }), null);
+});

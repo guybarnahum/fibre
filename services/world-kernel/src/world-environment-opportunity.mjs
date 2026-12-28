@@ -1,5 +1,6 @@
 // Role in Fibre: World-authored ordinary happenings and place ambience
 // (world.happening@4) grounded in real locality, venue, weekday, and hour.
+import { resolveLocalityGeography } from "#core/src/locality-geography.mjs";
 import { MARK_LASTS, markFrom, scheduleNow, sinceLastHere } from "./place-marks.mjs";
 import { ensureCityNews } from "./city-news-authoring.mjs";
 import { localMoment } from "./appointments.mjs";
@@ -172,6 +173,14 @@ function cityPlacesFor({livedNowStore,threadId,venue}){
     &&known.locality===venue.locality&&livedNowStore.getWorldPlace?.(threadId,known.parentRef,{required:false})?.placeKind==="city")
     .map(known=>({displayName:known.displayName,neighbourhood:true}));
   return [...neighbourhoods,...venues];
+}
+
+// The country a venue is in: its public record carries the code; the venue
+// projection does not (p3-probe, Dec 28: every news item offered was the
+// city's), so fall back to Fibre's locality data.
+export function countryCodeOf({origin,physicalVenue}){
+  return origin?.countryCode??physicalVenue?.countryCode
+    ??resolveLocalityGeography([physicalVenue?.locality,physicalVenue?.country].filter(Boolean).join(", "))?.countryCode??null;
 }
 
 // The one of peopleHere who addressed the person, as the talk needs them:
@@ -359,7 +368,7 @@ export function createWorldEnvironmentOpportunity({
               }
               const cityNewsItem=physicalVenue!==null&&physicalVenue.locality
                 ?nextNewsFor({experienceStore,threadId:viewerId,locality:physicalVenue.locality,
-                  countryCode:physicalVenue.countryCode??null,at:opportunity.dueAt})
+                  countryCode:countryCodeOf({origin,physicalVenue}),at:opportunity.dueAt})
                 :null;
               const input={
                 place,
