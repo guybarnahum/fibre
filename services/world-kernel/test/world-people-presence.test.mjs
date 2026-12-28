@@ -31,6 +31,7 @@ import {
 } from "../src/encounters.mjs";
 import { createEncounterVisualization } from "../src/lived-encounter-visualization.mjs";
 import { retractThreadForPilotReGenesis } from "../src/thread-re-genesis-retraction.mjs";
+import { bondOf, regardOfOther } from "../src/social-body.mjs";
 import { readableHeardEntity } from "../src/happenings.mjs";
 import { livedPlanId, livedSituationId } from "../src/lived-now.mjs";
 import { installedWorldStateStorage } from "./support/world-state-storage-fixture.mjs";
@@ -721,6 +722,215 @@ test("world_person encountersOf, normalized perceived regard, listPresentWorldPe
       since: "2026-12-22T00:00:00.000Z",
       before: "2026-12-22T18:00:00.000Z",
     }).length, 0, "sightings and regard must not crowd reading='live' happenings");
+  } finally {
+    db.close();
+    situatedLife.close();
+    experience.close();
+    livedNow.close();
+    worldStore.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("admitted household childhoodHistory gives real day-1 regard, trust, warmth, and bond through regardOfOther and continues into adult life", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fibre-world-people-childhood-"));
+  const dbPath = path.join(dir, "world.sqlite");
+  const storage = installedWorldStateStorage(dbPath);
+  const worldStore = openWorldStore(storage);
+  const livedNow = openLivedNowStore(storage);
+  const experience = openLivedExperienceStore(storage);
+  const situatedLife = openSituatedLifeStore(storage);
+  const db = new DatabaseSync(dbPath);
+
+  try {
+    const thread = seedThread(worldStore, "thr_wpl_ch1", SYNTHETIC_THREAD_ROSTER[4].name);
+    resolveWorldPlace(db, { name: "Addis Ababa", country: "Ethiopia", kind: "city", geography: ADDIS_GEO });
+    const home = admitChildhoodPlaces({
+      database: db,
+      situatedLifeStore: situatedLife,
+      experienceStore: experience,
+      threadId: thread.threadId,
+      birthPlace: "Addis Ababa, Ethiopia",
+      household: {
+        strata: { subCity: "Kirkos" },
+        home: { subCityName: "Kirkos", neighbourhoodName: "Kazanchis", shortLabel: "the rooms in Kazanchis", scale: "dwelling" },
+      },
+      sourceReferences: [thread.provenance.lastEventId],
+      recordedAt: AT,
+    }).home;
+
+    // 1. First admit without childhoodHistory (older lab state), then backfill via ensureCohortHouseholdWorldPeople.
+    const labDir = path.join(dir, "lab");
+    mkdirSync(labDir, { recursive: true });
+    const warmHistory = {
+      stays: [{ from: "2002-05-06T12:00:00.000Z", to: "2026-12-22T00:00:00.000Z" }],
+      met: [{ at: "2026-12-10T14:00:00.000Z", turns: 5 }],
+      regard: [
+        { at: "2026-10-01T12:00:00.000Z", act: "credited", by: "them", witnesses: 1 },
+        { at: "2026-11-15T12:00:00.000Z", act: "asked_advice", by: "them", witnesses: 0 },
+        { at: "2026-12-15T12:00:00.000Z", act: "gave_way", by: "them", witnesses: 2 },
+      ],
+      acts: [
+        { at: "2026-11-20T12:00:00.000Z", act: "kept", by: "them", door: "care" },
+      ],
+    };
+    const strainedHistory = {
+      stays: [{ from: "2002-05-06T12:00:00.000Z", to: "2026-12-22T00:00:00.000Z" }],
+      met: [{ at: "2026-12-10T14:00:00.000Z", turns: 5 }],
+      regard: [
+        { at: "2026-10-01T12:00:00.000Z", act: "overlooked", by: "them", witnesses: 1 },
+        { at: "2026-11-15T12:00:00.000Z", act: "corrected_publicly", by: "them", witnesses: 2 },
+        { at: "2026-12-15T12:00:00.000Z", act: "left_out", by: "them", witnesses: 1 },
+      ],
+      acts: [],
+    };
+
+    const initial = admitHouseholdWorldPeople({
+      database: db,
+      threadId: thread.threadId,
+      homePlaceRef: home.ref,
+      household: {
+        members: [
+          { name: "Aster Kebede", role: "mother", aliveAtEntry: true, livesAtHome: true, dailySchedule: "home" },
+          { name: "Girma Kebede", role: "uncle", aliveAtEntry: true, livesAtHome: true, dailySchedule: "home" },
+        ],
+      },
+      sourceReferences: [home.ref],
+      recordedAt: AT,
+    });
+    assert.equal(initial.created, 2);
+    const mother = initial.people.find((p) => p.displayName === "Aster Kebede");
+    const uncle = initial.people.find((p) => p.displayName === "Girma Kebede");
+    assert.equal(experience.getWorldPersonChildhoodHistory(thread.threadId, mother.entityRef), null);
+
+    // Backfill candidates.json now carries childhoodHistory -> updates existing rows cleanly and idempotently.
+    writeFileSync(
+      path.join(labDir, "candidates.json"),
+      JSON.stringify([{
+        threadId: thread.threadId,
+        household: {
+          members: [
+            { name: "Aster Kebede", role: "mother", aliveAtEntry: true, livesAtHome: true, dailySchedule: "home", childhoodHistory: warmHistory },
+            { name: "Girma Kebede", role: "uncle", aliveAtEntry: true, livesAtHome: true, dailySchedule: "home", childhoodHistory: strainedHistory },
+          ],
+        },
+      }]),
+    );
+    const upgraded = ensureCohortHouseholdWorldPeople({
+      database: db,
+      situatedLifeStore: situatedLife,
+      labDir,
+      threadIds: [thread.threadId],
+      root: dir,
+      recordedAt: AT,
+    });
+    assert.equal(upgraded.households[0].updated, 2, "backfill upgrades existing rows with childhoodHistory");
+    const repeat = ensureCohortHouseholdWorldPeople({
+      database: db,
+      situatedLifeStore: situatedLife,
+      labDir,
+      threadIds: [thread.threadId],
+      root: dir,
+      recordedAt: AT,
+    });
+    assert.equal(repeat.households[0].updated, 0, "second backfill is an exact no-op");
+
+    // 2. encountersOf expands 24-year stay capped at 104 weekly contacts (depth: 3) + met (depth: 5).
+    const day1 = "2026-12-22T10:00:00.000Z";
+    const motherEncs = encountersOf({
+      experienceStore: experience,
+      livedNowStore: livedNow,
+      threadId: thread.threadId,
+      entity: mother.entityRef,
+      at: day1,
+    });
+    const stayContacts = motherEncs.filter((e) => e.channel === "met" && e.depth === 3);
+    const metContacts = motherEncs.filter((e) => e.channel === "met" && e.depth === 5);
+    assert.equal(stayContacts.length, 104, "24-year childhood stay caps cleanly at 104 weekly contacts");
+    assert.equal(metContacts.length, 1);
+
+    // 3. childhoodRegardOf & childhoodActsOf match listPerceivedRegard / listPairActs shapes.
+    const chRegard = experience.childhoodRegardOf(thread.threadId, mother.entityRef, { before: day1 });
+    assert.equal(chRegard.length, 3);
+    assert.equal(chRegard[0].personThreadId, mother.entityRef);
+    assert.equal(chRegard[0].actorThreadId, mother.entityRef);
+    assert.equal(chRegard[0].act, "credited");
+    assert.equal(chRegard[0].asOf, "2026-10-01T12:00:00.000Z");
+    assert.equal(chRegard[0].witnesses, 1);
+    const chActs = experience.childhoodActsOf(thread.threadId, mother.entityRef, { before: day1 });
+    assert.equal(chActs.length, 1);
+    assert.equal(chActs[0].kind, "kept");
+    assert.equal(chActs[0].door, "care");
+
+    // 4. Day-1 regardOfOther + bondOf diverges sharply between warm mother and strained uncle (zero adult encounters yet).
+    const homeDoors = ["time", "place", "care"];
+    const warmRegard = regardOfOther({
+      experienceStore: experience,
+      livedNowStore: livedNow,
+      threadId: thread.threadId,
+      other: mother.entityRef,
+      at: day1,
+    });
+    const strainedRegard = regardOfOther({
+      experienceStore: experience,
+      livedNowStore: livedNow,
+      threadId: thread.threadId,
+      other: uncle.entityRef,
+      at: day1,
+    });
+    const warmBond = bondOf({ regard: warmRegard, doors: homeDoors });
+    const strainedBond = bondOf({ regard: strainedRegard, doors: homeDoors });
+    assert.ok(warmRegard.knowing > 0.8, `expected strong day-1 knowing, got ${warmRegard.knowing}`);
+    assert.ok(warmRegard.trust > strainedRegard.trust, `warm trust (${warmRegard.trust}) must exceed strained (${strainedRegard.trust})`);
+    assert.ok(warmRegard.warmth > strainedRegard.warmth, `warm warmth (${warmRegard.warmth}) must exceed strained (${strainedRegard.warmth})`);
+    assert.ok(warmBond > strainedBond && warmBond > 0.5, `warm bond (${warmBond}) must exceed strained (${strainedBond})`);
+
+    // 5. Adult evening stretch beat featuring mother + adult perceived regard continue the same record seamlessly.
+    const sit = enactAtPlace(livedNow, thread, home.ref, {
+      startAt: AT,
+      endAt: "2026-12-22T22:00:00.000Z",
+      activity: "Evening at home.",
+    });
+    const eveningStory = {
+      storyVersion: "encounter-story-v0.1",
+      beats: [{ actorThreadId: thread.threadId, kind: "stretch", text: "Evening at home with Aster.", featuring: [mother.entityRef] }],
+    };
+    const evening = experience.recordEncounterStory({
+      occurredAt: "2026-12-22T21:00:00.000Z",
+      threadPresence: [{ threadId: thread.threadId, situationId: sit.situationId }],
+      story: eveningStory,
+      visualization: createEncounterVisualization({
+        occurredAt: "2026-12-22T21:00:00.000Z",
+        scene: "At home in the evening.",
+        story: eveningStory,
+        sourceReferences: [sit.situationId],
+        depictedThreadRefs: [],
+      }),
+    });
+    experience.recordThreadEncounterAttention({
+      threadId: thread.threadId,
+      encounterRef: evening.encounterId,
+      situationId: sit.situationId,
+      occurredAt: "2026-12-22T21:00:00.000Z",
+      outcome: "noticed",
+      experienceText: "Spent the evening quietly at home with Aster.",
+    });
+    const day2Encs = encountersOf({
+      experienceStore: experience,
+      livedNowStore: livedNow,
+      threadId: thread.threadId,
+      entity: mother.entityRef,
+      at: "2026-12-23T08:00:00.000Z",
+    });
+    assert.ok(day2Encs.some((e) => e.channel === "witnessed" && e.encounterRef === evening.encounterId));
+
+    // Epoch retraction after admission clamps childhood history cleanly.
+    retractThreadForPilotReGenesis({
+      storage,
+      threadId: thread.threadId,
+      retractedAt: "2026-12-24T00:00:00.000Z",
+    });
+    assert.equal(experience.childhoodRegardOf(thread.threadId, mother.entityRef, { before: "2026-12-24T01:00:00.000Z" }).length, 0);
   } finally {
     db.close();
     situatedLife.close();

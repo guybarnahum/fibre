@@ -7,6 +7,7 @@
 // for older labs), what they hold, and dated World facts. Behaviour never lives
 // here. Provider-neutral and Cloudflare DO safe (zero `node:fs` or wall-clock).
 import { civilParts, isTimeZone } from "#core/src/civil-time.mjs";
+import { HAPPENINGS } from "#core/src/happening.mjs";
 import {
   IntegrityError,
   assertId,
@@ -148,6 +149,64 @@ function normalizeHolds(rawHolds) {
   return Object.freeze(out);
 }
 
+// Validate & freeze the lived childhood history emitted by Birth Center's
+// `childhood-bonds.mjs` (`historyOf`): stays, met moments, perceived regard,
+// and pair acts. Kept inside the household member's `world_people` row so
+// day-1 social Body reads cost 0 extra tables and 0 extra row reads.
+function normalizeChildhoodHistory(raw) {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    throw new TypeError("world person childhoodHistory must be a plain object or null");
+  }
+  const isoOrNull = (value) => {
+    if (typeof value !== "string" || !value.trim()) return null;
+    const ms = Date.parse(value);
+    return Number.isFinite(ms) ? value.trim() : null;
+  };
+  const stays = [];
+  for (const stay of Array.isArray(raw.stays) ? raw.stays : []) {
+    const from = isoOrNull(stay?.from);
+    const to = isoOrNull(stay?.to);
+    if (from === null || to === null || Date.parse(to) <= Date.parse(from)) continue;
+    stays.push(Object.freeze({ from, to }));
+    if (stays.length >= 16) break;
+  }
+  const met = [];
+  for (const item of Array.isArray(raw.met) ? raw.met : []) {
+    const at = isoOrNull(item?.at);
+    const turns = Number(item?.turns);
+    if (at === null || !Number.isInteger(turns) || turns < 1) continue;
+    met.push(Object.freeze({ at, turns: Math.min(20, turns) }));
+    if (met.length >= 256) break;
+  }
+  const regard = [];
+  for (const item of Array.isArray(raw.regard) ? raw.regard : []) {
+    const at = isoOrNull(item?.at);
+    const act = typeof item?.act === "string" ? item.act.trim() : "";
+    const by = item?.by;
+    if (at === null || HAPPENINGS[act]?.self?.lift === undefined || (by !== "self" && by !== "them")) continue;
+    const witnesses = Number.isInteger(item?.witnesses) && item.witnesses >= 0 ? Math.min(32, item.witnesses) : 0;
+    regard.push(Object.freeze({ at, act, by, witnesses }));
+    if (regard.length >= 128) break;
+  }
+  const acts = [];
+  for (const item of Array.isArray(raw.acts) ? raw.acts : []) {
+    const at = isoOrNull(item?.at);
+    const act = cleanText(item?.act, 60);
+    const by = item?.by;
+    const door = cleanText(item?.door, 40);
+    if (at === null || act === null || door === null || (by !== "self" && by !== "them")) continue;
+    acts.push(Object.freeze({ at, act, by, door }));
+    if (acts.length >= 128) break;
+  }
+  return Object.freeze({
+    stays: Object.freeze(stays),
+    met: Object.freeze(met),
+    regard: Object.freeze(regard),
+    acts: Object.freeze(acts),
+  });
+}
+
 // Convert venue-schedule windows into minute ranges per weekday (0..6),
 // splitting overnight windows across midnight into day[from..1440) + nextDay[0..to).
 function dayIntervalsOf(windows) {
@@ -246,6 +305,7 @@ export function admitWorldPerson(db, input) {
     birthYear = null,
     occupation = null,
     holds = [],
+    childhoodHistory = null,
     sourceRelationId = null,
     sourcePartyId = null,
     sourceReferences = [],
@@ -275,6 +335,7 @@ export function admitWorldPerson(db, input) {
   assertIsoTimestamp("world person recordedAt", recordedAt);
   const normalizedWindows = normalizeVenueSchedule({ openingHours: presenceWindows }).openingHours;
   const normalizedHolds = normalizeHolds(holds);
+  const normalizedChildhoodHistory = normalizeChildhoodHistory(childhoodHistory);
   const cleanManner = cleanText(manner, 160);
   const cleanOccupation = cleanText(occupation, 140);
   if (sourceRelationId !== null) assertId("world person sourceRelationId", sourceRelationId);
@@ -297,6 +358,7 @@ export function admitWorldPerson(db, input) {
     birthYear: Number.isSafeInteger(birthYear) ? birthYear : null,
     occupation: cleanOccupation,
     holds: normalizedHolds,
+    ...(normalizedChildhoodHistory === null ? {} : { childhoodHistory: normalizedChildhoodHistory }),
     sourceRelationId: sourceRelationId ?? null,
     sourcePartyId: sourcePartyId ?? personId,
     sourceReferences: Object.freeze([...new Set((Array.isArray(sourceReferences) ? sourceReferences : []).filter((s) => typeof s === "string" && s.trim()))]),
@@ -530,6 +592,26 @@ export function listPresentWorldPeople(db, {
   return Object.freeze(present);
 }
 
+// 1-row PRIMARY KEY point lookup for a household World person's childhood
+// lived history (`world_people`, `scope_ref = household:<threadId>`). Skips
+// public regulars cleanly (0 SQL reads) and clamps at `threadLifeEpoch`.
+export function getWorldPersonChildhoodHistory(db, { threadId, personId } = {}) {
+  if (typeof threadId !== "string" || !threadId || typeof personId !== "string" || !personId) return null;
+  const cleanId = personId.startsWith("world_person:") ? personId.slice("world_person:".length) : personId;
+  if (!cleanId.startsWith("person_hh_")) return null;
+  if (!worldTableExists(db, "world_people")) return null;
+  const row = db.prepare(`
+    SELECT recorded_at,record_json,record_digest
+    FROM world_people
+    WHERE scope_ref=? AND person_id=?
+  `).get(`household:${threadId}`, cleanId);
+  if (row === undefined) return null;
+  const epoch = threadLifeEpoch(db, threadId);
+  if (epoch !== null && row.recorded_at < epoch) return null;
+  const person = storedWorldPerson(row, worldSchemaReady(db));
+  return person?.childhoodHistory ?? null;
+}
+
 // Admit living, at-home household members into `world_people` anchored at `homePlaceRef`.
 // Prefers authored `member.presenceWindows` (`presenceSource: "authored"`), falling
 // back to `derivedHouseholdPresenceWindows` (`presenceSource: "derived-backfill"`)
@@ -598,6 +680,7 @@ export function admitHouseholdWorldPeople({
       birthYear: Number.isSafeInteger(member.birthYear) ? member.birthYear : null,
       occupation: member.occupation ?? null,
       holds: member.holds ?? [],
+      childhoodHistory: member.childhoodHistory ?? null,
       sourceRelationId: relationByPartyId.get(personId) ?? null,
       sourcePartyId: personId,
       sourceReferences,

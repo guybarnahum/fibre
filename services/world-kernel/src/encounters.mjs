@@ -184,6 +184,39 @@ export function encountersOf({ experienceStore, livedNowStore = null, threadId, 
     return Object.freeze([...direct, ...heard].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)));
   }
   if (target.kind === "world_person") {
+    const childhood = [];
+    const history = at
+      ? experienceStore.getWorldPersonChildhoodHistory?.(threadId, target.ref) ?? null
+      : null;
+    if (history !== null) {
+      const atMs = Date.parse(at);
+      const weekMs = 7 * DAY_MS;
+      const capMs = 104 * weekMs;
+      for (const stay of history.stays ?? []) {
+        const startMs = Date.parse(stay.from);
+        const endMs = Math.min(Date.parse(stay.to), atMs);
+        if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) continue;
+        const windowStart = Math.max(startMs, endMs - capMs);
+        for (let t = windowStart; t < endMs; t += weekMs) {
+          childhood.push(Object.freeze({
+            entity: target.ref,
+            channel: "met",
+            at: new Date(t).toISOString(),
+            depth: 3,
+          }));
+        }
+      }
+      for (const moment of history.met ?? []) {
+        const metMs = Date.parse(moment.at);
+        if (!Number.isFinite(metMs) || metMs >= atMs) continue;
+        childhood.push(Object.freeze({
+          entity: target.ref,
+          channel: "met",
+          at: moment.at,
+          depth: moment.turns,
+        }));
+      }
+    }
     const regardRows = at
       ? experienceStore.listPerceivedRegard?.(threadId, target.ref, { before: at, limit: 48 }) ?? []
       : [];
@@ -211,7 +244,7 @@ export function encountersOf({ experienceStore, livedNowStore = null, threadId, 
       }));
     }
     const heard = at ? mapHeard(target.ref, experienceStore.heardEncounters?.(threadId, { entity: target.ref, until: at, limit: 16 }) ?? []) : [];
-    return Object.freeze([...direct, ...seen, ...heard].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)));
+    return Object.freeze([...childhood, ...direct, ...seen, ...heard].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)));
   }
   if (target.kind === "work") {
     const sittings = experienceStore.readingContacts?.(threadId, target.workRef, { before: at }) ?? [];

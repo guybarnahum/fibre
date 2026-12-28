@@ -14,6 +14,7 @@ import { translateStorageError } from "./persistence-sqlite.mjs";
 import { clampSinceToEpoch, invalidateThreadLifeEpoch, threadLifeEpoch, worldTableExists } from "./world-state-storage.mjs";
 import { decodeMeaning } from "./meaning-vectors.mjs";
 import { HAPPENINGS } from "#core/src/happening.mjs";
+import { getWorldPersonChildhoodHistory as readWorldPersonChildhoodHistory } from "./world-people-store.mjs";
 
 // One act of regard as this Thread perceived it, with how many others saw it.
 function regardFromRow(row){
@@ -389,6 +390,62 @@ export function createDevelopmentStoreMethods(database) {
       FROM thread_happenings r WHERE r.thread_id=? AND r.reading='regard' AND r.party=? AND r.at>=? AND r.at<?
       ORDER BY r.at DESC,r.happening_id LIMIT ?
     `).all(threadId,personThreadId,epoch??"",before,limit).map(regardFromRow));
+  },
+
+  // 1-row PK lookup for a household World person's admitted childhood history
+  // (epoch-clamped on world_people.recorded_at; 0 reads for public regulars).
+  getWorldPersonChildhoodHistory(threadId,entityRef){
+    assertId("childhood history threadId",threadId);
+    assertId("childhood history entityRef",entityRef);
+    return readWorldPersonChildhoodHistory(database,{threadId,personId:entityRef});
+  },
+
+  // Childhood perceived regard for a household World person in listPerceivedRegard
+  // shape, so regardOfOther merges childhood + adult regard cleanly on day 1.
+  childhoodRegardOf(threadId,entityRef,{before}={}){
+    assertId("childhood regard threadId",threadId);
+    assertId("childhood regard entityRef",entityRef);
+    assertIsoTimestamp("childhood regard before",before);
+    const canonical=entityRef.startsWith("world_person:")?entityRef:`world_person:${entityRef}`;
+    const history=readWorldPersonChildhoodHistory(database,{threadId,personId:canonical});
+    if(history===null||!Array.isArray(history.regard)||history.regard.length===0)return Object.freeze([]);
+    const beforeMs=Date.parse(before);
+    const out=[];
+    history.regard.forEach((item,index)=>{
+      if(Date.parse(item.at)>=beforeMs)return;
+      out.push(Object.freeze({
+        regardId:`chreg_${sha256(canonicalJson({threadId,entity:canonical,index,at:item.at,act:item.act})).slice(0,24)}`,
+        act:item.act,
+        actorThreadId:item.by==="self"?threadId:canonical,
+        personThreadId:canonical,
+        asOf:item.at,
+        witnesses:item.witnesses??0,
+      }));
+    });
+    return Object.freeze(out);
+  },
+
+  // Childhood pair acts for a household World person in listPairActs shape.
+  childhoodActsOf(threadId,entityRef,{before}={}){
+    assertId("childhood acts threadId",threadId);
+    assertId("childhood acts entityRef",entityRef);
+    assertIsoTimestamp("childhood acts before",before);
+    const canonical=entityRef.startsWith("world_person:")?entityRef:`world_person:${entityRef}`;
+    const history=readWorldPersonChildhoodHistory(database,{threadId,personId:canonical});
+    if(history===null||!Array.isArray(history.acts)||history.acts.length===0)return Object.freeze([]);
+    const beforeMs=Date.parse(before);
+    const out=[];
+    history.acts.forEach((item,index)=>{
+      if(Date.parse(item.at)>=beforeMs)return;
+      out.push(Object.freeze({
+        occurredAt:item.at,
+        actorThreadId:item.by==="self"?threadId:canonical,
+        kind:item.act,
+        door:item.door,
+        source:`chact_${sha256(canonicalJson({threadId,entity:canonical,index,at:item.at,act:item.act})).slice(0,24)}`,
+      }));
+    });
+    return Object.freeze(out);
   },
 
   // The regard this Thread perceived with anyone, newest first: its own
