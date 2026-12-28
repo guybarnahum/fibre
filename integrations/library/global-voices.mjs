@@ -19,7 +19,7 @@ const REQUEST_GAP_MS = 300;
 const RESTRICTIVE_LICENSE_PATTERNS = Object.freeze([
   { reason: "all rights reserved notice", rx: /all\s+rights\s+reserved/iu },
   { reason: "reprinted/republished with permission (partner content)", rx: /(?:reprinted|republished)\s+(?:here\s+)?with\s+permission/iu },
-  { reason: "content-sharing partner agreement without open licence", rx: /content[- ]sharing\s+agreement/iu },
+  { reason: "content-sharing or partnership agreement without open licence", rx: /content[- ](?:sharing|partnership)\s+agreement/iu },
   { reason: "syndicated partner content", rx: /syndicated\s+(?:from|by)/iu },
   { reason: "non-commercial or no-derivatives Creative Commons restriction", rx: /cc[\s-]*by[\s-]*(?:nc|nd)\b|non-?commercial|no-?derivatives/iu },
   { reason: "originally published elsewhere without CC BY attestation", rx: /(?:originally|first)\s+(?:published|appeared)\s+(?:on|in|by)\b/iu, allowIfExplicitCc: true },
