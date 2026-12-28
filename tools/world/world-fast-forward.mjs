@@ -452,7 +452,7 @@ async function main(argv) {
       openLivedNowStore,
       openSituatedLifeStore,
       establishReGenesisStartingSituation,
-      ensureCohortNeighbourhoodPlaces,
+      ensureCohortNeighbourhoodPlaces: (input) => ensureCohortNeighbourhoodPlaces({ ...input, labDir: meta.labDir }),
     });
     if (Date.parse(labAnchor.latestEstablishedAt) > Date.parse(startIso)) {
       startIso = labAnchor.latestEstablishedAt;

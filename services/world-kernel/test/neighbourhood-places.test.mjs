@@ -630,6 +630,21 @@ test("neighbourhood common-place loader discovers three-scale and two-scale data
     const again = upgradeThreadNeighbourhoodToShared({ database: db, livedNowStore: livedNow, threadId: tA.threadId });
     assert.equal(again.upgraded, false);
     assert.equal(again.neighbourhood.ref, upgraded[0].neighbourhoodRef);
+
+    // 3. A pre-N0 Addis lab never admitted the sub-city: given it from the lab's
+    // candidates, the upgraded neighbourhood is the very ref its authored
+    // three-scale common places hang under, and its residents learn them.
+    const tC = seedThread(worldStore, "thr_n0_legacy_c", SYNTHETIC_THREAD_ROSTER[3].name);
+    const tD = seedThread(worldStore, "thr_n0_legacy_d", SYNTHETIC_THREAD_ROSTER[4].name);
+    for (const t of [tC, tD]) {
+      const city = resolveWorldPlace(db, { threadId: t.threadId, name: "Addis Ababa", country: "Ethiopia", kind: "city", geography: ADDIS_CITY_GEO });
+      const oldHood = resolveWorldPlace(db, { threadId: t.threadId, name: "Kazanchis", city: "Addis Ababa", country: "Ethiopia", kind: "place", geography: ADDIS_CITY_GEO, parentRef: city.ref });
+      resolveWorldPlace(db, { threadId: t.threadId, name: `the family's rooms in Kazanchis ${t.threadId}`, city: "Addis Ababa", country: "Ethiopia", kind: "place", geography: ADDIS_CITY_GEO, parentRef: oldHood.ref });
+    }
+    const addis = ensureCohortNeighbourhoodPlaces({ database: db, livedNowStore: livedNow, threadIds: [tC.threadId, tD.threadId], root: dir, recordedAt: AT,
+      subCities: new Map([[tC.threadId, "Kirkos"], [tD.threadId, "Kirkos"]]) });
+    assert.deepEqual(addis.map((x) => x.neighbourhoodRef), [kazEntry.neighbourhoodRef, kazEntry.neighbourhoodRef]);
+    assert.ok(addis.every((x) => x.subCity === "Kirkos" && x.commonPlacesLearned === kazEntry.commonPlacesCount));
   } finally {
     db.close();
     livedNow.close();

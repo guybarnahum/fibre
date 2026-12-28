@@ -331,8 +331,11 @@ export function teachAdmittedNeighbourhoodCommonPlaces(database, threadId, neigh
 // Rehearsal/migration helper for pre-N0 local lab copies: promotes a Thread's
 // legacy per-Thread `kind: "place"` neighbourhood (parent = city, holding the
 // Thread's home) to the shared `kind: "neighbourhood"` ref and reparents the
-// Thread's owned children under it without deleting any prior row.
-export function upgradeThreadNeighbourhoodToShared({ database, livedNowStore, threadId }) {
+// Thread's owned children under it without deleting any prior row. A pre-N0
+// lab never admitted the sub-city, so the caller passes it from the lab's
+// candidate (home.subCityName or strata.subCity); without it a three-scale
+// neighbourhood would get a ref its authored common places never match.
+export function upgradeThreadNeighbourhoodToShared({ database, livedNowStore, threadId, subCity = null }) {
   assertId("upgrade neighbourhood threadId", threadId);
   const known = livedNowStore.listKnownPlaces(threadId, { limit: 64 });
   const byRef = new Map(known.map((place) => [place.ref, place]));
@@ -361,14 +364,28 @@ export function upgradeThreadNeighbourhoodToShared({ database, livedNowStore, th
     countryCode: legacyHood.countryCode ?? city?.countryCode ?? null,
     threadIds: [threadId],
   });
+  const subCityName = typeof subCity === "string" && subCity.trim() !== ""
+    && subCity.trim().toLowerCase() !== legacyHood.displayName.trim().toLowerCase()
+    && subCity.trim().toLowerCase() !== geo.locality.trim().toLowerCase()
+    ? subCity.trim() : null;
+  const sharedSubCity = subCityName === null ? null : resolveWorldPlace(database, {
+    threadId,
+    name: subCityName,
+    city: geo.locality,
+    country: geo.country,
+    kind: "sub_city",
+    geography: geo,
+    parentRef: city.ref,
+  });
   const shared = resolveWorldPlace(database, {
     threadId,
     name: legacyHood.displayName,
     city: geo.locality,
+    subCity: subCityName,
     country: geo.country,
     kind: "neighbourhood",
     geography: geo,
-    parentRef: city.ref,
+    parentRef: sharedSubCity?.ref ?? city.ref,
   });
 
   let reparented = 0;

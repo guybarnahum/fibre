@@ -105,17 +105,30 @@ export function loadNeighbourhoodPlacesIntoDatabase({
 // copy): ensure every Thread's neighbourhood uses the shared `kind: "neighbourhood"`
 // ref, admit the neighbourhood's authored common places from `data/world/places/`,
 // and teach each resident its neighbourhood's common places via `learnPublicPlace`.
+// The sub-city of each lab candidate, from its structured fields, for
+// upgrading a pre-N0 lab copy that never admitted sub-cities.
+export function labSubCities(labDir) {
+  const file = labDir ? path.join(labDir, "candidates.json") : null;
+  if (file === null || !existsSync(file)) return new Map();
+  const raw = JSON.parse(readFileSync(file, "utf8"));
+  const candidates = Array.isArray(raw) ? raw : raw?.candidates ?? [];
+  return new Map(candidates.filter((c) => typeof c?.threadId === "string")
+    .map((c) => [c.threadId, (c.household?.home?.subCityName ?? c.household?.strata?.subCity ?? "").trim() || null]));
+}
+
 export function ensureCohortNeighbourhoodPlaces({
   database,
   livedNowStore,
   threadIds,
   root = DEFAULT_ROOT,
   recordedAt = null,
+  labDir = null,
+  subCities = labSubCities(labDir),
 } = {}) {
   const results = [];
   const loadedByKey = new Map();
   for (const threadId of threadIds ?? []) {
-    const up = upgradeThreadNeighbourhoodToShared({ database, livedNowStore, threadId });
+    const up = upgradeThreadNeighbourhoodToShared({ database, livedNowStore, threadId, subCity: subCities.get(threadId) ?? null });
     const hood = up.neighbourhood;
     if (hood === null || !hood.locality) {
       results.push({ threadId, subCity: null, neighbourhood: null, upgraded: false, commonPlacesLearned: 0 });
