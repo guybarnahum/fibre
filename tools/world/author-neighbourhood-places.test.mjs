@@ -18,11 +18,20 @@ test("a neighbourhood's common places are checked as World will check them: no r
   assert.equal(PLACES_SCHEMA.properties.places.minItems, 4);
 });
 
-test("the neighbourhoods are the ones Fibre's lives were born into, from structured fields, each once, with the city from Fibre's locality data", async () => {
+test("the neighbourhoods are the ones Fibre's lives were born into, at three scales from structured fields, each once, never a sub-city named as a neighbourhood", async () => {
   const { neighbourhoodsOf } = await import("./author-neighbourhood-places.mjs");
-  const born = (neighbourhoodName, birthPlace) => ({ civil: { birthPlace }, household: { home: { neighbourhoodName } } });
-  assert.deepEqual(neighbourhoodsOf([born("Kirkos", "Addis Ababa, Ethiopia"), born("Kirkos", "Addis Ababa, Ethiopia"), born("Lideta", "Addis Ababa, Ethiopia"),
-    born("Nowhere", "Atlantis, Sea"), { civil: { birthPlace: "Addis Ababa, Ethiopia" }, household: { home: {} } }]),
-  [{ neighbourhood: "Kirkos", locality: "Addis Ababa", country: "Ethiopia", countryCode: "ET" },
-    { neighbourhood: "Lideta", locality: "Addis Ababa", country: "Ethiopia", countryCode: "ET" }]);
+  const born = (neighbourhoodName, subCityName, birthPlace = "Addis Ababa, Ethiopia") => ({ civil: { birthPlace }, household: { home: { neighbourhoodName, subCityName } } });
+  const fixedOnly = { civil: { birthPlace: "Addis Ababa, Ethiopia" }, household: { strata: { subCity: "Lideta" }, home: { neighbourhoodName: "Coca" } } };
+  assert.deepEqual(neighbourhoodsOf([born("Kazanchis", "Kirkos"), born("Kazanchis", "Kirkos"), fixedOnly, born("Kirkos", "Kirkos"),
+    born("Nowhere", null, "Atlantis, Sea"), { civil: { birthPlace: "Addis Ababa, Ethiopia" }, household: { home: {} } }]),
+  [{ neighbourhood: "Kazanchis", subCity: "Kirkos", locality: "Addis Ababa", country: "Ethiopia", countryCode: "ET" },
+    { neighbourhood: "Coca", subCity: "Lideta", locality: "Addis Ababa", country: "Ethiopia", countryCode: "ET" }]);
+});
+
+test("a neighbourhood's authoring is told the city's venues the World already holds, so it does not repeat them", async () => {
+  const { cityVenuesOf } = await import("./author-neighbourhood-places.mjs");
+  const root = new URL("../..", import.meta.url).pathname;
+  const venues = await cityVenuesOf(root, { locality: "Addis Ababa", countryCode: "ET" });
+  assert.ok(venues.some((venue) => /^Shiro Meda/u.test(venue)));
+  assert.ok(venues.every((venue) => !/Tbilisi/u.test(venue)));
 });

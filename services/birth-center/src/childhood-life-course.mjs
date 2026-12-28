@@ -8,6 +8,7 @@
 // drawn here, and what anything does to it is its own Body's: its cognition realizes what it did, and
 // its own Body feels how it went (childhood-body.mjs). Historical cognition
 // never sees the genome. No model call here.
+import areasData from "#data/world/areas.json" with { type: "json" };
 import { GENESIS_EVENT_STRUCTURE_POOL_V4, sampleEventStructuresV4, sha256 } from "./genesis-development-contracts.mjs";
 
 export const CHILDHOOD_LIFE_COURSE_VERSION = "fibre-childhood-life-course-v3";
@@ -87,7 +88,9 @@ const pick = (seed, table) => {
   for (const [value, weight] of table) { roll -= weight; if (roll <= 0) return value; }
   return table.at(-1)[0];
 };
-const SUBCITIES = ["Addis Ketema", "Akaki Kality", "Arada", "Bole", "Gulele", "Kirkos", "Kolfe Keranio", "Lemi Kura", "Lideta", "Nifas Silk-Lafto", "Yeka"];
+// A city's sub-cities are data (data/world/areas.json), never code; a city
+// with none has no fixed sub-city and its household names its area itself.
+const subCitiesOf = (cityKey) => areasData.cities?.[cityKey]?.subCities ?? [];
 const OCCUPATIONS = Object.freeze({
   poor: ["daily labourer", "laundry worker", "street vendor", "night guard", "porter", "domestic worker", "shoe shiner"],
   working: ["minibus driver", "mechanic", "tailor", "market trader", "construction worker", "cook in a restaurant", "hairdresser", "weaver"],
@@ -95,7 +98,7 @@ const OCCUPATIONS = Object.freeze({
   middle: ["civil engineer", "accountant", "NGO programme officer", "doctor", "university lecturer", "pharmacist"],
   comfortable: ["owner of an import business", "senior civil servant", "owner of a construction firm", "hotel owner", "surgeon"],
 });
-export function householdStrataFor({ threadId, seed, name, languages = [] }) {
+export function householdStrataFor({ threadId, seed, name, languages = [], cityKey = null }) {
   const s = (key) => `${seed}:strata:${key}:${threadId}`;
   const given = String(name ?? "").split(/\s+/u)[0].toLowerCase();
   const faith = MUSLIM_NAMES.has(given) ? pick(s("faith"), [["Muslim", 85], ["Ethiopian Orthodox", 10], ["Protestant (P'ente)", 5]])
@@ -114,7 +117,7 @@ export function householdStrataFor({ threadId, seed, name, languages = [] }) {
   const father = jobs[Math.floor(unit(s("father")) * jobs.length)];
   const others = jobs.filter((job) => job !== father);
   const mother = unit(s("mother-home")) < 0.3 ? "homemaker" : others[Math.floor(unit(s("mother")) * others.length)];
-  return Object.freeze({ faith, class: klass.replace("_", " "), structure, subCity: SUBCITIES[Math.floor(unit(s("subcity")) * SUBCITIES.length)],
+  return Object.freeze({ faith, class: klass.replace("_", " "), structure, subCity: subCitiesOf(cityKey).length === 0 ? null : subCitiesOf(cityKey)[Math.floor(unit(s("subcity")) * subCitiesOf(cityKey).length)],
     migration, siblings, birthOrder, parentsOccupations: Object.freeze({ father, mother }) });
 }
 

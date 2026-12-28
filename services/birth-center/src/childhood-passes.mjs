@@ -16,6 +16,7 @@
 // admission. Historical cognition never receives the genome; it receives the
 // Body's words, as a Thread's cognition does in the present.
 import { birthCenterPromptText } from "./genesis-prompt-bundle.mjs";
+import { resolveLocalityGeography } from "#core/src/locality-geography.mjs";
 import { canonicalJson, sha256 } from "./genesis-development-contracts.mjs";
 import { CHILDHOOD_LIFE_COURSE_VERSION, befallsFor, birthDateFor, entryAgeFor, householdStrataFor, lifeWindows, offersFor } from "./childhood-life-course.mjs";
 import { householdPastimesFor, householdWorkFor, localAffordancesFor } from "./childhood-affordances.mjs";
@@ -50,7 +51,7 @@ export const CHILDHOOD_SCHEMAS = Object.freeze({
   household: obj({
     // Prose for the reader beside the facts World reads (Gemini's audit, Dec
     // 24): never parse what Fibre itself wrote.
-    home: obj({ neighbourhood: str(320), dwelling: str(400), shortLabel: str(60), neighbourhoodName: str(60),
+    home: obj({ neighbourhood: str(320), dwelling: str(400), shortLabel: str(60), subCityName: nstr(60), neighbourhoodName: str(60),
       scale: { type: "string", enum: ["dwelling", "compound"] } }),
     economy: str(600),
     faith: obj({ tradition: str(80), practice: str(400) }),
@@ -210,7 +211,9 @@ export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter
   };
   const facts = { name: civil.name, sex: civil.sex, birthDate, entryAge, birthPlace: civil.birthPlace, languages: civil.languages,
     origins: civil.culture, enteredFibreAt: reGenesisAt };
-  const strata = householdStrataFor({ threadId: thread.threadId, seed, name: civil.name, languages: civil.languages });
+  const city = resolveLocalityGeography(civil.birthPlace ?? "");
+  const strata = householdStrataFor({ threadId: thread.threadId, seed, name: civil.name, languages: civil.languages,
+    ...(city === null ? {} : { cityKey: `${city.countryCode}/${city.city}` }) });
 
   const pastimesInHousehold = householdPastimesFor({ threadId: thread.threadId, seed, strata, dealt: dealt.pastimes ?? null });
   const otherWork = householdWorkFor({ threadId: thread.threadId, seed, strata, dealt: dealt.work ?? null });
@@ -218,7 +221,10 @@ export async function composeChildhood({ thread, reGenesisAt, seed, modelAdapter
     avoidNames: [...avoidNames] }, CHILDHOOD_SCHEMAS.household);
   // The child is the subject, never a member of its own household.
   const self = civil.name.toLowerCase();
-  const household = { ...authored, members: authored.members.filter((m) => m.name.toLowerCase() !== self && !/subject|self\b/iu.test(m.role)) };
+  // The sub-city is Fibre's fact when the city's data fixed one; the model
+  // names it only where the city has none in data.
+  const home = { ...authored.home, subCityName: strata.subCity ?? authored.home.subCityName ?? null };
+  const household = { ...authored, home, members: authored.members.filter((m) => m.name.toLowerCase() !== self && !/subject|self\b/iu.test(m.role)) };
   // What is around this child: the pursuits its world makes reachable, and
   // what the people of its household do. Circumstances, not passions.
   const around = localAffordancesFor({ threadId: thread.threadId, seed, strata, dealt: dealt.around ?? null }).map((a) => a.what);

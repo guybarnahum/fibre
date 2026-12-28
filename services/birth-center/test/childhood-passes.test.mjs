@@ -99,7 +99,9 @@ test("Fibre fixes each household's strata, consistent with the given name, and s
   let muslims = 0;
   for (let i = 0; i < 40; i += 1) if (householdStrataFor({ threadId: `thr_${i}`, seed: "s", name: "Ibrahim Seid" }).faith === "Muslim") muslims += 1;
   assert.ok(muslims >= 28, `an Ibrahim was Muslim in ${muslims}/40 households`);
-  const cohort = Array.from({ length: 16 }, (_, i) => householdStrataFor({ threadId: `thr_${i}`, seed: "s", name: "Chaltu Gemechu", languages: ["Oromo"] }));
+  const cohort = Array.from({ length: 16 }, (_, i) => householdStrataFor({ threadId: `thr_${i}`, seed: "s", name: "Chaltu Gemechu", languages: ["Oromo"], cityKey: "ET/Addis Ababa" }));
+  // A city's sub-cities come from its data; a city with none fixes none.
+  assert.equal(householdStrataFor({ threadId: "thr_x", seed: "s", name: "Nino Beridze", cityKey: "GE/Tbilisi" }).subCity, null);
   for (const key of ["faith", "class", "structure", "subCity"]) assert.ok(new Set(cohort.map((h) => h[key])).size >= 3, `${key} did not spread`);
   assert.ok(cohort.every((h) => h.parentsOccupations.father !== h.parentsOccupations.mother));
 });

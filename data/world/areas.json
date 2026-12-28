@@ -1,0 +1,10 @@
+{
+  "schema": "fibre.city-areas.v1",
+  "about": "A city's larger administrative divisions, as its people name them, keyed by country code and city. A Thread's locality is city, then sub-city (one of these, where a city has them), then the neighbourhood within it, then its home. The Birth Center draws a household's sub-city from here; the household pass names the neighbourhood within it. Cities without an entry have no fixed sub-cities; the household pass names the area as people there would. Reviewable: correct what a city is said to hold.",
+  "cities": {
+    "ET/Addis Ababa": {
+      "evidence": "The eleven sub-cities (kifle ketema) of Addis Ababa, Lemi Kura added in 2020; moved here from code (childhood-life-course.mjs SUBCITIES), Dec 28 2026.",
+      "subCities": ["Addis Ketema", "Akaki Kality", "Arada", "Bole", "Gulele", "Kirkos", "Kolfe Keranio", "Lemi Kura", "Lideta", "Nifas Silk-Lafto", "Yeka"]
+    }
+  }
+}
