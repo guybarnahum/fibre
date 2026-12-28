@@ -33,6 +33,7 @@ const ALLOWED_REQUEST_KEYS = new Set([
   "reason",
   "projectPresentation",
   "reissueFid",
+  "neighbourhoodPlaces",
 ]);
 
 const CANONICAL_PORTRAIT_AGE = 25;
@@ -231,6 +232,7 @@ export async function executeThreadReGenesis({
   reissueFid = false,
   reconcilePresentationIdentity = null,
   reissueFidCard = null,
+  neighbourhoodPlaces = null,
 } = {}) {
   if (!storage) throw new TypeError("executeThreadReGenesis requires world storage");
   assertId("re-genesis threadId", threadId);
@@ -394,6 +396,7 @@ export async function executeThreadReGenesis({
     candidate,
     reGenesisAt,
     reason,
+    neighbourhoodPlaces,
   });
 
   let presentation = Object.freeze({ attempted: false, state: "skipped" });
@@ -475,6 +478,7 @@ export function createThreadReGenesisApi({
   privateToken,
   reconcilePresentationIdentity = null,
   reissueFidCard = null,
+  neighbourhoodPlaces = null,
 } = {}) {
   if (!storage) throw new TypeError("re-genesis API requires world storage");
   if (typeof privateToken !== "string" || !privateToken.trim()) {
@@ -523,6 +527,7 @@ export function createThreadReGenesisApi({
           reissueFid: body.reissueFid ?? false,
           reconcilePresentationIdentity,
           reissueFidCard,
+          neighbourhoodPlaces: body.neighbourhoodPlaces ?? neighbourhoodPlaces,
         });
         return json(result, 200);
       } catch (error) {

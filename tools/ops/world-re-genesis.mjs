@@ -11,6 +11,7 @@ import { pathToFileURL } from "node:url";
 import { normalizeCloudflareEnvironment } from "../deployment/cloudflare-operator.mjs";
 import { topology } from "../validation/encounter-autonomy-probe.mjs";
 import { createProgress } from "../shared/progress.mjs";
+import { readNeighbourhoodPlacesForCandidate } from "../world/load-neighbourhood-places.mjs";
 
 const USAGE = `usage: node --env-file-if-exists=.env tools/ops/world-re-genesis.mjs --env <staging|production>|--url <worldBaseUrl> --lab <labDir> [--dry-run | --apply (--thread <id|name> | --all)] [--re-genesis-at <iso>] [--reissue-fid] [--no-project-presentation] [--json]`;
 
@@ -205,6 +206,7 @@ async function main(argv) {
       const autoReissueFid = shouldAutoReissueFid({ requestedReissueFid: o.reissueFid, entryAge });
       const heldFidForAgeAnchor = o.reissueFid && !autoReissueFid;
       progress.update(`Thread ${i + 1}/${batch.entries.length} ${entry.name} · ${mode}`);
+      const neighbourhoodPlaces = readNeighbourhoodPlacesForCandidate(entry.candidate);
       const response = await fetch(
         `${baseUrl}/internal/threads/${encodeURIComponent(entry.threadId)}/re-genesis`,
         {
@@ -221,6 +223,7 @@ async function main(argv) {
             dryRun: !o.apply,
             projectPresentation: o.projectPresentation,
             reissueFid: autoReissueFid,
+            ...(neighbourhoodPlaces !== null ? { neighbourhoodPlaces } : {}),
           }),
           signal: AbortSignal.timeout(60_000),
         },

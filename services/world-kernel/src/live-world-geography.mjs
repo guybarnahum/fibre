@@ -92,8 +92,15 @@ export function createLiveWorldGeographyTables(db){
 
 function placeKey(value){return text("World place name",value).normalize("NFKC").toLocaleLowerCase("en-US");}
 
-// One World entity for a city. An unverified specific place is scoped to its
-// discoverer until its physical identity can be independently established.
+// One World entity for a shared city, sub-city, or neighbourhood. An unverified
+// specific place is scoped to its discoverer until its physical identity is established.
+export function getSharedWorldPlace(db,placeRef){
+  if(typeof placeRef!=="string"||!placeRef.startsWith("wpl_"))return null;
+  const row=db.prepare("SELECT record_json,record_digest FROM world_places WHERE place_ref=?").get(placeRef);
+  const place=stored(row,"World place",worldSchemaReady(db));
+  return place!==null&&["city","sub_city","neighbourhood"].includes(place.placeKind)?place:null;
+}
+
 export function getWorldPlaceEntity(db,threadId,placeRef){
   if(typeof placeRef!=="string"||!placeRef.startsWith("wpl_"))return null;
   const row=db.prepare(`SELECT p.record_json,p.record_digest
@@ -163,23 +170,38 @@ export function proposedPlace(value){
 }
 
 // The reference a named place has, or will have once a Thread discovers it:
-// the same name, city and country are always the same World place.
-export function worldPlaceRef({threadId,name,city=null,country=null,kind="place"}){
+// cities, sub-cities, and neighbourhoods are shared across residents (no threadId;
+// a neighbourhood is keyed by city + sub-city + neighbourhood); private Thread
+// places keep their threadId scope.
+export function worldPlaceRef({threadId=null,name,city=null,subCity=null,country=null,kind="place"}){
   const title=text("World place name",name);
-  if(!["city","place"].includes(kind))throw new TypeError("World place kind must be city or place");
+  if(!["city","sub_city","neighbourhood","place"].includes(kind)){
+    throw new TypeError("World place kind must be city, sub_city, neighbourhood, or place");
+  }
   const locality=kind==="city"?title:(city===null?null:text("World place city",city));
   const nation=country===null?null:text("World place country",country);
-  return `wpl_${sha256(canonicalJson({kind,name:placeKey(title),city:locality===null?null:placeKey(locality),
-    country:nation===null?null:placeKey(nation),...(kind==="place"?{threadId}:{})}))}`;
+  const sub=subCity===null||subCity===undefined?null:text("World place subCity",subCity);
+  if((kind==="sub_city"||kind==="neighbourhood")&&(locality===null||nation===null)){
+    throw new TypeError(`World ${kind} requires city and country`);
+  }
+  return `wpl_${sha256(canonicalJson({
+    kind,
+    name:placeKey(title),
+    ...(kind==="neighbourhood"?{subCity:sub===null?null:placeKey(sub)}:{}),
+    city:locality===null?null:placeKey(locality),
+    country:nation===null?null:placeKey(nation),
+    ...(kind==="place"?{threadId}:{}),
+  }))}`;
 }
 
-export function resolveWorldPlace(db,{threadId,name,city=null,country=null,kind="place",geography=null,parentRef=null,scale=null}={}){
-  assertId("World place Thread",threadId);
+export function resolveWorldPlace(db,{threadId=null,name,city=null,subCity=null,country=null,kind="place",geography=null,parentRef=null,scale=null}={}){
+  if(kind==="place"||threadId!==null)assertId("World place Thread",threadId);
   const title=text("World place name",name);
   const locality=kind==="city"?title:(city===null?null:text("World place city",city));
   const nation=country===null?null:text("World place country",country);
+  const sub=subCity===null||subCity===undefined?null:text("World place subCity",subCity);
   const explicitScale=placeScale(scale);
-  const ref=worldPlaceRef({threadId,name,city,country,kind});
+  const ref=worldPlaceRef({threadId,name,city,subCity:sub,country,kind});
   const row=db.prepare("SELECT record_json,record_digest FROM world_places WHERE place_ref=?").get(ref);
   const prior=stored(row,"World place");
   if(geography!==null){
@@ -202,6 +224,7 @@ export function resolveWorldPlace(db,{threadId,name,city=null,country=null,kind=
     evidenceRef:prior.evidenceRef,
   }:geography;
   const resolvedScale=explicitScale??prior?.scale??null;
+  const resolvedParent=parentRef??prior?.parentRef??null;
   const record=Object.freeze({
     ref,displayName:kind==="city"&&nation!==null?`${title}, ${nation}`:title,
     placeKind:kind,locality,country:nation,
@@ -209,7 +232,9 @@ export function resolveWorldPlace(db,{threadId,name,city=null,country=null,kind=
     lat:knownGeo?.lat??null,long:knownGeo?.long??null,
     timeZone:knownGeo?.timeZone??null,evidenceRef:knownGeo?.evidenceRef??null,
     mapPrecision:knownGeo===null?null:"city",
-    ...(kind==="place"?{ownerThreadId:threadId,parentRef}:{}),
+    ...(kind==="place"?{ownerThreadId:threadId,parentRef:resolvedParent}:{}),
+    ...(kind==="sub_city"?{parentRef:resolvedParent}:{}),
+    ...(kind==="neighbourhood"?{...(sub!==null?{subCity:sub}:{}),parentRef:resolvedParent}:{}),
     ...(resolvedScale!==null?{scale:resolvedScale}:{}),
     authority:"world-place-v1",
   });
@@ -220,8 +245,10 @@ export function resolveWorldPlace(db,{threadId,name,city=null,country=null,kind=
     db.prepare(`UPDATE world_places SET record_json=?,record_digest=?
       WHERE place_ref=?`).run(canonicalJson(record),digest(record),ref);
   }
-  db.prepare(`INSERT OR IGNORE INTO thread_known_places(thread_id,place_ref)
-    VALUES(?,?)`).run(threadId,ref);
+  if(threadId!==null){
+    db.prepare(`INSERT OR IGNORE INTO thread_known_places(thread_id,place_ref)
+      VALUES(?,?)`).run(threadId,ref);
+  }
   return record;
 }
 
@@ -229,18 +256,23 @@ export function admitWorldPublicPlace(db,input){
   assertPlainObject("public World place",input);
   const {
     venueIdentity,displayName,streetAddress,locality,country,countryCode,
-    lat,long,timeZone:zone,evidenceRef,affordances,scale=null,parentRef=null,
+    lat,long,timeZone:zone,evidenceRef,affordances,scale=null,parentRef=null,mapPrecision=null,
   }=input;
   for(const [name,value] of Object.entries({
     venueIdentity,displayName,streetAddress,locality,country,countryCode,
     timeZone:zone,evidenceRef,
   }))text(`public World place ${name}`,value);
   coordinates(lat,long);timeZone(zone);
+  if(mapPrecision!==null&&!["address","neighbourhood","city"].includes(mapPrecision)){
+    throw new TypeError("public World place mapPrecision must be address, neighbourhood, or city");
+  }
   const resolvedScale=placeScale(scale);
   if(parentRef!==null){
     assertId("public World place parentRef",parentRef);
-    if(getWorldPublicPlace(db,parentRef)===null){
-      throw new TypeError("public World place parentRef must name an admitted public venue");
+    const parentVenue=getWorldPublicPlace(db,parentRef);
+    const parentNeighbourhood=parentVenue===null?getSharedWorldPlace(db,parentRef):null;
+    if(parentVenue===null&&parentNeighbourhood?.placeKind!=="neighbourhood"){
+      throw new TypeError("public World place parentRef must name an admitted public venue or shared neighbourhood");
     }
   }
   if(!Array.isArray(affordances)||affordances.length===0||affordances.length>8
@@ -265,6 +297,7 @@ export function admitWorldPublicPlace(db,input){
     displayName:displayName.trim(),streetAddress:streetAddress.trim(),
     locality:locality.trim(),country:country.trim(),countryCode:countryCode.trim(),
     lat,long,timeZone:zone,evidenceRef:evidenceRef.trim(),
+    ...(mapPrecision!==null?{mapPrecision}:{}),
     affordances:Object.freeze([...new Set(affordances.map(s=>s.trim()))]),
     ...(parentRef!==null?{parentRef}:{}),
     ...(resolvedScale!==null?{scale:resolvedScale}:{}),
@@ -332,8 +365,11 @@ export function learnVisitedWorldPublicPlaces(db,threadId){
     WHERE r.thread_id=? AND json_extract(r.record_json,'$.phase')='at_place'`).run(threadId).changes;
 }
 
-export function listKnownWorldPublicPlaces(db,threadId,{limit=12}={}){
+export function listKnownWorldPublicPlaces(db,threadId,{limit=24}={}){
   assertId("known venues Thread",threadId);
+  if(!Number.isSafeInteger(limit)||limit<1||limit>64){
+    throw new TypeError("known World public places need bounded limit");
+  }
   return Object.freeze(db.prepare(`SELECT p.record_json,p.record_digest,p.discovery_json,p.appearance_json
     FROM thread_known_places k JOIN world_public_places p ON p.place_ref=k.place_ref
     WHERE k.thread_id=? ORDER BY p.place_ref LIMIT ?`).all(threadId,limit)

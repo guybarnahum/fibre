@@ -312,6 +312,7 @@ export function admitChildhoodV4Candidate({
   candidate,
   reGenesisAt = candidate?.reGenesisAt,
   reason = "pilot_re_genesis",
+  neighbourhoodPlaces = null,
 } = {}) {
   if (!storage) throw new TypeError("admitChildhoodV4Candidate requires world storage");
   if (typeof threadId !== "string" || !threadId.trim()) {
@@ -402,6 +403,7 @@ export function admitChildhoodV4Candidate({
         birthPlace: candidate.civil?.birthPlace ?? thread.identity.birthPlace ?? thread.identity.birthCity,
         household: candidate.household,
         episodes: candidate.episodes ?? [],
+        neighbourhoodPlaces,
         sourceReferences: [anchorEventId],
         recordedAt: stamp,
       });
@@ -761,6 +763,7 @@ export function admitChildhoodV4Candidate({
       birthDateUpdated,
       selfModelUpdated,
       placesAdmitted: placesResult ? 2 + placesResult.recurringPlaces.length : 0,
+      commonPlacesLearned: placesResult?.learnedCommonPlaceRefs?.length ?? 0,
       householdRelationsAdmitted: householdRelations.length,
       memoriesAdmitted: admittedMemoryIds.length,
       memoriesCreated,

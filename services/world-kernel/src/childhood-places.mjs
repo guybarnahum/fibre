@@ -13,6 +13,10 @@ import {
   assertStringArray,
 } from "./persistence-common.mjs";
 import { resolveWorldPlace } from "./live-world-geography.mjs";
+import {
+  admitNeighbourhoodCommonPlaces,
+  teachAdmittedNeighbourhoodCommonPlaces,
+} from "./neighbourhood-places.mjs";
 import { placeEpisodeId } from "./situated-life-domain.mjs";
 import { livedPlanId, livedSituationId } from "./lived-now.mjs";
 import { nextLivedBoundary } from "./lived-now-boundary.mjs";
@@ -146,14 +150,20 @@ export function isHomeSubspace(rawName) {
   return HOME_ANCHOR_RE.test(clean) && HOME_SUBSPACE_RE.test(clean);
 }
 
-// Prefer Birth Center's structured short labels (`neighbourhoodName`,
+// Prefer Birth Center's structured short labels (`subCityName`, `neighbourhoodName`,
 // `shortLabel`); fall back to prose extraction only for older v4 candidates.
-export function resolveChildhoodHomeLabels(home, cityName = "") {
+export function resolveChildhoodHomeLabels(home, cityName = "", strata = null) {
   const explicitHood = boundedLabel(home?.neighbourhoodName ?? "", 60);
   const neighbourhoodName = explicitHood || conciseNeighbourhoodName(home?.neighbourhood ?? "", cityName);
+  const rawSubCity = boundedLabel(home?.subCityName ?? strata?.subCity ?? "", 60);
+  const subCityName = rawSubCity
+    && normalizeKey(rawSubCity) !== normalizeKey(neighbourhoodName)
+    && normalizeKey(rawSubCity) !== normalizeKey(cityName)
+    ? rawSubCity
+    : null;
   const explicitHome = boundedLabel(home?.shortLabel ?? "", 60);
   const homeName = explicitHome || conciseHomeName(home?.dwelling ?? "", neighbourhoodName);
-  return Object.freeze({ neighbourhoodName, homeName });
+  return Object.freeze({ subCityName, neighbourhoodName, homeName });
 }
 
 // Extract up to MAX_RECURRING_PLACES childhood places that recurred across
@@ -238,6 +248,18 @@ function recordEpisodeIfMissing({
 
 function lookupLocalityTimeZone(database, { threadId = null, locality, countryCode } = {}) {
   if (!database || typeof database.prepare !== "function") return null;
+  if (locality && worldTableExists(database, "world_places")) {
+    const cityRow = database.prepare(`
+      SELECT json_extract(record_json, '$.timeZone') AS tz
+      FROM world_places
+      WHERE json_extract(record_json, '$.placeKind') = 'city'
+        AND json_extract(record_json, '$.locality') = ? COLLATE NOCASE
+        AND (? IS NULL OR json_extract(record_json, '$.countryCode') = ?)
+        AND json_extract(record_json, '$.timeZone') IS NOT NULL
+      LIMIT 1
+    `).get(locality, countryCode ?? null, countryCode ?? null);
+    if (typeof cityRow?.tz === "string" && cityRow.tz.trim() !== "") return cityRow.tz.trim();
+  }
   if (locality && countryCode && worldTableExists(database, "world_public_places")) {
     const pub = database.prepare(`
       SELECT json_extract(record_json, '$.timeZone') AS tz
@@ -309,6 +331,7 @@ export function hydrateUnlocatedChildhoodPlaces(database, livedNowStore, threadI
       threadId,
       name,
       city: place.placeKind === "city" ? null : place.locality,
+      subCity: place.subCity ?? null,
       country: place.country,
       kind: place.placeKind,
       geography: geo,
@@ -331,6 +354,7 @@ export function admitChildhoodPlaces({
   household,
   episodes = [],
   marks = [],
+  neighbourhoodPlaces = null,
   sourceReferences,
   startAt = null,
   endAt = null,
@@ -370,15 +394,31 @@ export function admitChildhoodPlaces({
     geography: resolvedGeography,
   });
 
-  const { neighbourhoodName, homeName } = resolveChildhoodHomeLabels(household.home, cityName);
+  const { subCityName, neighbourhoodName, homeName } = resolveChildhoodHomeLabels(
+    household.home,
+    cityName,
+    household.strata ?? null,
+  );
+  const subCity = subCityName
+    ? resolveWorldPlace(database, {
+      threadId,
+      name: subCityName,
+      city: cityName,
+      country: countryName,
+      kind: "sub_city",
+      geography: resolvedGeography,
+      parentRef: city.ref,
+    })
+    : null;
   const neighbourhood = resolveWorldPlace(database, {
     threadId,
     name: neighbourhoodName,
     city: cityName,
+    subCity: subCityName,
     country: countryName,
-    kind: "place",
+    kind: "neighbourhood",
     geography: resolvedGeography,
-    parentRef: city.ref,
+    parentRef: subCity?.ref ?? city.ref,
   });
 
   const homeScale = typeof household.home.scale === "string" && Object.hasOwn(MOVE_MS, household.home.scale)
@@ -423,7 +463,13 @@ export function admitChildhoodPlaces({
 
   const recurring = recurringChildhoodPlaces({
     episodes,
-    excludeNames: [cityName, neighbourhoodName, `${neighbourhoodName}, ${cityName}`, homeName],
+    excludeNames: [
+      cityName,
+      ...(subCityName ? [subCityName, `${subCityName}, ${cityName}`] : []),
+      neighbourhoodName,
+      `${neighbourhoodName}, ${cityName}`,
+      homeName,
+    ],
   });
   const recurringPlaces = [];
   for (const item of recurring) {
@@ -477,11 +523,37 @@ export function admitChildhoodPlaces({
     }
   }
 
+  // Admit supplied neighbourhood common places (if provided) and teach this
+  // resident every admitted common place under its shared neighbourhood (N0).
+  const commonPlaces = [];
+  if (neighbourhoodPlaces !== null && neighbourhoodPlaces !== undefined) {
+    const records = Array.isArray(neighbourhoodPlaces) ? neighbourhoodPlaces : [neighbourhoodPlaces];
+    for (const record of records) {
+      if (!record || typeof record !== "object") continue;
+      if (normalizeKey(record.neighbourhood) !== normalizeKey(neighbourhood.displayName)) continue;
+      if (normalizeKey(record.locality) !== normalizeKey(city.locality ?? cityName)) continue;
+      const recordSubCity = typeof record.subCity === "string" ? record.subCity.trim() : "";
+      if (normalizeKey(recordSubCity) !== normalizeKey(subCityName ?? "")) continue;
+      const admittedCommon = admitNeighbourhoodCommonPlaces({
+        database,
+        record,
+        threadIds: [threadId],
+        recordedAt,
+        geography: resolvedGeography,
+      });
+      commonPlaces.push(...admittedCommon.commonPlaces);
+    }
+  }
+  const learnedCommonPlaceRefs = teachAdmittedNeighbourhoodCommonPlaces(database, threadId, neighbourhood.ref);
+
   return Object.freeze({
     city,
+    subCity,
     neighbourhood,
     home,
     recurringPlaces: Object.freeze(recurringPlaces),
+    commonPlaces: Object.freeze(commonPlaces),
+    learnedCommonPlaceRefs,
     placeEpisodes: Object.freeze(placeEpisodes),
     marks: Object.freeze(recordedMarks),
   });

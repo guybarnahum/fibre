@@ -31,7 +31,8 @@ export function waysOfGoing(location, ways = configured.ways) {
   return city ? Object.freeze({ ...city, ways: Object.freeze(city.ways.map((way) => Object.freeze({ ...way }))) }) : null;
 }
 
-const located = (place) => Number.isFinite(place?.lat) && Number.isFinite(place?.long) && (place.mapPrecision ?? "address") !== "city";
+const located = (place) => Number.isFinite(place?.lat) && Number.isFinite(place?.long)
+  && !["city", "neighbourhood"].includes(place.mapPrecision ?? "address");
 
 // The innermost place World can locate for an end: known coordinates, or a
 // neighbourhood (a place directly in a city) the routing service can place.
@@ -43,6 +44,14 @@ export function locatedEnd({ threadId, ref, livedNowStore, facts = configured.fa
     if (learned !== null) return Object.freeze({ ref: at, lat: learned.lat, long: learned.long });
     if (located(place)) return Object.freeze({ ref: at, lat: place.lat, long: place.long });
     const parent = chain[i + 1]?.place;
+    if (place?.placeKind === "neighbourhood" && place.displayName) {
+      const subCity = place.subCity ?? (parent?.placeKind === "sub_city" ? parent.displayName : null);
+      return Object.freeze({
+        ref: at,
+        address: [place.displayName, subCity, place.locality, place.country].filter(Boolean).join(", "),
+        neighbourhood: true,
+      });
+    }
     if (place && parent?.placeKind === "city" && place.displayName) {
       return Object.freeze({ ref: at, address: [place.displayName, parent.displayName ?? place.locality, place.country].filter(Boolean).join(", "), neighbourhood: true });
     }

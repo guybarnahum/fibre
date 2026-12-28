@@ -15,6 +15,7 @@ import {
   retractThreadForPilotReGenesis,
 } from "./pilot-re-genesis-retraction.mjs";
 import { admitChildhoodV4Candidate } from "./pilot-re-genesis-admit.mjs";
+import { readNeighbourhoodPlacesForCandidate } from "../world/load-neighbourhood-places.mjs";
 import {
   characterizeV3FromSnapshot,
   characterizeV4Candidate,
@@ -255,6 +256,7 @@ export async function runGenesisLab({
         candidate,
         reGenesisAt,
         reason: PILOT_RE_GENESIS_REASON,
+        neighbourhoodPlaces: readNeighbourhoodPlacesForCandidate(candidate),
       }));
     }
   }

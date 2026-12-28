@@ -63,6 +63,7 @@ import {
   getWorldPrivatePlace,
   getWorldPublicPlace,
   getWorldPlaceEntity,
+  getSharedWorldPlace,
   publicVenueOf,
   listKnownWorldPlaces,
   listLocalWorldPublicPlaces,
@@ -137,7 +138,8 @@ export class LivedNowStore {
     if (situated !== null) return situated;
     const worldPlace = resolveLiveWorldPlace(this.#database, threadId, reference)
       ?? getWorldPlaceEntity(this.#database, threadId, reference)
-      ?? getWorldPublicPlace(this.#database, reference);
+      ?? getWorldPublicPlace(this.#database, reference)
+      ?? getSharedWorldPlace(this.#database, reference);
     if (worldPlace !== null) return { kind: "world_place", reference, worldPlace };
     if (!worldTableExists(this.#database, "inside_fibre_work_commitments")) return null;
     const work = this.#database.prepare(`
@@ -426,7 +428,7 @@ export class LivedNowStore {
       evidenceRef: `fibre:locality-catalog:${known.countryCode}/${known.city}`,
     } : null);
     return this.#database.transaction(() => {
-      const parent = kind === "place" && locality && countryName
+      const parent = (kind === "place" || kind === "neighbourhood" || kind === "sub_city") && locality && countryName
         ? resolveWorldPlace(this.#database, {
           threadId, name: locality, country: countryName, kind: "city", geography: location,
         }) : null;
@@ -472,7 +474,7 @@ export class LivedNowStore {
     return learnVisitedWorldPublicPlaces(this.#database, threadId);
   }
 
-  listKnownPublicPlaces(threadId, { limit = 12 } = {}) {
+  listKnownPublicPlaces(threadId, { limit = 24 } = {}) {
     this.#requireThread(threadId);
     return listKnownWorldPublicPlaces(this.#database, threadId, { limit });
   }
@@ -597,7 +599,8 @@ export class LivedNowStore {
     this.#requireThread(threadId);
     const place = resolveLiveWorldPlace(this.#database, threadId, reference)
       ?? getWorldPlaceEntity(this.#database, threadId, reference)
-      ?? getWorldPublicPlace(this.#database, reference);
+      ?? getWorldPublicPlace(this.#database, reference)
+      ?? getSharedWorldPlace(this.#database, reference);
     if (place === null && required) {
       throw new LivedNowNotFoundError(`shared World place ${reference} was not found for Thread ${threadId}`);
     }
