@@ -97,6 +97,11 @@ function habituationEvents({experienceStore,threadId,at}){
 // share its start), in turn order. A sitting with a book is one such
 // exchange, read once (book life, Dec 8).
 const TALKED=Object.freeze(["turn","sitting"]);
+// A World occasion noticed in passing (E4): one that brought something new
+// eases weariness as anything new does; an unremarkable one is not a
+// draining one (e4 rehearsal, Dec 29: 99 of 127 occasions read nothing new
+// left 40 of 50 plans and every live turn weary).
+const OCCASIONS=Object.freeze(["occasion","occasion_with_people"]);
 export const turnOf=(reading)=>Number(String(reading.sourceRef??"").split(":").at(-1))||0;
 export function talksOf(readings){
   const talks=new Map();
@@ -119,7 +124,8 @@ export function wearinessLevel({experienceStore,threadId,at,persistence=0}){
   const halfLife=inheritedHalfLife(WEARINESS_HALF_LIFE_HOURS*HOUR_MS,persistence);
   const level=bodyLevel({at,
     events:[...habituationEvents({experienceStore,threadId,at}),
-      ...readings.filter(item=>!TALKED.includes(item.sourceKind)&&WEIGHT[item.reading]!==undefined)
+      ...readings.filter(item=>!TALKED.includes(item.sourceKind)&&WEIGHT[item.reading]!==undefined
+        &&!(OCCASIONS.includes(item.sourceKind)&&item.reading==="nothing_new"))
         .map(item=>({at:item.at,size:WEIGHT[item.reading]})),
       ...talksOf(readings.filter(item=>WEIGHT[item.reading]!==undefined)).map(({at:when,readings:turns})=>({at:when,
         size:(Math.min(...turns.map(item=>WEIGHT[item.reading]))+WEIGHT[turns.at(-1).reading])/2})),

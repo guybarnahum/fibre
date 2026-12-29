@@ -152,3 +152,16 @@ test("a conversation whose last turns go back over its first ones feels the same
   assert.equal(await meaning.conversationGround({ threadId:"thr_self", at:AT, earlier:[], utterances:moving }), null,
     "a talk that moved on was felt as circling");
 });
+
+test("an unremarkable occasion noticed in passing does not weary; one that brought something new eases", () => {
+  const of = (sourceKind, readings) => wearinessLevel({ threadId:"thr_self", at:AT, experienceStore:{
+    listEngagementReadings:() => readings.map((reading, i) => ({ reading, sourceKind, at:hoursBefore(i + 1) })) } }).level;
+  assert.equal(of("occasion", ["nothing_new", "nothing_new", "nothing_new"]), 0);
+  assert.equal(of("occasion_with_people", ["nothing_new", "nothing_new"]), 0);
+  assert.ok(of("reflection", ["nothing_new", "nothing_new", "nothing_new"]) > 0, "a day thought over as nothing new still wearies");
+  const store = { listEngagementReadings:() => [
+    { reading:"new", sourceKind:"occasion", at:hoursBefore(1) },
+    ...["nothing_new", "nothing_new", "nothing_new"].map((reading, i) => ({ reading, sourceKind:"reflection", at:hoursBefore(i + 2) })),
+  ] };
+  assert.ok(wearinessLevel({ threadId:"thr_self", at:AT, experienceStore:store }).level < of("reflection", ["nothing_new", "nothing_new", "nothing_new"]));
+});
