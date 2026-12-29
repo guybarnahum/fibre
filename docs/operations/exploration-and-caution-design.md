@@ -43,15 +43,25 @@ And what the Mind is offered when the hunger presses, so it has somewhere to go:
    - a childhood carries into the adult Body, consolidated (sensitive periods), so a Thread that entered at 38 has lived more and moves less than one that entered at 19.
 5. **From books and others.** Dangers that befell people it read of or was told of already move its safety urge in the moment (their shoes); those frames are lived moments, so their ledger rows shape development too, at the channel's lesser weight.
 
+## Gemini's audit (Dec 29), taken in
+
+- **The hunger already presses; nothing relieves it.** In p3-warmth the exploration urge pressed in 40 of 52 flight plans (median 0.26, up to 0.98), yet going somewhere new is not new to the Body, and the Mind's 20–23 places are not marked as known or never been to. E1 fixes both ends.
+- **Development is persisted, not cached in memory** (Durable Objects hibernate): one row per Thread per local day, `thread_development_snapshots` (offsets, ledger count, policy digest, epoch), rebuilt once a day from the childhood rows plus the newest adult rows (the ledger read today orders oldest first and would drop the newest hurts past 2,000 rows), memoized in the pass cache.
+- **Development reaches every locus.** The lived regulation also reads inherited loci directly (trust forgiveness, novelty fade, standing, mood persistence); the inherited-locus accessor takes the offsets too, or persistence would never move.
+- **Firsts get their own small store.** Situations carry the place inside their record and known places say knowing, not visiting: an append-only, epoch-clamped `thread_firsts` (place, neighbourhood, kind of place, person, doing), indexed by time, read for the week's novelty and for the places never been to.
+- **One's own hurts are first-hand, not vicarious.** A dedicated safety percept in the core (threats lived, at home or not, bond with who is home, a known helper near, distance from the threat), one per inherited orientation (shelter, help from a known person, distance from threat), not the others path (damped by half and scaled by attitude). Threatened, harmed and in danger carry a self safety entry in the happening vocabulary; humiliation stays with standing. Wariness of strangers comes from trust sensitizing in development, not a separate variable.
+- **Flavour weighting happens in the core** (ADR-0052): the World passes novelty by flavour (places, people, ideas, making); the core weighs it by each Thread's inherited and developed orientation.
+- **Gates, sharpened.** E2 is proven by a controlled counterfactual (the same recorded threat with a warm home and a cold one), then observed over seven days. Firsts: cohort median at least one a Thread-day, spread following the exploration locus (a cautious Thread may have quiet days). E3 dry run: no urge family pinned at its bound for all eight. Durable Object reads: at most 25 more rows per cold frame across E1–E3.
+
 ## Slices
 
 | Slice | What | Owner |
 |---|---|---|
-| **E1** | Novelty from firsts, stretch and elsewhere, flavour-weighted; the Mind offered what is new and reachable | Claude (Body inputs, prompts); Gemini (first-visit and first-met reads, bounded and indexed) |
-| **E2** | Own hurts feed safety; shelter eases it by bond; trust in strangers lowers | Claude |
-| **E3** | Development wired into the World Body; plasticity on (value from a dry run); ledger read once per Thread per day, cached | Gemini (ledger read, cache, policy); Claude (dry run of offsets on the Addis 8, regulation wiring) |
+| **E1** | Novelty by flavour from firsts, surprise, stretch and elsewhere, weighed in the core; flight plan marks places never been to | Gemini (`thread_firsts`, writes at arrival and first meetings, reads); Claude (novelty percept by flavour, core weighting, flight plan) |
+| **E2** | First-hand safety percept; threatened, harmed, in danger feed it; shelter and a known helper ease it by bond | Claude (core percept, happening vocabulary, World percept from own happenings, counterfactual test) |
+| **E3** | Development in the World Body: daily persisted snapshot, offsets applied to every locus, plasticity from a dry run | Gemini (`thread_development_snapshots`, ledger rebuild, inherited-locus offsets, policy); Claude (dry run on the Addis 8, plasticity value) |
 
-**Gates (3-day rehearsal, then 7):** Thread-to-Thread live turns and social chances acted back at or above the p2-w1 level; firsts per Thread-day above zero for every Thread; exploration pressure varies by flavour and by how new each Thread's days were; a Thread hurt in the world spends more of the next stretch at home where its home is warm; development offsets bounded and explainable per Thread (dry run first); no new model calls; cost unchanged.
+**Gates (3-day rehearsal, then 7):** Thread-to-Thread live turns and social chances acted back at or above the p2-w1 level; firsts at a cohort median of at least one a Thread-day, spread following the exploration locus; exploration pressure varies by flavour and by how new each Thread's days were; E2's controlled counterfactual (the same threat, warm home against cold) shows the warm home easing safety and the cold one not, then seven days observed; development offsets bounded and explainable per Thread, none pinned for all eight (dry run first); at most 25 more DO rows per cold frame; no new model calls; cost unchanged.
 
 ## Never
 
