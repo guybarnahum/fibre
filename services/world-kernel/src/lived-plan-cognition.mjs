@@ -40,6 +40,7 @@ const STOP_SCHEMA = Object.freeze({
     "purpose",
     "travelFromPrevious",
     "wayOfGoing",
+    "doing",
   ],
   properties: {
     startAt: { type: "string" },
@@ -54,6 +55,9 @@ const STOP_SCHEMA = Object.freeze({
     purpose: { type: "string", minLength: 1, maxLength: 500 },
     travelFromPrevious: { type: "string" },
     wayOfGoing: { type: "string" },
+    // One of the chosen place's own activities, or none (E4: what it means to
+    // do there, as the World offers it, so a thing first done is known).
+    doing: { anyOf: [{ type: "string" }, { type: "null" }] },
   },
 });
 
@@ -81,11 +85,13 @@ const FLIGHT_PLAN_ADAPTER = Object.freeze({
 // historical horizon. New place discovery belongs only to future planning.
 // Constrain *form*, never choose an activity or destination for the Thread.
 function flightPlanAdapter({materializedAt,places}){
-  if(materializedAt===null)return FLIGHT_PLAN_ADAPTER;
+  const activities=[...new Set(places.flatMap(place=>place.activities??[]))];
+  const doing=activities.length===0?{type:"null"}:{anyOf:[{type:"string",enum:activities},{type:"null"}]};
+  const retrospective=materializedAt!==null;
   const knownRefs=places.map(place=>place.ref);
   return {
     ...FLIGHT_PLAN_ADAPTER,
-    prompt:"interior.flight-plan.retrospective",
+    ...(retrospective?{prompt:"interior.flight-plan.retrospective"}:{}),
     resultSchema:{
       ...PERSONAL_PLAN_SCHEMA,
       properties:{
@@ -96,8 +102,8 @@ function flightPlanAdapter({materializedAt,places}){
             ...STOP_SCHEMA,
             properties:{
               ...STOP_SCHEMA.properties,
-              physicalPlaceRef:{type:"string",enum:knownRefs},
-              newPlace:{type:"null"},
+              doing,
+              ...(retrospective?{physicalPlaceRef:{type:"string",enum:knownRefs},newPlace:{type:"null"}}:{}),
             },
           },
         },
@@ -151,6 +157,8 @@ function planningPlaceFromWorld(reference, place) {
     displayName:place.displayName,
     placeKind:place.placeKind,
     description:place.description??place.displayName,
+    // What it offers to do, as the World holds it (E4).
+    ...(Array.isArray(place.affordances)&&place.affordances.length>0?{activities:[...place.affordances]}:{}),
     ...(place.locality&&place.country?{
       location:{city:place.locality,country:place.country,
         ...(Number.isFinite(place.lat)&&Number.isFinite(place.long)
@@ -323,6 +331,9 @@ function normalizeCognitiveStop(output, index, places, horizonStart, horizonEnd)
   if (typeof output.travelFromPrevious !== "string") {
     throw new TypeError(`personal plan cognition stops[${index}].travelFromPrevious must be a string`);
   }
+  // An activity of another place than the one chosen is not done here.
+  const chosen = places.find((place) => place.ref === output.physicalPlaceRef);
+  const doing = typeof output.doing === "string" && (chosen?.activities ?? []).includes(output.doing) ? output.doing : null;
   return {
     startAt: output.startAt,
     endAt: output.endAt,
@@ -330,6 +341,7 @@ function normalizeCognitiveStop(output, index, places, horizonStart, horizonEnd)
     mediatedContext: output.presenceMode === "physical" ? null : output.mediatedContext,
     activity: output.activity,
     outwardActivity:output.outwardActivity.trim(),
+    ...(doing === null || output.presenceMode !== "physical" ? {} : { doing }),
     wakefulness:output.wakefulness,
     purpose: output.purpose,
     companionRefs: [],

@@ -78,6 +78,7 @@ export function observationFromPlan(plan, at) {
     mediatedContext: position.mediatedContext,
     activity: position.activity,
     ...(position.outwardActivity === undefined ? {} : { outwardActivity: position.outwardActivity }),
+    ...(position.doing === undefined ? {} : { doing: position.doing }),
     wakefulness: position.wakefulness,
     reason: position.reason,
     participantRefs: [...position.participantRefs],
@@ -109,6 +110,7 @@ function sceneFacts(situation) {
     mediatedContext: situation.mediatedContext,
     activity: situation.activity,
     outwardActivity: situation.outwardActivity ?? null,
+    doing: situation.doing ?? null,
     wakefulness: situation.wakefulness ?? "unknown",
     participantRefs: [...situation.participantRefs].sort(),
   };
@@ -125,6 +127,7 @@ function plannedScene(position) {
     mediatedContext: position.mediatedContext,
     activity: position.activity,
     outwardActivity: position.outwardActivity ?? null,
+    doing: position.doing ?? null,
     wakefulness: position.wakefulness,
     participantRefs: [...position.participantRefs].sort(),
   };

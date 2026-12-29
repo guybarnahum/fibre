@@ -193,6 +193,13 @@ function normalizeRetrospectiveMaterialization(name, value, livedThrough) {
   };
 }
 
+// One of a place's own activities, as the World offers it (E4).
+function normalizeDoing(name,value){
+  assertNonEmpty(name,value);
+  if(value.length>120||/[\r\n]/u.test(value))throw new TypeError(`${name} must be one of a place's activities`);
+  return value;
+}
+
 function normalizeStop(value, index) {
   const name = `lived plan.stops[${index}]`;
   assertPlainObject(name, value);
@@ -203,6 +210,7 @@ function normalizeStop(value, index) {
     "mediatedContext",
     "activity",
     ...(value.outwardActivity===undefined?[]:["outwardActivity"]),
+    ...(value.doing===undefined?[]:["doing"]),
     "wakefulness",
     "purpose",
     "companionRefs",
@@ -231,6 +239,7 @@ function normalizeStop(value, index) {
     mediatedContext,
     activity: value.activity,
     ...(value.outwardActivity===undefined?{}:{outwardActivity:value.outwardActivity}),
+    ...(value.doing===undefined?{}:{doing:normalizeDoing(`${name}.doing`,value.doing)}),
     ...(value.wakefulness === undefined ? {} : { wakefulness:normalizeWakefulness(value.wakefulness) }),
     purpose: value.purpose,
     companionRefs,
@@ -426,6 +435,7 @@ export function plannedPositionAt(planCandidate, at) {
         mediatedContext: stop.mediatedContext,
         activity: stop.activity,
         ...(stop.outwardActivity===undefined?{}:{outwardActivity:stop.outwardActivity}),
+        ...(stop.doing===undefined?{}:{doing:stop.doing}),
         wakefulness: stop.wakefulness ?? "unknown",
         reason: stop.purpose,
         participantRefs: stop.companionRefs,
@@ -484,6 +494,7 @@ export function normalizeWorldObservation(value) {
     "mediatedContext",
     "activity",
     ...(value.outwardActivity===undefined?[]:["outwardActivity"]),
+    ...(value.doing===undefined?[]:["doing"]),
     "wakefulness",
     "reason",
     "participantRefs",
@@ -513,6 +524,7 @@ export function normalizeWorldObservation(value) {
     mediatedContext,
     activity: value.activity,
     ...(value.outwardActivity===undefined?{}:{outwardActivity:value.outwardActivity}),
+    ...(value.doing===undefined?{}:{doing:normalizeDoing("World observation.doing",value.doing)}),
     ...(value.wakefulness === undefined ? {} : { wakefulness:normalizeWakefulness(value.wakefulness) }),
     reason: value.reason,
     participantRefs,
@@ -531,6 +543,7 @@ export function normalizeCurrentSituation(value) {
     "mediatedContext",
     "activity",
     ...(value.outwardActivity===undefined?[]:["outwardActivity"]),
+    ...(value.doing===undefined?[]:["doing"]),
     "wakefulness",
     "reason",
     "participantRefs",
@@ -549,6 +562,7 @@ export function normalizeCurrentSituation(value) {
     mediatedContext: value.mediatedContext,
     activity: value.activity,
     ...(value.outwardActivity===undefined?{}:{outwardActivity:value.outwardActivity}),
+    ...(value.doing===undefined?{}:{doing:value.doing}),
     wakefulness: value.wakefulness,
     reason: value.reason,
     participantRefs: value.participantRefs,
