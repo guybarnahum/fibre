@@ -95,6 +95,50 @@ The Mind still chooses.
 
 `new-places-felt.patch` (never-been places only) is superseded by E4a and is not applied.
 
+## E4c: where new experience tends to happen (Dec 29, after the e4 rehearsal)
+
+**New is a proxy, not the goal.** The urge is for growth through new experience. A new place is a good bet for new experience, which makes "new" a statistical heuristic and nothing more. Once the new places run out, the urge does not stop. It keeps sending the Thread out of the home, to the known places most likely to bring something new. All of this is Body regulation, and the choice of where to go emerges from it.
+
+The e4 rehearsal showed what happens without this. The new places ran out (firsts per day: 82, 24, 9). New experiences then ran out with them: occasions read as new or some_new went 11, 11, 1 a day. Meanwhile the hunger lines stayed in almost every plan. The Body knew it was hungry but did not know where the new tends to come from, because the felt lines (E4) said only "something here is new", a category that empties.
+
+**The Body learns where the new has come from.** For each place a Thread could go, the World measures one thing from the Thread's own record: how often its stays there have brought it something new. That is the place's **experience potential**, by flavour. It is an expectation learned from experience, much as a person learns which café, market or street tends to surprise them.
+
+- **What counts as a new experience during a stay at a place:**
+  - its own readings of what was new: occasions, talk turns, book sittings (`new` counts fully, `some_new` half);
+  - firsts made there: people met, things done, places, kinds of place.
+  
+  These are assigned to the place by time, within that stay. Reflections are not tied to a place.
+- **What the stays are:** its own situations at the place over recent weeks.
+- **The estimate:** new experiences plus a prior, divided by stays plus the prior's weight. A place that has often brought something new keeps its pull. A place where nothing has happened in many stays loses it. A place visited once or never is judged mostly by its prior.
+- **The prior is the World's facts about the place,** read as what it could bring (E4 `couldBring`, felt only):
+  - never been, or regulars there it has not met (in the horizon);
+  - books, or a programme on;
+  - pursuits it has never done.
+  
+  A place with none of these has a low prior. Home's prior is low, and its own record usually keeps it low.
+- **Fading:** older stays and older new experiences count less, at the half-life of the Thread's inherited exploration persistence. A place that once surprised it slowly stops pulling unless it surprises it again.
+- **By flavour:** occasions with no people feed places; occasions with people, talk turns and people met feed people; book sittings and programmes feed ideas; things first done feed making. A Body's own flavour counts fully and the others at half, as for novelty itself.
+
+**Felt, not listed.** While the novelty drive presses, each place carries a line banded by its potential in the Body's own flavours:
+- "Something new has often come your way there." (learned, high);
+- "There is a good chance of something new for you there." (prior or learned, middling);
+- nothing when the potential is low.
+
+The hunger line itself stays general ("hungry for a change of scene", "for new faces"). The pull now points at the places most likely to answer it, old or new. A sated Body feels no such lines. The Mind still chooses.
+
+**Cost:** one recent-situations read per plan (the Body already reads the readings and firsts), and a pure computation per place. No new model calls and no new storage.
+
+**Gates (3 days, then 7):**
+- New experiences per Thread-day (readings `new`/`some_new` plus firsts, without day-1 doings) do not collapse: day 3 is at least half of day 2.
+- Out-of-home stops for hungry plans stay level across days, and are more frequent than for sated plans.
+- Places chosen by hungry plans have a higher realized potential than the average place on offer.
+- Home is not chosen by hungry plans for hunger's sake. Being at home is decided by the other urges (rest, closeness, shelter).
+
+| Slice | What | Owner |
+|---|---|---|
+| **E4c** | `experiencePotential` per place (stays, new experiences by flavour, prior from `couldBring`, fading by exploration persistence); felt lines banded by potential replace the categorical lines | Claude |
+| **E4d** | A tag in the place data marking each activity as everyday or a pursuit; only pursuits feed making and its prior | Gemini (place loaders, data) |
+
 ## Slices
 
 | Slice | What | Owner |
