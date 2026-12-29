@@ -10,6 +10,7 @@ import {ENMITY_TURN,attitudeFor} from "./happening.mjs";
 import { finite, isAllowedTriggerKind, normalizePerceptFrame, plainObject } from "./percept-frame-normalization.mjs";
 import { normalizeTarget, presenceDrive, socialResonance } from "./presence-regulation.mjs";
 import { safetyDrives } from "./safety-regulation.mjs";
+import { withFlavouredNovelty } from "./exploration-flavour.mjs";
 
 export { normalizePerceptFrame };
 
@@ -662,7 +663,6 @@ export function evaluateIntrinsicRegulation({
   perceptFrame,targets=[],runtimeBaselines={},urgeProjection=null,
   organismPolicy=null,previousUrges=[],development=null,
 }) {
-  const percept = normalizePerceptFrame(perceptFrame);
   if (!Array.isArray(targets)) throw new TypeError("targets must be an array");
   const normalizedTargets = targets.map(normalizeTarget);
   if (new Set(normalizedTargets.map((target) => target.targetId)).size !== normalizedTargets.length) {
@@ -670,6 +670,7 @@ export function evaluateIntrinsicRegulation({
   }
 
   const policy=organismPolicy===null?null:normalizeOrganismPolicy(organismPolicy);
+  const percept=withFlavouredNovelty(normalizePerceptFrame(perceptFrame),urgeProjection,policy);
   const v2=Array.isArray(urgeProjection)&&urgeProjection.length>0;
   const baselines=policy===null?runtimeBaselines:Object.fromEntries(
     Object.entries(runtimeBaselines).map(([key,value])=>[

@@ -21,7 +21,7 @@ import { regulationOrganismTrace } from "./regulation-cycle.mjs";
 import { wearinessOf } from "./engagement.mjs";
 import { latelyLivedByFamily, othersInMind, vicariousMoodMoments } from "./vicarious.mjs";
 import { closureMoodMoments, closureOf, contentmentOf } from "./reading-closure.mjs";
-import { competenceLevel, latelyLearned, learningMoments, noveltyLevel, unfinishedLearning } from "./knowledge.mjs";
+import { competenceLevel, latelyLearned, learningMoments, noveltyByFlavour, noveltyLevel, unfinishedLearning } from "./knowledge.mjs";
 import { repeatedGroundName } from "./repeated-ground.mjs";
 import { standingPercept } from "#core/src/regard.mjs";
 import { inheritedLocus } from "#core/src/inherited-locus.mjs";
@@ -214,8 +214,8 @@ export function socialContactEvidenceForLivedHistory({
 // (body-faults.mjs): which Thread, and where in World it was being felt.
 const evaluateIntrinsicRegulation=({threadId=null,where=null,...args})=>reportBodyFaults(evaluateBody(args),{threadId,where});
 // One accessor for every life (core/src/inherited-locus.mjs).
-function locusOf(thread,family){
-  return inheritedLocus({urgeProjection:thread.genome?.urgeProjection??null,family,organismPolicy});
+function locusOf(thread,family,development=null){
+  return inheritedLocus({urgeProjection:thread.genome?.urgeProjection??null,family,organismPolicy,development});
 }
 // The loci the social Body reads, for an operator's view of it.
 export function socialBodyLoci(thread){
@@ -405,6 +405,7 @@ function learningOf({thread,experienceStore,at}){
     // What each book on its mind is called.
     titles,
     novelty:noveltyLevel({experienceStore,threadId:thread.threadId,at,persistence:locusOf(thread,"exploration")?.persistence??0}),
+    noveltyByFlavour:noveltyByFlavour({experienceStore,threadId:thread.threadId,at,persistence:locusOf(thread,"exploration")?.persistence??0}),
     competence:competenceLevel({experienceStore,threadId:thread.threadId,at,persistence:locusOf(thread,"mastery_itch")?.persistence??0}),
     unfinished,
     lately:latelyLearned({experienceStore,threadId:thread.threadId,at,readings}),
@@ -484,6 +485,10 @@ export function livedRegulationForLivedHistory({
   const cache=readCache??createBodyReadCache();
   const store=experienceStore===null?null:cachedExperienceStore(experienceStore,cache);
   const lifeEpoch=store?.latestLifeEpoch?.(thread.threadId)??null;
+  // How far what it has lived has moved its Body from what it inherited (E3;
+  // Gemini's daily snapshot; none at plasticity 0).
+  const development=store?.getDevelopmentOffsets?.(thread.threadId,{birthDate:thread.identity?.birthDate??null,at:asOf,
+    policy:organismPolicy})??null;
   // A decision-time frame may evaluate elapsed life without authoring a
   // fictitious World situation. History lookup remains tied to real records.
   const decisionSituation=asOf===currentSituation.establishedAt
@@ -509,7 +514,7 @@ export function livedRegulationForLivedHistory({
     experienceStore:store,threadId:thread.threadId,at:asOf,self,bonds:people?.bonds??[],trust:people?.trust??[],
   });
   const mood=store===null?null:moodFor({thread,experienceStore:store,at:asOf,self,memoryJoy:people?.memoryJoy??[],lately:livedLately});
-  const {novelty=continuity.grounded?0:undefined,competence,unfinished,lately,bookBonds=[],closure=null,titles={}}=learningOf({thread,experienceStore:store,at:asOf});
+  const {novelty=continuity.grounded?0:undefined,noveltyByFlavour:byFlavour=null,competence,unfinished,lately,bookBonds=[],closure=null,titles={}}=learningOf({thread,experienceStore:store,at:asOf});
   const ambience=store===null?null:ambiencePercept({thread,experienceStore:store,currentSituation,asOf});
   const others=store===null?[]:othersFor({thread,experienceStore:store,at:asOf,lately:livedLately});
   // How predictable the people here, this place, and active commitments have been (ADR-0050).
@@ -523,7 +528,7 @@ export function livedRegulationForLivedHistory({
   const pushed=meeting!==null&&(meeting.provocation.length>0||meeting.urgeTriggers.length>0);
   // What the world did to it itself, still with it, and what here eases it (E2).
   const safety=store===null?null:safetyPercept({experienceStore:store,livedNowStore,threadId:thread.threadId,currentSituation,at:asOf,
-    persistence:locusOf(thread,"safety_threat")?.persistence??0,readCache:cache});
+    persistence:locusOf(thread,"safety_threat",development)?.persistence??0,readCache:cache});
   if(!continuity.grounded&&contact===null&&socialEnergy===null&&people===null&&self?.gap==null&&!pushed
     &&weariness===0&&novelty===undefined&&competence===0&&unfinished.length===0&&mood===null&&ambience===null
     &&others.length===0&&bookBonds.length===0&&(closure===null||(closure.works.length===0&&closure.understood===0))
@@ -542,6 +547,7 @@ export function livedRegulationForLivedHistory({
       ...(ambience===null||ambience.sensoryLoad===0?{}:{internal:{sensoryLoad:ambience.sensoryLoad}}),
       exploration:{
         ...(novelty===undefined?{}:{novelty}),
+        ...(byFlavour===null?{}:{noveltyByFlavour:byFlavour}),
         ...(people?.exploration??{}),
         ...(weariness>0?{weariness}:{}),
       },
@@ -563,6 +569,7 @@ export function livedRegulationForLivedHistory({
     runtimeBaselines:thread.genome?.runtimeBaselines??{},
     urgeProjection:thread.genome?.urgeProjection??null,
     organismPolicy,
+    ...(development===null||Object.keys(development).length===0?{}:{development}),
   });
   return withTitles(frame,{titles,lately,others,closure},experienceStore===null?null
     :repeatedGroundName({experienceStore,threadId:thread.threadId,at:asOf}));

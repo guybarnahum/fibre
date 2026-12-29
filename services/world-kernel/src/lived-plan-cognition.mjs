@@ -160,6 +160,18 @@ function planningPlaceFromWorld(reference, place) {
   });
 }
 
+// A known public place it has never been to in this life (exploration E1):
+// what is new and within reach, for a restless Body to find. Its first visit
+// is kept by the venue it stands in, as the World records arrivals.
+export function neverBeenHereFor({ threadId, livedNowStore }) {
+  if (typeof livedNowStore?.visitedPlaceKeys !== "function") return () => false;
+  const visited = livedNowStore.visitedPlaceKeys(threadId);
+  return (place) => {
+    const venue = livedNowStore.getPublicPlace?.(place.ref)?.physicalVenue?.ref ?? null;
+    return venue !== null && !visited.has(venue);
+  };
+}
+
 function resolvePlaces(threadId, references, sourceStores, placeCache = new Map()) {
   return resolvedPlaces(threadId, references, sourceStores).map((place) => {
     // A part of a larger place is known as such: the yard of its home.
@@ -537,6 +549,7 @@ export async function formPersonalLivedPlan({
   const dailyRhythm = timeZone === null
     ? null
     : projectDailyRhythm(thread?.genome?.runtimeBaselines ?? {});
+  const neverBeen = neverBeenHereFor({ threadId, livedNowStore:sourceStores.livedNowStore });
   const cognition = await runInteriorCognition({
     threadId,
     at:authoredAt,
@@ -550,7 +563,8 @@ export async function formPersonalLivedPlan({
         ...(planningInteroception === null ? {} : { interoception:planningInteroception }),
         // Its own Body in words, and how each place is felt (C3).
         ...(body.length === 0 ? {} : { body:[...body] }),
-        availablePlaces:places.map(place=>placesFelt.has(place.ref)?{...place,felt:placesFelt.get(place.ref)}:place),
+        availablePlaces:places.map(place=>placesFelt.has(place.ref)?{...place,felt:placesFelt.get(place.ref)}:place)
+          .map(place=>neverBeen(place)?{...place,neverBeenHere:true}:place),
         // How people get around this city (data/world/ways.json): World times
         // the journey by the way the Thread names (open-world plan, O6).
         ...(city === null ? {} : { waysOfGoing:city.ways.map(way=>({ way:way.name, ...(way.note ? { note:way.note } : {}) })) }),

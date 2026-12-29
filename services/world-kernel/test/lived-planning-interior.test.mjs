@@ -14,7 +14,7 @@ import {
   autobiographicalMemoryId,
 } from "../src/autobiographical-memory-domain.mjs";
 import { openIdentityStore } from "../src/identity-store.mjs";
-import { formPersonalLivedPlan } from "../src/lived-plan-cognition.mjs";
+import { formPersonalLivedPlan, neverBeenHereFor } from "../src/lived-plan-cognition.mjs";
 import {
   assertOpenAIStrictResponseSchema,projectOpenAIStructuredOutputSchema,
 } from "#integrations/ai/reasoning/openai.mjs";
@@ -1059,3 +1059,16 @@ test("dormant Flight Plan cognition cannot request a destination outside its his
     identityStore.close();worldStore.close();
   }
 }));
+
+test("a known public place never yet been to is marked for the planning Body; home and visited places are not", () => {
+  const venues = { wpl_a:"venue_a", wpl_b:"venue_b" };
+  const livedNowStore = {
+    visitedPlaceKeys: () => new Set(["venue_a"]),
+    getPublicPlace: (ref) => (venues[ref] ? { physicalVenue:{ ref:venues[ref] } } : null),
+  };
+  const neverBeen = neverBeenHereFor({ threadId:"thr_x", livedNowStore });
+  assert.equal(neverBeen({ ref:"wpl_a" }), false);
+  assert.equal(neverBeen({ ref:"wpl_b" }), true);
+  assert.equal(neverBeen({ ref:"place.home" }), false);
+  assert.equal(neverBeenHereFor({ threadId:"thr_x", livedNowStore:{} })({ ref:"wpl_b" }), false);
+});

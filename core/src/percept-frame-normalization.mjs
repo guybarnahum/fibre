@@ -84,6 +84,11 @@ function normalizeExploration(value = {}) {
   }
   return {
     novelty: optionalUnit("perceptFrame.exploration.novelty", value.novelty),
+    // What is new by flavour (places, people, ideas, making), weighed by the
+    // Body's own inherited flavour in the core (exploration-flavour.mjs).
+    noveltyByFlavour: value.noveltyByFlavour === undefined || value.noveltyByFlavour === null ? null
+      : Object.fromEntries(["places", "people", "ideas", "making"].map((flavour) =>
+        [flavour, optionalUnit(`perceptFrame.exploration.noveltyByFlavour.${flavour}`, value.noveltyByFlavour[flavour]) ?? 0])),
     // Weariness of what this Thread has been going over, from its own
     // readings of how its recent exchanges held it.
     weariness: optionalUnit("perceptFrame.exploration.weariness", value.weariness) ?? 0,
