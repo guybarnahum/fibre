@@ -768,10 +768,7 @@ export class LivedNowStore {
           if (getWorldPublicPlace(this.#database, arrivedAt) !== null) {
             learnWorldPublicPlace(this.#database, situation.threadId, arrivedAt);
           }
-          const atMs = Date.parse(situation.establishedAt);
-          const stop = situation.wakefulness === "asleep" ? null
-            : (personalPlan.stops ?? []).find((s) => Date.parse(s.startAt) <= atMs && atMs < Date.parse(s.endAt)) ?? null;
-          const doing = stop?.physicalPlaceRef === arrivedAt && typeof stop.doing === "string" ? stop.doing : null;
+          const doing = situation.wakefulness === "asleep" ? null : (situation.doing ?? null);
           recordArrivalFirsts(this.#database, { threadId: situation.threadId, placeRef: arrivedAt, at: situation.establishedAt, situationId: situation.situationId, doing });
         }
         return situation;

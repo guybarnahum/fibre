@@ -17,7 +17,6 @@ import { resolveWorldPlace } from "../src/live-world-geography.mjs";
 import { admitNeighbourhoodCommonPlaces } from "../src/neighbourhood-places.mjs";
 import { createBodyReadCache, cachedExperienceStore } from "../src/body-read-cache.mjs";
 import { couldBringAt, doingKey } from "../src/could-bring.mjs";
-import { recordArrivalFirsts } from "../src/thread-firsts-store.mjs";
 import { createEncounterVisualization } from "../src/lived-encounter-visualization.mjs";
 import { livedPlanId, livedSituationId } from "../src/lived-now.mjs";
 import { retractThreadForPilotReGenesis } from "../src/thread-re-genesis-retraction.mjs";
@@ -47,7 +46,7 @@ function seedThread(worldStore, threadId, name) {
   return worldStore.getThread(threadId);
 }
 
-function enactAt(livedNow, thread, placeRef, { startAt, endAt, activity = "Spending time." }) {
+function enactAt(livedNow, thread, placeRef, { startAt, endAt, activity = "Spending time.", doing = undefined }) {
   const planId = livedPlanId({ subjectThreadId: thread.threadId, kind: "personal", authoredAt: startAt });
   livedNow.recordPlan({
     planId,
@@ -66,6 +65,7 @@ function enactAt(livedNow, thread, placeRef, { startAt, endAt, activity = "Spend
       mediatedContext: null,
       activity,
       outwardActivity: activity.toLowerCase(),
+      ...(doing === undefined ? {} : { doing }),
       wakefulness: "awake",
       purpose: "Visit.",
       companionRefs: [],
@@ -82,6 +82,7 @@ function enactAt(livedNow, thread, placeRef, { startAt, endAt, activity = "Spend
       mediatedContext: null,
       activity,
       outwardActivity: activity.toLowerCase(),
+      ...(doing === undefined ? {} : { doing }),
       wakefulness: "awake",
       reason: "Visit.",
       participantRefs: [],
@@ -584,14 +585,14 @@ test("metPeopleKeys and doneDoingKeys unify epoch-clamped meeting and doing hist
     assert.ok(met.has(`thread:${tB.threadId}`), "first Thread meeting counts as met");
     assert.equal(met.has(regUnmet.entityRef), false, "unmet regular is not in metPeopleKeys");
 
-    // Doing firsts recorded via recordArrivalFirsts match doingKey(affordance) in couldBringAt.
-    recordArrivalFirsts(db, {
-      threadId: tA.threadId,
-      placeRef: cafe.ref,
-      at: "2026-12-22T09:40:00.000Z",
-      situationId: "sit_e4b_1",
+    // Doing firsts recorded end-to-end via enactCurrentSituation (situation.doing) match doingKey(affordance) in couldBringAt.
+    const sitCoffee = enactAt(livedNow, tA, cafe.ref, {
+      startAt: "2026-12-22T09:40:00.000Z",
+      endAt: "2026-12-22T10:30:00.000Z",
+      activity: "Having morning coffee.",
       doing: "Drink coffee",
     });
+    assert.equal(sitCoffee.doing, "Drink coffee");
     const done = livedNow.doneDoingKeys(tA.threadId);
     assert.deepEqual([...done], [doingKey("Drink coffee")]);
 
@@ -614,11 +615,10 @@ test("metPeopleKeys and doneDoingKeys unify epoch-clamped meeting and doing hist
       learnedAt: "2026-12-22T11:00:00.000Z",
       sourceRef: "enc_e4b_unmet",
     });
-    recordArrivalFirsts(db, {
-      threadId: tA.threadId,
-      placeRef: cafe.ref,
-      at: "2026-12-22T11:10:00.000Z",
-      situationId: "sit_e4b_2",
+    enactAt(livedNow, tA, cafe.ref, {
+      startAt: "2026-12-22T11:10:00.000Z",
+      endAt: "2026-12-22T12:00:00.000Z",
+      activity: "Playing chess.",
       doing: "Play chess",
     });
     const afterAll = couldBringAt({
