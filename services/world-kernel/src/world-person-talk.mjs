@@ -12,6 +12,7 @@
 // on are its own; what the World person says is the World's, from their
 // record (role, manner, life lately, views only where the talk touches them).
 import { HAPPENINGS, HAPPENING_WORDS, TONES } from "#core/src/happening.mjs";
+import { feltLedgerRows } from "#core/src/development.mjs";
 import { promptRequest } from "./cognition-prompts.mjs";
 import { assertNonEmpty, assertPlainObject, canonicalJson, sha256 } from "./persistence-common.mjs";
 import { selectDevelopedSelfEvidence } from "./interior-cognition.mjs";
@@ -174,6 +175,15 @@ export async function liveWorldTalk({ thread, situation, addressedBy, place, loc
     at: occurredAt, struck: talk.struck, sourceRef: encounterStory.encounterId });
   if (talk.givesName) livedNowStore.learnWorldPersonName?.({ threadId: thread.threadId, entityRef: addressedBy.person.entityRef,
     learnedAt: occurredAt, sourceRef: encounterStory.encounterId });
+  // What the talk did to its Body, kept once for its development, against
+  // the Body it came to the talk with (only what the talk itself moved).
+  if (frame !== null && (talk.happenings.length > 0 || (talk.struck !== null && talk.struck !== "ordinary"))) {
+    const after = livedRegulationForLivedHistory({ thread, livedNowStore, currentSituation: situation, experienceStore, memoryStore,
+      asOf: new Date(Date.parse(occurredAt) + 1).toISOString() });
+    const rows = after === null ? [] : feltLedgerRows(after, { at: occurredAt, channel: "lived", before: frame,
+      sourceRef: attention.experience?.experienceId ?? encounterStory.encounterId, concerned: new Set([addressedBy.person.entityRef]) });
+    if (rows.length > 0) experienceStore.appendFeltLedgerRows?.(thread.threadId, rows, { recordedAt: occurredAt });
+  }
   await queueThreadExperienceConsolidation({ experienceStore, experienceRecord: attention.experience, queuedAt: occurredAt, onQueued: onExperienceQueued });
   return Object.freeze({ outcome: "talked", encounterRef: encounterStory.encounterId, turns: talk.beats.filter((b) => b.kind === "utterance").length,
     felt: talk.happenings.length, givesName: talk.givesName });

@@ -53,11 +53,31 @@ export const DEVELOPMENT_SPECIES = Object.freeze({
   childAge: 12,
   adultAge: 25,
   adultShare: 0.1,
+  // Measured against what can be: wariness toward a person never passes half
+  // (intrinsic-regulation: 0.5 x (1 - trust)^2), so a betrayal (trust near
+  // 0.1) is a strong move for it, not a mild one that dulls it (Gemini's
+  // E-slice audit, Dec 29: every child's trust dulled).
+  ceiling: Object.freeze({ trust: 0.5 }),
+  // A moment kept against the Body it met: only what it moved further than
+  // the Body already was, or turned (pressed to eased, or back).
+  rise: 0.05,
 });
 const CHANNELS = new Set(["lived", "recalled"]);
 
 // The drives that clearly moved the Body in one moment, as ledger rows.
-export function feltLedgerRows(frame, { at, channel = "lived", sourceRef, concerned = new Set() } = {}) {
+// The same drive, as the Body was before this moment.
+const sameDrive = (item, frame) => (frame?.drives ?? []).find((other) => other.family === item.family && other.targetRef === item.targetRef) ?? null;
+// Moved by this moment: new, turned, or risen past where the Body already was.
+const movedBy = (item, before) => {
+  const was = sameDrive(item, before);
+  return was === null || Boolean(was.attained) !== Boolean(item.attained) || strengthOf(item) >= strengthOf(was) + DEVELOPMENT_SPECIES.rise;
+};
+// Strength on the family's own scale.
+const scaled = (item) => strengthOf(item) / (DEVELOPMENT_SPECIES.ceiling[item.family] ?? 1);
+
+// before: the Body just before this moment, when known; then only what the
+// moment itself moved is kept, never what it carried in from earlier ones.
+export function feltLedgerRows(frame, { at, channel = "lived", sourceRef, concerned = new Set(), before = null } = {}) {
   if (!CHANNELS.has(channel)) throw new TypeError(`a felt ledger row is lived or recalled, never ${channel}`);
   if (typeof at !== "string" || !Number.isFinite(Date.parse(at))) throw new TypeError("a felt ledger row needs at");
   if (typeof sourceRef !== "string" || sourceRef.length === 0) throw new TypeError("a felt ledger row needs a sourceRef");
@@ -66,12 +86,17 @@ export function feltLedgerRows(frame, { at, channel = "lived", sourceRef, concer
   // moved every child's sociability by how many good moments it had).
   return movingDrives(frame, { concerned })
     .filter((item) => item.targetRef !== "self:share")
-    .filter((item) => strengthOf(item) >= DEVELOPMENT_SPECIES.ledgerFloor)
+    // The ordinary guard toward someone not yet known is the Body at rest;
+    // only wariness of someone who hurt it is a moment that teaches it.
+    .filter((item) => item.family !== "trust" || (item.hurt ?? 0) > 0)
+    .filter((item) => before === null || movedBy(item, before))
+    .filter((item) => scaled(item) >= DEVELOPMENT_SPECIES.ledgerFloor)
+    .sort((a, b) => scaled(b) - scaled(a))
     .slice(0, DEVELOPMENT_SPECIES.ledgerPerMoment)
     .map((item) => Object.freeze({
       at, family: item.family, triggerKind: item.triggerKind ?? item.inheritedDirection ?? null,
       targetKind: String(item.targetRef ?? "").split(":")[0] || null,
-      valence: item.attained ? "satisfied" : "pressed", strength: round(Math.min(1, strengthOf(item))), channel, sourceRef,
+      valence: item.attained ? "satisfied" : "pressed", strength: round(Math.min(1, scaled(item))), channel, sourceRef,
     }));
 }
 

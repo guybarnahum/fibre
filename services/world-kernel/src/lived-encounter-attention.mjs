@@ -6,6 +6,7 @@ import { promptRequest } from "./cognition-prompts.mjs";
 import { stableSemanticStatesForPrompt } from "./semantic-state.mjs";
 import { queueThreadExperienceConsolidation } from "./lived-experience-consolidation-queue.mjs";
 import { recognitionOf } from "./encounters.mjs";
+import { threadExperienceId } from "./lived-experience-story-normalization.mjs";
 import { HAPPENINGS, HAPPENING_WORDS } from "#core/src/happening.mjs";
 import { feltLedgerRows } from "#core/src/development.mjs";
 import { feltIntensity as feltIntensityOf } from "#core/src/felt-intensity.mjs";
@@ -250,6 +251,31 @@ export async function admitEncounterAttention({
         at:encounterStory.occurredAt}),
       peopleInIt,
     });
+    const noticed=appraisal.outcome==="noticed";
+    // The experience this occasion becomes, known before it is kept, so what
+    // the occasion did is in the Body before its weight is stamped.
+    const experienceRef=noticed?threadExperienceId({threadId:thread.threadId,encounterRef:encounterStory.encounterId})
+      :encounterStory.encounterId;
+    // What the occasion did to it itself (E2): kept as its own live happening,
+    // which its safety percept reads.
+    if(noticed&&appraisal.safety!==null)recordOwnHurt({experienceStore,threadId:thread.threadId,hurt:appraisal.safety,
+      at:encounterStory.occurredAt,sourceRef:encounterStory.encounterId,evidenceRef:experienceRef});
+    // How it read what one of the World's people showed it, in its own regard.
+    for(const [index,item] of appraisal.happenings.entries()){
+      experienceStore.recordPerceivedRegard?.({
+        regardId:`regard_${sha256(canonicalJson({threadId:thread.threadId,encounter:encounterStory.encounterId,index})).slice(0,40)}`,
+        threadId:thread.threadId,personThreadId:item.entityRef,act:item.happened,
+        actorThreadId:item.by==="me"?thread.threadId:item.entityRef,account:item.account,
+        evidenceRefs:[experienceRef],
+        sourceRef:encounterStory.encounterId,asOf:encounterStory.occurredAt,
+      });
+    }
+    // Only an occasion that did something to it moves the Body past where it
+    // already was; a quiet one is read once (Gemini's audit, Dec 29).
+    const moved=noticed&&(appraisal.safety!==null||appraisal.happenings.length>0);
+    const after=bodyAt===null||!moved?null
+      :bodyAt(new Date(Date.parse(laterOf(encounterStory.occurredAt,situation.establishedAt))+1).toISOString());
+    if(after!==null)feltIntensity=Math.max(feltIntensity??0,feltIntensityOf(after,{concerned}));
     attention=experienceStore.recordThreadEncounterAttention({
       threadId:thread.threadId,
       encounterRef:encounterStory.encounterId,
@@ -258,26 +284,10 @@ export async function admitEncounterAttention({
       outcome:appraisal.outcome,
       experienceText:appraisal.experienceText,
       passedReason:appraisal.passedReason,
-      ...(appraisal.outcome==="noticed"&&feltIntensity!==null?{feltIntensity}:{}),
+      ...(noticed&&feltIntensity!==null?{feltIntensity}:{}),
     });
-    // What the occasion did to it itself (E2): kept as its own live happening,
-    // which its safety percept reads.
-    if(appraisal.safety!==null)recordOwnHurt({experienceStore,threadId:thread.threadId,hurt:appraisal.safety,
-      at:encounterStory.occurredAt,sourceRef:encounterStory.encounterId,evidenceRef:attention.experience?.experienceId??encounterStory.encounterId});
-    // How it read what one of the World's people showed it, in its own regard.
-    for(const [index,item] of appraisal.happenings.entries()){
-      experienceStore.recordPerceivedRegard?.({
-        regardId:`regard_${sha256(canonicalJson({threadId:thread.threadId,encounter:encounterStory.encounterId,index})).slice(0,40)}`,
-        threadId:thread.threadId,personThreadId:item.entityRef,act:item.happened,
-        actorThreadId:item.by==="me"?thread.threadId:item.entityRef,account:item.account,
-        evidenceRefs:[attention.experience?.experienceId??encounterStory.encounterId],
-        sourceRef:encounterStory.encounterId,asOf:encounterStory.occurredAt,
-      });
-    }
-    const after=bodyAt===null||appraisal.outcome!=="noticed"?null
-      :bodyAt(new Date(Date.parse(laterOf(encounterStory.occurredAt,situation.establishedAt))+1).toISOString());
     const rows=after===null?[]:feltLedgerRows(after,{at:encounterStory.occurredAt,channel:"lived",
-      sourceRef:attention.experience?.experienceId??encounterStory.encounterId,concerned});
+      sourceRef:attention.experience?.experienceId??experienceRef,concerned,before});
     if(rows.length>0)experienceStore.appendFeltLedgerRows?.(thread.threadId,rows,{recordedAt:encounterStory.occurredAt});
   }
   if(attention.outcome==="noticed"){

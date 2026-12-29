@@ -78,3 +78,18 @@ test("what a child lives stays with it; the same moment lived as an adult fades 
   assert.ok(adult < child, "an adult was shaped as much as a child");
   assert.ok(adultLater < 0.3 * childLater, `twenty years on, the adult kept ${adultLater} against the child's ${childLater}`);
 });
+
+test("a betrayal teaches wariness; a stranger's ordinary guard does not, and what a moment only carried in is not kept again", () => {
+  const drive = (extra) => ({ family: "trust", targetRef: "person:p1", pressure: 0.4, felt: true, ...extra });
+  const at = "2026-12-24T18:00:00.000Z";
+  const stranger = feltLedgerRows({ drives: [drive({ pressure: 0.25 })] }, { at, sourceRef: "s1" });
+  assert.equal(stranger.length, 0, "guarded with someone new is the Body at rest");
+  const hurt = feltLedgerRows({ drives: [drive({ hurt: 0.6 })] }, { at, sourceRef: "s2" });
+  assert.equal(hurt.length, 1);
+  assert.ok(hurt[0].strength > DEVELOPMENT_SPECIES.pivot, "on trust's own scale a betrayal sensitizes, never dulls");
+  const fear = { family: "safety_threat", targetRef: "self:safety", pressure: 0.6, felt: true };
+  const carried = feltLedgerRows({ drives: [fear] }, { at, sourceRef: "s3", before: { drives: [{ ...fear, pressure: 0.62 }] } });
+  assert.equal(carried.length, 0, "a fear carried in from yesterday is not this moment's");
+  const sharper = feltLedgerRows({ drives: [fear] }, { at, sourceRef: "s4", before: { drives: [{ ...fear, pressure: 0.3 }] } });
+  assert.equal(sharper.length, 1, "a fear this moment sharpened is kept");
+});

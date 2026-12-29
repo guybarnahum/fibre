@@ -273,6 +273,21 @@ const HURT=Object.freeze([
   [1.01,"What they did still hurts deeply."],
 ]);
 const REVIVED="This brings back the last time they hurt you.";
+// What the world did to it itself (E2): how shaken it still is, and what
+// steadies it, by the way its Body eases (shelter at a home it is bonded to,
+// a known person near, or distance from where it happened).
+const SHAKEN=Object.freeze([
+  [0.1,null],
+  [0.35,"You are a little on edge."],
+  [0.7,"You do not feel safe."],
+  [1.01,"You are still shaken; the world feels like it could hurt you."],
+]);
+const STEADIED=Object.freeze({
+  shelter:"Being home with them steadies you.",
+  help_from_known_person:"Having someone you know near steadies you.",
+  distance_from_threat:"Being away from where it happened steadies you.",
+});
+const STEADIED_FROM=0.1;
 // Missing a bonded person while apart, by what this Body longs for, up to
 // the ache of a deep bond; that a memory of them has brought them back to
 // mind; and the joy of seeing them again, in proportion to the bond and to
@@ -659,6 +674,12 @@ export function feltSocialBody(regulationFrame){
     else if(place.attained)lines.push(place.progressError>0.15?PLACE.valued:PLACE.calm);
     else if((place.standingSelf??0)<=-0.4)lines.push(PLACE.little);
   }
+  const shaken=regulationFrame.drives.find(item=>item.family==="safety_threat"&&item.targetRef==="self:safety"&&item.felt!==false)??null;
+  if(shaken!==null){
+    const line=shaken.pressure>0?band(SHAKEN,shaken.pressure):null;
+    if(line)lines.push(line);
+    if(shaken.attained&&shaken.progressError>=STEADIED_FROM&&STEADIED[shaken.easedBy])lines.push(STEADIED[shaken.easedBy]);
+  }
   const weary=regulationFrame.drives.find(item=>item.family==="exploration"&&item.targetRef==="self:weariness"
     &&item.felt!==false&&item.pressure>0)??null;
   // Of what, when it has named what it keeps coming back to (C1).
@@ -708,6 +729,7 @@ export function feltSocialBody(regulationFrame){
 // complete for the Body panel and planning while preventing 9-13 line warm/praise
 // flooding from drowning tiredness, weariness, or standing stings during live talk.
 const LIVE_BODY_RULES=Object.freeze([
+  {kind:"unsafe",priority:92,rx:/You are a little on edge|You do not feel safe|You are still shaken/u},
   {kind:"battery",priority:100,rx:/Talking (?:has begun to tire|is tiring) you|You are worn out by talk/u},
   {kind:"restore",priority:95,rx:/would restore you\.|would revive you/u},
   {kind:"weary",priority:90,rx:/You have had enough of /u},
@@ -723,6 +745,7 @@ const LIVE_BODY_RULES=Object.freeze([
   {kind:"mastery",priority:40,rx:/Getting deeper into something you know|Going further in what you know/u},
   {kind:"promising",priority:35,rx:/They tend to bring you something new/u},
   {kind:"valued",priority:30,rx:/People value you more|It warms you that they took notice|good spirits|high spirits|going well for you lately|lighter today/u},
+  {kind:"steadied",priority:25,rx:/steadies you\./u},
   {kind:"calm",priority:10,rx:/You feel at ease with your place among these people|With them you know where you stand/u},
 ]);
 const LIVE_BODY_MAX_LINES=4;

@@ -90,6 +90,23 @@ test("an occasion in the World is met by the Thread's own Body and what it did t
     lived.close();
   }
 
+  const quiet = world("quiet");
+  try {
+    const calm = { provider: "fixture", modelId: "fixture-attention", async invoke() {
+      return { output: { outcome: "noticed", experienceText: "A cart went by.", passedReason: null, safety: null },
+        provenance: { provider: "fixture", modelId: "fixture-attention" } };
+    } };
+    await admitEncounterAttention({
+      thread: quiet.thread, situation: quiet.here, encounterStory: story,
+      experienceStore: quiet.experienceStore, modelAdapter: calm,
+      livedNowStore: quiet.livedNowStore, memoryStore: null,
+    });
+    assert.equal(quiet.real.listFeltLedger(quiet.thread.threadId).length, 0,
+      "an occasion that did nothing to it keeps nothing, not what it carried in from earlier");
+  } finally {
+    quiet.close();
+  }
+
   const unread = world("unread");
   try {
     await admitEncounterAttention({
