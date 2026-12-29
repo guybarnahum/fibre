@@ -53,6 +53,48 @@ And what the Mind is offered when the hunger presses, so it has somewhere to go:
 - **Flavour weighting happens in the core** (ADR-0052): the World passes novelty by flavour (places, people, ideas, making); the core weighs it by each Thread's inherited and developed orientation.
 - **Gates, sharpened.** E2 is proven by a controlled counterfactual (the same recorded threat with a warm home and a cold one), then observed over seven days. Firsts: cohort median at least one a Thread-day, spread following the exploration locus (a cautious Thread may have quiet days). E3 dry run: no urge family pinned at its bound for all eight. Durable Object reads: at most 25 more rows per cold frame across E1–E3.
 
+## E4: what a place could bring (Dec 29, after the e1-e2 rehearsal)
+
+**The hunger is for new experience, not for new places.** A never-been place is one way to it. A known place also invites new experience: people there not yet met, books on its shelves not yet read, something on today, a thing it affords that the Thread has never done. The e1-e2 rehearsal showed the gap. Firsts fell from 23 to 19 to 2 a day. On day 3, six plans felt hungry for a change of scene, and only 1 of 29 stops went somewhere new. The Mind was offered "never been here" and nothing else new, and it saw no new experience in the places it knew.
+
+**World (physics): what each place on offer could bring this Thread that would be new to it.** These are facts the World already holds, measured against this Thread's own record. They go on each available place in the flight plan as a structured `couldBring`, made of kinds and counts only, with no names and no prose:
+
+| Flavour | What could be new there | World facts |
+|---|---|---|
+| places | never been here; a neighbourhood not yet seen | `visitedPlaceKeys`; neighbourhood firsts |
+| people | its regulars this Thread has not met | World people whose here is the place, less those met (a first meeting, a learned name, regard or tone, own household) |
+| ideas | books on its shelves not yet read; a programme on during the horizon not yet attended | venue shelves and readings; `programSittings` and programme firsts |
+| making | things the place affords that it has never done | the place's `affordances` and doing firsts |
+
+**Body: the hunger felt on the places that could answer it.** This is the same mechanism that moved the Mind for books (C3: a vague line moved nothing; the same feeling on each thing did). When the novelty drive presses, each place gets a line for what it could bring, only in the Body's own flavour. A Body hungry for anything sees all four flavours. A sated Body sees none. Example lines:
+- "There are people there you have not met."
+- "There are books there you have not read."
+- "Something is on there today that you have never been to."
+- "There are things to do there you have never done."
+- "Somewhere you have never been."
+
+The Mind still chooses.
+
+**Lived: a new experience at a known place feeds the hunger too.** This closes the loop:
+- **The occasion's own newness.** `encounter.attention` returns the Thread's own reading of how new the occasion was (`new` / `some_new` / `none`; no extra call). That reading is kept as an engagement reading with `sourceKind: "occasion"`. It counts as people when the occasion featured people, and as places otherwise. Surprise (item 2 above) now reaches the World's occasions, not only talk and books.
+- **Doings.** A flight-plan stop may name a `doing`, chosen from the place's affordances (a structured enum, never parsed from prose). When enacted, it records a doing first, so making is fed for the first time.
+- **Programmes.** A programme first attended is recorded as a first, and feeds ideas.
+
+**Cost:** one indexed `here_ref` read per place on offer, with the place cache shared. Shelves, programmes and affordances come from the place record already read. No new model calls.
+
+**Gates (3 days, then 7):**
+- Day-3 firsts and new experiences per Thread are at least half of day 1's.
+- A Body hungry in one flavour picks a place that could bring that flavour more often than the places on offer would by chance.
+- New experiences per Thread-day vary by flavour, following the exploration locus.
+- Thread-to-Thread turns hold at or above 17.
+
+| Slice | What | Owner |
+|---|---|---|
+| **E4a** | `couldBring` per place (places, ideas, making; people through Gemini's met set); felt lines by flavour; `encounter.attention` newness reading → engagement reading `occasion`; flight-plan stop `doing` (enum) | Claude |
+| **E4b** | `metPeopleKeys(threadId)` (first meetings, learned names, regard, tones, household); doing first recorded at enactment from the stop's `doing`; programme first at a sitting; an unread-on-shelf read helper | Gemini |
+
+`new-places-felt.patch` (never-been places only) is superseded by E4a and is not applied.
+
 ## Slices
 
 | Slice | What | Owner |
