@@ -3,6 +3,12 @@
   "discovery": {
     "listed": true,
     "description": "Stalls and weavers' workshops along Entoto Avenue at the foot of Mount Entoto: hand-woven shawls, gabi blankets and traditional dresses, made and sold in the same place.",
-    "lastRecommendedAt": "2026-12-14"
+    "lastRecommendedAt": "2026-12-14",
+    "pursuits": [
+      "Weaving",
+      "Crafts",
+      "Browsing",
+      "Trade"
+    ]
   }
 }

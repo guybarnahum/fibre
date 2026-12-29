@@ -17,6 +17,10 @@
         "from": "06:00",
         "to": "19:00"
       }
+    ],
+    "pursuits": [
+      "Trade",
+      "Browsing"
     ]
   }
 }

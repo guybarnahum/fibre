@@ -10,7 +10,7 @@
 // Provider-neutral and Cloudflare DO safe.
 import { assertId, assertIsoTimestamp, assertNonEmpty } from "./persistence-common.mjs";
 import { threadLifeEpoch, worldTableExists } from "./world-state-storage.mjs";
-import { getWorldPublicPlace, listKnownWorldPublicPlaces } from "./live-world-geography.mjs";
+import { getWorldPublicPlace, listKnownWorldPublicPlaces, pursuitsOf } from "./live-world-geography.mjs";
 import { foldPrivatePlaceRoot } from "./place-presence.mjs";
 import { doingKey } from "./could-bring.mjs";
 
@@ -134,8 +134,12 @@ export function recordArrivalFirsts(database, { threadId, placeRef, at, situatio
   };
 
   if (typeof doing === "string" && doing.trim()) {
-    const key = doingKey(doing);
-    if (key !== "doing:") tryRecord("doing", key);
+    const trimmedDoing = doing.trim();
+    const isPursuit = pub === null || pursuitsOf(pub).includes(trimmedDoing);
+    if (isPursuit) {
+      const key = doingKey(trimmedDoing);
+      if (key !== "doing:") tryRecord("doing", key);
+    }
   }
 
   if (pub === null && raw === null) return Object.freeze(inserted);

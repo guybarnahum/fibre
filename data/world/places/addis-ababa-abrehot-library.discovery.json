@@ -22,6 +22,11 @@
     "shelves": [
       "library",
       "fiction"
+    ],
+    "pursuits": [
+      "Reading",
+      "Study",
+      "Research"
     ]
   }
 }

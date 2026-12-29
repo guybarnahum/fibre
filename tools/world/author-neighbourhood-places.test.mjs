@@ -20,6 +20,8 @@ test("a neighbourhood's common places are checked as World will check them: no r
   assert.equal(checkedPlaces({ places: [place("Balcha Hospital", { properName: true, evidenceRef: "https://en.wikipedia.org/wiki/Balcha_Hospital" })] },
     { neighbourhood: "Balcha" })[0].evidenceRef, "https://en.wikipedia.org/wiki/Balcha_Hospital");
   assert.throws(() => checkedPlaces({ places: [place("a café", { openingHours: [{ days: [1], from: "25:00", to: "26:00" }] })] }, { neighbourhood: "Kirkos" }), /HH:MM/u);
+  assert.throws(() => checkedPlaces({ places: [place("a workshop", { pursuits: ["invented activity"] })] }, { neighbourhood: "Kirkos" }), /not in affordances/u);
+  assert.deepEqual(checkedPlaces({ places: [place("a workshop", { affordances: ["Chat", "Repair bicycles"], pursuits: ["Repair bicycles"] })] }, { neighbourhood: "Kirkos" })[0].pursuits, ["Repair bicycles"]);
   assert.equal(PLACES_SCHEMA.properties.places.minItems, 4);
 });
 

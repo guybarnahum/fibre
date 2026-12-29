@@ -19,6 +19,7 @@
         "light candles",
         "meet neighbours in the compound"
       ],
+      "pursuits": [],
       "openingHours": [
         {
           "days": [
@@ -72,6 +73,7 @@
         "wait for someone",
         "buy a quick snack"
       ],
+      "pursuits": [],
       "openingHours": [
         {
           "days": [
@@ -101,6 +103,7 @@
         "get household basics",
         "chat with neighbours"
       ],
+      "pursuits": [],
       "openingHours": [
         {
           "days": [
@@ -130,6 +133,7 @@
         "compare prices",
         "meet neighbours"
       ],
+      "pursuits": [],
       "openingHours": [
         {
           "days": [
@@ -159,6 +163,7 @@
         "eat a small snack",
         "talk with neighbours"
       ],
+      "pursuits": [],
       "openingHours": [
         {
           "days": [
@@ -188,6 +193,11 @@
         "get furniture fixed",
         "find casual work"
       ],
+      "pursuits": [
+        "repair a vehicle",
+        "order metalwork",
+        "get furniture fixed"
+      ],
       "openingHours": [
         {
           "days": [
@@ -215,6 +225,7 @@
         "pick up rolls",
         "meet neighbours in line"
       ],
+      "pursuits": [],
       "openingHours": [
         {
           "days": [

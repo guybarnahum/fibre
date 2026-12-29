@@ -42,6 +42,25 @@ test("a known café can still bring people not yet met, unread books and things 
     readCache,
   });
   assert.equal(seenCache, readCache, "couldBringAt forwards readCache.placePeople into listWorldPeopleAtHere");
+
+  // Everyday-only places (`discovery.pursuits: []`) never surface `not_done`; curated pursuits do.
+  const busStop = {
+    ref: "wpl_bus", physicalVenue: { ref: "venue_bus" },
+    affordances: ["catch a minibus", "wait for transport"],
+    discovery: { pursuits: [] }, timeZone: "Africa/Addis_Ababa",
+  };
+  const workshop = {
+    ref: "wpl_shop", physicalVenue: { ref: "venue_shop" },
+    affordances: ["chat with neighbours", "repair a vehicle"],
+    discovery: { pursuits: ["repair a vehicle"] }, timeZone: "Africa/Addis_Ababa",
+  };
+  const pursuitStore = {
+    hereOf: (_t, ref) => (ref === "wpl_bus" ? { kind: "public", hereRef: "venue_bus", place: busStop } : { kind: "public", hereRef: "venue_shop", place: workshop }),
+    doneDoingKeys: () => new Set(),
+  };
+  const pursuitBrings = couldBringAt({ threadId: "thr_x", livedNowStore: pursuitStore, placeRefs: ["wpl_bus", "wpl_shop"], startAt: at });
+  assert.equal(pursuitBrings.has("wpl_bus"), false, "everyday-only bus stop has no making potential");
+  assert.deepEqual([...pursuitBrings.get("wpl_shop")], ["not_done"], "workshop pursuit surfaces not_done");
 });
 
 test("the hunger is felt only on places that could answer it, in the Body's own flavour", () => {

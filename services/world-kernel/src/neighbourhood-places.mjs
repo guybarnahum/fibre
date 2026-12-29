@@ -291,6 +291,7 @@ export function admitNeighbourhoodCommonPlaces({
         lastRecommendedAt,
         openingHours: item.openingHours,
         ...(typeof item.kind === "string" && item.kind.trim() ? { kind: item.kind.trim() } : {}),
+        ...(Array.isArray(item.pursuits) ? { pursuits: item.pursuits } : {}),
         ...(Array.isArray(item.programs) && item.programs.length > 0 ? { programs: item.programs } : {}),
       },
     });

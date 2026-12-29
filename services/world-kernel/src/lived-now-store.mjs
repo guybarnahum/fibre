@@ -690,6 +690,7 @@ export class LivedNowStore {
   listSituationsDuring(threadId, from, to) { return livedNowQueries.listSituationsDuring(this.#database, (id) => this.#requireThread(id), threadId, from, to); }
   getPreviousSituation(threadId, before) { return livedNowQueries.getPreviousSituation(this.#database, (id) => this.#requireThread(id), threadId, before); }
   listRecentSituations(threadId, options) { return livedNowQueries.listRecentSituations(this.#database, (id) => this.#requireThread(id), threadId, options); }
+  listRecentPlaceStays(threadId, options) { return livedNowQueries.listRecentPlaceStays(this.#database, (id) => this.#requireThread(id), threadId, options); }
   listCurrentSituations(options) { return livedNowQueries.listCurrentSituations(this.#database, options); }
   listCurrentVenueSituations(options) { return livedNowQueries.listCurrentVenueSituations(this.#database, options); }
   listCurrentHereSituations(options) { return livedNowQueries.listCurrentVenueSituations(this.#database, options); }

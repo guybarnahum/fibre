@@ -14,6 +14,7 @@
 //     memoized per plan in `cache`.
 import { programSittings } from "./venue-schedule.mjs";
 import { shelvesOf } from "./venue-shelves.mjs";
+import { pursuitsOf } from "./live-world-geography.mjs";
 import { hereOf } from "./place-presence.mjs";
 
 // What each kind feeds, by the exploration flavour it answers.
@@ -67,7 +68,7 @@ export function couldBringAt({ threadId, livedNowStore, placeRefs, startAt, endA
       const programs = place.discovery?.programs ?? null;
       if (programs && endAt !== null && typeof place.timeZone === "string"
         && programSittings(programs, { startAt, endAt }, place.timeZone).length > 0) kinds.push("on_today");
-      if (done !== null && (place.affordances ?? []).some((item) => !done.has(doingKey(item)))) kinds.push("not_done");
+      if (done !== null && pursuitsOf(place).some((item) => !done.has(doingKey(item)))) kinds.push("not_done");
     }
     if (kinds.length > 0) found.set(ref, Object.freeze(kinds));
   }

@@ -19,6 +19,7 @@
         "ask for directions",
         "meet relatives"
       ],
+      "pursuits": [],
       "openingHours": [
         {
           "days": [
@@ -47,6 +48,7 @@
         "buy medicine",
         "get basic health supplies"
       ],
+      "pursuits": [],
       "openingHours": [
         {
           "days": [
@@ -82,6 +84,7 @@
         "wait for family",
         "buy from street vendors"
       ],
+      "pursuits": [],
       "openingHours": [
         {
           "days": [
@@ -111,6 +114,7 @@
         "light candles",
         "meet neighbours"
       ],
+      "pursuits": [],
       "openingHours": [
         {
           "days": [
@@ -150,6 +154,7 @@
         "pick up bread",
         "chat with neighbours"
       ],
+      "pursuits": [],
       "openingHours": [
         {
           "days": [
@@ -180,6 +185,7 @@
         "wait for someone",
         "talk with neighbours"
       ],
+      "pursuits": [],
       "openingHours": [
         {
           "days": [

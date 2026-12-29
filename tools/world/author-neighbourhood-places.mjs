@@ -30,12 +30,13 @@ export const PLACES_SCHEMA = Object.freeze({
   type: "object", additionalProperties: false, required: ["places"],
   properties: { places: { type: "array", minItems: 4, maxItems: 10, items: {
     type: "object", additionalProperties: false,
-    required: ["displayName", "kind", "description", "affordances", "openingHours", "programs", "properName", "evidenceRef"],
+    required: ["displayName", "kind", "description", "affordances", "pursuits", "openingHours", "programs", "properName", "evidenceRef"],
     properties: {
       displayName: { type: "string", minLength: 3, maxLength: 80 },
       kind: { type: "string", minLength: 3, maxLength: 40 },
       description: { type: "string", minLength: 20, maxLength: 300 },
       affordances: { type: "array", minItems: 2, maxItems: 6, items: { type: "string", minLength: 2, maxLength: 40 } },
+      pursuits: { type: "array", maxItems: 6, items: { type: "string", minLength: 2, maxLength: 40 } },
       openingHours: { type: "array", minItems: 1, maxItems: 7, items: WINDOW },
       programs: { type: "array", maxItems: 4, items: { ...WINDOW, required: ["what", "days", "from", "to"],
         properties: { what: { type: "string", minLength: 3, maxLength: 120 }, ...WINDOW.properties } } },
@@ -52,6 +53,7 @@ displayName: as residents would say it, descriptive unless you are certain of th
 kind: what kind of place it is, in a word or two, as people there would say.
 description: one or two sentences of what it is like and who is there, concretely.
 affordances: what people do there, a few short phrases.
+pursuits: the subset of affordances that are genuine pursuits (craft, repair, art, music, learning, sport, or a practice a person can try or grow at); empty when all affordances are everyday errands, transit, shopping, or ordinary coffee/tea.
 openingHours: its local hours as it really runs, days 0 (Sunday) to 6, 24-hour HH:MM.
 programs: what happens there at set times, at their real hours, when it has any; empty when none.
 Return JSON matching the supplied schema.`;
@@ -69,8 +71,14 @@ export function checkedPlaces(output, { neighbourhood }) {
     // A search is not evidence: it attests nothing about the place.
     if (place.evidenceRef !== null && /[?&](q|query|api)=|\/search\b/iu.test(place.evidenceRef)) throw new TypeError(`places[${i}] evidence is a search, not a page about ${place.displayName}`);
     const schedule = normalizeVenueSchedule({ openingHours: place.openingHours, ...(place.programs.length > 0 ? { programs: place.programs } : {}) });
+    const affordances = place.affordances.map((item) => item.trim());
+    const offered = new Set(affordances);
+    const pursuits = Array.isArray(place.pursuits) ? [...new Set(place.pursuits.map((item) => item.trim()))] : [];
+    for (const item of pursuits) {
+      if (!offered.has(item)) throw new TypeError(`places[${i}] pursuit "${item}" is not in affordances`);
+    }
     return { displayName: place.displayName.trim(), kind: place.kind.trim(), neighbourhood, description: place.description.trim(),
-      affordances: place.affordances.map((item) => item.trim()), ...schedule, properName: place.properName, evidenceRef: place.evidenceRef };
+      affordances, pursuits, ...schedule, properName: place.properName, evidenceRef: place.evidenceRef };
   });
 }
 

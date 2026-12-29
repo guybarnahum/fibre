@@ -467,9 +467,20 @@ export function setWorldPublicPlaceAppearance(db,{placeRef,appearance}={}){
   return getWorldPublicPlace(db,placeRef);
 }
 
+// Activities at this public place that are pursuits (craft, learning, art,
+// practice — not everyday errands or transit; E4d). Explicit `discovery.pursuits`
+// (including `[]` for everyday-only places like minibus stops or kiosks) is
+// authoritative; falls back to `affordances` only for uncurated legacy venues.
+export function pursuitsOf(place){
+  if(Array.isArray(place?.discovery?.pursuits))return place.discovery.pursuits;
+  if(Array.isArray(place?.pursuits))return place.pursuits;
+  return Array.isArray(place?.affordances)?place.affordances:[];
+}
+
 // Curating a venue is not changing its attested physical identity.
 export function setWorldPublicPlaceDiscovery(db,{placeRef,discovery}={}){
-  if(getWorldPublicPlace(db,placeRef)===null){
+  const existing=getWorldPublicPlace(db,placeRef);
+  if(existing===null){
     throw new TypeError("discovery requires an admitted public World place");
   }
   if(discovery!==null){
@@ -477,12 +488,24 @@ export function setWorldPublicPlaceDiscovery(db,{placeRef,discovery}={}){
     const keys=Object.keys(discovery);
     const required=["description","lastRecommendedAt","listed"];
     if(required.some(key=>!keys.includes(key))
-      ||keys.some(key=>!required.includes(key)&&!["openingHours","programs","shelves","kind"].includes(key))){
-      throw new TypeError("discovery requires listed, description and lastRecommendedAt (and may add openingHours, programs, shelves and kind)");
+      ||keys.some(key=>!required.includes(key)&&!["openingHours","programs","shelves","kind","pursuits"].includes(key))){
+      throw new TypeError("discovery requires listed, description and lastRecommendedAt (and may add openingHours, programs, shelves, kind and pursuits)");
     }
     if(typeof discovery.listed!=="boolean")throw new TypeError("discovery listed must be boolean");
     text("discovery description",discovery.description);
     if(discovery.kind!==undefined&&discovery.kind!==null)text("discovery kind",discovery.kind,80);
+    if(discovery.pursuits!==undefined){
+      if(!Array.isArray(discovery.pursuits)||discovery.pursuits.length>8
+        ||discovery.pursuits.some(item=>typeof item!=="string"||!item.trim())){
+        throw new TypeError("discovery pursuits must be a bounded list of place activities");
+      }
+      const offered=new Set(existing.affordances??[]);
+      for(const item of discovery.pursuits){
+        if(!offered.has(item.trim())){
+          throw new TypeError(`discovery pursuit "${item.trim()}" is not one of this place's affordances`);
+        }
+      }
+    }
     if(typeof discovery.lastRecommendedAt!=="string"
       ||!/^\d{4}-\d{2}-\d{2}$/u.test(discovery.lastRecommendedAt)
       ||!Number.isFinite(Date.parse(discovery.lastRecommendedAt+"T00:00:00Z"))){
@@ -494,6 +517,9 @@ export function setWorldPublicPlaceDiscovery(db,{placeRef,discovery}={}){
   // What it keeps to read, as the Library's shelf profiles (venue-shelves.mjs).
   if(discovery?.shelves!==undefined)schedule.shelves=normalizeShelves(discovery.shelves);
   if(typeof discovery?.kind==="string"&&discovery.kind.trim()!=="")schedule.kind=discovery.kind.trim();
+  if(discovery?.pursuits!==undefined){
+    schedule.pursuits=[...new Set(discovery.pursuits.map(item=>item.trim()))];
+  }
   const json=discovery===null?"null":canonicalJson({
     listed:discovery.listed,description:discovery.description.trim(),
     lastRecommendedAt:discovery.lastRecommendedAt,...schedule,

@@ -19,6 +19,7 @@
         "buy a quick snack",
         "meet neighbours"
       ],
+      "pursuits": [],
       "openingHours": [
         {
           "days": [
@@ -48,6 +49,7 @@
         "get bottled water",
         "ask local news"
       ],
+      "pursuits": [],
       "openingHours": [
         {
           "days": [
@@ -77,6 +79,7 @@
         "sit with neighbours",
         "wait for transport"
       ],
+      "pursuits": [],
       "openingHours": [
         {
           "days": [
@@ -106,6 +109,7 @@
         "compare prices",
         "chat with vendors"
       ],
+      "pursuits": [],
       "openingHours": [
         {
           "days": [
@@ -135,6 +139,7 @@
         "hear announcements",
         "meet neighbours"
       ],
+      "pursuits": [],
       "openingHours": [
         {
           "days": [
@@ -179,6 +184,7 @@
         "fill jerrycans",
         "exchange neighbourhood news"
       ],
+      "pursuits": [],
       "openingHours": [
         {
           "days": [
@@ -207,6 +213,7 @@
         "ask a pharmacist",
         "get basic health supplies"
       ],
+      "pursuits": [],
       "openingHours": [
         {
           "days": [

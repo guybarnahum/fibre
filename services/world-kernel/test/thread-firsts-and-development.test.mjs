@@ -658,3 +658,166 @@ test("metPeopleKeys and doneDoingKeys unify epoch-clamped meeting and doing hist
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("only curated pursuits record making doing-firsts, and listRecentPlaceStays collapses awake stays with indexed epoch-clamped queries", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fibre-pursuits-stays-"));
+  const dbPath = path.join(dir, "world.sqlite");
+  const storage = installedWorldStateStorage(dbPath);
+  const worldStore = openWorldStore(storage);
+  const livedNow = openLivedNowStore(storage);
+  const db = new DatabaseSync(dbPath);
+
+  try {
+    const tA = seedThread(worldStore, "thr_ps_a", "Surafel");
+    const workshop = livedNow.admitPublicPlace({
+      venueIdentity: "fixture:ps-workshop",
+      displayName: "Roadside Workshop",
+      streetAddress: "4 Gulele Rd",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.05,
+      long: 38.74,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "https://example.org/ps-workshop",
+      affordances: ["Chat with neighbours", "Repair a vehicle"],
+    });
+    livedNow.setPublicPlaceDiscovery({
+      placeRef: workshop.ref,
+      discovery: {
+        listed: false,
+        description: "Small roadside mechanics and metalwork row.",
+        lastRecommendedAt: "2026-12-22",
+        pursuits: ["Repair a vehicle"],
+      },
+    });
+    assert.throws(
+      () => livedNow.setPublicPlaceDiscovery({
+        placeRef: workshop.ref,
+        discovery: { listed: false, description: "Bad pursuit.", lastRecommendedAt: "2026-12-22", pursuits: ["Fly a plane"] },
+      }),
+      /not one of this place's affordances/u,
+    );
+
+    const busStop = livedNow.admitPublicPlace({
+      venueIdentity: "fixture:ps-bus",
+      displayName: "Main Road Minibus Stop",
+      streetAddress: "1 Gulele Rd",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.051,
+      long: 38.741,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "https://example.org/ps-bus",
+      affordances: ["Catch a minibus"],
+    });
+    livedNow.setPublicPlaceDiscovery({
+      placeRef: busStop.ref,
+      discovery: { listed: false, description: "Busy minibus stop.", lastRecommendedAt: "2026-12-22", pursuits: [] },
+    });
+
+    // Everyday doings on curated venues do NOT record making firsts; pursuits DO.
+    enactAt(livedNow, tA, busStop.ref, {
+      startAt: "2026-12-22T08:00:00.000Z",
+      endAt: "2026-12-22T08:30:00.000Z",
+      activity: "Catching a minibus.",
+      doing: "Catch a minibus",
+    });
+    assert.equal(livedNow.doneDoingKeys(tA.threadId).size, 0, "everyday transit activity does not record a doing first");
+
+    // Two consecutive awake stops at workshop collapse into one stay; first is everyday, second is a pursuit.
+    enactAt(livedNow, tA, workshop.ref, {
+      startAt: "2026-12-22T09:00:00.000Z",
+      endAt: "2026-12-22T10:00:00.000Z",
+      activity: "Chatting outside.",
+      doing: "Chat with neighbours",
+    });
+    assert.equal(livedNow.doneDoingKeys(tA.threadId).size, 0, "everyday chatting at workshop does not record a doing first");
+
+    enactAt(livedNow, tA, workshop.ref, {
+      startAt: "2026-12-22T10:00:00.000Z",
+      endAt: "2026-12-22T12:00:00.000Z",
+      activity: "Helping fix an alternator.",
+      doing: "Repair a vehicle",
+    });
+    assert.deepEqual([...livedNow.doneDoingKeys(tA.threadId)], [doingKey("Repair a vehicle")],
+      "curated pursuit records doing first");
+
+    // Asleep situation is excluded from awake place stays.
+    const sleepPlanId = livedPlanId({ subjectThreadId: tA.threadId, kind: "personal", authoredAt: "2026-12-22T22:00:00.000Z" });
+    livedNow.recordPlan({
+      planId: sleepPlanId,
+      kind: "personal",
+      subjectThreadId: tA.threadId,
+      owner: { partyId: tA.threadId, kind: "thread" },
+      authoredAt: "2026-12-22T22:00:00.000Z",
+      horizonStart: "2026-12-22T22:00:00.000Z",
+      horizonEnd: "2026-12-23T06:00:00.000Z",
+      sourceReferences: [tA.provenance.lastEventId, workshop.ref],
+      cognition: { provider: "fixture", modelId: "firsts-test", providerRequestId: null },
+      stops: [{
+        startAt: "2026-12-22T22:00:00.000Z",
+        endAt: "2026-12-23T06:00:00.000Z",
+        physicalPlaceRef: workshop.ref,
+        mediatedContext: null,
+        activity: "Sleeping.",
+        outwardActivity: "sleeping",
+        wakefulness: "asleep",
+        purpose: "Rest.",
+        companionRefs: [],
+        travelFromPrevious: null,
+      }],
+    });
+    livedNow.enactCurrentSituation({
+      situationId: livedSituationId({ threadId: tA.threadId, at: "2026-12-22T22:00:00.000Z" }),
+      threadId: tA.threadId,
+      establishedAt: "2026-12-22T22:00:00.000Z",
+      observation: {
+        phase: "at_place",
+        location: { kind: "place", placeRef: workshop.ref },
+        mediatedContext: null,
+        activity: "Sleeping.",
+        outwardActivity: "sleeping",
+        wakefulness: "asleep",
+        reason: "Rest.",
+        participantRefs: [],
+        evidenceRefs: [tA.provenance.lastEventId, workshop.ref],
+      },
+    });
+
+    const stays = livedNow.listRecentPlaceStays(tA.threadId, {
+      since: "2026-12-22T00:00:00.000Z",
+      before: "2026-12-23T06:00:00.000Z",
+    });
+    assert.equal(stays.length, 2, "busStop (1 stay) + two consecutive workshop stops collapsed (1 stay); asleep excluded");
+    assert.equal(stays[0].placeRef, busStop.ref);
+    assert.equal(stays[1].placeRef, workshop.ref);
+    assert.equal(stays[1].situationIds.length, 2);
+    assert.equal(stays[1].startAt, "2026-12-22T09:00:00.000Z");
+    assert.equal(stays[1].endAt, "2026-12-22T22:00:00.000Z");
+
+    const stayPlan = db.prepare(`
+      EXPLAIN QUERY PLAN
+      SELECT situation_id,thread_id,established_at,record_json,record_digest
+      FROM current_situation_records
+      WHERE thread_id=? AND established_at>=? AND established_at<=?
+      ORDER BY established_at DESC,situation_id DESC LIMIT 64
+    `).all(tA.threadId, "2026-12-22T00:00:00.000Z", "2026-12-23T06:00:00.000Z").map((r) => r.detail).join(" | ");
+    assert.doesNotMatch(stayPlan, /\bSCAN\b/u);
+    assert.doesNotMatch(stayPlan, /TEMP B-TREE/u);
+
+    // Re-genesis epoch clamps stays cleanly.
+    retractThreadForPilotReGenesis({ storage, threadId: tA.threadId, retractedAt: "2026-12-23T06:00:01.000Z" });
+    assert.equal(
+      livedNow.listRecentPlaceStays(tA.threadId, { since: "2026-12-22T00:00:00.000Z", before: "2026-12-23T12:00:00.000Z" }).length,
+      0,
+      "prior-life stays are clamped at life epoch",
+    );
+  } finally {
+    db.close();
+    livedNow.close();
+    worldStore.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

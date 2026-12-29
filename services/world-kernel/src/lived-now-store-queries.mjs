@@ -24,7 +24,7 @@ import {
   assertId,
   assertIsoTimestamp,
 } from "./persistence-common.mjs";
-import { worldSchemaReady, worldTableExists } from "./world-state-storage.mjs";
+import { threadLifeEpoch, worldSchemaReady, worldTableExists } from "./world-state-storage.mjs";
 import {
   genesisContextLocations,
   isModernGenesisPlace,
@@ -327,6 +327,61 @@ export function listRecentSituations(database, requireThread, threadId, { limit 
     FROM current_situation_records WHERE thread_id=?
     ORDER BY established_at DESC,situation_id DESC LIMIT ?
   `).all(threadId, limit).map((row) => situationFromRow(row));
+}
+
+// Epoch-clamped, bounded awake place stays in `[since, before]` for
+// experience-potential estimation (E4c). Uses `idx_current_situation_thread_time`
+// (`ORDER BY established_at DESC LIMIT ?`), skips `in_transit` and `asleep`,
+// and collapses consecutive awake situations at the same `placeRef` into one stay.
+export function listRecentPlaceStays(database, requireThread, threadId, { since, before, limit = 64 } = {}) {
+  requireThread(threadId);
+  assertIsoTimestamp("recent place stays since", since);
+  assertIsoTimestamp("recent place stays before", before);
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 96) {
+    throw new TypeError("recent place stays limit must be 1-96");
+  }
+  const epoch = threadLifeEpoch(database, threadId);
+  const floor = epoch !== null && epoch > since ? epoch : since;
+  if (floor > before) return Object.freeze([]);
+  const trusted = worldSchemaReady(database);
+  const desc = database.prepare(`
+    SELECT situation_id,thread_id,established_at,record_json,record_digest
+    FROM current_situation_records
+    WHERE thread_id=? AND established_at>=? AND established_at<=?
+    ORDER BY established_at DESC,situation_id DESC LIMIT ?
+  `).all(threadId, floor, before, limit).map((row) => situationFromRow(row, trusted));
+  const timeline = desc.reverse();
+  if (timeline.length < limit && (timeline.length === 0 || timeline[0].establishedAt > floor)) {
+    const opening = getSituationAt(database, requireThread, threadId, floor);
+    if (opening !== null && (epoch === null || opening.establishedAt >= epoch)) {
+      timeline.unshift(opening);
+    }
+  }
+  const stays = [];
+  for (let i = 0; i < timeline.length; i += 1) {
+    const sit = timeline[i];
+    const nextAt = i + 1 < timeline.length ? timeline[i + 1].establishedAt : before;
+    const isAwakePlace = sit.phase === "at_place"
+      && sit.location?.kind === "place"
+      && sit.wakefulness !== "asleep";
+    if (!isAwakePlace) continue;
+    const startAt = sit.establishedAt < floor ? floor : sit.establishedAt;
+    const endAt = nextAt > before ? before : nextAt;
+    if (endAt < startAt) continue;
+    const prev = stays.at(-1);
+    if (prev && prev.placeRef === sit.location.placeRef && prev.endAt === startAt) {
+      prev.endAt = endAt;
+      prev.situationIds.push(sit.situationId);
+    } else {
+      stays.push({ placeRef: sit.location.placeRef, startAt, endAt, situationIds: [sit.situationId] });
+    }
+  }
+  return Object.freeze(stays.map((stay) => Object.freeze({
+    placeRef: stay.placeRef,
+    startAt: stay.startAt,
+    endAt: stay.endAt,
+    situationIds: Object.freeze(stay.situationIds),
+  })));
 }
 
 export function listCurrentSituations(database, { at, livingOnly = false, includeLifeContinuity = false } = {}) {
