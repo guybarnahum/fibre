@@ -263,6 +263,7 @@ export function createWorldEnvironmentEvolution({
                 modelAdapter,
                 onExperienceQueued,
                 worldReader,
+                livedNowStore,memoryStore,
               });
               if(attention.outcome==="noticed")noticed+=1;
             }

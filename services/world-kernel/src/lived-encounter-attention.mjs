@@ -7,6 +7,10 @@ import { stableSemanticStatesForPrompt } from "./semantic-state.mjs";
 import { queueThreadExperienceConsolidation } from "./lived-experience-consolidation-queue.mjs";
 import { recognitionOf } from "./encounters.mjs";
 import { HAPPENINGS, HAPPENING_WORDS } from "#core/src/happening.mjs";
+import { feltLedgerRows } from "#core/src/development.mjs";
+import { feltIntensity as feltIntensityOf } from "#core/src/felt-intensity.mjs";
+import { livedRegulationForLivedHistory } from "./lived-now-regulation.mjs";
+import { feltSocialBody } from "./interoceptive-cognition.mjs";
 import {
   assertExactKeys,
   assertId,
@@ -194,6 +198,8 @@ export function recognitionFor({thread,worldReader,situatedLifeStore=null,experi
   }).knownAs;
 }
 
+const laterOf=(a,b)=>typeof b==="string"&&Date.parse(b)>Date.parse(a)?b:a;
+
 // One thing the world did to this Thread itself, as its own live happening
 // (subject self, by whom or none); the safety percept reads these.
 export function recordOwnHurt({experienceStore,threadId,hurt,at,sourceRef,evidenceRef}){
@@ -221,11 +227,23 @@ export async function admitEncounterAttention({
   worldReader=null,
   situatedLifeStore=null,
   peopleInIt=[],
+  livedNowStore=null,
+  memoryStore=null,
 }){
   let attention=experienceStore.getThreadEncounterAttention(
     thread.threadId,encounterStory.encounterId,
   );
   if(attention===null){
+    // Its own Body, when the World can read it here: how it comes to the
+    // occasion colours what it makes of it, and how the occasion moved it is
+    // kept for its development, as every lived moment is (One Body; E3).
+    const bodyAt=livedNowStore===null||typeof livedNowStore.listRecentSituations!=="function"?null
+      :(asOf)=>livedRegulationForLivedHistory({thread,livedNowStore,currentSituation:situation,experienceStore,memoryStore,asOf});
+    const concerned=new Set([...peopleInIt.map(person=>person.entityRef),
+      ...(situation.location?.placeRef?[situation.location.placeRef]:[])]);
+    const before=bodyAt===null?null:bodyAt(laterOf(encounterStory.occurredAt,situation.establishedAt));
+    if(before!==null&&body.length===0)body=feltSocialBody(before);
+    if(before!==null&&feltIntensity===null)feltIntensity=feltIntensityOf(before,{concerned});
     const appraisal=await appraiseEncounterAttention({
       thread,situation,encounterStory,semanticStates,memories,body,modelAdapter,selfRole,venueName,
       knownAs:recognitionFor({thread,worldReader,situatedLifeStore,experienceStore,
@@ -256,6 +274,11 @@ export async function admitEncounterAttention({
         sourceRef:encounterStory.encounterId,asOf:encounterStory.occurredAt,
       });
     }
+    const after=bodyAt===null||appraisal.outcome!=="noticed"?null
+      :bodyAt(new Date(Date.parse(laterOf(encounterStory.occurredAt,situation.establishedAt))+1).toISOString());
+    const rows=after===null?[]:feltLedgerRows(after,{at:encounterStory.occurredAt,channel:"lived",
+      sourceRef:attention.experience?.experienceId??encounterStory.encounterId,concerned});
+    if(rows.length>0)experienceStore.appendFeltLedgerRows?.(thread.threadId,rows,{recordedAt:encounterStory.occurredAt});
   }
   if(attention.outcome==="noticed"){
     await queueThreadExperienceConsolidation({

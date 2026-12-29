@@ -326,6 +326,7 @@ export function createEnvironmentalEncounterService({
           onExperienceQueued,
           worldReader,
           situatedLifeStore,
+          livedNowStore,memoryStore,
         });
         if(observer.thread.threadId===input.threadId)attention=received;
         observed.push({threadId:observer.thread.threadId,outcome:received.outcome});

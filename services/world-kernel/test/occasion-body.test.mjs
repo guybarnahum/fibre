@@ -1,0 +1,104 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { installedWorldStateStorage } from "./support/world-state-storage-fixture.mjs";
+import { openWorldStore } from "../src/persistence.mjs";
+import { openLivedExperienceStore } from "../src/lived-experience-store.mjs";
+import { admitEncounterAttention } from "../src/lived-encounter-attention.mjs";
+
+const MINA = JSON.parse(readFileSync(new URL("../../../fixtures/threads/mina.thread.json", import.meta.url), "utf8"));
+
+const at = "2026-12-22T14:00:00.000Z";
+const situation = Object.freeze({
+  situationId: "sit_occasion_body",
+  establishedAt: "2026-12-22T13:00:00.000Z",
+  provenance: "world_enacted",
+  wakefulness: "awake",
+  activity: "Walking down a busy street.",
+  location: { kind: "place", placeRef: "wpl_occasion_street" },
+});
+const story = Object.freeze({
+  encounterId: "enc_occasion_body",
+  occurredAt: at,
+  story: { setting: "A busy street.", beats: [{ kind: "action", text: "A cart loses its load across the road." }] },
+});
+
+// An occasion admitted through the store as the World admits one, with the
+// attention record kept in the test (no encounter story table needed).
+function world(name) {
+  const dir = mkdtempSync(join(tmpdir(), `fibre-occasion-${name}-`));
+  const storage = installedWorldStateStorage(join(dir, "world.sqlite"));
+  const worldStore = openWorldStore(storage);
+  const real = openLivedExperienceStore(storage);
+  const thread = structuredClone(MINA);
+  thread.threadId = `thr_occasion_${name}`;
+  thread.provenance.lastEventId = `evt_occasion_${name}`;
+  worldStore.seedThread(thread);
+  const experienceStore = new Proxy(real, {
+    get(target, prop) {
+      if (prop === "getThreadEncounterAttention") return () => null;
+      if (prop === "recordThreadEncounterAttention") return (candidate) => ({ ...candidate,
+        experience: candidate.outcome === "noticed" ? { experienceId: `exp_occasion_${name}`, threadId: candidate.threadId } : null });
+      if (prop === "queueThreadExperienceConsolidation") return () => ({ threadId: thread.threadId });
+      const value = target[prop];
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+  const here = { ...situation, threadId: thread.threadId };
+  const livedNowStore = {
+    getSituation: () => structuredClone(here),
+    getSituationAt: () => structuredClone(here),
+    getPreviousSituation: () => null,
+    listRecentSituations: () => [structuredClone(here)],
+    threadLifeRests: () => false,
+    getWorldPlace: () => ({ affordances: [], physicalVenue: { ref: "venue_occasion_street", displayName: "A street" } }),
+  };
+  const close = () => { real.close(); worldStore.close(); rmSync(dir, { recursive: true, force: true }); };
+  return { thread, here, real, experienceStore, livedNowStore, close };
+}
+
+const shaken = {
+  provider: "fixture", modelId: "fixture-attention",
+  async invoke({ input }) {
+    return {
+      output: { outcome: "noticed", experienceText: "The cart came apart right beside me.", passedReason: null,
+        safety: { happened: "in_danger", by: "none", account: "A cart's load nearly struck me." } },
+      provenance: { provider: "fixture", modelId: "fixture-attention", seenBody: input.body },
+    };
+  },
+};
+
+test("an occasion in the World is met by the Thread's own Body and what it did to the Body is kept for development", async () => {
+  const lived = world("lived");
+  try {
+    let seenBody = null;
+    const adapter = { ...shaken, async invoke(call) { seenBody = call.input.body; return shaken.invoke(call); } };
+    const attention = await admitEncounterAttention({
+      thread: lived.thread, situation: lived.here, encounterStory: story,
+      experienceStore: lived.experienceStore, modelAdapter: adapter,
+      livedNowStore: lived.livedNowStore, memoryStore: null,
+    });
+    assert.equal(attention.outcome, "noticed");
+    assert.ok(Array.isArray(seenBody), "the appraisal was given the Body in words");
+    const ledger = lived.real.listFeltLedger(lived.thread.threadId);
+    assert.ok(ledger.some((row) => row.family === "safety_threat" && row.channel === "lived"),
+      "a danger lived in the World moves the safety urge, and that is kept");
+    assert.ok(ledger.every((row) => row.sourceRef === "exp_occasion_lived"));
+  } finally {
+    lived.close();
+  }
+
+  const unread = world("unread");
+  try {
+    await admitEncounterAttention({
+      thread: unread.thread, situation: unread.here, encounterStory: story,
+      experienceStore: unread.experienceStore, modelAdapter: shaken,
+    });
+    assert.equal(unread.real.listFeltLedger(unread.thread.threadId).length, 0,
+      "where the World cannot read the Body here, nothing is kept");
+  } finally {
+    unread.close();
+  }
+});

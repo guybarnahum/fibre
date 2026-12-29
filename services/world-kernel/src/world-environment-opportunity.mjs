@@ -532,7 +532,7 @@ export function createWorldEnvironmentOpportunity({
                   ?memoryStore.listCurrentMemories(presence.threadId,{inMind:"background",
                     limit:6,newestFirst:true,
                   }):[],
-                experienceStore,modelAdapter,onExperienceQueued,worldReader,
+                experienceStore,modelAdapter,onExperienceQueued,worldReader,livedNowStore,memoryStore,
                 peopleInIt:(decision.featuringAs??[]).map((person,index)=>({key:`p${index+1}`,as:person.as,entityRef:person.entityRef})),
               });
               if(attention.outcome==="noticed")noticed+=1;
