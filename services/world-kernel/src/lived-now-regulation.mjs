@@ -32,13 +32,14 @@ import {
   collectSocialContactEvidence,
   explorationContinuityForLivedHistory,
 } from "./lived-now-regulation-evidence.mjs";
-import { cachedExperienceStore, createBodyReadCache } from "./body-read-cache.mjs";
+import { cachedExperienceStore, createBodyReadCache, invalidateBodyReadCache } from "./body-read-cache.mjs";
+import { isWorldPersonEntity } from "./encounters.mjs";
 import { stabilityPercept } from "./stability-body.mjs";
 import { meetingPercept } from "./meeting-body.mjs";
 import { configureLivingLoop } from "./living-loop-policy.mjs";
 import { safetyPercept } from "./safety-body.mjs";
 
-export { classifyExplorationContinuity, createBodyReadCache, explorationContinuityForLivedHistory };
+export { classifyExplorationContinuity, createBodyReadCache, explorationContinuityForLivedHistory, invalidateBodyReadCache };
 
 let organismPolicy=DEFAULT_ORGANISM_POLICY;
 // How much of missing someone a bond keeps after long apart: the species'
@@ -270,15 +271,44 @@ function regardForThread({thread,otherThreadId,experienceStore,at,readCache=null
   return value;
 }
 
+const HOME_DOORS=Object.freeze(["time","place","care"]);
+const NEAR_DOORS=Object.freeze(["place","conversation"]);
+
+function isOwnHouseholdRef({threadId,entityRef,household,experienceStore}){
+  if(typeof household==="boolean")return household;
+  if(!entityRef.startsWith("world_person:person_hh_"))return false;
+  if(typeof experienceStore?.getWorldPersonChildhoodHistory==="function"){
+    return experienceStore.getWorldPersonChildhoodHistory(threadId,entityRef)!==null;
+  }
+  return true;
+}
+
+function regardForOtherPerson({thread,otherRef,experienceStore,livedNowStore=null,at,readCache=null,development=null}){
+  const compute=()=>regardOfOther({experienceStore,livedNowStore,threadId:thread.threadId,other:otherRef,at,
+    trustLocus:locusOf(thread,"trust",development),standingLocus:locusOf(thread,"standing",development),
+    attachmentLocus:locusOf(thread,"attachment_proximity",development)});
+  if(!readCache)return compute();
+  const key=`${thread.threadId}\0${otherRef}\0${at}`;
+  if(readCache.regard.has(key))return readCache.regard.get(key);
+  const value=compute();
+  readCache.regard.set(key,value);
+  return value;
+}
+
 // The regard, and the doors open between them, that the Body's bond reads.
-// Supports both Thread counterparties (`thr_...`) and opted-in returning human
-// visitors (`human:person_...`, ADR-0045 / G4.3 K2) on the one Body path.
-function regardWithDoors({thread,otherThreadId,experienceStore,at,readCache=null}){
+// Supports Thread counterparties (`thr_...`), returning human visitors
+// (`human:person_...`, ADR-0045 / G4.3 K2), and World people (`world_person:...`:
+// household members and place regulars) on the one Body path.
+function regardWithDoors({thread,otherThreadId,household=undefined,experienceStore,livedNowStore=null,at,readCache=null,development=null}){
   if(typeof otherThreadId==="string"&&otherThreadId.startsWith("human:")){
-    const regard=regardOfOther({experienceStore,threadId:thread.threadId,other:otherThreadId,at,
-      trustLocus:trustLocus(thread),standingLocus:standingLocus(thread),
-      attachmentLocus:locusOf(thread,"attachment_proximity")});
+    const regard=regardForOtherPerson({thread,otherRef:otherThreadId,experienceStore,livedNowStore,at,readCache,development});
     return {...regard,doors:regard.knowing>0?READING_DOORS:[]};
+  }
+  if(isWorldPersonEntity(otherThreadId)){
+    const regard=regardForOtherPerson({thread,otherRef:otherThreadId,experienceStore,livedNowStore,at,readCache,development});
+    const doors=regard.knowing<=0?[]
+      :isOwnHouseholdRef({threadId:thread.threadId,entityRef:otherThreadId,household,experienceStore})?HOME_DOORS:NEAR_DOORS;
+    return {...regard,doors};
   }
   return {...regardForThread({thread,otherThreadId,experienceStore,at,readCache}),
     doors:experienceStore.listOpenDoors?.(thread.threadId,otherThreadId,{before:at})??[]};
@@ -322,9 +352,9 @@ const LIFE_UNKNOWN_ABOVE=0.4;
 export const lifeKnownFrom=(told)=>1-2**(-Math.max(0,told)/3);
 const lifeUnknownOf=(regard,told)=>regard.knowing*(1-lifeKnownFrom(told));
 const rounded=(value)=>Math.round(value*1e6)/1e6;
-function peoplePercept({thread,people=[],experienceStore,memoryStore=null,at,known=null,self=null,readCache=null,toldOfLife=null}){
+function peoplePercept({thread,people=[],experienceStore,livedNowStore=null,memoryStore=null,at,known=null,self=null,readCache=null,toldOfLife=null,development=null}){
   const regards=people.slice(0,4).filter(person=>person.threadId!==thread.threadId).map(person=>({person,
-    regard:known??regardWithDoors({thread,otherThreadId:person.threadId,experienceStore,at,readCache})}));
+    regard:known??regardWithDoors({thread,otherThreadId:person.threadId,household:person.household,experienceStore,livedNowStore,at,readCache,development})}));
   if(regards.length===0)return null;
   const attachment=locusOf(thread,"attachment_proximity");
   let apart=null;
@@ -508,7 +538,7 @@ export function livedRegulationForLivedHistory({
   const self=store===null?null:selfOf({thread,experienceStore:store,at:asOf,readCache:cache});
   const weariness=store===null?0:wearyOf({thread,experienceStore:store,at:asOf});
   const people=store===null||perceivedPeople.length===0?null:peoplePercept({
-    thread,people:perceivedPeople,experienceStore:store,memoryStore,at:asOf,self,readCache:cache,
+    thread,people:perceivedPeople,experienceStore:store,livedNowStore,memoryStore,at:asOf,self,readCache:cache,development,
   });
   const livedLately=store===null?{}:latelyLivedByFamily({
     experienceStore:store,threadId:thread.threadId,at:asOf,self,bonds:people?.bonds??[],trust:people?.trust??[],
@@ -624,11 +654,11 @@ export function socialBodyBeforeTalk({thread,otherThreadId,experienceStore,asOf,
 
 // How this Thread's Body takes the people it perceives now: how far it
 // trusts each, and curiosity toward anyone it hardly knows.
-export function bodyTowardPeople({thread,people,experienceStore,memoryStore=null,asOf,readCache=null}){
+export function bodyTowardPeople({thread,people,experienceStore,livedNowStore=null,memoryStore=null,asOf,readCache=null}){
   const cache=readCache??createBodyReadCache();
   const store=cachedExperienceStore(experienceStore,cache);
   const self=selfOf({thread,experienceStore:store,at:asOf,readCache:cache});
-  const percept=peoplePercept({thread,people,experienceStore:store,memoryStore,at:asOf,self,readCache:cache});
+  const percept=peoplePercept({thread,people,experienceStore:store,livedNowStore,memoryStore,at:asOf,self,readCache:cache});
   if(percept===null)return null;
   const {standingPeople,urgeTriggers,memoryJoy:_mj,...rest}=percept;
   return evaluateIntrinsicRegulation({threadId:thread.threadId,where:"toward people",

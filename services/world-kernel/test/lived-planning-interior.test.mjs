@@ -1061,14 +1061,33 @@ test("dormant Flight Plan cognition cannot request a destination outside its his
 }));
 
 test("a known public place never yet been to is marked for the planning Body; home and visited places are not", () => {
+  let publicReads = 0;
   const venues = { wpl_a:"venue_a", wpl_b:"venue_b" };
   const livedNowStore = {
     visitedPlaceKeys: () => new Set(["venue_a"]),
-    getPublicPlace: (ref) => (venues[ref] ? { physicalVenue:{ ref:venues[ref] } } : null),
+    getPublicPlace: (ref) => {
+      publicReads += 1;
+      return venues[ref] ? { physicalVenue:{ ref:venues[ref] } } : null;
+    },
   };
   const neverBeen = neverBeenHereFor({ threadId:"thr_x", livedNowStore });
   assert.equal(neverBeen({ ref:"wpl_a" }), false);
   assert.equal(neverBeen({ ref:"wpl_b" }), true);
   assert.equal(neverBeen({ ref:"place.home" }), false);
   assert.equal(neverBeenHereFor({ threadId:"thr_x", livedNowStore:{} })({ ref:"wpl_b" }), false);
+
+  // With the per-plan placeCache from resolvePlaces, marking performs 0 getPublicPlace reads.
+  publicReads = 0;
+  const placeCache = new Map([
+    ["thr_x\0wpl_a", { ref:"wpl_a", place:{ placeKind:"public_venue", physicalVenue:{ ref:"venue_a" } } }],
+    ["thr_x\0wpl_b", { ref:"wpl_b", place:{ placeKind:"public_venue", physicalVenue:{ ref:"venue_b" } } }],
+    ["thr_x\0wpl_home", { ref:"wpl_home", place:{ placeKind:"place", physicalVenue:null } }],
+    ["thr_x\0place.home", { ref:"place.home", place:null }],
+  ]);
+  const cachedNeverBeen = neverBeenHereFor({ threadId:"thr_x", livedNowStore, placeCache });
+  assert.equal(cachedNeverBeen({ ref:"wpl_a" }), false);
+  assert.equal(cachedNeverBeen({ ref:"wpl_b" }), true);
+  assert.equal(cachedNeverBeen({ ref:"wpl_home" }), false);
+  assert.equal(cachedNeverBeen({ ref:"place.home" }), false);
+  assert.equal(publicReads, 0, "per-plan placeCache eliminates redundant getPublicPlace lookups");
 });

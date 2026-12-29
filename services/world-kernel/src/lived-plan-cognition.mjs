@@ -162,13 +162,18 @@ function planningPlaceFromWorld(reference, place) {
 
 // A known public place it has never been to in this life (exploration E1):
 // what is new and within reach, for a restless Body to find. Its first visit
-// is kept by the venue it stands in, as the World records arrivals.
-export function neverBeenHereFor({ threadId, livedNowStore }) {
+// is kept by the venue it stands in, as the World records arrivals. Reuses the
+// per-plan `placeCache` populated by `resolvePlaces` so marking adds 0 SQL reads.
+export function neverBeenHereFor({ threadId, livedNowStore, placeCache = null }) {
   if (typeof livedNowStore?.visitedPlaceKeys !== "function") return () => false;
   const visited = livedNowStore.visitedPlaceKeys(threadId);
   return (place) => {
-    const venue = livedNowStore.getPublicPlace?.(place.ref)?.physicalVenue?.ref ?? null;
-    return venue !== null && !visited.has(venue);
+    const cached = placeCache instanceof Map ? placeCache.get(`${threadId}\0${place.ref}`) : undefined;
+    const worldPlace = cached !== undefined
+      ? (cached?.place?.placeKind === "public_venue" ? cached.place : null)
+      : (livedNowStore.getPublicPlace?.(place.ref) ?? null);
+    const venue = worldPlace?.physicalVenue?.ref ?? null;
+    return venue !== null && !visited.has(venue) && !visited.has(place.ref);
   };
 }
 
@@ -549,7 +554,7 @@ export async function formPersonalLivedPlan({
   const dailyRhythm = timeZone === null
     ? null
     : projectDailyRhythm(thread?.genome?.runtimeBaselines ?? {});
-  const neverBeen = neverBeenHereFor({ threadId, livedNowStore:sourceStores.livedNowStore });
+  const neverBeen = neverBeenHereFor({ threadId, livedNowStore:sourceStores.livedNowStore, placeCache });
   const cognition = await runInteriorCognition({
     threadId,
     at:authoredAt,

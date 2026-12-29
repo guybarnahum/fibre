@@ -20,10 +20,79 @@ const SIMPLE_CACHE_METHODS = new Set([
   "heldQuestions",
   "readingContacts",
   "listRecentFirsts",
+  "listLiveHappenings",
+  "countToldOfLife",
+  "getWorldPersonChildhoodHistory",
+  "childhoodRegardOf",
+  "childhoodActsOf",
+  "listWorldPersonTones",
+  "listRecentOccurrenceStories",
 ]);
+
+const MAX_REUSE_DELTA_MS = 10 * 60_000;
 
 function stableKey(args) {
   return JSON.stringify(args);
+}
+
+function normalizeReuseWindow(window) {
+  if (!window || typeof window !== "object") return null;
+  const fromMs = Date.parse(window.from);
+  const toMs = Date.parse(window.to);
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs)) return null;
+  const deltaMs = toMs - fromMs;
+  if (deltaMs < 0 || deltaMs > MAX_REUSE_DELTA_MS) return null;
+  return { from: window.from, to: window.to, deltaMs };
+}
+
+function shiftOptionsWindows(options, reuse) {
+  if (!reuse || !options || typeof options !== "object" || Array.isArray(options)) return [];
+  if (options.until !== reuse.to && options.before !== reuse.to) return [];
+  const base = { ...options };
+  if (base.until === reuse.to) base.until = reuse.from;
+  if (base.before === reuse.to) base.before = reuse.from;
+  if (typeof base.since === "string" && reuse.deltaMs > 0) {
+    const sinceMs = Date.parse(base.since);
+    if (Number.isFinite(sinceMs)) {
+      return [base, { ...base, since: new Date(sinceMs - reuse.deltaMs).toISOString() }];
+    }
+  }
+  return [base];
+}
+
+function remapArgsCandidates(args, reuse) {
+  if (!reuse) return [];
+  let fixedChanged = false;
+  let rollingChanged = false;
+  const fixed = [];
+  const rolling = [];
+  for (const arg of args) {
+    if (arg === reuse.to) {
+      fixedChanged = true;
+      rollingChanged = true;
+      fixed.push(reuse.from);
+      rolling.push(reuse.from);
+      continue;
+    }
+    const variants = shiftOptionsWindows(arg, reuse);
+    if (variants.length > 0) {
+      fixedChanged = true;
+      fixed.push(variants[0]);
+      if (variants.length > 1) {
+        rollingChanged = true;
+        rolling.push(variants[1]);
+      } else {
+        rolling.push(variants[0]);
+      }
+      continue;
+    }
+    fixed.push(arg);
+    rolling.push(arg);
+  }
+  const out = [];
+  if (fixedChanged) out.push(fixed);
+  if (rollingChanged) out.push(rolling);
+  return out;
 }
 
 export function createBodyReadCache() {
@@ -33,8 +102,11 @@ export function createBodyReadCache() {
     self: new Map(),
     missing: new Map(),
     storeResults: new WeakMap(),
+    storeMethodMaps: new Set(),
     engagementRanges: new WeakMap(),
     storeProxies: new WeakMap(),
+    invalidatedMethods: new Set(),
+    reuseUnchangedFrom: null,
     // Where a Thread's home is from each place, its household, and present World people.
     homes: new Map(),
     household: new Map(),
@@ -45,7 +117,83 @@ export function createBodyReadCache() {
   };
 }
 
+// Selectively drop only the cache slices mutated by a live occasion or talk so
+// a post-occasion regulation frame reuses unchanged history (situations,
+// household, engagement, readings, learning, firsts, development).
+// Pass `reuseUnchangedFrom: { from, to }` (<= 10 min) when the post frame
+// advances `asOf` (e.g. +1 ms or +60 s) so untouched windowed queries at `to`
+// hit the cached results from `from` with 0 extra SQL reads.
+export function invalidateBodyReadCache(cache, {
+  liveHappenings = false,
+  regard = false,
+  tones = false,
+  stories = false,
+  firsts = false,
+  development = false,
+  all = false,
+  reuseUnchangedFrom = null,
+} = {}) {
+  if (!cache || typeof cache !== "object") return cache;
+  if (all) {
+    cache.regard?.clear();
+    cache.doors?.clear();
+    cache.self?.clear();
+    cache.missing?.clear();
+    cache.homes?.clear();
+    cache.household?.clear();
+    cache.placePeople?.clear();
+    cache.development?.clear();
+    cache.firsts?.clear();
+    cache.invalidatedMethods?.clear();
+    cache.reuseUnchangedFrom = null;
+    if (cache.storeMethodMaps instanceof Set) {
+      for (const methodMaps of cache.storeMethodMaps) methodMaps.clear();
+    }
+    return cache;
+  }
+  const dropMethods = [];
+  if (liveHappenings) dropMethods.push("listLiveHappenings");
+  if (regard) {
+    cache.regard?.clear();
+    cache.self?.clear();
+    dropMethods.push("listPerceivedRegard", "listRecentPerceivedRegard", "listPairActs", "listOpenDoors");
+  }
+  if (tones) {
+    cache.regard?.clear();
+    dropMethods.push("listWorldPersonTones");
+  }
+  if (stories) {
+    cache.regard?.clear();
+    cache.missing?.clear();
+    dropMethods.push("listRecentOccurrenceStories", "listSharedContact", "listSocialExposures");
+  }
+  if (firsts) {
+    cache.firsts?.clear();
+    dropMethods.push("listRecentFirsts", "listRecentFirstsByFlavour");
+  }
+  if (development) {
+    cache.development?.clear();
+  }
+  cache.invalidatedMethods = new Set(dropMethods);
+  cache.reuseUnchangedFrom = normalizeReuseWindow(reuseUnchangedFrom);
+  if (dropMethods.length > 0 && cache.storeMethodMaps instanceof Set) {
+    for (const methodMaps of cache.storeMethodMaps) {
+      for (const method of dropMethods) methodMaps.delete(method);
+    }
+  }
+  return cache;
+}
+
 function memoizedEngagementReadings(store, cache, threadId, options = {}) {
+  const reuse = cache.reuseUnchangedFrom;
+  if (reuse && !cache.invalidatedMethods?.has("listEngagementReadings")) {
+    for (const candidate of shiftOptionsWindows(options, reuse)) {
+      const prior = lookupEngagementReadings(store, cache, threadId, candidate);
+      if (prior !== undefined) return prior;
+    }
+  }
+  const hit = lookupEngagementReadings(store, cache, threadId, options);
+  if (hit !== undefined) return hit;
   const { since, until, limit = 48 } = options;
   let byThreadUntil = cache.engagementRanges.get(store);
   if (byThreadUntil === undefined) {
@@ -58,6 +206,18 @@ function memoizedEngagementReadings(store, cache, threadId, options = {}) {
     entries = [];
     byThreadUntil.set(bucketKey, entries);
   }
+  const rows = store.listEngagementReadings(threadId, options);
+  if (Array.isArray(rows)) {
+    entries.push({ since, limit, rows });
+  }
+  return rows;
+}
+
+function lookupEngagementReadings(store, cache, threadId, options = {}) {
+  const { since, until, limit = 48 } = options;
+  const byThreadUntil = cache.engagementRanges.get(store);
+  const entries = byThreadUntil?.get(`${threadId}\0${until}`);
+  if (!entries) return undefined;
   // `listEngagementReadings` returns `WHERE thread_id=? AND at>=? AND at<? ORDER BY at DESC LIMIT ?`.
   // Any cached call with `cached.since <= since` and `cached.limit >= limit` already contains the exact
   // newest rows in `[since, until)` unless a full-limit page ended on an exact-timestamp tie at `since`.
@@ -73,11 +233,7 @@ function memoizedEngagementReadings(store, cache, threadId, options = {}) {
       }
     }
   }
-  const rows = store.listEngagementReadings(threadId, options);
-  if (Array.isArray(rows)) {
-    entries.push({ since, limit, rows });
-  }
-  return rows;
+  return undefined;
 }
 
 export function cachedExperienceStore(experienceStore, cache) {
@@ -89,6 +245,7 @@ export function cachedExperienceStore(experienceStore, cache) {
   if (methodMaps === undefined) {
     methodMaps = new Map();
     cache.storeResults.set(experienceStore, methodMaps);
+    cache.storeMethodMaps?.add(methodMaps);
   }
 
   const proxy = new Proxy(experienceStore, {
@@ -98,8 +255,22 @@ export function cachedExperienceStore(experienceStore, cache) {
       if (prop === "listEngagementReadings") {
         return (threadId, options) => memoizedEngagementReadings(target, cache, threadId, options);
       }
-      if (prop === "getDevelopmentOffsets" || prop === "listRecentFirstsByFlavour") {
+      if (prop === "getDevelopmentOffsets") {
         return (threadId, options = {}) => value.call(target, threadId, { ...options, cache: options?.cache ?? cache });
+      }
+      if (prop === "listRecentFirstsByFlavour") {
+        return (threadId, options = {}) => {
+          const reuse = cache.reuseUnchangedFrom;
+          if (reuse && !cache.invalidatedMethods?.has("listRecentFirstsByFlavour")) {
+            for (const candidate of shiftOptionsWindows(options, reuse)) {
+              const shiftedKey = `${threadId}\0${candidate.since}\0${candidate.until}\0${candidate.limit ?? 48}`;
+              if (cache.firsts instanceof Map && cache.firsts.has(shiftedKey)) {
+                return cache.firsts.get(shiftedKey);
+              }
+            }
+          }
+          return value.call(target, threadId, { ...options, cache: options?.cache ?? cache });
+        };
       }
       if (SIMPLE_CACHE_METHODS.has(prop)) {
         return (...args) => {
@@ -110,6 +281,13 @@ export function cachedExperienceStore(experienceStore, cache) {
           }
           const key = stableKey(args);
           if (calls.has(key)) return calls.get(key);
+          const reuse = cache.reuseUnchangedFrom;
+          if (reuse && !cache.invalidatedMethods?.has(prop)) {
+            for (const candidate of remapArgsCandidates(args, reuse)) {
+              const remappedKey = stableKey(candidate);
+              if (calls.has(remappedKey)) return calls.get(remappedKey);
+            }
+          }
           const result = value.apply(target, args);
           calls.set(key, result);
           return result;

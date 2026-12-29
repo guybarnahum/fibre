@@ -4,7 +4,8 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { cachedExperienceStore, createBodyReadCache } from "../src/body-read-cache.mjs";
+import { cachedExperienceStore, createBodyReadCache, invalidateBodyReadCache } from "../src/body-read-cache.mjs";
+import { feltTowardPeople } from "../src/interoceptive-cognition.mjs";
 import {
   bodyTowardPeople,
   livedRegulationForLivedHistory,
@@ -417,6 +418,191 @@ test("storage-level read trims memoize threadLifeEpoch with write invalidation, 
     } finally {
       rawDb.close();
     }
+  } finally {
+    experience?.close();
+    livedNow?.close();
+    world?.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("world_person regard reaches the Body via regardWithDoors, and invalidateBodyReadCache drops only mutated slices", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fibre-world-person-regard-"));
+  let world = null;
+  let livedNow = null;
+  let experience = null;
+  try {
+    const dbPath = join(dir, "world.sqlite");
+    const storage = localWorldStateStorage(dbPath);
+    installWorldSchemas(storage);
+    world = openWorldStore(storage);
+    livedNow = openLivedNowStore(storage);
+    experience = openLivedExperienceStore(storage);
+
+    const thread = structuredClone(baseSeed);
+    thread.threadId = "thr_wp_regard_a";
+    thread.identity.name = "Abebe";
+    world.seedThread(thread, { commandId: "cmd_seed_wp_a", occurredAt: "2026-12-01T08:00:00.000Z" });
+    const seeded = world.getThread(thread.threadId);
+
+    const home = livedNow.admitPublicPlace({
+      venueIdentity: "fixture:wp-regard-home",
+      displayName: "Kirkos Courtyard",
+      streetAddress: "14 Kirkos Lane",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.015,
+      long: 38.768,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "https://example.org/wp-regard-home",
+      affordances: ["Conversation"],
+    });
+
+    const mother = livedNow.admitWorldPerson({
+      personId: "person_hh_mother_regard_test",
+      scopeRef: `household:${seeded.threadId}`,
+      visibility: "private",
+      ownerThreadId: seeded.threadId,
+      hereRef: home.ref,
+      displayName: "Almaz",
+      role: "mother",
+      manner: "steady and watchful",
+      occupation: "weaver",
+      presenceWindows: [{ days: [0, 1, 2, 3, 4, 5, 6], from: "00:00", to: "23:59" }],
+      sourceReferences: [seeded.provenance.lastEventId],
+      recordedAt: "2026-12-01T08:00:00.000Z",
+      childhoodHistory: {
+        stays: [{ from: "2025-01-01T00:00:00.000Z", to: "2026-12-01T00:00:00.000Z" }],
+        met: [],
+        regard: [],
+        acts: [],
+        felt: [
+          { at: "2026-10-01T09:00:00.000Z", struck: "admire" },
+          { at: "2026-11-15T09:00:00.000Z", struck: "admire" },
+        ],
+      },
+    });
+
+    livedNow.recordPlan({
+      planId: livedPlanId({ threadId: seeded.threadId, kind: "personal", authoredAt: "2026-12-22T08:00:00.000Z" }),
+      kind: "personal",
+      subjectThreadId: seeded.threadId,
+      owner: { partyId: seeded.threadId, kind: "thread" },
+      authoredAt: "2026-12-22T08:00:00.000Z",
+      horizonStart: "2026-12-22T08:00:00.000Z",
+      horizonEnd: "2026-12-22T20:00:00.000Z",
+      stops: [{
+        startAt: "2026-12-22T08:00:00.000Z",
+        endAt: "2026-12-22T20:00:00.000Z",
+        physicalPlaceRef: home.ref,
+        mediatedContext: null,
+        activity: "Morning tea at home.",
+        outwardActivity: "having tea",
+        wakefulness: "awake",
+        purpose: "Morning at home.",
+        companionRefs: [],
+        travelFromPrevious: null,
+      }],
+      sourceReferences: [seeded.provenance.lastEventId, home.ref],
+      cognition: { provider: "fixture", modelId: "body-cache-test", providerRequestId: null },
+    });
+
+    const sit = livedNow.enactCurrentSituation({
+      threadId: seeded.threadId,
+      situationId: livedSituationId({ threadId: seeded.threadId, at: "2026-12-22T09:00:00.000Z" }),
+      establishedAt: "2026-12-22T09:00:00.000Z",
+      observation: {
+        phase: "at_place",
+        location: { kind: "place", placeRef: home.ref },
+        mediatedContext: null,
+        activity: "Having morning tea at home.",
+        outwardActivity: "having tea",
+        wakefulness: "awake",
+        reason: "Morning at home.",
+        participantRefs: [],
+        evidenceRefs: [seeded.provenance.lastEventId, home.ref],
+      },
+    });
+
+    const { proxy: countedExp, counts } = countedStore(experience);
+    const cache = createBodyReadCache();
+    const at = "2026-12-22T09:30:00.000Z";
+    const person = { threadId: mother.entityRef, evidenceRef: "enc_morning_tea", present: true };
+
+    const before = livedRegulationForLivedHistory({
+      thread: seeded,
+      livedNowStore: livedNow,
+      currentSituation: sit,
+      experienceStore: countedExp,
+      asOf: at,
+      perceivedPeople: [person],
+      readCache: cache,
+    });
+    assert.ok(before.drives.some((d) => d.targetRef === `person:${mother.entityRef}`),
+      "household World person enters the regulation frame through regardWithDoors");
+    assert.equal(before.drives.some((d) => d.family === "standing_flare" && d.targetRef === `person:${mother.entityRef}`), false,
+      "no standing flare before a slight");
+
+    const learningBefore = counts.get("listLearning") ?? 0;
+    const readingsBefore = counts.get("listThreadReadings") ?? 0;
+    const engagementBefore = counts.get("listEngagementReadings") ?? 0;
+    const firstsBefore = counts.get("listRecentFirstsByFlavour") ?? 0;
+    const regardBefore = counts.get("listPerceivedRegard") ?? 0;
+    assert.ok(learningBefore >= 1 && regardBefore >= 1 && engagementBefore >= 1 && firstsBefore >= 1);
+
+    // Record a public correction by the mother during the occasion, then selectively invalidate regard + live happenings.
+    const afterAt = "2026-12-22T09:30:00.001Z";
+    experience.recordPerceivedRegard({
+      regardId: "regard_mother_public_correction",
+      threadId: seeded.threadId,
+      personThreadId: mother.entityRef,
+      act: "corrected_publicly",
+      actorThreadId: mother.entityRef,
+      account: "She corrected me sharply in front of everyone.",
+      evidenceRefs: [sit.situationId],
+      sourceRef: "enc_morning_tea",
+      asOf: at,
+    });
+    invalidateBodyReadCache(cache, {
+      regard: true,
+      liveHappenings: true,
+      reuseUnchangedFrom: { from: at, to: afterAt },
+    });
+
+    const after = livedRegulationForLivedHistory({
+      thread: seeded,
+      livedNowStore: livedNow,
+      currentSituation: sit,
+      experienceStore: countedExp,
+      asOf: afterAt,
+      perceivedPeople: [person],
+      readCache: cache,
+    });
+    assert.ok(after.drives.some((d) => d.family === "standing_flare" && d.targetRef === `person:${mother.entityRef}`),
+      "selective regard invalidation lets the post-occasion frame feel the fresh standing sting toward the World person");
+    assert.ok((feltTowardPeople(after).get(mother.entityRef) ?? []).length > 0,
+      "feltTowardPeople renders lines for the World person");
+    assert.equal(counts.get("listLearning"), learningBefore,
+      "unchanged listLearning stays cached across +1 ms post-occasion reuse");
+    assert.equal(counts.get("listThreadReadings"), readingsBefore,
+      "unchanged listThreadReadings stays cached across selective invalidation");
+    assert.equal(counts.get("listEngagementReadings"), engagementBefore,
+      "unchanged listEngagementReadings stays cached across +1 ms post-occasion reuse");
+    assert.equal(counts.get("listRecentFirstsByFlavour"), firstsBefore,
+      "unchanged listRecentFirstsByFlavour stays cached across +1 ms post-occasion reuse");
+    assert.ok((counts.get("listPerceivedRegard") ?? 0) > regardBefore,
+      "invalidated perceived regard was re-read from SQLite");
+
+    // bodyTowardPeople also accepts livedNowStore for World people.
+    const toward = bodyTowardPeople({
+      thread: seeded,
+      people: [person],
+      experienceStore: experience,
+      livedNowStore: livedNow,
+      asOf: "2026-12-22T09:30:00.001Z",
+    });
+    assert.ok(toward.drives.some((d) => d.family === "standing_flare" && d.targetRef === `person:${mother.entityRef}`));
   } finally {
     experience?.close();
     livedNow?.close();
