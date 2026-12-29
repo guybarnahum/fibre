@@ -490,6 +490,7 @@ export async function formPersonalLivedPlan({
   interoception = null,
   body = [],
   placesFelt = new Map(),
+  couldBring = new Map(),
   startingSituationId = null,
   cityGuidePlaces = [],
   agreedAppointments = [],
@@ -554,7 +555,6 @@ export async function formPersonalLivedPlan({
   const dailyRhythm = timeZone === null
     ? null
     : projectDailyRhythm(thread?.genome?.runtimeBaselines ?? {});
-  const neverBeen = neverBeenHereFor({ threadId, livedNowStore:sourceStores.livedNowStore, placeCache });
   const cognition = await runInteriorCognition({
     threadId,
     at:authoredAt,
@@ -569,7 +569,8 @@ export async function formPersonalLivedPlan({
         // Its own Body in words, and how each place is felt (C3).
         ...(body.length === 0 ? {} : { body:[...body] }),
         availablePlaces:places.map(place=>placesFelt.has(place.ref)?{...place,felt:placesFelt.get(place.ref)}:place)
-          .map(place=>neverBeen(place)?{...place,neverBeenHere:true}:place),
+          // What it could bring this Thread that would be new to it (E4).
+          .map(place=>couldBring.has(place.ref)?{...place,couldBring:[...couldBring.get(place.ref)]}:place),
         // How people get around this city (data/world/ways.json): World times
         // the journey by the way the Thread names (open-world plan, O6).
         ...(city === null ? {} : { waysOfGoing:city.ways.map(way=>({ way:way.name, ...(way.note ? { note:way.note } : {}) })) }),

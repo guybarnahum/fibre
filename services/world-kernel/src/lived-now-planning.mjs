@@ -9,7 +9,8 @@
 //   -> `feltSocialBody` / `feltOnPlaces` / `projectInteroception` + `ambienceOnPlaces`.
 // - Impossible travel timing is rejected by World and offered back to the Thread once.
 import { canonicalJson } from "./persistence-common.mjs";
-import { formPersonalLivedPlan } from "./lived-plan-cognition.mjs";
+import { formPersonalLivedPlan, neverBeenHereFor } from "./lived-plan-cognition.mjs";
+import { couldBringAt } from "./could-bring.mjs";
 import { appointmentsForPlanning } from "./appointments.mjs";
 import {
   ambienceOnPlaces,
@@ -431,7 +432,7 @@ function planningInteroception({
 // The Body as the day is planned (Body-drives plan C3): its signals, its
 // own words, and how each place it could go is felt, from where World has
 // enacted it lately.
-function planningBody({ frame, livedNowStore, threadId, placeRefs }) {
+function planningBody({ frame, livedNowStore, threadId, placeRefs, couldBring }) {
   if (frame === null) return { interoception: null, body: [], placesFelt: new Map() };
   const visits = new Map();
   for (const situation of livedNowStore.listRecentSituations?.(threadId, { limit: 16 }) ?? []) {
@@ -441,7 +442,7 @@ function planningBody({ frame, livedNowStore, threadId, placeRefs }) {
   return {
     interoception: projectInteroception(frame),
     body: feltSocialBody(frame),
-    placesFelt: feltOnPlaces(frame, { places: placeRefs, visits }),
+    placesFelt: feltOnPlaces(frame, { places: placeRefs, visits, couldBring }),
   };
 }
 
@@ -507,7 +508,12 @@ export async function formPlan({
   // Only reconstruct shared World context when that time-zone fallback is needed.
   const worldTimeZone = livedNowStore.currentLocationTimeZone?.(threadId)
     ?? livedNowStore.getWorldContext(threadId, { required: false })?.timeZone ?? null;
+  // What each place could bring it that would be new to it (E4), World facts.
+  const couldBring = materializedAt === null
+    ? couldBringAt({ threadId, livedNowStore, placeRefs, startAt, endAt,
+      neverBeen: neverBeenHereFor({ threadId, livedNowStore }) }) : new Map();
   const { interoception, body, placesFelt: feltLately } = planningBody({
+    couldBring,
     frame: planningInteroception({
       livedNowStore,
       worldStore,
@@ -565,6 +571,7 @@ export async function formPlan({
       ...(interoception === null ? {} : { interoception }),
       ...(body.length === 0 ? {} : { body }),
       ...(placesFelt.size === 0 ? {} : { placesFelt }),
+      ...(couldBring.size === 0 ? {} : { couldBring }),
       ...(materializedAt === null ? {} : { materializedAt }),
       ...(planningRejection === null ? {} : { planningRejection }),
       ...(lastRecoveryFailure === null ? {} : { lastRecoveryFailure }),

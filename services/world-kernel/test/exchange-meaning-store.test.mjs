@@ -45,3 +45,29 @@ test("a World read before what-was-new keeps its readings, admits the new ones w
     store.close();
   } finally { rmSync(directory, { recursive:true, force:true }); }
 });
+
+test("a World read before occasions keeps its readings and admits how new an occasion was", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const directory = mkdtempSync(join(tmpdir(), "fibre-occasion-reading-"));
+  const path = join(directory, "world.sqlite");
+  try {
+    const world = openWorldStore(installedWorldStateStorage(path));
+    world.seedThread({ ...seed, threadId:"thr_a" });
+    world.close();
+    const before = new DatabaseSync(path);
+    before.exec(`PRAGMA foreign_keys=OFF; DROP TABLE thread_engagement_readings;
+      CREATE TABLE thread_engagement_readings (reading_id TEXT PRIMARY KEY, thread_id TEXT NOT NULL,
+        reading TEXT NOT NULL CHECK (reading IN ('new','some_new','nothing_new','absorbed','engaged','going_through_motions','weary')),
+        source_kind TEXT NOT NULL CHECK (source_kind IN ('turn','reflection','sitting')), source_ref TEXT NOT NULL, at TEXT NOT NULL,
+        note TEXT CHECK (note IS NULL OR length(note)<=200),
+        FOREIGN KEY (thread_id) REFERENCES threads(thread_id)) STRICT;
+      INSERT INTO thread_engagement_readings VALUES ('eng_old','thr_a','new','sitting','sitting_1','2026-12-20T10:00:00.000Z',null);`);
+    before.close();
+    const store = openLivedExperienceStore(installedWorldStateStorage(path));
+    store.recordEngagementReading({ threadId:"thr_a", reading:"some_new", sourceKind:"occasion_with_people",
+      sourceRef:"exp_1", at:"2026-12-21T10:00:00.000Z" });
+    const readings = store.listEngagementReadings("thr_a", { since:"2026-12-19T00:00:00.000Z", until:"2026-12-22T00:00:00.000Z" });
+    assert.deepEqual(readings.map((item) => [item.reading, item.sourceKind]), [["some_new", "occasion_with_people"], ["new", "sitting"]]);
+    store.close();
+  } finally { rmSync(directory, { recursive:true, force:true }); }
+});

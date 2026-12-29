@@ -6,6 +6,7 @@ import { promptRequest } from "./cognition-prompts.mjs";
 import { stableSemanticStatesForPrompt } from "./semantic-state.mjs";
 import { queueThreadExperienceConsolidation } from "./lived-experience-consolidation-queue.mjs";
 import { recognitionOf } from "./encounters.mjs";
+import { ENGAGEMENT_READINGS } from "./engagement.mjs";
 import { threadExperienceId } from "./lived-experience-story-normalization.mjs";
 import { HAPPENINGS, HAPPENING_WORDS } from "#core/src/happening.mjs";
 import { feltLedgerRows } from "#core/src/development.mjs";
@@ -119,12 +120,13 @@ export async function appraiseEncounterAttention({
     responseSchema:{
       type:"object",
       additionalProperties:false,
-      required:["outcome","experienceText","passedReason","safety",...(felt?["happenings"]:[])],
+      required:["outcome","experienceText","passedReason","safety","newToMe",...(felt?["happenings"]:[])],
       properties:{
         outcome:{ type:"string", enum:["noticed","not_noticed"] },
         experienceText:{ anyOf:[{ type:"string", minLength:1, maxLength:1200 },{ type:"null" }] },
         passedReason:{ anyOf:[{type:"string",minLength:1,maxLength:300},{type:"null"}] },
         safety:SAFETY_SCHEMA,
+        newToMe:{ anyOf:[{ type:"string", enum:[...ENGAGEMENT_READINGS] },{ type:"null" }] },
         ...(felt?{happenings:{type:"array",maxItems:FELT_MAX,items:{type:"object",additionalProperties:false,
           required:["key","happened","by","account"],properties:{
             key:{type:"string",enum:peopleInIt.map(person=>person.key)},
@@ -137,7 +139,7 @@ export async function appraiseEncounterAttention({
   });
 
   assertPlainObject("attention output", invocation.output);
-  assertExactKeys("attention output", invocation.output, ["outcome","experienceText","passedReason","happenings","safety"]);
+  assertExactKeys("attention output", invocation.output, ["outcome","experienceText","passedReason","happenings","safety","newToMe"]);
   if (!["noticed","not_noticed"].includes(invocation.output.outcome)) {
     throw new TypeError("attention outcome is invalid");
   }
@@ -170,8 +172,13 @@ export async function appraiseEncounterAttention({
   if(rawSafety!==null)assertNonEmpty("attention safety account",rawSafety.account);
   const safety=rawSafety===null?null:Object.freeze({happened:rawSafety.happened,byRef:rawSafety.by==="none"?null:byKey.get(rawSafety.by),
     account:rawSafety.account.trim().slice(0,300)});
+  // How new the occasion was to it, as it read it (E4): a known place can
+  // bring something new; kept for its hunger for the new and its weariness.
+  const rawNew=invocation.output.outcome==="noticed"?invocation.output.newToMe??null:null;
+  if(rawNew!==null&&!ENGAGEMENT_READINGS.includes(rawNew))throw new TypeError("attention newToMe is invalid");
   return Object.freeze({
     outcome:invocation.output.outcome,
+    newToMe:rawNew,
     experienceText:invocation.output.experienceText,
     passedReason:invocation.output.passedReason,
     happenings:Object.freeze(happenings),
@@ -270,9 +277,14 @@ export async function admitEncounterAttention({
         sourceRef:encounterStory.encounterId,asOf:encounterStory.occurredAt,
       });
     }
-    // Only an occasion that did something to it moves the Body past where it
-    // already was; a quiet one is read once (Gemini's audit, Dec 29).
-    const moved=noticed&&(appraisal.safety!==null||appraisal.happenings.length>0);
+    // How new it was, in its own reading: people featured make it a meeting
+    // with the new, otherwise the place's own.
+    if(noticed&&appraisal.newToMe!==null)experienceStore.recordEngagementReading?.({threadId:thread.threadId,reading:appraisal.newToMe,
+      sourceKind:peopleInIt.length>0?"occasion_with_people":"occasion",sourceRef:experienceRef,at:encounterStory.occurredAt});
+    // Only an occasion that did something to it, or brought it something
+    // new, moves the Body past where it already was; a quiet one is read once
+    // (Gemini's audit, Dec 29).
+    const moved=noticed&&(appraisal.safety!==null||appraisal.happenings.length>0||appraisal.newToMe==="new");
     const after=bodyAt===null||!moved?null
       :bodyAt(new Date(Date.parse(laterOf(encounterStory.occurredAt,situation.establishedAt))+1).toISOString());
     if(after!==null)feltIntensity=Math.max(feltIntensity??0,feltIntensityOf(after,{concerned}));

@@ -42,6 +42,7 @@ test("what was new lately is felt by flavour: a book in ideas, a talk in people,
     listEngagementReadings: () => [
       { reading: "new", sourceKind: "sitting", at: hour(2) },
       { reading: "some_new", sourceKind: "turn", at: hour(3) },
+      { reading: "new", sourceKind: "occasion", at: hour(4) },
     ],
     listRecentFirstsByFlavour: () => ({
       places: [{ kind: "neighbourhood", at: hour(1) }],
@@ -52,6 +53,8 @@ test("what was new lately is felt by flavour: a book in ideas, a talk in people,
   assert.ok(felt.ideas > 0 && felt.people > 0 && felt.places > 0);
   assert.equal(felt.making, 0);
   assert.ok(felt.ideas > felt.people, "a book that felt new outweighs a remark somewhat new");
+  const noFirsts = noveltyByFlavour({ experienceStore: { ...store, listRecentFirstsByFlavour: () => null }, threadId: "thr_x", at });
+  assert.ok(noFirsts.places > 0, "a known place that brought something new feeds the hunger for places");
   const none = noveltyByFlavour({ experienceStore: { listLearning: () => [] }, threadId: "thr_x", at });
   assert.deepEqual({ ...none }, { ideas: 0, people: 0, places: 0, making: 0 });
 });

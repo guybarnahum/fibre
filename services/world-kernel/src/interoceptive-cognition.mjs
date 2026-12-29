@@ -11,6 +11,7 @@ import {
   sha256,
 } from "./persistence-common.mjs";
 import { BUILTIN_SEMANTIC_DIMENSIONS, stableSemanticStatesForPrompt } from "./semantic-state.mjs";
+import { COULD_BRING_FLAVOUR } from "./could-bring.mjs";
 
 const INTERPRETABLE_DIMENSIONS = BUILTIN_SEMANTIC_DIMENSIONS
   .filter(({ domain }) => domain === "emotion" || domain === "need");
@@ -581,15 +582,37 @@ export function feltOnBooks(regulationFrame,{nearer=new Set(),other=new Set()}={
     ...[...other].map(ref=>[ref,`Something other than ${ground}${hungry?", and you are hungry for something new":""}.`])]);
 }
 // And on the places it could go today (C3): where it has been again and
-// again lately, and where it has not been, from where World enacted it.
-export function feltOnPlaces(regulationFrame,{places=[],visits=new Map()}={}){
+// again lately, and where it has not been, from where World enacted it; and,
+// while it is hungry for something new, what each place could bring that
+// would be new to it, in its own flavour (E4: the hunger is for new
+// experience, not new places; a known place can answer it).
+const COULD_BRING_LINE=Object.freeze({
+  never_been:"Somewhere you have never been.",
+  people_not_met:"There are people there you have not met.",
+  books_not_read:"There are books there you have not read.",
+  on_today:"Something is on there today.",
+  not_done:"There are things to do there you have never done.",
+});
+const COULD_ANSWER="It could bring the new you are hungry for.";
+const hungryFlavour=(regulationFrame)=>{
+  const novelty=(regulationFrame?.drives??[]).find(item=>item.family==="exploration"&&item.targetRef==="world:novelty")??null;
+  if(novelty===null||novelty.attained||novelty.felt===false||!(novelty.pressure>0))return null;
+  return HUNGRY[novelty.inheritedDirection]===undefined?"any":novelty.inheritedDirection;
+};
+export function feltOnPlaces(regulationFrame,{places=[],visits=new Map(),couldBring=new Map()}={}){
   const weary=(regulationFrame?.drives??[]).find(item=>item.family==="exploration"&&item.targetRef==="self:weariness"
     &&item.felt!==false&&item.pressure>0)??null;
-  if(weary===null)return new Map();
+  const hungry=hungryFlavour(regulationFrame);
   return new Map(places.flatMap(ref=>{
     const times=visits.get(ref)??0;
-    return times>=3?[[ref,"You have been here again and again lately."]]
-      :times===0?[[ref,"Somewhere you have not been lately."]]:[];
+    const answers=hungry===null?[]:(couldBring.get(ref)??[])
+      .filter(kind=>COULD_BRING_LINE[kind]!==undefined&&(hungry==="any"||COULD_BRING_FLAVOUR[kind]===hungry))
+      .map(kind=>({line:COULD_BRING_LINE[kind]}));
+    const lines=[
+      ...(weary===null?[]:times>=3?["You have been here again and again lately."]:times===0?["Somewhere you have not been lately."]:[]),
+      ...answers.map(item=>item.line),...(answers.length>0?[COULD_ANSWER]:[]),
+    ];
+    return lines.length===0?[]:[[ref,lines.join(" ")]];
   }));
 }
 // The same, toward the book in its hands.

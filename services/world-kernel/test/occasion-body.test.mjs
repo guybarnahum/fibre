@@ -64,7 +64,7 @@ const shaken = {
   async invoke({ input }) {
     return {
       output: { outcome: "noticed", experienceText: "The cart came apart right beside me.", passedReason: null,
-        safety: { happened: "in_danger", by: "none", account: "A cart's load nearly struck me." } },
+        safety: { happened: "in_danger", by: "none", account: "A cart's load nearly struck me." }, newToMe: "new" },
       provenance: { provider: "fixture", modelId: "fixture-attention", seenBody: input.body },
     };
   },
@@ -86,6 +86,9 @@ test("an occasion in the World is met by the Thread's own Body and what it did t
     assert.ok(ledger.some((row) => row.family === "safety_threat" && row.channel === "lived"),
       "a danger lived in the World moves the safety urge, and that is kept");
     assert.ok(ledger.every((row) => row.sourceRef === "exp_occasion_lived"));
+    const readings = lived.real.listEngagementReadings(lived.thread.threadId, { since: "2026-12-21T00:00:00.000Z", until: "2026-12-23T00:00:00.000Z" });
+    assert.deepEqual(readings.map((item) => [item.reading, item.sourceKind]), [["new", "occasion"]],
+      "how new the occasion was to it is kept, as a place's own newness when no one was in it");
   } finally {
     lived.close();
   }
