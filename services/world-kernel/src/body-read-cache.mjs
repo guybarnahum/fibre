@@ -19,6 +19,7 @@ const SIMPLE_CACHE_METHODS = new Set([
   "questionsAnswered",
   "heldQuestions",
   "readingContacts",
+  "listRecentFirsts",
 ]);
 
 function stableKey(args) {
@@ -38,6 +39,9 @@ export function createBodyReadCache() {
     homes: new Map(),
     household: new Map(),
     placePeople: new Map(),
+    // Daily developmental offsets (E3) and 7-day firsts by flavour (E1).
+    development: new Map(),
+    firsts: new Map(),
   };
 }
 
@@ -93,6 +97,9 @@ export function cachedExperienceStore(experienceStore, cache) {
       if (typeof value !== "function") return value;
       if (prop === "listEngagementReadings") {
         return (threadId, options) => memoizedEngagementReadings(target, cache, threadId, options);
+      }
+      if (prop === "getDevelopmentOffsets" || prop === "listRecentFirstsByFlavour") {
+        return (threadId, options = {}) => value.call(target, threadId, { ...options, cache: options?.cache ?? cache });
       }
       if (SIMPLE_CACHE_METHODS.has(prop)) {
         return (...args) => {

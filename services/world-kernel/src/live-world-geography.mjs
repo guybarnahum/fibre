@@ -477,11 +477,12 @@ export function setWorldPublicPlaceDiscovery(db,{placeRef,discovery}={}){
     const keys=Object.keys(discovery);
     const required=["description","lastRecommendedAt","listed"];
     if(required.some(key=>!keys.includes(key))
-      ||keys.some(key=>!required.includes(key)&&!["openingHours","programs","shelves"].includes(key))){
-      throw new TypeError("discovery requires listed, description and lastRecommendedAt (and may add openingHours, programs and shelves)");
+      ||keys.some(key=>!required.includes(key)&&!["openingHours","programs","shelves","kind"].includes(key))){
+      throw new TypeError("discovery requires listed, description and lastRecommendedAt (and may add openingHours, programs, shelves and kind)");
     }
     if(typeof discovery.listed!=="boolean")throw new TypeError("discovery listed must be boolean");
     text("discovery description",discovery.description);
+    if(discovery.kind!==undefined&&discovery.kind!==null)text("discovery kind",discovery.kind,80);
     if(typeof discovery.lastRecommendedAt!=="string"
       ||!/^\d{4}-\d{2}-\d{2}$/u.test(discovery.lastRecommendedAt)
       ||!Number.isFinite(Date.parse(discovery.lastRecommendedAt+"T00:00:00Z"))){
@@ -492,6 +493,7 @@ export function setWorldPublicPlaceDiscovery(db,{placeRef,discovery}={}){
   const schedule=discovery===null?{}:normalizeVenueSchedule(discovery);
   // What it keeps to read, as the Library's shelf profiles (venue-shelves.mjs).
   if(discovery?.shelves!==undefined)schedule.shelves=normalizeShelves(discovery.shelves);
+  if(typeof discovery?.kind==="string"&&discovery.kind.trim()!=="")schedule.kind=discovery.kind.trim();
   const json=discovery===null?"null":canonicalJson({
     listed:discovery.listed,description:discovery.description.trim(),
     lastRecommendedAt:discovery.lastRecommendedAt,...schedule,

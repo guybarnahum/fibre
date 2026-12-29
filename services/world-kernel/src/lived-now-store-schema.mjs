@@ -23,6 +23,7 @@ import {
   canonicalJson,
   sha256,
 } from "./persistence-common.mjs";
+import { createThreadFirstsTables } from "./thread-firsts-store.mjs";
 import {
   normalizeLivedPlan,
   normalizeCurrentSituation,
@@ -186,6 +187,7 @@ export function createLivedNowTables(database, { installedAt = null } = {}) {
       next_due_at TEXT NOT NULL
     ) STRICT;
   `);
+  createThreadFirstsTables(database);
 
   // No reader addresses history by the JSON place expression: co-presence
   // reads the indexed current frontier. Remove this costly legacy index.

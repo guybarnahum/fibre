@@ -272,11 +272,13 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
     // social act also appends one relational-ledger offer. Each commanded
     // event's command also writes the index that keeps event rebuilds linear.
     // A Thread's first arrival at a public venue teaches it that venue (row
-    // and key, once per venue ever; learning-place gap, Nov 29). A recorded
-    // Story counts what each Thread in it did, one row each, each memory
-    // revision is indexed by when it holds (K5, Dec 4), and each relational
-    // ledger act writes its pair-time covering index (K5, Dec 17).
-    const budget=Number(process.env.FIBRE_WORLD_WRITE_BUDGET??311/7);
+    // and key, once per venue ever; learning-place gap, Nov 29) and records
+    // its first visit in thread_firsts (PK + time index, once per venue/person
+    // per life epoch; E1, Dec 29). A recorded Story counts what each Thread in
+    // it did, one row each, each memory revision is indexed by when it holds
+    // (K5, Dec 4), and each relational ledger act writes its pair-time
+    // covering index (K5, Dec 17).
+    const budget=Number(process.env.FIBRE_WORLD_WRITE_BUDGET??329/7);
     assert.ok(report.rowsPerThreadDay<=budget,
       "World write budget exceeded "+report.total+"/7: "+JSON.stringify(report.byStore));
     // New alarm activities are measured after the original day budget, so
@@ -813,7 +815,7 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
     // Derived from the validated pre-change operation counts and the now
     // single-B-tree pending queues / retired indexes. G validates after-map.
     const activityCeilings={
-      plan:21,"lived-boundary":140,"social-act":17,
+      plan:21,"lived-boundary":154,"social-act":21,
       "noticed-experience":10,"consolidation-queue":8,
       "social-opportunity":30,"ambient-scene":9,consolidation:76,
       "contact-source":29,"contact-afterthought":17,
@@ -822,7 +824,7 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
       "environment-source":12,"environment-noticed":24,
       "idle-reconciliation":0,"social-mid-stop-presence":0,
       "contact-reception-mid-stop":0,
-      "social-four-remarks":187,"social-continued-conversation":146,
+      "social-four-remarks":191,"social-continued-conversation":150,
       // Matched per-activity write ceilings from the November 3 local map.
       // The continued path must also prove audible post-seeding speech.
       // November 5: + one relational-ledger row per act and one row per door
@@ -842,6 +844,11 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
       // December 22 (Living Loop P2): each lived meeting participant appends
       // moving Body drives to WITHOUT ROWID thread_felt_ledger (weight 1):
       // continuation +4 (2 rows per speaker).
+      // December 29 (Exploration E1): each true first arrival or first meeting
+      // appends to WITHOUT ROWID thread_firsts (weight 2: PK + time index,
+      // once per venue/person per life epoch; 0 on revisits/re-talks):
+      // lived-boundary +14 (7 first visits), social-act +4 (2 first meetings),
+      // four remarks +4 (pair's first meeting only), continuation +4 (same).
     };
     const activities=Object.fromEntries(Object.entries(mapReport.activities)
       .concat(Object.keys(activityCeilings).filter(name=>!(name in mapReport.activities))
@@ -1060,8 +1067,10 @@ test("a real arrival boundary includes semantic regulation, wake rearm and settl
     // The compact semantic head is one PK B-tree write per new state, not
     // the former rowid + autoindex + secondary-index projection. This is
     // an upper bound; the printed measurement remains authoritative.
-    // First arrival at a venue also teaches it (two writes, once per venue).
-    const bound=Number(process.env.FIBRE_WORLD_BOUNDARY_WRITE_BUDGET??17);
+    // First arrival at a venue also teaches it (two writes, once per venue)
+    // and records that first visit in thread_firsts (two writes, once per
+    // venue per life epoch; E1, Dec 29).
+    const bound=Number(process.env.FIBRE_WORLD_BOUNDARY_WRITE_BUDGET??18);
     assert.ok(report.total/outcomes.length<=bound,
       "boundary write budget "+report.total+"/"+outcomes.length+": "
         +JSON.stringify(report.byStore));

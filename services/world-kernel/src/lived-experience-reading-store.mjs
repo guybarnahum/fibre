@@ -18,6 +18,7 @@ import {
   recordAppointmentOutcomeActs,
   recordAppointmentRelationalActs,
 } from "./relationship-doors.mjs";
+import { recordHumanMeetingFirst } from "./thread-firsts-store.mjs";
 
 const BOOK_CHUNK_BYTES=1_000_000;
 const PASSAGE_TEXT_LIMIT=1_500;
@@ -473,6 +474,7 @@ export function createReadingStoreMethods(database) {
       (human_encounter_id,thread_id,visitor_principal,encounter_ref,experience_ref,situation_id,occurred_at)
       VALUES (?,?,?,?,?,?,?) ON CONFLICT(human_encounter_id) DO NOTHING`)
       .run(humanEncounterId,threadId,visitorPrincipal,encounterRef,experienceRef,situationId,occurredAt);
+    recordHumanMeetingFirst(database,{threadId,visitorPrincipal,occurredAt,encounterRef});
     return humanEncounterId;
   },
 

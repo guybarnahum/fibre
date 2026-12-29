@@ -28,6 +28,7 @@ import { createLivedExperienceTables } from "./lived-experience-schema.mjs";
 import { openWorldStateDatabase } from "./world-state-storage.mjs";
 import { spokenNameDisclosure } from "./spoken-name.mjs";
 import { recordStoryRelationalActs } from "./relationship-doors.mjs";
+import { recordStoryFirstMeetings } from "./thread-firsts-store.mjs";
 import { createOpportunitiesStoreMethods } from "./lived-experience-opportunities-store.mjs";
 import { createConsolidationStoreMethods } from "./lived-experience-consolidation-store.mjs";
 import { createDevelopmentStoreMethods } from "./lived-experience-development-store.mjs";
@@ -287,6 +288,7 @@ export class LivedExperienceStore {
         for(const [threadId,acted] of storyParticipation(story))
           insertParticipation.run(encounterId,threadId,acted.utterances,acted.interrupted,acted.disclosedName);
         recordStoryRelationalActs(this.#database,record);
+        recordStoryFirstMeetings(this.#database,record);
         if(followupAfterMs!==null){
           const dueAt=new Date(Date.parse(normalized.occurredAt)+followupAfterMs).toISOString();
           this.#database.prepare(`

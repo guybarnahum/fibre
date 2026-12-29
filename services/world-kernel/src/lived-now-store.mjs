@@ -92,6 +92,7 @@ import {
   listWorldPeopleAtHere as readWorldPeopleAtHere,
   resolveHereTimeZone,
 } from "./world-people-store.mjs";
+import { listRecentFirstsByFlavour as readRecentFirstsByFlavour, listUnvisitedKnownPlaces as readUnvisitedKnownPlaces, recordArrivalFirsts, recordThreadFirst as writeThreadFirst, visitedPlaceKeysForThread } from "./thread-firsts-store.mjs";
 import {
   CARE_AUTHORITY_RELATION_KINDS,
   LivedNowConflictError,
@@ -522,19 +523,13 @@ export class LivedNowStore {
   getPrivateDoorDecision(input) { return readPrivateDoorDecision(this.#database, input); }
   isInsidePrivatePlace(input) { return checkInsidePrivatePlace(this.#database, input); }
   listPrivateDoorKnockers(input) { return readPrivateDoorKnockers(this.#database, input); }
-  admitWorldPerson(input) {
-    if (this.#readOnly) throw new LivedNowConflictError("read-only World cannot admit a World person");
-    return this.#database.transaction(() => writeWorldPerson(this.#database, input));
-  }
-  appendWorldPersonFact(input) {
-    if (this.#readOnly) throw new LivedNowConflictError("read-only World cannot append a World person fact");
-    return this.#database.transaction(() => writeWorldPersonFact(this.#database, input));
-  }
-  learnWorldPersonName(input) {
-    if (this.#readOnly) throw new LivedNowConflictError("read-only World cannot record a learned World person name");
-    this.#requireThread(input?.threadId);
-    return this.#database.transaction(() => writeLearnedWorldPersonName(this.#database, input));
-  }
+  admitWorldPerson(input) { if (this.#readOnly) throw new LivedNowConflictError("read-only World cannot admit a World person"); return this.#database.transaction(() => writeWorldPerson(this.#database, input)); }
+  appendWorldPersonFact(input) { if (this.#readOnly) throw new LivedNowConflictError("read-only World cannot append a World person fact"); return this.#database.transaction(() => writeWorldPersonFact(this.#database, input)); }
+  learnWorldPersonName(input) { if (this.#readOnly) throw new LivedNowConflictError("read-only World cannot record a learned World person name"); this.#requireThread(input?.threadId); return this.#database.transaction(() => writeLearnedWorldPersonName(this.#database, input)); }
+  recordThreadFirst(input) { if (this.#readOnly) throw new LivedNowConflictError("read-only World cannot record a lived first"); this.#requireThread(input?.threadId); return this.#database.transaction(() => writeThreadFirst(this.#database, input)); }
+  listRecentFirstsByFlavour(threadId, options) { return readRecentFirstsByFlavour(this.#database, threadId, options); }
+  visitedPlaceKeys(threadId) { return visitedPlaceKeysForThread(this.#database, threadId); }
+  listUnvisitedKnownPlaces(threadId, options) { return readUnvisitedKnownPlaces(this.#database, threadId, options); }
   listWorldPeopleAtHere(options) { return readWorldPeopleAtHere(this.#database, options); }
   listPresentWorldPeople(options) { return readPresentWorldPeople(this.#database, options); }
   presentAtHere({ hereRef, at, timeZone = null, viewerThreadId = null, excludeThreadId = null, limit = 8, includeFacts = true, cache = null } = {}) {
@@ -767,8 +762,11 @@ export class LivedNowStore {
         // can choose to go back (learning-place gap, Nov 29).
         const arrivedAt = situation.phase === "at_place" && situation.location?.kind === "place"
           ? situation.location.placeRef : null;
-        if (arrivedAt !== null && getWorldPublicPlace(this.#database, arrivedAt) !== null) {
-          learnWorldPublicPlace(this.#database, situation.threadId, arrivedAt);
+        if (arrivedAt !== null) {
+          if (getWorldPublicPlace(this.#database, arrivedAt) !== null) {
+            learnWorldPublicPlace(this.#database, situation.threadId, arrivedAt);
+          }
+          recordArrivalFirsts(this.#database, { threadId: situation.threadId, placeRef: arrivedAt, at: situation.establishedAt, situationId: situation.situationId });
         }
         return situation;
       });

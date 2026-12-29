@@ -19,6 +19,15 @@ import {
   listWorldPersonTones as readWorldPersonTones,
   recordWorldPersonTone as writeWorldPersonTone,
 } from "./world-people-names.mjs";
+import {
+  developmentOffsetsForThread,
+  getDevelopmentSnapshot as readDevelopmentSnapshot,
+} from "./thread-development-snapshots.mjs";
+import {
+  listRecentFirsts as readRecentFirsts,
+  listRecentFirstsByFlavour as readRecentFirstsByFlavour,
+  recordThreadFirst as writeThreadFirst,
+} from "./thread-firsts-store.mjs";
 
 // One act of regard as this Thread perceived it, with how many others saw it.
 function regardFromRow(row){
@@ -459,6 +468,29 @@ export function createDevelopmentStoreMethods(database) {
 
   listWorldPersonTones(threadId,entityRef,options){
     return readWorldPersonTones(database,threadId,entityRef,options);
+  },
+
+  // Daily persisted developmental offsets (E3): 0 reads at plasticity 0, 1 PK
+  // read on cold wakes, 0 reads within a pass when cached.
+  getDevelopmentOffsets(threadId,options={}){
+    return developmentOffsetsForThread(database,{...options,threadId});
+  },
+
+  getDevelopmentSnapshot(threadId){
+    return readDevelopmentSnapshot(database,threadId);
+  },
+
+  // Lived firsts (E1): append-only, epoch-clamped, indexed by time & flavour.
+  recordThreadFirst(input){
+    return writeThreadFirst(database,input);
+  },
+
+  listRecentFirsts(threadId,options){
+    return readRecentFirsts(database,threadId,options);
+  },
+
+  listRecentFirstsByFlavour(threadId,options){
+    return readRecentFirstsByFlavour(database,threadId,options);
   },
 
   // The regard this Thread perceived with anyone, newest first: its own

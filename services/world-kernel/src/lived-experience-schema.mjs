@@ -32,6 +32,8 @@ import { createToldOfLifeTable } from "./told-of-life-schema.mjs";
 import { createDayLivedTable } from "./day-lived-schema.mjs";
 import { createCityNewsTables } from "./city-news-schema.mjs";
 import { createWorldPersonToneTables } from "./world-people-names.mjs";
+import { createDevelopmentSnapshotTables } from "./thread-development-snapshots.mjs";
+import { createThreadFirstsTables } from "./thread-firsts-store.mjs";
 
 const readingsTableSql=`
     CREATE TABLE IF NOT EXISTS thread_engagement_readings (
@@ -1056,6 +1058,8 @@ export function createLivedExperienceTables(database) {
   createDayLivedTable(database);
   createCityNewsTables(database);
   createWorldPersonToneTables(database);
+  createDevelopmentSnapshotTables(database);
+  createThreadFirstsTables(database);
   // Install-only additive migration: earlier immutable attention rows have no
   // reason, and their original record digests remain unchanged.
   if(!database.prepare("PRAGMA table_info(thread_encounter_attention)").all()
