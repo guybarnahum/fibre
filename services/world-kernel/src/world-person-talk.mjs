@@ -21,11 +21,15 @@ import { heardLatelyForTalk } from "./city-news-spread.mjs";
 import { createEncounterVisualization } from "./lived-encounter-visualization.mjs";
 import { formThreadEncounterExperience } from "./lived-thread-experience-cognition.mjs";
 import { queueThreadExperienceConsolidation } from "./lived-experience-consolidation-queue.mjs";
+import { recordOwnHurt } from "./lived-encounter-attention.mjs";
 
 export const TURNS = 3;
 export const DAILY = 2;
 const LINE_MAX = 400;
 const REGARD = Object.freeze(HAPPENING_WORDS.filter((word) => HAPPENINGS[word]?.self?.lift !== undefined));
+// What they did that threatens it first-hand (E2), read the same way.
+const SAFETY = Object.freeze(HAPPENING_WORDS.filter((word) => HAPPENINGS[word]?.self?.safety > 0 && !REGARD.includes(word)));
+const READ_WORDS = Object.freeze([...REGARD, ...SAFETY]);
 const HAPPENINGS_MAX = 2;
 // How being with them struck it, in the Body's own tone words.
 const STRUCK = Object.freeze(Object.keys(TONES.struck));
@@ -38,7 +42,7 @@ const THREAD_SCHEMA = Object.freeze({
     struck: { type: "string", enum: [...STRUCK] },
     happenings: { type: "array", maxItems: HAPPENINGS_MAX, items: { type: "object", additionalProperties: false,
       required: ["happened", "by", "account"], properties: {
-        happened: { type: "string", enum: [...REGARD] }, by: { type: "string", enum: ["me", "them"] },
+        happened: { type: "string", enum: [...READ_WORDS] }, by: { type: "string", enum: ["me", "them"] },
         account: { type: "string", minLength: 1, maxLength: 300 } } } },
   },
 });
@@ -66,7 +70,7 @@ const threadLine = (output) => {
     throw new TypeError("world talk output is invalid");
   }
   for (const item of output.happenings) {
-    if (!REGARD.includes(item?.happened) || !["me", "them"].includes(item?.by)) throw new TypeError("world talk happening is invalid");
+    if (!READ_WORDS.includes(item?.happened) || !["me", "them"].includes(item?.by)) throw new TypeError("world talk happening is invalid");
     assertNonEmpty("world talk happening account", item.account);
   }
   return Object.freeze({ says: output.says === null ? null : output.says.trim().slice(0, LINE_MAX), goesOn: output.goesOn, struck: output.struck,
@@ -151,6 +155,13 @@ export async function liveWorldTalk({ thread, situation, addressedBy, place, loc
   const attention = experienceStore.recordThreadEncounterAttention({ threadId: thread.threadId, encounterRef: encounterStory.encounterId,
     situationId: situation.situationId, occurredAt, outcome: "noticed", experienceText });
   for (const [index, item] of talk.happenings.entries()) {
+    // Threatened or harmed by them: its own hurt, which its safety percept reads.
+    if (SAFETY.includes(item.happened)) {
+      if (item.by === "them") recordOwnHurt({ experienceStore, threadId: thread.threadId, at: occurredAt, sourceRef: encounterStory.encounterId,
+        evidenceRef: attention.experience?.experienceId ?? encounterStory.encounterId,
+        hurt: { happened: item.happened, byRef: addressedBy.person.entityRef, account: item.account } });
+      continue;
+    }
     experienceStore.recordPerceivedRegard?.({
       regardId: `regard_${sha256(canonicalJson({ threadId: thread.threadId, encounter: encounterStory.encounterId, index })).slice(0, 40)}`,
       threadId: thread.threadId, personThreadId: addressedBy.person.entityRef, act: item.happened,

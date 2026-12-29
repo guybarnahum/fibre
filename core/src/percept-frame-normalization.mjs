@@ -327,6 +327,26 @@ function normalizeProvocation(value) {
   });
 }
 
+// First-hand safety (exploration-and-caution design, E2): what the world did
+// to this Thread itself that is still with it (threat), and what here eases
+// it: home and the bond with who is there, a known helper near, distance
+// from where it happened.
+function normalizeSafety(value) {
+  if (value === undefined || value === null) return null;
+  plainObject("perceptFrame.safety", value);
+  const evidenceRefs = normalizeRefs("perceptFrame.safety.evidenceRefs", value.evidenceRefs);
+  if (evidenceRefs.length === 0) throw new TypeError("perceptFrame.safety.evidenceRefs must cite admitted evidence");
+  if (typeof value.atHome !== "boolean") throw new TypeError("perceptFrame.safety.atHome must be a boolean");
+  return {
+    threat: unit("perceptFrame.safety.threat", value.threat),
+    atHome: value.atHome,
+    homeBond: unit("perceptFrame.safety.homeBond", value.homeBond ?? 0),
+    helperBond: unit("perceptFrame.safety.helperBond", value.helperBond ?? 0),
+    distance: unit("perceptFrame.safety.distance", value.distance ?? 0),
+    evidenceRefs,
+  };
+}
+
 // Stability (ADR-0050): predictability of known people, places, or commitments
 // measured by World via sequential prediction errors. `expected` stays strictly
 // inside World and is never passed into core.
@@ -461,6 +481,7 @@ export function normalizePerceptFrame(value) {
     standing: normalizeStanding(value.standing),
     others: normalizeOthers(value.others),
     provocation: normalizeProvocation(value.provocation),
+    safety: normalizeSafety(value.safety),
     stability: normalizeStability(value.stability),
     mood: normalizeMood(value.mood),
     urgeAvailability: normalizeUrgeAvailability(value.urgeAvailability ?? {}),

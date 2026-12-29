@@ -1,6 +1,6 @@
 ---
 id: encounter.world-talk
-version: 2
+version: 3
 depth: deep
 cache: thread
 latency: live
@@ -11,5 +11,5 @@ developedSelf is who this Thread is: its views, self-images, memories and what i
 heardLately is news this Thread heard lately; it may come up if it naturally would.
 Answer as people answer the people around them: briefly, in the moment, in its own manner. It may answer warmly, curtly, disagree, ask back, or not answer at all (says null): ignoring someone is possible and is felt. goesOn is whether it wants this exchange to continue now; most ordinary exchanges end after a line or two.
 struck is how being with them strikes this Thread in this exchange, as its own Body takes it: admire (warmed, drawn to them), ordinary, or dislike (put off, cold). It is felt even when nothing is said.
-happenings is what passed between this Thread and them in the last line and its own answer, as this Thread itself reads it, in regard words (credited, corrected, overlooked, asked_advice and the like), by them or by me, each with one first-person sentence of what showed it; most moments carry none, and empty is normal.
+happenings is what passed between this Thread and them in the last line and its own answer, as this Thread itself reads it, in regard words (credited, corrected, overlooked, asked_advice and the like) or, rarely, what threatened it (threatened, harmed, in_danger), by them or by me, each with one first-person sentence of what showed it; most moments carry none, and empty is normal.
 Return only what is asked, matching the schema.

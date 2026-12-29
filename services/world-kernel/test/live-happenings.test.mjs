@@ -16,7 +16,8 @@ import { installedWorldStateStorage } from "./support/world-state-storage-fixtur
 const item = (who, happened, by = "them") => ({ who, happened, by, account: `${who} ${happened}.` });
 
 test("a meeting's reading keeps only what can happen to whom, once each, at most three", () => {
-  assert.deepEqual([...LIVE_SELF_WORDS], ["pressed_after_no", "threatened", "guilted", "flattered", "held_close"]);
+  // Being put in danger or harmed oneself is felt first-hand too (exploration-and-caution E2).
+  assert.deepEqual([...LIVE_SELF_WORDS], ["in_danger", "pressed_after_no", "threatened", "guilted", "flattered", "harmed", "held_close"]);
   assert.ok(readingSchema("live").items.properties.happened.enum.includes("alone"));
   const kept = keptLive([
     item("me", "pressed_after_no"),
@@ -24,7 +25,7 @@ test("a meeting's reading keeps only what can happen to whom, once each, at most
     item("them", "alone", "none"),
     item("me", "flattered", "none"),
   ]);
-  assert.deepEqual(kept.map((h) => `${h.who}:${h.happened}`), ["me:pressed_after_no", "them:alone"]);
+  assert.deepEqual(kept.map((h) => `${h.who}:${h.happened}`), ["me:pressed_after_no", "me:in_danger", "them:alone"]);
   assert.deepEqual(keptLive([item("Sam", "in_danger", "none"), item("sam", "in_danger", "none"), item("Sam", "harmed", "Sam")])
     .map((h) => h.who), ["Sam"]);
   assert.equal(keptLive([item("them", "alone"), item("them", "failed"), item("them", "achieved"), item("them", "harmed")]).length, 3);
@@ -57,7 +58,7 @@ test("the stance call asks a visitor's meeting what happened, and keeps the read
     } },
   });
   assert.ok(calls[0].responseSchema.properties.result.required.includes("happenings"));
-  assert.deepEqual(stance.happenings.map((h) => h.happened), ["pressed_after_no"]);
+  assert.deepEqual(stance.happenings.map((h) => h.happened), ["pressed_after_no", "in_danger"]);
 });
 
 test("a store made before the live reading is rebuilt with every row, and admits a meeting's happenings once", () => {

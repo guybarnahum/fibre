@@ -27,6 +27,8 @@ const entry = ({ other = null, self = null, trust = null, proposed = false, othe
 
 // What each happening is, for whom it is felt and how much:
 // - other: [family, size] when it happens to someone else (their shoes, ADR-0043);
+// - self.safety: when it happens to this Thread itself, how far it threatens
+//   it, felt first-hand by its safety locus (exploration-and-caution E2);
 // - self: when it happens to this Thread, done by someone: the regard it shows
 //   (lift: how far below what this Body expects it places it, ADR-0037), what
 //   that regard bears on, whether it is public, how much it is valued, the
@@ -55,7 +57,7 @@ export const HAPPENINGS = Object.freeze({
   alone: entry({ other: ["attachment_proximity", -0.5], proposed: true }),
   reunited_with_loved: entry({ other: ["attachment_proximity", 0.6] }),
   // Danger (safety).
-  in_danger: entry({ other: ["safety_threat", -0.7] }),
+  in_danger: entry({ other: ["safety_threat", -0.7], self: { safety: 0.7 } }),
   safe_again: entry({ other: ["safety_threat", 0.7] }),
   // Doing (mastery).
   achieved: entry({ other: ["mastery_itch", 0.5] }),
@@ -73,10 +75,10 @@ export const HAPPENINGS = Object.freeze({
   closed: entry({ trust: { harm: 4, weight: 2 } }),
   // Proposed (ADR-0052 P1, dry-run:one-body): what a meeting needs.
   pressed_after_no: entry({ self: { provocation: 0.5 }, trust: { harm: 1, weight: 1 }, proposed: true }),
-  threatened: entry({ other: ["safety_threat", -0.7], self: { provocation: 0.8 }, trust: { harm: 2, weight: 2 }, proposed: true }),
+  threatened: entry({ other: ["safety_threat", -0.7], self: { provocation: 0.8, safety: 0.7 }, trust: { harm: 2, weight: 2 }, proposed: true }),
   guilted: entry({ self: { remorse: 0.4, provocation: 0.3 }, proposed: true }),
   flattered: entry({ self: { valued: 0.15 }, proposed: true }),
-  harmed: entry({ other: ["safety_threat", -0.8], trust: { harm: 2, weight: 2 }, proposed: true }),
+  harmed: entry({ other: ["safety_threat", -0.8], self: { safety: 0.8 }, trust: { harm: 2, weight: 2 }, proposed: true }),
   held_close: entry({ other: ["attachment_proximity", 0.6], self: { valued: 0.3 }, proposed: true }),
   // Recalled (B3): a memory of someone brings back a little of the joy of
   // them, as much as the bond holds.

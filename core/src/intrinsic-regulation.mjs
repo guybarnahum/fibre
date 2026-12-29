@@ -7,17 +7,9 @@ import { withoutFaults } from "./regulation-faults.mjs";
 import {URGE_FAMILY_BY_NAME,SPECIES_STANDARD_ORIENTATION} from "./inherited-urges.mjs";
 import {normalizeOrganismPolicy,organismPolicyDigest,legacySensitivity} from "./organism-policy.mjs";
 import {ENMITY_TURN,attitudeFor} from "./happening.mjs";
-import {
-  finite,
-  isAllowedTriggerKind,
-  normalizePerceptFrame,
-  plainObject,
-} from "./percept-frame-normalization.mjs";
-import {
-  normalizeTarget,
-  presenceDrive,
-  socialResonance,
-} from "./presence-regulation.mjs";
+import { finite, isAllowedTriggerKind, normalizePerceptFrame, plainObject } from "./percept-frame-normalization.mjs";
+import { normalizeTarget, presenceDrive, socialResonance } from "./presence-regulation.mjs";
+import { safetyDrives } from "./safety-regulation.mjs";
 
 export { normalizePerceptFrame };
 
@@ -691,6 +683,7 @@ export function evaluateIntrinsicRegulation({
   const basal=[
     ...basalDrives(percept, profile, { theirShoesAttitude: policy?.theirShoesAttitude === true, turnAt }),
     ...normalizedTargets.map((target) => presenceDrive(target, percept, profile, drive)),
+    ...safetyDrives({ percept, urgeProjection, policy, drive }),
   ];
   const triggered=policy===null?[]:percept.urgeTriggers.map(event=>drive({
     family:event.family,targetRef:event.personRef===null?`self:urge:${event.family}:${event.kind}`:`person:${event.personRef}`,

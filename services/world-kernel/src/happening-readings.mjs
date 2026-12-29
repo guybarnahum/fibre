@@ -40,7 +40,7 @@ export const STORY_LIMIT=3;
 export const LIVE_LIMIT=3;
 export const LIVE_SELF_WORDS=known(Object.keys(HAPPENINGS).filter(word=>{
   const self=HAPPENINGS[word].self;
-  return self&&(self.provocation||self.remorse||(self.valued&&self.lift===undefined));
+  return self&&(self.provocation||self.remorse||self.safety||(self.valued&&self.lift===undefined));
 }));
 export const LIVE_OTHER_WORDS=known(Object.keys(HAPPENINGS).filter(word=>HAPPENINGS[word].other&&!HAPPENINGS[word].otherProposed));
 const LIVE_WORDS=Object.freeze([...new Set([...LIVE_SELF_WORDS,...LIVE_OTHER_WORDS])]);

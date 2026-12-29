@@ -23,6 +23,12 @@ const MAX_MEMORIES = 6;
 // and its genes decide how that lands.
 export const REGARD_WORDS = Object.freeze(HAPPENING_WORDS.filter((word) => HAPPENINGS[word]?.self?.lift !== undefined));
 const FELT_MAX = 2;
+// What the occasion did to this Thread itself, if anything, as it read it:
+// the words that threaten it first-hand (exploration-and-caution E2).
+export const SAFETY_WORDS = Object.freeze(HAPPENING_WORDS.filter((word) => HAPPENINGS[word]?.self?.safety > 0));
+const SAFETY_SCHEMA = Object.freeze({ anyOf: [{ type: "null" }, { type: "object", additionalProperties: false,
+  required: ["happened", "by", "account"], properties: { happened: { type: "string", enum: [...SAFETY_WORDS] },
+    by: { type: "string" }, account: { type: "string", minLength: 1, maxLength: 300 } } }] });
 
 function requestId(input) {
   return `encounter-attention_${sha256(canonicalJson(input))}`;
@@ -108,11 +114,12 @@ export async function appraiseEncounterAttention({
     responseSchema:{
       type:"object",
       additionalProperties:false,
-      required:["outcome","experienceText","passedReason",...(felt?["happenings"]:[])],
+      required:["outcome","experienceText","passedReason","safety",...(felt?["happenings"]:[])],
       properties:{
         outcome:{ type:"string", enum:["noticed","not_noticed"] },
         experienceText:{ anyOf:[{ type:"string", minLength:1, maxLength:1200 },{ type:"null" }] },
         passedReason:{ anyOf:[{type:"string",minLength:1,maxLength:300},{type:"null"}] },
+        safety:SAFETY_SCHEMA,
         ...(felt?{happenings:{type:"array",maxItems:FELT_MAX,items:{type:"object",additionalProperties:false,
           required:["key","happened","by","account"],properties:{
             key:{type:"string",enum:peopleInIt.map(person=>person.key)},
@@ -125,7 +132,7 @@ export async function appraiseEncounterAttention({
   });
 
   assertPlainObject("attention output", invocation.output);
-  assertExactKeys("attention output", invocation.output, ["outcome","experienceText","passedReason","happenings"]);
+  assertExactKeys("attention output", invocation.output, ["outcome","experienceText","passedReason","happenings","safety"]);
   if (!["noticed","not_noticed"].includes(invocation.output.outcome)) {
     throw new TypeError("attention outcome is invalid");
   }
@@ -151,11 +158,19 @@ export async function appraiseEncounterAttention({
     assertNonEmpty("attention happening account",item.account);
     return Object.freeze({entityRef:byKey.get(item.key),happened:item.happened,by:item.by,account:item.account.trim().slice(0,300)});
   });
+  // By whom: one of peopleInIt by key, or none (the world itself).
+  const rawSafety=invocation.output.outcome==="noticed"?invocation.output.safety??null:null;
+  if(rawSafety!==null&&(!SAFETY_WORDS.includes(rawSafety.happened)||(rawSafety.by!=="none"&&!byKey.has(rawSafety.by))))
+    throw new TypeError("attention safety is invalid");
+  if(rawSafety!==null)assertNonEmpty("attention safety account",rawSafety.account);
+  const safety=rawSafety===null?null:Object.freeze({happened:rawSafety.happened,byRef:rawSafety.by==="none"?null:byKey.get(rawSafety.by),
+    account:rawSafety.account.trim().slice(0,300)});
   return Object.freeze({
     outcome:invocation.output.outcome,
     experienceText:invocation.output.experienceText,
     passedReason:invocation.output.passedReason,
     happenings:Object.freeze(happenings),
+    safety,
     cognition:Object.freeze({
       provider:invocation.provenance.provider,
       modelId:invocation.provenance.modelId,
@@ -177,6 +192,16 @@ export function recognitionFor({thread,worldReader,situatedLifeStore=null,experi
     situatedLifeStore,
     experienceStore,
   }).knownAs;
+}
+
+// One thing the world did to this Thread itself, as its own live happening
+// (subject self, by whom or none); the safety percept reads these.
+export function recordOwnHurt({experienceStore,threadId,hurt,at,sourceRef,evidenceRef}){
+  if(typeof experienceStore?.recordLiveHappenings!=="function")return [];
+  return experienceStore.recordLiveHappenings({threadId,party:hurt.byRef??"world",at,sourceRef,evidenceRefs:[evidenceRef],
+    happenings:[{happeningId:`hurt_${sha256(canonicalJson({threadId,sourceRef,happened:hurt.happened})).slice(0,32)}`,
+      channel:hurt.byRef===null?"witnessed":"met",subject:"self",subjectName:null,happened:hurt.happened,
+      byRef:hurt.byRef,viaRef:null,account:hurt.account,whoKey:null}]});
 }
 
 /** Admit one observer's attention to an already-admitted objective World story. */
@@ -217,6 +242,10 @@ export async function admitEncounterAttention({
       passedReason:appraisal.passedReason,
       ...(appraisal.outcome==="noticed"&&feltIntensity!==null?{feltIntensity}:{}),
     });
+    // What the occasion did to it itself (E2): kept as its own live happening,
+    // which its safety percept reads.
+    if(appraisal.safety!==null)recordOwnHurt({experienceStore,threadId:thread.threadId,hurt:appraisal.safety,
+      at:encounterStory.occurredAt,sourceRef:encounterStory.encounterId,evidenceRef:attention.experience?.experienceId??encounterStory.encounterId});
     // How it read what one of the World's people showed it, in its own regard.
     for(const [index,item] of appraisal.happenings.entries()){
       experienceStore.recordPerceivedRegard?.({

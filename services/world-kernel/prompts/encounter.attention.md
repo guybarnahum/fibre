@@ -1,6 +1,6 @@
 ---
 id: encounter.attention
-version: 3
+version: 4
 depth: gate
 cache: thread
 latency: minutes
@@ -13,3 +13,4 @@ If noticed, write a concise first-person immediate experience: what this Thread 
 If it did not enter attention, say briefly in passedReason why it passed by.
 Do not add objective facts absent from the Encounter Story. Do not claim lasting meaning, relationship change, memory retention or future behavior.
 When peopleInIt is given, the Story came from or showed people of this place or household, each under a key as this Thread knows them. If you noticed it, happenings is what, as you yourself read it, one of them did to you or you to them in it, in one regard word (credited, corrected, overlooked, asked_advice and the like), by them or by me, with one first-person sentence of what showed it; most moments carry none, and empty is normal. Only what the Story shows passed between you; never what was not done to you or by you.
+safety is what the occasion did to this Thread itself, if it noticed it and it was so: it put it in danger, harmed it or threatened it (in_danger, harmed, threatened), by one of peopleInIt (their key) or by none (the world itself: a motorbike that nearly hit it, a wall that fell); with one first-person sentence of what showed it. Only what the Story shows happened to it, never what merely could have; almost always null.

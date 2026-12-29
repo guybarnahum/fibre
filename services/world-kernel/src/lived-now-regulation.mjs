@@ -36,6 +36,7 @@ import { cachedExperienceStore, createBodyReadCache } from "./body-read-cache.mj
 import { stabilityPercept } from "./stability-body.mjs";
 import { meetingPercept } from "./meeting-body.mjs";
 import { configureLivingLoop } from "./living-loop-policy.mjs";
+import { safetyPercept } from "./safety-body.mjs";
 
 export { classifyExplorationContinuity, createBodyReadCache, explorationContinuityForLivedHistory };
 
@@ -520,10 +521,13 @@ export function livedRegulationForLivedHistory({
   const meeting=store===null?null:meetingPercept({experienceStore:store,threadId:thread.threadId,at:asOf,
     provocationPersistence:locusOf(thread,"provocation")?.persistence??0,remorsePersistence:locusOf(thread,"remorse")?.persistence??0});
   const pushed=meeting!==null&&(meeting.provocation.length>0||meeting.urgeTriggers.length>0);
+  // What the world did to it itself, still with it, and what here eases it (E2).
+  const safety=store===null?null:safetyPercept({experienceStore:store,livedNowStore,threadId:thread.threadId,currentSituation,at:asOf,
+    persistence:locusOf(thread,"safety_threat")?.persistence??0,readCache:cache});
   if(!continuity.grounded&&contact===null&&socialEnergy===null&&people===null&&self?.gap==null&&!pushed
     &&weariness===0&&novelty===undefined&&competence===0&&unfinished.length===0&&mood===null&&ambience===null
     &&others.length===0&&bookBonds.length===0&&(closure===null||(closure.works.length===0&&closure.understood===0))
-    &&stability.length===0)return null;
+    &&stability.length===0&&safety===null)return null;
   const frame=evaluateIntrinsicRegulation({threadId:thread.threadId,where:"lived history",
     perceptFrame:{
       asOf,
@@ -552,6 +556,7 @@ export function livedRegulationForLivedHistory({
           ...(vividness===undefined?{}:{vividness}),...(doerRef===undefined?{}:{doerRef}),evidenceRefs}))}),
       ...moodFrame(mood,self),
       ...(stability.length===0?{}:{stability}),
+      ...(safety===null?{}:{safety}),
       ...(contact===null?{}:{contact}),
       ...(socialEnergy===null?{}:{socialEnergy}),
     },
