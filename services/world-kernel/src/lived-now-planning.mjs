@@ -11,11 +11,13 @@
 import { canonicalJson } from "./persistence-common.mjs";
 import { formPersonalLivedPlan, neverBeenHereFor } from "./lived-plan-cognition.mjs";
 import { couldBringAt } from "./could-bring.mjs";
+import { experiencePotentialAt } from "./experience-potential.mjs";
 import { appointmentsForPlanning } from "./appointments.mjs";
 import {
   ambienceOnPlaces,
   createBodyReadCache,
   livedRegulationForLivedHistory,
+  socialBodyLoci,
 } from "./lived-now-regulation.mjs";
 import { feltOnPlaces, feltSocialBody, projectInteroception } from "./interoceptive-cognition.mjs";
 import {
@@ -435,10 +437,12 @@ function planningInteroception({
   });
 }
 
+const explorationPersistence = (thread) => thread === null ? 0 : socialBodyLoci(thread).exploration?.persistence ?? 0;
+
 // The Body as the day is planned (Body-drives plan C3): its signals, its
 // own words, and how each place it could go is felt, from where World has
 // enacted it lately.
-function planningBody({ frame, livedNowStore, threadId, placeRefs, couldBring }) {
+function planningBody({ frame, livedNowStore, threadId, placeRefs, couldBring, potential }) {
   if (frame === null) return { interoception: null, body: [], placesFelt: new Map() };
   const visits = new Map();
   for (const situation of livedNowStore.listRecentSituations?.(threadId, { limit: 16 }) ?? []) {
@@ -448,7 +452,7 @@ function planningBody({ frame, livedNowStore, threadId, placeRefs, couldBring })
   return {
     interoception: projectInteroception(frame),
     body: feltSocialBody(frame),
-    placesFelt: feltOnPlaces(frame, { places: placeRefs, visits, couldBring }),
+    placesFelt: feltOnPlaces(frame, { places: placeRefs, visits, couldBring, potential }),
   };
 }
 
@@ -529,8 +533,12 @@ export async function formPlan({
           return venue !== null && !visitedPlaces.has(venue) && !visitedPlaces.has(ref);
         },
     }) : new Map();
+  // Where new experience has tended to come its way, and might (E4c).
+  const potential = materializedAt === null && experienceStore
+    ? experiencePotentialAt({ threadId, livedNowStore, experienceStore, placeRefs, at: startAt, couldBring,
+      persistence: explorationPersistence(worldStore.getThread(threadId, { required: false })) }) : new Map();
   const { interoception, body, placesFelt: feltLately } = planningBody({
-    couldBring,
+    couldBring, potential,
     frame: planningInteroception({
       livedNowStore,
       worldStore,

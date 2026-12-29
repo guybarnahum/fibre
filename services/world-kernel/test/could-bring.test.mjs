@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { COULD_BRING_FLAVOUR, couldBringAt, doingKey } from "../src/could-bring.mjs";
 import { feltOnPlaces } from "../src/interoceptive-cognition.mjs";
+import { experiencePotentialAt } from "../src/experience-potential.mjs";
 
 // What a place could bring that would be new (E4): a known place can still
 // bring people not met, books not read, something on, a thing never done.
@@ -20,14 +21,14 @@ const at = "2026-12-24T07:00:00.000Z";
 test("a known café can still bring people not yet met, unread books and things never done; home brings nothing new", () => {
   const brings = couldBringAt({ threadId: "thr_x", livedNowStore: store({ met: ["world_person:p1"], done: [doingKey("drink coffee")] }),
     placeRefs: ["wpl_cafe", "place.home"], startAt: at });
-  assert.deepEqual([...brings.get("wpl_cafe")], ["people_not_met", "books_not_read", "not_done"]);
+  assert.deepEqual([...brings.get("wpl_cafe")], ["people_there", "people_not_met", "books_not_read", "pursuits_here", "not_done"]);
   assert.equal(brings.has("place.home"), false);
   const allMet = couldBringAt({ threadId: "thr_x", livedNowStore: store({ met: ["world_person:p1", "world_person:p2"],
     done: [doingKey("drink coffee"), doingKey("play chess")] }), placeRefs: ["wpl_cafe"], startAt: at });
-  assert.deepEqual([...allMet.get("wpl_cafe")], ["books_not_read"]);
+  assert.deepEqual([...allMet.get("wpl_cafe")], ["people_there", "books_not_read", "pursuits_here"]);
   const unknowable = couldBringAt({ threadId: "thr_x", livedNowStore: store(), placeRefs: ["wpl_cafe"], startAt: at,
     neverBeen: () => true });
-  assert.deepEqual([...unknowable.get("wpl_cafe")], ["never_been", "books_not_read"],
+  assert.deepEqual([...unknowable.get("wpl_cafe")], ["never_been", "people_there", "books_not_read", "pursuits_here"],
     "whom it met and what it did are offered only where the World can tell");
   let seenCache = null;
   const readCache = { placePeople: new Map() };
@@ -60,24 +61,26 @@ test("a known café can still bring people not yet met, unread books and things 
   };
   const pursuitBrings = couldBringAt({ threadId: "thr_x", livedNowStore: pursuitStore, placeRefs: ["wpl_bus", "wpl_shop"], startAt: at });
   assert.equal(pursuitBrings.has("wpl_bus"), false, "everyday-only bus stop has no making potential");
-  assert.deepEqual([...pursuitBrings.get("wpl_shop")], ["not_done"], "workshop pursuit surfaces not_done");
+  assert.deepEqual([...pursuitBrings.get("wpl_shop")], ["pursuits_here", "not_done"], "workshop pursuit surfaces not_done");
 });
 
-test("the hunger is felt only on places that could answer it, in the Body's own flavour", () => {
+test("the hunger is felt on places by their chance of something new, in the Body's own flavour", () => {
   const hungry = (direction) => ({ drives: [{ family: "exploration", targetRef: "world:novelty", pressure: 0.4, felt: true,
     inheritedDirection: direction }] });
-  const couldBring = new Map([["wpl_cafe", ["people_not_met", "books_not_read"]], ["wpl_new", ["never_been"]]]);
-  const places = ["wpl_cafe", "wpl_new"];
-  const forFaces = feltOnPlaces(hungry("people"), { places, couldBring });
-  assert.match(forFaces.get("wpl_cafe"), /people there you have not met.*hungry for/u);
+  const couldBring = new Map([["wpl_cafe", ["people_there", "people_not_met", "books_not_read"]], ["wpl_new", ["never_been"]], ["place.home", []]]);
+  const places = ["wpl_cafe", "wpl_new", "place.home"];
+  const potential = experiencePotentialAt({ threadId: "thr_x", livedNowStore: {}, experienceStore: {}, placeRefs: places,
+    at: "2026-12-24T07:00:00.000Z", couldBring });
+  const forFaces = feltOnPlaces(hungry("people"), { places, couldBring, potential });
+  assert.match(forFaces.get("wpl_cafe"), /good chance of something new.*people there you have not met/u);
   assert.doesNotMatch(forFaces.get("wpl_cafe"), /books/u);
-  assert.equal(forFaces.has("wpl_new"), false, "a never-been place is not what a Body hungry for faces wants");
-  const forScene = feltOnPlaces(hungry("places"), { places, couldBring });
-  assert.equal(forScene.has("wpl_cafe"), false);
-  assert.match(forScene.get("wpl_new"), /never been/u);
-  assert.equal(feltOnPlaces(hungry(undefined), { places, couldBring }).size, 2, "hungry for anything, all of it is felt");
+  assert.equal(forFaces.has("place.home"), false, "home holds little chance of the new");
+  const forScene = feltOnPlaces(hungry("places"), { places, couldBring, potential });
+  assert.match(forScene.get("wpl_new"), /good chance.*never been/u);
+  assert.doesNotMatch(forScene.get("wpl_cafe") ?? "", /people there/u, "what it could bring is named only in the hungry flavour");
+  assert.equal(feltOnPlaces(hungry(undefined), { places, couldBring, potential }).size, 2, "hungry for anything, both are felt");
   const sated = { drives: [{ family: "exploration", targetRef: "world:novelty", pressure: 0, attained: true, felt: true }] };
-  assert.equal(feltOnPlaces(sated, { places, couldBring }).size, 0);
+  assert.equal(feltOnPlaces(sated, { places, couldBring, potential }).size, 0);
   assert.deepEqual(new Set(Object.values(COULD_BRING_FLAVOUR)), new Set(["places", "people", "ideas", "making"]));
 });
 
@@ -92,6 +95,6 @@ test("a regular who is there only at other hours is not someone the horizon coul
   const kinds = (presenceWindows) => [...(couldBringAt({ threadId: "thr_x", livedNowStore: livedNowStore(presenceWindows),
     placeRefs: ["wpl_cafe"], ...evening }).get("wpl_cafe") ?? [])];
   assert.deepEqual(kinds(windows("06:00", "09:00")), [], "a morning regular is not there this evening");
-  assert.deepEqual(kinds(windows("17:00", "21:00")), ["people_not_met"]);
-  assert.deepEqual(kinds(undefined), ["people_not_met"], "with no windows held, a regular is as ever there");
+  assert.deepEqual(kinds(windows("17:00", "21:00")), ["people_there", "people_not_met"]);
+  assert.deepEqual(kinds(undefined), ["people_there", "people_not_met"], "with no windows held, a regular is as ever there");
 });

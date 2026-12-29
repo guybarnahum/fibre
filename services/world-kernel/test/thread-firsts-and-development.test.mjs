@@ -604,7 +604,7 @@ test("metPeopleKeys and doneDoingKeys unify epoch-clamped meeting and doing hist
       startAt: "2026-12-22T10:00:00.000Z",
       readCache,
     });
-    assert.deepEqual([...brings.get(cafe.ref)], ["people_not_met", "not_done"],
+    assert.deepEqual([...brings.get(cafe.ref)], ["people_there", "people_not_met", "pursuits_here", "not_done"],
       "unmet regular + undone Play chess surface in couldBringAt");
     assert.equal(readCache.placePeople.has(venueRef), true, "couldBringAt caches regulars in readCache.placePeople");
 
@@ -628,7 +628,8 @@ test("metPeopleKeys and doneDoingKeys unify epoch-clamped meeting and doing hist
       startAt: "2026-12-22T12:00:00.000Z",
       readCache,
     });
-    assert.equal(afterAll.has(cafe.ref), false, "once all regulars are met and affordances done, neither kind appears");
+    assert.deepEqual([...(afterAll.get(cafe.ref) ?? [])].filter((kind) => kind === "people_not_met" || kind === "not_done"), [],
+      "once all regulars are met and affordances done, neither kind appears");
 
     // Verify all E4b index plans stay off table scans and temp B-trees.
     const plans = [

@@ -24,6 +24,10 @@ export const COULD_BRING_FLAVOUR = Object.freeze({
   books_not_read: "ideas",
   on_today: "ideas",
   not_done: "making",
+  // Alive, though nothing in it is new to it yet (E4c prior, Gemini's
+  // refinement): regulars there in the horizon, things to pursue there.
+  people_there: "people",
+  pursuits_here: "making",
 });
 
 const slug = (text) => String(text).toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/gu, "");
@@ -59,15 +63,17 @@ export function couldBringAt({ threadId, livedNowStore, placeRefs, startAt, endA
     const kinds = [];
     if (neverBeen({ ref })) kinds.push("never_been");
     if (place !== null) {
-      if (met !== null && typeof livedNowStore.listWorldPeopleAtHere === "function") {
+      if (typeof livedNowStore.listWorldPeopleAtHere === "function") {
         const regulars = livedNowStore.listWorldPeopleAtHere({ hereRef: here.hereRef, cache: peopleCache })
           .filter((person) => person.visibility === "public" && thereDuring(person, { startAt, endAt, timeZone: place.timeZone }));
-        if (regulars.some((person) => !met.has(`world_person:${person.personId}`))) kinds.push("people_not_met");
+        if (regulars.length > 0) kinds.push("people_there");
+        if (met !== null && regulars.some((person) => !met.has(`world_person:${person.personId}`))) kinds.push("people_not_met");
       }
       if (shelvesOf(place).length > 0) kinds.push("books_not_read");
       const programs = place.discovery?.programs ?? null;
       if (programs && endAt !== null && typeof place.timeZone === "string"
         && programSittings(programs, { startAt, endAt }, place.timeZone).length > 0) kinds.push("on_today");
+      if (pursuitsOf(place).length > 0) kinds.push("pursuits_here");
       if (done !== null && pursuitsOf(place).some((item) => !done.has(doingKey(item)))) kinds.push("not_done");
     }
     if (kinds.length > 0) found.set(ref, Object.freeze(kinds));
