@@ -61,3 +61,18 @@ test("the hunger is felt only on places that could answer it, in the Body's own 
   assert.equal(feltOnPlaces(sated, { places, couldBring }).size, 0);
   assert.deepEqual(new Set(Object.values(COULD_BRING_FLAVOUR)), new Set(["places", "people", "ideas", "making"]));
 });
+
+test("a regular who is there only at other hours is not someone the horizon could bring", () => {
+  const windows = (from, to) => [{ days: [0, 1, 2, 3, 4, 5, 6], from, to }];
+  const livedNowStore = (presenceWindows) => ({
+    hereOf: () => ({ kind: "public", hereRef: "venue_cafe", place: { ref: "wpl_cafe", physicalVenue: { ref: "venue_cafe" }, timeZone: "Africa/Addis_Ababa" } }),
+    listWorldPeopleAtHere: () => [{ personId: "p1", visibility: "public", presenceWindows }],
+    metPeopleKeys: () => new Set(),
+  });
+  const evening = { startAt: "2026-12-24T15:00:00.000Z", endAt: "2026-12-24T19:00:00.000Z" };
+  const kinds = (presenceWindows) => [...(couldBringAt({ threadId: "thr_x", livedNowStore: livedNowStore(presenceWindows),
+    placeRefs: ["wpl_cafe"], ...evening }).get("wpl_cafe") ?? [])];
+  assert.deepEqual(kinds(windows("06:00", "09:00")), [], "a morning regular is not there this evening");
+  assert.deepEqual(kinds(windows("17:00", "21:00")), ["people_not_met"]);
+  assert.deepEqual(kinds(undefined), ["people_not_met"], "with no windows held, a regular is as ever there");
+});

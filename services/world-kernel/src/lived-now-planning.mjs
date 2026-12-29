@@ -589,7 +589,6 @@ export async function formPlan({
       ...(interoception === null ? {} : { interoception }),
       ...(body.length === 0 ? {} : { body }),
       ...(placesFelt.size === 0 ? {} : { placesFelt }),
-      ...(couldBring.size === 0 ? {} : { couldBring }),
       ...(materializedAt === null ? {} : { materializedAt }),
       ...(planningRejection === null ? {} : { planningRejection }),
       ...(lastRecoveryFailure === null ? {} : { lastRecoveryFailure }),

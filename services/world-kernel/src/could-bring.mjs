@@ -29,6 +29,16 @@ const slug = (text) => String(text).toLowerCase().normalize("NFKD").replace(/[^\
 // The key a doing first is kept under: the place's own affordance, as authored.
 export const doingKey = (affordance) => `doing:${slug(affordance)}`;
 
+// Whether one of its regulars is there at some time in the horizon (their
+// own presence windows, as the World holds them; none held, as ever there).
+const PRESENT_ENOUGH_MS = 30 * 60_000;
+function thereDuring(person, { startAt, endAt, timeZone }) {
+  const windows = person.presenceWindows ?? [];
+  if (windows.length === 0 || endAt === null || typeof timeZone !== "string") return true;
+  return programSittings(windows.map((window) => ({ ...window, what: "there" })), { startAt, endAt }, timeZone,
+    { minimumMs: PRESENT_ENOUGH_MS }).length > 0;
+}
+
 // Per place ref, the kinds of new experience it could bring this Thread in
 // the horizon (an absent ref brings nothing known to be new). Reuses
 // `readCache.placePeople` (or a per-call map) so `listWorldPeopleAtHere`
@@ -50,7 +60,7 @@ export function couldBringAt({ threadId, livedNowStore, placeRefs, startAt, endA
     if (place !== null) {
       if (met !== null && typeof livedNowStore.listWorldPeopleAtHere === "function") {
         const regulars = livedNowStore.listWorldPeopleAtHere({ hereRef: here.hereRef, cache: peopleCache })
-          .filter((person) => person.visibility === "public");
+          .filter((person) => person.visibility === "public" && thereDuring(person, { startAt, endAt, timeZone: place.timeZone }));
         if (regulars.some((person) => !met.has(`world_person:${person.personId}`))) kinds.push("people_not_met");
       }
       if (shelvesOf(place).length > 0) kinds.push("books_not_read");
