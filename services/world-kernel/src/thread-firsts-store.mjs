@@ -12,6 +12,7 @@ import { assertId, assertIsoTimestamp, assertNonEmpty } from "./persistence-comm
 import { threadLifeEpoch, worldTableExists } from "./world-state-storage.mjs";
 import { getWorldPublicPlace, listKnownWorldPublicPlaces } from "./live-world-geography.mjs";
 import { foldPrivatePlaceRoot } from "./place-presence.mjs";
+import { doingKey } from "./could-bring.mjs";
 
 export const THREAD_FIRST_KINDS = Object.freeze([
   "place",
@@ -115,20 +116,15 @@ function readWorldPlaceJson(database, placeRef) {
   return row === undefined ? null : JSON.parse(row.record_json);
 }
 
-// Record arrival firsts (`place`, `neighbourhood`, `place_kind`) when a Thread
-// arrives at a public venue or another Thread's home. Never treats a Thread's
-// own private home (or its rooms/yard) as a novel discovery.
-export function recordArrivalFirsts(database, { threadId, placeRef, at, situationId } = {}) {
+// Record arrival firsts (`place`, `neighbourhood`, `place_kind`, plus `doing`
+// when the enacted stop names one) when a Thread arrives at a public venue or
+// another Thread's home. Never treats a Thread's own private home (or its
+// rooms/yard) as a novel place discovery, though an explicit stop `doing` still counts.
+export function recordArrivalFirsts(database, { threadId, placeRef, at, situationId, doing = null } = {}) {
   if (!worldTableExists(database, "thread_firsts")) return Object.freeze([]);
   if (typeof placeRef !== "string" || !placeRef.trim()) return Object.freeze([]);
   const pub = placeRef.startsWith("wpl_") ? getWorldPublicPlace(database, placeRef) : null;
   const raw = pub === null ? readWorldPlaceJson(database, placeRef) : null;
-  if (pub === null && raw === null) return Object.freeze([]);
-
-  // A Thread's own private home/rooms/yard are home base, not a first discovery.
-  if (pub === null && raw.placeKind === "place" && raw.ownerThreadId === threadId) {
-    return Object.freeze([]);
-  }
 
   const inserted = [];
   const tryRecord = (kind, targetKey) => {
@@ -136,6 +132,18 @@ export function recordArrivalFirsts(database, { threadId, placeRef, at, situatio
     const res = recordThreadFirst(database, { threadId, kind, targetKey, firstAt: at, sourceRef: situationId });
     if (res.inserted) inserted.push(res);
   };
+
+  if (typeof doing === "string" && doing.trim()) {
+    const key = doingKey(doing);
+    if (key !== "doing:") tryRecord("doing", key);
+  }
+
+  if (pub === null && raw === null) return Object.freeze(inserted);
+
+  // A Thread's own private home/rooms/yard are home base, not a first discovery.
+  if (pub === null && raw.placeKind === "place" && raw.ownerThreadId === threadId) {
+    return Object.freeze(inserted);
+  }
 
   // 1. Canonical place key: physicalVenue.ref for public venues, folded home root for visited homes.
   const placeKey = pub?.physicalVenue?.ref
@@ -309,6 +317,94 @@ export function visitedPlaceKeysForThread(database, threadId) {
     WHERE thread_id=? AND kind='place' AND +first_at>=?
   `).all(threadId, epoch);
   return new Set(rows.map((r) => r.target_key));
+}
+
+// 1 PK prefix seek returning all doing-first target keys (`doing:<slug>`) in this life epoch.
+export function doneDoingKeysForThread(database, threadId) {
+  assertId("done doings threadId", threadId);
+  if (!worldTableExists(database, "thread_firsts")) return new Set();
+  const epoch = threadLifeEpoch(database, threadId) ?? "";
+  const rows = database.prepare(`
+    SELECT DISTINCT target_key FROM thread_firsts
+    WHERE thread_id=? AND kind='doing' AND +first_at>=?
+  `).all(threadId, epoch);
+  return new Set(rows.map((r) => r.target_key));
+}
+
+function normalizeMetPartyKey(raw) {
+  if (typeof raw !== "string") return null;
+  const party = raw.trim();
+  if (!party) return null;
+  if (party.startsWith("world_person:") || party.startsWith("thread:") || party.startsWith("human:")) {
+    return party;
+  }
+  if (party.startsWith("person_hh_") || party.startsWith("person_pl_")) {
+    return `world_person:${party}`;
+  }
+  if (party.startsWith("thr_")) return `thread:${party}`;
+  if (party.startsWith("person_")) return `human:${party}`;
+  return null;
+}
+
+// Canonical keys (`world_person:<id>`, `thread:<id>`, `human:<principal>`) of
+// everyone this Thread has met in its current life epoch: first meetings,
+// learned names, perceived regard, world-person tones, and own household.
+// Each source uses its PK or covering index (0 table scans, 0 temp B-trees).
+export function metPeopleKeysForThread(database, threadId) {
+  assertId("met people threadId", threadId);
+  const epoch = threadLifeEpoch(database, threadId) ?? "";
+  const met = new Set();
+
+  if (worldTableExists(database, "thread_firsts")) {
+    for (const row of database.prepare(`
+      SELECT DISTINCT target_key FROM thread_firsts
+      WHERE thread_id=? AND kind='person' AND +first_at>=?
+    `).all(threadId, epoch)) {
+      const key = normalizeMetPartyKey(row.target_key);
+      if (key !== null) met.add(key);
+    }
+  }
+
+  if (worldTableExists(database, "thread_known_world_person_names")) {
+    for (const row of database.prepare(`
+      SELECT DISTINCT person_id FROM thread_known_world_person_names
+      WHERE thread_id=? AND +learned_at>=?
+    `).all(threadId, epoch)) {
+      met.add(`world_person:${row.person_id}`);
+    }
+  }
+
+  if (worldTableExists(database, "thread_world_person_tones")) {
+    for (const row of database.prepare(`
+      SELECT DISTINCT person_id FROM thread_world_person_tones
+      WHERE thread_id=? AND +at>=?
+    `).all(threadId, epoch)) {
+      met.add(`world_person:${row.person_id}`);
+    }
+  }
+
+  if (worldTableExists(database, "thread_happenings")) {
+    for (const row of database.prepare(`
+      SELECT DISTINCT party FROM thread_happenings
+      WHERE thread_id=? AND reading='regard' AND +at>=?
+    `).all(threadId, epoch)) {
+      const key = normalizeMetPartyKey(row.party);
+      if (key !== null) met.add(key);
+    }
+  }
+
+  if (worldTableExists(database, "world_people")) {
+    for (const row of database.prepare(`
+      SELECT person_id,recorded_at FROM world_people
+      WHERE scope_ref=?
+    `).all(`household:${threadId}`)) {
+      if (epoch === "" || row.recorded_at >= epoch) {
+        met.add(`world_person:${row.person_id}`);
+      }
+    }
+  }
+
+  return met;
 }
 
 // Known public places this Thread has never visited in its current life epoch

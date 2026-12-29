@@ -16,6 +16,8 @@ import { admitHouseholdWorldPeople } from "../src/world-people-store.mjs";
 import { resolveWorldPlace } from "../src/live-world-geography.mjs";
 import { admitNeighbourhoodCommonPlaces } from "../src/neighbourhood-places.mjs";
 import { createBodyReadCache, cachedExperienceStore } from "../src/body-read-cache.mjs";
+import { couldBringAt, doingKey } from "../src/could-bring.mjs";
+import { recordArrivalFirsts } from "../src/thread-firsts-store.mjs";
 import { createEncounterVisualization } from "../src/lived-encounter-visualization.mjs";
 import { livedPlanId, livedSituationId } from "../src/lived-now.mjs";
 import { retractThreadForPilotReGenesis } from "../src/thread-re-genesis-retraction.mjs";
@@ -449,6 +451,207 @@ test("thread_firsts tracks arrival and meeting firsts by flavour, excludes own h
   } finally {
     db.close();
     situatedLife.close();
+    experience.close();
+    livedNow.close();
+    worldStore.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("metPeopleKeys and doneDoingKeys unify epoch-clamped meeting and doing history with indexed queries and drive couldBringAt", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fibre-e4b-"));
+  const dbPath = path.join(dir, "world.sqlite");
+  const storage = installedWorldStateStorage(dbPath);
+  const worldStore = openWorldStore(storage);
+  const livedNow = openLivedNowStore(storage);
+  const experience = openLivedExperienceStore(storage);
+  const db = new DatabaseSync(dbPath);
+
+  try {
+    const tA = seedThread(worldStore, "thr_e4b_a", "Kaleb");
+    const tB = seedThread(worldStore, "thr_e4b_b", "Bontu");
+
+    const cafe = livedNow.admitPublicPlace({
+      venueIdentity: "fixture:e4b-cafe",
+      displayName: "Kazanchis Buna House",
+      streetAddress: "9 Kazanchis St",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.016,
+      long: 38.767,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "https://example.org/e4b-cafe",
+      affordances: ["Drink coffee", "Play chess"],
+    });
+    const venueRef = cafe.physicalVenue.ref;
+
+    const mother = livedNow.admitWorldPerson({
+      personId: "person_hh_e4b_mother",
+      scopeRef: `household:${tA.threadId}`,
+      visibility: "private",
+      ownerThreadId: tA.threadId,
+      hereRef: venueRef,
+      displayName: "Tigist",
+      role: "mother",
+      presenceWindows: [{ days: [0, 1, 2, 3, 4, 5, 6], from: "06:00", to: "22:00" }],
+      sourceReferences: [tA.provenance.lastEventId],
+      recordedAt: "2026-12-22T00:00:00.000Z",
+    });
+    const regName = livedNow.admitWorldPerson({
+      personId: "person_pl_e4b_named",
+      scopeRef: `place:${venueRef}`,
+      visibility: "public",
+      hereRef: venueRef,
+      displayName: "Dawit",
+      role: "roaster",
+      presenceWindows: [{ days: [0, 1, 2, 3, 4, 5, 6], from: "07:00", to: "19:00" }],
+      sourceReferences: [cafe.ref],
+      recordedAt: "2026-12-22T00:00:00.000Z",
+    });
+    const regTone = livedNow.admitWorldPerson({
+      personId: "person_pl_e4b_toned",
+      scopeRef: `place:${venueRef}`,
+      visibility: "public",
+      hereRef: venueRef,
+      displayName: "Mekdes",
+      role: "regular",
+      presenceWindows: [{ days: [0, 1, 2, 3, 4, 5, 6], from: "07:00", to: "19:00" }],
+      sourceReferences: [cafe.ref],
+      recordedAt: "2026-12-22T00:00:00.000Z",
+    });
+    const regRegard = livedNow.admitWorldPerson({
+      personId: "person_pl_e4b_regard",
+      scopeRef: `place:${venueRef}`,
+      visibility: "public",
+      hereRef: venueRef,
+      displayName: "Yohannes",
+      role: "chess player",
+      presenceWindows: [{ days: [0, 1, 2, 3, 4, 5, 6], from: "07:00", to: "19:00" }],
+      sourceReferences: [cafe.ref],
+      recordedAt: "2026-12-22T00:00:00.000Z",
+    });
+    const regUnmet = livedNow.admitWorldPerson({
+      personId: "person_pl_e4b_unmet",
+      scopeRef: `place:${venueRef}`,
+      visibility: "public",
+      hereRef: venueRef,
+      displayName: "Selam",
+      role: "student",
+      presenceWindows: [{ days: [0, 1, 2, 3, 4, 5, 6], from: "07:00", to: "19:00" }],
+      sourceReferences: [cafe.ref],
+      recordedAt: "2026-12-22T00:00:00.000Z",
+    });
+
+    // Record one meeting per source channel (learned name, tone, regard, person firsts).
+    livedNow.learnWorldPersonName({
+      threadId: tA.threadId,
+      entityRef: regName.entityRef,
+      learnedAt: "2026-12-22T09:00:00.000Z",
+      sourceRef: "enc_e4b_name",
+    });
+    experience.recordWorldPersonTone({
+      threadId: tA.threadId,
+      entityRef: regTone.entityRef,
+      at: "2026-12-22T09:10:00.000Z",
+      struck: "admire",
+      sourceRef: "enc_e4b_tone",
+    });
+    experience.recordPerceivedRegard({
+      regardId: "regard_e4b_chess",
+      threadId: tA.threadId,
+      personThreadId: regRegard.entityRef,
+      act: "credited",
+      actorThreadId: regRegard.entityRef,
+      account: "He praised my opening move.",
+      evidenceRefs: ["exp_e4b_chess"],
+      sourceRef: "enc_e4b_regard",
+      asOf: "2026-12-22T09:20:00.000Z",
+    });
+    livedNow.recordThreadFirst({
+      threadId: tA.threadId,
+      kind: "person",
+      targetKey: `thread:${tB.threadId}`,
+      firstAt: "2026-12-22T09:30:00.000Z",
+      sourceRef: "enc_e4b_thread",
+    });
+
+    const met = livedNow.metPeopleKeys(tA.threadId);
+    assert.ok(met.has(mother.entityRef), "own household member counts as met");
+    assert.ok(met.has(regName.entityRef), "learned name counts as met");
+    assert.ok(met.has(regTone.entityRef), "recorded tone counts as met");
+    assert.ok(met.has(regRegard.entityRef), "perceived regard counts as met");
+    assert.ok(met.has(`thread:${tB.threadId}`), "first Thread meeting counts as met");
+    assert.equal(met.has(regUnmet.entityRef), false, "unmet regular is not in metPeopleKeys");
+
+    // Doing firsts recorded via recordArrivalFirsts match doingKey(affordance) in couldBringAt.
+    recordArrivalFirsts(db, {
+      threadId: tA.threadId,
+      placeRef: cafe.ref,
+      at: "2026-12-22T09:40:00.000Z",
+      situationId: "sit_e4b_1",
+      doing: "Drink coffee",
+    });
+    const done = livedNow.doneDoingKeys(tA.threadId);
+    assert.deepEqual([...done], [doingKey("Drink coffee")]);
+
+    const readCache = createBodyReadCache();
+    const brings = couldBringAt({
+      threadId: tA.threadId,
+      livedNowStore: livedNow,
+      placeRefs: [cafe.ref],
+      startAt: "2026-12-22T10:00:00.000Z",
+      readCache,
+    });
+    assert.deepEqual([...brings.get(cafe.ref)], ["people_not_met", "not_done"],
+      "unmet regular + undone Play chess surface in couldBringAt");
+    assert.equal(readCache.placePeople.has(venueRef), true, "couldBringAt caches regulars in readCache.placePeople");
+
+    // Meet the remaining regular and do the remaining affordance -> both clear.
+    livedNow.learnWorldPersonName({
+      threadId: tA.threadId,
+      entityRef: regUnmet.entityRef,
+      learnedAt: "2026-12-22T11:00:00.000Z",
+      sourceRef: "enc_e4b_unmet",
+    });
+    recordArrivalFirsts(db, {
+      threadId: tA.threadId,
+      placeRef: cafe.ref,
+      at: "2026-12-22T11:10:00.000Z",
+      situationId: "sit_e4b_2",
+      doing: "Play chess",
+    });
+    const afterAll = couldBringAt({
+      threadId: tA.threadId,
+      livedNowStore: livedNow,
+      placeRefs: [cafe.ref],
+      startAt: "2026-12-22T12:00:00.000Z",
+      readCache,
+    });
+    assert.equal(afterAll.has(cafe.ref), false, "once all regulars are met and affordances done, neither kind appears");
+
+    // Verify all E4b index plans stay off table scans and temp B-trees.
+    const plans = [
+      db.prepare("EXPLAIN QUERY PLAN SELECT DISTINCT target_key FROM thread_firsts WHERE thread_id=? AND kind='doing' AND +first_at>=?").all(tA.threadId, ""),
+      db.prepare("EXPLAIN QUERY PLAN SELECT DISTINCT person_id FROM thread_known_world_person_names WHERE thread_id=? AND +learned_at>=?").all(tA.threadId, ""),
+      db.prepare("EXPLAIN QUERY PLAN SELECT DISTINCT person_id FROM thread_world_person_tones WHERE thread_id=? AND +at>=?").all(tA.threadId, ""),
+      db.prepare("EXPLAIN QUERY PLAN SELECT DISTINCT party FROM thread_happenings WHERE thread_id=? AND reading='regard' AND +at>=?").all(tA.threadId, ""),
+    ].map((rows) => rows.map((r) => r.detail).join(" | "));
+    for (const plan of plans) {
+      assert.doesNotMatch(plan, /\bSCAN\b/u, `E4b query must not full-scan: ${plan}`);
+      assert.doesNotMatch(plan, /TEMP B-TREE/u, `E4b query must not use TEMP B-TREE: ${plan}`);
+    }
+
+    // Re-genesis epoch clamps metPeopleKeys and doneDoingKeys cleanly.
+    retractThreadForPilotReGenesis({
+      storage,
+      threadId: tA.threadId,
+      retractedAt: "2026-12-23T00:00:00.000Z",
+    });
+    assert.equal(livedNow.metPeopleKeys(tA.threadId).size, 0, "prior-life meetings clamped at life epoch");
+    assert.equal(livedNow.doneDoingKeys(tA.threadId).size, 0, "prior-life doings clamped at life epoch");
+  } finally {
+    db.close();
     experience.close();
     livedNow.close();
     worldStore.close();

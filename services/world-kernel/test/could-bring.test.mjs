@@ -29,6 +29,19 @@ test("a known café can still bring people not yet met, unread books and things 
     neverBeen: () => true });
   assert.deepEqual([...unknowable.get("wpl_cafe")], ["never_been", "books_not_read"],
     "whom it met and what it did are offered only where the World can tell");
+  let seenCache = null;
+  const readCache = { placePeople: new Map() };
+  couldBringAt({
+    threadId: "thr_x",
+    livedNowStore: {
+      ...store({ met: [] }),
+      listWorldPeopleAtHere: ({ cache }) => { seenCache = cache; return [{ personId: "p1", visibility: "public" }]; },
+    },
+    placeRefs: ["wpl_cafe"],
+    startAt: at,
+    readCache,
+  });
+  assert.equal(seenCache, readCache, "couldBringAt forwards readCache.placePeople into listWorldPeopleAtHere");
 });
 
 test("the hunger is felt only on places that could answer it, in the Body's own flavour", () => {

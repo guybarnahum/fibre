@@ -14,6 +14,7 @@ import { couldBringAt } from "./could-bring.mjs";
 import { appointmentsForPlanning } from "./appointments.mjs";
 import {
   ambienceOnPlaces,
+  createBodyReadCache,
   livedRegulationForLivedHistory,
 } from "./lived-now-regulation.mjs";
 import { feltOnPlaces, feltSocialBody, projectInteroception } from "./interoceptive-cognition.mjs";
@@ -415,6 +416,7 @@ function planningInteroception({
   experienceStore,
   threadId,
   startAt,
+  readCache = null,
 }) {
   const current = livedNowStore.getCurrentSituation(threadId);
   if (current === null) return null;
@@ -429,6 +431,7 @@ function planningInteroception({
     livedNowStore,
     currentSituation: current,
     experienceStore,
+    readCache,
   });
 }
 
@@ -512,9 +515,20 @@ export async function formPlan({
   const worldTimeZone = livedNowStore.currentLocationTimeZone?.(threadId)
     ?? livedNowStore.getWorldContext(threadId, { required: false })?.timeZone ?? null;
   // What each place could bring it that would be new to it (E4), World facts.
+  // Share one BodyReadCache across couldBringAt (placePeople) and planningInteroception,
+  // and read physicalVenue.ref from couldBringAt's own hereCache (0 extra getPublicPlace reads).
+  const readCache = createBodyReadCache();
+  const hereCache = new Map();
+  const visitedPlaces = materializedAt === null ? livedNowStore.visitedPlaceKeys?.(threadId) ?? null : null;
   const couldBring = materializedAt === null
-    ? couldBringAt({ threadId, livedNowStore, placeRefs, startAt, endAt,
-      neverBeen: neverBeenHereFor({ threadId, livedNowStore }) }) : new Map();
+    ? couldBringAt({
+      threadId, livedNowStore, placeRefs, startAt, endAt, cache: hereCache, readCache,
+      neverBeen: visitedPlaces === null ? neverBeenHereFor({ threadId, livedNowStore })
+        : ({ ref }) => {
+          const venue = hereCache.get(ref)?.place?.physicalVenue?.ref ?? null;
+          return venue !== null && !visitedPlaces.has(venue) && !visitedPlaces.has(ref);
+        },
+    }) : new Map();
   const { interoception, body, placesFelt: feltLately } = planningBody({
     couldBring,
     frame: planningInteroception({
@@ -523,6 +537,7 @@ export async function formPlan({
       experienceStore,
       threadId,
       startAt,
+      readCache,
     }),
     livedNowStore,
     threadId,

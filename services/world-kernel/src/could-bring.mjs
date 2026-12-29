@@ -30,9 +30,12 @@ const slug = (text) => String(text).toLowerCase().normalize("NFKD").replace(/[^\
 export const doingKey = (affordance) => `doing:${slug(affordance)}`;
 
 // Per place ref, the kinds of new experience it could bring this Thread in
-// the horizon (an absent ref brings nothing known to be new).
-export function couldBringAt({ threadId, livedNowStore, placeRefs, startAt, endAt = null, neverBeen = () => false, cache = new Map() }) {
+// the horizon (an absent ref brings nothing known to be new). Reuses
+// `readCache.placePeople` (or a per-call map) so `listWorldPeopleAtHere`
+// hits SQLite at most once per distinct `hereRef`.
+export function couldBringAt({ threadId, livedNowStore, placeRefs, startAt, endAt = null, neverBeen = () => false, cache = new Map(), readCache = null }) {
   const visited = new Set();
+  const peopleCache = readCache?.placePeople instanceof Map ? readCache : { placePeople: new Map() };
   const met = typeof livedNowStore?.metPeopleKeys === "function" ? livedNowStore.metPeopleKeys(threadId) : null;
   const done = typeof livedNowStore?.doneDoingKeys === "function" ? livedNowStore.doneDoingKeys(threadId) : null;
   const found = new Map();
@@ -46,7 +49,7 @@ export function couldBringAt({ threadId, livedNowStore, placeRefs, startAt, endA
     if (neverBeen({ ref })) kinds.push("never_been");
     if (place !== null) {
       if (met !== null && typeof livedNowStore.listWorldPeopleAtHere === "function") {
-        const regulars = livedNowStore.listWorldPeopleAtHere({ hereRef: here.hereRef })
+        const regulars = livedNowStore.listWorldPeopleAtHere({ hereRef: here.hereRef, cache: peopleCache })
           .filter((person) => person.visibility === "public");
         if (regulars.some((person) => !met.has(`world_person:${person.personId}`))) kinds.push("people_not_met");
       }

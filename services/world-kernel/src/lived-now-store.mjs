@@ -92,7 +92,7 @@ import {
   listWorldPeopleAtHere as readWorldPeopleAtHere,
   resolveHereTimeZone,
 } from "./world-people-store.mjs";
-import { listRecentFirstsByFlavour as readRecentFirstsByFlavour, listUnvisitedKnownPlaces as readUnvisitedKnownPlaces, recordArrivalFirsts, recordThreadFirst as writeThreadFirst, visitedPlaceKeysForThread } from "./thread-firsts-store.mjs";
+import { doneDoingKeysForThread, listRecentFirstsByFlavour as readRecentFirstsByFlavour, listUnvisitedKnownPlaces as readUnvisitedKnownPlaces, metPeopleKeysForThread, recordArrivalFirsts, recordThreadFirst as writeThreadFirst, visitedPlaceKeysForThread } from "./thread-firsts-store.mjs";
 import {
   CARE_AUTHORITY_RELATION_KINDS,
   LivedNowConflictError,
@@ -529,6 +529,8 @@ export class LivedNowStore {
   recordThreadFirst(input) { if (this.#readOnly) throw new LivedNowConflictError("read-only World cannot record a lived first"); this.#requireThread(input?.threadId); return this.#database.transaction(() => writeThreadFirst(this.#database, input)); }
   listRecentFirstsByFlavour(threadId, options) { return readRecentFirstsByFlavour(this.#database, threadId, options); }
   visitedPlaceKeys(threadId) { return visitedPlaceKeysForThread(this.#database, threadId); }
+  doneDoingKeys(threadId) { return doneDoingKeysForThread(this.#database, threadId); }
+  metPeopleKeys(threadId) { return metPeopleKeysForThread(this.#database, threadId); }
   listUnvisitedKnownPlaces(threadId, options) { return readUnvisitedKnownPlaces(this.#database, threadId, options); }
   listWorldPeopleAtHere(options) { return readWorldPeopleAtHere(this.#database, options); }
   listPresentWorldPeople(options) { return readPresentWorldPeople(this.#database, options); }
@@ -766,7 +768,11 @@ export class LivedNowStore {
           if (getWorldPublicPlace(this.#database, arrivedAt) !== null) {
             learnWorldPublicPlace(this.#database, situation.threadId, arrivedAt);
           }
-          recordArrivalFirsts(this.#database, { threadId: situation.threadId, placeRef: arrivedAt, at: situation.establishedAt, situationId: situation.situationId });
+          const atMs = Date.parse(situation.establishedAt);
+          const stop = situation.wakefulness === "asleep" ? null
+            : (personalPlan.stops ?? []).find((s) => Date.parse(s.startAt) <= atMs && atMs < Date.parse(s.endAt)) ?? null;
+          const doing = stop?.physicalPlaceRef === arrivedAt && typeof stop.doing === "string" ? stop.doing : null;
+          recordArrivalFirsts(this.#database, { threadId: situation.threadId, placeRef: arrivedAt, at: situation.establishedAt, situationId: situation.situationId, doing });
         }
         return situation;
       });
