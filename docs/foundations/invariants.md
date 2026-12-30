@@ -1,7 +1,7 @@
 ---
 id: fibre-invariants
 status: accepted
-last-reviewed: 2026-08-18
+last-reviewed: 2026-12-30
 canonical: true
 ---
 
@@ -43,6 +43,7 @@ A design is drifting if it produces any of the following:
 - All meaningful state lives inside temporary execution workers.
 - Live Threads are stored as source files in Git rather than persistent world state.
 - Generated artifacts or symlinked sources can overwrite canonical documents or leak files outside the repository boundary.
+- Novelty, firsts, or any other heuristic for where to look is treated as the value itself: a drive is eased, a place is preferred, or a gate passes because something was new or a first rather than because of what was lived and how it moved the Thread ([Constitution, Article XIV](constitution.md#article-xiv--the-catch-not-the-search)).
 - Family, culture, geography, embodiment, or reading exist only as profile decoration.
 - Work has no durable economic or developmental consequences.
 - Tasks are directly assigned when the scenario is intended to use bids and contracts.

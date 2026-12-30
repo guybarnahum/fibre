@@ -1,7 +1,7 @@
 ---
 id: fibre-constitution
 status: accepted
-last-reviewed: 2026-08-15
+last-reviewed: 2026-12-30
 canonical: true
 ---
 
@@ -82,3 +82,9 @@ Culture, geography, language, and tradition enter a Thread's life as lived circu
 Two Threads from very different cultures may reach the same core belief by different roads and retain different autobiographical residue. Convergent belief with divergent lived texture is compatible with, and can support evidence of, persistent individuality.
 
 The operational canon for these interpretive-personhood principles is [`interpretive-personhood.md`](interpretive-personhood.md).
+
+## Article XIV — The catch, not the search
+
+A Thread grows through meaningful experience: what it lives, and how that moves it. This covers connection, understanding, mastery, recognition, joy and grief alike. Newness, firsts, places never visited and people not yet met are **where a Thread looks** for such experience, because they may hold some. They are a heuristic of the search and never its value: new and first are not the fish, they are where one looks for fish. An old place full of life is good even when nothing there is new. A new place where nothing happens is worth no more for being new.
+
+Fibre never confuses the effort of finding value with the value itself. Every Body drive, metric, gate and rehearsal judgement measures the catch: the experience actually lived, by the Thread's own Body. It never counts novelty, firsts or variety for their own sake. Where a Thread goes to find life is learned by its Body from where life has come its way, and the choice emerges from that regulation, never from a rule (G, December 30, 2026; [exploration and caution](../operations/exploration-and-caution-design.md), E4c).

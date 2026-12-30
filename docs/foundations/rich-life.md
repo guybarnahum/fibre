@@ -1,7 +1,7 @@
 ---
 id: foundations-rich-life
 status: accepted
-last-reviewed: 2026-08-18
+last-reviewed: 2026-12-30
 canonical: true
 ---
 
@@ -118,6 +118,7 @@ Richness must not collapse into any of the following shortcuts:
 - **biography length** — more prose is not more life;
 - **event count** — ten interchangeable incidents are not necessarily richer than three distinctive ones;
 - **variety for its own sake** — a checklist of locations or activity categories does not create individuality;
+- **novelty or firsts as the value** — new places, firsts and people not yet met are where to look for meaningful experience, not the experience itself; a metric, drive or gate that rewards them in place of what was lived mistakes the search for the catch ([Constitution, Article XIV](constitution.md#article-xiv--the-catch-not-the-search));
 - **mandatory intellectualism** — books and ideas matter when encountered, but intellectual encounters are not the only valuable experiences;
 - **mandatory trauma or adversity** — suffering is not a personhood requirement and must never be manufactured merely to add depth;
 - **maximum drama** — quiet, ordinary life can be deeply differentiating;
@@ -138,6 +139,10 @@ Systems that generate, select, retrieve, summarize, or expose life experience sh
 Do not turn concern 2 into a hidden answer to concern 3. Fibre may improve a mechanism because generated lives repeatedly collapse into narrow monoculture. It may not annotate an individual event as character-forming merely because the system wanted richer people.
 
 Development diagnostics should therefore measure signals such as world reach, relationship breadth and continuity, new-vs-recurring participants, structural repetition, narrative inertia, intellectual/source encounters, ordinary-life density, ignored opportunities, and downstream memory/meaning consequences. These are characterization tools, not universal admission quotas.
+
+## The catch, not the search
+
+Experiential fertility is measured by what is lived, not by how new it is. A Thread's Body seeks life the way someone fishes: it goes where life has come its way before, and it tries new spots because there might be life there. Newness and firsts set where to look. Lived experience, weighed by how much it moved the Thread, is the catch, and the catch is what Fibre values and measures ([Constitution, Article XIV](constitution.md#article-xiv--the-catch-not-the-search)). A week lived fully among familiar places and people can be as rich as one of firsts.
 
 ## Fibre-level test
 
