@@ -805,4 +805,25 @@ test("BodyReadCache serves narrower 48h listMoments from cached 7d read, respect
   tieCached.listMoments("thr_a", null, { since: since7d, before, limit: 2 }); // oldest kept is m_2 at 2026-12-29T10:00:00.000Z
   tieCached.listMoments("thr_a", null, { since: "2026-12-29T10:00:00.000Z", before, limit: 2 });
   assert.equal(tieCalls, 2, "full-limit cached page ending on exact since tie falls through safely");
+
+  // listSharedMoments memoizes per pair and invalidates on moments or stories.
+  let sharedCalls = 0;
+  const sharedStore = {
+    listSharedMoments(_t, _o, _opts) {
+      sharedCalls += 1;
+      return Object.freeze([rows[1]]);
+    },
+  };
+  const sharedCache = createBodyReadCache();
+  const sharedCached = cachedExperienceStore(sharedStore, sharedCache);
+  const s1 = sharedCached.listSharedMoments("thr_a", "thr_b", { since: since7d, before, limit: 96 });
+  const s2 = sharedCached.listSharedMoments("thr_a", "thr_b", { since: since7d, before, limit: 96 });
+  assert.equal(s2, s1);
+  assert.equal(sharedCalls, 1, "listSharedMoments hits store once per pass");
+  invalidateBodyReadCache(sharedCache, { moments: true });
+  sharedCached.listSharedMoments("thr_a", "thr_b", { since: since7d, before, limit: 96 });
+  assert.equal(sharedCalls, 2, "moments invalidation clears listSharedMoments");
+  invalidateBodyReadCache(sharedCache, { stories: true });
+  sharedCached.listSharedMoments("thr_a", "thr_b", { since: since7d, before, limit: 96 });
+  assert.equal(sharedCalls, 3, "stories invalidation clears listSharedMoments");
 });

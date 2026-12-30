@@ -403,6 +403,29 @@ export function createDevelopmentStoreMethods(database) {
         sourceRef:row.source_ref})));
   },
 
+  // Occasion moments (reading='moment', party='world') lived while another
+  // Thread was co-present in the same Encounter Story (observable World truth
+  // via encounter_story_thread_presence PK), epoch-clamped, oldest first.
+  listSharedMoments(threadId,otherThreadId,{since,before,limit=96}){
+    assertId("shared moment threadId",threadId);
+    assertId("shared moment otherThreadId",otherThreadId);
+    assertIsoTimestamp("shared moment since",since);
+    assertIsoTimestamp("shared moment before",before);
+    if(!Number.isSafeInteger(limit)||limit<1||limit>96)throw new TypeError("shared moments must be bounded");
+    if(otherThreadId===threadId)return Object.freeze([]);
+    const floor=clampSinceToEpoch(since,threadLifeEpoch(database,threadId));
+    if(floor>=before)return Object.freeze([]);
+    return Object.freeze(database.prepare(`
+      SELECT m.happening_id,m.party,m.channel,m.at,m.subject,m.subject_name,m.happened,m.by_ref,m.via_ref,m.account,m.source_ref
+      FROM thread_happenings m
+      WHERE m.thread_id=? AND m.reading='moment' AND m.party='world' AND m.at>=? AND m.at<?
+        AND EXISTS (SELECT 1 FROM encounter_story_thread_presence p WHERE p.encounter_ref=m.source_ref AND p.thread_id=?)
+      ORDER BY m.at DESC,m.happening_id LIMIT ?`).all(threadId,floor,before,otherThreadId,limit).reverse()
+      .map(row=>Object.freeze({happeningId:row.happening_id,party:row.party,channel:row.channel,at:row.at,subject:row.subject,
+        subjectName:row.subject_name,happened:row.happened,by:row.by_ref,via:row.via_ref,account:row.account,
+        sourceRef:row.source_ref})));
+  },
+
   // The regard this Thread perceived with one person before a time, newest
   // first, each with how many others witnessed it (others present in the
   // Story its experience belongs to).

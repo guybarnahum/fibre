@@ -21,6 +21,7 @@ const SIMPLE_CACHE_METHODS = new Set([
   "readingContacts",
   "listLiveHappenings",
   "listMoments",
+  "listSharedMoments",
   "countToldOfLife",
   "getWorldPersonChildhoodHistory",
   "childhoodRegardOf",
@@ -160,7 +161,7 @@ export function invalidateBodyReadCache(cache, {
   const dropMethods = [];
   if (liveHappenings) dropMethods.push("listLiveHappenings");
   if (moments || liveHappenings) {
-    dropMethods.push("listMoments");
+    dropMethods.push("listMoments", "listSharedMoments");
     if (cache.momentRangeMaps instanceof Set) {
       for (const rangeMap of cache.momentRangeMaps) rangeMap.clear();
     }
@@ -177,7 +178,7 @@ export function invalidateBodyReadCache(cache, {
   if (stories) {
     cache.regard?.clear();
     cache.missing?.clear();
-    dropMethods.push("listRecentOccurrenceStories", "listSharedContact", "listSocialExposures", "listLivedExperiences");
+    dropMethods.push("listRecentOccurrenceStories", "listSharedContact", "listSocialExposures", "listLivedExperiences", "listSharedMoments");
   }
   if (development) {
     cache.development?.clear();

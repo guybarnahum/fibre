@@ -6,6 +6,7 @@ import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { openWorldStore } from "../src/persistence.mjs";
 import { openLivedExperienceStore } from "../src/lived-experience-store.mjs";
+import { createEncounterVisualization } from "../src/lived-encounter-visualization.mjs";
 import { HAPPENINGS_TABLE_SQL } from "../src/happenings-schema.mjs";
 import { LIVE_SELF_WORDS, admitLive, keptLive, readingSchema } from "../src/happening-readings.mjs";
 import { meetingHappenings, recordMoment } from "../src/happenings.mjs";
@@ -218,6 +219,77 @@ test("moments live under reading='moment', never crowd safety hurts or visitor h
         0,
         "listMoments clamps since to the Thread's life epoch",
       );
+    } finally {
+      exp.close?.();
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("listSharedMoments returns world moments lived while another Thread was present, epoch-clamped, oldest first", () => {
+  const directory = mkdtempSync(join(tmpdir(), "fibre-shared-moments-"));
+  const path = join(directory, "world.sqlite");
+  try {
+    const storage = installedWorldStateStorage(path);
+    const world = openWorldStore(storage);
+    const seed = JSON.parse(readFileSync(new URL("../../../fixtures/threads/mina.thread.json", import.meta.url), "utf8"));
+    world.seedThread({ ...seed, threadId: "thr_a" });
+    world.seedThread({ ...seed, threadId: "thr_b" });
+    world.seedThread({ ...seed, threadId: "thr_c" });
+    world.close();
+
+    const exp = openLivedExperienceStore(storage);
+    try {
+      const addStory = (at, participants, text) => {
+        const story = { storyVersion: "encounter-story-v0.1", beats: [{ actorThreadId: null, kind: "occurrence", text }] };
+        return exp.recordEncounterStory({
+          occurredAt: at,
+          threadPresence: participants.map((threadId) => ({ threadId, situationId: `sit_${threadId}_${at}` })),
+          story,
+          visualization: createEncounterVisualization({
+            occurredAt: at, story, scene: "At the shared venue.", sourceReferences: ["sit_ref"], depictedThreadRefs: [],
+          }),
+        });
+      };
+      const shared1 = addStory("2026-12-22T10:00:00.000Z", ["thr_a", "thr_b"], "A dancer steps onto the floor.");
+      const solo = addStory("2026-12-22T11:00:00.000Z", ["thr_a"], "Quiet street corner.");
+      const withC = addStory("2026-12-22T12:00:00.000Z", ["thr_a", "thr_c"], "Coffee poured at the counter.");
+      const shared2 = addStory("2026-12-23T10:00:00.000Z", ["thr_a", "thr_b"], "Musicians strike up a song.");
+
+      recordMoment({ experienceStore: exp, threadId: "thr_a", party: "world", moment: "delighted", channel: "witnessed",
+        at: shared1.occurredAt, sourceRef: shared1.encounterId, evidenceRef: "exp_1", account: "Dancer." });
+      recordMoment({ experienceStore: exp, threadId: "thr_a", party: "world", moment: "comforted", channel: "witnessed",
+        at: solo.occurredAt, sourceRef: solo.encounterId, evidenceRef: "exp_2", account: "Quiet." });
+      recordMoment({ experienceStore: exp, threadId: "thr_a", party: "world", moment: "moved", channel: "witnessed",
+        at: withC.occurredAt, sourceRef: withC.encounterId, evidenceRef: "exp_3", account: "Counter." });
+      recordMoment({ experienceStore: exp, threadId: "thr_a", party: "world", moment: "moved", channel: "witnessed",
+        at: shared2.occurredAt, sourceRef: shared2.encounterId, evidenceRef: "exp_4", account: "Music." });
+      // Talk moment with party='thr_b' is returned by listMoments(thr_a, thr_b), not listSharedMoments.
+      recordMoment({ experienceStore: exp, threadId: "thr_a", party: "thr_b", moment: "comforted", channel: "met",
+        at: "2026-12-22T15:00:00.000Z", sourceRef: "moment:thr_a:2026-12-22T15:00:00.000Z:0", evidenceRef: "sit_t", account: "Talk." });
+
+      const rows = exp.listSharedMoments("thr_a", "thr_b", { since: "2026-12-22T00:00:00.000Z", before: "2026-12-24T00:00:00.000Z" });
+      assert.deepEqual(rows.map((r) => [r.happened, r.sourceRef]), [
+        ["delighted", shared1.encounterId],
+        ["moved", shared2.encounterId],
+      ], "listSharedMoments returns only world moments where otherThreadId was co-present, oldest first");
+
+      assert.deepEqual(
+        exp.listSharedMoments("thr_a", "thr_a", { since: "2026-12-22T00:00:00.000Z", before: "2026-12-24T00:00:00.000Z" }),
+        [],
+        "a Thread never matches its own presence row as another Thread",
+      );
+
+      // Epoch clamping hides moments before the life epoch.
+      exp.recordLifeEpoch({
+        threadId: "thr_a",
+        startedAt: "2026-12-23T00:00:00.000Z",
+        reason: "pilot_re_genesis",
+        recordedAt: "2026-12-23T00:00:00.000Z",
+      });
+      const postEpoch = exp.listSharedMoments("thr_a", "thr_b", { since: "2026-12-22T00:00:00.000Z", before: "2026-12-24T00:00:00.000Z" });
+      assert.deepEqual(postEpoch.map((r) => r.sourceRef), [shared2.encounterId], "listSharedMoments clamps since to life epoch");
     } finally {
       exp.close?.();
     }

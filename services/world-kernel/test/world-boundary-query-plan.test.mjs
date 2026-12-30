@@ -95,6 +95,14 @@ test("World boundary indexes serve history, current presence and semantic heads"
           WHERE thread_id=? AND reading='moment' AND party=? AND at>=? AND at<? ORDER BY at DESC,happening_id LIMIT ?`,
         args:["thr_probe","thr_other","2026-10-01T12:00:00Z","2026-10-22T12:00:00Z",96],
         noTempBTree:true},
+      {name:"shared-moments",index:"idx_thread_happenings_party_at",
+        sql:`SELECT m.happening_id,m.party,m.channel,m.at,m.subject,m.subject_name,m.happened,m.by_ref,m.via_ref,m.account,m.source_ref
+          FROM thread_happenings m
+          WHERE m.thread_id=? AND m.reading='moment' AND m.party='world' AND m.at>=? AND m.at<?
+            AND EXISTS (SELECT 1 FROM encounter_story_thread_presence p WHERE p.encounter_ref=m.source_ref AND p.thread_id=?)
+          ORDER BY m.at DESC,m.happening_id LIMIT ?`,
+        args:["thr_probe","2026-10-01T12:00:00Z","2026-10-22T12:00:00Z","thr_other",96],
+        noTempBTree:true},
       {name:"story-appearances-partial-work-who",index:"idx_thread_happenings_work_who",
         sql:`SELECT at,appraisal,happened FROM thread_happenings
           WHERE thread_id=? AND work_ref=? AND work_ref IS NOT NULL AND who_key=? AND at>=? AND at<?
