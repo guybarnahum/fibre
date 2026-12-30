@@ -92,7 +92,7 @@ import {
   listWorldPeopleAtHere as readWorldPeopleAtHere,
   resolveHereTimeZone,
 } from "./world-people-store.mjs";
-import { doneDoingKeysForThread, listRecentFirstsByFlavour as readRecentFirstsByFlavour, listUnvisitedKnownPlaces as readUnvisitedKnownPlaces, metPeopleKeysForThread, recordArrivalFirsts, recordThreadFirst as writeThreadFirst, visitedPlaceKeysForThread } from "./thread-firsts-store.mjs";
+import { doneDoingKeysForThread, listUnvisitedKnownPlaces as readUnvisitedKnownPlaces, metPeopleKeysForThread, recordArrivalFirsts, recordThreadFirst as writeThreadFirst, visitedPlaceKeysForThread } from "./thread-firsts-store.mjs";
 import {
   CARE_AUTHORITY_RELATION_KINDS,
   LivedNowConflictError,
@@ -527,7 +527,6 @@ export class LivedNowStore {
   appendWorldPersonFact(input) { if (this.#readOnly) throw new LivedNowConflictError("read-only World cannot append a World person fact"); return this.#database.transaction(() => writeWorldPersonFact(this.#database, input)); }
   learnWorldPersonName(input) { if (this.#readOnly) throw new LivedNowConflictError("read-only World cannot record a learned World person name"); this.#requireThread(input?.threadId); return this.#database.transaction(() => writeLearnedWorldPersonName(this.#database, input)); }
   recordThreadFirst(input) { if (this.#readOnly) throw new LivedNowConflictError("read-only World cannot record a lived first"); this.#requireThread(input?.threadId); return this.#database.transaction(() => writeThreadFirst(this.#database, input)); }
-  listRecentFirstsByFlavour(threadId, options) { return readRecentFirstsByFlavour(this.#database, threadId, options); }
   visitedPlaceKeys(threadId) { return visitedPlaceKeysForThread(this.#database, threadId); }
   doneDoingKeys(threadId) { return doneDoingKeysForThread(this.#database, threadId); }
   metPeopleKeys(threadId) { return metPeopleKeysForThread(this.#database, threadId); }

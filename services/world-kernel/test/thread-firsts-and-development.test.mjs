@@ -6,6 +6,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
+import { DEFAULT_ORGANISM_POLICY } from "../../../core/src/organism-policy.mjs";
 import { inheritedLocus } from "../../../core/src/inherited-locus.mjs";
 import { openWorldStore } from "../src/persistence.mjs";
 import { openLivedNowStore } from "../src/lived-now-store.mjs";
@@ -19,6 +20,8 @@ import { createBodyReadCache, cachedExperienceStore } from "../src/body-read-cac
 import { couldBringAt, doingKey } from "../src/could-bring.mjs";
 import { createEncounterVisualization } from "../src/lived-encounter-visualization.mjs";
 import { livedPlanId, livedSituationId } from "../src/lived-now.mjs";
+import { configureWorldOrganismPolicy, livedRegulationForLivedHistory } from "../src/lived-now-regulation.mjs";
+import { createThreadFirstsTables } from "../src/thread-firsts-store.mjs";
 import { retractThreadForPilotReGenesis } from "../src/thread-re-genesis-retraction.mjs";
 import { installedWorldStateStorage } from "./support/world-state-storage-fixture.mjs";
 import { admitNeighbourhoodPeopleRecord } from "../../../tools/world/load-world-people.mjs";
@@ -328,7 +331,7 @@ test("thread_firsts tracks arrival and meeting firsts by flavour, excludes own h
       endAt: "2026-12-22T09:00:00.000Z",
       activity: "At home.",
     });
-    assert.equal(experience.listRecentFirsts(tA.threadId, { since: "2026-12-15T00:00:00.000Z", until: "2026-12-22T23:59:59.000Z" }).length, 0);
+    assert.equal(livedNow.visitedPlaceKeys(tA.threadId).size, 0);
 
     // 3. Arriving at Kazanchis buna corner records place + neighbourhood + place_kind once; unvisited list drops it.
     const bunaSit = enactAt(livedNow, tA, buna.ref, {
@@ -396,29 +399,23 @@ test("thread_firsts tracks arrival and meeting firsts by flavour, excludes own h
       sourceRef: bunaSit.situationId,
     });
 
-    // 5. 7-day read by flavour groups cleanly & uses idx_thread_firsts_time (no full scan).
-    const cache = createBodyReadCache();
-    const cached = cachedExperienceStore(experience, cache);
-    const byFlavour = cached.listRecentFirstsByFlavour(tA.threadId, {
-      since: "2026-12-15T00:00:00.000Z",
-      until: "2026-12-22T23:59:59.000Z",
-    });
-    assert.equal(byFlavour.places.length, 3, "place + neighbourhood + place_kind (no own home, no duplicate revisit)");
+    // 5. thread_firsts has no secondary time index (B1) and serves PK-only where-to-look sets.
+    assert.equal(livedNow.visitedPlaceKeys(tA.threadId).size, 1, "buna visited once (no own home, no duplicate revisit)");
     assert.deepEqual(
-      byFlavour.people.map((item) => item.targetKey).sort(),
-      ["human:person_visitor_01", `thread:${tB.threadId}`, regular.entityRef].sort(),
-      "regular + Thread + human visitor recorded; own household mother excluded",
+      [...livedNow.metPeopleKeys(tA.threadId)].sort(),
+      ["human:person_visitor_01", `thread:${tB.threadId}`, mother.entityRef, regular.entityRef].sort(),
+      "regular + Thread + human visitor recorded; own household included via world_people",
     );
-    assert.equal(byFlavour.making.length, 1);
-    assert.equal(cache.firsts.size, 1, "memoized in BodyReadCache.firsts");
+    assert.deepEqual([...livedNow.doneDoingKeys(tA.threadId)], ["roast_coffee"]);
 
-    const timePlan = db.prepare(`
-      EXPLAIN QUERY PLAN
-      SELECT kind,target_key,first_at,source_ref FROM thread_firsts
-      WHERE thread_id=? AND first_at>=? AND first_at<=?
-      ORDER BY first_at DESC,kind ASC,target_key ASC LIMIT 48
-    `).all(tA.threadId, "2026-12-15T00:00:00.000Z", "2026-12-22T23:59:59.000Z").map((r) => r.detail).join(" | ");
-    assert.match(timePlan, /USING INDEX idx_thread_firsts_time/u);
+    // Legacy DBs that previously had idx_thread_firsts_time drop it cleanly on install.
+    db.exec("CREATE INDEX IF NOT EXISTS idx_thread_firsts_time ON thread_firsts (thread_id, first_at DESC, kind);");
+    createThreadFirstsTables(db);
+    assert.equal(
+      db.prepare("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_thread_firsts_time'").get(),
+      undefined,
+      "idx_thread_firsts_time must be dropped on install (B1)",
+    );
 
     const visitedPlan = db.prepare(`
       EXPLAIN QUERY PLAN
@@ -439,10 +436,8 @@ test("thread_firsts tracks arrival and meeting firsts by flavour, excludes own h
       retractedAt: "2026-12-23T00:00:00.000Z",
     });
     assert.equal(livedNow.listUnvisitedKnownPlaces(tA.threadId).length, 2, "post-epoch life treats prior-life places as unvisited");
-    assert.equal(
-      experience.listRecentFirsts(tA.threadId, { since: "2026-12-15T00:00:00.000Z", until: "2026-12-23T23:59:59.000Z" }).length,
-      0,
-    );
+    assert.equal(livedNow.visitedPlaceKeys(tA.threadId).size, 0);
+    assert.equal(livedNow.doneDoingKeys(tA.threadId).size, 0);
     enactAt(livedNow, tA, buna.ref, {
       startAt: "2026-12-23T09:00:00.000Z",
       endAt: "2026-12-23T10:00:00.000Z",
@@ -450,6 +445,79 @@ test("thread_firsts tracks arrival and meeting firsts by flavour, excludes own h
     });
     assert.equal(livedNow.listUnvisitedKnownPlaces(tA.threadId).length, 1, "can rediscover same venue in new life epoch");
   } finally {
+    db.close();
+    situatedLife.close();
+    experience.close();
+    livedNow.close();
+    worldStore.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("livedRegulationForLivedHistory passes local timeZone to getDevelopmentOffsets so snapshots roll at local midnight (B3)", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fibre-dev-tz-"));
+  const dbPath = path.join(dir, "world.sqlite");
+  const storage = installedWorldStateStorage(dbPath);
+  const worldStore = openWorldStore(storage);
+  const livedNow = openLivedNowStore(storage);
+  const experience = openLivedExperienceStore(storage);
+  const situatedLife = openSituatedLifeStore(storage);
+  const db = new DatabaseSync(dbPath);
+
+  try {
+    const thread = seedThread(worldStore, "thr_dev_tz", SYNTHETIC_THREAD_ROSTER[3].name);
+    resolveWorldPlace(db, { name: "Addis Ababa", country: "Ethiopia", kind: "city", geography: ADDIS_GEO });
+    const childhood = admitChildhoodPlaces({
+      database: db,
+      situatedLifeStore: situatedLife,
+      experienceStore: experience,
+      threadId: thread.threadId,
+      birthPlace: "Addis Ababa, Ethiopia",
+      household: {
+        strata: { subCity: "Kirkos" },
+        home: { subCityName: "Kirkos", neighbourhoodName: "Kazanchis", shortLabel: "rooms in Kazanchis", scale: "dwelling" },
+      },
+      sourceReferences: [thread.provenance.lastEventId],
+      recordedAt: "2026-12-22T08:00:00.000Z",
+    });
+    experience.appendFeltLedgerRows(thread.threadId, [
+      { at: "2026-12-22T10:00:00.000Z", family: "safety_threat", triggerKind: "shelter", targetKind: "self", valence: "pressed", strength: 0.9, channel: "lived", sourceRef: "exp_tz_1" },
+    ], { recordedAt: "2026-12-22T10:00:00.000Z" });
+    const sit = enactAt(livedNow, thread, childhood.home.ref, {
+      startAt: "2026-12-22T20:00:00.000Z",
+      endAt: "2026-12-22T23:00:00.000Z",
+      activity: "Resting at home.",
+    });
+
+    configureWorldOrganismPolicy({ ...DEFAULT_ORGANISM_POLICY, plasticity: 0.5 });
+
+    // 20:30Z is 23:30 in Africa/Addis_Ababa (UTC+3) -> local day 2026-12-22.
+    const cache1 = createBodyReadCache();
+    livedRegulationForLivedHistory({
+      thread,
+      livedNowStore: livedNow,
+      currentSituation: sit,
+      experienceStore: experience,
+      asOf: "2026-12-22T20:30:00.000Z",
+      readCache: cache1,
+    });
+    assert.equal(experience.getDevelopmentSnapshot(thread.threadId)?.asOfDay, "2026-12-22");
+    assert.equal(cache1.timeZones.size, 1, "local timeZone cached on BodyReadCache.timeZones");
+
+    // 21:30Z is 00:30 next day in Africa/Addis_Ababa (still 2026-12-22 in UTC!) -> must roll to 2026-12-23.
+    const cache2 = createBodyReadCache();
+    livedRegulationForLivedHistory({
+      thread,
+      livedNowStore: livedNow,
+      currentSituation: sit,
+      experienceStore: experience,
+      asOf: "2026-12-22T21:30:00.000Z",
+      readCache: cache2,
+    });
+    assert.equal(experience.getDevelopmentSnapshot(thread.threadId)?.asOfDay, "2026-12-23",
+      "snapshot rolled at Africa/Addis_Ababa local midnight (21:00Z), not UTC midnight");
+  } finally {
+    configureWorldOrganismPolicy(DEFAULT_ORGANISM_POLICY);
     db.close();
     situatedLife.close();
     experience.close();

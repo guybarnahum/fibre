@@ -48,6 +48,20 @@ function localDayOf(at, timeZone) {
   }).format(new Date(at));
 }
 
+// Resolve a Thread's local time zone for daily development snapshots (B3),
+// cached per pass on `cache.timeZones`, with 0 SQL reads when plasticity is 0.
+export function resolveDevelopmentTimeZone({ livedNowStore, threadId, currentSituation, policy, cache = null }) {
+  if ((policy?.plasticity ?? 0) <= 0) return null;
+  const placeRef = currentSituation?.location?.kind === "place" ? currentSituation.location.placeRef : null;
+  const key = `${threadId}\0${placeRef ?? ""}`;
+  if (cache?.timeZones instanceof Map && cache.timeZones.has(key)) return cache.timeZones.get(key);
+  const place = placeRef === null ? null : livedNowStore?.getWorldPlace?.(threadId, placeRef, { required: false }) ?? null;
+  const zone = place?.physicalVenue?.timeZone ?? place?.timeZone
+    ?? livedNowStore?.getPrivatePlace?.(threadId)?.timeZone ?? null;
+  if (cache?.timeZones instanceof Map) cache.timeZones.set(key, zone);
+  return zone;
+}
+
 function mapLedgerRow(row) {
   return Object.freeze({
     at: row.at,

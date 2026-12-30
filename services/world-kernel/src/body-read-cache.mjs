@@ -19,7 +19,6 @@ const SIMPLE_CACHE_METHODS = new Set([
   "questionsAnswered",
   "heldQuestions",
   "readingContacts",
-  "listRecentFirsts",
   "listLiveHappenings",
   "countToldOfLife",
   "getWorldPersonChildhoodHistory",
@@ -112,15 +111,15 @@ export function createBodyReadCache() {
     homes: new Map(),
     household: new Map(),
     placePeople: new Map(),
-    // Daily developmental offsets (E3) and 7-day firsts by flavour (E1).
+    // Daily developmental offsets (E3) and per-pass local time zones (B3).
     development: new Map(),
-    firsts: new Map(),
+    timeZones: new Map(),
   };
 }
 
 // Selectively drop only the cache slices mutated by a live occasion or talk so
 // a post-occasion regulation frame reuses unchanged history (situations,
-// household, engagement, readings, learning, firsts, development).
+// household, engagement, readings, learning, development).
 // Pass `reuseUnchangedFrom: { from, to }` (<= 10 min) when the post frame
 // advances `asOf` (e.g. +1 ms or +60 s) so untouched windowed queries at `to`
 // hit the cached results from `from` with 0 extra SQL reads.
@@ -129,7 +128,6 @@ export function invalidateBodyReadCache(cache, {
   regard = false,
   tones = false,
   stories = false,
-  firsts = false,
   development = false,
   all = false,
   reuseUnchangedFrom = null,
@@ -144,7 +142,7 @@ export function invalidateBodyReadCache(cache, {
     cache.household?.clear();
     cache.placePeople?.clear();
     cache.development?.clear();
-    cache.firsts?.clear();
+    cache.timeZones?.clear();
     cache.invalidatedMethods?.clear();
     cache.reuseUnchangedFrom = null;
     if (cache.storeMethodMaps instanceof Set) {
@@ -167,10 +165,6 @@ export function invalidateBodyReadCache(cache, {
     cache.regard?.clear();
     cache.missing?.clear();
     dropMethods.push("listRecentOccurrenceStories", "listSharedContact", "listSocialExposures", "listLivedExperiences");
-  }
-  if (firsts) {
-    cache.firsts?.clear();
-    dropMethods.push("listRecentFirsts", "listRecentFirstsByFlavour");
   }
   if (development) {
     cache.development?.clear();
@@ -258,20 +252,6 @@ export function cachedExperienceStore(experienceStore, cache) {
       }
       if (prop === "getDevelopmentOffsets") {
         return (threadId, options = {}) => value.call(target, threadId, { ...options, cache: options?.cache ?? cache });
-      }
-      if (prop === "listRecentFirstsByFlavour") {
-        return (threadId, options = {}) => {
-          const reuse = cache.reuseUnchangedFrom;
-          if (reuse && !cache.invalidatedMethods?.has("listRecentFirstsByFlavour")) {
-            for (const candidate of shiftOptionsWindows(options, reuse)) {
-              const shiftedKey = `${threadId}\0${candidate.since}\0${candidate.until}\0${candidate.limit ?? 48}`;
-              if (cache.firsts instanceof Map && cache.firsts.has(shiftedKey)) {
-                return cache.firsts.get(shiftedKey);
-              }
-            }
-          }
-          return value.call(target, threadId, { ...options, cache: options?.cache ?? cache });
-        };
       }
       if (SIMPLE_CACHE_METHODS.has(prop)) {
         return (...args) => {

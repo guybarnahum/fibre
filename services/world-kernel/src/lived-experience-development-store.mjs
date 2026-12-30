@@ -24,8 +24,6 @@ import {
   getDevelopmentSnapshot as readDevelopmentSnapshot,
 } from "./thread-development-snapshots.mjs";
 import {
-  listRecentFirsts as readRecentFirsts,
-  listRecentFirstsByFlavour as readRecentFirstsByFlavour,
   recordThreadFirst as writeThreadFirst,
 } from "./thread-firsts-store.mjs";
 
@@ -480,17 +478,9 @@ export function createDevelopmentStoreMethods(database) {
     return readDevelopmentSnapshot(database,threadId);
   },
 
-  // Lived firsts (E1): append-only, epoch-clamped, indexed by time & flavour.
+  // Lived firsts (where-to-look facts for couldBringAt): append-only, epoch-clamped.
   recordThreadFirst(input){
     return writeThreadFirst(database,input);
-  },
-
-  listRecentFirsts(threadId,options){
-    return readRecentFirsts(database,threadId,options);
-  },
-
-  listRecentFirstsByFlavour(threadId,options){
-    return readRecentFirstsByFlavour(database,threadId,options);
   },
 
   // The regard this Thread perceived with anyone, newest first: its own

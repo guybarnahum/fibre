@@ -39,6 +39,7 @@ import { stabilityPercept } from "./stability-body.mjs";
 import { meetingPercept } from "./meeting-body.mjs";
 import { configureLivingLoop } from "./living-loop-policy.mjs";
 import { safetyPercept } from "./safety-body.mjs";
+import { resolveDevelopmentTimeZone } from "./thread-development-snapshots.mjs";
 
 export { classifyExplorationContinuity, createBodyReadCache, explorationContinuityForLivedHistory, invalidateBodyReadCache };
 
@@ -527,8 +528,9 @@ export function livedRegulationForLivedHistory({
   const store=experienceStore===null?null:cachedExperienceStore(experienceStore,cache);
   const lifeEpoch=store?.latestLifeEpoch?.(thread.threadId)??null;
   // How far what it has lived has moved its Body from what it inherited (E3;
-  // Gemini's daily snapshot; none at plasticity 0).
+  // daily snapshot turning at the Thread's local midnight; 0 SQL reads at plasticity 0).
   const development=store?.getDevelopmentOffsets?.(thread.threadId,{birthDate:thread.identity?.birthDate??null,at:asOf,
+    timeZone:resolveDevelopmentTimeZone({livedNowStore,threadId:thread.threadId,currentSituation,policy:organismPolicy,cache}),
     policy:organismPolicy})??null;
   // A decision-time frame may evaluate elapsed life without authoring a
   // fictitious World situation. History lookup remains tied to real records.

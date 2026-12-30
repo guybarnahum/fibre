@@ -1,13 +1,12 @@
 // Role in Fibre: Append-only, epoch-clamped store for a Thread's lived firsts
-// (E1, docs/operations/exploration-and-caution-design.md): first place visited,
-// first neighbourhood entered, first kind of place visited, first person met
-// (Thread, non-household World person, or human visitor), and first doing.
+// (E1/E4, docs/operations/exploration-and-caution-design.md; Article XIV):
+// where-to-look facts for `couldBringAt` (places visited, neighbourhoods seen,
+// venue kinds visited, people met, pursuits done). Never a Body value or score.
 //
-// Indexed on `(thread_id, first_at DESC, kind)` for cheap 7-day novelty reads
-// (~2–10 rows/frame, memoized in BodyReadCache.firsts) and PK-prefixed on
-// `(thread_id, kind, target_key, first_at)` for 1-query unvisited-known-place
-// lookups in Flight Plan (zero `current_situation_records` scans).
-// Provider-neutral and Cloudflare DO safe.
+// PK-prefixed on `(thread_id, kind, target_key, first_at)` (STRICT, WITHOUT
+// ROWID) for 1-query unvisited-known-place, met-people, and done-doing lookups
+// in Flight Plan with zero secondary indexes and zero `current_situation_records`
+// scans. Provider-neutral and Cloudflare DO safe.
 import { assertId, assertIsoTimestamp, assertNonEmpty } from "./persistence-common.mjs";
 import { threadLifeEpoch, worldTableExists } from "./world-state-storage.mjs";
 import { getWorldPublicPlace, listKnownWorldPublicPlaces, pursuitsOf } from "./live-world-geography.mjs";
@@ -22,14 +21,6 @@ export const THREAD_FIRST_KINDS = Object.freeze([
   "doing",
 ]);
 
-export const FIRST_FLAVOUR_OF = Object.freeze({
-  place: "places",
-  neighbourhood: "places",
-  place_kind: "places",
-  person: "people",
-  doing: "making",
-});
-
 const GENERIC_PLACE_KINDS = new Set(["place", "public_venue", "city", "sub_city", "neighbourhood", "residence"]);
 
 export const THREAD_FIRSTS_SQL = `
@@ -42,8 +33,7 @@ export const THREAD_FIRSTS_SQL = `
       PRIMARY KEY (thread_id, kind, target_key, first_at),
       FOREIGN KEY (thread_id) REFERENCES threads(thread_id)
     ) STRICT, WITHOUT ROWID;
-    CREATE INDEX IF NOT EXISTS idx_thread_firsts_time
-      ON thread_firsts (thread_id, first_at DESC, kind);
+    DROP INDEX IF EXISTS idx_thread_firsts_time;
     CREATE TRIGGER IF NOT EXISTS thread_firsts_no_update
       BEFORE UPDATE ON thread_firsts BEGIN
         SELECT RAISE(ABORT, 'thread_firsts is append-only');
@@ -251,62 +241,6 @@ export function recordHumanMeetingFirst(database, { threadId, visitorPrincipal, 
     firstAt: occurredAt,
     sourceRef: encounterRef,
   });
-}
-
-// 1 indexed range query on `idx_thread_firsts_time` for recent firsts (epoch-clamped).
-export function listRecentFirsts(database, threadId, { since, until, limit = 48 } = {}) {
-  assertId("recent firsts threadId", threadId);
-  assertIsoTimestamp("recent firsts since", since);
-  assertIsoTimestamp("recent firsts until", until);
-  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 128) {
-    throw new TypeError("recent firsts limit must be 1-128");
-  }
-  if (!worldTableExists(database, "thread_firsts")) return Object.freeze([]);
-  const epoch = threadLifeEpoch(database, threadId) ?? "";
-  const floor = epoch !== "" && epoch > since ? epoch : since;
-  if (floor > until) return Object.freeze([]);
-  const rows = database.prepare(`
-    SELECT kind,target_key,first_at,source_ref
-    FROM thread_firsts
-    WHERE thread_id=? AND first_at>=? AND first_at<=?
-    ORDER BY first_at DESC,kind ASC,target_key ASC LIMIT ?
-  `).all(threadId, floor, until, limit);
-  return Object.freeze(rows.map((row) => Object.freeze({
-    kind: row.kind,
-    flavour: FIRST_FLAVOUR_OF[row.kind],
-    targetKey: row.target_key,
-    at: row.first_at,
-    sourceRef: row.source_ref,
-  })));
-}
-
-// 7-day novelty read grouped by exploration flavour (`places`, `people`, `ideas`,
-// `making`), memoized per pass in `cache.firsts`.
-export function listRecentFirstsByFlavour(database, threadId, { since, until, limit = 48, cache = null } = {}) {
-  const key = `${threadId}\0${since}\0${until}\0${limit}`;
-  if (cache?.firsts instanceof Map && cache.firsts.has(key)) {
-    return cache.firsts.get(key);
-  }
-  const all = listRecentFirsts(database, threadId, { since, until, limit });
-  const places = [];
-  const people = [];
-  const ideas = [];
-  const making = [];
-  for (const item of all) {
-    if (item.flavour === "places") places.push(item);
-    else if (item.flavour === "people") people.push(item);
-    else if (item.flavour === "ideas") ideas.push(item);
-    else if (item.flavour === "making") making.push(item);
-  }
-  const grouped = Object.freeze({
-    places: Object.freeze(places),
-    people: Object.freeze(people),
-    ideas: Object.freeze(ideas),
-    making: Object.freeze(making),
-    all,
-  });
-  if (cache?.firsts instanceof Map) cache.firsts.set(key, grouped);
-  return grouped;
 }
 
 // 1 PK prefix seek returning all visited place keys in this life epoch.
