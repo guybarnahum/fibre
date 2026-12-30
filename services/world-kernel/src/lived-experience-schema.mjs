@@ -357,6 +357,9 @@ export function createLivedExperienceTables(database) {
       FOREIGN KEY (thread_id) REFERENCES threads(thread_id),
       FOREIGN KEY (encounter_ref) REFERENCES encounter_story_records(encounter_id)
     ) STRICT;
+    -- What it lived lately, by time, for where life tends to happen (E4c).
+    CREATE INDEX IF NOT EXISTS idx_thread_encounter_experiences_time
+      ON thread_encounter_experiences(thread_id,occurred_at,situation_id,felt_intensity);
 
     CREATE TABLE IF NOT EXISTS thread_encounter_journal_entries (
       journal_entry_id TEXT PRIMARY KEY,

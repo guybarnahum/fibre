@@ -95,48 +95,44 @@ The Mind still chooses.
 
 `new-places-felt.patch` (never-been places only) is superseded by E4a and is not applied.
 
-## E4c: where new experience tends to happen (Dec 29, after the e4 rehearsal)
+## E4c: where life tends to happen (Dec 29–30, after the e4 and e4c rehearsals)
 
-**New is a proxy, not the goal.** The urge is for growth through new experience. A new place is a good bet for new experience, which makes "new" a statistical heuristic and nothing more. Once the new places run out, the urge does not stop. It keeps sending the Thread out of the home, to the known places most likely to bring something new. All of this is Body regulation, and the choice of where to go emerges from it.
+**The fish are meaningful experiences, not new things.** New places, firsts, people not yet met, something on: these are where one looks for fish, because there might be some there. They are a heuristic for the search, never its value. The value is what the Thread lives: experiences that move it. An old place full of life is good even when nothing there is new or a first. The metrics must never confuse the effort of finding value with the value itself. All of this is Body regulation; where to go emerges from it.
 
-The e4 rehearsal showed what happens without this. The new places ran out (firsts per day: 82, 24, 9). New experiences then ran out with them: occasions read as new or some_new went 11, 11, 1 a day. Meanwhile the hunger lines stayed in almost every plan. The Body knew it was hungry but did not know where the new tends to come from, because the felt lines (E4) said only "something here is new", a category that empties.
+The e4 rehearsal showed what happens without this. The new places ran out (firsts per day: 82, 24, 9). Life at known places went unvalued, and the hunger lines stayed in almost every plan. The e4c rehearsal then counted newness as the catch: what was new, and firsts. G corrected that (Dec 30): new and first are where to look, not the fish.
 
-**The Body learns where the new has come from.** For each place a Thread could go, the World measures one thing from the Thread's own record: how often its stays there have brought it something new. That is the place's **experience potential**, by flavour. It is an expectation learned from experience, much as a person learns which café, market or street tends to surprise them.
+**The Body learns where life happens for it.** For each place a Thread could go, the World measures one thing from the Thread's own record: how much its stays there have given it to live. That is the place's **experience potential**. It is an expectation learned from experience, much as a person learns which café, market or street is where life happens for them.
 
-- **What counts as a new experience during a stay at a place:**
-  - its own readings of what was new: occasions, talk turns, book sittings (`new` counts fully, `some_new` half);
-  - firsts made there: people met, things done, places, kinds of place.
-  
-  These are assigned to the place by time, within that stay. Reflections are not tied to a place.
-- **What the stays are:** its own situations at the place over recent weeks.
-- **The estimate:** new experiences plus a prior, divided by stays plus the prior's weight. A place that has often brought something new keeps its pull. A place where nothing has happened in many stays loses it. A place visited once or never is judged mostly by its prior.
-- **The prior is the World's facts about the place,** read as what it could bring (E4 `couldBring`, felt only):
-  - never been, or regulars there it has not met (in the horizon);
-  - books, or a programme on;
-  - pursuits it has never done.
-  
-  A place with none of these has a low prior. Home's prior is low, and its own record usually keeps it low.
-- **Fading:** older stays and older new experiences count less, at the half-life of the Thread's inherited exploration persistence. A place that once surprised it slowly stops pulling unless it surprises it again.
-- **By flavour:** occasions with no people feed places; occasions with people, talk turns and people met feed people; book sittings and programmes feed ideas; things first done feed making. A Body's own flavour counts fully and the others at half, as for novelty itself.
+- **The catch is what it lived during a stay at the place.** That means each experience it noticed there (occasions, talk, arrivals), counted by how much it moved its Body: the felt intensity the Body stamped on it. An experience whose Body was not read counts as one noticed in passing (0.2). Whether it was new, or a first, does not enter. Experiences are matched to stays by situation.
+- **What the stays are:** its own awake stays at the place over the last week (Gemini's `listRecentPlaceStays`).
+- **The estimate:** what it lived, plus a prior, divided by stays plus the prior's weight. A place where much has happened keeps its pull. A place where little happens in many stays loses it, home included unless life happens there. A place visited once or never is judged mostly by its prior. In e4c's record, away stays gave 0.73 of felt experience per stay; home stays gave 0.06.
+- **The prior is where to look, from the World's facts about the place** (E4 `couldBring`, felt only), by flavour:
+  - fresh (0.6): never been, regulars there it has not met (in the horizon), a programme on, pursuits never done;
+  - alive (0.3, Gemini's refinement): regulars there, books, pursuits;
+  - otherwise quiet (0.05).
+- **Fading:** older stays and older experiences count less, at the half-life of the Thread's inherited exploration persistence. A spot gone quiet stops pulling; one where life comes again pulls again.
+- **By flavour:** what it lived answers any hunger. Where to look is by flavour, with the Body's own flavour fully and the others at half.
 
-**Felt, not listed.** While the novelty drive presses, each place carries a line banded by its potential in the Body's own flavours:
-- "Something new has often come your way there." (learned, high);
-- "There is a good chance of something new for you there." (prior or learned, middling);
+**Felt, not listed.** While the exploration hunger presses, each place carries a line:
+- "A good deal has happened for you there lately." (learned from at least half a recent stay, potential ≥0.5);
+- "There is a good chance of something new for you there." (≥0.35, above what a merely lively place is given; mostly where it has little to go on);
 - nothing when the potential is low.
 
-The hunger line itself stays general ("hungry for a change of scene", "for new faces"). The pull now points at the places most likely to answer it, old or new. A sated Body feels no such lines. The Mind still chooses.
+The kinds it could bring are named in its own flavour. A sated Body feels no such lines. The Mind still chooses.
+
+**Still measured by newness: the hunger itself.** The exploration percept is eased by what was new (E1 novelty by flavour). By G's principle it should be eased by meaningful experience, with the flavour as where it is sought. That is a core change, proposed next with a dry run.
 
 **Cost:** one recent-situations read per plan (the Body already reads the readings and firsts), and a pure computation per place. No new model calls and no new storage.
 
 **Gates (3 days, then 7):**
-- New experiences per Thread-day (readings `new`/`some_new` plus firsts, without day-1 doings) do not collapse: day 3 is at least half of day 2.
+- Lived experience per Thread-day (felt intensity summed over experiences away from home and at home) does not collapse: day 3 is at least half of day 2.
 - Out-of-home stops for hungry plans stay level across days, and are more frequent than for sated plans.
 - Places chosen by hungry plans have a higher realized potential than the average place on offer.
 - Home is not chosen by hungry plans for hunger's sake. Being at home is decided by the other urges (rest, closeness, shelter).
 
 | Slice | What | Owner |
 |---|---|---|
-| **E4c** | `experiencePotential` per place (stays, new experiences by flavour, prior from `couldBring`, fading by exploration persistence); felt lines banded by potential replace the categorical lines | Claude |
+| **E4c** | `experiencePotential` per place (stays, what it lived there by felt intensity, prior from `couldBring` by flavour, fading by exploration persistence); felt lines banded by potential; `listLivedExperiences` on a covering index | Claude |
 | **E4d** | A tag in the place data marking each activity as everyday or a pursuit; only pursuits feed making and its prior | Gemini (place loaders, data) |
 
 ## Slices

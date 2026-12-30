@@ -277,8 +277,10 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
     // per life epoch; E1, Dec 29). A recorded Story counts what each Thread in
     // it did, one row each, each memory revision is indexed by when it holds
     // (K5, Dec 4), and each relational ledger act writes its pair-time
-    // covering index (K5, Dec 17).
-    const budget=Number(process.env.FIBRE_WORLD_WRITE_BUDGET??329/7);
+    // covering index (K5, Dec 17). Each experience it lives is indexed by
+    // when, where and how much it moved it, so where life tends to happen is
+    // read without scanning its life (E4c, Dec 30: one row per experience).
+    const budget=Number(process.env.FIBRE_WORLD_WRITE_BUDGET??331/7);
     assert.ok(report.rowsPerThreadDay<=budget,
       "World write budget exceeded "+report.total+"/7: "+JSON.stringify(report.byStore));
     // New alarm activities are measured after the original day budget, so
@@ -814,17 +816,20 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
     // Local ceilings use measured fixture writes, not fitted staging averages.
     // Derived from the validated pre-change operation counts and the now
     // single-B-tree pending queues / retired indexes. G validates after-map.
+    // E4c (Dec 30): +1 per experience lived (its time index, read for where
+    // life tends to happen): noticed-experience, contact-source/noticing,
+    // environment-noticed and social-four-remarks each rose by that.
     const activityCeilings={
       plan:21,"lived-boundary":154,"social-act":21,
-      "noticed-experience":10,"consolidation-queue":8,
+      "noticed-experience":12,"consolidation-queue":8,
       "social-opportunity":30,"ambient-scene":9,consolidation:76,
-      "contact-source":29,"contact-afterthought":17,
-      "contact-outreach":24,"contact-reception":3,"contact-noticing":21,
+      "contact-source":30,"contact-afterthought":17,
+      "contact-outreach":24,"contact-reception":3,"contact-noticing":22,
       "social-observed-setup":5,"social-observed":10,
-      "environment-source":12,"environment-noticed":24,
+      "environment-source":12,"environment-noticed":25,
       "idle-reconciliation":0,"social-mid-stop-presence":0,
       "contact-reception-mid-stop":0,
-      "social-four-remarks":191,"social-continued-conversation":150,
+      "social-four-remarks":195,"social-continued-conversation":150,
       // Matched per-activity write ceilings from the November 3 local map.
       // The continued path must also prove audible post-seeding speech.
       // November 5: + one relational-ledger row per act and one row per door

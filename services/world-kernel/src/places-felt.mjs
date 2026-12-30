@@ -1,8 +1,9 @@
 // Role in Fibre: how the places a Thread could go to today are felt by its
 // Body (Body-drives plan C3; exploration E4, E4c): where it has been again and
 // again lately or not lately (weariness), and, while it is hungry for
-// something new, how likely something new is there for it (its experience
-// potential, learned from its own stays) and what, in its own flavour. Felt,
+// something new, how much life it has found there lately, or the chance of
+// something new where it has little to go on (its experience potential,
+// learned from its own stays), and what, in its own flavour. Felt,
 // never listed: a sated Body feels none of it, and the Mind chooses.
 import { COULD_BRING_FLAVOUR } from "./could-bring.mjs";
 import { potentialFor } from "./experience-potential.mjs";
@@ -22,9 +23,14 @@ const COULD_BRING_LINE=Object.freeze({
 });
 // How likely something new is there, for a Body hungry for it (E4c): where
 // it has often come its way, or where there is a good chance of it.
-const OFTEN_NEW="Something new has often come your way there.";
+// What it has lived there lately, or, where it has little to go on, a good
+// chance of something new (where to look). The chance line only above what
+// merely being lively gives a place (e4c rehearsal, Dec 30: at 0.25 it was on
+// two thirds of places away from home), and the lived line from half a
+// recent stay (a stay a day ago weighs about 0.8).
+const LIVED_THERE="A good deal has happened for you there lately.";
 const CHANCE_NEW="There is a good chance of something new for you there.";
-const OFTEN_FROM=0.5,CHANCE_FROM=0.25;
+const LEARNED_FROM=0.5,LATELY_FROM=0.5,CHANCE_FROM=0.35;
 const hungryFlavour=(regulationFrame)=>{
   const novelty=(regulationFrame?.drives??[]).find(item=>item.family==="exploration"&&item.targetRef==="world:novelty")??null;
   if(novelty===null||novelty.attained||novelty.felt===false||!(novelty.pressure>0))return null;
@@ -37,7 +43,7 @@ export function feltOnPlaces(regulationFrame,{places=[],visits=new Map(),couldBr
   return new Map(places.flatMap(ref=>{
     const times=visits.get(ref)??0;
     const entry=potential.get(ref)??null,score=potentialFor(entry,hungry);
-    const chance=hungry===null?null:entry?.stays>=1&&score>=OFTEN_FROM?OFTEN_NEW:score>=CHANCE_FROM?CHANCE_NEW:null;
+    const chance=hungry===null?null:entry?.stays>=LEARNED_FROM&&score>=LATELY_FROM?LIVED_THERE:score>=CHANCE_FROM?CHANCE_NEW:null;
     const answers=chance===null?[]:(couldBring.get(ref)??[])
       .filter(kind=>COULD_BRING_LINE[kind]!==undefined&&(hungry==="any"||COULD_BRING_FLAVOUR[kind]===hungry))
       .map(kind=>COULD_BRING_LINE[kind]);
