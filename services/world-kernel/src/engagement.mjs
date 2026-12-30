@@ -7,6 +7,7 @@
 import { bodyLevel, HOUR_MS, inheritedHalfLife, saturate } from "#core/src/body-level.mjs";
 import { contentWords } from "./conversation-shape.mjs";
 import { meaningSameness } from "./meaning-vectors.mjs";
+import { momentsTogether } from "./happenings.mjs";
 
 // What a Thread may answer now: what in the exchange was new to it.
 export const ENGAGEMENT_READINGS=Object.freeze(["new","some_new","nothing_new"]);
@@ -129,7 +130,13 @@ export function wearinessLevel({experienceStore,threadId,at,persistence=0}){
         .map(item=>({at:item.at,size:WEIGHT[item.reading]})),
       ...talksOf(readings.filter(item=>WEIGHT[item.reading]!==undefined)).map(({at:when,readings:turns})=>({at:when,
         size:(Math.min(...turns.map(item=>WEIGHT[item.reading]))+WEIGHT[turns.at(-1).reading])/2})),
-      ...discoveries.map(item=>({at:item.at,size:WEIGHT.new}))],
+      ...discoveries.map(item=>({at:item.at,size:WEIGHT.new})),
+      // A moment that touched it (the world's moments, Dec 30): one that
+      // delighted, moved or comforted it eases weariness as something new
+      // does; one that irritated or unsettled it wears on it. A talk or an
+      // occasion counts once, by its peak and its end.
+      ...momentsTogether(experienceStore?.listLiveHappenings?.(threadId,null,{since:new Date(Date.parse(at)-RECENT_MS).toISOString(),
+        before:at,limit:96})??[]).map(item=>({at:item.at,size:-item.tone}))],
     halfLife,baseline:{accumulate:{share:0,halfLife}},bound:{saturate:WEARINESS_SCALE}});
   return Object.freeze({level:Math.round(level.level*1e6)/1e6,baseline:Math.round(saturate(level.baseline,WEARINESS_SCALE)*1e6)/1e6});
 }

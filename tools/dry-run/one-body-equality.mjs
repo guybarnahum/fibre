@@ -8,7 +8,6 @@
 //   - how it regards each other Thread of the cohort (regardOf);
 //   - its Body toward all of them at once (bodyTowardPeople: trust, bonds,
 //     standing, stings, the drives the regulation core makes of them);
-//   - what its talks did to its mood (talkMoodMoments);
 //   - those in stories still with it, and what they did to its mood.
 //
 //   node tools/dry-run/one-body-equality.mjs --snapshot <S> --lived-since <d> --lived-until <d> [--city <c>] [--step-hours 6] --out <file.json>
@@ -55,7 +54,7 @@ export async function openWorld(snapshot) {
 
 export async function bodyRecords({ snapshot, threadIds, since, until, stepHours = 6 }) {
   const { socialBodyLoci, bodyTowardPeople, livedRegulationForLivedHistory } = await import("#services/world-kernel/src/lived-now-regulation.mjs");
-  const { regardOf, selfStanding, talkMoodMoments } = await import("#services/world-kernel/src/social-body.mjs");
+  const { regardOf, selfStanding } = await import("#services/world-kernel/src/social-body.mjs");
   const { othersInMind, vicariousMoodMoments } = await import("#services/world-kernel/src/vicarious.mjs");
   const { stores, close } = await openWorld(snapshot);
   const records = {};
@@ -82,7 +81,6 @@ export async function bodyRecords({ snapshot, threadIds, since, until, stepHours
             perceivedPeople: others.slice(0, 4).map((other) => ({ threadId: other.threadId, present: true, evidenceRef: `cohort:${other.threadId}` })) });
           records[`${key}:frame`] = frame === null ? null : { drives: frame.drives, intrinsicAffect: frame.intrinsicAffect };
         }
-        records[`${key}:talkMood`] = talkMoodMoments({ experienceStore: stores.experienceStore, threadId: thread.threadId, at });
         records[`${key}:othersInMind`] = othersInMind({ experienceStore: stores.experienceStore, threadId: thread.threadId, at, attachmentLocus: loci.attachment });
         records[`${key}:vicariousMood`] = vicariousMoodMoments({ experienceStore: stores.experienceStore, threadId: thread.threadId, at, attachmentLocus: loci.attachment });
       }

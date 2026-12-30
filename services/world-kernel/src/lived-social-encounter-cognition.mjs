@@ -3,6 +3,7 @@
 import { relayExpressionIntoLiveEncounter } from "./live-encounter-expression.mjs";
 import { promptRequest } from "./cognition-prompts.mjs";
 import { RECORDED_READINGS } from "./engagement.mjs";
+import { MOMENT_WORDS } from "#core/src/happening.mjs";
 import { liveTurnSocialBody } from "./interoceptive-cognition.mjs";
 import {
   assertId,
@@ -137,10 +138,13 @@ const MARKER_STYLE=/^[\s*_`#>]+/u;
 const READINGS=Object.freeze([...RECORDED_READINGS,"none"]);
 export const HEARD=Object.freeze(["credited","asked_advice","corrected","talked_over","gave_way",
   "held_ground","overlooked","ordinary","none"]);
+// And in one more, how what was just said or done touched it (the world's
+// moments, Dec 30): the species' words, or none, as most moments do not.
+export const MOMENTS=Object.freeze([...MOMENT_WORDS,"none"]);
 function splitReading(text){
   let opening=text.replace(MARKER_STYLE,"");
   const found=[];
-  for(const words of [READINGS,HEARD]){
+  for(const words of [READINGS,HEARD,MOMENTS]){
     const word=/^([A-Za-z_]+)[\s|:,;.-]+/u.exec(opening);
     if(word!==null&&words.includes(word[1].toLowerCase())){
       found.push(word[1].toLowerCase());
@@ -152,7 +156,7 @@ function splitReading(text){
     if(found[0]===null)return {reading:null,heard:null,rest:text};
     break;
   }
-  return {reading:found[0],heard:found[1]??null,rest:opening};
+  return {reading:found[0],heard:found[1]??null,moment:found[2]??null,rest:opening};
 }
 
 // undefined while the opening could still become a marker; null when it cannot.
@@ -163,7 +167,7 @@ function turnMarker(text){
   const head=opening.slice(0,MARKER_LENGTH).toUpperCase();
   for(const [marker,decision] of TURN_MARKERS){
     if(head.startsWith(marker)){
-      return {decision,reading:split.reading,heard:split.heard,rest:opening.slice(marker.length).replace(/^[*_`]+/u,"")};
+      return {decision,reading:split.reading,heard:split.heard,moment:split.moment,rest:opening.slice(marker.length).replace(/^[*_`]+/u,"")};
     }
   }
   return TURN_MARKERS.some(([marker])=>marker.startsWith(head))?undefined:null;
@@ -205,6 +209,7 @@ export async function takeLiveSocialTurn({
   feltBody=null,
   onReading=null,
   onHeard=null,
+  onMoment=null,
   sameGround=null,
   signal=null,
 }={}){
@@ -245,6 +250,7 @@ export async function takeLiveSocialTurn({
   }
   if(turn?.reading&&turn.reading!=="none")await onReading?.(turn.reading,story);
   if(turn?.heard&&turn.heard!=="none")onHeard?.(turn.heard);
+  if(turn?.moment&&turn.moment!=="none")onMoment?.(turn.moment);
   if(!turn||SPEECH.has(turn.decision)&&turn.rest.trim()===""){
     await remainder(events);
     return unclearTurn(text);

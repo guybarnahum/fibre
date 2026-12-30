@@ -294,36 +294,20 @@ export function moodOf({people=[],doing=[],at,moodLocus=null}){
 }
 const rounded=(value)=>Math.round(value*1e6)/1e6;
 
-// Lived talk engagement mood (ADR-0038 B5; dry-run:mood-feeders, Dec 13):
-// ordinary live conversations move the `people` mood channel by their
-// peak-end tone (new lifts, all-nothing_new leaves a mild flatness),
-// reusing `talksOf` so a multi-turn talk counts once.
-const TALK_MOOD_TONE=Object.freeze({new:1,some_new:0.5,nothing_new:-0.55});
-const TALK_MOOD_SCALE=0.45;
-export function talkMoodMoments({experienceStore,threadId,at}){
-  if(typeof experienceStore?.listEngagementReadings!=="function")return Object.freeze([]);
-  const since=new Date(Date.parse(at)-MOOD_DAYS*DAY_MS).toISOString();
-  const readings=(experienceStore.listEngagementReadings(threadId,{since,until:at,limit:96})??[])
-    .filter(item=>item.sourceKind==="turn"&&TALK_MOOD_TONE[item.reading]!==undefined);
-  return Object.freeze(talksOf(readings).map(({at:when,readings:turns})=>{
-    const peak=Math.max(...turns.map(item=>TALK_MOOD_TONE[item.reading]));
-    const end=TALK_MOOD_TONE[turns.at(-1).reading];
-    return Object.freeze({at:when,value:rounded(((peak+end)/2)*TALK_MOOD_SCALE)});
-  }).filter(item=>item.value!==0));
-}
-
 // Affective association (ADR-0041 W3): what this Body felt in someone's
 // company becomes part of how it takes them. A talk is felt as a whole, as
 // people remember one: by its best moment and how it ended (peak and end),
-// from its own readings of each turn. Each talk moves its sense of them part
-// of the way toward how that talk felt, so it comes to expect of them what
-// talks with them tend to be: warm for one who brings something new, a little
-// cool for one who never does, and an old friend stays warm between visits.
-// The more persistent its inherited attachment, the more slowly one talk
-// moves it. Being credited or asked for advice by them warms it too, for a
-// while. Hurts are trust's, not counted again here. Promise is the newness
-// alone: they lately brought it something new, which keeps them interesting
-// to a Body hungry for it. This is conditioning, not a judgment: who it
+// from how its moments touched this Body (with another Thread; a book, a
+// World person or a visitor still by its readings of each turn). Each talk
+// moves its sense of them part of the way toward how that talk felt, so it
+// comes to expect of them what talks with them tend to be: warm for one whose
+// company delights or comforts it, cool for one who irritates or unsettles
+// it, and an old friend stays warm between visits (Article XIV: by what was
+// lived with them, not by whether they brought something new). The more
+// persistent its inherited attachment, the more slowly one talk moves it.
+// Being credited or asked for advice by them warms it too, for a while.
+// Hurts are trust's, not counted again here. Promise: lately, time with them
+// brought it something good. This is conditioning, not a judgment: who it
 // seeks out, teaches or feels kindred with follows from it.
 const WARMTH_RATE=0.4;
 const VALUED_HALF_LIFE_MS=7*DAY_MS;
@@ -346,7 +330,7 @@ const slightsOf=(regard)=>regard.filter(act=>act.by==="them"&&act.perceived).fla
   return kind===null?[]:[{kind,occurredAt:act.at}];
 });
 // How each talk with them felt, as time-together happenings (happenings.mjs).
-const talksFelt=({experienceStore,threadId,contacts,at})=>talkHappenings({experienceStore,threadId,contacts,at,
+const talksFelt=({experienceStore,threadId,otherThreadId=null,contacts,at})=>talkHappenings({experienceStore,threadId,otherThreadId,contacts,at,
   subject:null,tones:TALK_TONE,talksOf}).map(h=>({at:h.at,peak:h.peak,tone:h.tone}));
 // How time with someone felt, as a tracked level: each moment's tone moves it
 // part of the way (more slowly the more persistent the attachment locus),
@@ -357,8 +341,8 @@ function warmthFrom({felt,valued=[],at,attachmentLocus=null}){
   return bodyLevel({at,events:[...felt.map(moment=>({at:moment.at,value:moment.tone})),...valued],
     baseline:{track:{rate}},halfLife:VALUED_HALF_LIFE_MS,bound:{min:-1,max:1}}).level;
 }
-export function warmthOf({experienceStore,threadId,contacts,regard,extraFelt=[],extraValued=[],extraPromise=[],at,attachmentLocus=null}){
-  const talks=talksFelt({experienceStore,threadId,contacts,at});
+export function warmthOf({experienceStore,threadId,otherThreadId=null,contacts,regard,extraFelt=[],extraValued=[],extraPromise=[],at,attachmentLocus=null}){
+  const talks=talksFelt({experienceStore,threadId,otherThreadId,contacts,at});
   const felt=[...talks,...extraFelt].sort((a,b)=>a.at.localeCompare(b.at));
   const valued=[
     ...regard.filter(act=>act.by==="them"&&valuedBy(act.act)).map(act=>({at:act.at,size:valuedBy(act.act)})),
@@ -415,7 +399,7 @@ export function regardOf({experienceStore,threadId,otherThreadId,at,trustLocus=n
     pace:2**(2*(trustLocus?.persistence??0))});
   return Object.freeze({knowing:rounded(knowing),staleness:rounded(knowing*(1-current)),
     trust:rounded(lived.trust),hurt:rounded(lived.hurt),revived:lived.revived,
-    ...warmthOf({experienceStore,threadId,contacts,regard,
+    ...warmthOf({experienceStore,threadId,otherThreadId,contacts,regard,
       extraFelt:heard.map(item=>({at:item.at,tone:HEARSAY_WARMTH*item.tone})),
       extraValued:teachingValued,extraPromise:teachingPromise,at,attachmentLocus}),
     status:rounded(heldOf(treatedOf(regard,standingLocus?.orientation??null),standingLocus)),

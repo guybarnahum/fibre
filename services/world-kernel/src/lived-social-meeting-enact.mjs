@@ -39,6 +39,7 @@ import { recentExchanges } from "./engagement.mjs";
 import { namedGround } from "./repeated-ground.mjs";
 import { learnedFromTelling } from "./knowledge.mjs";
 import { recordTellings } from "./hearsay.mjs";
+import { recordMoment } from "./happenings.mjs";
 import { heardLatelyForTalk, recordSharedCityNewsSpread } from "./city-news-spread.mjs";
 import {
   compatible,
@@ -406,6 +407,25 @@ export async function formAcceptedEncounter(deps, {
     };
   };
 
+  // How what was just said or done touched each participant, in its own
+  // reading, turn by turn (the world's moments, Dec 30): kept as its own
+  // happening with the person it was talking to, which its mood and its
+  // sense of them take.
+  const momentFor = (self, other) => {
+    let turn = 0;
+    return (moment) => recordMoment({
+      experienceStore,
+      threadId: self.thread.threadId,
+      party: other.thread.threadId,
+      moment,
+      channel: "met",
+      at,
+      sourceRef: `moment:${self.thread.threadId}:${at}:${turn++}`,
+      evidenceRef: self.situation.situationId,
+      account: "How what was said touched me.",
+    });
+  };
+
   // Whether the talk goes over ground this Thread covered lately, or back
   // over its own first turns: World's fact, by meaning where measured.
   const sameGroundFor = (self) => {
@@ -431,6 +451,7 @@ export async function formAcceptedEncounter(deps, {
       feltBody: (story) => feltSocialBody(feltFrame(story)),
       onReading: readingsFor(self, other),
       onHeard: heardFor(self, other, heard),
+      onMoment: momentFor(self, other),
       sameGround: sameGroundFor(self),
       perspective: Object.freeze({
         developedSelfEvidence: selectDevelopedSelfEvidence({

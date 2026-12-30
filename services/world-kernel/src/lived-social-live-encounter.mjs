@@ -154,6 +154,7 @@ export async function runThreadLiveSocialEncounter({
         feltBody:context.feltBody??null,
         onReading:context.onReading??null,
         onHeard:context.onHeard??null,
+        onMoment:context.onMoment??null,
         sameGround:context.sameGround??null,
         signal:controller.signal,
       });

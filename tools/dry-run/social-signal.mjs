@@ -29,7 +29,7 @@ const LINE_CLASSES = Object.freeze([
   { kind: "share", role: "warm", priority: 60, rx: /Something has lifted you; you want to tell|Something you came across is still with you|on your mind:/u },
   { kind: "lift", role: "warm", priority: 45, rx: /Life out in the world has lit you up|Something you lived lately has lifted you/u },
   { kind: "mastery", role: "warm", priority: 40, rx: /Getting deeper into something you know|Going further in what you know/u },
-  { kind: "promising", role: "warm", priority: 35, rx: /They tend to bring you something new/u },
+  { kind: "promising", role: "warm", priority: 35, rx: /Time with them has lately been good for you/u },
   { kind: "valued", role: "warm", priority: 30, rx: /People value you more|It warms you that they took notice|good spirits|high spirits|going well for you lately|lighter today/u },
   { kind: "calm", role: "warm", priority: 10, rx: /You feel at ease with your place among these people/u },
 ]);

@@ -173,9 +173,10 @@ test("each turn may privately say how the other's last words treated the Thread;
     situation:{ situationId:`sit_${self.threadId}`, threadId:self.threadId, establishedAt:AT, activity:"Talking." },
     perspective:{ developedSelfEvidence:[], placeName:"the library",
       counterparts:[{ threadId:other.threadId, name:other.identity.name, appearance:"a reader", noticedBefore:[] }] },
-    onHeard:(act) => heard.push([self.threadId, act]) });
+    onHeard:(act) => heard.push([self.threadId, act]), onMoment:(word) => touched.push([self.threadId, word]) });
+  const touched = [];
   const mina = thread("thr_heard_mina", "Mina"), noor = thread("thr_heard_noor", "Noor");
-  const lines = ["none none SAY: That caption overstates it.", "some_new corrected SAY: No, it is exactly right.", "SILENT"];
+  const lines = ["none none none SAY: That caption overstates it.", "some_new corrected irritated SAY: No, it is exactly right.", "SILENT"];
   let turns = 0;
   const result = await runThreadLiveSocialEncounter({
     initiator:context(mina, noor), counterparty:context(noor, mina),
@@ -188,7 +189,8 @@ test("each turn may privately say how the other's last words treated the Thread;
       } },
   });
   assert.deepEqual(heard.map(([, act]) => act), ["corrected"], "how the other's words landed was lost, or nothing was invented");
-  assert.ok(result.story.beats.every((beat) => !/corrected|some_new|\bnone\b/iu.test(beat.text ?? "")),
+  assert.deepEqual(touched.map(([, word]) => word), ["irritated"], "how the moment touched it was lost, or invented");
+  assert.ok(result.story.beats.every((beat) => !/corrected|some_new|irritated|\bnone\b/iu.test(beat.text ?? "")),
     "a private reading was spoken aloud");
 });
 

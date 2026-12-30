@@ -8,7 +8,8 @@
 // (hearsay); P5a: as met in a meeting with a visitor, or told by them.
 // Each source keeps its own bounded, indexed read; the happening keeps the
 // durable source the Body's evidence cites.
-import { TONES } from "#core/src/happening.mjs";
+import { HAPPENINGS, TONES } from "#core/src/happening.mjs";
+import { canonicalJson, sha256 } from "./persistence-common.mjs";
 
 // Someone heard of, named as the hearer knows them, never by an opaque id.
 export function readableHeardEntity(entity){
@@ -41,6 +42,37 @@ const liveOf=(row)=>Object.freeze({at:row.at,channel:row.channel,subject:row.sub
   tone:TONES.struck.ordinary,live:true,source:`live:${row.happeningId}`});
 const liveRows=(experienceStore,threadId,since,until)=>typeof experienceStore?.listLiveHappenings!=="function"?[]
   :experienceStore.listLiveHappenings(threadId,null,{since,before:until,limit:LIVE_LIMIT});
+
+// How a moment touched this Thread itself, in its own reading (the world's
+// moments, Dec 30), kept as its own live happening: an occasion's moment as
+// the world's (party "world"), a talk's as with the person it was talking to.
+export const momentValue=(happened)=>HAPPENINGS[happened]?.self?.moment;
+export function recordMoment({experienceStore,threadId,party="world",moment,channel,at,sourceRef,evidenceRef,account}){
+  if(typeof experienceStore?.recordLiveHappenings!=="function"||momentValue(moment)===undefined)return [];
+  return experienceStore.recordLiveHappenings({threadId,party,at,sourceRef,evidenceRefs:[evidenceRef],
+    happenings:[{happeningId:`moment_${sha256(canonicalJson({threadId,sourceRef,moment})).slice(0,32)}`,
+      channel,subject:"self",subjectName:null,happened:moment,
+      byRef:null,viaRef:null,account:String(account??moment).trim().slice(0,300),whoKey:null}]});
+}
+// Moments felt as a whole, as people remember one (peak and end): the
+// moments of one talk (or one occasion) grouped by its start and whom it was
+// with, in turn order.
+const turnIndex=(row)=>Number(String(row.sourceRef??"").split(":").at(-1))||0;
+export function momentsTogether(rows){
+  const groups=new Map();
+  for(const row of rows){
+    const value=momentValue(row.happened);
+    if(row.subject!=="self"||value===undefined)continue;
+    const key=`${row.at}\0${row.party}`;
+    groups.set(key,[...(groups.get(key)??[]),{...row,value}]);
+  }
+  return [...groups.values()].map(items=>{
+    const ordered=items.slice().sort((x,y)=>turnIndex(x)-turnIndex(y));
+    const peak=Math.max(...ordered.map(item=>item.value)),end=ordered.at(-1).value;
+    return Object.freeze({at:ordered[0].at,party:ordered[0].party,channel:ordered[0].channel,peak,end,tone:(peak+end)/2,
+      source:`live:${ordered.at(-1).happeningId}`});
+  });
+}
 
 // What happened to others between `since` and `until`, oldest first. With
 // `endangered`, only those of whom something was once in danger in that time
@@ -117,9 +149,24 @@ export function regardShownHappenings({records,contacts,threadId,person}){
 
 // How each talk with them felt (S5b readings), as a tone of time together:
 // the peak and the end, a talk counting once (peak-end).
-export function talkHappenings({experienceStore,threadId,contacts,at,subject,tones,talksOf}){
+export function talkHappenings({experienceStore,threadId,otherThreadId=null,contacts,at,subject,tones,talksOf}){
   const together=new Set(contacts.filter(contact=>contact.kind!=="message").map(contact=>contact.at));
   if(together.size===0)return [];
+  if(otherThreadId===null)return readTalkHappenings({experienceStore,threadId,together,at,subject,tones,talksOf});
+  // A talk with another Thread is felt by the moments in it that touched this
+  // Body (Article XIV: by what was lived, not by whether it was new); one
+  // that touched it in none of these ways leaves its sense of them as it was.
+  if(typeof experienceStore?.listLiveHappenings!=="function")return [];
+  const since=[...together].reduce((first,when)=>when<first?when:first,at);
+  const rows=experienceStore.listLiveHappenings(threadId,otherThreadId,{since,before:at,limit:96})
+    .filter(row=>together.has(row.at)&&row.channel==="met");
+  return momentsTogether(rows).map(talk=>Object.freeze({at:talk.at,channel:"met",subject,by:null,happened:"time_together",
+    tone:talk.tone,peak:talk.peak,source:talk.source}));
+}
+
+// Time with a book, a World person or a visitor, by its own readings of
+// each turn (these channels give no moments yet).
+function readTalkHappenings({experienceStore,threadId,together,at,subject,tones,talksOf}){
   const since=[...together].reduce((first,when)=>when<first?when:first,at);
   const readings=(experienceStore.listEngagementReadings?.(threadId,{since,until:at,limit:96})??[])
     .filter(item=>together.has(item.at)&&tones[item.reading]!==undefined);

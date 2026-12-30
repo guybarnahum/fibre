@@ -13,6 +13,7 @@ import { feltLedgerRows } from "#core/src/development.mjs";
 import { feltIntensity as feltIntensityOf, moodMoved } from "#core/src/felt-intensity.mjs";
 import { livedRegulationForLivedHistory } from "./lived-now-regulation.mjs";
 import { feltSocialBody } from "./interoceptive-cognition.mjs";
+import { recordMoment } from "./happenings.mjs";
 import {
   assertExactKeys,
   assertId,
@@ -214,16 +215,6 @@ export function recognitionFor({thread,worldReader,situatedLifeStore=null,experi
 
 const laterOf=(a,b)=>typeof b==="string"&&Date.parse(b)>Date.parse(a)?b:a;
 
-// How a moment of the world itself touched this Thread, kept as its own live
-// happening (subject self), as the world's or among the people in it.
-export function recordMoment({experienceStore,threadId,moment,withPeople,at,sourceRef,evidenceRef,account}){
-  if(typeof experienceStore?.recordLiveHappenings!=="function")return [];
-  return experienceStore.recordLiveHappenings({threadId,party:"world",at,sourceRef,evidenceRefs:[evidenceRef],
-    happenings:[{happeningId:`moment_${sha256(canonicalJson({threadId,sourceRef,moment})).slice(0,32)}`,
-      channel:withPeople?"met":"witnessed",subject:"self",subjectName:null,happened:moment,
-      byRef:null,viaRef:null,account:String(account??moment).trim().slice(0,300),whoKey:null}]});
-}
-
 // One thing the world did to this Thread itself, as its own live happening
 // (subject self, by whom or none); the safety percept reads these.
 export function recordOwnHurt({experienceStore,threadId,hurt,at,sourceRef,evidenceRef}){
@@ -303,7 +294,7 @@ export async function admitEncounterAttention({
     // How the moment itself touched it: kept as its own happening, which its
     // mood takes (the world's moments move the Body, Dec 30).
     if(noticed&&appraisal.moment!==null)recordMoment({experienceStore,threadId:thread.threadId,moment:appraisal.moment,
-      withPeople:peopleInIt.length>0,at:encounterStory.occurredAt,sourceRef:encounterStory.encounterId,evidenceRef:experienceRef,
+      channel:peopleInIt.length>0?"met":"witnessed",at:encounterStory.occurredAt,sourceRef:encounterStory.encounterId,evidenceRef:experienceRef,
       account:appraisal.experienceText});
     const moved=noticed&&(appraisal.safety!==null||appraisal.happenings.length>0||appraisal.newToMe==="new"||appraisal.moment!==null);
     const after=bodyAt===null||!moved?null

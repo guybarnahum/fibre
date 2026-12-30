@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { vicariousMoodMoments } from "../src/vicarious.mjs";
 import { closureMoodMoments } from "../src/reading-closure.mjs";
-import { moodOf, talkMoodMoments } from "../src/social-body.mjs";
+import { moodOf } from "../src/social-body.mjs";
+import { momentsTogether } from "../src/happenings.mjs";
 
 const AT = "2026-12-11T15:00:00.000Z";
 
@@ -47,29 +48,26 @@ test("closure answer joy lifts mood through doing, stronger when worked out than
   assert.ok(liftedMood.level > baseMood.level + 0.3, "closure answer joy materially lifts mood level");
 });
 
-test("talkMoodMoments feeds peak-end live talk engagement into people mood without double-counting sittings", () => {
-  const experienceStore = {
-    listEngagementReadings: () => [
-      // Multi-turn dull talk (counts once as negative peak-end)
-      { sourceKind: "turn", sourceRef: "enc_1:1", at: "2026-12-11T10:00:00.000Z", reading: "nothing_new" },
-      { sourceKind: "turn", sourceRef: "enc_1:2", at: "2026-12-11T10:00:00.000Z", reading: "nothing_new" },
-      // Sparkling talk (peak=1, end=1 -> positive lift)
-      { sourceKind: "turn", sourceRef: "enc_2:1", at: "2026-12-11T13:30:00.000Z", reading: "some_new" },
-      { sourceKind: "turn", sourceRef: "enc_2:2", at: "2026-12-11T13:30:00.000Z", reading: "new" },
-      // Reading sitting must NOT enter talkMoodMoments (doing channel owns reading)
-      { sourceKind: "sitting", sourceRef: "sit_1", at: "2026-12-11T14:00:00.000Z", reading: "new" },
-    ],
-  };
-  const moments = talkMoodMoments({ experienceStore, threadId: "thr_1", at: AT });
-  assert.equal(moments.length, 2, "two multi-turn talks collapse into two talk moments, excluding reading sittings");
-  const dull = moments.find((m) => m.at === "2026-12-11T10:00:00.000Z");
-  const spark = moments.find((m) => m.at === "2026-12-11T13:30:00.000Z");
-  assert.ok(dull.value < -0.2, "all-nothing_new talk yields a mild negative mood moment");
-  assert.ok(spark.value > 0.4, "sparkling new talk yields a clear positive mood moment");
-
-  // Dull talks pull unearned bright mood down; people-oriented Threads feel it stronger than doing-oriented ones.
-  const dullOnly = [dull];
-  const peopleMood = moodOf({ people: dullOnly, doing: [], at: "2026-12-11T11:00:00.000Z", moodLocus: { orientation: "people" } });
-  const doingMood = moodOf({ people: dullOnly, doing: [], at: "2026-12-11T11:00:00.000Z", moodLocus: { orientation: "doing" } });
-  assert.ok(peopleMood.level < doingMood.level && peopleMood.level < -0.1, "dull talk sours people-oriented mood more than doing-oriented mood");
+test("a talk's moments reach mood once, by peak and end; a talk that touched it in no way is not a sour one (Article XIV)", () => {
+  const row = (at, party, turn, happened) => ({ happeningId: `h_${at}_${turn}`, at, party, channel: "met", subject: "self",
+    happened, sourceRef: `moment:thr_1:${at}:${turn}` });
+  const moments = momentsTogether([
+    row("2026-12-11T10:00:00.000Z", "thr_2", 0, "irritated"),
+    row("2026-12-11T10:00:00.000Z", "thr_2", 1, "irritated"),
+    row("2026-12-11T13:30:00.000Z", "thr_3", 0, "comforted"),
+    row("2026-12-11T13:30:00.000Z", "thr_3", 1, "delighted"),
+    // Not a moment: what someone did to it is regard's, not mood's here.
+    { ...row("2026-12-11T14:00:00.000Z", "thr_3", 2, "credited") },
+  ]);
+  assert.equal(moments.length, 2, "each talk's moments collapse into one");
+  const sour = moments.find((m) => m.at === "2026-12-11T10:00:00.000Z");
+  const glad = moments.find((m) => m.at === "2026-12-11T13:30:00.000Z");
+  assert.ok(sour.tone < -0.3, "an irritating talk is a sour moment");
+  assert.ok(glad.tone >= 0.5, "a talk that comforted then delighted it is a glad one");
+  const peopleMood = moodOf({ people: [{ at: sour.at, value: sour.tone }], doing: [], at: "2026-12-11T11:00:00.000Z",
+    moodLocus: { orientation: "people" } });
+  const doingMood = moodOf({ people: [{ at: sour.at, value: sour.tone }], doing: [], at: "2026-12-11T11:00:00.000Z",
+    moodLocus: { orientation: "doing" } });
+  assert.ok(peopleMood.level < doingMood.level && peopleMood.level < -0.1, "a sour talk sours people-oriented mood more");
+  assert.equal(momentsTogether([]).length, 0, "talks without moments leave mood as it was");
 });

@@ -367,7 +367,8 @@ const SHARE=Object.freeze([[0.1,null],[0.3,"Something you came across is still w
 const ON_YOUR_MIND=({title,heard=false,subjects})=>title===null&&heard
   ?`What you heard lately is on your mind${subjects.length?`: ${subjects.join(", ")}`:""}.`
   :`It is "${title}" on your mind${subjects.length?`: ${subjects.join(", ")}`:""}.`;
-const PROMISING="They tend to bring you something new.";
+// What time with them has lately been for this Body (Article XIV: the catch, not the new).
+const PROMISING="Time with them has lately been good for you.";
 // Mastery (ADR-0041): the satisfaction of going deeper.
 const GLOW=Object.freeze([[0.15,null],[0.5,"Going further in what you know gives you a quiet satisfaction."],
   [1.01,"Getting deeper into something you know is deeply satisfying right now."]]);
@@ -735,7 +736,7 @@ const LIVE_BODY_RULES=Object.freeze([
   {kind:"share",priority:60,rx:/Something has lifted you; you want to tell|Something you came across is still with you|on your mind:/u},
   {kind:"lift",priority:45,rx:/Life out in the world has lit you up|Something you lived lately has lifted you/u},
   {kind:"mastery",priority:40,rx:/Getting deeper into something you know|Going further in what you know/u},
-  {kind:"promising",priority:35,rx:/They tend to bring you something new/u},
+  {kind:"promising",priority:35,rx:/Time with them has lately been good for you/u},
   {kind:"valued",priority:30,rx:/People value you more|It warms you that they took notice|good spirits|high spirits|going well for you lately|lighter today/u},
   {kind:"steadied",priority:25,rx:/steadies you\./u},
   {kind:"calm",priority:10,rx:/You feel at ease with your place among these people|With them you know where you stand/u},

@@ -7,6 +7,7 @@ import { evaluateIntrinsicRegulation as evaluateBody, sensoryExposure } from "#c
 import { reportBodyFaults } from "./body-faults.mjs";
 import { selectRegulationAttention } from "#core/src/regulation-attention.mjs";
 import { HAPPENINGS } from "#core/src/happening.mjs";
+import { momentsTogether } from "./happenings.mjs";
 import { bodyLevel, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
 import {
   assessFlightPlanPresence,
@@ -27,7 +28,7 @@ import { repeatedGroundName } from "./repeated-ground.mjs";
 import { standingPercept } from "#core/src/regard.mjs";
 import { inheritedLocus } from "#core/src/inherited-locus.mjs";
 import { bondOf, conversationDepletion, longingOf, missingMoments, moodOf, READING_DOORS, regardOf, regardOfOther, reunionJoy, selfStanding,
-  socialEnergyEvidence, talkMoodMoments } from "./social-body.mjs";
+  socialEnergyEvidence } from "./social-body.mjs";
 import {
   classifyExplorationContinuity,
   collectSocialContactEvidence,
@@ -240,19 +241,17 @@ function selfOf({thread,experienceStore,at,readCache=null}){
 }
 
 // Mood (ADR-0038 B5): the share of what this Body felt lately, toward people
-// (standing, recalled memory joy B3, lived talk engagement, vicarious story &
-// fate feelings ADR-0043) and in what it did (learning, closure answer joy
+// (standing, recalled memory joy B3, the moments of its talks, vicarious story
+// & fate feelings ADR-0043) and in what it did (learning, closure answer joy
 // ADR-0044), that spilled into a general tone (dry-run:mood-feeders).
 // A memory of someone brings back a little of the joy of them (core's reminded_of).
 const REMINDED_JOY=HAPPENINGS.reminded_of.self.joy;
-// How the world's moments touched it, in its own reading (Dec 30): among
-// people to that side of its mood, alone to what it was doing.
+// How the world's moments touched it, in its own reading (Dec 30): among people to
+// that side of its mood, alone to its doing; a talk or occasion once, by peak and end.
 function momentMoodMoments({experienceStore,threadId,at}){
   if(typeof experienceStore?.listLiveHappenings!=="function")return {people:[],doing:[]};
   const since=new Date(Date.parse(at)-7*86_400_000).toISOString();
-  const moments=experienceStore.listLiveHappenings(threadId,null,{since,before:at,limit:96})
-    .filter(item=>item.subject==="self"&&HAPPENINGS[item.happened]?.self?.moment!==undefined)
-    .map(item=>({at:item.at,value:HAPPENINGS[item.happened].self.moment,people:item.channel==="met"}));
+  const moments=momentsTogether(experienceStore.listLiveHappenings(threadId,null,{since,before:at,limit:96})).map(item=>({at:item.at,value:item.tone,people:item.channel==="met"}));
   return {people:moments.filter(item=>item.people),doing:moments.filter(item=>!item.people)};
 }
 function moodFor({thread,experienceStore,at,self,memoryJoy=[],lately={}}){
@@ -260,7 +259,6 @@ function moodFor({thread,experienceStore,at,self,memoryJoy=[],lately={}}){
   const moments=momentMoodMoments({experienceStore,threadId:thread.threadId,at});
   const mood=moodOf({
     people:[...(self?.felt??[]),...memoryJoy,...moments.people,
-      ...talkMoodMoments({experienceStore,threadId:thread.threadId,at}),
       ...vicariousMoodMoments({experienceStore,threadId:thread.threadId,at,attachmentLocus,lately})],
     doing:[...learningMoments({experienceStore,threadId:thread.threadId,at}),...moments.doing,
       ...closureMoodMoments({experienceStore,threadId:thread.threadId,at,attachmentLocus})],

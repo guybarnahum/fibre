@@ -165,3 +165,16 @@ test("an unremarkable occasion noticed in passing does not weary; one that broug
   ] };
   assert.ok(wearinessLevel({ threadId:"thr_self", at:AT, experienceStore:store }).level < of("reflection", ["nothing_new", "nothing_new", "nothing_new"]));
 });
+
+test("a moment that delighted it eases weariness, one that irritated it wears on it; a talk counts once (Article XIV)", () => {
+  const at = "2026-12-30T12:00:00.000Z", then = "2026-12-30T10:00:00.000Z";
+  const reading = (i) => ({ readingId:`r${i}`, reading:"nothing_new", sourceKind:"turn", sourceRef:`live:thr_w:${then}:${i}`, at:then });
+  const moments = (word, turns) => Array.from({ length:turns }, (_, i) => ({ happeningId:`m_${word}_${i}`, at:then, party:"thr_o",
+    channel:"met", subject:"self", happened:word, sourceRef:`moment:thr_w:${then}:${i}` }));
+  const level = (rows) => wearinessLevel({ threadId:"thr_w", at, experienceStore:{
+    listEngagementReadings:() => [0, 1, 2].map(reading), listLiveHappenings:() => rows } }).level;
+  const plain = level([]);
+  assert.ok(level(moments("delighted", 1)) < plain, "a talk that delighted it did not ease its weariness");
+  assert.ok(level(moments("irritated", 1)) > plain, "a talk that irritated it did not wear on it");
+  assert.equal(level(moments("delighted", 3)), level(moments("delighted", 1)), "a talk's moments counted turn by turn");
+});
