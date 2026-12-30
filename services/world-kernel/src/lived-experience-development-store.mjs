@@ -364,6 +364,45 @@ export function createDevelopmentStoreMethods(database) {
         sourceRef:row.source_ref})));
   },
 
+  // How a moment touched this Thread itself, kept under reading='moment' so
+  // occasions and talk turns never crowd reading='live' safety hurts or
+  // visitor-meeting happenings.
+  recordMomentHappening({happeningId,threadId,party,channel,at,happened,account,sourceRef,evidenceRefs}){
+    assertId("moment happeningId",happeningId);
+    assertId("moment threadId",threadId);
+    assertId("moment party",party);
+    assertId("moment sourceRef",sourceRef);
+    assertIsoTimestamp("moment at",at);
+    if(channel!=="met"&&channel!=="witnessed")throw new TypeError(`moment channel ${channel} is invalid`);
+    if(HAPPENINGS[happened]?.self?.moment===undefined)throw new TypeError(`moment happening ${happened} is not a moment`);
+    if(!Array.isArray(evidenceRefs)||evidenceRefs.length===0)throw new TypeError("a moment rests on its situation or experience");
+    const inserted=database.prepare(`
+      INSERT INTO thread_happenings(happening_id,thread_id,reading,channel,at,party,subject,subject_name,happened,by_ref,via_ref,
+        account,who_key,source_ref,evidence_refs_json)
+      VALUES (?,?,'moment',?,?,?,'self',NULL,?,NULL,NULL,?,NULL,?,?) ON CONFLICT(happening_id) DO NOTHING`)
+      .run(happeningId,threadId,channel,at,party,happened,account,sourceRef,canonicalJson(evidenceRefs)).changes===1;
+    return Object.freeze(inserted?[happeningId]:[]);
+  },
+
+  // Moments that touched this Thread in a window (with one party or any when
+  // party is null), epoch-clamped and ordered oldest first.
+  listMoments(threadId,party,{since,before,limit=96}){
+    assertId("moment threadId",threadId);
+    if(party!==null)assertId("moment party",party);
+    assertIsoTimestamp("moment since",since);
+    assertIsoTimestamp("moment before",before);
+    if(!Number.isSafeInteger(limit)||limit<1||limit>96)throw new TypeError("moments must be bounded");
+    const floor=clampSinceToEpoch(since,threadLifeEpoch(database,threadId));
+    if(floor>=before)return Object.freeze([]);
+    return Object.freeze(database.prepare(`
+      SELECT happening_id,party,channel,at,subject,subject_name,happened,by_ref,via_ref,account,source_ref
+      FROM thread_happenings WHERE thread_id=? AND reading='moment' ${party===null?"":"AND party=?"} AND at>=? AND at<?
+      ORDER BY at DESC,happening_id LIMIT ?`).all(threadId,...(party===null?[]:[party]),floor,before,limit).reverse()
+      .map(row=>Object.freeze({happeningId:row.happening_id,party:row.party,channel:row.channel,at:row.at,subject:row.subject,
+        subjectName:row.subject_name,happened:row.happened,by:row.by_ref,via:row.via_ref,account:row.account,
+        sourceRef:row.source_ref})));
+  },
+
   // The regard this Thread perceived with one person before a time, newest
   // first, each with how many others witnessed it (others present in the
   // Story its experience belongs to).

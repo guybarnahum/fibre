@@ -154,7 +154,7 @@ function verifyPostReGenesisContinuity({
     const body = activeBodySnapshot(experienceStore, threadId);
     for (const key of [
       "readings", "heldReadingQuestions", "repeatedGround", "engagementReadings",
-      "perceivedRegard", "storyPeople", "liveHappenings", "heardEncounters",
+      "perceivedRegard", "storyPeople", "liveHappenings", "moments", "heardEncounters",
       "knowledgeSubjects", "toldOfLife", "journalEntries", "heardCityNews",
     ]) {
       if (body.counts[key] !== 0) {
@@ -195,6 +195,7 @@ function verifyPostReGenesisContinuity({
         perceivedRegard: body.counts.perceivedRegard,
         storyPeople: body.counts.storyPeople,
         liveHappenings: body.counts.liveHappenings,
+        moments: body.counts.moments,
         heardEncounters: body.counts.heardEncounters,
         repeatedGround: body.counts.repeatedGround,
         heldReadingQuestions: body.counts.heldReadingQuestions,

@@ -44,19 +44,23 @@ const liveRows=(experienceStore,threadId,since,until)=>typeof experienceStore?.l
   :experienceStore.listLiveHappenings(threadId,null,{since,before:until,limit:LIVE_LIMIT});
 
 // How a moment touched this Thread itself, in its own reading (the world's
-// moments, Dec 30), kept as its own live happening: an occasion's moment as
-// the world's (party "world"), a talk's as with the person it was talking to.
+// moments, Dec 30), kept under reading='moment' in thread_happenings so it
+// never crowds reading='live' safety hurts or visitor happenings: an occasion's
+// moment as the world's (party "world"), a talk's as with the person it was
+// talking to.
 export const momentValue=(happened)=>HAPPENINGS[happened]?.self?.moment;
 export function recordMoment({experienceStore,threadId,party="world",moment,channel,at,sourceRef,evidenceRef,account}){
-  if(typeof experienceStore?.recordLiveHappenings!=="function"||momentValue(moment)===undefined)return [];
-  return experienceStore.recordLiveHappenings({threadId,party,at,sourceRef,evidenceRefs:[evidenceRef],
-    happenings:[{happeningId:`moment_${sha256(canonicalJson({threadId,sourceRef,moment})).slice(0,32)}`,
-      channel,subject:"self",subjectName:null,happened:moment,
-      byRef:null,viaRef:null,account:String(account??moment).trim().slice(0,300),whoKey:null}]});
+  if(typeof experienceStore?.recordMomentHappening!=="function"||momentValue(moment)===undefined)return [];
+  return experienceStore.recordMomentHappening({
+    happeningId:`moment_${sha256(canonicalJson({threadId,sourceRef,moment})).slice(0,32)}`,
+    threadId,party,channel,at,happened:moment,
+    account:String(account??moment).trim().slice(0,300),sourceRef,evidenceRefs:[evidenceRef],
+  });
 }
 // Moments felt as a whole, as people remember one (peak and end): the
 // moments of one talk (or one occasion) grouped by its start and whom it was
-// with, in turn order.
+// with, in turn order. Peak is by largest |value|, ties going to the later
+// moment.
 const turnIndex=(row)=>Number(String(row.sourceRef??"").split(":").at(-1))||0;
 export function momentsTogether(rows){
   const groups=new Map();
@@ -68,7 +72,8 @@ export function momentsTogether(rows){
   }
   return [...groups.values()].map(items=>{
     const ordered=items.slice().sort((x,y)=>turnIndex(x)-turnIndex(y));
-    const peak=Math.max(...ordered.map(item=>item.value)),end=ordered.at(-1).value;
+    const peak=ordered.reduce((best,item)=>Math.abs(item.value)>=Math.abs(best)?item.value:best,ordered[0].value);
+    const end=ordered.at(-1).value;
     return Object.freeze({at:ordered[0].at,party:ordered[0].party,channel:ordered[0].channel,peak,end,tone:(peak+end)/2,
       source:`live:${ordered.at(-1).happeningId}`});
   });
@@ -156,9 +161,9 @@ export function talkHappenings({experienceStore,threadId,otherThreadId=null,cont
   // A talk with another Thread is felt by the moments in it that touched this
   // Body (Article XIV: by what was lived, not by whether it was new); one
   // that touched it in none of these ways leaves its sense of them as it was.
-  if(typeof experienceStore?.listLiveHappenings!=="function")return [];
+  if(typeof experienceStore?.listMoments!=="function")return [];
   const since=[...together].reduce((first,when)=>when<first?when:first,at);
-  const rows=experienceStore.listLiveHappenings(threadId,otherThreadId,{since,before:at,limit:96})
+  const rows=experienceStore.listMoments(threadId,otherThreadId,{since,before:at,limit:96})
     .filter(row=>together.has(row.at)&&row.channel==="met");
   return momentsTogether(rows).map(talk=>Object.freeze({at:talk.at,channel:"met",subject,by:null,happened:"time_together",
     tone:talk.tone,peak:talk.peak,source:talk.source}));

@@ -20,7 +20,7 @@ const store = ({ moment = null, valued = [], talks = TALKS } = {}) => ({
   listPerceivedRegard:() => valued.map((act, index) => ({ regardId:`reg_${index}`, act, actorThreadId:"thr_teacher",
     asOf:talks[index], witnesses:0 })),
   listEngagementReadings:() => [],
-  listLiveHappenings:(threadId, party) => moment === null || party !== "thr_teacher" ? [] : talks.flatMap((at) =>
+  listMoments:(threadId, party) => moment === null || party !== "thr_teacher" ? [] : talks.flatMap((at) =>
     (Array.isArray(moment) ? moment : Array(3).fill(moment)).map((word, turn) =>
       ({ happeningId:`moment_${at}_${turn}`, party, channel:"met", at, subject:"self", happened:word,
         sourceRef:`moment:thr_self:${at}:${turn}` }))),

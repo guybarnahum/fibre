@@ -20,6 +20,7 @@ const SIMPLE_CACHE_METHODS = new Set([
   "heldQuestions",
   "readingContacts",
   "listLiveHappenings",
+  "listMoments",
   "countToldOfLife",
   "getWorldPersonChildhoodHistory",
   "childhoodRegardOf",
@@ -104,6 +105,8 @@ export function createBodyReadCache() {
     storeResults: new WeakMap(),
     storeMethodMaps: new Set(),
     engagementRanges: new WeakMap(),
+    momentRanges: new WeakMap(),
+    momentRangeMaps: new Set(),
     storeProxies: new WeakMap(),
     invalidatedMethods: new Set(),
     reuseUnchangedFrom: null,
@@ -125,6 +128,7 @@ export function createBodyReadCache() {
 // hit the cached results from `from` with 0 extra SQL reads.
 export function invalidateBodyReadCache(cache, {
   liveHappenings = false,
+  moments = false,
   regard = false,
   tones = false,
   stories = false,
@@ -148,10 +152,19 @@ export function invalidateBodyReadCache(cache, {
     if (cache.storeMethodMaps instanceof Set) {
       for (const methodMaps of cache.storeMethodMaps) methodMaps.clear();
     }
+    if (cache.momentRangeMaps instanceof Set) {
+      for (const rangeMap of cache.momentRangeMaps) rangeMap.clear();
+    }
     return cache;
   }
   const dropMethods = [];
   if (liveHappenings) dropMethods.push("listLiveHappenings");
+  if (moments || liveHappenings) {
+    dropMethods.push("listMoments");
+    if (cache.momentRangeMaps instanceof Set) {
+      for (const rangeMap of cache.momentRangeMaps) rangeMap.clear();
+    }
+  }
   if (regard) {
     cache.regard?.clear();
     cache.self?.clear();
@@ -231,6 +244,59 @@ function lookupEngagementReadings(store, cache, threadId, options = {}) {
   return undefined;
 }
 
+function lookupMoments(store, cache, threadId, options = {}) {
+  const { since, before, limit = 96 } = options;
+  const entries = cache.momentRanges?.get(store)?.get(`${threadId}\0${before}`);
+  if (!entries) return undefined;
+  // `listMoments` selects `ORDER BY at DESC, happening_id LIMIT ?` and reverses
+  // to oldest-first. Any cached call with `cached.since <= since` and
+  // `cached.limit >= limit` serves a narrower window unless a full-limit page
+  // ended on an exact-timestamp tie at `since` (`rows[0].at === since`).
+  for (const cached of entries) {
+    if (cached.since <= since && cached.limit >= limit) {
+      const boundaryExactTie = cached.rows.length === cached.limit
+        && cached.rows[0]?.at === since;
+      if (!boundaryExactTie) {
+        const filtered = cached.since === since
+          ? cached.rows
+          : cached.rows.filter((row) => row.at >= since);
+        return Object.freeze(filtered.length > limit ? filtered.slice(-limit) : [...filtered]);
+      }
+    }
+  }
+  return undefined;
+}
+
+function memoizedMoments(store, cache, threadId, options = {}) {
+  const reuse = cache.reuseUnchangedFrom;
+  if (reuse && !cache.invalidatedMethods?.has("listMoments")) {
+    for (const candidate of shiftOptionsWindows(options, reuse)) {
+      const prior = lookupMoments(store, cache, threadId, candidate);
+      if (prior !== undefined) return prior;
+    }
+  }
+  const hit = lookupMoments(store, cache, threadId, options);
+  if (hit !== undefined) return hit;
+  const { since, before, limit = 96 } = options;
+  let byThreadBefore = cache.momentRanges.get(store);
+  if (byThreadBefore === undefined) {
+    byThreadBefore = new Map();
+    cache.momentRanges.set(store, byThreadBefore);
+    cache.momentRangeMaps?.add(byThreadBefore);
+  }
+  const bucketKey = `${threadId}\0${before}`;
+  let entries = byThreadBefore.get(bucketKey);
+  if (entries === undefined) {
+    entries = [];
+    byThreadBefore.set(bucketKey, entries);
+  }
+  const rows = store.listMoments(threadId, null, options);
+  if (Array.isArray(rows)) {
+    entries.push({ since, limit, rows });
+  }
+  return rows;
+}
+
 export function cachedExperienceStore(experienceStore, cache) {
   if (!experienceStore || typeof experienceStore !== "object" || !cache) return experienceStore;
   const existing = cache.storeProxies.get(experienceStore);
@@ -249,6 +315,29 @@ export function cachedExperienceStore(experienceStore, cache) {
       if (typeof value !== "function") return value;
       if (prop === "listEngagementReadings") {
         return (threadId, options) => memoizedEngagementReadings(target, cache, threadId, options);
+      }
+      if (prop === "listMoments") {
+        return (threadId, party, options) => {
+          if (party === null) return memoizedMoments(target, cache, threadId, options);
+          let calls = methodMaps.get(prop);
+          if (calls === undefined) {
+            calls = new Map();
+            methodMaps.set(prop, calls);
+          }
+          const args = [threadId, party, options];
+          const key = stableKey(args);
+          if (calls.has(key)) return calls.get(key);
+          const reuse = cache.reuseUnchangedFrom;
+          if (reuse && !cache.invalidatedMethods?.has(prop)) {
+            for (const candidate of remapArgsCandidates(args, reuse)) {
+              const remappedKey = stableKey(candidate);
+              if (calls.has(remappedKey)) return calls.get(remappedKey);
+            }
+          }
+          const result = value.apply(target, args);
+          calls.set(key, result);
+          return result;
+        };
       }
       if (prop === "getDevelopmentOffsets") {
         return (threadId, options = {}) => value.call(target, threadId, { ...options, cache: options?.cache ?? cache });

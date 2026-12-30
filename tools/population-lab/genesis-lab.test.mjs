@@ -175,6 +175,7 @@ test("pilot_re_genesis retraction archives active v3 memories, interests, skills
       perceivedRegard: 0,
       storyPeople: 0,
       liveHappenings: 0,
+      moments: 0,
       heardEncounters: 0,
       knowledgeSubjects: 0,
       livelihood: 0,

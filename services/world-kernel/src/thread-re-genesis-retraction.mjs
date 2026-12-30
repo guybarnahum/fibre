@@ -79,6 +79,13 @@ export function activeBodySnapshot(experienceStore, threadId) {
     before: EPOCH_MAX_ISO,
     limit: 96,
   });
+  const moments = typeof experienceStore.listMoments === "function"
+    ? experienceStore.listMoments(threadId, null, {
+      since: EPOCH_MIN_ISO,
+      before: EPOCH_MAX_ISO,
+      limit: 96,
+    })
+    : [];
   const heardEncounters = experienceStore.heardEncounters(threadId, {
     since: EPOCH_MIN_ISO,
     until: EPOCH_MAX_ISO,
@@ -118,6 +125,7 @@ export function activeBodySnapshot(experienceStore, threadId) {
     ...perceivedRegard.map((r) => r.asOf),
     ...storyPeople.map((s) => s.at),
     ...liveHappenings.map((h) => h.at),
+    ...moments.map((m) => m.at),
     ...heardEncounters.map((h) => h.at),
     ...[...subjectsHeld.values()].map((s) => s.lastAt),
     ...socialInteractions.map((i) => i.occurredAt),
@@ -138,6 +146,7 @@ export function activeBodySnapshot(experienceStore, threadId) {
     perceivedRegard: perceivedRegard.length,
     storyPeople: storyPeople.length,
     liveHappenings: liveHappenings.length,
+    moments: moments.length,
     heardEncounters: heardEncounters.length,
     knowledgeSubjects: subjectsHeld.size,
     livelihood: livelihood === null ? 0 : 1,
@@ -226,6 +235,7 @@ export function inspectRetractableThreadState({
         perceivedRegard: willRecordLifeEpoch ? body.counts.perceivedRegard : 0,
         storyPeople: willRecordLifeEpoch ? body.counts.storyPeople : 0,
         liveHappenings: willRecordLifeEpoch ? body.counts.liveHappenings : 0,
+        moments: willRecordLifeEpoch ? body.counts.moments : 0,
         heardEncounters: willRecordLifeEpoch ? body.counts.heardEncounters : 0,
         knowledgeSubjects: willRecordLifeEpoch ? body.counts.knowledgeSubjects : 0,
         livelihood: willRecordLifeEpoch ? body.counts.livelihood : 0,
@@ -284,6 +294,7 @@ export function retractThreadForPilotReGenesis({
     perceivedRegard: 0,
     storyPeople: 0,
     liveHappenings: 0,
+    moments: 0,
     heardEncounters: 0,
     knowledgeSubjects: 0,
     livelihood: 0,
@@ -463,6 +474,7 @@ export function retractThreadForPilotReGenesis({
         counts.perceivedRegard = preBody.counts.perceivedRegard;
         counts.storyPeople = preBody.counts.storyPeople;
         counts.liveHappenings = preBody.counts.liveHappenings;
+        counts.moments = preBody.counts.moments;
         counts.heardEncounters = preBody.counts.heardEncounters;
         counts.knowledgeSubjects = preBody.counts.knowledgeSubjects;
         counts.livelihood = preBody.counts.livelihood;
@@ -504,6 +516,7 @@ export function retractThreadForPilotReGenesis({
         perceivedRegard: postBody.counts.perceivedRegard,
         storyPeople: postBody.counts.storyPeople,
         liveHappenings: postBody.counts.liveHappenings,
+        moments: postBody.counts.moments,
         heardEncounters: postBody.counts.heardEncounters,
         knowledgeSubjects: postBody.counts.knowledgeSubjects,
         livelihood: postBody.counts.livelihood,

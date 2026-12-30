@@ -249,9 +249,9 @@ const REMINDED_JOY=HAPPENINGS.reminded_of.self.joy;
 // How the world's moments touched it, in its own reading (Dec 30): among people to
 // that side of its mood, alone to its doing; a talk or occasion once, by peak and end.
 function momentMoodMoments({experienceStore,threadId,at}){
-  if(typeof experienceStore?.listLiveHappenings!=="function")return {people:[],doing:[]};
+  if(typeof experienceStore?.listMoments!=="function")return {people:[],doing:[]};
   const since=new Date(Date.parse(at)-7*86_400_000).toISOString();
-  const moments=momentsTogether(experienceStore.listLiveHappenings(threadId,null,{since,before:at,limit:96})).map(item=>({at:item.at,value:item.tone,people:item.channel==="met"}));
+  const moments=momentsTogether(experienceStore.listMoments(threadId,null,{since,before:at,limit:96})).map(item=>({at:item.at,value:item.tone,people:item.channel==="met"}));
   return {people:moments.filter(item=>item.people),doing:moments.filter(item=>!item.people)};
 }
 function moodFor({thread,experienceStore,at,self,memoryJoy=[],lately={}}){
@@ -545,9 +545,9 @@ export function livedRegulationForLivedHistory({
     regardFor:(otherThreadId)=>regardForThread({thread,otherThreadId,experienceStore:store,at:asOf,readCache:cache}),
   });
   // Where it feels it stands among the people it knows (ADR-0037), and how
-  // weary it is of what it has been going over (S5b).
+  // weary it is of what it has been going over (S5b). Mood runs before
+  // weariness so BodyReadCache serves the 48 h moments window from the 7 d read.
   const self=store===null?null:selfOf({thread,experienceStore:store,at:asOf,readCache:cache});
-  const weariness=store===null?0:wearyOf({thread,experienceStore:store,at:asOf});
   const people=store===null||perceivedPeople.length===0?null:peoplePercept({
     thread,people:perceivedPeople,experienceStore:store,livedNowStore,memoryStore,at:asOf,self,readCache:cache,development,
   });
@@ -555,6 +555,7 @@ export function livedRegulationForLivedHistory({
     experienceStore:store,threadId:thread.threadId,at:asOf,self,bonds:people?.bonds??[],trust:people?.trust??[],
   });
   const mood=store===null?null:moodFor({thread,experienceStore:store,at:asOf,self,memoryJoy:people?.memoryJoy??[],lately:livedLately});
+  const weariness=store===null?0:wearyOf({thread,experienceStore:store,at:asOf});
   const {novelty=continuity.grounded?0:undefined,competence,unfinished,lately,bookBonds=[],closure=null,titles={}}=learningOf({thread,experienceStore:store,at:asOf});
   // The pull outward is eased by life lived out in the world, by its Body's
   // own measure, never by what was new (Article XIV).
@@ -654,6 +655,7 @@ export function socialBodyBeforeTalk({thread,otherThreadId,experienceStore,asOf,
   const cache=readCache??createBodyReadCache();
   const store=cachedExperienceStore(experienceStore,cache);
   const self=selfOf({thread,experienceStore:store,at:asOf,readCache:cache});
+  const mood=moodFor({thread,experienceStore:store,at:asOf,self});
   return {
     start:socialEnergyEvidence({threadId:thread.threadId,experienceStore:store,asOf,trustLocus:trustLocus(thread),
       regardFor:(id)=>regardForThread({thread,otherThreadId:id,experienceStore:store,at:asOf,readCache:cache})}),
@@ -662,7 +664,7 @@ export function socialBodyBeforeTalk({thread,otherThreadId,experienceStore,asOf,
     weariness:wearyOf({thread,experienceStore:store,at:asOf}),
     learning:learningOf({thread,experienceStore:store,at:asOf}),
     // The mood it brings to the talk; what happens in it spills afterward.
-    mood:moodFor({thread,experienceStore:store,at:asOf,self}),
+    mood,
     ground:repeatedGroundName({experienceStore:store,threadId:thread.threadId,at:asOf}),
   };
 }

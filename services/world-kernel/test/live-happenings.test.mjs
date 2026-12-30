@@ -8,6 +8,9 @@ import { openWorldStore } from "../src/persistence.mjs";
 import { openLivedExperienceStore } from "../src/lived-experience-store.mjs";
 import { HAPPENINGS_TABLE_SQL } from "../src/happenings-schema.mjs";
 import { LIVE_SELF_WORDS, admitLive, keptLive, readingSchema } from "../src/happening-readings.mjs";
+import { meetingHappenings, recordMoment } from "../src/happenings.mjs";
+import { recordOwnHurt } from "../src/lived-encounter-attention.mjs";
+import { ownHurts } from "../src/safety-body.mjs";
 import { formVisitorMeetingStance } from "../src/lived-meeting-cognition.mjs";
 import { installedWorldStateStorage } from "./support/world-state-storage-fixture.mjs";
 
@@ -71,7 +74,7 @@ test("a store made before the live reading is rebuilt with every row, and admits
     world.close();
     const before = new DatabaseSync(path);
     before.exec(`PRAGMA foreign_keys=OFF; DROP TABLE thread_happenings;
-      ${HAPPENINGS_TABLE_SQL.replace("'heard','live'", "'heard'")}
+      ${HAPPENINGS_TABLE_SQL.replace("'heard','live','moment'", "'heard'")}
       INSERT INTO thread_happenings(happening_id,thread_id,reading,channel,at,party,subject,happened,by_ref,account,source_ref,evidence_refs_json)
         VALUES ('reg_1','thr_a','regard','met','2026-12-01T10:00:00.000Z','thr_b','self','credited','thread:thr_b','They credited me.','ref_1','["enc_1"]');`);
     assert.throws(() => before.exec(`INSERT INTO thread_happenings(happening_id,thread_id,reading,channel,at,party,subject,happened,source_ref,evidence_refs_json)
@@ -91,6 +94,133 @@ test("a store made before the live reading is rebuilt with every row, and admits
     ]);
     assert.equal(exp.listPerceivedRegard("thr_a", "thr_b", { before: "2026-12-20T00:00:00.000Z" }).length, 1);
     exp.close?.();
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("moments live under reading='moment', never crowd safety hurts or visitor happenings, and migrate cleanly from pre-moment stores", () => {
+  const directory = mkdtempSync(join(tmpdir(), "fibre-moment-isolation-"));
+  const path = join(directory, "world.sqlite");
+  try {
+    const world = openWorldStore(installedWorldStateStorage(path));
+    const seed = JSON.parse(readFileSync(new URL("../../../fixtures/threads/mina.thread.json", import.meta.url), "utf8"));
+    world.seedThread({ ...seed, threadId: "thr_a" });
+    world.close();
+
+    // 1. Simulate a pre-'moment' store with legacy self-moment rows under reading='live'
+    //    plus a non-partial idx_thread_happenings_work_who index.
+    const before = new DatabaseSync(path);
+    const preMomentSql = HAPPENINGS_TABLE_SQL
+      .replace("'heard','live','moment'", "'heard','live'")
+      .replace(/\s+WHERE work_ref IS NOT NULL/u, "");
+    before.exec(`PRAGMA foreign_keys=OFF; DROP TABLE thread_happenings;
+      ${preMomentSql}
+      INSERT INTO thread_happenings(happening_id,thread_id,reading,channel,at,party,subject,happened,by_ref,account,source_ref,evidence_refs_json)
+        VALUES ('moment_legacy_1','thr_a','live','witnessed','2026-12-18T10:00:00.000Z','world','self','delighted',NULL,'Music outside.','enc_m1','["exp_m1"]');
+      INSERT INTO thread_happenings(happening_id,thread_id,reading,channel,at,party,subject,happened,by_ref,account,source_ref,evidence_refs_json)
+        VALUES ('hurt_legacy_1','thr_a','live','witnessed','2026-12-18T11:00:00.000Z','world','self','harmed',NULL,'A sharp fall.','enc_h1','["exp_h1"]');
+      INSERT INTO thread_happenings(happening_id,thread_id,reading,channel,at,party,subject,happened,by_ref,account,source_ref,evidence_refs_json)
+        VALUES ('visit_legacy_1','thr_a','live','met','2026-12-18T12:00:00.000Z','person_v1','self','pressed_after_no','human:person_v1','Pushed.','visit_1','["sit_1"]');
+      INSERT INTO thread_happenings(happening_id,thread_id,reading,channel,at,party,subject,subject_name,happened,appraisal,work_ref,who_key,source_ref,evidence_refs_json)
+        VALUES ('sit_1:moses','thr_a','story','read','2026-12-18T13:00:00.000Z','figure:book:exodus:moses','figure:book:exodus:moses','Moses','in_danger','admire','book:exodus','moses','sit_1','[]');`);
+    before.close();
+
+    // Install twice (idempotent) and verify row migration + partial index.
+    const storage = installedWorldStateStorage(path);
+    installedWorldStateStorage(path);
+    const inspect = new DatabaseSync(path, { readOnly: true });
+    try {
+      const workWhoSql = inspect.prepare(
+        "SELECT sql FROM sqlite_master WHERE type='index' AND name='idx_thread_happenings_work_who'",
+      ).get()?.sql ?? "";
+      assert.match(workWhoSql, /WHERE\s+work_ref\s+IS\s+NOT\s+NULL/iu, "work_who index must be partial");
+      assert.equal(inspect.prepare("SELECT COUNT(*) AS n FROM thread_happenings").get().n, 4, "all rows preserved");
+    } finally {
+      inspect.close();
+    }
+
+    const exp = openLivedExperienceStore(storage);
+    try {
+      assert.deepEqual(
+        exp.listMoments("thr_a", null, { since: "2026-12-18T00:00:00.000Z", before: "2026-12-19T00:00:00.000Z" }).map((r) => r.happened),
+        ["delighted"],
+        "legacy self-moment row migrated into reading='moment'",
+      );
+      assert.deepEqual(
+        exp.listLiveHappenings("thr_a", null, { since: "2026-12-18T00:00:00.000Z", before: "2026-12-19T00:00:00.000Z" }).map((r) => r.happened),
+        ["harmed", "pressed_after_no"],
+        "safety hurt and visitor meeting happening stayed on reading='live'",
+      );
+      assert.equal(
+        exp.storyAppearances("thr_a", "book:exodus", "Moses", { before: "2026-12-19T00:00:00.000Z" }).length,
+        1,
+        "storyAppearances continues to read story rows via the partial work_who index",
+      );
+
+      // 2. Crowding proof: write 60 moments (> LIVE_LIMIT=48) after a real hurt and visitor meeting.
+      recordOwnHurt({
+        experienceStore: exp,
+        threadId: "thr_a",
+        hurt: { happened: "threatened", byRef: null, account: "Cornered near the lane." },
+        at: "2026-12-19T08:00:00.000Z",
+        sourceRef: "enc_threat_1",
+        evidenceRef: "exp_threat_1",
+      });
+      for (let i = 0; i < 60; i += 1) {
+        const at = new Date(Date.parse("2026-12-19T09:00:00.000Z") + i * 60_000).toISOString();
+        recordMoment({
+          experienceStore: exp,
+          threadId: "thr_a",
+          party: i % 2 === 0 ? "world" : "thr_b",
+          moment: i % 3 === 0 ? "delighted" : "comforted",
+          channel: i % 2 === 0 ? "witnessed" : "met",
+          at,
+          sourceRef: `moment:thr_a:${at}:${i}`,
+          evidenceRef: `sit_${i}`,
+          account: "A warm moment.",
+        });
+      }
+
+      const hurts = ownHurts({
+        experienceStore: exp,
+        threadId: "thr_a",
+        since: "2026-12-18T00:00:00.000Z",
+        until: "2026-12-20T00:00:00.000Z",
+      });
+      assert.deepEqual(hurts.map((h) => h.happened), ["harmed", "threatened"],
+        "60 moments must never evict real safety hurts from ownHurts");
+
+      const meetings = meetingHappenings({
+        experienceStore: exp,
+        threadId: "thr_a",
+        since: "2026-12-18T00:00:00.000Z",
+        until: "2026-12-20T00:00:00.000Z",
+      });
+      assert.deepEqual(meetings.map((h) => h.happened), ["pressed_after_no"],
+        "60 moments must never evict visitor meeting happenings from meetingHappenings");
+
+      assert.equal(
+        exp.listMoments("thr_a", "thr_b", { since: "2026-12-19T00:00:00.000Z", before: "2026-12-20T00:00:00.000Z" }).length,
+        30,
+        "pair listMoments filters cleanly by party",
+      );
+
+      // 3. Epoch clamping: recording a life epoch hides all pre-epoch moments.
+      exp.recordLifeEpoch({
+        threadId: "thr_a",
+        startedAt: "2026-12-20T00:00:00.000Z",
+        reason: "pilot_re_genesis",
+        recordedAt: "2026-12-20T00:00:00.000Z",
+      });
+      assert.equal(
+        exp.listMoments("thr_a", null, { since: "2026-12-18T00:00:00.000Z", before: "2026-12-21T00:00:00.000Z" }).length,
+        0,
+        "listMoments clamps since to the Thread's life epoch",
+      );
+    } finally {
+      exp.close?.();
+    }
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

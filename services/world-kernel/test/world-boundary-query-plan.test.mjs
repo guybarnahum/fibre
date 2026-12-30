@@ -85,6 +85,22 @@ test("World boundary indexes serve history, current presence and semantic heads"
           WHERE thread_id=? AND reading='regard' AND party=? AND at<? ORDER BY at DESC,happening_id LIMIT ?`,
         args:["thr_probe","thr_other","2026-10-22T12:00:00Z",32],
         noTempBTree:true},
+      {name:"recent-moments",index:"idx_thread_happenings_reading_at",
+        sql:`SELECT happening_id,party,happened,at FROM thread_happenings
+          WHERE thread_id=? AND reading='moment' AND at>=? AND at<? ORDER BY at DESC,happening_id LIMIT ?`,
+        args:["thr_probe","2026-10-15T12:00:00Z","2026-10-22T12:00:00Z",96],
+        noTempBTree:true},
+      {name:"pair-moments",index:"idx_thread_happenings_party_at",
+        sql:`SELECT happening_id,happened,at FROM thread_happenings
+          WHERE thread_id=? AND reading='moment' AND party=? AND at>=? AND at<? ORDER BY at DESC,happening_id LIMIT ?`,
+        args:["thr_probe","thr_other","2026-10-01T12:00:00Z","2026-10-22T12:00:00Z",96],
+        noTempBTree:true},
+      {name:"story-appearances-partial-work-who",index:"idx_thread_happenings_work_who",
+        sql:`SELECT at,appraisal,happened FROM thread_happenings
+          WHERE thread_id=? AND work_ref=? AND work_ref IS NOT NULL AND who_key=? AND at>=? AND at<?
+          ORDER BY at DESC LIMIT ?`,
+        args:["thr_probe","work:test","fig_a","2026-10-01T00:00:00Z","2026-10-22T12:00:00Z",16],
+        noTempBTree:true},
       {name:"relationship-ledger-pair-recent",index:"idx_relationship_ledger_pair_time",
         sql:`SELECT door,kind,actor_thread_id,occurred_at FROM relationship_ledger
           WHERE thread_a=? AND thread_b=? AND occurred_at<? ORDER BY occurred_at DESC LIMIT ?`,

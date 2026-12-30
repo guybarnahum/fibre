@@ -3,19 +3,35 @@
 // happening as the Thread read it: perceived regard in its reflection
 // (reading 'regard'), people followed in a story (reading 'story'), something
 // heard of someone (reading 'heard'), what happened in a meeting with a
-// visitor (reading 'live', ADR-0052 P5a). Objective World facts (contacts,
-// relational acts, teaching, appointments) stay where they are.
+// visitor or own hurts (reading 'live', ADR-0052 P5a / E2), and how a moment
+// touched the Thread itself (reading 'moment', Dec 30 — isolated so moments
+// never crowd `reading='live'` safety hurts or visitor happenings). Objective
+// World facts (contacts, relational acts, teaching, appointments) stay where
+// they are.
 //
 // Install-only migration (P4): the three per-reading tables it replaces are
 // copied in row for row, the copies counted against the originals, and only
 // then dropped. A mismatch fails loudly and drops nothing.
+import { HAPPENINGS } from "#core/src/happening.mjs";
 import { IntegrityError } from "./persistence-common.mjs";
+
+const MOMENT_WORDS=Object.freeze(Object.keys(HAPPENINGS).filter((word)=>HAPPENINGS[word]?.self?.moment!==undefined));
+for(const word of MOMENT_WORDS){
+  if(!/^[a-z_]+$/u.test(word))throw new IntegrityError(`invalid moment happening word: ${word}`);
+}
+const MOMENT_WORDS_SQL=MOMENT_WORDS.map((word)=>`'${word}'`).join(",");
+
+const HAPPENINGS_COLUMNS=[
+  "happening_id","thread_id","reading","channel","at","party","subject","subject_name",
+  "happened","by_ref","via_ref","appraisal","tone","account","wants","fears",
+  "work_ref","who_key","disclosure_ref","source_ref","evidence_refs_json",
+].join(",");
 
 export const HAPPENINGS_TABLE_SQL=`
     CREATE TABLE IF NOT EXISTS thread_happenings (
       happening_id TEXT PRIMARY KEY,
       thread_id TEXT NOT NULL,
-      reading TEXT NOT NULL CHECK (reading IN ('regard','story','heard','live')),
+      reading TEXT NOT NULL CHECK (reading IN ('regard','story','heard','live','moment')),
       channel TEXT NOT NULL CHECK (channel IN ('met','messaged','witnessed','seen','watched','read','told_about','recalled')),
       at TEXT NOT NULL,
       party TEXT NOT NULL CHECK (length(party) BETWEEN 1 AND 180),
@@ -41,7 +57,8 @@ export const HAPPENINGS_TABLE_SQL=`
     CREATE INDEX IF NOT EXISTS idx_thread_happenings_party_at
       ON thread_happenings(thread_id,reading,party,at DESC,happening_id);
     CREATE INDEX IF NOT EXISTS idx_thread_happenings_work_who
-      ON thread_happenings(thread_id,work_ref,who_key,at);
+      ON thread_happenings(thread_id,work_ref,who_key,at)
+      WHERE work_ref IS NOT NULL;
     CREATE TRIGGER IF NOT EXISTS thread_happenings_no_update
       BEFORE UPDATE ON thread_happenings
       BEGIN SELECT RAISE(ABORT,'thread_happenings is append-only'); END;
@@ -79,28 +96,42 @@ const LEGACY=Object.freeze([
     FROM thread_heard_encounters WHERE true ON CONFLICT(happening_id) DO NOTHING`},
 ]);
 
-// Install-only (P5a): a store made before the live reading is rebuilt to
-// admit it, every row kept, counted, and the old one dropped only then.
-function admitLiveReading(database){
+// Install-only (P5a / Dec 30): a store made before the 'live' or 'moment'
+// readings is rebuilt with every row kept and counted, migrating self-moment
+// rows out of 'live' into 'moment' and narrowing idx_thread_happenings_work_who
+// to WHERE work_ref IS NOT NULL (cutting non-story writes from 4 to 3).
+function upgradeHappeningsTable(database){
   const sql=database.prepare(
     "SELECT sql FROM sqlite_master WHERE type='table' AND name='thread_happenings'").get()?.sql??"";
-  if(sql===""||sql.includes("'live'"))return;
-  const original=count(database,"SELECT COUNT(*) AS n FROM thread_happenings");
-  database.exec(`
-    DROP TABLE IF EXISTS thread_happenings_kept;
-    CREATE TABLE thread_happenings_kept AS SELECT * FROM thread_happenings;
-    DROP TABLE thread_happenings;
-    ${HAPPENINGS_TABLE_SQL}
-    INSERT INTO thread_happenings SELECT * FROM thread_happenings_kept;`);
-  const moved=count(database,"SELECT COUNT(*) AS n FROM thread_happenings");
-  if(moved!==original)throw new IntegrityError(`thread_happenings: ${moved} of ${original} rows rebuilt; keeping thread_happenings_kept`);
-  database.exec("DROP TABLE thread_happenings_kept");
+  if(sql==="")return;
+  if(!sql.includes("'live'")||!sql.includes("'moment'")){
+    const original=count(database,"SELECT COUNT(*) AS n FROM thread_happenings");
+    const migratedReading=MOMENT_WORDS.length>0
+      ?`CASE WHEN reading='live' AND subject='self' AND by_ref IS NULL AND happened IN (${MOMENT_WORDS_SQL}) THEN 'moment' ELSE reading END`
+      :"reading";
+    const selectColumns=HAPPENINGS_COLUMNS.replace(",reading,",`,${migratedReading},`);
+    database.exec(`
+      DROP TABLE IF EXISTS thread_happenings_kept;
+      CREATE TABLE thread_happenings_kept AS SELECT * FROM thread_happenings;
+      DROP TABLE thread_happenings;
+      ${HAPPENINGS_TABLE_SQL}
+      INSERT INTO thread_happenings(${HAPPENINGS_COLUMNS}) SELECT ${selectColumns} FROM thread_happenings_kept;`);
+    const moved=count(database,"SELECT COUNT(*) AS n FROM thread_happenings");
+    if(moved!==original)throw new IntegrityError(`thread_happenings: ${moved} of ${original} rows rebuilt; keeping thread_happenings_kept`);
+    database.exec("DROP TABLE thread_happenings_kept");
+    return;
+  }
+  const workWhoSql=database.prepare(
+    "SELECT sql FROM sqlite_master WHERE type='index' AND name='idx_thread_happenings_work_who'").get()?.sql??"";
+  if(workWhoSql!==""&&!/WHERE\s+work_ref\s+IS\s+NOT\s+NULL/iu.test(workWhoSql)){
+    database.exec("DROP INDEX idx_thread_happenings_work_who");
+  }
 }
 
 // Creates the one store, then moves each retired table into it: copied,
 // counted, and dropped only when every row is there.
 export function createHappeningsTable(database){
-  admitLiveReading(database);
+  upgradeHappeningsTable(database);
   database.exec(HAPPENINGS_TABLE_SQL);
   for(const legacy of LEGACY){
     if(!tableExists(database,legacy.table))continue;

@@ -138,8 +138,13 @@ test("a moment of the world that delighted the Thread lifts its mood and weighs 
     } };
     await admitEncounterAttention({ thread: w.thread, situation: w.here, encounterStory: story,
       experienceStore, modelAdapter: delighted, livedNowStore: w.livedNowStore, memoryStore: null });
-    const kept = w.real.listLiveHappenings(w.thread.threadId, null, { since: "2026-12-21T00:00:00.000Z", before: "2026-12-23T00:00:00.000Z" });
+    const kept = w.real.listMoments(w.thread.threadId, null, { since: "2026-12-21T00:00:00.000Z", before: "2026-12-23T00:00:00.000Z" });
     assert.deepEqual(kept.map((item) => [item.subject, item.happened]), [["self", "delighted"]]);
+    assert.equal(
+      w.real.listLiveHappenings(w.thread.threadId, null, { since: "2026-12-21T00:00:00.000Z", before: "2026-12-23T00:00:00.000Z" }).length,
+      0,
+      "occasion moments live under reading='moment' and never crowd reading='live'",
+    );
     assert.ok(stamped > 0, `a delighting moment is not weightless: ${stamped}`);
   } finally {
     w.close();

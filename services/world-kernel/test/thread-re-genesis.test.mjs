@@ -142,6 +142,17 @@ function seedLivedThread(storage, { threadId, name, birthDate = "2001-01-10", se
       writtenAt: "2026-12-20T11:50:00.000Z",
       entryText: "Old v3 journal reflection about museum captions.",
     });
+    experience.recordMomentHappening({
+      happeningId: `moment_old_${threadId}`,
+      threadId,
+      party: "world",
+      channel: "witnessed",
+      at: "2026-12-20T11:55:00.000Z",
+      happened: "delighted",
+      account: "Old v3 moment before re-genesis.",
+      sourceRef: "enc_old_moment",
+      evidenceRefs: [enc.eventId],
+    });
     return {
       threadId,
       name,
@@ -384,6 +395,7 @@ test("re-genesis apply path enforces resting, identity/genome, chronology guards
     assert.equal(dryBody.planned.retract.memories, 1);
     assert.equal(dryBody.planned.retract.interests, 1);
     assert.equal(dryBody.planned.retract.engagementReadings, 1);
+    assert.equal(dryBody.planned.retract.moments, 1);
     assert.equal(dryBody.planned.retract.toldOfLife, 1);
     assert.equal(dryBody.planned.retract.journalEntries, 1);
     assert.equal(dryBody.planned.retract.lifeEpoch, 1);
@@ -414,9 +426,12 @@ test("re-genesis apply path enforces resting, identity/genome, chronology guards
     assert.equal(applyBody.idempotentReplay, false);
     assert.equal(applyBody.retracted.retracted.memories, 1);
     assert.equal(applyBody.retracted.retracted.engagementReadings, 1);
+    assert.equal(applyBody.retracted.retracted.moments, 1);
     assert.equal(applyBody.retracted.retracted.toldOfLife, 1);
     assert.equal(applyBody.retracted.retracted.journalEntries, 1);
+    assert.equal(applyBody.retracted.remainingCurrent.moments, 0);
     assert.equal(applyBody.retracted.remainingCurrent.toldOfLife, 0);
+    assert.equal(applyBody.verification.preEpochBodyCounts.moments, 0);
     assert.equal(applyBody.retracted.remainingCurrent.journalEntries, 0);
     assert.equal(applyBody.admitted.birthDate, "1991-06-14");
     assert.equal(applyBody.admitted.memoriesAdmitted, 2);

@@ -280,7 +280,9 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
     // covering index (K5, Dec 17). Each experience it lives is indexed by
     // when, where and how much it moved it, so where life tends to happen is
     // read without scanning its life (E4c, Dec 30: one row per experience).
-    const budget=Number(process.env.FIBRE_WORLD_WRITE_BUDGET??331/7);
+    // Re-baselined downward after B1 dropped idx_thread_firsts_time (weight 2 -> 1):
+    // lived-boundary -7 (7 first visits), social-act -2 (2 first meetings) -> 322/7.
+    const budget=Number(process.env.FIBRE_WORLD_WRITE_BUDGET??322/7);
     assert.ok(report.rowsPerThreadDay<=budget,
       "World write budget exceeded "+report.total+"/7: "+JSON.stringify(report.byStore));
     // New alarm activities are measured after the original day budget, so
@@ -820,7 +822,7 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
     // life tends to happen): noticed-experience, contact-source/noticing,
     // environment-noticed and social-four-remarks each rose by that.
     const activityCeilings={
-      plan:21,"lived-boundary":154,"social-act":21,
+      plan:21,"lived-boundary":147,"social-act":19,
       "noticed-experience":12,"consolidation-queue":8,
       "social-opportunity":30,"ambient-scene":9,consolidation:76,
       "contact-source":30,"contact-afterthought":17,
@@ -854,6 +856,10 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
       // once per venue/person per life epoch; 0 on revisits/re-talks):
       // lived-boundary +14 (7 first visits), social-act +4 (2 first meetings),
       // four remarks +4 (pair's first meeting only), continuation +4 (same).
+      // December 30 (B1 + moment isolation): idx_thread_firsts_time dropped
+      // (thread_firsts weight 2 -> 1: lived-boundary 154 -> 147, social-act
+      // 21 -> 19), and idx_thread_happenings_work_who narrowed to WHERE
+      // work_ref IS NOT NULL (non-story thread_happenings writes 4 -> 3).
     };
     const activities=Object.fromEntries(Object.entries(mapReport.activities)
       .concat(Object.keys(activityCeilings).filter(name=>!(name in mapReport.activities))
@@ -1073,9 +1079,9 @@ test("a real arrival boundary includes semantic regulation, wake rearm and settl
     // the former rowid + autoindex + secondary-index projection. This is
     // an upper bound; the printed measurement remains authoritative.
     // First arrival at a venue also teaches it (two writes, once per venue)
-    // and records that first visit in thread_firsts (two writes, once per
-    // venue per life epoch; E1, Dec 29).
-    const bound=Number(process.env.FIBRE_WORLD_BOUNDARY_WRITE_BUDGET??18);
+    // and records that first visit in thread_firsts (one write after B1
+    // dropped idx_thread_firsts_time; once per venue per life epoch).
+    const bound=Number(process.env.FIBRE_WORLD_BOUNDARY_WRITE_BUDGET??17);
     assert.ok(report.total/outcomes.length<=bound,
       "boundary write budget "+report.total+"/"+outcomes.length+": "
         +JSON.stringify(report.byStore));

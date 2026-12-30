@@ -750,3 +750,59 @@ test("BodyReadCache memoizes listLivedExperiences across +1 ms reuse and invalid
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("BodyReadCache serves narrower 48h listMoments from cached 7d read, respects boundary ties, and invalidates on moments", () => {
+  const rows = [
+    { happeningId: "m_1", party: "world", channel: "witnessed", at: "2026-12-24T10:00:00.000Z", subject: "self", happened: "comforted" },
+    { happeningId: "m_2", party: "thr_b", channel: "met", at: "2026-12-29T10:00:00.000Z", subject: "self", happened: "delighted" },
+    { happeningId: "m_3", party: "world", channel: "witnessed", at: "2026-12-30T08:00:00.000Z", subject: "self", happened: "moved" },
+  ];
+  let calls = 0;
+  const store = {
+    listMoments(_threadId, party, { since, before, limit = 96 }) {
+      calls += 1;
+      const filtered = rows
+        .filter((row) => (party === null || row.party === party) && row.at >= since && row.at < before);
+      return Object.freeze(filtered.slice(-limit));
+    },
+  };
+  const cache = createBodyReadCache();
+  const cached = cachedExperienceStore(store, cache);
+  const before = "2026-12-30T12:00:00.000Z";
+  const since7d = "2026-12-23T12:00:00.000Z";
+  const since48h = "2026-12-28T12:00:00.000Z";
+
+  // 7d mood read warms cache; 48h weariness read reuses it with 0 extra store calls.
+  const week = cached.listMoments("thr_a", null, { since: since7d, before, limit: 96 });
+  assert.equal(week.length, 3);
+  const recent = cached.listMoments("thr_a", null, { since: since48h, before, limit: 96 });
+  assert.deepEqual(recent.map((r) => r.happeningId), ["m_2", "m_3"]);
+  assert.equal(calls, 1, "48h moments window served from cached 7d read");
+
+  // Pair query caches separately by party.
+  const pair1 = cached.listMoments("thr_a", "thr_b", { since: since7d, before, limit: 96 });
+  const pair2 = cached.listMoments("thr_a", "thr_b", { since: since7d, before, limit: 96 });
+  assert.equal(pair1.length, 1);
+  assert.equal(pair2, pair1);
+  assert.equal(calls, 2, "pair listMoments hits store once");
+
+  // Invalidate moments clears both range and pair entries.
+  invalidateBodyReadCache(cache, { moments: true });
+  cached.listMoments("thr_a", null, { since: since48h, before, limit: 96 });
+  cached.listMoments("thr_a", "thr_b", { since: since7d, before, limit: 96 });
+  assert.equal(calls, 4, "moments invalidation forces fresh reads for both null-party and pair queries");
+
+  // Boundary exact-tie check: a full-limit cached page whose oldest row sits on `since` falls through.
+  const tieCache = createBodyReadCache();
+  let tieCalls = 0;
+  const tieStore = {
+    listMoments(_threadId, _party, { since, before: until, limit = 96 }) {
+      tieCalls += 1;
+      return Object.freeze(rows.filter((r) => r.at >= since && r.at < until).slice(-limit));
+    },
+  };
+  const tieCached = cachedExperienceStore(tieStore, tieCache);
+  tieCached.listMoments("thr_a", null, { since: since7d, before, limit: 2 }); // oldest kept is m_2 at 2026-12-29T10:00:00.000Z
+  tieCached.listMoments("thr_a", null, { since: "2026-12-29T10:00:00.000Z", before, limit: 2 });
+  assert.equal(tieCalls, 2, "full-limit cached page ending on exact since tie falls through safely");
+});

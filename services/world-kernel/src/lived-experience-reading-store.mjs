@@ -275,7 +275,7 @@ export function createReadingStoreMethods(database) {
     const epoch=threadLifeEpoch(database,threadId);
     if(epoch!==null&&epoch>=before)return Object.freeze([]);
     return Object.freeze(database.prepare(`SELECT at AS read_at,appraisal AS struck,happened FROM thread_happenings
-      WHERE thread_id=? AND work_ref=? AND who_key=? AND at>=? AND at<? ORDER BY at DESC LIMIT ?`)
+      WHERE thread_id=? AND work_ref=? AND work_ref IS NOT NULL AND who_key=? AND at>=? AND at<? ORDER BY at DESC LIMIT ?`)
       .all(threadId,workRef,storyWhoKey(who),epoch??"",before,READING_CONTACTS_KEPT).reverse()
       .map(row=>Object.freeze({at:row.read_at,struck:row.struck,happened:row.happened})));
   },

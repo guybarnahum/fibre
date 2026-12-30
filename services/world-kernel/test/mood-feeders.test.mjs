@@ -71,3 +71,42 @@ test("a talk's moments reach mood once, by peak and end; a talk that touched it 
   assert.ok(peopleMood.level < doingMood.level && peopleMood.level < -0.1, "a sour talk sours people-oriented mood more");
   assert.equal(momentsTogether([]).length, 0, "talks without moments leave mood as it was");
 });
+
+test("momentsTogether takes peak by largest magnitude with ties going to the later moment", () => {
+  const row = (at, party, turn, happened) => ({
+    happeningId: `h_${at}_${turn}`, at, party, channel: "met", subject: "self",
+    happened, sourceRef: `moment:thr_1:${at}:${turn}`,
+  });
+  const byAt = new Map(momentsTogether([
+    // All-negative talk: saddened (-0.5) then irritated (-0.4) -> peak is -0.5, not -0.4.
+    row("2026-12-11T09:00:00.000Z", "thr_2", 0, "saddened"),
+    row("2026-12-11T09:00:00.000Z", "thr_2", 1, "irritated"),
+    // Comforted (+0.4) then saddened (-0.5) -> peak is -0.5 by |value|, tone is -0.5.
+    row("2026-12-11T10:00:00.000Z", "thr_3", 0, "comforted"),
+    row("2026-12-11T10:00:00.000Z", "thr_3", 1, "saddened"),
+    // Magnitude tie (+0.4 then -0.4) -> later moment (-0.4) wins the tie.
+    row("2026-12-11T11:00:00.000Z", "thr_4", 0, "comforted"),
+    row("2026-12-11T11:00:00.000Z", "thr_4", 1, "irritated"),
+    // Magnitude tie (-0.4 then +0.4) -> later moment (+0.4) wins the tie.
+    row("2026-12-11T12:00:00.000Z", "thr_5", 0, "irritated"),
+    row("2026-12-11T12:00:00.000Z", "thr_5", 1, "comforted"),
+  ]).map((item) => [item.at, item]));
+
+  const allNeg = byAt.get("2026-12-11T09:00:00.000Z");
+  assert.equal(allNeg.peak, -0.5, "all-negative talk peak is the strongest negative turn");
+  assert.equal(allNeg.end, -0.4);
+  assert.ok(Math.abs(allNeg.tone - (-0.45)) < 1e-9);
+
+  const soured = byAt.get("2026-12-11T10:00:00.000Z");
+  assert.equal(soured.peak, -0.5, "comforted then saddened peaks at saddened (-0.5), not comforted (+0.4)");
+  assert.equal(soured.end, -0.5);
+  assert.equal(soured.tone, -0.5);
+
+  const tieNeg = byAt.get("2026-12-11T11:00:00.000Z");
+  assert.equal(tieNeg.peak, -0.4, "magnitude tie goes to the later moment (irritated)");
+  assert.equal(tieNeg.tone, -0.4);
+
+  const tiePos = byAt.get("2026-12-11T12:00:00.000Z");
+  assert.equal(tiePos.peak, 0.4, "magnitude tie goes to the later moment (comforted)");
+  assert.equal(tiePos.tone, 0.4);
+});

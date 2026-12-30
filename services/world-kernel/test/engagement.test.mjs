@@ -172,7 +172,7 @@ test("a moment that delighted it eases weariness, one that irritated it wears on
   const moments = (word, turns) => Array.from({ length:turns }, (_, i) => ({ happeningId:`m_${word}_${i}`, at:then, party:"thr_o",
     channel:"met", subject:"self", happened:word, sourceRef:`moment:thr_w:${then}:${i}` }));
   const level = (rows) => wearinessLevel({ threadId:"thr_w", at, experienceStore:{
-    listEngagementReadings:() => [0, 1, 2].map(reading), listLiveHappenings:() => rows } }).level;
+    listEngagementReadings:() => [0, 1, 2].map(reading), listMoments:() => rows } }).level;
   const plain = level([]);
   assert.ok(level(moments("delighted", 1)) < plain, "a talk that delighted it did not ease its weariness");
   assert.ok(level(moments("irritated", 1)) > plain, "a talk that irritated it did not wear on it");
