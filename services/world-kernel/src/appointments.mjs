@@ -8,6 +8,7 @@ import { queueThreadExperienceConsolidation } from "./lived-experience-consolida
 import { planningLocalityForPlace,planningPublicDiscoveries } from "./lived-now-service.mjs";
 import { assertPlainObject,canonicalJson,sha256 } from "./persistence-common.mjs";
 import { hereOf, hereRefOf } from "./place-presence.mjs";
+import { programSittings } from "./venue-schedule.mjs";
 
 // Appointments: two Threads agree in conversation to meet at a place and time
 // (the time door). Each later decides for itself whether to go; World reads
@@ -60,6 +61,25 @@ export function meetingPlacesFor({livedNowStore,situatedLifeStore=null,threadId,
     if(place?.physicalVenue?.ref)places.set(ref,place);
   }
   return [...places.values()].slice(0,MEETING_PLACE_LIMIT);
+}
+
+// What a Thread in talk knows of when and where it could meet someone again
+// (M1): its local day and time, and a few public places it knows, each with
+// what is on there in the coming week, as the place's own programme says.
+// World facts only; whether to propose, and where, is the Thread's.
+const TALK_PLACES=4;
+const WEEK_MS=7*86_400_000;
+export function meetingContextFor({livedNowStore,situatedLifeStore=null,threadId,at}){
+  const timeZone=livedNowStore.currentLocationTimeZone?.(threadId)??null;
+  const places=meetingPlacesFor({livedNowStore,situatedLifeStore,threadId,at});
+  if(places.length===0||timeZone===null)return null;
+  const endAt=new Date(Date.parse(at)+WEEK_MS).toISOString();
+  const onThere=(place)=>place.discovery?.programs&&typeof place.timeZone==="string"
+    ?programSittings(place.discovery.programs,{startAt:at,endAt},place.timeZone).slice(0,3).map(({day,from,to,what})=>({day,from,to,what})):[];
+  const shown=places.map(place=>({place:place.displayName,on:onThere(place)}))
+    .sort((a,b)=>b.on.length-a.on.length).slice(0,TALK_PLACES);
+  return Object.freeze({localNow:localMoment(at,timeZone),
+    placesYouKnow:shown.map(({place,on})=>Object.freeze({place,...(on.length===0?{}:{onThere:on})}))});
 }
 
 // Civil time is core's (civil-time.mjs); these names stay for their callers.

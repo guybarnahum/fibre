@@ -157,3 +157,27 @@ test("whether each came is read from where they were; the one who waited experie
     assert.equal((await process.runOnce()).completed,0,"a settled appointment was judged again");
   }finally{f.close();}
 });
+
+test("in talk, a Thread knows its local day and time and the places it knows, with what is on there this week", async () => {
+  const { meetingContextFor } = await import("../src/appointments.mjs");
+  const at = "2026-12-24T07:00:00.000Z";
+  const venue = (ref, name, programs) => ({ ref, displayName: name, physicalVenue: { ref: `v_${ref}` }, timeZone: "Africa/Addis_Ababa",
+    ...(programs ? { discovery: { programs } } : {}) });
+  const places = {
+    wpl_cafe: venue("wpl_cafe", "the corner café"),
+    wpl_church: venue("wpl_church", "the parish church", [{ days: [0], from: "06:00", to: "09:00", what: "Sunday liturgy" }]),
+  };
+  const livedNowStore = {
+    currentLocationTimeZone: () => "Africa/Addis_Ababa",
+    getCurrentSituation: () => ({ location: { kind: "transit" } }),
+    listRecentSituations: () => [{ location: { placeRef: "wpl_cafe" } }],
+    listKnownPublicPlaces: () => [{ ref: "wpl_church" }],
+    getPublicPlace: (ref) => places[ref] ?? null,
+  };
+  const context = meetingContextFor({ livedNowStore, threadId: "thr_x", at });
+  assert.match(context.localNow, /Thursday/u);
+  assert.equal(context.placesYouKnow[0].place, "the parish church", "a place with something on comes first");
+  assert.equal(context.placesYouKnow[0].onThere[0].what, "Sunday liturgy");
+  assert.deepEqual(context.placesYouKnow[1], { place: "the corner café" });
+  assert.equal(meetingContextFor({ livedNowStore: { ...livedNowStore, currentLocationTimeZone: () => null }, threadId: "thr_x", at }), null);
+});

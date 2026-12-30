@@ -32,7 +32,7 @@ import { livedRegulationForLivedHistory, socialBodyBeforeTalk, socialBodyInConve
 import { feltSocialBody } from "./interoceptive-cognition.mjs";
 import { observablePerson } from "./world-observable-person.mjs";
 import { selectDevelopedSelfEvidence } from "./interior-cognition.mjs";
-import { admitMeetingProposal } from "./appointments.mjs";
+import { admitMeetingProposal, meetingContextFor } from "./appointments.mjs";
 import { hereOf, hereRefOf } from "./place-presence.mjs";
 import { bookInHand } from "./scene-glance.mjs";
 import { recentExchanges } from "./engagement.mjs";
@@ -453,6 +453,7 @@ export async function formAcceptedEncounter(deps, {
         counterparts: Object.freeze([personAsPerceivedBy(self, other)]),
         bookInHand: inHand(self),
         heardLately: heardLatelyForTalk({ experienceStore, threadId: self.thread.threadId, at }),
+        whenAndWhere: meetingContextFor({ livedNowStore, situatedLifeStore, threadId: self.thread.threadId, at }),
       }),
     });
   };

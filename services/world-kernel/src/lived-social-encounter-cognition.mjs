@@ -83,6 +83,9 @@ function socialLiveInput({
     // Civic news this Thread actually heard lately (Slice N1, max 2 within 48 h).
     ...(Array.isArray(perspective.heardLately)&&perspective.heardLately.length>0
       ?{heardLately:structuredClone(perspective.heardLately)}:{}),
+    // Its local day and time and public places it knows, with what is on
+    // there this week (M1): where and when it could meet someone again.
+    ...(perspective.whenAndWhere?{whenAndWhere:structuredClone(perspective.whenAndWhere)}:{}),
     counterparties:structuredClone(perspective.counterparts),
     story:structuredClone(story),
     liveInteraction:{
