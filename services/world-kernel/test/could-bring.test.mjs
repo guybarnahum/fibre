@@ -72,7 +72,7 @@ test("the hunger is felt on places by their chance of something new, in the Body
   const potential = experiencePotentialAt({ threadId: "thr_x", livedNowStore: {}, experienceStore: {}, placeRefs: places,
     at: "2026-12-24T07:00:00.000Z", couldBring });
   const forFaces = feltOnPlaces(hungry("people"), { places, couldBring, potential });
-  assert.match(forFaces.get("wpl_cafe"), /good chance of something new.*people there you have not met/u);
+  assert.match(forFaces.get("wpl_cafe"), /good chance of something valuable.*people there you have not met/u);
   assert.doesNotMatch(forFaces.get("wpl_cafe"), /books/u);
   assert.equal(forFaces.has("place.home"), false, "home holds little chance of the new");
   const forScene = feltOnPlaces(hungry("places"), { places, couldBring, potential });

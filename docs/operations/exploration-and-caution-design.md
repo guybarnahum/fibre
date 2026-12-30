@@ -115,7 +115,7 @@ The e4 rehearsal showed what happens without this. The new places ran out (first
 
 **Felt, not listed.** While the exploration hunger presses, each place carries a line:
 - "A good deal has happened for you there lately." (learned from at least half a recent stay, potential ≥0.5);
-- "There is a good chance of something new for you there." (≥0.35, above what a merely lively place is given; only where it has little to go on: the search, never said of a place it knows);
+- "There is a good chance of something valuable for you there." (≥0.35, above what a merely lively place is given; only where it has little to go on: the search, never said of a place it knows);
 - nothing when the potential is low.
 
 The kinds it could bring are named in its own flavour. A sated Body feels no such lines. The Mind still chooses.

@@ -2,7 +2,8 @@
 // Body (Body-drives plan C3; exploration E4, E4c): where it has been again and
 // again lately or not lately (weariness), and, while it is hungry for
 // something new, how much life it has found there lately, or the chance of
-// something new where it has little to go on (its experience potential,
+// something valuable where it has little to go on, new being only where to
+// look (its experience potential,
 // learned from its own stays), and what, in its own flavour. Felt,
 // never listed: a sated Body feels none of it, and the Mind chooses.
 import { COULD_BRING_FLAVOUR } from "./could-bring.mjs";
@@ -21,15 +22,16 @@ const COULD_BRING_LINE=Object.freeze({
   on_today:"Something is on there today.",
   not_done:"There are things to do there you have never done.",
 });
-// How likely something new is there, for a Body hungry for it (E4c): where
+// How likely something valuable is there, for a Body hungry for it (E4c): where
 // it has often come its way, or where there is a good chance of it.
 // What it has lived there lately, or, where it has little to go on, a good
-// chance of something new (where to look). The chance line only above what
+// chance of something valuable, judged by where to look (new is a heuristic
+// for value, never the value: Article XIV). The chance line only above what
 // merely being lively gives a place (e4c rehearsal, Dec 30: at 0.25 it was on
 // two thirds of places away from home), and the lived line from half a
 // recent stay (a stay a day ago weighs about 0.8).
 const LIVED_THERE="A good deal has happened for you there lately.";
-const CHANCE_NEW="There is a good chance of something new for you there.";
+const CHANCE_VALUE="There is a good chance of something valuable for you there.";
 const LEARNED_FROM=0.5,LATELY_FROM=0.5,CHANCE_FROM=0.35;
 const hungryFlavour=(regulationFrame)=>{
   const novelty=(regulationFrame?.drives??[]).find(item=>item.family==="exploration"&&item.targetRef==="world:novelty")??null;
@@ -46,7 +48,7 @@ export function feltOnPlaces(regulationFrame,{places=[],visits=new Map(),couldBr
     // Where it has lived enough to know, what it lived there speaks (the
     // catch); where it has not, where to look (the search): Article XIV.
     const learned=(entry?.stays??0)>=LEARNED_FROM;
-    const chance=hungry===null?null:learned?(score>=LATELY_FROM?LIVED_THERE:null):score>=CHANCE_FROM?CHANCE_NEW:null;
+    const chance=hungry===null?null:learned?(score>=LATELY_FROM?LIVED_THERE:null):score>=CHANCE_FROM?CHANCE_VALUE:null;
     const answers=chance===null?[]:(couldBring.get(ref)??[])
       .filter(kind=>COULD_BRING_LINE[kind]!==undefined&&(hungry==="any"||COULD_BRING_FLAVOUR[kind]===hungry))
       .map(kind=>COULD_BRING_LINE[kind]);
