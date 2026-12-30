@@ -30,6 +30,7 @@ import { localWorldStateStorage } from "../shared/local-world-state.mjs";
 import { shortSha } from "../shared/repo-root.mjs";
 import { buildRehearsalAbReport } from "../world/cockpit-export.mjs";
 import { formatChainAuditLines, readWorldRun } from "../world/world-run-readout.mjs";
+import { formatMomentsAndM1Lines, measureMomentsAndM1 } from "./social-moments-metrics.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const DEFAULT_OUT = join(ROOT, ".fibre", "cockpit-exports", "goal-score.json");
@@ -880,6 +881,8 @@ export function scoreWorldRun({
     const reading = measureReadingLife({ db, living: run.living, from, to });
     // Article XIV ("The catch, not the search"): summed felt_intensity away vs home, day over day
     const livedCatch = measureLivedCatch({ db, lived, living: run.living, from, to });
+    // M1 gate & moments reader: moments/turn, moments/occasion, pair warmth, PROPOSE/AGREE/kept, told_about, friend-learned venues
+    const m1 = measureMomentsAndM1({ db, experience, living: run.living, from, to, costUsd: meta.costUsd ?? null });
 
     const payload = {
       contract: "fibre-goal-scorecard-v0.1",
@@ -910,6 +913,7 @@ export function scoreWorldRun({
         abSummary,
         reading,
         livedCatch,
+        m1,
         economy,
       },
     };
@@ -1145,6 +1149,11 @@ export function formatScorecardReport({
     if (catchLines.length > 0) {
       lines.push("");
       for (const line of catchLines) lines.push(line);
+    }
+    const m1Lines = formatMomentsAndM1Lines(diagnostics.m1);
+    if (m1Lines.length > 0) {
+      lines.push("");
+      for (const line of m1Lines) lines.push(line);
     }
     if (diagnostics.economy) {
       const e = diagnostics.economy;

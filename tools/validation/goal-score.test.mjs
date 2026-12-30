@@ -17,6 +17,19 @@ test("goal:score computes G3-G5 leaves from World records and enforces the (R) 5
     const storage = installedWorldStateStorage(dbPath);
     const lived = openLivedNowStore(storage);
     const experience = openLivedExperienceStore(storage);
+    const tomoca = lived.admitPublicPlace({
+      venueIdentity: "fixture:tomoca",
+      displayName: "Tomoca Coffee",
+      streetAddress: "Wavel Street",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.033,
+      long: 38.75,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "https://example.org/tomoca",
+      affordances: ["Coffee"],
+    });
     lived.close?.();
     experience.close?.();
     storage.close?.();
@@ -112,6 +125,19 @@ test("goal:score reads reading closure questions, rereads, set_aside, and their-
     const storage = installedWorldStateStorage(dbPath);
     const lived = openLivedNowStore(storage);
     const experience = openLivedExperienceStore(storage);
+    const tomoca = lived.admitPublicPlace({
+      venueIdentity: "fixture:tomoca",
+      displayName: "Tomoca Coffee",
+      streetAddress: "Wavel Street",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.033,
+      long: 38.75,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "https://example.org/tomoca",
+      affordances: ["Coffee"],
+    });
     lived.close?.();
     experience.close?.();
     storage.close?.();
@@ -245,6 +271,19 @@ test("goal:score measures livedCatch (Article XIV) away vs home, day over day, e
     const storage = installedWorldStateStorage(dbPath);
     const lived = openLivedNowStore(storage);
     const experience = openLivedExperienceStore(storage);
+    const tomoca = lived.admitPublicPlace({
+      venueIdentity: "fixture:tomoca",
+      displayName: "Tomoca Coffee",
+      streetAddress: "Wavel Street",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.033,
+      long: 38.75,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "https://example.org/tomoca",
+      affordances: ["Coffee"],
+    });
     lived.close?.();
     experience.close?.();
     storage.close?.();
@@ -328,6 +367,148 @@ test("goal:score measures livedCatch (Article XIV) away vs home, day over day, e
     assert.match(rendered, /day3\/day2=0\.80 \(target >= 0\.50\)/u);
     assert.match(formatLivedCatchLines(lc, { totals: { catchTotal: 1.5, away: { catch: 1.0 }, home: { catch: 0.5 }, other: { experiences: 0, catch: 0 } } }).join("\n"),
       /total 1\.50 -> 2\.80 \(\+1\.30\)/u);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("goal:score measures social moments, pair warmth, appointments, told_about hearings, and friend-learned venue visits", async () => {
+  const { formatMomentsAndM1Lines } = await import("./social-moments-metrics.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "fibre-goal-score-m1-test-"));
+  const dbPath = join(dir, "world.sqlite");
+  try {
+    const storage = installedWorldStateStorage(dbPath);
+    const lived = openLivedNowStore(storage);
+    const experience = openLivedExperienceStore(storage);
+    const tomoca = lived.admitPublicPlace({
+      venueIdentity: "fixture:tomoca",
+      displayName: "Tomoca Coffee",
+      streetAddress: "Wavel Street",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.033,
+      long: 38.75,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "https://example.org/tomoca",
+      affordances: ["Coffee"],
+    });
+    lived.close?.();
+    experience.close?.();
+    storage.close?.();
+
+    const db = new DatabaseSync(dbPath);
+    const from = "2026-12-22T00:00:00.000Z";
+    const to = "2026-12-25T00:00:00.000Z";
+    const insThread = db.prepare("INSERT INTO threads (thread_id, version, status, state_json, state_hash, last_event_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+    const insSit = db.prepare("INSERT INTO current_situation_records (situation_id, thread_id, established_at, record_json, record_digest) VALUES (?, ?, ?, ?, ?)");
+
+    // Ensure friend-learned provenance columns exist even before Patch 1 is applied on the branch.
+    const kCols = db.prepare("PRAGMA table_info(thread_known_places)").all().map((c) => c.name);
+    if (!kCols.includes("learned_from_thread_id")) {
+      db.exec("ALTER TABLE thread_known_places ADD COLUMN learned_from_thread_id TEXT");
+      db.exec("ALTER TABLE thread_known_places ADD COLUMN source_ref TEXT");
+      db.exec("ALTER TABLE thread_known_places ADD COLUMN learned_at TEXT");
+    }
+
+    const addThread = (id, name, sitAt, placeRef) => {
+      insThread.run(id, 1, "active", JSON.stringify({ threadId: id, identity: { name }, genome: { urgeProjection: [] } }),
+        `sha256:${id}`, `evt_${id}`, "2026-12-01T00:00:00.000Z", "2026-12-01T00:00:00.000Z");
+      const sitId = `sit_${id}_1`;
+      const recJson = JSON.stringify({
+        situationId: sitId, phase: "at_place", wakefulness: "awake", location: { kind: "place", placeRef },
+      });
+      insSit.run(sitId, id, sitAt, recJson, `sha256:${sitId}`);
+    };
+
+    addThread("thr_a", "Dawit Lemma", "2026-12-22T09:00:00.000Z", tomoca.ref);
+    addThread("thr_b", "Selamawit Desta", "2026-12-23T15:00:00.000Z", tomoca.ref);
+
+    // Shared conversation story with PROPOSE + AGREE beats.
+    const talkAt = "2026-12-22T10:00:00.000Z";
+    db.prepare(`INSERT INTO encounter_story_records
+      (encounter_id, occurred_at, story_json, visualization_prompt, visualization_prompt_digest, visualization_source_refs_json, depicted_thread_refs_json, record_digest)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      "enc_talk_1", talkAt,
+      JSON.stringify({
+        storyVersion: "encounter-story-v0.1",
+        beats: [
+          { actorThreadId: "thr_a", kind: "utterance", text: "Let us meet at Tomoca tomorrow.", proposesMeeting: true },
+          { actorThreadId: "thr_b", kind: "utterance", text: "Yes, tomorrow afternoon.", agreesToMeet: true },
+        ],
+      }),
+      "At the cafe.", "sha256:vis1", JSON.stringify(["sit_thr_a_1"]), JSON.stringify(["thr_a", "thr_b"]), "sha256:enc1",
+    );
+    db.prepare("INSERT INTO encounter_story_thread_presence (encounter_ref, thread_id, situation_id) VALUES (?, ?, ?)").run("enc_talk_1", "thr_a", "sit_thr_a_1");
+    db.prepare("INSERT INTO encounter_story_thread_presence (encounter_ref, thread_id, situation_id) VALUES (?, ?, ?)").run("enc_talk_1", "thr_b", "sit_thr_b_1");
+    db.prepare("INSERT INTO encounter_story_participation (encounter_ref, thread_id, utterances, interrupted, disclosed_name) VALUES (?, ?, 1, 0, NULL)").run("enc_talk_1", "thr_a");
+    db.prepare("INSERT INTO encounter_story_participation (encounter_ref, thread_id, utterances, interrupted, disclosed_name) VALUES (?, ?, 1, 0, NULL)").run("enc_talk_1", "thr_b");
+
+    // One agreed & kept appointment.
+    db.prepare(`INSERT INTO thread_appointments
+      (appointment_id, proposer_thread_id, partner_thread_id, place_ref, venue_ref, place_name, starts_at, agreed_at, encounter_ref)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      "apt_1", "thr_a", "thr_b", tomoca.ref, tomoca.physicalVenue.ref, "Tomoca Coffee",
+      "2026-12-23T15:00:00.000Z", talkAt, "enc_talk_1",
+    );
+    db.prepare("INSERT INTO thread_appointment_outcomes (appointment_id, outcome, absent_json, settled_at) VALUES (?, ?, ?, ?)").run(
+      "apt_1", "kept", "[]", "2026-12-23T15:35:00.000Z",
+    );
+
+    // Moments (1 shared world occasion at enc_talk_1 + 1 talk moment) + 2 told_about hearings.
+    db.prepare(`INSERT INTO thread_happenings
+      (happening_id, thread_id, reading, channel, at, party, subject, happened, source_ref, evidence_refs_json)
+      VALUES (?, ?, 'moment', 'witnessed', ?, 'world', 'self', 'delighted', 'enc_talk_1', '["exp_1"]')`).run(
+      "mom_occ_1", "thr_a", "2026-12-22T11:00:00.000Z",
+    );
+    db.prepare(`INSERT INTO thread_happenings
+      (happening_id, thread_id, reading, channel, at, party, subject, happened, source_ref, evidence_refs_json)
+      VALUES (?, ?, 'moment', 'met', ?, 'thr_b', 'self', 'delighted', 'moment:thr_a:2026-12-22T10:00:00.000Z:0', '["sit_thr_a_1"]')`).run(
+      "mom_talk_1", "thr_a", talkAt,
+    );
+    db.prepare(`INSERT INTO thread_happenings
+      (happening_id, thread_id, reading, channel, at, party, subject, happened, via_ref, tone, source_ref, evidence_refs_json)
+      VALUES (?, ?, 'heard', 'told_about', ?, 'figure:sam', 'figure:sam', 'credited', 'thread:thr_a', 0.5, 'enc_talk_1', '[]')`).run(
+      "heard_1", "thr_b", "2026-12-22T10:05:00.000Z",
+    );
+    db.prepare(`INSERT INTO thread_happenings
+      (happening_id, thread_id, reading, channel, at, party, subject, happened, via_ref, tone, source_ref, evidence_refs_json)
+      VALUES (?, ?, 'heard', 'told_about', ?, 'figure:nina', 'figure:nina', 'helped', 'thread:thr_b', 0.4, 'enc_talk_1', '[]')`).run(
+      "heard_2", "thr_a", "2026-12-22T10:06:00.000Z",
+    );
+    // Engagement readings so moments/turn and moments/occasion rates are computed.
+    db.prepare(`INSERT INTO thread_engagement_readings (reading_id, thread_id, reading, source_kind, source_ref, at)
+      VALUES ('er_1', 'thr_a', 'new', 'turn', 'live:thr_a:1', ?), ('er_2', 'thr_a', 'new', 'occasion', 'exp_1', ?)`).run(talkAt, "2026-12-22T11:00:00.000Z");
+
+    // Habiba learned Tomoca from Kadir at 2026-12-22T10:00:00Z, and visited at 2026-12-23T15:00:00Z.
+    db.prepare(`INSERT INTO thread_known_places (thread_id, place_ref, learned_from_thread_id, source_ref, learned_at)
+      VALUES ('thr_b', ?, 'thr_a', 'enc_talk_1', ?)`).run(tomoca.ref, talkAt);
+    db.close();
+
+    const scored = scoreWorldRun({ sqlitePath: dbPath, from, to, rehearsal: true, label: "rehearsal:m1" });
+    const m1 = scored.diagnostics.m1;
+    assert.equal(m1.moments.occasions, 1);
+    assert.equal(m1.moments.shared, 1);
+    assert.equal(m1.moments.talk, 1);
+    assert.equal(m1.moments.perTurn, 1);
+    assert.equal(m1.warmth.pairsMet, 1);
+    assert.equal(m1.warmth.pairs.find((p) => p.fromThreadId === "thr_a" && p.toThreadId === "thr_b")?.sharedMoments, 1);
+    assert.ok(m1.warmth.max > 0, `expected positive pair warmth from delighted talk moment, got ${m1.warmth.max}`);
+    assert.equal(m1.appointments.proposeBeats, 1);
+    assert.equal(m1.appointments.agreeBeats, 1);
+    assert.equal(m1.appointments.agreed, 1);
+    assert.equal(m1.appointments.kept, 1);
+    assert.equal(m1.toldAbout.felt, 2);
+    assert.equal(m1.friendVenues.learned, 1);
+    assert.equal(m1.friendVenues.visited, 1);
+
+    const rendered = formatMomentsAndM1Lines(m1).join("\n");
+    assert.match(rendered, /Moments & M1 Social Gate:/u);
+    assert.match(rendered, /shared=1 \(delighted=1\)/u);
+    assert.match(rendered, /sh=1/u);
+    assert.match(rendered, /PROPOSE=1 AGREE=1 agreed=1\/2 kept=1\/1/u);
+    assert.match(rendered, /told_about=2\/2/u);
+    assert.match(rendered, /friend-learned venues=1\/1/u);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -15,6 +15,7 @@ import { unboundContext } from "#services/world-kernel/src/live-world-place.mjs"
 import { evaluateIntrinsicRegulation } from "#core/src/intrinsic-regulation.mjs";
 import { DEFAULT_ORGANISM_POLICY } from "#core/src/organism-policy.mjs";
 import { ASKED_IN_FULL, standInsFor } from "#integrations/ai/reasoning/stand-ins.mjs";
+import { formatMomentsAndM1Lines, measureMomentsAndM1 } from "../validation/social-moments-metrics.mjs";
 
 // The urges whose differences a rehearsal of place and company should show.
 const URGES = ["sensory_load", "social_contact", "social_energy"];
@@ -193,7 +194,7 @@ export function readWorldRun({ path, from, to, captures = [], modelCalls = [] })
       }
     }
     const chainAudit = captures.length > 0 ? auditCapturedRun(captures, { modelCalls, livedExperiences }) : null;
-    return { from, to, socialChances, chainAudit, living: living.map(({ thread_id: threadId, state_json: state }) => {
+    const livingRows = living.map(({ thread_id: threadId, state_json: state }) => {
       const thread = JSON.parse(state);
       const urges = URGES.map((family) => `${family} ${(thread.genome?.urgeProjection ?? [])
         .find((item) => item.family === family)?.orientation ?? "—"}`).join(" · ");
@@ -223,7 +224,9 @@ export function readWorldRun({ path, from, to, captures = [], modelCalls = [] })
         carryover: carryoverOf({ db, experience, threadId, from, to }),
         livelihood: livelihoodOf({ db, lived, threadId, to, offers }),
       };
-    }) };
+    });
+    const m1 = measureMomentsAndM1({ db, experience, living: livingRows, from, to });
+    return { from, to, socialChances, chainAudit, m1, living: livingRows };
   } finally { experience.close?.(); lived.close?.(); db.close(); }
 }
 
@@ -286,7 +289,9 @@ export function ambienceComparison(treatment, control, { rehearsal = true } = {}
 }
 
 const OPAQUE_ID_RX = /\b(?:[a-z][a-z0-9]{1,11}_)?[0-9a-f]{20,64}\b/gu;
-const LIVE_TURN_RX = /^\s*(\S+)\s+(\S+)\s+(SAY|INTRODUCE|PROPOSE|AGREE|ACT|PAUSE|SILENT|LEAVE)\b/u;
+// Matches both 3-word headers (social.live-turn v21+: reading regard moment ACTION)
+// and legacy 2-word headers (v20 and earlier: reading regard ACTION).
+const LIVE_TURN_RX = /^\s*(\S+)\s+(\S+)(?:\s+(\S+))?\s+(SAY|INTRODUCE|PROPOSE|AGREE|ACT|PAUSE|SILENT|LEAVE)\b/u;
 const WARM_LINE_RX = /good spirits|high spirits|going well|at ease|value you|warm|lit you up|satisfaction|lifted|good to see|joy|lighter today/iu;
 const PRESSURE_LINE_RX = /tire|worn out|had enough|hungry|wary|hurt|stung|grated|soured|short on patience|under your skin|little here|not give you|alone would restore|without having to talk/iu;
 const DISENGAGE_LINE_RX = /tire|worn out|had enough|wary|hurt|stung|short on patience|under your skin|alone would restore|without having to talk/iu;
@@ -311,7 +316,9 @@ function normalizeDriveKey(drive) {
 function parseLiveTurn(output) {
   const raw = typeof output === "string" ? output : (typeof output?.text === "string" ? output.text : "");
   const m = LIVE_TURN_RX.exec(raw);
-  return m ? { novelty: m[1], regard: m[2], action: m[3] } : { novelty: "other", regard: "other", action: "OTHER" };
+  return m
+    ? { novelty: m[1], regard: m[2], moment: m[3] ?? "none", action: m[4] }
+    : { novelty: "other", regard: "other", moment: "none", action: "OTHER" };
 }
 
 // Runtime-chain weak-link audit over captured rehearsal events (Body levels,
@@ -424,11 +431,12 @@ export function auditCapturedRun(captures = [], { modelCalls = [], applyStandIns
     }
   }
 
-  const liveNovelty = {}, liveActions = {}, liveRegard = {};
+  const liveNovelty = {}, liveActions = {}, liveRegard = {}, liveMoments = {};
   for (const t of liveTurns) {
     liveNovelty[t.novelty] = (liveNovelty[t.novelty] ?? 0) + 1;
     liveActions[t.action] = (liveActions[t.action] ?? 0) + 1;
     liveRegard[t.regard] = (liveRegard[t.regard] ?? 0) + 1;
+    if (t.moment && t.moment !== "none") liveMoments[t.moment] = (liveMoments[t.moment] ?? 0) + 1;
   }
 
   const driveSummary = [...drives.entries()].map(([drive, st]) => ({
@@ -586,6 +594,7 @@ export function auditCapturedRun(captures = [], { modelCalls = [], applyStandIns
 
   return {
     liveTurns: liveTurns.length, glances: glanceTotal, avgBodyLines, livedCatch,
+    liveActions, liveMoments,
     redCount: findings.filter((f) => f.severity === "RED").length,
     yellowCount: findings.filter((f) => f.severity === "YELLOW").length,
     findings, promptJobs, coupling, drives: driveSummary,
@@ -624,6 +633,9 @@ export function printWorldRun(run, { rehearsal = false, print = console.log } = 
       + `${life?.offered ? ` · offered: ${life.offered.join("; ") || "nothing"}` : ""}`);
   }
   for (const check of worldRunChecks(run, { rehearsal })) print(check);
+  if (run.m1) {
+    for (const line of formatMomentsAndM1Lines(run.m1)) print(line);
+  }
   if (run.chainAudit) {
     for (const line of formatChainAuditLines(run.chainAudit)) print(line);
   }

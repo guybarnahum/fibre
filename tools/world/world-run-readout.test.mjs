@@ -189,3 +189,31 @@ test("world:readout chain audit (Article XIV): moving familiar nothing_new talks
     "positive lift during moving familiar talks must not be flagged Contradiction");
   assert.match(formatChainAuditLines(audit)[0], /mean felt 0\.57 \(100% >= 0\.35\)/u);
 });
+
+test("world:readout parses 3-word social.live-turn v21+ headers (reading regard moment ACTION) for held_ground, PROPOSE, AGREE, and moments", () => {
+  const captures = [];
+  for (let i = 0; i < 20; i += 1) {
+    const line = i === 0
+      ? "some_new held_ground moved PROPOSE: Let us meet at Tomoca tomorrow at ten."
+      : i === 1
+        ? "some_new credited comforted AGREE: Ten at Tomoca works well."
+        : "nothing_new ordinary none SAY: That makes sense.";
+    captures.push({
+      event: "model-capture",
+      prompt: "social.live-turn@22",
+      capture: {
+        input: { liveInteraction: { body: ["Time with them has lately been good for you."] } },
+        output: { text: line },
+      },
+    });
+  }
+  const audit = auditCapturedRun(captures);
+  assert.equal(audit.liveActions.PROPOSE, 1, "3-word v21+ PROPOSE header must be parsed");
+  assert.equal(audit.liveActions.AGREE, 1, "3-word v21+ AGREE header must be parsed");
+  assert.equal(audit.liveMoments.moved, 1);
+  assert.equal(audit.liveMoments.comforted, 1);
+  assert.ok(
+    !audit.findings.some((f) => f.link === "Decisions" && f.classification === "Collapsed"),
+    "1/20 (5%) held_ground on 3-word header must clear the collapsed-decisions gate",
+  );
+});
