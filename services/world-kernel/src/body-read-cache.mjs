@@ -22,6 +22,7 @@ const SIMPLE_CACHE_METHODS = new Set([
   "listLiveHappenings",
   "listMoments",
   "listSharedMoments",
+  "listObservedPublicPlacesOf",
   "countToldOfLife",
   "getWorldPersonChildhoodHistory",
   "childhoodRegardOf",
@@ -178,7 +179,7 @@ export function invalidateBodyReadCache(cache, {
   if (stories) {
     cache.regard?.clear();
     cache.missing?.clear();
-    dropMethods.push("listRecentOccurrenceStories", "listSharedContact", "listSocialExposures", "listLivedExperiences", "listSharedMoments");
+    dropMethods.push("listRecentOccurrenceStories", "listSharedContact", "listSocialExposures", "listLivedExperiences", "listSharedMoments", "listObservedPublicPlacesOf");
   }
   if (development) {
     cache.development?.clear();

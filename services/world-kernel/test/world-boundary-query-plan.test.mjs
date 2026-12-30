@@ -103,6 +103,17 @@ test("World boundary indexes serve history, current presence and semantic heads"
           ORDER BY m.at DESC,m.happening_id LIMIT ?`,
         args:["thr_probe","2026-10-01T12:00:00Z","2026-10-22T12:00:00Z","thr_other",96],
         noTempBTree:true},
+      {name:"observed-public-places-of",index:"sqlite_autoindex_thread_encounter_story_timeline_1",
+        sql:`SELECT other_p.thread_id,other_p.situation_id,json_extract(s.record_json,'$.location.placeRef') AS place_ref,
+            json_extract(wp.record_json,'$.displayName') AS display_name,t.occurred_at
+          FROM thread_encounter_story_timeline t
+          JOIN encounter_story_thread_presence other_p ON other_p.encounter_ref=t.encounter_ref AND other_p.thread_id IN (?,?)
+          JOIN current_situation_records s ON s.situation_id=other_p.situation_id AND json_extract(s.record_json,'$.phase')='at_place'
+          JOIN world_public_places wp ON wp.place_ref=json_extract(s.record_json,'$.location.placeRef')
+          WHERE t.thread_id=? AND t.occurred_at>=? AND t.occurred_at<?
+          ORDER BY t.occurred_at DESC,t.encounter_ref DESC LIMIT 256`,
+        args:["thr_other_1","thr_other_2","thr_probe","2026-10-01T12:00:00Z","2026-10-22T12:00:00Z"],
+        noTempBTree:true},
       {name:"story-appearances-partial-work-who",index:"idx_thread_happenings_work_who",
         sql:`SELECT at,appraisal,happened FROM thread_happenings
           WHERE thread_id=? AND work_ref=? AND work_ref IS NOT NULL AND who_key=? AND at>=? AND at<?

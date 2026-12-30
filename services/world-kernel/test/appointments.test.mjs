@@ -286,3 +286,129 @@ test("admitMeetingProposal resolves offered place keys and records friend-learne
     f.close();
   }
 });
+
+test("listObservedPublicPlacesOf returns only public venues where this Thread itself saw them, excluding homes and unobserved visits", () => {
+  const f = fixture();
+  try {
+    const library = f.lived.admitPublicPlace({
+      venueIdentity: "fixture:addis:library",
+      displayName: "Public Reading Hall",
+      streetAddress: "12 Main Rd",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.03,
+      long: 38.75,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "https://example.org/library",
+      affordances: ["Read"],
+    });
+    const secretPark = f.lived.admitPublicPlace({
+      venueIdentity: "fixture:addis:park",
+      displayName: "Quiet Park",
+      streetAddress: "Park Rd",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.05,
+      long: 38.76,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "https://example.org/park",
+      affordances: ["Walk"],
+    });
+
+    const recordShared = (at, presence, text) => f.experience.recordEncounterStory({
+      occurredAt: at,
+      threadPresence: presence,
+      story: { storyVersion: "encounter-story-v0.1", beats: [{ actorThreadId: null, kind: "occurrence", text }] },
+      visualization: createEncounterVisualization({
+        occurredAt: at,
+        story: { storyVersion: "encounter-story-v0.1", beats: [{ actorThreadId: null, kind: "occurrence", text }] },
+        scene: "Observed encounter.",
+        sourceReferences: presence.map((p) => p.situationId),
+        depictedThreadRefs: [],
+      }),
+    });
+
+    // 1. Two separate stays where Kadir saw Habiba at library (counts as 2 visits).
+    const kLib1 = f.enact(KADIR, "2026-11-08T09:00:00.000Z", library);
+    const hLib1 = f.enact(HABIBA, "2026-11-08T09:00:00.000Z", library);
+    recordShared("2026-11-08T09:10:00.000Z", [
+      { threadId: KADIR, situationId: kLib1.situationId },
+      { threadId: HABIBA, situationId: hLib1.situationId },
+    ], "First meeting at reading hall.");
+
+    const kLib2 = f.enact(KADIR, "2026-11-09T09:00:00.000Z", library);
+    const hLib2 = f.enact(HABIBA, "2026-11-09T09:00:00.000Z", library);
+    recordShared("2026-11-09T09:10:00.000Z", [
+      { threadId: KADIR, situationId: kLib2.situationId },
+      { threadId: HABIBA, situationId: hLib2.situationId },
+    ], "Second meeting at reading hall.");
+
+    // 2. One stay at cafe with THREE encounters -> still counts as 1 stay (ranked behind library's 2).
+    const kCafe = f.enact(KADIR, "2026-11-09T11:00:00.000Z", f.cafe);
+    const hCafe = f.enact(HABIBA, "2026-11-09T11:00:00.000Z", f.cafe);
+    for (let i = 0; i < 3; i += 1) {
+      recordShared(`2026-11-09T11:0${i + 1}:00.000Z`, [
+        { threadId: KADIR, situationId: kCafe.situationId },
+        { threadId: HABIBA, situationId: hCafe.situationId },
+      ], `Cafe moment ${i}.`);
+    }
+
+    const privateHome = f.lived.resolvePlace({
+      threadId: HABIBA,
+      name: "Habiba's Family Rooms",
+      city: "Addis Ababa",
+      country: "Ethiopia",
+      kind: "place",
+    }).place;
+
+    // 3. Shared encounter at private home -> must NEVER be returned.
+    const kHome = f.enact(KADIR, "2026-11-09T14:00:00.000Z", privateHome);
+    const hHome = f.enact(HABIBA, "2026-11-09T14:00:00.000Z", privateHome);
+    recordShared("2026-11-09T14:05:00.000Z", [
+      { threadId: KADIR, situationId: kHome.situationId },
+      { threadId: HABIBA, situationId: hHome.situationId },
+    ], "Shared moment at private home.");
+
+    // 4. Habiba alone at secretPark (Kadir NOT present) -> must NEVER be leaked.
+    const hPark = f.enact(HABIBA, "2026-11-09T16:00:00.000Z", secretPark);
+    recordShared("2026-11-09T16:05:00.000Z", [
+      { threadId: HABIBA, situationId: hPark.situationId },
+    ], "Habiba walked alone at the park.");
+
+    const observed = f.experience.listObservedPublicPlacesOf(KADIR, [HABIBA], {
+      since: "2026-11-07T00:00:00.000Z",
+      before: "2026-11-10T00:00:00.000Z",
+      limit: 2,
+    });
+    assert.deepEqual(
+      observed.get(HABIBA).map((p) => [p.placeRef, p.displayName, p.count]),
+      [
+        [library.ref, "Public Reading Hall", 2],
+        [f.cafe.ref, "Corner Cafe", 1],
+      ],
+      "only observed public venues returned, ranked by distinct stays (never homes, never unobserved visits)",
+    );
+
+    // 5. Life-epoch clamping excludes pre-epoch observations.
+    f.experience.recordLifeEpoch({
+      threadId: KADIR,
+      startedAt: "2026-11-09T10:00:00.000Z",
+      reason: "pilot_re_genesis",
+      recordedAt: "2026-11-09T10:00:00.000Z",
+    });
+    const postEpoch = f.experience.listObservedPublicPlacesOf(KADIR, [HABIBA], {
+      since: "2026-11-07T00:00:00.000Z",
+      before: "2026-11-10T00:00:00.000Z",
+      limit: 2,
+    });
+    assert.deepEqual(
+      postEpoch.get(HABIBA).map((p) => p.placeRef),
+      [f.cafe.ref],
+      "pre-epoch observations are hidden by the Thread's life epoch",
+    );
+  } finally {
+    f.close();
+  }
+});

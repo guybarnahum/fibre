@@ -826,4 +826,22 @@ test("BodyReadCache serves narrower 48h listMoments from cached 7d read, respect
   invalidateBodyReadCache(sharedCache, { stories: true });
   sharedCached.listSharedMoments("thr_a", "thr_b", { since: since7d, before, limit: 96 });
   assert.equal(sharedCalls, 3, "stories invalidation clears listSharedMoments");
+
+  // listObservedPublicPlacesOf memoizes and invalidates on stories.
+  let obsCalls = 0;
+  const obsStore = {
+    listObservedPublicPlacesOf(_t, _others, _opts) {
+      obsCalls += 1;
+      return new Map([["thr_b", Object.freeze([{ placeRef: "wpl_cafe", displayName: "Cafe", count: 2, lastAt: before }])]]);
+    },
+  };
+  const obsCache = createBodyReadCache();
+  const obsCached = cachedExperienceStore(obsStore, obsCache);
+  const o1 = obsCached.listObservedPublicPlacesOf("thr_a", ["thr_b"], { since: since7d, before, limit: 2 });
+  const o2 = obsCached.listObservedPublicPlacesOf("thr_a", ["thr_b"], { since: since7d, before, limit: 2 });
+  assert.equal(o2, o1);
+  assert.equal(obsCalls, 1, "listObservedPublicPlacesOf hits store once per pass");
+  invalidateBodyReadCache(obsCache, { stories: true });
+  obsCached.listObservedPublicPlacesOf("thr_a", ["thr_b"], { since: since7d, before, limit: 2 });
+  assert.equal(obsCalls, 2, "stories invalidation clears listObservedPublicPlacesOf");
 });

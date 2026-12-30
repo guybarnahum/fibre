@@ -383,5 +383,90 @@ export function createSocialContactStoreMethods(database) {
         LIMIT ?
       `).all(threadId,floor,until,limit);
     },
+
+    // Public venues where this Thread itself has observed each person in
+    // `otherThreadIds` (strictly observable co-presence via
+    // encounter_story_thread_presence joined to world_public_places — never
+    // private homes, never unobserved visits), counted by distinct stays
+    // (`other_p.situation_id`), epoch-clamped, bounded.
+    listObservedPublicPlacesOf(threadId,otherThreadIds,{since=null,before,limit=2}={}){
+      assertId("observed places threadId",threadId);
+      if(!Array.isArray(otherThreadIds)||otherThreadIds.length>16){
+        throw new TypeError("observed places otherThreadIds must be an array of at most 16 Thread ids");
+      }
+      if(since!==null&&since!==undefined)assertIsoTimestamp("observed places since",since);
+      assertIsoTimestamp("observed places before",before);
+      if(!Number.isSafeInteger(limit)||limit<1||limit>12){
+        throw new TypeError("observed places limit must be 1-12");
+      }
+      const targets=[];
+      const seen=new Set();
+      for(const id of otherThreadIds){
+        assertId("observed places otherThreadId",id);
+        if(id===threadId||seen.has(id))continue;
+        seen.add(id);
+        targets.push(id);
+      }
+      const out=new Map(targets.map((id)=>[id,Object.freeze([])]));
+      if(targets.length===0)return out;
+      const epoch=threadLifeEpoch(database,threadId)??"";
+      const floor=since===null||since===undefined?epoch:clampSinceToEpoch(since,epoch||null);
+      if(floor>=before)return out;
+      if(!worldTableExists(database,"world_public_places")||!worldTableExists(database,"current_situation_records")){
+        return out;
+      }
+      const sorted=[...targets].sort();
+      const placeholders=sorted.map(()=>"?").join(",");
+      const rows=database.prepare(`
+        SELECT
+          other_p.thread_id AS other_thread_id,
+          other_p.situation_id AS other_situation_id,
+          json_extract(s.record_json,'$.location.placeRef') AS place_ref,
+          json_extract(wp.record_json,'$.displayName') AS display_name,
+          t.occurred_at AS at
+        FROM thread_encounter_story_timeline t
+        JOIN encounter_story_thread_presence other_p
+          ON other_p.encounter_ref=t.encounter_ref
+         AND other_p.thread_id IN (${placeholders})
+        JOIN current_situation_records s
+          ON s.situation_id=other_p.situation_id
+         AND json_extract(s.record_json,'$.phase')='at_place'
+        JOIN world_public_places wp
+          ON wp.place_ref=json_extract(s.record_json,'$.location.placeRef')
+        WHERE t.thread_id=? AND t.occurred_at>=? AND t.occurred_at<?
+        ORDER BY t.occurred_at DESC,t.encounter_ref DESC
+        LIMIT 256
+      `).all(...sorted,threadId,floor,before);
+      const byPerson=new Map();
+      for(const row of rows){
+        let places=byPerson.get(row.other_thread_id);
+        if(places===undefined){
+          places=new Map();
+          byPerson.set(row.other_thread_id,places);
+        }
+        let entry=places.get(row.place_ref);
+        if(entry===undefined){
+          entry={placeRef:row.place_ref,displayName:row.display_name,stays:new Set(),lastAt:row.at};
+          places.set(row.place_ref,entry);
+        }
+        entry.stays.add(row.other_situation_id);
+        if(row.at>entry.lastAt)entry.lastAt=row.at;
+      }
+      for(const id of targets){
+        const places=byPerson.get(id);
+        if(!places)continue;
+        const ranked=[...places.values()]
+          .map((item)=>Object.freeze({
+            placeRef:item.placeRef,
+            displayName:item.displayName,
+            count:item.stays.size,
+            lastAt:item.lastAt,
+          }))
+          .sort((a,b)=>b.count-a.count||b.lastAt.localeCompare(a.lastAt)||a.placeRef.localeCompare(b.placeRef))
+          .slice(0,limit);
+        out.set(id,Object.freeze(ranked));
+      }
+      return out;
+    },
   };
 }
