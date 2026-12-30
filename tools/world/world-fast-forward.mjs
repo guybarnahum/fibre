@@ -19,10 +19,10 @@ import { traceWallClock } from "./wall-clock-trace.mjs";
 import { fastForward, virtualAlarmDriver, worldClock } from "./world-time.mjs";
 
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
-const USAGE = "usage: world:fast-forward -- [--days 1] [--snapshot <file> | --lab <dir>] [--label name] [--route job=provider:model] [--provider-overrides <url|file> | --assert-no-overrides <url|file>] [--policy <json>] [--living-loop-decisions] [--only <names> | --rest thr_a,thr_b] [--wake-all] [--library <file>] [--work-offers <file>] [--city-news <file>] [--judge <model>] [--max-cost 5]";
+const USAGE = "usage: world:fast-forward -- [--days 1] [--snapshot <file> | --lab <dir>] [--label name] [--route job=provider:model] [--provider-overrides <url|file> | --assert-no-overrides <url|file>] [--policy <json>] [--living-loop-decisions] [--only <names> | --rest thr_a,thr_b] [--wake-all] [--library <file>] [--work-offers <file>] [--city-news <file>] [--judge <model>] [--max-cost 5] [--max-outage-hours 12]";
 
 export function options(argv) {
-  const o = { days: 1, snapshot: null, lab: null, label: "run", routes: [], providerOverrides: null, assertNoOverrides: null, policy: null, livingLoopDecisions: false, only: [], rest: [], wakeAll: false, library: null, workOffers: null, cityNews: null, judge: null, maxCost: 5 };
+  const o = { days: 1, snapshot: null, lab: null, label: "run", routes: [], providerOverrides: null, assertNoOverrides: null, policy: null, livingLoopDecisions: false, only: [], rest: [], wakeAll: false, library: null, workOffers: null, cityNews: null, judge: null, maxCost: 5, maxOutageHours: 12 };
   for (let i = 0; i < argv.length; i += 1) {
     const raw = argv[i];
     if (raw === "--wake-all") { o.wakeAll = true; continue; }
@@ -43,6 +43,7 @@ export function options(argv) {
     else if (name === "--city-news") o.cityNews = value;
     else if (name === "--judge") o.judge = value;
     else if (name === "--max-cost") o.maxCost = Number(value);
+    else if (name === "--max-outage-hours") o.maxOutageHours = Number(value);
     else throw new TypeError(USAGE);
   }
   if (o.snapshot !== null && o.lab !== null) {
@@ -54,7 +55,7 @@ export function options(argv) {
   if (o.only.length > 0 && (o.rest.length > 0 || o.wakeAll)) {
     throw new TypeError("--only cannot be combined with --rest or --wake-all");
   }
-  if (!(o.days > 0 && o.days <= 14) || !(o.maxCost > 0) || !/^[a-z0-9-]{1,40}$/u.test(o.label)
+  if (!(o.days > 0 && o.days <= 14) || !(o.maxCost > 0) || !(o.maxOutageHours >= 0) || !/^[a-z0-9-]{1,40}$/u.test(o.label)
     || o.routes.some(({ job, spec }) => !job || !spec)) throw new TypeError(USAGE);
   return o;
 }
@@ -422,7 +423,7 @@ async function main(argv) {
   }
   // A rehearsal lives only while its models answer: ask each once before the
   // run, and stop the World if they go away during it (model-availability.mjs).
-  const { availabilityWatch, preflightModels, reasoningModels } = await import("./model-availability.mjs");
+  const { availabilityWatch, preflightModels, reasoningModels, outageWaiter, waitingThroughOutages, OUTAGE_WAIT } = await import("./model-availability.mjs");
   const { selectReasoningIntegration } = await import("../../infra/deployments/routing/integration-selection.mjs");
   const unreachable = await preflightModels({ integrations, select: selectReasoningIntegration, environment: process.env });
   if (unreachable.length > 0) {
@@ -451,10 +452,14 @@ async function main(argv) {
   // A Body drive that was not a number, left out and named (body-faults.mjs).
   const { configureBodyFaultSink } = await import("../../services/world-kernel/src/body-faults.mjs");
   configureBodyFaultSink((event) => { bodyFaults += 1; log(event); });
+  // A sleeping laptop or a dropped network is waited out, not lived through:
+  // the call is asked again when the models answer (model-availability.mjs).
+  const outage = outageWaiter({ log, wait: { ...OUTAGE_WAIT, maxWaitMs: o.maxOutageHours * 3_600_000 } });
   const reasoningFor = (port, { lazy = false } = {}) => meteredReasoningIntegration(
-    routedReasoningIntegration(integrations, port, { lazy, environment: process.env }),
+    waitingThroughOutages(routedReasoningIntegration(integrations, port, { lazy, environment: process.env }), outage, port),
     { port, log, captureDepths: ["gate", "deep"] });
-  const embedder = selectMeaningIntegration(integrations.meaning ?? null, { environment: process.env });
+  const meaning = selectMeaningIntegration(integrations.meaning ?? null, { environment: process.env });
+  const embedder = meaning === null ? null : waitingThroughOutages(meaning, outage, "meaning");
   const username = vars.GEONAMES_USERNAME;
 
   let startIso = meta.at;

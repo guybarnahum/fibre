@@ -1,8 +1,10 @@
 // Role in Fibre: a rehearsal lives only while its models answer. Before the
-// run, one tiny call to each reasoning model it routes to; during the run, a
-// watch on every model call that stops the World when the models are gone
-// (the network down, the key refused, the quota spent), so a rehearsal never
-// runs on through failed calls and reports a life that did not happen.
+// run, one tiny call to each reasoning model it routes to; during the run, an
+// outage (a laptop asleep, the network gone) is waited out, each call asked
+// again until the models answer, and a watch on every model call stops the
+// World when they are truly gone (the key refused, the quota spent, an
+// outage past its limit), so a rehearsal never runs on through failed calls
+// and reports a life that did not happen.
 
 // Errors that say the model cannot be reached, as opposed to one bad answer.
 export const UNAVAILABLE = new Set(["MODEL_TRANSPORT_ERROR", "MODEL_UNAVAILABLE", "MODEL_TIMEOUT", "MODEL_RETRY_EXHAUSTED",
@@ -62,4 +64,91 @@ export async function preflightModels({ integrations, select, environment = proc
     }
   }));
   return failed;
+}
+
+// A laptop that sleeps takes the network with it: a rehearsal waits the outage
+// out instead of ending. A call that could not reach its model (not one the
+// provider refused) is asked again after a pause that grows to a few minutes,
+// until the network is back or `maxWaitMs` has passed; the World never sees
+// the gap, and its simulated clock does not move while it waits.
+const WAITABLE = new Set([...UNAVAILABLE].filter((code) => !REFUSED.has(code)));
+const NETWORK = /fetch failed|ENOTFOUND|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|ENETUNREACH|socket hang up|network/iu;
+export const OUTAGE_WAIT = Object.freeze({ firstMs: 15_000, longestMs: 5 * 60_000, maxWaitMs: 12 * 3_600_000 });
+
+export function isOutage(error) {
+  if (WAITABLE.has(error?.code)) return true;
+  if (REFUSED.has(error?.code)) return false;
+  return NETWORK.test(`${error?.message ?? ""} ${error?.cause?.code ?? ""} ${error?.cause?.message ?? ""}`);
+}
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// One shared outage for the whole rehearsal, so the console says it once.
+export function outageWaiter({ say = console.log, log = () => {}, sleep = pause, now = Date.now, wait = OUTAGE_WAIT } = {}) {
+  let since = null, lastSaid = -Infinity, retries = 0;
+  const stamp = (ms) => new Date(ms).toISOString().slice(11, 19);
+  // After a failure: wait (growing) if it was an outage still within bounds,
+  // else throw it on.
+  const waited = async (error, label, delay) => {
+    if (!isOutage(error)) throw error;
+    since ??= now();
+    if (now() - since > wait.maxWaitMs) throw error;
+    retries += 1;
+    if (now() - lastSaid >= 60_000) {
+      lastSaid = now();
+      say(`  waiting for the models since ${stamp(since)} UTC (${error?.code ?? "network"}: ${String(error?.message ?? error).slice(0, 80)}); ${label} will be asked again`);
+      log({ event: "model-outage-wait", since: new Date(since).toISOString(), code: error?.code ?? null, retries });
+    }
+    await sleep(delay);
+    return Math.min(wait.longestMs, delay * 2);
+  };
+  const recovered = () => {
+    if (since === null) return;
+    say(`  models reachable again after ${Math.round((now() - since) / 60_000)} min (${retries} retries); the rehearsal goes on`);
+    log({ event: "model-outage-ended", since: new Date(since).toISOString(), retries });
+    since = null; retries = 0;
+  };
+  return Object.freeze({
+    waited, recovered,
+    // Run one call; on an outage, wait and run it again.
+    async through(call, label) {
+      let delay = wait.firstMs;
+      for (;;) {
+        try {
+          const result = await call();
+          recovered();
+          return result;
+        } catch (error) {
+          delay = await waited(error, label, delay);
+        }
+      }
+    },
+    get waiting() { return since !== null; },
+  });
+}
+
+// An adapter that waits outages out: invoke and embed calls are asked again;
+// a streamed turn is asked again only if nothing of it had arrived.
+export function waitingThroughOutages(adapter, waiter, label = "a model") {
+  return Object.freeze({
+    ...adapter,
+    ...(typeof adapter.invoke !== "function" ? {} : { invoke: (request) => waiter.through(() => adapter.invoke(request), label) }),
+    ...(typeof adapter.embed !== "function" ? {} : { embed: (...args) => waiter.through(() => adapter.embed(...args), label) }),
+    ...(typeof adapter.streamExpression !== "function" ? {} : {
+      async *streamExpression(request) {
+        let delay = OUTAGE_WAIT.firstMs;
+        for (;;) {
+          let started = false;
+          try {
+            for await (const event of adapter.streamExpression(request)) { started = true; yield event; }
+            waiter.recovered();
+            return;
+          } catch (error) {
+            if (started) throw error;
+            delay = await waiter.waited(error, label, delay);
+          }
+        }
+      },
+    }),
+  });
 }
