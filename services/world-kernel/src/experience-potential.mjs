@@ -17,6 +17,7 @@
 //   - Reads: one stays read and one covering-index read of what it lived.
 //   - The Body feels it (places-felt.mjs); nothing here sends a Thread anywhere.
 import { HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
+import { cachedExperienceStore, cachedRecentPlaceStays } from "./body-read-cache.mjs";
 
 const FLAVOURS = Object.freeze(["places", "people", "ideas", "making"]);
 const WINDOW_HOURS = 168;
@@ -39,15 +40,15 @@ function priorOf(kinds) {
 // Per place ref: { places, people, ideas, making } in [0, 1] (what it has
 // lived there, plus where to look by flavour), and how many (faded) stays it
 // is learned from.
-export function experiencePotentialAt({ threadId, livedNowStore, experienceStore, placeRefs, at, persistence = 0, couldBring = new Map() }) {
+export function experiencePotentialAt({ threadId, livedNowStore, experienceStore, placeRefs, at, persistence = 0, couldBring = new Map(), readCache = null }) {
   const since = new Date(Date.parse(at) - WINDOW_HOURS * HOUR_MS).toISOString();
-  const stays = typeof livedNowStore?.listRecentPlaceStays === "function"
-    ? livedNowStore.listRecentPlaceStays(threadId, { since, before: at, limit: 96 }) : [];
+  const stays = cachedRecentPlaceStays(livedNowStore, threadId, { since, before: at, limit: 96 }, readCache);
+  const expStore = readCache ? cachedExperienceStore(experienceStore, readCache) : experienceStore;
   const halfLife = inheritedHalfLife(HALF_LIFE_HOURS * HOUR_MS, persistence);
   const fade = (when) => 2 ** (-Math.max(0, Date.parse(at) - Date.parse(when)) / halfLife);
   const stayOf = new Map(stays.flatMap((stay) => stay.situationIds.map((id) => [id, stay.placeRef])));
   const lived = new Map();
-  for (const item of experienceStore?.listLivedExperiences?.(threadId, { since, until: at, limit: 192 }) ?? []) {
+  for (const item of expStore?.listLivedExperiences?.(threadId, { since, until: at, limit: 192 }) ?? []) {
     const ref = stayOf.get(item.situationId);
     if (ref !== undefined) lived.set(ref, (lived.get(ref) ?? 0) + (item.feltIntensity ?? UNREAD_INTENSITY) * fade(item.occurredAt));
   }

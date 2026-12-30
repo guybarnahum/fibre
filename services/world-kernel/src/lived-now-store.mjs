@@ -107,6 +107,7 @@ import {
   planFromRow,
 } from "./lived-now-store-schema.mjs";
 import * as livedNowQueries from "./lived-now-store-queries.mjs";
+import { publicVenueLiveliness as readPublicVenueLiveliness } from "./public-venue-liveliness.mjs";
 
 export { LivedNowConflictError, LivedNowNotFoundError };
 
@@ -426,6 +427,10 @@ export class LivedNowStore {
   admitPublicPlace(candidate) {
     if (this.#readOnly) throw new LivedNowConflictError("read-only World cannot admit a public venue");
     return this.#database.transaction(() => admitWorldPublicPlace(this.#database, candidate));
+  }
+
+  publicVenueLiveliness(options) {
+    return readPublicVenueLiveliness(this.#database, options);
   }
 
   // A place is World knowledge; a visit is enacted separately by LivedNow.

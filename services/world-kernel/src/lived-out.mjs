@@ -16,6 +16,7 @@
 //     read-cached), one place lookup per distinct place in the window.
 import { bodyLevel, HOUR_MS } from "#core/src/body-level.mjs";
 import { noveltyFrom } from "#core/src/learning-level.mjs";
+import { cachedPlaceOut, cachedRecentPlaceStays } from "./body-read-cache.mjs";
 
 const WINDOW_HOURS = 72;
 // An experience whose Body was not read counts as one noticed in passing.
@@ -34,13 +35,14 @@ const FRESH_HALF_LIFE_HOURS = 3;
 export function livedOutLevel(input) {
   return livedOut(input)?.level;
 }
-export function livedOut({ experienceStore, livedNowStore, threadId, at, persistence = 0 }) {
+export function livedOut({ experienceStore, livedNowStore, threadId, at, persistence = 0, readCache = null }) {
   if (typeof livedNowStore?.listRecentPlaceStays !== "function" || typeof experienceStore?.listLivedExperiences !== "function") return undefined;
   const since = new Date(Date.parse(at) - WINDOW_HOURS * HOUR_MS).toISOString();
-  const stays = livedNowStore.listRecentPlaceStays(threadId, { since, before: at, limit: 96 });
+  const stays = cachedRecentPlaceStays(livedNowStore, threadId, { since, before: at, limit: 96 }, readCache);
   const out = new Map();
   for (const ref of new Set(stays.map((stay) => stay.placeRef))) {
-    out.set(ref, outInTheWorld(livedNowStore.getWorldPlace?.(threadId, ref, { required: false }) ?? null, threadId));
+    out.set(ref, cachedPlaceOut(threadId, ref, () =>
+      outInTheWorld(livedNowStore.getWorldPlace?.(threadId, ref, { required: false }) ?? null, threadId), readCache));
   }
   const where = new Map(stays.flatMap((stay) => stay.situationIds.map((id) => [id, stay.placeRef])));
   const events = experienceStore.listLivedExperiences(threadId, { since, until: at, limit: 192 })

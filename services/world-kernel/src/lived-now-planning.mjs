@@ -442,7 +442,7 @@ const explorationPersistence = (thread) => thread === null ? 0 : socialBodyLoci(
 // The Body as the day is planned (Body-drives plan C3): its signals, its
 // own words, and how each place it could go is felt, from where World has
 // enacted it lately.
-function planningBody({ frame, livedNowStore, threadId, placeRefs, couldBring, potential }) {
+function planningBody({ frame, livedNowStore, threadId, placeRefs, couldBring, potential, liveliness = new Map() }) {
   if (frame === null) return { interoception: null, body: [], placesFelt: new Map() };
   const visits = new Map();
   for (const situation of livedNowStore.listRecentSituations?.(threadId, { limit: 16 }) ?? []) {
@@ -452,7 +452,7 @@ function planningBody({ frame, livedNowStore, threadId, placeRefs, couldBring, p
   return {
     interoception: projectInteroception(frame),
     body: feltSocialBody(frame),
-    placesFelt: feltOnPlaces(frame, { places: placeRefs, visits, couldBring, potential }),
+    placesFelt: feltOnPlaces(frame, { places: placeRefs, visits, couldBring, potential, liveliness }),
   };
 }
 
@@ -534,11 +534,18 @@ export async function formPlan({
         },
     }) : new Map();
   // Where new experience has tended to come its way, and might (E4c).
+  const liveliness = materializedAt === null && typeof livedNowStore.publicVenueLiveliness === "function"
+    ? livedNowStore.publicVenueLiveliness({
+      placeRefs,
+      since: new Date(Date.parse(startAt) - 72 * 3_600_000).toISOString(),
+      until: startAt,
+      cache: readCache,
+    }) : new Map();
   const potential = materializedAt === null && experienceStore
     ? experiencePotentialAt({ threadId, livedNowStore, experienceStore, placeRefs, at: startAt, couldBring,
-      persistence: explorationPersistence(worldStore.getThread(threadId, { required: false })) }) : new Map();
+      persistence: explorationPersistence(worldStore.getThread(threadId, { required: false })), readCache }) : new Map();
   const { interoception, body, placesFelt: feltLately } = planningBody({
-    couldBring, potential,
+    couldBring, potential, liveliness,
     frame: planningInteroception({
       livedNowStore,
       worldStore,

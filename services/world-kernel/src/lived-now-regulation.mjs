@@ -561,7 +561,7 @@ export function livedRegulationForLivedHistory({
   // The pull outward is eased by life lived out in the world, by its Body's
   // own measure, never by what was new (Article XIV).
   const livedNow=store===null?undefined:livedOut({experienceStore:store,livedNowStore,threadId:thread.threadId,at:asOf,
-    persistence:locusOf(thread,"exploration",development)?.persistence??0});
+    persistence:locusOf(thread,"exploration",development)?.persistence??0,readCache:cache});
   const lived=livedNow?.level;
   const ambience=store===null?null:ambiencePercept({thread,experienceStore:store,currentSituation,asOf});
   const others=store===null?[]:othersFor({thread,experienceStore:store,at:asOf,lately:livedLately});

@@ -281,3 +281,88 @@ export function cachedExperienceStore(experienceStore, cache) {
   cache.storeProxies.set(experienceStore, proxy);
   return proxy;
 }
+
+function cacheBucket(cache, prop) {
+  if (!cache || typeof cache !== "object") return null;
+  if (!(cache[prop] instanceof Map)) {
+    cache[prop] = new Map();
+    if (cache.storeMethodMaps instanceof Set) cache.storeMethodMaps.add(cache[prop]);
+  }
+  return cache[prop];
+}
+
+// Pass-scoped memoization for `livedNowStore.listRecentPlaceStays(threadId, { since, before, limit })`.
+// Reuses wider cached windows for the same `(threadId, before)` (e.g. a 168 h
+// Flight Plan read serves a 72 h livedOutLevel read with 0 extra SQL reads) and
+// reuses unchanged stays across short post-occasion `+1 ms`/`+60 s` shifts.
+export function cachedRecentPlaceStays(livedNowStore, threadId, options = {}, cache = null) {
+  if (typeof livedNowStore?.listRecentPlaceStays !== "function") return [];
+  const bucket = cacheBucket(cache, "placeStays");
+  if (bucket === null) return livedNowStore.listRecentPlaceStays(threadId, options);
+  const { since, before, limit = 96 } = options;
+  const reuse = cache.reuseUnchangedFrom;
+
+  const lookup = (candSince, candBefore) => {
+    const entries = bucket.get(`${threadId}\0${candBefore}`);
+    if (!entries) return undefined;
+    for (const cached of entries) {
+      if (cached.since <= candSince && cached.limit >= limit) {
+        if (cached.since === candSince) return cached.stays;
+        // Stay entries carry startAt/endAt; keep stays overlapping `[candSince, candBefore]`.
+        const filtered = cached.stays.filter((stay) => (stay.endAt ?? stay.startAt) >= candSince);
+        return Object.freeze(filtered.length > limit ? filtered.slice(-limit) : [...filtered]);
+      }
+    }
+    return undefined;
+  };
+
+  if (reuse && before === reuse.to) {
+    const fromBefore = reuse.from;
+    const hitFixed = lookup(since, fromBefore);
+    if (hitFixed !== undefined) return hitFixed;
+    if (typeof since === "string" && reuse.deltaMs > 0) {
+      const sinceMs = Date.parse(since);
+      if (Number.isFinite(sinceMs)) {
+        const hitRolling = lookup(new Date(sinceMs - reuse.deltaMs).toISOString(), fromBefore);
+        if (hitRolling !== undefined) return hitRolling;
+      }
+    }
+  }
+
+  const hit = lookup(since, before);
+  if (hit !== undefined) return hit;
+
+  const stays = livedNowStore.listRecentPlaceStays(threadId, options);
+  if (Array.isArray(stays)) {
+    const key = `${threadId}\0${before}`;
+    let entries = bucket.get(key);
+    if (entries === undefined) {
+      entries = [];
+      bucket.set(key, entries);
+    }
+    entries.push({ since, limit, stays });
+  }
+  return stays;
+}
+
+// Pass-scoped memoization for whether a place ref is "out in the world"
+// (public venue or someone else's private place) for `threadId`.
+export function cachedPlaceOut(threadId, placeRef, compute, cache = null) {
+  const bucket = cacheBucket(cache, "placeOut");
+  if (bucket === null) return compute();
+  const key = `${threadId}\0${placeRef}`;
+  if (bucket.has(key)) return bucket.get(key);
+  const value = Boolean(compute());
+  bucket.set(key, value);
+  return value;
+}
+
+// Pass-scoped memoization for anonymous public-venue liveliness aggregates.
+export function cachedVenueLiveliness(cache, key, compute) {
+  const bucket = cacheBucket(cache, "venueLiveliness");
+  if (bucket === null) return compute();
+  if (bucket.has(key)) return bucket.get(key);
+  const value = compute();
+  bucket.set(key, value);
+  return value;
+}

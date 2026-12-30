@@ -40,3 +40,44 @@ test("what was lived out in the world eases the pull outward; a full evening at 
 test("where the World cannot tell where it has been, it says nothing", () => {
   assert.equal(livedOutLevel({ livedNowStore: {}, experienceStore: {}, threadId: "thr_x", at }), undefined);
 });
+
+test("livedOutLevel memoizes listRecentPlaceStays and outInTheWorld place lookups on BodyReadCache across repeat and +1 ms frames", async () => {
+  const { createBodyReadCache, invalidateBodyReadCache } = await import("../src/body-read-cache.mjs");
+  const { experiencePotentialAt } = await import("../src/experience-potential.mjs");
+  let stayCalls = 0;
+  let placeCalls = 0;
+  const countingNow = {
+    listRecentPlaceStays: (threadId, opts) => {
+      stayCalls += 1;
+      return livedNowStore.listRecentPlaceStays(threadId, opts);
+    },
+    getWorldPlace: (threadId, ref) => {
+      placeCalls += 1;
+      return livedNowStore.getWorldPlace(threadId, ref);
+    },
+  };
+  const expStore = {
+    listLivedExperiences: () => [{ situationId: "c1", occurredAt: hoursAgo(5), feltIntensity: 0.7 }],
+  };
+  const cache = createBodyReadCache();
+
+  // Flight Plan 168 h read populates cache.placeStays; subsequent 72 h livedOutLevel reuses it with 0 extra stay reads!
+  experiencePotentialAt({ threadId: "thr_x", livedNowStore: countingNow, experienceStore: expStore, placeRefs: ["wpl_cafe"], at, readCache: cache });
+  assert.equal(stayCalls, 1);
+
+  const first = livedOutLevel({ livedNowStore: countingNow, experienceStore: expStore, threadId: "thr_x", at, readCache: cache });
+  assert.equal(stayCalls, 1, "72 h livedOutLevel reuses cached 168 h Flight Plan stays");
+  assert.equal(placeCalls, 3, "each distinct place checked once");
+
+  const second = livedOutLevel({ livedNowStore: countingNow, experienceStore: expStore, threadId: "thr_x", at, readCache: cache });
+  assert.equal(second, first);
+  assert.equal(stayCalls, 1);
+  assert.equal(placeCalls, 3, "placeOut memoized on BodyReadCache");
+
+  // Across a +1 ms post-occasion shift, unchanged stays and places stay cached.
+  const afterAt = new Date(Date.parse(at) + 1).toISOString();
+  invalidateBodyReadCache(cache, { regard: true, reuseUnchangedFrom: { from: at, to: afterAt } });
+  livedOutLevel({ livedNowStore: countingNow, experienceStore: expStore, threadId: "thr_x", at: afterAt, readCache: cache });
+  assert.equal(stayCalls, 1, "stays reused across +1 ms shift");
+  assert.equal(placeCalls, 3, "placeOut reused across +1 ms shift");
+});

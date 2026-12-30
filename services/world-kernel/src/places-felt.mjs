@@ -32,23 +32,55 @@ const COULD_BRING_LINE=Object.freeze({
 // recent stay (a stay a day ago weighs about 0.8).
 const LIVED_THERE="A good deal has happened for you there lately.";
 const CHANCE_VALUE="There is a good chance of something valuable for you there.";
-const LEARNED_FROM=0.5,LATELY_FROM=0.5,CHANCE_FROM=0.35;
+const LEARNED_FROM=0.5,LATELY_FROM=0.5,CHANCE_FROM=0.35,MAX_CHANCE_PLACES=3;
 const hungryFlavour=(regulationFrame)=>{
   const novelty=(regulationFrame?.drives??[]).find(item=>item.family==="exploration"&&item.targetRef==="world:novelty")??null;
   if(novelty===null||novelty.attained||novelty.felt===false||!(novelty.pressure>0))return null;
   return FLAVOURS.includes(novelty.inheritedDirection)?novelty.inheritedDirection:"any";
 };
-export function feltOnPlaces(regulationFrame,{places=[],visits=new Map(),couldBring=new Map(),potential=new Map()}={}){
+const livelinessScore=(liveliness,ref)=>{
+  const value=liveliness?.get?.(ref);
+  if(typeof value==="number"&&Number.isFinite(value))return value;
+  return typeof value?.score==="number"&&Number.isFinite(value.score)?value.score:0;
+};
+// `liveliness`: optional Map<placeRef, { score, visits, visitors, presentNow, regulars } | number>
+// from `livedNowStore.publicVenueLiveliness` (strictly anonymous public-venue aggregate).
+// Unlearned prior chance cues are capped to the top `maxChancePlaces` (default 3)
+// ranked by potential, active programme (`on_today`), and public liveliness so
+// the search cue singles out promising places instead of tagging half the map.
+export function feltOnPlaces(regulationFrame,{
+  places=[],
+  visits=new Map(),
+  couldBring=new Map(),
+  potential=new Map(),
+  liveliness=new Map(),
+  maxChancePlaces=MAX_CHANCE_PLACES,
+}={}){
   const weary=(regulationFrame?.drives??[]).find(item=>item.family==="exploration"&&item.targetRef==="self:weariness"
     &&item.felt!==false&&item.pressure>0)??null;
   const hungry=hungryFlavour(regulationFrame);
+  let allowedChance=null;
+  if(hungry!==null&&Number.isSafeInteger(maxChancePlaces)&&maxChancePlaces>=0){
+    const candidates=[];
+    places.forEach((ref,index)=>{
+      const entry=potential.get(ref)??null;
+      if((entry?.stays??0)>=LEARNED_FROM)return;
+      const score=potentialFor(entry,hungry);
+      if(score<CHANCE_FROM)return;
+      const onToday=(couldBring.get(ref)??[]).includes("on_today")?1:0;
+      candidates.push({ref,index,score,onToday,live:livelinessScore(liveliness,ref)});
+    });
+    candidates.sort((a,b)=>b.score-a.score||b.onToday-a.onToday||b.live-a.live||a.index-b.index);
+    allowedChance=new Set(candidates.slice(0,maxChancePlaces).map(item=>item.ref));
+  }
   return new Map(places.flatMap(ref=>{
     const times=visits.get(ref)??0;
     const entry=potential.get(ref)??null,score=potentialFor(entry,hungry);
     // Where it has lived enough to know, what it lived there speaks (the
     // catch); where it has not, where to look (the search): Article XIV.
     const learned=(entry?.stays??0)>=LEARNED_FROM;
-    const chance=hungry===null?null:learned?(score>=LATELY_FROM?LIVED_THERE:null):score>=CHANCE_FROM?CHANCE_VALUE:null;
+    const chance=hungry===null?null:learned?(score>=LATELY_FROM?LIVED_THERE:null)
+      :(score>=CHANCE_FROM&&(allowedChance===null||allowedChance.has(ref))?CHANCE_VALUE:null);
     const answers=chance===null?[]:(couldBring.get(ref)??[])
       .filter(kind=>COULD_BRING_LINE[kind]!==undefined&&(hungry==="any"||COULD_BRING_FLAVOUR[kind]===hungry))
       .map(kind=>COULD_BRING_LINE[kind]);
