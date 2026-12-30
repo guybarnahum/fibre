@@ -373,8 +373,11 @@ function basalDrives(percept, profile, { theirShoesAttitude = false, turnAt = EN
   // decide; whether to tell, and how much, what foresight imagines.
   const noveltyFloor = species.explorationNoveltyFloor;
   // So is something it has been wondering about coming clear (ADR-0044).
+  // A fresh lift is told (`livedFresh`, the last hours), not the standing
+  // level of a full life (lived-out-2, Dec 30: the pull to tell pinned).
+  const freshLift = exploration.livedFresh ?? exploration.novelty;
   const lifted = Math.max(
-    exploration.novelty !== undefined && exploration.novelty > noveltyFloor ? (exploration.novelty - noveltyFloor) / (1 - noveltyFloor) : 0,
+    freshLift !== undefined && freshLift > noveltyFloor ? (freshLift - noveltyFloor) / (1 - noveltyFloor) : 0,
     percept.mastery.competence, percept.closure.understood);
   if (lifted > 0) {
     const share = 0.8 * lifted * profile.sensitivity.social;
@@ -440,7 +443,8 @@ function basalDrives(percept, profile, { theirShoesAttitude = false, turnAt = EN
   // eases it is what they have told of themselves, not time spent near them.
   for (const person of exploration.unfamiliarPeople) {
     const life = LIFE_UNKNOWN_WEIGHT * person.lifeUnknown;
-    const unknown = Math.min(1, person.unfamiliarity + 0.5 * person.staleness + life);
+    // Not knowing someone is one thing however read: the strongest, never a sum.
+    const unknown = Math.min(1, Math.max(person.unfamiliarity, 0.5 * person.staleness, life));
     const allure = 0.5 * Math.min(1, unknown + person.promise) * profile.sensitivity.exploration;
     drives.push({...drive({
       family:"exploration",
@@ -748,13 +752,14 @@ function sharedAsFelt(drives,{percept,policy,urgeProjection,development=null}){
   const attained=(family,targetRef)=>drives.find(item=>item.family===family&&item.targetRef===targetRef&&item.attained)?.progressError??0;
   const felt=Math.max(Math.max(0,attained("exploration","world:novelty"))/(1-floor),attained("mastery_itch","self:competence"),attained("closure","self:understanding"));
   // The lift the share was first sized by (basalDrives), before any gain.
-  const novelty=percept.exploration.novelty;
-  const before=Math.max(novelty!==undefined&&novelty>floor?(novelty-floor)/(1-floor):0,percept.mastery.competence,percept.closure.understood);
+  const fresh=percept.exploration.livedFresh??percept.exploration.novelty;
+  const before=Math.max(fresh!==undefined&&fresh>floor?(fresh-floor)/(1-floor):0,percept.mastery.competence,percept.closure.understood);
   const gene=(urgeProjection??[]).find(item=>item.family==="social_contact")??null;
   const {threshold}=inheritedFelt({pressure:0,positions:developed(gene===null||policy.inheritedSpread===0?null:gene.positions,development?.social_contact),inheritedSpread:policy.inheritedSpread});
   return drives.map(item=>{
     if(item.family!=="social_contact"||item.targetRef!=="self:share"||before<=0)return item;
-    const pressure=round(Math.min(1,item.pressure*Math.min(1,felt)/Math.min(1,before)));
+    // Damped as felt, never amplified past it: the social gain applies after.
+    const pressure=round(Math.min(1,item.pressure*Math.min(1,Math.min(1,felt)/Math.min(1,before))));
     return {...item,pressure,urgency:pressure,felt:pressure>=threshold,pressing:pressure>=threshold};
   });
 }

@@ -17,8 +17,15 @@ const round = (value) => Math.round(value * 1000) / 1000;
 const strength = (item) => Math.max(item.pressure ?? 0, item.attained ? (item.progressError ?? 0) : 0);
 
 // concerned: the person refs this moment is about (present, lost or met again).
+// Neither the lift of a life lately full nor the pull to tell of it is this
+// moment's doing: both are carried from what was lived before, and counting
+// them made a full life weigh every quiet moment heavily and an empty one
+// weigh none (Gemini, lived-out-2 rehearsal, Dec 30: the lived -> share ->
+// intensity -> lived loop).
+const carriedLift = (item) => item.targetRef === "self:share" || (item.targetRef === "world:novelty" && item.attained);
 export function feltIntensity(frame, { concerned = new Set() } = {}) {
-  return round(Math.min(1, movingDrives(frame, { concerned }).reduce((peak, item) => Math.max(peak, strength(item)), 0)));
+  return round(Math.min(1, movingDrives(frame, { concerned }).filter((item) => !carriedLift(item))
+    .reduce((peak, item) => Math.max(peak, strength(item)), 0)));
 }
 
 // The felt drives this moment moved, strongest first.
@@ -40,4 +47,15 @@ export function movingDrives(frame, { concerned = new Set() } = {}) {
     if (strength(item) > 0) moving.push(item);
   }
   return moving.sort((a, b) => strength(b) - strength(a));
+}
+
+// How strongly a moment moved the mood, read off the Body before and after
+// it (the world's moments, Dec 30): mood is carried from moment to moment, so
+// only its change is this moment's doing. A swing across half the mood's
+// range (-1..1) weighs fully; one delight swings it about 0.6 (dry run:
+// moodOf, 2 delights a day for 3 days).
+const MOOD_SWING = 1;
+export function moodMoved(before, after) {
+  const level = (frame) => frame?.drives?.find((item) => item.family === "mood")?.mood?.level ?? 0;
+  return round(Math.min(1, Math.abs(level(after) - level(before)) / MOOD_SWING));
 }

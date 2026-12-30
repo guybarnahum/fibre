@@ -87,6 +87,8 @@ function normalizeExploration(value = {}) {
     // exploration urge is eased by (Constitution, Article XIV: the catch, not
     // the search). `novelty` is its older name, still accepted.
     novelty: optionalUnit("perceptFrame.exploration.lived", value.lived ?? value.novelty),
+    // The same life lived, the last hours only: a fresh lift, what is told.
+    livedFresh: optionalUnit("perceptFrame.exploration.livedFresh", value.livedFresh),
     // Weariness of what this Thread has been going over, from its own
     // readings of how its recent exchanges held it.
     weariness: optionalUnit("perceptFrame.exploration.weariness", value.weariness) ?? 0,

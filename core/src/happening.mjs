@@ -83,7 +83,18 @@ export const HAPPENINGS = Object.freeze({
   // Recalled (B3): a memory of someone brings back a little of the joy of
   // them, as much as the bond holds.
   reminded_of: entry({ self: { joy: 0.15 } }),
+  // How a moment of the world itself touched this Thread, in its own reading
+  // (lived-out-2, Dec 30: the world's moments moved no Body): to the mood, as
+  // much as such a moment does. Most moments are none of these.
+  delighted: entry({ self: { moment: 0.6 } }),
+  moved: entry({ self: { moment: 0.5 } }),
+  comforted: entry({ self: { moment: 0.4 } }),
+  unsettled: entry({ self: { moment: -0.4 } }),
+  saddened: entry({ self: { moment: -0.5 } }),
+  irritated: entry({ self: { moment: -0.4 } }),
 });
+// The words for how a moment itself touched the one who lived it.
+export const MOMENT_WORDS = Object.freeze(Object.keys(HAPPENINGS).filter((word) => HAPPENINGS[word].self?.moment !== undefined));
 export const HAPPENING_WORDS = Object.freeze(Object.keys(HAPPENINGS));
 
 // A perceived slight is a harm to trust (ADR-0036): any regard that places it
@@ -190,6 +201,7 @@ export function happeningOutcome(h) {
   }
   if (word.self?.valued !== undefined) return clamp(Math.min(POSITIVE_CONDUCT, word.self.valued * 2));
   if (word.self?.joy !== undefined) return clamp(word.self.joy);
+  if (word.self?.moment !== undefined) return clamp(word.self.moment);
   return null;
 }
 

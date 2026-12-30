@@ -14,7 +14,7 @@
 //     World facts about places (whether a place is a public venue, and whose).
 //   - Reads: one stays read (indexed), the lived experiences (covering index,
 //     read-cached), one place lookup per distinct place in the window.
-import { HOUR_MS } from "#core/src/body-level.mjs";
+import { bodyLevel, HOUR_MS } from "#core/src/body-level.mjs";
 import { noveltyFrom } from "#core/src/learning-level.mjs";
 
 const WINDOW_HOURS = 72;
@@ -25,9 +25,16 @@ const UNREAD_INTENSITY = 0.2;
 const outInTheWorld = (place, threadId) => place !== null
   && ((place.physicalVenue ?? null) !== null || (place.ownerThreadId != null && place.ownerThreadId !== threadId));
 
+// The last hours only, for a fresh lift (what is told), at this half-life.
+const FRESH_HALF_LIFE_HOURS = 3;
+
 // The exploration level the Body reads (0..1), or undefined where the World
-// cannot tell where it has been.
-export function livedOutLevel({ experienceStore, livedNowStore, threadId, at, persistence = 0 }) {
+// cannot tell where it has been; with `fresh`, the same life lived over the
+// last hours only.
+export function livedOutLevel(input) {
+  return livedOut(input)?.level;
+}
+export function livedOut({ experienceStore, livedNowStore, threadId, at, persistence = 0 }) {
   if (typeof livedNowStore?.listRecentPlaceStays !== "function" || typeof experienceStore?.listLivedExperiences !== "function") return undefined;
   const since = new Date(Date.parse(at) - WINDOW_HOURS * HOUR_MS).toISOString();
   const stays = livedNowStore.listRecentPlaceStays(threadId, { since, before: at, limit: 96 });
@@ -39,5 +46,7 @@ export function livedOutLevel({ experienceStore, livedNowStore, threadId, at, pe
   const events = experienceStore.listLivedExperiences(threadId, { since, until: at, limit: 192 })
     .filter((item) => out.get(where.get(item.situationId)) === true)
     .map((item) => ({ at: item.occurredAt, size: item.feltIntensity ?? UNREAD_INTENSITY }));
-  return noveltyFrom({ at, events, persistence });
+  return Object.freeze({ level: noveltyFrom({ at, events, persistence }),
+    fresh: round6(bodyLevel({ at, events, bound: { saturate: 1 }, halfLife: FRESH_HALF_LIFE_HOURS * HOUR_MS }).level) });
 }
+const round6 = (value) => Math.round(value * 1e6) / 1e6;

@@ -8,9 +8,9 @@ import { queueThreadExperienceConsolidation } from "./lived-experience-consolida
 import { recognitionOf } from "./encounters.mjs";
 import { ENGAGEMENT_READINGS } from "./engagement.mjs";
 import { threadExperienceId } from "./lived-experience-story-normalization.mjs";
-import { HAPPENINGS, HAPPENING_WORDS } from "#core/src/happening.mjs";
+import { HAPPENINGS, HAPPENING_WORDS, MOMENT_WORDS } from "#core/src/happening.mjs";
 import { feltLedgerRows } from "#core/src/development.mjs";
-import { feltIntensity as feltIntensityOf } from "#core/src/felt-intensity.mjs";
+import { feltIntensity as feltIntensityOf, moodMoved } from "#core/src/felt-intensity.mjs";
 import { livedRegulationForLivedHistory } from "./lived-now-regulation.mjs";
 import { feltSocialBody } from "./interoceptive-cognition.mjs";
 import {
@@ -120,13 +120,14 @@ export async function appraiseEncounterAttention({
     responseSchema:{
       type:"object",
       additionalProperties:false,
-      required:["outcome","experienceText","passedReason","safety","newToMe",...(felt?["happenings"]:[])],
+      required:["outcome","experienceText","passedReason","safety","newToMe","moment",...(felt?["happenings"]:[])],
       properties:{
         outcome:{ type:"string", enum:["noticed","not_noticed"] },
         experienceText:{ anyOf:[{ type:"string", minLength:1, maxLength:1200 },{ type:"null" }] },
         passedReason:{ anyOf:[{type:"string",minLength:1,maxLength:300},{type:"null"}] },
         safety:SAFETY_SCHEMA,
         newToMe:{ anyOf:[{ type:"string", enum:[...ENGAGEMENT_READINGS] },{ type:"null" }] },
+        moment:{ anyOf:[{ type:"string", enum:[...MOMENT_WORDS] },{ type:"null" }] },
         ...(felt?{happenings:{type:"array",maxItems:FELT_MAX,items:{type:"object",additionalProperties:false,
           required:["key","happened","by","account"],properties:{
             key:{type:"string",enum:peopleInIt.map(person=>person.key)},
@@ -139,7 +140,7 @@ export async function appraiseEncounterAttention({
   });
 
   assertPlainObject("attention output", invocation.output);
-  assertExactKeys("attention output", invocation.output, ["outcome","experienceText","passedReason","happenings","safety","newToMe"]);
+  assertExactKeys("attention output", invocation.output, ["outcome","experienceText","passedReason","happenings","safety","newToMe","moment"]);
   if (!["noticed","not_noticed"].includes(invocation.output.outcome)) {
     throw new TypeError("attention outcome is invalid");
   }
@@ -176,9 +177,14 @@ export async function appraiseEncounterAttention({
   // bring something new; kept for its hunger for the new and its weariness.
   const rawNew=invocation.output.outcome==="noticed"?invocation.output.newToMe??null:null;
   if(rawNew!==null&&!ENGAGEMENT_READINGS.includes(rawNew))throw new TypeError("attention newToMe is invalid");
+  // How the moment itself touched it, in its own reading (the world's
+  // moments, Dec 30); most moments touch it in none of these ways.
+  const moment=invocation.output.outcome==="noticed"?invocation.output.moment??null:null;
+  if(moment!==null&&!MOMENT_WORDS.includes(moment))throw new TypeError("attention moment is invalid");
   return Object.freeze({
     outcome:invocation.output.outcome,
     newToMe:rawNew,
+    moment,
     experienceText:invocation.output.experienceText,
     passedReason:invocation.output.passedReason,
     happenings:Object.freeze(happenings),
@@ -207,6 +213,16 @@ export function recognitionFor({thread,worldReader,situatedLifeStore=null,experi
 }
 
 const laterOf=(a,b)=>typeof b==="string"&&Date.parse(b)>Date.parse(a)?b:a;
+
+// How a moment of the world itself touched this Thread, kept as its own live
+// happening (subject self), as the world's or among the people in it.
+export function recordMoment({experienceStore,threadId,moment,withPeople,at,sourceRef,evidenceRef,account}){
+  if(typeof experienceStore?.recordLiveHappenings!=="function")return [];
+  return experienceStore.recordLiveHappenings({threadId,party:"world",at,sourceRef,evidenceRefs:[evidenceRef],
+    happenings:[{happeningId:`moment_${sha256(canonicalJson({threadId,sourceRef,moment})).slice(0,32)}`,
+      channel:withPeople?"met":"witnessed",subject:"self",subjectName:null,happened:moment,
+      byRef:null,viaRef:null,account:String(account??moment).trim().slice(0,300),whoKey:null}]});
+}
 
 // One thing the world did to this Thread itself, as its own live happening
 // (subject self, by whom or none); the safety percept reads these.
@@ -284,10 +300,15 @@ export async function admitEncounterAttention({
     // Only an occasion that did something to it, or brought it something
     // new, moves the Body past where it already was; a quiet one is read once
     // (Gemini's audit, Dec 29).
-    const moved=noticed&&(appraisal.safety!==null||appraisal.happenings.length>0||appraisal.newToMe==="new");
+    // How the moment itself touched it: kept as its own happening, which its
+    // mood takes (the world's moments move the Body, Dec 30).
+    if(noticed&&appraisal.moment!==null)recordMoment({experienceStore,threadId:thread.threadId,moment:appraisal.moment,
+      withPeople:peopleInIt.length>0,at:encounterStory.occurredAt,sourceRef:encounterStory.encounterId,evidenceRef:experienceRef,
+      account:appraisal.experienceText});
+    const moved=noticed&&(appraisal.safety!==null||appraisal.happenings.length>0||appraisal.newToMe==="new"||appraisal.moment!==null);
     const after=bodyAt===null||!moved?null
       :bodyAt(new Date(Date.parse(laterOf(encounterStory.occurredAt,situation.establishedAt))+1).toISOString());
-    if(after!==null)feltIntensity=Math.max(feltIntensity??0,feltIntensityOf(after,{concerned}));
+    if(after!==null)feltIntensity=Math.max(feltIntensity??0,feltIntensityOf(after,{concerned}),moodMoved(before,after));
     attention=experienceStore.recordThreadEncounterAttention({
       threadId:thread.threadId,
       encounterRef:encounterStory.encounterId,

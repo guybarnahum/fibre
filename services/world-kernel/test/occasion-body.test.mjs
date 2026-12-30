@@ -122,3 +122,26 @@ test("an occasion in the World is met by the Thread's own Body and what it did t
     unread.close();
   }
 });
+
+test("a moment of the world that delighted the Thread lifts its mood and weighs as much as it moved it", async () => {
+  const w = world("delight");
+  try {
+    let stamped = null;
+    const experienceStore = new Proxy(w.experienceStore, { get(target, prop) {
+      if (prop === "recordThreadEncounterAttention") return (candidate) => { stamped = candidate.feltIntensity ?? null;
+        return target.recordThreadEncounterAttention(candidate); };
+      return target[prop];
+    } });
+    const delighted = { provider: "fixture", modelId: "fixture-attention", async invoke() {
+      return { output: { outcome: "noticed", experienceText: "Music spilled out of the café and I stopped to listen.", passedReason: null,
+        safety: null, newToMe: "nothing_new", moment: "delighted" }, provenance: { provider: "fixture", modelId: "fixture-attention" } };
+    } };
+    await admitEncounterAttention({ thread: w.thread, situation: w.here, encounterStory: story,
+      experienceStore, modelAdapter: delighted, livedNowStore: w.livedNowStore, memoryStore: null });
+    const kept = w.real.listLiveHappenings(w.thread.threadId, null, { since: "2026-12-21T00:00:00.000Z", before: "2026-12-23T00:00:00.000Z" });
+    assert.deepEqual(kept.map((item) => [item.subject, item.happened]), [["self", "delighted"]]);
+    assert.ok(stamped > 0, `a delighting moment is not weightless: ${stamped}`);
+  } finally {
+    w.close();
+  }
+});

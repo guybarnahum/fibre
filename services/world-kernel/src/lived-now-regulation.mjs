@@ -22,7 +22,7 @@ import { wearinessOf } from "./engagement.mjs";
 import { latelyLivedByFamily, othersInMind, vicariousMoodMoments } from "./vicarious.mjs";
 import { closureMoodMoments, closureOf, contentmentOf } from "./reading-closure.mjs";
 import { competenceLevel, latelyLearned, learningMoments, noveltyLevel, unfinishedLearning } from "./knowledge.mjs";
-import { livedOutLevel } from "./lived-out.mjs";
+import { livedOut } from "./lived-out.mjs";
 import { repeatedGroundName } from "./repeated-ground.mjs";
 import { standingPercept } from "#core/src/regard.mjs";
 import { inheritedLocus } from "#core/src/inherited-locus.mjs";
@@ -244,13 +244,24 @@ function selfOf({thread,experienceStore,at,readCache=null}){
 // ADR-0044), that spilled into a general tone (dry-run:mood-feeders).
 // A memory of someone brings back a little of the joy of them (core's reminded_of).
 const REMINDED_JOY=HAPPENINGS.reminded_of.self.joy;
+// How the world's moments touched it, in its own reading (Dec 30): among
+// people to that side of its mood, alone to what it was doing.
+function momentMoodMoments({experienceStore,threadId,at}){
+  if(typeof experienceStore?.listLiveHappenings!=="function")return {people:[],doing:[]};
+  const since=new Date(Date.parse(at)-7*86_400_000).toISOString();
+  const moments=experienceStore.listLiveHappenings(threadId,null,{since,before:at,limit:96})
+    .filter(item=>item.subject==="self"&&HAPPENINGS[item.happened]?.self?.moment!==undefined)
+    .map(item=>({at:item.at,value:HAPPENINGS[item.happened].self.moment,people:item.channel==="met"}));
+  return {people:moments.filter(item=>item.people),doing:moments.filter(item=>!item.people)};
+}
 function moodFor({thread,experienceStore,at,self,memoryJoy=[],lately={}}){
   const attachmentLocus=locusOf(thread,"attachment_proximity");
+  const moments=momentMoodMoments({experienceStore,threadId:thread.threadId,at});
   const mood=moodOf({
-    people:[...(self?.felt??[]),...memoryJoy,
+    people:[...(self?.felt??[]),...memoryJoy,...moments.people,
       ...talkMoodMoments({experienceStore,threadId:thread.threadId,at}),
       ...vicariousMoodMoments({experienceStore,threadId:thread.threadId,at,attachmentLocus,lately})],
-    doing:[...learningMoments({experienceStore,threadId:thread.threadId,at}),
+    doing:[...learningMoments({experienceStore,threadId:thread.threadId,at}),...moments.doing,
       ...closureMoodMoments({experienceStore,threadId:thread.threadId,at,attachmentLocus})],
     at,moodLocus:locusOf(thread,"mood")});
   return mood.level===0&&mood.baseline===0?null:mood;
@@ -547,8 +558,9 @@ export function livedRegulationForLivedHistory({
   const {novelty=continuity.grounded?0:undefined,competence,unfinished,lately,bookBonds=[],closure=null,titles={}}=learningOf({thread,experienceStore:store,at:asOf});
   // The pull outward is eased by life lived out in the world, by its Body's
   // own measure, never by what was new (Article XIV).
-  const lived=store===null?undefined:livedOutLevel({experienceStore:store,livedNowStore,threadId:thread.threadId,at:asOf,
+  const livedNow=store===null?undefined:livedOut({experienceStore:store,livedNowStore,threadId:thread.threadId,at:asOf,
     persistence:locusOf(thread,"exploration",development)?.persistence??0});
+  const lived=livedNow?.level;
   const ambience=store===null?null:ambiencePercept({thread,experienceStore:store,currentSituation,asOf});
   const others=store===null?[]:othersFor({thread,experienceStore:store,at:asOf,lately:livedLately});
   // How predictable the people here, this place, and active commitments have been (ADR-0050).
@@ -580,7 +592,7 @@ export function livedRegulationForLivedHistory({
       ...(ambience?.environment==null?{}:{environment:ambience.environment}),
       ...(ambience===null||ambience.sensoryLoad===0?{}:{internal:{sensoryLoad:ambience.sensoryLoad}}),
       exploration:{
-        ...(lived!==undefined?{lived}:novelty===undefined?{}:{novelty}),
+        ...(lived!==undefined?{lived,livedFresh:livedNow.fresh}:novelty===undefined?{}:{novelty}),
         ...(people?.exploration??{}),
         ...(weariness>0?{weariness}:{}),
       },
