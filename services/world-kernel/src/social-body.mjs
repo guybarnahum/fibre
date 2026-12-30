@@ -580,9 +580,15 @@ export function missingMoments({experienceStore,memoryStore=null,threadId,at}){
   }});
 }
 
-// What one turn of talk (or one message) with a person costs this Body.
-export function exposureCost({knowing=0,staleness=0,trust=0,kind="conversation"}){
-  return TURN_COST*(BASE_EFFORT+(1-knowing)+STALE_COST*staleness+EXPECTED_HARM*(1-trust))*(kind==="message"?MESSAGE_WEIGHT:1);
+// What one turn of talk (or one message) with a person costs this Body. The
+// base effort of talk is owed by the inherited way it restores (social_energy
+// genes): a Body that "gathers strength from the next exchange rather than
+// from quiet" owes none; what the unknown and the unsafe cost it stays
+// (moments-1 dry run, Dec 30: company Bodies were the most worn by talk).
+const TALK_EFFORT=Object.freeze({company:0});
+export function exposureCost({knowing=0,staleness=0,trust=0,kind="conversation",way=null}){
+  return TURN_COST*(BASE_EFFORT*(TALK_EFFORT[way]??1)+(1-knowing)+STALE_COST*staleness+EXPECTED_HARM*(1-trust))
+    *(kind==="message"?MESSAGE_WEIGHT:1);
 }
 
 // Depletion after a run of exposures, recovering between them and after the
@@ -596,7 +602,7 @@ export function socialDepletion(exposures,{asOf}){
 
 // The battery as World knows it at asOf, from the last half-day of lived talk
 // and messages; null when there was none.
-export function socialEnergyEvidence({threadId,experienceStore,asOf,trustLocus=null,regardFor=null}){
+export function socialEnergyEvidence({threadId,experienceStore,asOf,trustLocus=null,regardFor=null,way=null}){
   const since=new Date(Date.parse(asOf)-WINDOW_MS).toISOString();
   const exposures=experienceStore.listSocialExposures(threadId,{since,until:asOf});
   if(exposures.length===0)return null;
@@ -608,7 +614,7 @@ export function socialEnergyEvidence({threadId,experienceStore,asOf,trustLocus=n
     return known.get(otherThreadId);
   };
   const depletion=socialDepletion(exposures.map(item=>({at:item.at,turns:item.turns,
-    cost:exposureCost({...regard(item.otherThreadId),kind:item.kind})})),{asOf});
+    cost:exposureCost({...regard(item.otherThreadId),kind:item.kind,way})})),{asOf});
   return Object.freeze({depletion:rounded(depletion),
     evidenceRefs:Object.freeze(exposures.slice(0,4).map(item=>item.ref))});
 }
@@ -618,7 +624,7 @@ export function socialEnergyEvidence({threadId,experienceStore,asOf,trustLocus=n
 // Going over ground this Body is weary of costs a little more (S5b).
 // Weariness and frustration each make every turn cost a little more: less
 // patience for the same, and for anyone.
-export function conversationDepletion({start,turns,knowing=0,staleness=0,trust=0,weariness=0,frustration=0}){
-  return Math.min(1,(start?.depletion??0)+turns*(exposureCost({knowing,staleness,trust})
+export function conversationDepletion({start,turns,knowing=0,staleness=0,trust=0,weariness=0,frustration=0,way=null}){
+  return Math.min(1,(start?.depletion??0)+turns*(exposureCost({knowing,staleness,trust,way})
     +0.6*(weariness+frustration)*TURN_COST));
 }

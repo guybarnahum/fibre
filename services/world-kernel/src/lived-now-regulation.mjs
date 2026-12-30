@@ -224,9 +224,9 @@ function locusOf(thread,family,development=null){
 // The loci the social Body reads, for an operator's view of it.
 export function socialBodyLoci(thread){
   return Object.freeze({trust:locusOf(thread,"trust"),standing:locusOf(thread,"standing"),
-    exploration:locusOf(thread,"exploration"),attachment:locusOf(thread,"attachment_proximity"),mood:locusOf(thread,"mood")});
+    exploration:locusOf(thread,"exploration"),attachment:locusOf(thread,"attachment_proximity"),mood:locusOf(thread,"mood"),way:wayOf(thread)});
 }
-const trustLocus=(thread)=>locusOf(thread,"trust");
+const trustLocus=(thread)=>locusOf(thread,"trust"),wayOf=(thread)=>locusOf(thread,"social_energy")?.orientation??null;
 const standingLocus=(thread)=>locusOf(thread,"standing");
 // How weary this Body is of what it has been going over (S5b).
 const wearyOf=({thread,experienceStore,at})=>wearinessOf({experienceStore,threadId:thread.threadId,at,
@@ -541,7 +541,7 @@ export function livedRegulationForLivedHistory({
     threadId:thread.threadId,currentSituation,livedNowStore,experienceStore:store,asOf,thread,notBefore:lifeEpoch,readCache:cache,
   });
   const socialEnergy=store===null?null:socialEnergyEvidence({
-    threadId:thread.threadId,experienceStore:store,asOf,trustLocus:trustLocus(thread),
+    threadId:thread.threadId,experienceStore:store,asOf,trustLocus:trustLocus(thread),way:wayOf(thread),
     regardFor:(otherThreadId)=>regardForThread({thread,otherThreadId,experienceStore:store,at:asOf,readCache:cache}),
   });
   // Where it feels it stands among the people it knows (ADR-0037), and how
@@ -639,7 +639,7 @@ export function socialBodyInConversation({thread,start,regard,turns,asOf,other,s
     ...(learning.novelty===undefined?{}:{novelty:learning.novelty})};
   return withTitles(evaluateIntrinsicRegulation({threadId:thread.threadId,where:"conversation",
     perceptFrame:{asOf,evidenceRefs,
-      socialEnergy:{depletion:conversationDepletion({start,turns,...regard,weariness,
+      socialEnergy:{depletion:conversationDepletion({start,turns,...regard,weariness,way:wayOf(thread),
         frustration:self?.frustration?.level??0}),evidenceRefs},
       ...people,...standingFrame({self,people:{standingPeople,urgeTriggers}}),...moodFrame(mood,self),
       ...(Object.keys(exploration).length===0?{}:{exploration}),...masteryPercept(learning)},
@@ -657,7 +657,7 @@ export function socialBodyBeforeTalk({thread,otherThreadId,experienceStore,asOf,
   const self=selfOf({thread,experienceStore:store,at:asOf,readCache:cache});
   const mood=moodFor({thread,experienceStore:store,at:asOf,self});
   return {
-    start:socialEnergyEvidence({threadId:thread.threadId,experienceStore:store,asOf,trustLocus:trustLocus(thread),
+    start:socialEnergyEvidence({threadId:thread.threadId,experienceStore:store,asOf,trustLocus:trustLocus(thread),way:wayOf(thread),
       regardFor:(id)=>regardForThread({thread,otherThreadId:id,experienceStore:store,at:asOf,readCache:cache})}),
     regard:regardWithDoors({thread,otherThreadId,experienceStore:store,at:asOf,readCache:cache}),
     self,
@@ -718,8 +718,7 @@ function frameForSituation({ thread, situation, livedNowStore, experienceStore }
           threadId:thread.threadId,currentSituation:situation,livedNowStore,experienceStore,thread,
         })??undefined,
         socialEnergy:socialEnergyEvidence({
-          threadId:thread.threadId,experienceStore,asOf:situation.establishedAt,
-          trustLocus:trustLocus(thread),
+          threadId:thread.threadId,experienceStore,asOf:situation.establishedAt,trustLocus:trustLocus(thread),way:wayOf(thread),
         })??undefined,
       }),
     },

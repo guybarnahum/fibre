@@ -103,6 +103,14 @@ const TALKED=Object.freeze(["turn","sitting"]);
 // draining one (e4 rehearsal, Dec 29: 99 of 127 occasions read nothing new
 // left 40 of 50 plans and every live turn weary).
 const OCCASIONS=Object.freeze(["occasion","occasion_with_people"]);
+// Reflecting on a stretch of its life re-reads what it already read as it
+// lived it: what it found new there eases weariness, but finding little new
+// does not weary it again (moments-2, Dec 30: reflections read nothing_new
+// were most of every live turn's weariness, median 0.35 vs 0.12 without;
+// Article XIV: whether a day was new is not what it was worth).
+const REFLECTION="reflection";
+const wearies=(item)=>!(OCCASIONS.includes(item.sourceKind)&&item.reading==="nothing_new")
+  &&!(item.sourceKind===REFLECTION&&WEIGHT[item.reading]>0);
 export const turnOf=(reading)=>Number(String(reading.sourceRef??"").split(":").at(-1))||0;
 export function talksOf(readings){
   const talks=new Map();
@@ -125,8 +133,7 @@ export function wearinessLevel({experienceStore,threadId,at,persistence=0}){
   const halfLife=inheritedHalfLife(WEARINESS_HALF_LIFE_HOURS*HOUR_MS,persistence);
   const level=bodyLevel({at,
     events:[...habituationEvents({experienceStore,threadId,at}),
-      ...readings.filter(item=>!TALKED.includes(item.sourceKind)&&WEIGHT[item.reading]!==undefined
-        &&!(OCCASIONS.includes(item.sourceKind)&&item.reading==="nothing_new"))
+      ...readings.filter(item=>!TALKED.includes(item.sourceKind)&&WEIGHT[item.reading]!==undefined&&wearies(item))
         .map(item=>({at:item.at,size:WEIGHT[item.reading]})),
       ...talksOf(readings.filter(item=>WEIGHT[item.reading]!==undefined)).map(({at:when,readings:turns})=>({at:when,
         size:(Math.min(...turns.map(item=>WEIGHT[item.reading]))+WEIGHT[turns.at(-1).reading])/2})),

@@ -100,7 +100,7 @@ export function bodyObservatory({thread,experienceStore,memoryStore=null,at,name
       ...(learning===null?{}:{novelty:round(learning.novelty),competence:round(learning.competence),
         lifted:learning.lifted,noveltyHunger:round(learning.noveltyHunger),share:round(learning.share),
         liftFelt:felt.lift!==null,shareFelt:felt.share!==null}),
-      battery:round(socialEnergyEvidence({threadId,experienceStore:records,asOf:instant,trustLocus:loci.trust})?.depletion??0),
+      battery:round(socialEnergyEvidence({threadId,experienceStore:records,asOf:instant,trustLocus:loci.trust,way:loci.way})?.depletion??0),
       weariness:round(weariness.level),wearinessBaseline:round(weariness.baseline),
       self:round(standing.self),gap:standing.gap===null?null:round(standing.gap),
       frustration:round(standing.frustration.level),frustrationBaseline:round(standing.frustration.baseline),

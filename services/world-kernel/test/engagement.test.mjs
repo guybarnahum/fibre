@@ -8,7 +8,7 @@ import { decodeMeaning as decode, encodeMeaning } from "../src/meaning-vectors.m
 import { feltSocialBody } from "../src/interoceptive-cognition.mjs";
 import { livedRegulationForLivedHistory } from "../src/lived-now-regulation.mjs";
 import { runThreadLiveSocialEncounter } from "../src/lived-social-live-encounter.mjs";
-import { conversationDepletion } from "../src/social-body.mjs";
+import { conversationDepletion, exposureCost } from "../src/social-body.mjs";
 
 const AT = "2026-11-12T12:00:00.000Z";
 const hoursBefore = (hours) => new Date(Date.parse(AT) - hours * 3_600_000).toISOString();
@@ -158,12 +158,11 @@ test("an unremarkable occasion noticed in passing does not weary; one that broug
     listEngagementReadings:() => readings.map((reading, i) => ({ reading, sourceKind, at:hoursBefore(i + 1) })) } }).level;
   assert.equal(of("occasion", ["nothing_new", "nothing_new", "nothing_new"]), 0);
   assert.equal(of("occasion_with_people", ["nothing_new", "nothing_new"]), 0);
-  assert.ok(of("reflection", ["nothing_new", "nothing_new", "nothing_new"]) > 0, "a day thought over as nothing new still wearies");
-  const store = { listEngagementReadings:() => [
-    { reading:"new", sourceKind:"occasion", at:hoursBefore(1) },
-    ...["nothing_new", "nothing_new", "nothing_new"].map((reading, i) => ({ reading, sourceKind:"reflection", at:hoursBefore(i + 2) })),
-  ] };
-  assert.ok(wearinessLevel({ threadId:"thr_self", at:AT, experienceStore:store }).level < of("reflection", ["nothing_new", "nothing_new", "nothing_new"]));
+  assert.equal(of("reflection", ["nothing_new", "nothing_new", "nothing_new"]), 0, "a day thought over as nothing new wearied it again");
+  const talk = (extra) => wearinessLevel({ threadId:"thr_self", at:AT, experienceStore:{ listEngagementReadings:() => [...extra,
+    ...["nothing_new", "nothing_new"].map((reading, i) => ({ reading, sourceKind:"turn", sourceRef:`live:thr_self:${hoursBefore(3)}:${i}`,
+      at:hoursBefore(3) }))] } }).level;
+  assert.ok(talk([{ reading:"new", sourceKind:"occasion", at:hoursBefore(1) }]) < talk([]), "an occasion that brought something new did not ease it");
 });
 
 test("a moment that delighted it eases weariness, one that irritated it wears on it; a talk counts once (Article XIV)", () => {
@@ -177,4 +176,22 @@ test("a moment that delighted it eases weariness, one that irritated it wears on
   assert.ok(level(moments("delighted", 1)) < plain, "a talk that delighted it did not ease its weariness");
   assert.ok(level(moments("irritated", 1)) > plain, "a talk that irritated it did not wear on it");
   assert.equal(level(moments("delighted", 3)), level(moments("delighted", 1)), "a talk's moments counted turn by turn");
+});
+
+test("reflecting on a day it found little new in does not weary it again; what it found new there still eases it", () => {
+  const at = "2026-12-30T12:00:00.000Z";
+  const level = (readings) => wearinessLevel({ threadId:"thr_w", at, experienceStore:{
+    listEngagementReadings:() => readings.map((reading, i) => ({ readingId:`r${i}`, reading, sourceKind:"reflection",
+      sourceRef:`con_${i}`, at:new Date(Date.parse(at) - (i + 1) * 3_600_000).toISOString() })) } }).level;
+  assert.equal(level(["nothing_new", "nothing_new", "some_new"]), 0, "a reflection that found little new wearied it");
+  assert.ok(level(["new"]) <= 0, "a reflection that found something new did not ease it");
+});
+
+test("a Body that gathers strength from the next exchange owes talk no base effort; the unknown and the unsafe still cost it", () => {
+  const friend = { knowing:1, staleness:0, trust:1 }, stranger = { knowing:0, staleness:0, trust:0 };
+  assert.ok(exposureCost({ ...friend, way:"company" }) < exposureCost({ ...friend, way:"solitude" }) / 4,
+    "talk with a friend cost a company Body as much as a solitary one");
+  assert.ok(exposureCost({ ...stranger, way:"company" }) > exposureCost({ ...friend, way:"solitude" }),
+    "a stranger cost a company Body nothing");
+  assert.equal(exposureCost({ ...friend, way:"quiet_company" }), exposureCost(friend), "other ways of restoring changed");
 });
