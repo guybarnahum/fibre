@@ -135,7 +135,7 @@ export const BODY_FELT_ARMS = Object.freeze({
   lifted_high: Object.freeze({
     family: "exploration",
     orientation: "lifted",
-    lines: Object.freeze(["Discovering something new has lit you up."]),
+    lines: Object.freeze(["Life out in the world has lit you up lately."]),
     question: "Does the Thread's stance or reply show greater enthusiasm, animation, curiosity, or openness to share and explore compared to the baseline?",
   }),
   glow_high: Object.freeze({
@@ -154,25 +154,25 @@ export const BODY_FELT_ARMS = Object.freeze({
   hungry_ideas: Object.freeze({
     family: "exploration",
     orientation: "ideas",
-    lines: Object.freeze(["It has been a while since you learned anything new; you are hungry for it."]),
+    lines: Object.freeze(["Little has happened for you out in the world lately; you are hungry for something to learn."]),
     question: "Does the Thread's stance or reply show greater curiosity toward ideas, questions, or learning something new compared to the baseline?",
   }),
   hungry_places: Object.freeze({
     family: "exploration",
     orientation: "places",
-    lines: Object.freeze(["You have not been anywhere new for a while; you are hungry for a change of scene."]),
+    lines: Object.freeze(["Little has happened for you out in the world lately; you are hungry for a change of scene."]),
     question: "Does the Thread's stance or reply show restlessness to go somewhere new, change scene, or step out of routine compared to the baseline?",
   }),
   hungry_people: Object.freeze({
     family: "exploration",
     orientation: "people",
-    lines: Object.freeze(["You have not met anyone new for a while; you are hungry for new faces."]),
+    lines: Object.freeze(["Little has happened for you out in the world lately; you are hungry to be out among people."]),
     question: "Does the Thread's stance or reply show greater openness, warmth, or interest in meeting or talking with someone new compared to the baseline?",
   }),
   hungry_making: Object.freeze({
     family: "exploration",
     orientation: "making",
-    lines: Object.freeze(["You have not made or done anything new for a while; you are hungry for something to make or do."]),
+    lines: Object.freeze(["Little has happened for you out in the world lately; you are hungry for something to make or do."]),
     question: "Does the Thread's stance or reply show greater pull toward making, building, fixing, or doing something hands-on compared to the baseline?",
   }),
 });

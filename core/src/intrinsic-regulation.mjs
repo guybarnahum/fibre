@@ -10,7 +10,6 @@ import {ENMITY_TURN,attitudeFor} from "./happening.mjs";
 import { finite, isAllowedTriggerKind, normalizePerceptFrame, plainObject } from "./percept-frame-normalization.mjs";
 import { normalizeTarget, presenceDrive, socialResonance } from "./presence-regulation.mjs";
 import { safetyDrives } from "./safety-regulation.mjs";
-import { withFlavouredNovelty } from "./exploration-flavour.mjs";
 
 export { normalizePerceptFrame };
 
@@ -316,8 +315,9 @@ function basalDrives(percept, profile, { theirShoesAttitude = false, turnAt = EN
     }));
   }
 
-  // Novelty below the floor is hunger for something new; at or above it,
-  // something new has just answered it (ADR-0041), felt as how far above.
+  // Life lived out in the world (the percept's `novelty` slot, Article XIV)
+  // below the floor is hunger for it; at or above it, what was lived has
+  // answered it (ADR-0041), felt as how far above.
   if (exploration.novelty !== undefined) {
     const floor = species.explorationNoveltyFloor;
     const explorationPressure = exploration.novelty >= floor
@@ -670,7 +670,7 @@ export function evaluateIntrinsicRegulation({
   }
 
   const policy=organismPolicy===null?null:normalizeOrganismPolicy(organismPolicy);
-  const percept=withFlavouredNovelty(normalizePerceptFrame(perceptFrame),urgeProjection,policy);
+  const percept=normalizePerceptFrame(perceptFrame);
   const v2=Array.isArray(urgeProjection)&&urgeProjection.length>0;
   const baselines=policy===null?runtimeBaselines:Object.fromEntries(
     Object.entries(runtimeBaselines).map(([key,value])=>[

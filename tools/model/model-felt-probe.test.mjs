@@ -97,7 +97,7 @@ test("BODY_FELT_ARMS defines non-prescriptive felt lines for stability, G4 prote
   const hungryArms = ["hungry_ideas", "hungry_places", "hungry_people", "hungry_making"];
   for (const armId of hungryArms) {
     const [line] = renderBodyFeltLines(armId);
-    assert.match(line, /hungry for/u, `${armId} must match live-turn hungry filter`);
+    assert.match(line, /hungry for |hungry to be out/u, `${armId} must match live-turn hungry filter`);
   }
   const g4 = renderBodyFeltLines("protective_unease", { caredFor: "Selam", doer: "this visitor" });
   assert.deepEqual(g4, ["You are uneasy for Selam in dealing with this visitor."]);

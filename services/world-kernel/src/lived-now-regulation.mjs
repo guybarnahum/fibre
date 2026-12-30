@@ -21,7 +21,8 @@ import { regulationOrganismTrace } from "./regulation-cycle.mjs";
 import { wearinessOf } from "./engagement.mjs";
 import { latelyLivedByFamily, othersInMind, vicariousMoodMoments } from "./vicarious.mjs";
 import { closureMoodMoments, closureOf, contentmentOf } from "./reading-closure.mjs";
-import { competenceLevel, latelyLearned, learningMoments, noveltyByFlavour, noveltyLevel, unfinishedLearning } from "./knowledge.mjs";
+import { competenceLevel, latelyLearned, learningMoments, noveltyLevel, unfinishedLearning } from "./knowledge.mjs";
+import { livedOutLevel } from "./lived-out.mjs";
 import { repeatedGroundName } from "./repeated-ground.mjs";
 import { standingPercept } from "#core/src/regard.mjs";
 import { inheritedLocus } from "#core/src/inherited-locus.mjs";
@@ -435,7 +436,6 @@ function learningOf({thread,experienceStore,at}){
     // What each book on its mind is called.
     titles,
     novelty:noveltyLevel({experienceStore,threadId:thread.threadId,at,persistence:locusOf(thread,"exploration")?.persistence??0}),
-    noveltyByFlavour:noveltyByFlavour({experienceStore,threadId:thread.threadId,at,persistence:locusOf(thread,"exploration")?.persistence??0}),
     competence:competenceLevel({experienceStore,threadId:thread.threadId,at,persistence:locusOf(thread,"mastery_itch")?.persistence??0}),
     unfinished,
     lately:latelyLearned({experienceStore,threadId:thread.threadId,at,readings}),
@@ -544,7 +544,11 @@ export function livedRegulationForLivedHistory({
     experienceStore:store,threadId:thread.threadId,at:asOf,self,bonds:people?.bonds??[],trust:people?.trust??[],
   });
   const mood=store===null?null:moodFor({thread,experienceStore:store,at:asOf,self,memoryJoy:people?.memoryJoy??[],lately:livedLately});
-  const {novelty=continuity.grounded?0:undefined,noveltyByFlavour:byFlavour=null,competence,unfinished,lately,bookBonds=[],closure=null,titles={}}=learningOf({thread,experienceStore:store,at:asOf});
+  const {novelty=continuity.grounded?0:undefined,competence,unfinished,lately,bookBonds=[],closure=null,titles={}}=learningOf({thread,experienceStore:store,at:asOf});
+  // The pull outward is eased by life lived out in the world, by its Body's
+  // own measure, never by what was new (Article XIV).
+  const lived=store===null?undefined:livedOutLevel({experienceStore:store,livedNowStore,threadId:thread.threadId,at:asOf,
+    persistence:locusOf(thread,"exploration",development)?.persistence??0});
   const ambience=store===null?null:ambiencePercept({thread,experienceStore:store,currentSituation,asOf});
   const others=store===null?[]:othersFor({thread,experienceStore:store,at:asOf,lately:livedLately});
   // How predictable the people here, this place, and active commitments have been (ADR-0050).
@@ -560,7 +564,7 @@ export function livedRegulationForLivedHistory({
   const safety=store===null?null:safetyPercept({experienceStore:store,livedNowStore,threadId:thread.threadId,currentSituation,at:asOf,
     persistence:locusOf(thread,"safety_threat",development)?.persistence??0,readCache:cache});
   if(!continuity.grounded&&contact===null&&socialEnergy===null&&people===null&&self?.gap==null&&!pushed
-    &&weariness===0&&novelty===undefined&&competence===0&&unfinished.length===0&&mood===null&&ambience===null
+    &&weariness===0&&novelty===undefined&&lived===undefined&&competence===0&&unfinished.length===0&&mood===null&&ambience===null
     &&others.length===0&&bookBonds.length===0&&(closure===null||(closure.works.length===0&&closure.understood===0))
     &&stability.length===0&&safety===null)return null;
   const frame=evaluateIntrinsicRegulation({threadId:thread.threadId,where:"lived history",
@@ -576,8 +580,7 @@ export function livedRegulationForLivedHistory({
       ...(ambience?.environment==null?{}:{environment:ambience.environment}),
       ...(ambience===null||ambience.sensoryLoad===0?{}:{internal:{sensoryLoad:ambience.sensoryLoad}}),
       exploration:{
-        ...(novelty===undefined?{}:{novelty}),
-        ...(byFlavour===null?{}:{noveltyByFlavour:byFlavour}),
+        ...(lived!==undefined?{lived}:novelty===undefined?{}:{novelty}),
         ...(people?.exploration??{}),
         ...(weariness>0?{weariness}:{}),
       },

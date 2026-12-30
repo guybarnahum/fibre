@@ -345,18 +345,20 @@ const WEARY=Object.freeze({
   places:"You have had enough of this for now; a change of scene would be welcome.",
   making:"You have had enough of this for now; you would rather do or make something.",
 });
-const WEARY_ANY="You have had enough of this for now; something new would be welcome.";
-// Novelty (ADR-0041): below the floor, hunger for something new, as this
-// Body seeks it; above it, the lift of something new just found.
+const WEARY_ANY="You have had enough of this for now; something else would be welcome.";
+// The pull outward (ADR-0041; Article XIV): below the floor, little life
+// lived out in the world lately, and the hunger for it, named by where this
+// Body is inherited to look; above it, the lift of what was lived.
+const LITTLE_LIVED="Little has happened for you out in the world lately";
 const HUNGRY=Object.freeze({
-  ideas:"It has been a while since you learned anything new; you are hungry for it.",
-  places:"You have not been anywhere new for a while; you are hungry for a change of scene.",
-  people:"You have not met anyone new for a while; you are hungry for new faces.",
-  making:"You have not made or done anything new for a while; you are hungry for something to make or do.",
+  ideas:`${LITTLE_LIVED}; you are hungry for something to learn.`,
+  places:`${LITTLE_LIVED}; you are hungry for a change of scene.`,
+  people:`${LITTLE_LIVED}; you are hungry to be out among people.`,
+  making:`${LITTLE_LIVED}; you are hungry for something to make or do.`,
 });
-const HUNGRY_ANY="Nothing new has come your way for a while; you are hungry for something new.";
-const LIFTED=Object.freeze([[0.1,null],[0.35,"Something new you came across has lifted you."],
-  [1.01,"Discovering something new has lit you up."]]);
+const HUNGRY_ANY=`${LITTLE_LIVED}; you are hungry for life.`;
+const LIFTED=Object.freeze([[0.1,null],[0.35,"Something you lived lately has lifted you."],
+  [1.01,"Life out in the world has lit you up lately."]]);
 // The pull to tell (ADR-0041), as strong as it is: a faint one is not felt
 // as a lift. When it is felt, what it last learned from is named, so the
 // pull has something to tell.
@@ -578,7 +580,7 @@ export function feltOnBooks(regulationFrame,{nearer=new Set(),other=new Set()}={
   if(wearyOf(regulationFrame)===null)return new Map();
   const ground=regulationFrame.repeatedGround,hungry=learningFelt(regulationFrame).hungry!==null;
   return new Map([...[...nearer].map(ref=>[ref,`More of ${ground}, which you have had your fill of for now.`]),
-    ...[...other].map(ref=>[ref,`Something other than ${ground}${hungry?", and you are hungry for something new":""}.`])]);
+    ...[...other].map(ref=>[ref,`Something other than ${ground}${hungry?", and you are hungry for something else":""}.`])]);
 }
 // And on the places it could go today (C3, E4c): places-felt.mjs.
 export { feltOnPlaces } from "./places-felt.mjs";
@@ -729,9 +731,9 @@ const LIVE_BODY_RULES=Object.freeze([
   // in a rehearsed week, though felt for days.
   {kind:"curious",priority:87,rx:/still new to you|you wonder how they are|what has happened in their life|what has been happening in their life|know little of their life/u},
   {kind:"vicarious",priority:85,rx:/afraid for |heart goes out to |galls you |not sorry to see |glad for |sorry for |sting as if|uneasy for /u},
-  {kind:"hungry",priority:80,rx:/hungry for |miss company|little real company|badly want company|You miss /u},
+  {kind:"hungry",priority:80,rx:/hungry for |hungry to be out|miss company|little real company|badly want company|You miss /u},
   {kind:"share",priority:60,rx:/Something has lifted you; you want to tell|Something you came across is still with you|on your mind:/u},
-  {kind:"lift",priority:45,rx:/Discovering something new has lit you up|Something new you came across has lifted you/u},
+  {kind:"lift",priority:45,rx:/Life out in the world has lit you up|Something you lived lately has lifted you/u},
   {kind:"mastery",priority:40,rx:/Getting deeper into something you know|Going further in what you know/u},
   {kind:"promising",priority:35,rx:/They tend to bring you something new/u},
   {kind:"valued",priority:30,rx:/People value you more|It warms you that they took notice|good spirits|high spirits|going well for you lately|lighter today/u},

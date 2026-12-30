@@ -28,7 +28,7 @@ test("the same moment is felt by each Body as its genes make it: a sting, throug
 
 test("something new lifts it; doing it well again goes deeper; regard is felt toward the one who showed it", () => {
   const first = livedMoment({ at, episodeRef: "ep_1", firstTime: true, organismPolicy: policy });
-  assert.ok(first.felt.some((line) => /Something new you came across has lifted you|Discovering something new/u.test(line)));
+  assert.ok(first.felt.some((line) => /Something you lived lately has lifted you|Life out in the world has lit you up/u.test(line)));
   const again = livedMoment({ at, episodeRef: "ep_2", deeper: true, organismPolicy: policy,
     happenings: [{ happened: "achieved", to: "self", by: "self" }, { happened: "credited", to: "self", by: "Yared" }] });
   assert.ok(again.felt.some((line) => /deeper into something you know|Going further in what you know/u.test(line)), again.felt.join(" | "));

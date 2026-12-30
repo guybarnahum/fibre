@@ -83,12 +83,10 @@ function normalizeExploration(value = {}) {
     throw new TypeError("perceptFrame.exploration.unfamiliarPeople must list at most four people");
   }
   return {
-    novelty: optionalUnit("perceptFrame.exploration.novelty", value.novelty),
-    // What is new by flavour (places, people, ideas, making), weighed by the
-    // Body's own inherited flavour in the core (exploration-flavour.mjs).
-    noveltyByFlavour: value.noveltyByFlavour === undefined || value.noveltyByFlavour === null ? null
-      : Object.fromEntries(["places", "people", "ideas", "making"].map((flavour) =>
-        [flavour, optionalUnit(`perceptFrame.exploration.noveltyByFlavour.${flavour}`, value.noveltyByFlavour[flavour]) ?? 0])),
+    // Life lived out in the world lately, by its own Body's measure: what the
+    // exploration urge is eased by (Constitution, Article XIV: the catch, not
+    // the search). `novelty` is its older name, still accepted.
+    novelty: optionalUnit("perceptFrame.exploration.lived", value.lived ?? value.novelty),
     // Weariness of what this Thread has been going over, from its own
     // readings of how its recent exchanges held it.
     weariness: optionalUnit("perceptFrame.exploration.weariness", value.weariness) ?? 0,

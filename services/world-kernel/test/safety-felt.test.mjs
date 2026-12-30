@@ -24,6 +24,6 @@ test("a Thread the world hurt feels unsafe away from home, and steadied at a hom
   assert.ok(!home.some((line) => /on edge|do not feel safe|still shaken/u.test(line)), home.join(" | "));
   assert.ok(home.includes("Being home with them steadies you."), home.join(" | "));
   const live = liveTurnSocialBody([...away, "You feel at ease with your place among these people.",
-    "People value you more.", "Something new you came across has lifted you.", "Going further in what you know warms you."]);
+    "People value you more.", "Something you lived lately has lifted you.", "Going further in what you know warms you."]);
   assert.ok(live.some((line) => /do not feel safe|still shaken/u.test(line)), "being unsafe outranks warmer lines in a live turn");
 });

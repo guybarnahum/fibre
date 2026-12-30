@@ -20,7 +20,7 @@ test("liveTurnSocialBody suppresses static praise, stale lift on dull turns, and
     "You have had enough of friendly greetings for now; a change of scene would be welcome.",
     "Something has lifted you; you want to tell someone about it.",
     "It is \"Antiquities of the Jews\" on your mind: Jews, History - Ancient.",
-    "Discovering something new has lit you up.",
+    "Life out in the world has lit you up lately.",
     "Getting deeper into something you know is deeply satisfying right now.",
   ];
   const filtered = liveTurnSocialBody(flooded, { dull: true, spokenSoFar: 4 });
@@ -29,7 +29,7 @@ test("liveTurnSocialBody suppresses static praise, stale lift on dull turns, and
   assert.ok(filtered.includes("Time alone would restore you."));
   assert.ok(filtered.includes("You have had enough of friendly greetings for now; a change of scene would be welcome."));
   assert.ok(!filtered.some((line) => /feel at ease with your place/u.test(line)), "static PLACE.calm must not flood live turns");
-  assert.ok(!filtered.some((line) => /Discovering something new|Getting deeper into/u.test(line)), "stale lift/mastery must not contradict dull turns");
+  assert.ok(!filtered.some((line) => /Life out in the world has lit you up|Getting deeper into/u.test(line)), "stale lift/mastery must not contradict dull turns");
   assert.ok(!filtered.some((line) => /want to tell someone|on your mind:/u.test(line)), "self:share must stay quiet once tired or mid-talk");
 
   // Fresh opening turn (not tired, not dull, spokenSoFar=0) keeps self:share intact.
@@ -59,13 +59,13 @@ test("curiosity about the person reaches a tired live turn: it outranks wanting 
     "Talking is tiring you; you would rather wind this down soon.",
     "Livelier company would revive you more than quiet would.",
     "You have had enough of this for now; a change of scene would be welcome.",
-    "You have not met anyone new for a while; you are hungry for new faces.",
+    "Little has happened for you out in the world lately; you are hungry to be out among people.",
     "They are still new to you; you want to hear what has been happening in their life.",
   ];
   const kept = liveTurnSocialBody(lines, { spokenSoFar: 3 });
   assert.equal(kept.length, 4);
   assert.ok(kept.includes("They are still new to you; you want to hear what has been happening in their life."), "curiosity was dropped");
-  assert.ok(!kept.includes("You have not met anyone new for a while; you are hungry for new faces."));
+  assert.ok(!kept.includes("Little has happened for you out in the world lately; you are hungry to be out among people."));
   const catchingUp = liveTurnSocialBody([...lines.slice(0, 4), "It has been a long time since you were with them; you want to hear what has happened in their life."], { spokenSoFar: 3 });
   assert.ok(catchingUp.some((line) => /what has happened in their life/u.test(line)));
 });

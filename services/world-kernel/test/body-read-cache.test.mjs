@@ -547,9 +547,8 @@ test("world_person regard reaches the Body via regardWithDoors, and invalidateBo
     const learningBefore = counts.get("listLearning") ?? 0;
     const readingsBefore = counts.get("listThreadReadings") ?? 0;
     const engagementBefore = counts.get("listEngagementReadings") ?? 0;
-    const firstsBefore = counts.get("listRecentFirstsByFlavour") ?? 0;
     const regardBefore = counts.get("listPerceivedRegard") ?? 0;
-    assert.ok(learningBefore >= 1 && regardBefore >= 1 && engagementBefore >= 1 && firstsBefore >= 1);
+    assert.ok(learningBefore >= 1 && regardBefore >= 1 && engagementBefore >= 1);
 
     // Record a public correction by the mother during the occasion, then selectively invalidate regard + live happenings.
     const afterAt = "2026-12-22T09:30:00.001Z";
@@ -589,8 +588,6 @@ test("world_person regard reaches the Body via regardWithDoors, and invalidateBo
       "unchanged listThreadReadings stays cached across selective invalidation");
     assert.equal(counts.get("listEngagementReadings"), engagementBefore,
       "unchanged listEngagementReadings stays cached across +1 ms post-occasion reuse");
-    assert.equal(counts.get("listRecentFirstsByFlavour"), firstsBefore,
-      "unchanged listRecentFirstsByFlavour stays cached across +1 ms post-occasion reuse");
     assert.ok((counts.get("listPerceivedRegard") ?? 0) > regardBefore,
       "invalidated perceived regard was re-read from SQLite");
 

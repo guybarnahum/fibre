@@ -120,7 +120,7 @@ The e4 rehearsal showed what happens without this. The new places ran out (first
 
 The kinds it could bring are named in its own flavour. A sated Body feels no such lines. The Mind still chooses.
 
-**Still measured by newness: the hunger itself.** The exploration percept is eased by what was new (E1 novelty by flavour). By G's principle it should be eased by meaningful experience, with the flavour as where it is sought. That is a core change, proposed next with a dry run.
+**The hunger itself (Dec 30).** The exploration urge (the pull outward) is eased by life lived out in the world: each experience lived away from its own home (a public place, or someone else's home), by its felt intensity, faded at the novelty half-life its exploration persistence sets (`lived-out.mjs`; the core reads it as the exploration level). Life at home eases closeness and shelter, never the pull outward, so a warm home never holds it back. Its words name only where the Body looks: "Little has happened for you out in the world lately; you are hungry for a change of scene / to be out among people / for something to learn / for something to make or do / for life." Novelty by flavour (E1) is retired. Dry run on the e4c record (6-hourly samples): hungry 33% of the time against 9% under novelty, spread from 0% to 100% by how much each Thread lived out (Kadir, who met no one, 100%).
 
 **Cost:** one recent-situations read per plan (the Body already reads the readings and firsts), and a pure computation per place. No new model calls and no new storage.
 

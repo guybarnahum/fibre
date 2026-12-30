@@ -119,37 +119,6 @@ export function noveltyLevel({experienceStore,threadId,at,persistence=0}){
   return noveltyFrom({at,events,persistence});
 }
 
-// What was new to this Thread in the last week, by flavour of exploration
-// (exploration-and-caution E1), for the core to weigh by its inheritance:
-// ideas from what it discovered and books that felt new; people from talks that brought something new
-// and people first met; places from places, neighbourhoods and kinds of place
-// first been to; making from things first done. A kind of place never been to
-// is as new as a subject newly learned; any other first, as a talk that
-// brought something new.
-// A book sitting or a day thought over that felt new is new in ideas; any
-// other felt-new moment came in talk, with someone.
-const IDEA_SOURCES=new Set(["sitting","reflection"]);
-// An occasion that felt new with no one in it is new in places (E4).
-const PLACE_SOURCES=new Set(["occasion"]);
-const FIRST_NOVELTY=Object.freeze({place:NOVELTY_OF.new,neighbourhood:NOVELTY_OF.new,place_kind:NOVELTY_OF.discovery,
-  person:NOVELTY_OF.new,doing:NOVELTY_OF.new});
-export function noveltyByFlavour({experienceStore,threadId,at,persistence=0,cache=null}){
-  const since=weekBefore(at);
-  const firsts=experienceStore?.listRecentFirstsByFlavour?.(threadId,{since,until:at,limit:48,cache})??null;
-  const readings=experienceStore?.listEngagementReadings?.(threadId,{since,until:at,limit:96})??[];
-  const ofFirsts=(items)=>(items??[]).map(item=>({at:item.at,size:FIRST_NOVELTY[item.kind]??NOVELTY_OF.new}));
-  const level=(events)=>noveltyFrom({at,events,persistence});
-  const felt=readings.filter(item=>NOVELTY_OF[item.reading]!==undefined&&item.reading!=="discovery")
-    .map(item=>({at:item.at,size:NOVELTY_OF[item.reading],ideas:IDEA_SOURCES.has(item.sourceKind),places:PLACE_SOURCES.has(item.sourceKind)}));
-  return Object.freeze({
-    ideas:level([...learningOf({experienceStore,threadId,at}).filter(item=>item.learning==="discovery")
-      .map(item=>({at:item.at,size:NOVELTY_OF.discovery})),...felt.filter(item=>item.ideas)]),
-    people:level([...felt.filter(item=>!item.ideas&&!item.places),...ofFirsts(firsts?.people)]),
-    places:level([...felt.filter(item=>item.places),...ofFirsts(firsts?.places)]),
-    making:level(ofFirsts(firsts?.making)),
-  });
-}
-
 // What learning lately did for this Thread, as felt moments its mood takes
 // a share of (ADR-0038 B5): a subject new to it lifts it most, going deeper
 // in one it holds a little.

@@ -25,7 +25,7 @@ test("world:readout chain audit measures opaque IDs on standInsFor(input).input 
           liveInteraction: {
             body: [
               ...(tired ? ["Talking has begun to tire you a little."] : []),
-              "Discovering something new has lit you up.",
+              "Life out in the world has lit you up lately.",
               "Something has lifted you; you want to tell someone about it.",
               "You feel at ease with your place among these people.",
               "People value you more than you expected.",
