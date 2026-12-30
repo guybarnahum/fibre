@@ -8,6 +8,7 @@ import { zoneOffsetMs } from "#core/src/civil-time.mjs";
 import { assertPlainObject } from "./persistence-common.mjs";
 
 const DAYS = Object.freeze(["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]);
+const DAYS_IN_MONTH = Object.freeze([0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]);
 const CLOCK = /^([01]\d|2[0-3]):([0-5]\d)$/u;
 const HOUR_MS = 3_600_000, DAY_MS = 86_400_000;
 
@@ -27,7 +28,7 @@ function weekdays(name, value) {
 }
 
 // A window may run past midnight (19:00 to 03:00); it never runs a full day.
-function window(name, item, extra) {
+function window(name, item, extra, { allowCalendarDate = false } = {}) {
   assertPlainObject(name, item);
   const allowed = ["days", "from", "to", ...extra];
   for (const key of Object.keys(item)) {
@@ -35,6 +36,20 @@ function window(name, item, extra) {
   }
   const from = minutes(`${name} from`, item.from), to = minutes(`${name} to`, item.to);
   if (from === to) throw new TypeError(`${name} from and to must differ`);
+  const hasCalendar = allowCalendarDate && (item.month !== undefined || item.dayOfMonth !== undefined);
+  if (hasCalendar) {
+    if (item.days !== undefined || item.weekOfMonth !== undefined) {
+      throw new TypeError(`${name} cannot combine month/dayOfMonth with days or weekOfMonth`);
+    }
+    if (!Number.isInteger(item.month) || item.month < 1 || item.month > 12) {
+      throw new TypeError(`${name} month must be 1 to 12`);
+    }
+    const maxDay = DAYS_IN_MONTH[item.month];
+    if (!Number.isInteger(item.dayOfMonth) || item.dayOfMonth < 1 || item.dayOfMonth > maxDay) {
+      throw new TypeError(`${name} dayOfMonth must be 1 to ${maxDay} for month ${item.month}`);
+    }
+    return { month: item.month, dayOfMonth: item.dayOfMonth, from: item.from, to: item.to };
+  }
   return { days: weekdays(`${name} days`, item.days), from: item.from, to: item.to };
 }
 
@@ -60,7 +75,8 @@ export function normalizeVenueSchedule({ openingHours, programs } = {}) {
     }
     out.programs = programs.map((item, i) => {
       const name = `programs[${i}]`;
-      const base = window(name, item, ["what", "weekOfMonth", "evidenceRef"]);
+      const base = window(name, item, ["what", "weekOfMonth", "month", "dayOfMonth", "evidenceRef"],
+        { allowCalendarDate: true });
       const program = { what: text(`${name} what`, item.what), ...base };
       if (item.weekOfMonth !== undefined) {
         if (!Number.isInteger(item.weekOfMonth) || item.weekOfMonth < 1 || item.weekOfMonth > 5) {
@@ -95,9 +111,14 @@ export function programSittings(programs, { startAt, endAt }, timeZone, { minimu
   const lastLocal = endMs + offsetAt(timeZone, endMs);
   for (let day = Math.floor(firstLocal / DAY_MS) * DAY_MS - DAY_MS; day <= lastLocal; day += DAY_MS) {
     const date = new Date(day), weekday = date.getUTCDay();
+    const month = date.getUTCMonth() + 1, dayOfMonth = date.getUTCDate();
     for (const program of programs) {
-      if (!program.days.includes(weekday)) continue;
-      if (program.weekOfMonth !== undefined && Math.ceil(date.getUTCDate() / 7) !== program.weekOfMonth) continue;
+      if (program.month !== undefined) {
+        if (program.month !== month || program.dayOfMonth !== dayOfMonth) continue;
+      } else {
+        if (!program.days.includes(weekday)) continue;
+        if (program.weekOfMonth !== undefined && Math.ceil(dayOfMonth / 7) !== program.weekOfMonth) continue;
+      }
       const from = minutes("from", program.from), to = minutes("to", program.to);
       const localFrom = day + from * 60_000, localTo = day + (to > from ? to : to + 24 * 60) * 60_000;
       const a = localFrom - offsetAt(timeZone, localFrom), b = localTo - offsetAt(timeZone, localTo);

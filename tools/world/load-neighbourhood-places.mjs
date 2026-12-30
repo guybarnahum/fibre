@@ -11,6 +11,10 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import {
+  getWorldPublicPlace,
+  setWorldPublicPlaceDiscovery,
+} from "#services/world-kernel/src/live-world-geography.mjs";
+import {
   admitNeighbourhoodCommonPlaces,
   NEIGHBOURHOOD_PLACES_SCHEMA,
   neighbourhoodSlug,
@@ -119,6 +123,25 @@ export function labSubCities(labDir) {
     .map((c) => [c.threadId, (c.household?.home?.subCityName ?? c.household?.strata?.subCity ?? "").trim() || null]));
 }
 
+// Sync curated city-wide venue discovery metadata (`data/world/places/*.discovery.json`,
+// including grounded schedules and programmes, M1) onto already-admitted public
+// places in `database`. Skips venues not yet admitted in this World copy.
+export function syncCityDiscoveryFilesIntoDatabase({ database, root = DEFAULT_ROOT } = {}) {
+  const base = path.join(root, "data/world/places");
+  if (!existsSync(base)) return Object.freeze([]);
+  const synced = [];
+  for (const entry of readdirSync(base, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    if (!entry.isFile() || !entry.name.endsWith(".discovery.json")) continue;
+    const raw = JSON.parse(readFileSync(path.join(base, entry.name), "utf8"));
+    if (typeof raw?.placeRef !== "string" || !raw?.discovery) continue;
+    const existing = getWorldPublicPlace(database, raw.placeRef);
+    if (existing === null) continue;
+    setWorldPublicPlaceDiscovery(database, { placeRef: raw.placeRef, discovery: raw.discovery });
+    synced.push(Object.freeze({ file: entry.name, placeRef: raw.placeRef }));
+  }
+  return Object.freeze(synced);
+}
+
 export function ensureCohortNeighbourhoodPlaces({
   database,
   livedNowStore,
@@ -128,6 +151,7 @@ export function ensureCohortNeighbourhoodPlaces({
   labDir = null,
   subCities = labSubCities(labDir),
 } = {}) {
+  syncCityDiscoveryFilesIntoDatabase({ database, root });
   const results = [];
   const loadedByKey = new Map();
   for (const threadId of threadIds ?? []) {

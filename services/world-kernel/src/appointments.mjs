@@ -6,7 +6,7 @@ import { observablePerson } from "./world-observable-person.mjs";
 import { createEncounterVisualization } from "./lived-encounter-visualization.mjs";
 import { queueThreadExperienceConsolidation } from "./lived-experience-consolidation-queue.mjs";
 import { planningLocalityForPlace,planningPublicDiscoveries } from "./lived-now-service.mjs";
-import { assertPlainObject,canonicalJson,sha256 } from "./persistence-common.mjs";
+import { assertId,assertIsoTimestamp,assertPlainObject,canonicalJson,sha256 } from "./persistence-common.mjs";
 import { hereOf, hereRefOf } from "./place-presence.mjs";
 import { programSittings } from "./venue-schedule.mjs";
 
@@ -86,10 +86,93 @@ export function meetingContextFor({livedNowStore,situatedLifeStore=null,threadId
 export const localMoment=(at,timeZone)=>civilMomentText(at,timeZone);
 export { instantOfLocal };
 
+function normalizeOfferedKeyMap(offered){
+  const keyToRef=new Map();
+  if(offered instanceof Map){
+    for(const [k,v] of offered.entries()){
+      const ref=typeof v==="string"?v:(v?.placeRef??v?.ref??null);
+      if(typeof k==="string"&&k.trim()&&typeof ref==="string"&&ref.trim())keyToRef.set(k.trim(),ref.trim());
+    }
+  }else if(Array.isArray(offered)){
+    for(const item of offered){
+      const ref=item?.placeRef??item?.ref??null;
+      if(typeof item?.key==="string"&&item.key.trim()&&typeof ref==="string"&&ref.trim())keyToRef.set(item.key.trim(),ref.trim());
+    }
+  }else if(offered&&typeof offered==="object"){
+    for(const [k,v] of Object.entries(offered)){
+      const ref=typeof v==="string"?v:(v?.placeRef??v?.ref??null);
+      if(typeof k==="string"&&k.trim()&&typeof ref==="string"&&ref.trim())keyToRef.set(k.trim(),ref.trim());
+    }
+  }
+  return keyToRef;
+}
+
+// Keys-only public-venue learning after a conversation (M1): the caller supplies
+// public place keys already selected by structured cognition (never prose or
+// names). World bounds learning strictly by the teller's known public places,
+// ignores private places and anything the listener already knows, records
+// friend provenance (`learnedFromThreadId`, `sourceRef`, `learnedAt`), and is
+// idempotent by `(listenerThreadId, placeRef)` / `sourceRef`.
+export function learnMentionedPublicPlaces({
+  livedNowStore,
+  listenerThreadId,
+  tellerThreadId,
+  placeRefs=[],
+  at,
+  sourceRef,
+}={}){
+  assertId("listenerThreadId",listenerThreadId);
+  assertId("tellerThreadId",tellerThreadId);
+  assertIsoTimestamp("learnMentionedPublicPlaces at",at);
+  assertId("learnMentionedPublicPlaces sourceRef",sourceRef);
+  if(typeof livedNowStore?.learnPublicPlace!=="function"||listenerThreadId===tellerThreadId
+    ||!Array.isArray(placeRefs)||placeRefs.length===0){
+    return Object.freeze([]);
+  }
+  const tellerKnown=new Set(
+    (livedNowStore.listKnownPublicPlaces?.(tellerThreadId,{limit:64})??[]).map((place)=>place.ref),
+  );
+  const tellerCurrent=livedNowStore.getCurrentSituation?.(tellerThreadId)?.location?.placeRef ?? null;
+  if(typeof tellerCurrent==="string"&&livedNowStore.getPublicPlace?.(tellerCurrent)?.physicalVenue?.ref){
+    tellerKnown.add(tellerCurrent);
+  }
+  if(tellerKnown.size===0)return Object.freeze([]);
+
+  const listenerKnown=new Set(
+    (livedNowStore.listKnownPublicPlaces?.(listenerThreadId,{limit:64})??[]).map((place)=>place.ref),
+  );
+  const learned=[];
+  const seen=new Set();
+  for(const raw of placeRefs){
+    if(typeof raw!=="string")continue;
+    const placeRef=raw.trim();
+    if(!placeRef||seen.has(placeRef))continue;
+    seen.add(placeRef);
+    if(!tellerKnown.has(placeRef)||listenerKnown.has(placeRef))continue;
+    const pub=livedNowStore.getPublicPlace?.(placeRef)??null;
+    if(!pub?.physicalVenue?.ref)continue;
+    const inserted=livedNowStore.learnPublicPlace(listenerThreadId,placeRef,{
+      learnedFromThreadId:tellerThreadId,
+      sourceRef,
+      learnedAt:at,
+    });
+    if(inserted!==false){
+      listenerKnown.add(placeRef);
+      learned.push(placeRef);
+    }
+  }
+  return Object.freeze(learned);
+}
+
 // The proposer turns its own spoken words into one of the places it knows and
 // a local time. Words it cannot ground stay just talk.
-async function resolveProposal({thread,proposal,places,at,earliest,latest,modelAdapter}){
+async function resolveProposal({thread,proposal,places,offeredPlaces=null,at,earliest,latest,modelAdapter}){
   const timeZone=places[0].timeZone;
+  const keyToRef=normalizeOfferedKeyMap(offeredPlaces);
+  const refToKey=new Map();
+  for(const [k,ref] of keyToRef.entries()){
+    if(!refToKey.has(ref))refToKey.set(ref,k);
+  }
   const input={
     proposer:{threadId:thread.threadId,name:thread.identity?.name??null},
     spokenProposal:proposal.proposalText,
@@ -98,20 +181,24 @@ async function resolveProposal({thread,proposal,places,at,earliest,latest,modelA
     earliest:localMoment(earliest,timeZone),
     latest:localMoment(latest,timeZone),
     places:places.map(place=>({placeRef:place.ref,name:place.displayName,
+      ...(refToKey.has(place.ref)?{key:refToKey.get(place.ref)}:{}),
       ...(place.locality?{city:place.locality}:{})})),
   };
+  const validPlaceTokens=[...new Set([...places.map(place=>place.ref),...refToKey.values()])];
   const invocation=await modelAdapter.invoke({
     ...promptRequest("social.meeting-proposal",{threadId:thread.threadId}),
     input,
     responseSchema:{type:"object",additionalProperties:false,required:["placeRef","localStart"],
       properties:{
-        placeRef:{anyOf:[{type:"string",enum:places.map(place=>place.ref)},{type:"null"}]},
+        placeRef:{anyOf:[{type:"string",enum:validPlaceTokens},{type:"null"}]},
         localStart:{anyOf:[{type:"string",pattern:"^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"},{type:"null"}]},
       }},
     clientRequestId:`meeting-proposal_${sha256(canonicalJson(input)).slice(0,32)}`,
   });
   assertPlainObject("meeting proposal",invocation.output);
-  const place=places.find(item=>item.ref===invocation.output.placeRef)??null;
+  const chosenToken=invocation.output.placeRef;
+  const resolvedRef=typeof chosenToken==="string"?(keyToRef.get(chosenToken)??chosenToken):null;
+  const place=places.find(item=>item.ref===resolvedRef)??null;
   if(place===null)return null;
   const startsAt=instantOfLocal(invocation.output.localStart,place.timeZone??timeZone);
   if(startsAt===null||Date.parse(startsAt)<Date.parse(earliest)||Date.parse(startsAt)>Date.parse(latest))
@@ -123,7 +210,7 @@ async function resolveProposal({thread,proposal,places,at,earliest,latest,modelA
 // whatever it answered; an agreed one becomes an appointment. It must fall
 // after both people's current plans end, so each meets it in its own next plan.
 export async function admitMeetingProposal({encounterStory,threads,livedNowStore,situatedLifeStore=null,
-  experienceStore,modelAdapter,at}){
+  experienceStore,modelAdapter,at,offeredPlaces=null}){
   const proposal=meetingProposalIn(encounterStory.story);
   if(proposal===null)return null;
   const proposer=threads.find(thread=>thread.threadId===proposal.proposerThreadId);
@@ -135,15 +222,19 @@ export async function admitMeetingProposal({encounterStory,threads,livedNowStore
     Date.parse(livedNowStore.latestPlan?.(thread.threadId,"personal",{at})?.horizonEnd??at));
   const earliest=new Date(Math.max(Date.parse(at)+MINIMUM_NOTICE_MS,...planEnds)).toISOString();
   const latest=new Date(Date.parse(at)+LATEST_MS).toISOString();
-  const resolved=await resolveProposal({thread:proposer,proposal,places,at,earliest,latest,modelAdapter});
+  const resolved=await resolveProposal({thread:proposer,proposal,places,offeredPlaces,at,earliest,latest,modelAdapter});
   if(resolved===null)return Object.freeze({outcome:"unresolved"});
   // Being told where is learning a place, whether or not one agrees to go.
-  // Public venues enter `thread_known_places`; private places (e.g. a home)
-  // carry factual provenance in `thread_known_private_places` (N1).
+  // Public venues enter `thread_known_places` with friend provenance; private
+  // places (e.g. a home) carry factual provenance in `thread_known_private_places` (N1).
   const resolvedHere=hereOf(livedNowStore,proposer.threadId,resolved.place.ref);
   const hereRef=resolvedHere?.hereRef??resolved.place.physicalVenue?.ref??resolved.place.ref;
   if(resolved.place.physicalVenue?.ref){
-    livedNowStore.learnPublicPlace(partner.threadId,resolved.place.ref);
+    livedNowStore.learnPublicPlace(partner.threadId,resolved.place.ref,{
+      learnedFromThreadId:proposer.threadId,
+      sourceRef:encounterStory.encounterId,
+      learnedAt:at,
+    });
   }else if(typeof livedNowStore.learnPrivatePlace==="function"){
     livedNowStore.learnPrivatePlace({
       threadId:partner.threadId,

@@ -17,7 +17,7 @@ test("programs are the World's own, read from the curated discovery records", ()
   const programs = admittedPrograms(root);
   assert.ok(programs.has(UNITY), "Unity Park's tours are curated");
   assert.equal(admittedNames(root).get(UNITY), "unity-park");
-  for (const list of programs.values()) assert.ok(list.every((p) => p.what && p.days.length && p.evidenceRef));
+  for (const list of programs.values()) assert.ok(list.every((p) => p.what && (p.days?.length || (p.month && p.dayOfMonth)) && p.evidenceRef));
 });
 
 test("the admitted Addis places fill the guide to six, the recorded entries kept first", () => {
@@ -38,8 +38,8 @@ test("the program arm puts one place's programs on as the planner sees them; the
   const on = program.input.concern.externalContext.cityGuide.filter((item) => item.onDuringThisHorizon);
   assert.equal(on.length, 1);
   assert.equal(on[0].placeRef, program.target.placeRef);
-  // On a Saturday daytime horizon only Unity Park's tours are on (Fendika's nights are not within it).
-  assert.equal(program.target.placeRef, UNITY);
+  // On a Saturday daytime horizon the chosen venue carries its Saturday sittings.
+  assert.ok(programs.has(program.target.placeRef));
   assert.deepEqual(Object.keys(on[0].onDuringThisHorizon[0]), ["day", "from", "to", "what"]);
   assert.equal(on[0].onDuringThisHorizon[0].day, "Saturday");
   assert.equal(recorded().concern.externalContext.cityGuide.length, 2, "the recorded request is untouched");

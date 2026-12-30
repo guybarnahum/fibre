@@ -4,6 +4,41 @@
     "listed": true,
     "description": "Stalls and weavers' workshops along Entoto Avenue at the foot of Mount Entoto: hand-woven shawls, gabi blankets and traditional dresses, made and sold in the same place.",
     "lastRecommendedAt": "2026-12-14",
+    "openingHours": [
+      {
+        "days": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "from": "08:00",
+        "to": "19:00"
+      }
+    ],
+    "programs": [
+      {
+        "what": "weekend weavers' market morning (shemma, netela and gabi stalls)",
+        "days": [
+          0,
+          6
+        ],
+        "from": "08:30",
+        "to": "13:30",
+        "evidenceRef": "https://en.wikipedia.org/wiki/Shiro_Meda"
+      },
+      {
+        "what": "Genna Eve white-cloth and shemma market",
+        "month": 1,
+        "dayOfMonth": 6,
+        "from": "08:00",
+        "to": "18:00",
+        "evidenceRef": "https://en.wikipedia.org/wiki/Shiro_Meda"
+      }
+    ],
     "pursuits": [
       "Weaving",
       "Crafts",

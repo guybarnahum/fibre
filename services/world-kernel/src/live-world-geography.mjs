@@ -76,6 +76,9 @@ export function createLiveWorldGeographyTables(db){
     CREATE TABLE IF NOT EXISTS thread_known_places(
       thread_id TEXT NOT NULL,
       place_ref TEXT NOT NULL,
+      learned_from_thread_id TEXT,
+      source_ref TEXT,
+      learned_at TEXT,
       PRIMARY KEY(thread_id,place_ref)
     ) STRICT;
   `);
@@ -86,6 +89,16 @@ export function createLiveWorldGeographyTables(db){
   }
   if(!columns.some(column=>column.name==="appearance_json")){
     db.exec("ALTER TABLE world_public_places ADD COLUMN appearance_json TEXT NOT NULL DEFAULT 'null' CHECK(json_valid(appearance_json))");
+  }
+  const knownCols=db.prepare("PRAGMA table_info(thread_known_places)").all();
+  if(!knownCols.some(column=>column.name==="learned_from_thread_id")){
+    db.exec("ALTER TABLE thread_known_places ADD COLUMN learned_from_thread_id TEXT");
+  }
+  if(!knownCols.some(column=>column.name==="source_ref")){
+    db.exec("ALTER TABLE thread_known_places ADD COLUMN source_ref TEXT");
+  }
+  if(!knownCols.some(column=>column.name==="learned_at")){
+    db.exec("ALTER TABLE thread_known_places ADD COLUMN learned_at TEXT");
   }
   db.exec(`CREATE INDEX IF NOT EXISTS idx_world_public_places_discovery
     ON world_public_places(country_code,locality,place_ref)
@@ -367,12 +380,45 @@ export function publicVenueOf(db,threadId,placeRef){
   return venue===null?null:Object.freeze({displayName:venue.displayName,locality:venue.locality});
 }
 
-// Public venues this Thread has been told of (for example, as a place to meet).
-// Knowing a venue is not being there.
-export function learnWorldPublicPlace(db,threadId,placeRef){
+// Public venues this Thread has been told of (for example, as a place to meet
+// or named by a friend in talk). Knowing a venue is not being there.
+// Optional provenance (`learnedFromThreadId`, `sourceRef`, `learnedAt`) is
+// recorded only when the place is newly learned; already-known places are never
+// overwritten (idempotent by `(thread_id, place_ref)`). Returns true if new.
+export function learnWorldPublicPlace(db,threadId,placeRef,{learnedFromThreadId=null,sourceRef=null,learnedAt=null}={}){
   assertId("learning Thread",threadId);
   if(getWorldPublicPlace(db,placeRef)===null)throw new TypeError("only an admitted public venue can be learned");
-  db.prepare("INSERT OR IGNORE INTO thread_known_places(thread_id,place_ref) VALUES(?,?)").run(threadId,placeRef);
+  if(learnedFromThreadId!==null)assertId("teller Thread",learnedFromThreadId);
+  if(sourceRef!==null)assertId("learning sourceRef",sourceRef);
+  if(learnedAt!==null&&!Number.isFinite(Date.parse(learnedAt)))throw new TypeError("learnedAt must be an ISO timestamp");
+  return db.prepare(`INSERT OR IGNORE INTO thread_known_places(
+      thread_id,place_ref,learned_from_thread_id,source_ref,learned_at)
+    VALUES(?,?,?,?,?)`).run(threadId,placeRef,learnedFromThreadId,sourceRef,learnedAt).changes===1;
+}
+
+// Public venues this Thread learned from another Thread (M1 gate provenance).
+export function listFriendLearnedWorldPublicPlaces(db,threadId,{since=null,until=null,limit=64}={}){
+  assertId("known venues Thread",threadId);
+  if(!Number.isSafeInteger(limit)||limit<1||limit>128){
+    throw new TypeError("friend-learned public places need bounded limit");
+  }
+  return Object.freeze(db.prepare(`
+    SELECT k.place_ref,k.learned_from_thread_id,k.source_ref,k.learned_at,
+      json_extract(p.record_json,'$.displayName') AS display_name,p.locality
+    FROM thread_known_places k
+    JOIN world_public_places p ON p.place_ref=k.place_ref
+    WHERE k.thread_id=? AND k.learned_from_thread_id IS NOT NULL
+      AND (? IS NULL OR k.learned_at>=?)
+      AND (? IS NULL OR k.learned_at<=?)
+    ORDER BY k.learned_at DESC,k.place_ref LIMIT ?
+  `).all(threadId,since,since,until,until,limit).map((row)=>Object.freeze({
+    placeRef:row.place_ref,
+    displayName:row.display_name,
+    locality:row.locality,
+    learnedFromThreadId:row.learned_from_thread_id,
+    sourceRef:row.source_ref,
+    learnedAt:row.learned_at,
+  })));
 }
 
 // The public venues World enacted this Thread at, once known to it: going

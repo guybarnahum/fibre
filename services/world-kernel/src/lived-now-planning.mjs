@@ -278,11 +278,12 @@ export function planningLocalityForPlace({ livedNowStore, placeEpisodes, threadI
 // One indexed locality read; no extra cognition, retrospective listings or
 // implicit presence. The same World venue identity serves planning and meeting.
 // With the horizon's end, a listed place's programs on during the horizon are
-// shown with it, in its own clock: what is on, not whether to go.
+// shown with it, in its own clock (what is on, not whether to go), and venues
+// with a programme on during the horizon go first (M1).
 export function planningPublicDiscoveries(livedNowStore, location, at, horizonEnd = null) {
   if (!location || typeof livedNowStore?.listDiscoverablePublicPlaces !== "function") return [];
-  return livedNowStore.listDiscoverablePublicPlaces({
-    locality: location.locality, countryCode: location.countryCode, limit: 6, at,
+  const entries = livedNowStore.listDiscoverablePublicPlaces({
+    locality: location.locality, countryCode: location.countryCode, limit: 12, at,
   }).filter((place) => place.discovery?.listed === true
     && place.discovery.lastRecommendedAt <= at.slice(0, 10))
     .map((place) => ({
@@ -293,6 +294,10 @@ export function planningPublicDiscoveries(livedNowStore, location, at, horizonEn
       lastRecommendedAt: place.discovery.lastRecommendedAt,
       ...onDuring(place, at, horizonEnd),
     }));
+  if (horizonEnd !== null) {
+    entries.sort((a, b) => Number(Boolean(b.onDuringThisHorizon?.length)) - Number(Boolean(a.onDuringThisHorizon?.length)));
+  }
+  return entries.slice(0, 6);
 }
 
 function onDuring(place, at, horizonEnd) {

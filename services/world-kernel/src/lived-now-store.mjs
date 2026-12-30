@@ -71,6 +71,7 @@ import {
   coarseWorldPlace,
   learnWorldPublicPlace,
   learnVisitedWorldPublicPlaces,
+  listFriendLearnedWorldPublicPlaces,
   listKnownWorldPublicPlaces,
 } from "./live-world-geography.mjs";
 import {
@@ -485,10 +486,14 @@ export class LivedNowStore {
   }
 
   // A public venue this Thread was told of becomes one it can plan to visit.
-  learnPublicPlace(threadId, placeRef) {
+  learnPublicPlace(threadId, placeRef, provenance) {
     if (this.#readOnly) throw new LivedNowConflictError("read-only World cannot teach a place");
     this.#requireThread(threadId);
-    learnWorldPublicPlace(this.#database, threadId, placeRef);
+    return learnWorldPublicPlace(this.#database, threadId, placeRef, provenance);
+  }
+  listFriendLearnedPublicPlaces(threadId, options = {}) {
+    this.#requireThread(threadId);
+    return listFriendLearnedWorldPublicPlaces(this.#database, threadId, options);
   }
 
   // Every public venue it was enacted at, learned at once (before arriving

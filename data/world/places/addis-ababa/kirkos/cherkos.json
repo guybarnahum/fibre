@@ -96,7 +96,19 @@
         }
       ],
       "properName": false,
-      "evidenceRef": null
+      "evidenceRef": null,
+      "programs": [
+        {
+          "what": "weekend football match screening",
+          "days": [
+            0,
+            6
+          ],
+          "from": "15:00",
+          "to": "20:00",
+          "evidenceRef": "https://en.wikipedia.org/wiki/Football_in_Ethiopia"
+        }
+      ]
     },
     {
       "displayName": "the injera and vegetable stalls",
@@ -169,6 +181,23 @@
           ],
           "from": "06:00",
           "to": "08:00"
+        },
+        {
+          "what": "Sunday Divine Liturgy",
+          "days": [
+            0
+          ],
+          "from": "06:00",
+          "to": "10:00",
+          "evidenceRef": "https://en.wikipedia.org/wiki/Ethiopian_Orthodox_Tewahedo_Church"
+        },
+        {
+          "what": "Genna (Ethiopian Christmas) liturgy and celebration",
+          "month": 1,
+          "dayOfMonth": 7,
+          "from": "05:00",
+          "to": "11:00",
+          "evidenceRef": "https://en.wikipedia.org/wiki/Ethiopian_Orthodox_Tewahedo_Church"
         }
       ],
       "properName": false,

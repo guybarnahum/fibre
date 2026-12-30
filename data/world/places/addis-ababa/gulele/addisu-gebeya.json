@@ -42,7 +42,19 @@
         }
       ],
       "properName": false,
-      "evidenceRef": null
+      "evidenceRef": null,
+      "programs": [
+        {
+          "what": "busy neighbourhood market morning",
+          "days": [
+            3,
+            6
+          ],
+          "from": "07:00",
+          "to": "13:00",
+          "evidenceRef": "https://en.wikipedia.org/wiki/Addis_Ababa"
+        }
+      ]
     },
     {
       "displayName": "the main-road minibus and bus stops",
@@ -132,7 +144,19 @@
         }
       ],
       "properName": false,
-      "evidenceRef": null
+      "evidenceRef": null,
+      "programs": [
+        {
+          "what": "weekend football match screening",
+          "days": [
+            0,
+            6
+          ],
+          "from": "15:00",
+          "to": "20:00",
+          "evidenceRef": "https://en.wikipedia.org/wiki/Football_in_Ethiopia"
+        }
+      ]
     },
     {
       "displayName": "the local Orthodox church",
@@ -169,6 +193,14 @@
           ],
           "from": "05:30",
           "to": "09:30"
+        },
+        {
+          "what": "Genna (Ethiopian Christmas) liturgy and celebration",
+          "month": 1,
+          "dayOfMonth": 7,
+          "from": "05:00",
+          "to": "11:00",
+          "evidenceRef": "https://en.wikipedia.org/wiki/Ethiopian_Orthodox_Tewahedo_Church"
         }
       ],
       "properName": false,

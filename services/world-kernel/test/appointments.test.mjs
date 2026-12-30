@@ -181,3 +181,108 @@ test("in talk, a Thread knows its local day and time and the places it knows, wi
   assert.deepEqual(context.placesYouKnow[1], { place: "the corner café" });
   assert.equal(meetingContextFor({ livedNowStore: { ...livedNowStore, currentLocationTimeZone: () => null }, threadId: "thr_x", at }), null);
 });
+
+test("learnMentionedPublicPlaces learns only teller-known public venues with friend provenance, ignoring private/unknown/known and replaying idempotently", async () => {
+  const { learnMentionedPublicPlaces } = await import("../src/appointments.mjs");
+  const f = fixture();
+  try {
+    const market = f.lived.admitPublicPlace({
+      venueIdentity: "fixture:addis:shiro-meda",
+      displayName: "Shiro Meda Weaving Market",
+      streetAddress: "Entoto Road",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.064,
+      long: 38.758,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "https://example.org/shiro-meda",
+      affordances: ["Browse woven cloth"],
+    });
+    const unseen = f.lived.admitPublicPlace({
+      venueIdentity: "fixture:addis:unseen-park",
+      displayName: "Unseen Park",
+      streetAddress: "Park Lane",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.04,
+      long: 38.76,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "https://example.org/unseen",
+      affordances: ["Walk"],
+    });
+    // Kadir knows market and cafe (not unseen); Habiba already knows cafe.
+    f.lived.learnPublicPlace(KADIR, market.ref);
+    f.lived.learnPublicPlace(KADIR, f.cafe.ref);
+    f.lived.learnPublicPlace(HABIBA, f.cafe.ref);
+
+    const first = learnMentionedPublicPlaces({
+      livedNowStore: f.lived,
+      listenerThreadId: HABIBA,
+      tellerThreadId: KADIR,
+      placeRefs: [market.ref, f.cafe.ref, unseen.ref, f.home.ref, market.ref],
+      at: AGREED_AT,
+      sourceRef: "enc_talk_001",
+    });
+    assert.deepEqual(first, [market.ref],
+      "only the teller-known public venue new to the listener is learned; private, unknown, and already-known places are ignored");
+
+    const friendLearned = f.lived.listFriendLearnedPublicPlaces(HABIBA);
+    assert.equal(friendLearned.length, 1);
+    assert.equal(friendLearned[0].placeRef, market.ref);
+    assert.equal(friendLearned[0].learnedFromThreadId, KADIR);
+    assert.equal(friendLearned[0].sourceRef, "enc_talk_001");
+    assert.equal(friendLearned[0].learnedAt, AGREED_AT);
+
+    // Replaying the same sourceRef is a no-op and preserves original provenance.
+    const replay = learnMentionedPublicPlaces({
+      livedNowStore: f.lived,
+      listenerThreadId: HABIBA,
+      tellerThreadId: KADIR,
+      placeRefs: [market.ref],
+      at: "2026-11-08T13:00:00.000Z",
+      sourceRef: "enc_talk_001",
+    });
+    assert.deepEqual(replay, [], "replaying learnMentionedPublicPlaces is idempotent");
+    assert.equal(f.lived.listFriendLearnedPublicPlaces(HABIBA)[0].learnedAt, AGREED_AT);
+  } finally {
+    f.close();
+  }
+});
+
+test("admitMeetingProposal resolves offered place keys and records friend-learned provenance on public venues", async () => {
+  const f = fixture();
+  try {
+    f.enact(KADIR, "2026-11-08T17:00:00.000Z", f.cafe);
+    f.enact(HABIBA, "2026-11-08T17:00:00.000Z", f.home);
+    const story = f.conversation([
+      { actorThreadId: KADIR, kind: "utterance", text: "Let's meet at Corner Cafe tomorrow at ten.", proposesMeeting: true },
+      { actorThreadId: HABIBA, kind: "utterance", text: "Ten tomorrow works.", agreesToMeet: true },
+    ]);
+    const res = await admitMeetingProposal({
+      encounterStory: story,
+      threads: [f.world.getThread(KADIR), f.world.getThread(HABIBA)],
+      livedNowStore: f.lived,
+      experienceStore: f.experience,
+      at: AGREED_AT,
+      offeredPlaces: [{ key: "v1", placeRef: f.cafe.ref }],
+      modelAdapter: {
+        async invoke(req) {
+          assert.ok(req.responseSchema.properties.placeRef.anyOf[0].enum.includes("v1"),
+            "offered place key v1 must be allowed in proposal resolution schema");
+          return { output: { placeRef: "v1", localStart: "2026-11-09T10:00" } };
+        },
+      },
+    });
+    assert.equal(res.outcome, "agreed");
+    assert.equal(res.placeRef, f.cafe.ref);
+    const learned = f.lived.listFriendLearnedPublicPlaces(HABIBA);
+    assert.equal(learned.length, 1);
+    assert.equal(learned[0].placeRef, f.cafe.ref);
+    assert.equal(learned[0].learnedFromThreadId, KADIR);
+    assert.equal(learned[0].sourceRef, story.encounterId);
+  } finally {
+    f.close();
+  }
+});

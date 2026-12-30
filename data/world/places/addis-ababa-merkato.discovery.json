@@ -18,6 +18,25 @@
         "to": "19:00"
       }
     ],
+    "programs": [
+      {
+        "what": "Saturday main market morning",
+        "days": [
+          6
+        ],
+        "from": "07:00",
+        "to": "13:00",
+        "evidenceRef": "https://en.wikipedia.org/wiki/Addis_Mercato"
+      },
+      {
+        "what": "Genna Eve holiday market rush (spices, poultry and holiday goods)",
+        "month": 1,
+        "dayOfMonth": 6,
+        "from": "07:00",
+        "to": "18:00",
+        "evidenceRef": "https://en.wikipedia.org/wiki/Addis_Mercato"
+      }
+    ],
     "pursuits": [
       "Trade",
       "Browsing"

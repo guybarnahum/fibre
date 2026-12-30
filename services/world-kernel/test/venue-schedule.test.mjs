@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { normalizeVenueSchedule, programSittings } from "../src/venue-schedule.mjs";
 import {
@@ -8,6 +11,8 @@ import {
   setWorldPublicPlaceDiscovery,
 } from "../src/live-world-geography.mjs";
 import { planningPublicDiscoveries } from "../src/lived-now-service.mjs";
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
 const azmari = { what: "azmari song", days: [0, 1, 2, 3, 4, 5, 6], from: "21:00", to: "03:00" };
 
@@ -75,4 +80,96 @@ test("a listed venue's programs reach the City Guide only for the horizon they f
     const [noEnd] = planningPublicDiscoveries(store, where, "2026-12-18T15:00:00Z");
     assert.equal(noEnd.onDuringThisHorizon, undefined);
   } finally { db.close(); }
+});
+
+test("fixed calendar-date programs (Genna Jan 7) validate and fire only on that local date, and planningPublicDiscoveries puts active programs first", () => {
+  const genna = { what: "Genna (Ethiopian Christmas) liturgy", month: 1, dayOfMonth: 7, from: "05:00", to: "11:00" };
+  assert.deepEqual(normalizeVenueSchedule({ programs: [genna] }).programs, [genna]);
+  for (const bad of [
+    { programs: [{ ...genna, month: 13 }] },
+    { programs: [{ ...genna, month: 2, dayOfMonth: 30 }] },
+    { programs: [{ ...genna, days: [0] }] },
+    { programs: [{ ...genna, weekOfMonth: 1 }] },
+    { programs: [{ what: "incomplete", month: 1, from: "05:00", to: "11:00" }] },
+  ]) assert.throws(() => normalizeVenueSchedule(bad), TypeError, JSON.stringify(bad));
+
+  // Jan 7 05:00-11:00 Africa/Addis_Ababa (UTC+3) = 02:00Z-08:00Z.
+  const onGenna = programSittings([genna], { startAt: "2027-01-07T00:00:00Z", endAt: "2027-01-07T12:00:00Z" }, "Africa/Addis_Ababa");
+  assert.equal(onGenna.length, 1);
+  assert.equal(onGenna[0].what, genna.what);
+  assert.equal(programSittings([genna], { startAt: "2027-01-06T00:00:00Z", endAt: "2027-01-06T12:00:00Z" }, "Africa/Addis_Ababa").length, 0);
+  assert.equal(programSittings([genna], { startAt: "2027-01-08T00:00:00Z", endAt: "2027-01-08T12:00:00Z" }, "Africa/Addis_Ababa").length, 0);
+
+  // With 8 listed venues and only 2 having a programme on during the horizon,
+  // both active-programme venues must appear first in planningPublicDiscoveries.
+  const db = new DatabaseSync(":memory:");
+  try {
+    createLiveWorldGeographyTables(db);
+    const activeRefs = new Set();
+    for (let i = 0; i < 8; i += 1) {
+      const place = admitWorldPublicPlace(db, {
+        venueIdentity: `fixture:guide-priority-${i}`, displayName: `Addis Venue ${i}`,
+        streetAddress: `${i} Churchill Ave, Addis Ababa`, locality: "Addis Ababa", country: "Ethiopia", countryCode: "ET",
+        lat: 9.01 + i * 0.001, long: 38.75, timeZone: "Africa/Addis_Ababa",
+        evidenceRef: `https://example.org/venue-${i}`, affordances: ["Conversation"],
+      });
+      const hasProg = i === 6 || i === 7;
+      if (hasProg) activeRefs.add(place.ref);
+      setWorldPublicPlaceDiscovery(db, {
+        placeRef: place.ref,
+        discovery: {
+          listed: true,
+          description: `Venue ${i}`,
+          lastRecommendedAt: "2026-12-01",
+          ...(hasProg ? { programs: [genna] } : {}),
+        },
+      });
+    }
+    const store = { listDiscoverablePublicPlaces: (input) => listDiscoverableWorldPublicPlaces(db, input) };
+    const guide = planningPublicDiscoveries(
+      store,
+      { locality: "Addis Ababa", countryCode: "ET" },
+      "2027-01-07T00:00:00Z",
+      "2027-01-07T12:00:00Z",
+    );
+    assert.equal(guide.length, 6);
+    assert.ok(activeRefs.has(guide[0].ref) && activeRefs.has(guide[1].ref),
+      "venues with a programme on during the horizon must come first in planningPublicDiscoveries");
+    assert.equal(guide[2].onDuringThisHorizon, undefined);
+  } finally { db.close(); }
+
+  // All curated Addis city discovery and neighbourhood place schedules normalize cleanly.
+  const placesDir = path.join(REPO_ROOT, "data/world/places");
+  let cityWithPrograms = 0;
+  for (const name of readdirSync(placesDir).filter((n) => n.startsWith("addis-ababa-") && n.endsWith(".discovery.json"))) {
+    const raw = JSON.parse(readFileSync(path.join(placesDir, name), "utf8"));
+    const norm = normalizeVenueSchedule({ openingHours: raw.discovery.openingHours, programs: raw.discovery.programs });
+    if ((norm.programs?.length ?? 0) >= 1) cityWithPrograms += 1;
+  }
+  assert.ok(cityWithPrograms >= 4, `expected grounded city-venue programs across >=4 Addis venues, got ${cityWithPrograms}`);
+
+  let gennaChurches = 0;
+  let footballCafes = 0;
+  let busyMarkets = 0;
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith(".json") && !entry.name.endsWith(".people.json")) {
+        const pack = JSON.parse(readFileSync(full, "utf8"));
+        for (const place of pack.places ?? []) {
+          const norm = normalizeVenueSchedule({ openingHours: place.openingHours, programs: place.programs });
+          for (const pr of norm.programs ?? []) {
+            if (pr.month === 1 && pr.dayOfMonth === 7) gennaChurches += 1;
+            if (/football/iu.test(pr.what)) footballCafes += 1;
+            if (/market morning/iu.test(pr.what)) busyMarkets += 1;
+          }
+        }
+      }
+    }
+  };
+  walk(path.join(placesDir, "addis-ababa"));
+  assert.ok(gennaChurches >= 7, `expected Genna liturgy across Addis neighbourhood churches, got ${gennaChurches}`);
+  assert.ok(footballCafes >= 5, `expected weekend football screenings at neighbourhood cafes, got ${footballCafes}`);
+  assert.ok(busyMarkets >= 3, `expected busy market mornings at neighbourhood markets, got ${busyMarkets}`);
 });

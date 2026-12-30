@@ -96,7 +96,7 @@ const hourOf = (clock) => { const [h, m] = clock.split(":").map(Number); return 
 // past 24 when it runs past midnight), and the week of the month when given.
 const windowOf = (item) => {
   const from = hourOf(item.from), to = hourOf(item.to);
-  return { days: item.days, from, to: to > from ? to : to + 24, weekOfMonth: item.weekOfMonth ?? null };
+  return { days: Array.isArray(item.days) ? item.days : [], from, to: to > from ? to : to + 24, weekOfMonth: item.weekOfMonth ?? null };
 };
 function recordOf(file) {
   if (file === null) return {};
