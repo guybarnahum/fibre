@@ -159,29 +159,45 @@ export const COUPLINGS = Object.freeze([
 // ---- The Body (link 1) ----
 
 // A lift is counted as the Body's words have it (felt), or, for runs before
-// the panel said so, as the novelty drive's attainment. A felt lift is
-// backed when something new (a discovery, or a turn read as new) came after
-// the last moment it was not lifted; a lift that began before the window
-// looks back two days.
+// the panel said so, as the novelty drive's attainment. Under Article XIV
+// ("The catch, not the search"), a felt lift is backed by a lived experience
+// that moved the Body (feltIntensity >= 0.35), a discovery, or a turn read as
+// new; a moving talk with someone familiar backs a lift even when nothing_new.
+const MOVED_INTENSITY = 0.35;
 const liftOf = (point) => point.liftFelt ?? point.lifted === true;
-export function bodyLink({ series, learning = [], readings, from, to }) {
+export function bodyLink({ series, learning = [], readings, experiences = [], from, to }) {
   const found = learning.filter((item) => within(item.at, from, to));
   const discoveries = [...new Set(found.filter((item) => item.learning === "discovery").map((item) => item.at))];
   const deeper = new Set(found.filter((item) => item.learning === "depth").map((item) => item.at)).size;
-  const sources = [...discoveries, ...(readings ?? []).filter((item) => item.reading === "new").map((item) => item.at)];
+  const expAt = (item) => item?.occurredAt ?? item?.at ?? null;
+  const expInWindow = (experiences ?? []).filter((item) => within(expAt(item), from, to));
+  const movingAll = (experiences ?? [])
+    .filter((item) => item?.feltIntensity !== null && item?.feltIntensity !== undefined
+      && Number.isFinite(Number(item.feltIntensity)) && Number(item.feltIntensity) >= MOVED_INTENSITY)
+    .map(expAt).filter(Boolean);
+  const movingInWindow = [...new Set(expInWindow
+    .filter((item) => item?.feltIntensity !== null && item?.feltIntensity !== undefined
+      && Number.isFinite(Number(item.feltIntensity)) && Number(item.feltIntensity) >= MOVED_INTENSITY)
+    .map(expAt).filter(Boolean))];
+  const livedCatch = round(expInWindow.reduce((sum, item) => sum
+    + (item?.feltIntensity !== null && item?.feltIntensity !== undefined && Number.isFinite(Number(item.feltIntensity))
+      ? Number(item.feltIntensity) : 0), 0));
+  const sources = [...discoveries, ...(readings ?? []).filter((item) => item.reading === "new").map((item) => item.at), ...movingAll];
   const lifted = series.filter(liftOf);
   const backed = lifted.filter((point) => {
     const before = series.filter((other) => other.at < point.at && !liftOf(other)).at(-1)?.at
       ?? new Date(Date.parse(point.at) - 48 * HOUR_MS).toISOString();
     return sources.some((at) => at > before && at <= point.at);
   });
-  const followed = discoveries.filter((at) => series.some((point) => liftOf(point) && point.at >= at
+  const recallTargets = [...new Set([...discoveries, ...movingInWindow])];
+  const followed = recallTargets.filter((at) => series.some((point) => liftOf(point) && point.at >= at
     && Date.parse(point.at) - Date.parse(at) <= 4 * HOUR_MS));
   const mean = (key) => series.length === 0 ? null : round(series.reduce((sum, point) => sum + (point[key] ?? 0), 0) / series.length);
-  return { discoveries: discoveries.length, deeper, liftedPoints: lifted.length, points: series.length,
+  return { discoveries: discoveries.length, deeper, movingExperiences: movingInWindow.length, livedCatch,
+    liftedPoints: lifted.length, points: series.length,
     pullFelt: series.filter((point) => point.shareFelt).length,
     liftPrecision: lifted.length === 0 ? null : round(backed.length / lifted.length),
-    liftRecall: discoveries.length === 0 ? null : round(followed.length / discoveries.length),
+    liftRecall: recallTargets.length === 0 ? null : round(followed.length / recallTargets.length),
     meanWeariness: mean("weariness"), meanShare: mean("share"), meanNovelty: mean("novelty") };
 }
 
@@ -406,7 +422,8 @@ async function main(argv) {
         turnsSpoken: utterances.length, arrivals: decisions.filter((row) => row.kind === "glance" && within(row.at, from, to)).length },
       reading: { chosen: chosenBooks.length, read: read.length, rate: chosenBooks.length ? round(read.length / chosenBooks.length) : null },
       body: bodyLink({ series, learning: b.events?.learning ?? [], from, to,
-        readings: (b.events?.readings ?? []).filter((item) => within(item.at, from, to)) }),
+        readings: (b.events?.readings ?? []).filter((item) => within(item.at, from, to)),
+        experiences: o.experiences ?? o.livedExperiences ?? b.events?.experiences ?? [] }),
       toward: Object.fromEntries(Object.entries(last.people ?? {}).filter(([, p]) => (p.promise ?? 0) >= PROMISE_FELT || Math.abs(p.warmth ?? 0) >= WARMTH_FELT)
         .map(([person, p]) => [name(person), { warmth: round(p.warmth), promise: round(p.promise ?? 0), bond: round(p.bond) }])),
       told: tellings({ threadId: id, stories, knowledgeOf, readingsOf, from, to }).map((item) => ({ ...item, to: name(item.to) })),
@@ -495,7 +512,9 @@ async function main(argv) {
     console.log(`  lived: ${card.lived.conversations} conversations, ${card.lived.turnsSpoken} turns spoken, ${card.lived.arrivals} arrivals`);
     console.log(`  0 reading: chose ${card.reading.chosen} book(s), read ${card.reading.read}`);
     const bd = card.body;
-    console.log(`  1 body: ${bd.discoveries} discoveries, ${bd.deeper} steps deeper; lift felt ${bd.liftedPoints}/${bd.points} moments `
+    console.log(`  1 body: ${bd.discoveries} discoveries, ${bd.deeper} steps deeper`
+      + `${bd.movingExperiences > 0 || bd.livedCatch > 0 ? `, ${bd.movingExperiences} moving exp (catch ${bd.livedCatch})` : ""}; `
+      + `lift felt ${bd.liftedPoints}/${bd.points} moments `
       + `(precision ${bd.liftPrecision ?? "—"}, recall ${bd.liftRecall ?? "—"}); pull to tell felt ${bd.pullFelt}/${bd.points}; `
       + `mean weariness ${bd.meanWeariness}, novelty ${bd.meanNovelty}`);
     console.log(`  2 felt→did (all runs; ${card.decisions.glances} arrivals, ${card.decisions.turns} turns, ${card.decisions.contacts} contact decisions):`);

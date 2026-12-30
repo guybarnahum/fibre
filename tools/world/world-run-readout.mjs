@@ -176,7 +176,23 @@ export function readWorldRun({ path, from, to, captures = [], modelCalls = [] })
       .map((row) => [row.outcome, row.n]));
     const names = new Map(db.prepare("SELECT thread_id, json_extract(state_json,'$.identity.name') AS name FROM threads").all()
       .map((row) => [row.thread_id, row.name ?? row.thread_id]));
-    const chainAudit = captures.length > 0 ? auditCapturedRun(captures, { modelCalls }) : null;
+    const livedExperiences = [];
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='thread_encounter_experiences'").get() !== undefined) {
+      const hasIntensity = db.prepare("PRAGMA table_info(thread_encounter_experiences)")
+        .all().some((column) => column.name === "felt_intensity");
+      if (hasIntensity) {
+        const expStmt = db.prepare(`SELECT occurred_at AS occurredAt, felt_intensity AS feltIntensity
+          FROM thread_encounter_experiences
+          WHERE thread_id=? AND occurred_at>? AND occurred_at<=? AND occurred_at>=?`);
+        for (const { thread_id: threadId } of living) {
+          const epoch = threadLifeEpoch(db, threadId) ?? "";
+          for (const row of expStmt.all(threadId, from, to, epoch)) {
+            livedExperiences.push({ threadId, occurredAt: row.occurredAt, feltIntensity: row.feltIntensity ?? null });
+          }
+        }
+      }
+    }
+    const chainAudit = captures.length > 0 ? auditCapturedRun(captures, { modelCalls, livedExperiences }) : null;
     return { from, to, socialChances, chainAudit, living: living.map(({ thread_id: threadId, state_json: state }) => {
       const thread = JSON.parse(state);
       const urges = URGES.map((family) => `${family} ${(thread.genome?.urgeProjection ?? [])
@@ -276,6 +292,9 @@ const PRESSURE_LINE_RX = /tire|worn out|had enough|hungry|wary|hurt|stung|grated
 const DISENGAGE_LINE_RX = /tire|worn out|had enough|wary|hurt|stung|short on patience|under your skin|alone would restore|without having to talk/iu;
 const POSITIVE_NOVELTY_LINE_RX = /lit you up|has lifted you|deeply satisfying/iu;
 const TIRED_TALK_RX = /begun to tire you|tiring you|worn out by talk/iu;
+const FLAT_REGARDS = new Set(["ordinary", "none", "other"]);
+const MOVED_INTENSITY = 0.35;
+const FLAT_INTENSITY = 0.25;
 
 const round1 = (n) => Math.round(n * 10) / 10;
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -299,12 +318,16 @@ function parseLiveTurn(output) {
 // felt lines, prompt payload signal-to-noise on what the model actually saw
 // via standInsFor(input).input, decision collapse, and Felt -> Action lift).
 // Reads Body levels and felt lines only, never genes.
-export function auditCapturedRun(captures = [], { modelCalls = [], applyStandIns = true } = {}) {
+// Under Constitution Article XIV ("The catch, not the search"), Stimulus
+// starvation and lift-line contradictions are judged by measured felt
+// intensity (livedExperiences or per-turn feltIntensity), never purely by
+// nothing_new: a moving talk with someone familiar is not starved.
+export function auditCapturedRun(captures = [], { modelCalls = [], applyStandIns = true, livedExperiences = null } = {}) {
   const tokenByJob = new Map(), payloadByJob = new Map(), drives = new Map();
   const liveTurns = [], socialInitiation = new Map();
   const glanceFocus = { person: 0, book: 0, nullFocus: 0, other: 0 };
   const liveBodyCounts = new Map();
-  let liveBodyLineSum = 0, liveBodyMin = Infinity, liveBodyMax = 0, liveWarmHits = 0, livePressureHits = 0, warmOnNothingNew = 0;
+  let liveBodyLineSum = 0, liveBodyMin = Infinity, liveBodyMax = 0, liveWarmHits = 0, livePressureHits = 0;
 
   for (const call of modelCalls) {
     const job = String(call.prompt ?? call.kind ?? "unknown").split("@")[0];
@@ -381,9 +404,12 @@ export function auditCapturedRun(captures = [], { modelCalls = [], applyStandIns
         if (PRESSURE_LINE_RX.test(line)) livePressureHits += 1;
         if (POSITIVE_NOVELTY_LINE_RX.test(line)) hasPositiveNovelty = true;
       }
-      if (parsed.novelty === "nothing_new" && hasPositiveNovelty) warmOnNothingNew += 1;
+      const rawIntensity = cap.feltIntensity ?? input.liveInteraction?.feltIntensity ?? null;
+      const feltIntensity = rawIntensity !== null && rawIntensity !== undefined && Number.isFinite(Number(rawIntensity))
+        ? Number(rawIntensity) : null;
       liveTurns.push({
-        ...parsed, bodyLines,
+        ...parsed, bodyLines, hasPositiveNovelty, feltIntensity,
+        flat: parsed.novelty === "nothing_new" && FLAT_REGARDS.has(parsed.regard),
         silent: parsed.action === "SILENT" || parsed.action === "LEAVE",
         quiet: parsed.action === "SILENT" || parsed.action === "PAUSE" || parsed.action === "LEAVE",
         tiredOfTalk: bodyLines.some((l) => TIRED_TALK_RX.test(l)),
@@ -447,10 +473,51 @@ export function auditCapturedRun(captures = [], { modelCalls = [], applyStandIns
     }
   }
 
+  const measuredIntensities = [];
+  if (Array.isArray(livedExperiences)) {
+    for (const item of livedExperiences) {
+      if (item?.feltIntensity !== null && item?.feltIntensity !== undefined && Number.isFinite(Number(item.feltIntensity))) {
+        measuredIntensities.push(Number(item.feltIntensity));
+      }
+    }
+  }
+  if (measuredIntensities.length === 0) {
+    for (const turn of liveTurns) {
+      if (turn.feltIntensity !== null) measuredIntensities.push(turn.feltIntensity);
+    }
+  }
+  const livedCatch = measuredIntensities.length > 0
+    ? {
+      measured: measuredIntensities.length,
+      meanIntensity: round2(measuredIntensities.reduce((a, b) => a + b, 0) / measuredIntensities.length),
+      movedPct: pct100(measuredIntensities.filter((v) => v >= MOVED_INTENSITY).length, measuredIntensities.length),
+    }
+    : null;
+  const runMoved = livedCatch !== null
+    ? (livedCatch.meanIntensity >= FLAT_INTENSITY || livedCatch.movedPct >= 20)
+    : null;
+
   const findings = [];
-  const nothingNewPct = pct100(liveNovelty.nothing_new ?? 0, liveTurns.length);
-  if (nothingNewPct >= 75 && liveTurns.length >= 20) {
-    findings.push({ severity: "RED", classification: "Starved", link: "Stimulus", message: `${nothingNewPct}% of live turns (${liveNovelty.nothing_new}/${liveTurns.length}) brought nothing_new.` });
+  if (livedCatch !== null) {
+    if (livedCatch.measured >= 5 && !runMoved) {
+      findings.push({
+        severity: "RED",
+        classification: "Starved",
+        link: "Stimulus",
+        message: `Lived experiences moved the Body weakly (mean felt intensity ${livedCatch.meanIntensity}, ${livedCatch.movedPct}% >= ${MOVED_INTENSITY} across ${livedCatch.measured} measured experiences).`,
+      });
+    }
+  } else {
+    const flatTurns = liveTurns.filter((t) => t.flat).length;
+    const flatPct = pct100(flatTurns, liveTurns.length);
+    if (flatPct >= 75 && liveTurns.length >= 20) {
+      findings.push({
+        severity: "RED",
+        classification: "Starved",
+        link: "Stimulus",
+        message: `${flatPct}% of live turns (${flatTurns}/${liveTurns.length}) were flat (nothing_new with ordinary/no regard; no felt-intensity records).`,
+      });
+    }
   }
   for (const d of driveSummary) {
     if (d.count >= 20 && d.max < 0.6 && d.pctAttained < 90) {
@@ -466,10 +533,26 @@ export function auditCapturedRun(captures = [], { modelCalls = [], applyStandIns
     const ratio = livePressureHits > 0 ? round2(liveWarmHits / livePressureHits) : Infinity;
     findings.push({ severity: "RED", classification: "Flooded", link: "Interoception", message: `social.live-turn avg ${avgBodyLines} Body lines/turn (max=${liveBodyMax}); warm (${liveWarmHits}) vs pressure (${livePressureHits}) = ${ratio}x.` });
   }
-  if (warmOnNothingNew > 0 && liveTurns.length >= 20) {
-    const shareWarm = pct100(warmOnNothingNew, liveNovelty.nothing_new ?? 1);
-    if (shareWarm >= 25) {
-      findings.push({ severity: "RED", classification: "Contradiction", link: "Interoception", message: `Positive lift/mastery lines fired on ${warmOnNothingNew}/${liveNovelty.nothing_new} (${shareWarm}%) of nothing_new turns.` });
+  if (liveTurns.length >= 20) {
+    const unbackedLift = liveTurns.filter((t) => {
+      if (!t.hasPositiveNovelty) return false;
+      if (t.feltIntensity !== null) return t.feltIntensity < FLAT_INTENSITY;
+      if (runMoved !== null) return !runMoved;
+      return t.flat;
+    }).length;
+    if (unbackedLift > 0) {
+      const denom = runMoved !== null ? liveTurns.length : Math.max(1, liveTurns.filter((t) => t.flat).length);
+      const shareUnbacked = pct100(unbackedLift, denom);
+      if (shareUnbacked >= 25) {
+        findings.push({
+          severity: "RED",
+          classification: "Contradiction",
+          link: "Interoception",
+          message: livedCatch !== null
+            ? `Positive lift/mastery lines fired on ${unbackedLift}/${denom} (${shareUnbacked}%) of turns while felt intensity stayed flat (mean ${livedCatch.meanIntensity}).`
+            : `Positive lift/mastery lines fired on ${unbackedLift}/${denom} (${shareUnbacked}%) of flat nothing_new turns.`,
+        });
+      }
     }
   }
   for (const j of promptJobs) {
@@ -502,7 +585,7 @@ export function auditCapturedRun(captures = [], { modelCalls = [], applyStandIns
   }
 
   return {
-    liveTurns: liveTurns.length, glances: glanceTotal, avgBodyLines,
+    liveTurns: liveTurns.length, glances: glanceTotal, avgBodyLines, livedCatch,
     redCount: findings.filter((f) => f.severity === "RED").length,
     yellowCount: findings.filter((f) => f.severity === "YELLOW").length,
     findings, promptJobs, coupling, drives: driveSummary,
@@ -511,8 +594,11 @@ export function auditCapturedRun(captures = [], { modelCalls = [], applyStandIns
 
 export function formatChainAuditLines(audit) {
   if (!audit) return [];
+  const catchPart = audit.livedCatch
+    ? `, mean felt ${audit.livedCatch.meanIntensity} (${audit.livedCatch.movedPct}% >= ${MOVED_INTENSITY})`
+    : "";
   const lines = [
-    `Chain audit: ${audit.redCount} RED, ${audit.yellowCount} YELLOW (${audit.liveTurns} live turns, avg ${audit.avgBodyLines} Body lines/turn, ${audit.glances} glances)`,
+    `Chain audit: ${audit.redCount} RED, ${audit.yellowCount} YELLOW (${audit.liveTurns} live turns, avg ${audit.avgBodyLines} Body lines/turn, ${audit.glances} glances${catchPart})`,
   ];
   for (const f of audit.findings) {
     lines.push(`  [${f.severity.padEnd(6)}] [${f.classification.padEnd(13)}] ${f.link.padEnd(13)} ${f.message}`);

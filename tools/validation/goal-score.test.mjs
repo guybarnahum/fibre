@@ -8,7 +8,7 @@ import test from "node:test";
 import { installedWorldStateStorage } from "#services/world-kernel/test/support/world-state-storage-fixture.mjs";
 import { openLivedNowStore } from "#services/world-kernel/src/lived-now-store.mjs";
 import { openLivedExperienceStore } from "#services/world-kernel/src/lived-experience-store.mjs";
-import { formatReadingClosureLines, formatScorecardReport, measureReadingLife, scoreWorldRun } from "./goal-score.mjs";
+import { formatLivedCatchLines, formatReadingClosureLines, formatScorecardReport, measureLivedCatch, measureReadingLife, scoreWorldRun } from "./goal-score.mjs";
 
 test("goal:score computes G3-G5 leaves from World records and enforces the (R) 50% positive rehearsal cap", () => {
   const dir = mkdtempSync(join(tmpdir(), "fibre-goal-score-test-"));
@@ -233,6 +233,101 @@ test("goal:score reads reading closure questions, rereads, set_aside, and their-
     assert.match(lines, /rereads 4 -> 2 \(-2\) \(books 3->1, news 1->1\)/u);
     assert.match(lines, /answered 0 -> 1 \(\+1\) \(worked 1 \/ told 0\)/u);
     assert.match(lines, /Dawit\s+4 \/  2 \/  2\[1:1\] \/  1 \/  1 \| Q 3\/1\(avg 1\.5\)\/1\[1:0\]\/1 \| P 2\[1:0:1\]/u);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("goal:score measures livedCatch (Article XIV) away vs home, day over day, epoch-clamped, with unread fallback", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fibre-goal-score-catch-test-"));
+  const dbPath = join(dir, "world.sqlite");
+  try {
+    const storage = installedWorldStateStorage(dbPath);
+    const lived = openLivedNowStore(storage);
+    const experience = openLivedExperienceStore(storage);
+    lived.close?.();
+    experience.close?.();
+    storage.close?.();
+
+    const db = new DatabaseSync(dbPath);
+    const epoch = "2026-12-22T00:00:00.000Z";
+    const from = "2026-12-21T00:00:00.000Z";
+    const to = "2026-12-24T23:59:59.000Z";
+
+    db.prepare("INSERT INTO threads (thread_id, version, status, state_json, state_hash, last_event_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(
+      "thr_dawit", 1, "active",
+      JSON.stringify({ threadId: "thr_dawit", identity: { name: "Dawit Tesfaye" }, genome: { urgeProjection: [] } }),
+      "sha256:state", "evt_1", "2026-12-01T00:00:00.000Z", "2026-12-01T00:00:00.000Z",
+    );
+    db.prepare("INSERT INTO thread_life_epochs (thread_id, started_at, reason, recorded_at) VALUES (?, ?, ?, ?)").run(
+      "thr_dawit", epoch, "pilot_re_genesis", epoch,
+    );
+    db.prepare("INSERT INTO world_places (place_ref, record_json, record_digest) VALUES (?, ?, ?)").run(
+      "wpl_home",
+      JSON.stringify({ ref: "wpl_home", placeKind: "place", displayName: "Dawit's rooms", ownerThreadId: "thr_dawit", physicalVenue: null }),
+      "sha256:home",
+    );
+    db.prepare("INSERT INTO world_places (place_ref, record_json, record_digest) VALUES (?, ?, ?)").run(
+      "wpl_cafe",
+      JSON.stringify({ ref: "wpl_cafe", placeKind: "public_venue", displayName: "Tomoca", physicalVenue: { ref: "venue_tomoca", displayName: "Tomoca" } }),
+      "sha256:cafe",
+    );
+    db.prepare("INSERT INTO thread_known_places (thread_id, place_ref) VALUES (?, ?)").run("thr_dawit", "wpl_home");
+    db.prepare("INSERT INTO thread_known_places (thread_id, place_ref) VALUES (?, ?)").run("thr_dawit", "wpl_cafe");
+    const insSit = db.prepare("INSERT INTO current_situation_records (situation_id, thread_id, established_at, record_json, record_digest) VALUES (?, ?, ?, ?, ?)");
+    const insStory = db.prepare(`INSERT INTO encounter_story_records
+      (encounter_id, occurred_at, story_json, visualization_prompt, visualization_prompt_digest, visualization_source_refs_json, depicted_thread_refs_json, record_digest)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
+    const insExp = db.prepare("INSERT INTO thread_encounter_experiences (experience_id, thread_id, encounter_ref, situation_id, occurred_at, experience_text, felt_intensity, record_digest) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+
+    const addExp = (id, sitId, placeRef, at, intensity, wakefulness = "awake") => {
+      insSit.run(sitId, "thr_dawit", at, JSON.stringify({
+        situationId: sitId, phase: "at_place", wakefulness, location: { kind: "place", placeRef },
+      }), `sha256:${sitId}`);
+      insStory.run(`enc_${id}`, at, JSON.stringify({ storyVersion: "encounter-story-v0.1", beats: [] }),
+        "Scene.", `sha256:vis_${id}`, JSON.stringify([sitId]), "[]", `sha256:enc_${id}`);
+      insExp.run(`exp_${id}`, "thr_dawit", `enc_${id}`, sitId, at, "Lived moment.", intensity, `sha256:exp_${id}`);
+    };
+
+    // Pre-epoch experience must be excluded by life-epoch clamp.
+    addExp("pre", "sit_pre", "wpl_cafe", "2026-12-21T15:00:00.000Z", 0.90);
+    // Day 1 (Dec 22): away 0.70 + home 0.30 = 1.00
+    addExp("d1_away", "sit_d1a", "wpl_cafe", "2026-12-22T10:00:00.000Z", 0.70);
+    addExp("d1_home", "sit_d1h", "wpl_home", "2026-12-22T19:00:00.000Z", 0.30);
+    // Day 2 (Dec 23): away 0.80 + away unread (0.20) = 1.00
+    addExp("d2_away1", "sit_d2a1", "wpl_cafe", "2026-12-23T11:00:00.000Z", 0.80);
+    addExp("d2_away2", "sit_d2a2", "wpl_cafe", "2026-12-23T15:00:00.000Z", null);
+    // Day 3 (Dec 24): away 0.60 + asleep summary 0.20 (other) = 0.80 -> day3/day2 = 0.80
+    addExp("d3_away", "sit_d3a", "wpl_cafe", "2026-12-24T12:00:00.000Z", 0.60);
+    addExp("d3_sleep", "sit_d3s", "wpl_home", "2026-12-24T22:00:00.000Z", 0.20, "asleep");
+    db.close();
+
+    const scored = scoreWorldRun({ sqlitePath: dbPath, from, to, rehearsal: true, label: "rehearsal:catch" });
+    const lc = scored.diagnostics.livedCatch;
+    assert.equal(lc.totals.experiences, 6, "pre-epoch experience excluded");
+    assert.equal(lc.totals.measured, 5);
+    assert.equal(lc.totals.unread, 1);
+    assert.equal(lc.totals.catchTotal, 2.8);
+    assert.equal(lc.totals.away.experiences, 4);
+    assert.equal(lc.totals.away.catch, 2.3);
+    assert.equal(lc.totals.home.experiences, 1);
+    assert.equal(lc.totals.home.catch, 0.3);
+    assert.equal(lc.totals.other.experiences, 1);
+    assert.equal(lc.totals.other.catch, 0.2);
+    assert.deepEqual(lc.byDay.map((d) => [d.day, d.catchTotal, d.away.catch, d.home.catch]), [
+      ["2026-12-22", 1, 0.7, 0.3],
+      ["2026-12-23", 1, 1, 0],
+      ["2026-12-24", 0.8, 0.6, 0],
+    ]);
+    assert.equal(lc.retention.day3VsDay2, 0.8);
+    assert.equal(lc.retention.lastVsPrev, 0.8);
+
+    const rendered = formatScorecardReport({ scorecard: scored.scorecard, diagnostics: scored.diagnostics });
+    assert.match(rendered, /Lived Catch \(Article XIV/u);
+    assert.match(rendered, /away=2\.30 \(4 exp\) · home=0\.30 \(1 exp\)/u);
+    assert.match(rendered, /day3\/day2=0\.80 \(target >= 0\.50\)/u);
+    assert.match(formatLivedCatchLines(lc, { totals: { catchTotal: 1.5, away: { catch: 1.0 }, home: { catch: 0.5 }, other: { experiences: 0, catch: 0 } } }).join("\n"),
+      /total 1\.50 -> 2\.80 \(\+1\.30\)/u);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

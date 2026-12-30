@@ -27,6 +27,7 @@ const SIMPLE_CACHE_METHODS = new Set([
   "childhoodActsOf",
   "listWorldPersonTones",
   "listRecentOccurrenceStories",
+  "listLivedExperiences",
 ]);
 
 const MAX_REUSE_DELTA_MS = 10 * 60_000;
@@ -165,7 +166,7 @@ export function invalidateBodyReadCache(cache, {
   if (stories) {
     cache.regard?.clear();
     cache.missing?.clear();
-    dropMethods.push("listRecentOccurrenceStories", "listSharedContact", "listSocialExposures");
+    dropMethods.push("listRecentOccurrenceStories", "listSharedContact", "listSocialExposures", "listLivedExperiences");
   }
   if (firsts) {
     cache.firsts?.clear();

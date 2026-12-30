@@ -76,12 +76,16 @@ test("world:readout chain audit measures opaque IDs on standInsFor(input).input 
     });
   }
 
-  const audit = auditCapturedRun(captures, { modelCalls });
+  const livedExperiences = Array.from({ length: 12 }, (_, i) => ({
+    occurredAt: `2026-12-22T${String(9 + Math.floor(i / 2)).padStart(2, "0")}:00:00.000Z`,
+    feltIntensity: 0.12,
+  }));
+  const audit = auditCapturedRun(captures, { modelCalls, livedExperiences });
   const classes = new Set(audit.findings.map((f) => `${f.link}:${f.classification}`));
-  assert.ok(classes.has("Stimulus:Starved"), "must flag nothing_new stimulus starvation");
+  assert.ok(classes.has("Stimulus:Starved"), "must flag flat low-intensity stimulus starvation");
   assert.ok(classes.has("Body range:Inert"), "must flag dead social_energy ceiling");
   assert.ok(classes.has("Interoception:Flooded"), "must flag >5 Body lines flooding");
-  assert.ok(classes.has("Interoception:Contradiction"), "must flag positive novelty firing on nothing_new");
+  assert.ok(classes.has("Interoception:Contradiction"), "must flag positive lift firing while felt intensity is flat");
   assert.ok(classes.has("Prompt S/N:Bloated"), "must flag un-substituted bare hex and self-evidence bloat");
   assert.ok(
     !audit.findings.some((f) => f.link === "Prompt S/N" && f.message.includes("body.interoception")),
@@ -145,4 +149,43 @@ test("world:readout chain audit emits zero RED weak links when stand-ins clear p
   const audit = auditCapturedRun(captures);
   assert.equal(audit.redCount, 0, `expected zero RED findings, got: ${JSON.stringify(audit.findings)}`);
   assert.ok(audit.coupling[0].liftPp > 30, "tiredness must show positive silence lift");
+});
+
+test("world:readout chain audit (Article XIV): moving familiar nothing_new talks are neither Starved nor a Contradiction", () => {
+  const captures = [];
+  for (let i = 0; i < 24; i += 1) {
+    const tired = i < 16;
+    const silent = tired ? i % 4 !== 0 : i % 6 === 0;
+    const regard = i % 4 === 0 ? "held_ground" : "credited";
+    captures.push({
+      event: "model-capture",
+      prompt: "social.live-turn@19",
+      capture: {
+        input: {
+          threadId: `thr_${bareHex(i)}`,
+          self: "Concise identity note.",
+          scene: "Familiar talk at a neighbour's café.",
+          liveInteraction: {
+            body: tired
+              ? ["You are worn out by talk.", "Something has lifted you; you want to tell someone about it."]
+              : ["Something has lifted you; you want to tell someone about it."],
+          },
+        },
+        output: { text: `nothing_new ${regard} ${silent ? "SILENT" : "SAY: That stays with me."}` },
+      },
+    });
+  }
+  const movingExperiences = Array.from({ length: 10 }, (_, i) => ({
+    occurredAt: `2026-12-22T${String(10 + i).padStart(2, "0")}:00:00.000Z`,
+    feltIntensity: i % 2 === 0 ? 0.68 : 0.45,
+  }));
+
+  const audit = auditCapturedRun(captures, { livedExperiences: movingExperiences });
+  assert.equal(audit.livedCatch.meanIntensity, 0.57);
+  assert.equal(audit.livedCatch.movedPct, 100);
+  assert.equal(audit.findings.some((f) => f.classification === "Starved"), false,
+    "moving familiar talks must not be flagged Starved solely for nothing_new");
+  assert.equal(audit.findings.some((f) => f.classification === "Contradiction"), false,
+    "positive lift during moving familiar talks must not be flagged Contradiction");
+  assert.match(formatChainAuditLines(audit)[0], /mean felt 0\.57 \(100% >= 0\.35\)/u);
 });

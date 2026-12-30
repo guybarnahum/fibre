@@ -63,6 +63,30 @@ test("the Body's lift is checked against what lifted it: a discovery lifts, goin
   const deeper = bodyLink({ series, learning: [{ ...learning[0], learning: "depth" }], readings: [], from: hoursAgo(24), to: AT });
   assert.deepEqual([deeper.discoveries, deeper.deeper, deeper.liftPrecision], [0, 1, 0],
     "going on with a book it knew was counted as a discovery, or a lift with nothing new behind it was not caught");
+
+  // Article XIV ("The catch, not the search"): a moving experience with someone
+  // familiar (feltIntensity >= 0.35) backs the Body's lift even with 0 discoveries
+  // and nothing_new readings; a flat experience (0.10) does not.
+  const moving = bodyLink({
+    series,
+    learning: [],
+    readings: [{ at: hoursAgo(1), reading: "nothing_new" }],
+    experiences: [{ occurredAt: hoursAgo(1), feltIntensity: 0.65 }],
+    from: hoursAgo(24),
+    to: AT,
+  });
+  assert.deepEqual([moving.movingExperiences, moving.livedCatch, moving.liftPrecision, moving.liftRecall], [1, 0.65, 1, 1],
+    "a moving familiar experience must back the Body's lift under Article XIV");
+  const flat = bodyLink({
+    series,
+    learning: [],
+    readings: [{ at: hoursAgo(1), reading: "nothing_new" }],
+    experiences: [{ occurredAt: hoursAgo(1), feltIntensity: 0.1 }],
+    from: hoursAgo(24),
+    to: AT,
+  });
+  assert.deepEqual([flat.movingExperiences, flat.livedCatch, flat.liftPrecision], [0, 0.1, 0],
+    "a flat experience must not falsely back a lift");
 });
 
 test("teaching between two: it spoke of a subject it held and the other did not, and the other heard it as new", () => {

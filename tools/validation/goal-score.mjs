@@ -25,6 +25,7 @@ import { normalizeRehearsalReport } from "#apps/admin-dashboard/rehearsal-lab-mo
 import { environmentOrigin, loadCloudflareHostsSync } from "#tools/deployment/deployment-manifest.mjs";
 import { openLivedNowInspectionStore } from "#services/world-kernel/src/lived-now-store.mjs";
 import { openLivedExperienceInspectionStore } from "#services/world-kernel/src/lived-experience-store.mjs";
+import { threadLifeEpoch } from "#services/world-kernel/src/world-state-storage.mjs";
 import { localWorldStateStorage } from "../shared/local-world-state.mjs";
 import { shortSha } from "../shared/repo-root.mjs";
 import { buildRehearsalAbReport } from "../world/cockpit-export.mjs";
@@ -34,6 +35,7 @@ const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const DEFAULT_OUT = join(ROOT, ".fibre", "cockpit-exports", "goal-score.json");
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
+const UNREAD_INTENSITY = 0.2;
 const USAGE = "usage: goal:score -- [--run <dir> [--against <control-dir>] [--ambience] | --snapshot <file> | --latest-run | --latest-snapshot] [--hours 48] [--out <file>] [--json]";
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -343,6 +345,168 @@ export function measureReadingLife({ db, living, from, to }) {
         happened: totalHappened,
       },
     },
+    perThread,
+  };
+}
+
+// Measure Article XIV ("The catch, not the search") lived experience catch:
+// summed felt_intensity per Thread and per UTC day, split into away from home
+// vs. at home (and other, e.g. transit or asleep day-lived summaries). Epoch-
+// clamped per Thread; unread experiences (felt_intensity IS NULL) weigh 0.2
+// (matching experience-potential.mjs) and are counted separately.
+export function measureLivedCatch({ db, lived, living, from, to }) {
+  const nLiving = Math.max(1, living.length);
+  const windowDays = Math.max(0.25, (Date.parse(to) - Date.parse(from)) / DAY_MS);
+  const perThread = living.map((t) => ({
+    threadId: t.threadId,
+    name: t.name ?? t.threadId,
+    experiences: 0,
+    measured: 0,
+    unread: 0,
+    catchTotal: 0,
+    away: { experiences: 0, catch: 0 },
+    home: { experiences: 0, catch: 0 },
+    other: { experiences: 0, catch: 0 },
+  }));
+  const empty = () => ({
+    totals: {
+      experiences: 0,
+      measured: 0,
+      unread: 0,
+      catchTotal: 0,
+      away: { experiences: 0, catch: 0 },
+      home: { experiences: 0, catch: 0 },
+      other: { experiences: 0, catch: 0 },
+      perThreadDay: 0,
+    },
+    byDay: [],
+    retention: { lastVsPrev: null, day3VsDay2: null },
+    perThread,
+  });
+  if (!tableExists(db, "thread_encounter_experiences")) return empty();
+
+  const hasIntensity = db.prepare("PRAGMA table_info(thread_encounter_experiences)")
+    .all().some((column) => column.name === "felt_intensity");
+  const hasSituations = tableExists(db, "current_situation_records");
+  const stmt = hasSituations
+    ? db.prepare(`
+        SELECT e.situation_id, e.occurred_at, ${hasIntensity ? "e.felt_intensity" : "NULL"} AS felt_intensity,
+               s.record_json AS situation_json
+        FROM thread_encounter_experiences e
+        LEFT JOIN current_situation_records s ON s.situation_id = e.situation_id
+        WHERE e.thread_id = ? AND e.occurred_at > ? AND e.occurred_at <= ? AND e.occurred_at >= ?
+        ORDER BY e.occurred_at ASC
+      `)
+    : db.prepare(`
+        SELECT situation_id, occurred_at, ${hasIntensity ? "felt_intensity" : "NULL"} AS felt_intensity,
+               NULL AS situation_json
+        FROM thread_encounter_experiences
+        WHERE thread_id = ? AND occurred_at > ? AND occurred_at <= ? AND occurred_at >= ?
+        ORDER BY occurred_at ASC
+      `);
+
+  const dayBuckets = new Map();
+  const dayEntry = (day) => {
+    let bucket = dayBuckets.get(day);
+    if (bucket === undefined) {
+      bucket = {
+        day,
+        experiences: 0,
+        measured: 0,
+        unread: 0,
+        catchTotal: 0,
+        away: { experiences: 0, catch: 0 },
+        home: { experiences: 0, catch: 0 },
+        other: { experiences: 0, catch: 0 },
+      };
+      dayBuckets.set(day, bucket);
+    }
+    return bucket;
+  };
+  const placeCache = new Map();
+  const classifyPlace = (threadId, situationJson) => {
+    if (!situationJson) return "other";
+    let sit;
+    try { sit = JSON.parse(situationJson); } catch { return "other"; }
+    if (sit?.wakefulness === "asleep" || sit?.phase !== "at_place" || sit?.location?.kind !== "place") {
+      return "other";
+    }
+    const ref = sit.location.placeRef;
+    if (typeof ref !== "string" || !ref) return "other";
+    const key = `${threadId}\0${ref}`;
+    if (!placeCache.has(key)) {
+      const place = lived?.getWorldPlace?.(threadId, ref, { required: false }) ?? null;
+      if (place === null) {
+        placeCache.set(key, "other");
+      } else {
+        const isHome = (place.physicalVenue ?? null) === null
+          && (place.ownerThreadId === undefined || place.ownerThreadId === null || place.ownerThreadId === threadId);
+        placeCache.set(key, isHome ? "home" : "away");
+      }
+    }
+    return placeCache.get(key);
+  };
+
+  for (const entry of perThread) {
+    const epoch = threadLifeEpoch(db, entry.threadId) ?? "";
+    const rows = stmt.all(entry.threadId, from, to, epoch);
+    for (const row of rows) {
+      const hasVal = row.felt_intensity !== null && row.felt_intensity !== undefined && Number.isFinite(Number(row.felt_intensity));
+      const weight = hasVal ? Number(row.felt_intensity) : UNREAD_INTENSITY;
+      const bucket = classifyPlace(entry.threadId, row.situation_json);
+      const day = dayEntry(String(row.occurred_at).slice(0, 10));
+
+      entry.experiences += 1;
+      day.experiences += 1;
+      if (hasVal) { entry.measured += 1; day.measured += 1; }
+      else { entry.unread += 1; day.unread += 1; }
+      entry.catchTotal += weight;
+      day.catchTotal += weight;
+      entry[bucket].experiences += 1;
+      entry[bucket].catch += weight;
+      day[bucket].experiences += 1;
+      day[bucket].catch += weight;
+    }
+    entry.catchTotal = round2(entry.catchTotal);
+    entry.away.catch = round2(entry.away.catch);
+    entry.home.catch = round2(entry.home.catch);
+    entry.other.catch = round2(entry.other.catch);
+  }
+
+  const byDay = [...dayBuckets.values()]
+    .sort((a, b) => a.day.localeCompare(b.day))
+    .map((d) => ({
+      day: d.day,
+      experiences: d.experiences,
+      measured: d.measured,
+      unread: d.unread,
+      catchTotal: round2(d.catchTotal),
+      perThread: round2(d.catchTotal / nLiving),
+      away: { experiences: d.away.experiences, catch: round2(d.away.catch) },
+      home: { experiences: d.home.experiences, catch: round2(d.home.catch) },
+      other: { experiences: d.other.experiences, catch: round2(d.other.catch) },
+    }));
+
+  const sum = (fn) => perThread.reduce((acc, t) => acc + fn(t), 0);
+  const totalCatch = round2(sum((t) => t.catchTotal));
+  const lastVsPrev = byDay.length >= 2 && byDay.at(-2).catchTotal > 0
+    ? round2(byDay.at(-1).catchTotal / byDay.at(-2).catchTotal) : null;
+  const day3VsDay2 = byDay.length >= 3 && byDay[1].catchTotal > 0
+    ? round2(byDay[2].catchTotal / byDay[1].catchTotal) : null;
+
+  return {
+    totals: {
+      experiences: sum((t) => t.experiences),
+      measured: sum((t) => t.measured),
+      unread: sum((t) => t.unread),
+      catchTotal: totalCatch,
+      away: { experiences: sum((t) => t.away.experiences), catch: round2(sum((t) => t.away.catch)) },
+      home: { experiences: sum((t) => t.home.experiences), catch: round2(sum((t) => t.home.catch)) },
+      other: { experiences: sum((t) => t.other.experiences), catch: round2(sum((t) => t.other.catch)) },
+      perThreadDay: round2(totalCatch / (nLiving * windowDays)),
+    },
+    byDay,
+    retention: { lastVsPrev, day3VsDay2 },
     perThread,
   };
 }
@@ -714,6 +878,8 @@ export function scoreWorldRun({
 
     // Reading, their-shoes (ADR-0043), and closure (ADR-0044) Step 3 metrics
     const reading = measureReadingLife({ db, living: run.living, from, to });
+    // Article XIV ("The catch, not the search"): summed felt_intensity away vs home, day over day
+    const livedCatch = measureLivedCatch({ db, lived, living: run.living, from, to });
 
     const payload = {
       contract: "fibre-goal-scorecard-v0.1",
@@ -743,6 +909,7 @@ export function scoreWorldRun({
         coping,
         abSummary,
         reading,
+        livedCatch,
         economy,
       },
     };
@@ -878,12 +1045,74 @@ export function formatReadingClosureLines(reading, controlReading = null) {
   return lines;
 }
 
+export function formatLivedCatchLines(livedCatch, controlCatch = null) {
+  if (!livedCatch) return [];
+  const t = livedCatch.totals;
+  if (t.experiences === 0 && controlCatch === null) return [];
+  const fmtDelta = (after, before) => {
+    const d = round2(after - before);
+    return `${before.toFixed(2)} -> ${after.toFixed(2)} (${d > 0 ? `+${d.toFixed(2)}` : d.toFixed(2)})`;
+  };
+  const lines = [
+    controlCatch
+      ? "Lived Catch (Article XIV · summed felt_intensity, A/B control -> treatment):"
+      : "Lived Catch (Article XIV · summed felt_intensity, unread=0.2):",
+  ];
+  if (controlCatch) {
+    const c = controlCatch.totals;
+    lines.push(
+      `  Cohort: total ${fmtDelta(t.catchTotal, c.catchTotal)} (${t.perThreadDay.toFixed(2)}/Thread-day, ${t.experiences} exp: ${t.measured} measured, ${t.unread} unread)`
+      + ` · away ${fmtDelta(t.away.catch, c.away.catch)} (${t.away.experiences} exp)`
+      + ` · home ${fmtDelta(t.home.catch, c.home.catch)} (${t.home.experiences} exp)`
+      + (t.other.experiences > 0 || c.other.experiences > 0 ? ` · other ${fmtDelta(t.other.catch, c.other.catch)}` : ""),
+    );
+  } else {
+    lines.push(
+      `  Cohort: total=${t.catchTotal.toFixed(2)} (${t.perThreadDay.toFixed(2)}/Thread-day, ${t.experiences} exp: ${t.measured} measured, ${t.unread} unread)`
+      + ` · away=${t.away.catch.toFixed(2)} (${t.away.experiences} exp)`
+      + ` · home=${t.home.catch.toFixed(2)} (${t.home.experiences} exp)`
+      + (t.other.experiences > 0 ? ` · other=${t.other.catch.toFixed(2)} (${t.other.experiences} exp)` : ""),
+    );
+  }
+  if (livedCatch.byDay.length > 0) {
+    lines.push("  By day:");
+    for (const d of livedCatch.byDay) {
+      lines.push(
+        `    ${d.day}  total=${d.catchTotal.toFixed(2).padStart(6)} (${d.perThread.toFixed(2)}/Thread)`
+        + ` · away=${d.away.catch.toFixed(2).padStart(6)} (${d.away.experiences} exp)`
+        + ` · home=${d.home.catch.toFixed(2).padStart(6)} (${d.home.experiences} exp)`
+        + (d.other.experiences > 0 ? ` · other=${d.other.catch.toFixed(2)} (${d.other.experiences} exp)` : ""),
+      );
+    }
+  }
+  if (livedCatch.retention.lastVsPrev !== null || livedCatch.retention.day3VsDay2 !== null) {
+    const parts = [];
+    if (livedCatch.retention.lastVsPrev !== null) parts.push(`last/prev=${livedCatch.retention.lastVsPrev.toFixed(2)}`);
+    if (livedCatch.retention.day3VsDay2 !== null) parts.push(`day3/day2=${livedCatch.retention.day3VsDay2.toFixed(2)} (target >= 0.50)`);
+    lines.push(`  Retention: ${parts.join(" · ")}`);
+  }
+  if (livedCatch.perThread.some((row) => row.experiences > 0)) {
+    lines.push("  Per Thread (total | away [exp] | home [exp] | other [exp] | meas/unrd):");
+    for (const row of livedCatch.perThread) {
+      lines.push(
+        `    ${String(row.name).padEnd(16)} ${row.catchTotal.toFixed(2).padStart(6)}`
+        + ` | away ${row.away.catch.toFixed(2).padStart(6)} [${String(row.away.experiences).padStart(2)}]`
+        + ` | home ${row.home.catch.toFixed(2).padStart(6)} [${String(row.home.experiences).padStart(2)}]`
+        + ` | other ${row.other.catch.toFixed(2).padStart(5)} [${String(row.other.experiences).padStart(2)}]`
+        + ` | ${row.measured}/${row.unread}`,
+      );
+    }
+  }
+  return lines;
+}
+
 export function formatScorecardReport({
   scorecard,
   baseline = normalizeGoalScorecard(BASELINE_GOAL_SCORECARD),
   chainAudit = null,
   diagnostics = null,
   controlReading = null,
+  controlCatch = null,
   outPath = null,
 }) {
   const diff = compareScorecards(baseline, scorecard);
@@ -911,6 +1140,11 @@ export function formatScorecardReport({
     if (readingLines.length > 0) {
       lines.push("");
       for (const line of readingLines) lines.push(line);
+    }
+    const catchLines = formatLivedCatchLines(diagnostics.livedCatch, controlCatch);
+    if (catchLines.length > 0) {
+      lines.push("");
+      for (const line of catchLines) lines.push(line);
     }
     if (diagnostics.economy) {
       const e = diagnostics.economy;
@@ -1009,6 +1243,7 @@ async function main(argv) {
 
   let result;
   let controlReading = null;
+  let controlCatch = null;
   if (opts.run) {
     const treat = await loadRehearsalDir(opts.run, opts.hours);
     let controlRun = null;
@@ -1016,9 +1251,13 @@ async function main(argv) {
       const ctrl = await loadRehearsalDir(opts.against, opts.hours);
       controlRun = readWorldRun({ path: ctrl.sqlitePath, from: ctrl.from, to: ctrl.to, captures: ctrl.captures, modelCalls: ctrl.modelCalls });
       const ctrlDb = new DatabaseSync(ctrl.sqlitePath, { readOnly: true });
+      const ctrlStorage = { ...localWorldStateStorage(ctrl.sqlitePath, { driverId: "sqlite-goal-score-ctrl" }), schemaReady: true };
+      const ctrlLived = openLivedNowInspectionStore(ctrlStorage);
       try {
         controlReading = measureReadingLife({ db: ctrlDb, living: controlRun.living, from: ctrl.from, to: ctrl.to });
+        controlCatch = measureLivedCatch({ db: ctrlDb, lived: ctrlLived, living: controlRun.living, from: ctrl.from, to: ctrl.to });
       } finally {
+        ctrlLived.close?.();
         ctrlDb.close();
       }
     }
@@ -1060,13 +1299,22 @@ async function main(argv) {
   await writeFile(outPath, `${JSON.stringify(result.payload, null, 2)}\n`, "utf8");
 
   if (opts.json) {
-    console.log(JSON.stringify({ ...result.payload, northStar: result.scorecard.northStar, diagnostics: { ...result.diagnostics, ...(controlReading ? { controlReading } : {}) } }, null, 2));
+    console.log(JSON.stringify({
+      ...result.payload,
+      northStar: result.scorecard.northStar,
+      diagnostics: {
+        ...result.diagnostics,
+        ...(controlReading ? { controlReading } : {}),
+        ...(controlCatch ? { controlCatch } : {}),
+      },
+    }, null, 2));
   } else {
     console.log(formatScorecardReport({
       scorecard: result.scorecard,
       chainAudit: result.run.chainAudit,
       diagnostics: result.diagnostics,
       controlReading,
+      controlCatch,
       outPath,
     }));
   }

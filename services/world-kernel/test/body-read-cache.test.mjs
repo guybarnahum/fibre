@@ -610,3 +610,146 @@ test("world_person regard reaches the Body via regardWithDoors, and invalidateBo
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("BodyReadCache memoizes listLivedExperiences across +1 ms reuse and invalidates it with stories", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fibre-body-cache-lived-exp-"));
+  const dbPath = join(dir, "world.sqlite");
+  let world = null;
+  let livedNow = null;
+  let experience = null;
+  try {
+    const storage = localWorldStateStorage(dbPath);
+    installWorldSchemas(storage);
+    world = openWorldStore(storage);
+    livedNow = openLivedNowStore(storage);
+    experience = openLivedExperienceStore(storage);
+
+    const seed = structuredClone(baseSeed);
+    seed.threadId = "thr_lived_exp_cache";
+    seed.identity.name = "Dawit Tesfaye";
+    world.seedThread(seed, { commandId: "cmd_seed_lived_exp_cache", occurredAt: "2026-12-01T08:00:00.000Z" });
+    const thread = world.getThread(seed.threadId);
+    const home = livedNow.admitPublicPlace({
+      venueIdentity: "fixture:lived-exp-cache-home",
+      displayName: "Dawit's courtyard",
+      streetAddress: "12 Bole Lane",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.015,
+      long: 38.768,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "https://example.org/lived-exp-cache-home",
+      affordances: ["Conversation"],
+    });
+    livedNow.recordPlan({
+      planId: livedPlanId({ threadId: thread.threadId, kind: "personal", authoredAt: "2026-12-22T08:00:00.000Z" }),
+      kind: "personal",
+      subjectThreadId: thread.threadId,
+      owner: { partyId: thread.threadId, kind: "thread" },
+      authoredAt: "2026-12-22T08:00:00.000Z",
+      horizonStart: "2026-12-22T08:00:00.000Z",
+      horizonEnd: "2026-12-22T20:00:00.000Z",
+      stops: [{
+        startAt: "2026-12-22T08:00:00.000Z",
+        endAt: "2026-12-22T20:00:00.000Z",
+        physicalPlaceRef: home.ref,
+        mediatedContext: null,
+        activity: "Sitting with tea.",
+        outwardActivity: "having tea",
+        wakefulness: "awake",
+        purpose: "Morning.",
+        companionRefs: [],
+        travelFromPrevious: null,
+      }],
+      sourceReferences: [thread.provenance.lastEventId, home.ref],
+      cognition: { provider: "fixture", modelId: "body-cache-test", providerRequestId: null },
+    });
+    const sit = livedNow.enactCurrentSituation({
+      threadId: thread.threadId,
+      situationId: livedSituationId({ threadId: thread.threadId, at: "2026-12-22T09:00:00.000Z" }),
+      establishedAt: "2026-12-22T09:00:00.000Z",
+      observation: {
+        phase: "at_place",
+        location: { kind: "place", placeRef: home.ref },
+        mediatedContext: null,
+        activity: "Sitting with tea.",
+        outwardActivity: "having tea",
+        wakefulness: "awake",
+        reason: "Morning.",
+        participantRefs: [],
+        evidenceRefs: [thread.provenance.lastEventId, home.ref],
+      },
+    });
+    const recordOne = (at, text, feltIntensity) => {
+      const storyPayload = {
+        storyVersion: "encounter-story-v0.1",
+        beats: [{ actorThreadId: null, kind: "occurrence", text }],
+      };
+      const story = experience.recordEncounterStory({
+        occurredAt: at,
+        threadPresence: [{ threadId: thread.threadId, situationId: sit.situationId }],
+        story: storyPayload,
+        visualization: createEncounterVisualization({
+          occurredAt: at,
+          story: storyPayload,
+          scene: "Morning tea.",
+          sourceReferences: [sit.situationId],
+          depictedThreadRefs: [],
+        }),
+      });
+      experience.recordThreadEncounterAttention({
+        threadId: thread.threadId,
+        encounterRef: story.encounterId,
+        situationId: sit.situationId,
+        occurredAt: at,
+        outcome: "noticed",
+        experienceText: text,
+        feltIntensity,
+      });
+    };
+
+    const t1 = "2026-12-22T09:10:00.000Z";
+    const t2 = "2026-12-22T09:10:00.001Z";
+    const t3 = "2026-12-22T09:11:00.000Z";
+    recordOne(t1, "A warm exchange at the doorway.", 0.62);
+
+    const { proxy: countedExp, counts } = countedStore(experience);
+    const cache = createBodyReadCache();
+    const cached = cachedExperienceStore(countedExp, cache);
+    const since = "2026-12-15T09:10:00.000Z";
+
+    const first = cached.listLivedExperiences(thread.threadId, { since, until: t1, limit: 192 });
+    const second = cached.listLivedExperiences(thread.threadId, { since, until: t1, limit: 192 });
+    assert.equal(first.length, 1);
+    assert.equal(first[0].feltIntensity, 0.62);
+    assert.equal(second, first);
+    assert.equal(counts.get("listLivedExperiences"), 1, "repeat read hits BodyReadCache");
+
+    // Non-story invalidation (regard only) keeps listLivedExperiences warm across +1 ms shift.
+    invalidateBodyReadCache(cache, { regard: true, reuseUnchangedFrom: { from: t1, to: t2 } });
+    const reused = cached.listLivedExperiences(thread.threadId, {
+      since: "2026-12-15T09:10:00.001Z",
+      until: t2,
+      limit: 192,
+    });
+    assert.equal(reused.length, 1);
+    assert.equal(counts.get("listLivedExperiences"), 1, "unchanged listLivedExperiences reuses across +1 ms");
+
+    // Recording a new experience and invalidating stories forces a fresh read.
+    recordOne(t3, "A second moving conversation.", 0.78);
+    invalidateBodyReadCache(cache, { stories: true, reuseUnchangedFrom: { from: t2, to: t3 } });
+    const afterStory = cached.listLivedExperiences(thread.threadId, {
+      since: "2026-12-15T09:11:00.000Z",
+      until: t3,
+      limit: 192,
+    });
+    assert.equal(afterStory.length, 2, "invalidating stories exposes the newly recorded lived experience");
+    assert.equal(counts.get("listLivedExperiences"), 2, "listLivedExperiences re-queried SQLite after stories invalidation");
+  } finally {
+    experience?.close();
+    livedNow?.close();
+    world?.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
