@@ -77,3 +77,9 @@ test("what it lived is read back by time from the World's own record", async () 
     assert.match(plan, /COVERING INDEX idx_thread_encounter_experiences_time/u, plan);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test("a known place is felt by what was lived there, never by a chance of the new", () => {
+  const hungry = { drives: [{ family: "exploration", targetRef: "world:novelty", pressure: 0.4, felt: true, inheritedDirection: "people" }] };
+  const known = { places: 0.4, people: 0.4, ideas: 0.4, making: 0.4, stays: 2 };
+  assert.equal(feltOnPlaces(hungry, { places: ["k"], potential: new Map([["k", known]]) }).has("k"), false);
+});

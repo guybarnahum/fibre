@@ -83,7 +83,7 @@ The Mind still chooses.
 **Cost:** one indexed `here_ref` read per place on offer, with the place cache shared. Shelves, programmes and affordances come from the place record already read. No new model calls.
 
 **Gates (3 days, then 7):**
-- Day-3 firsts and new experiences per Thread are at least half of day 1's.
+- ~~Day-3 firsts and new experiences per Thread are at least half of day 1's.~~ Superseded by E4c and Article XIV: gate on lived experience, never on firsts.
 - A Body hungry in one flavour picks a place that could bring that flavour more often than the places on offer would by chance.
 - New experiences per Thread-day vary by flavour, following the exploration locus.
 - Thread-to-Thread turns hold at or above 17.
@@ -115,7 +115,7 @@ The e4 rehearsal showed what happens without this. The new places ran out (first
 
 **Felt, not listed.** While the exploration hunger presses, each place carries a line:
 - "A good deal has happened for you there lately." (learned from at least half a recent stay, potential ≥0.5);
-- "There is a good chance of something new for you there." (≥0.35, above what a merely lively place is given; mostly where it has little to go on);
+- "There is a good chance of something new for you there." (≥0.35, above what a merely lively place is given; only where it has little to go on: the search, never said of a place it knows);
 - nothing when the potential is low.
 
 The kinds it could bring are named in its own flavour. A sated Body feels no such lines. The Mind still chooses.
@@ -143,7 +143,7 @@ The kinds it could bring are named in its own flavour. A sated Body feels no suc
 | **E2** | First-hand safety percept; threatened, harmed, in danger feed it; shelter and a known helper ease it by bond | Claude (core percept, happening vocabulary, World percept from own happenings, counterfactual test) |
 | **E3** | Development in the World Body: daily persisted snapshot, offsets applied to every locus, plasticity from a dry run | Gemini (`thread_development_snapshots`, ledger rebuild, inherited-locus offsets, policy); Claude (dry run on the Addis 8, plasticity value) |
 
-**Gates (3-day rehearsal, then 7):** Thread-to-Thread live turns and social chances acted back at or above the p2-w1 level; firsts at a cohort median of at least one a Thread-day, spread following the exploration locus; exploration pressure varies by flavour and by how new each Thread's days were; E2's controlled counterfactual (the same threat, warm home against cold) shows the warm home easing safety and the cold one not, then seven days observed; development offsets bounded and explainable per Thread, none pinned for all eight (dry run first); at most 25 more DO rows per cold frame; no new model calls; cost unchanged.
+**Gates (3-day rehearsal, then 7):** Thread-to-Thread live turns and social chances acted back at or above the p2-w1 level; ~~firsts at a cohort median of at least one a Thread-day~~ (superseded by Article XIV: lived experience per Thread-day holds across days); exploration pressure varies by flavour and by how much each Thread's days gave it to live; E2's controlled counterfactual (the same threat, warm home against cold) shows the warm home easing safety and the cold one not, then seven days observed; development offsets bounded and explainable per Thread, none pinned for all eight (dry run first); at most 25 more DO rows per cold frame; no new model calls; cost unchanged.
 
 ## Never
 

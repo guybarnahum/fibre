@@ -25,7 +25,7 @@ import {
 } from "./persistence-common.mjs";
 import { migrateDatabase, translateStorageError } from "./persistence-sqlite.mjs";
 import { createLivedExperienceTables } from "./lived-experience-schema.mjs";
-import { openWorldStateDatabase } from "./world-state-storage.mjs";
+import { openWorldStateDatabase, threadLifeEpoch } from "./world-state-storage.mjs";
 import { spokenNameDisclosure } from "./spoken-name.mjs";
 import { recordStoryRelationalActs } from "./relationship-doors.mjs";
 import { recordStoryFirstMeetings } from "./thread-firsts-store.mjs";
@@ -523,13 +523,13 @@ export class LivedExperienceStore {
   // much it moved it (E4c, where life tends to happen). Covering index.
   listLivedExperiences(threadId, { since, until, limit = 96 } = {}) {
     assertId("lived experiences threadId", threadId);
-    assertIsoTimestamp("lived experiences since", since);
-    assertIsoTimestamp("lived experiences until", until);
+    assertIsoTimestamp("lived experiences since", since); assertIsoTimestamp("lived experiences until", until);
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 192) throw new TypeError("lived experiences limit must be 1-192");
+    const epoch = threadLifeEpoch(this.#database, threadId); // only this life's, never one before a re-genesis
+    if (epoch !== null && epoch > since) since = epoch;
     return Object.freeze(this.#database.prepare(`
       SELECT situation_id AS situationId, occurred_at AS occurredAt, felt_intensity AS feltIntensity
-      FROM thread_encounter_experiences
-      WHERE thread_id=? AND occurred_at>=? AND occurred_at<=?
+      FROM thread_encounter_experiences WHERE thread_id=? AND occurred_at>=? AND occurred_at<=?
       ORDER BY occurred_at DESC LIMIT ?
     `).all(threadId, since, until, limit).map((row) => Object.freeze({ ...row })));
   }

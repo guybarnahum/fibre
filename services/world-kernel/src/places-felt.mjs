@@ -43,7 +43,10 @@ export function feltOnPlaces(regulationFrame,{places=[],visits=new Map(),couldBr
   return new Map(places.flatMap(ref=>{
     const times=visits.get(ref)??0;
     const entry=potential.get(ref)??null,score=potentialFor(entry,hungry);
-    const chance=hungry===null?null:entry?.stays>=LEARNED_FROM&&score>=LATELY_FROM?LIVED_THERE:score>=CHANCE_FROM?CHANCE_NEW:null;
+    // Where it has lived enough to know, what it lived there speaks (the
+    // catch); where it has not, where to look (the search): Article XIV.
+    const learned=(entry?.stays??0)>=LEARNED_FROM;
+    const chance=hungry===null?null:learned?(score>=LATELY_FROM?LIVED_THERE:null):score>=CHANCE_FROM?CHANCE_NEW:null;
     const answers=chance===null?[]:(couldBring.get(ref)??[])
       .filter(kind=>COULD_BRING_LINE[kind]!==undefined&&(hungry==="any"||COULD_BRING_FLAVOUR[kind]===hungry))
       .map(kind=>COULD_BRING_LINE[kind]);

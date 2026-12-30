@@ -13,6 +13,8 @@
 // record (role, manner, life lately, views only where the talk touches them).
 import { HAPPENINGS, HAPPENING_WORDS, TONES } from "#core/src/happening.mjs";
 import { feltLedgerRows } from "#core/src/development.mjs";
+import { feltIntensity as feltIntensityOf } from "#core/src/felt-intensity.mjs";
+import { threadExperienceId } from "./lived-experience-story-normalization.mjs";
 import { promptRequest } from "./cognition-prompts.mjs";
 import { assertNonEmpty, assertPlainObject, canonicalJson, sha256 } from "./persistence-common.mjs";
 import { selectDevelopedSelfEvidence } from "./interior-cognition.mjs";
@@ -153,21 +155,21 @@ export async function liveWorldTalk({ thread, situation, addressedBy, place, loc
   const experienceText = await formThreadEncounterExperience({ thread, situation, encounterStory, body,
     semanticStates: semanticStateStore?.listCurrentState?.(thread.threadId) ?? [],
     memories: memoryStore?.listCurrentMemories?.(thread.threadId, { inMind: "background", limit: 6, newestFirst: true }) ?? [], modelAdapter });
-  const attention = experienceStore.recordThreadEncounterAttention({ threadId: thread.threadId, encounterRef: encounterStory.encounterId,
-    situationId: situation.situationId, occurredAt, outcome: "noticed", experienceText });
+  // The experience this talk becomes, known before it is kept, so what the
+  // talk did is in the Body before its weight is stamped (as occasions are).
+  const experienceRef = threadExperienceId({ threadId: thread.threadId, encounterRef: encounterStory.encounterId });
   for (const [index, item] of talk.happenings.entries()) {
     // Threatened or harmed by them: its own hurt, which its safety percept reads.
     if (SAFETY.includes(item.happened)) {
       if (item.by === "them") recordOwnHurt({ experienceStore, threadId: thread.threadId, at: occurredAt, sourceRef: encounterStory.encounterId,
-        evidenceRef: attention.experience?.experienceId ?? encounterStory.encounterId,
-        hurt: { happened: item.happened, byRef: addressedBy.person.entityRef, account: item.account } });
+        evidenceRef: experienceRef, hurt: { happened: item.happened, byRef: addressedBy.person.entityRef, account: item.account } });
       continue;
     }
     experienceStore.recordPerceivedRegard?.({
       regardId: `regard_${sha256(canonicalJson({ threadId: thread.threadId, encounter: encounterStory.encounterId, index })).slice(0, 40)}`,
       threadId: thread.threadId, personThreadId: addressedBy.person.entityRef, act: item.happened,
       actorThreadId: item.by === "me" ? thread.threadId : addressedBy.person.entityRef, account: item.account,
-      evidenceRefs: [attention.experience?.experienceId ?? encounterStory.encounterId], sourceRef: encounterStory.encounterId, asOf: occurredAt });
+      evidenceRefs: [experienceRef], sourceRef: encounterStory.encounterId, asOf: occurredAt });
   }
   // How time with them felt, the Thread's own reading of the exchange: the
   // tone its warmth toward them moves by (as talks between Threads do).
@@ -175,15 +177,19 @@ export async function liveWorldTalk({ thread, situation, addressedBy, place, loc
     at: occurredAt, struck: talk.struck, sourceRef: encounterStory.encounterId });
   if (talk.givesName) livedNowStore.learnWorldPersonName?.({ threadId: thread.threadId, entityRef: addressedBy.person.entityRef,
     learnedAt: occurredAt, sourceRef: encounterStory.encounterId });
-  // What the talk did to its Body, kept once for its development, against
-  // the Body it came to the talk with (only what the talk itself moved).
-  if (frame !== null && (talk.happenings.length > 0 || (talk.struck !== null && talk.struck !== "ordinary"))) {
-    const after = livedRegulationForLivedHistory({ thread, livedNowStore, currentSituation: situation, experienceStore, memoryStore,
-      asOf: new Date(Date.parse(occurredAt) + 1).toISOString() });
-    const rows = after === null ? [] : feltLedgerRows(after, { at: occurredAt, channel: "lived", before: frame,
-      sourceRef: attention.experience?.experienceId ?? encounterStory.encounterId, concerned: new Set([addressedBy.person.entityRef]) });
-    if (rows.length > 0) experienceStore.appendFeltLedgerRows?.(thread.threadId, rows, { recordedAt: occurredAt });
-  }
+  // What the talk did to its Body: how much it moved it (the experience's
+  // weight, where life tends to happen, E4c) and, kept once for its
+  // development against the Body it came with, only what the talk moved.
+  const concerned = new Set([addressedBy.person.entityRef]);
+  const moved = frame !== null && (talk.happenings.length > 0 || (talk.struck !== null && talk.struck !== "ordinary"));
+  const after = !moved ? null : livedRegulationForLivedHistory({ thread, livedNowStore, currentSituation: situation, experienceStore, memoryStore,
+    asOf: new Date(Date.parse(occurredAt) + 1).toISOString() });
+  const intensity = frame === null ? null : Math.max(feltIntensityOf(frame, { concerned }), after === null ? 0 : feltIntensityOf(after, { concerned }));
+  const attention = experienceStore.recordThreadEncounterAttention({ threadId: thread.threadId, encounterRef: encounterStory.encounterId,
+    situationId: situation.situationId, occurredAt, outcome: "noticed", experienceText, ...(intensity === null ? {} : { feltIntensity: intensity }) });
+  const rows = after === null ? [] : feltLedgerRows(after, { at: occurredAt, channel: "lived", before: frame,
+    sourceRef: attention.experience?.experienceId ?? experienceRef, concerned });
+  if (rows.length > 0) experienceStore.appendFeltLedgerRows?.(thread.threadId, rows, { recordedAt: occurredAt });
   await queueThreadExperienceConsolidation({ experienceStore, experienceRecord: attention.experience, queuedAt: occurredAt, onQueued: onExperienceQueued });
   return Object.freeze({ outcome: "talked", encounterRef: encounterStory.encounterId, turns: talk.beats.filter((b) => b.kind === "utterance").length,
     felt: talk.happenings.length, givesName: talk.givesName });
