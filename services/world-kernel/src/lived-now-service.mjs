@@ -41,6 +41,17 @@ export {
 // Alarm delivery is not exact to the millisecond. A brief post-horizon lag
 // should renew forward life, not fabricate a retrospective Flight Plan.
 const BOUNDARY_DELIVERY_GRACE_MS = 60_000;
+const UNCHANGED_INTEROCEPTION_COOLDOWN_MS = 60 * 60_000;
+
+function latestInteroceptionAtMs(semanticStateStore, threadId, cachedMs = null) {
+  let latest = Number.isFinite(cachedMs) ? cachedMs : null;
+  for (const state of semanticStateStore?.listCurrentState?.(threadId) ?? []) {
+    if (state.provenance?.policyId !== "intrinsic_regulation_interpretation") continue;
+    const atMs = Date.parse(state.asOf);
+    if (Number.isFinite(atMs) && (latest === null || atMs > latest)) latest = atMs;
+  }
+  return latest;
+}
 
 function requireMethod(owner, name) {
   if (!owner || typeof owner[name] !== "function") {
@@ -251,10 +262,11 @@ export function createLivedNowService({
     semanticStateStore !== null &&
     modelAdapter !== null &&
     typeof semanticStateStore.recordState === "function";
+  const lastInteroceptionAt = new Map();
 
   async function finalizePresent(previousSituation, currentSituation) {
     if(regulationReady){
-      await runLivedNowRegulationPulse({
+      const pulse = await runLivedNowRegulationPulse({
         threadId:currentSituation.threadId,
         previousSituation,
         currentSituation,
@@ -264,6 +276,9 @@ export function createLivedNowService({
         modelAdapter,
         experienceStore,
       });
+      if(pulse?.interpretation?.cognition){
+        lastInteroceptionAt.set(currentSituation.threadId, Date.parse(currentSituation.establishedAt));
+      }
     }
     const sameJourney=previousSituation?.location?.kind==="transit"
       &&currentSituation.location?.kind==="transit"
@@ -316,14 +331,25 @@ export function createLivedNowService({
           const carePlan=livedNowStore.latestPlan(input.threadId,"care",{at:input.at});
           if(unchangedPlannedPresent(current,personalPlan,carePlan,input.at)){
             // Time can change felt regulation without changing the World
-            // scene. Evaluate at the requested time, as before, without
-            // minting a fictitious CurrentSituation for that evaluation.
-            if(regulationReady)await runLivedNowRegulationPulse({
-              threadId:current.threadId,previousSituation:current,
-              currentSituation:{...current,establishedAt:input.at},
-              worldStore,livedNowStore,semanticStateStore,modelAdapter,
-              experienceStore,
-            });
+            // scene. Within a 60-minute cooldown on an unchanged stay, only a
+            // drive newly crossing its threshold triggers body.interoception.
+            if(regulationReady){
+              const atMs=Date.parse(input.at);
+              const stayStartMs=Date.parse(current.establishedAt);
+              const lastMs=latestInteroceptionAtMs(
+                semanticStateStore,current.threadId,lastInteroceptionAt.get(current.threadId)??null,
+              );
+              const prevAtMs=lastMs!==null&&lastMs>stayStartMs&&lastMs<atMs?lastMs:stayStartMs;
+              const inCooldown=lastMs!==null&&atMs>=lastMs&&(atMs-lastMs)<UNCHANGED_INTEROCEPTION_COOLDOWN_MS;
+              const pulse=await runLivedNowRegulationPulse({
+                threadId:current.threadId,
+                previousSituation:{...current,establishedAt:new Date(prevAtMs).toISOString()},
+                currentSituation:{...current,establishedAt:input.at},
+                worldStore,livedNowStore,semanticStateStore,modelAdapter,
+                experienceStore,thresholdOnly:inCooldown,
+              });
+              if(pulse?.interpretation?.cognition)lastInteroceptionAt.set(current.threadId,atMs);
+            }
             return current;
           }
         }

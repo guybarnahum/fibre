@@ -255,7 +255,7 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
           }},provenance:{provider:"fixture",modelId:"write-diet"}};
         }},
         now:()=>at("17:00"),clock:()=>Date.parse(at("17:00")),
-        batchLimit:4,
+        groupWindowMs:15*60_000,batchLimit:4,
       });
       return process.runOnce();
     });
@@ -326,7 +326,7 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
       createExperienceConsolidationProcess({
         worldReader:world,livedNowStore:lived,semanticStateStore:semantic,
         memoryStore:memory,experienceStore:experience,
-        now:()=>at("17:04"),clock:()=>Date.parse(at("17:04")),batchLimit:1,
+        now:()=>at("17:04"),clock:()=>Date.parse(at("17:04")),groupWindowMs:15*60_000,batchLimit:1,
         modelAdapter:{async invoke(){
           return {output:{
             journalEntry:null,
@@ -390,7 +390,7 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
       createExperienceConsolidationProcess({
         worldReader:world,livedNowStore:lived,semanticStateStore:semantic,
         memoryStore:memory,experienceStore:experience,
-        now:()=>at("17:27"),clock:()=>Date.parse(at("17:27")),batchLimit:1,
+        now:()=>at("17:27"),clock:()=>Date.parse(at("17:27")),groupWindowMs:15*60_000,batchLimit:1,
         modelAdapter:{async invoke(){
           return {output:{journalEntry:null,afterthoughts:[],
             memory:{outcome:"not_remembered",rememberedContent:null,
@@ -440,7 +440,7 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
       createExperienceConsolidationProcess({
         worldReader:world,livedNowStore:lived,semanticStateStore:semantic,
         memoryStore:memory,experienceStore:experience,
-        now:()=>at("17:35"),clock:()=>Date.parse(at("17:35")),batchLimit:1,
+        now:()=>at("17:35"),clock:()=>Date.parse(at("17:35")),groupWindowMs:15*60_000,batchLimit:1,
         modelAdapter:{async invoke(){
           return {output:{journalEntry:null,afterthoughts:[{
             kind:"question",text:"Perhaps we can exchange reading recommendations.",

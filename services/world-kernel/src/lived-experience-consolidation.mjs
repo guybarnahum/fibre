@@ -161,9 +161,34 @@ function admitStances({semanticStateStore,threadId,stances,people,asOf}){
   return {admitted,dropped};
 }
 
-function groupCandidates(candidates,{groupLimit,groupWindowMs}){
-  const first=candidates[0];
-  if(first===undefined)return [];
+function stayEnded(candidate,candidates,livedNowStore,currentCache){
+  if(candidates.some((other)=>
+    other.threadId===candidate.threadId&&other.situationId!==candidate.situationId)){
+    return true;
+  }
+  if(typeof livedNowStore.getCurrentSituation!=="function")return false;
+  let current=currentCache.get(candidate.threadId);
+  if(current===undefined){
+    current=livedNowStore.getCurrentSituation(candidate.threadId)??null;
+    currentCache.set(candidate.threadId,current);
+  }
+  return current!==null&&current.situationId!==candidate.situationId;
+}
+
+function groupCandidates(candidates,{groupLimit,groupWindowMs,atMs,livedNowStore,currentCache}){
+  const seen=new Set();
+  let first=null;
+  for(const candidate of candidates){
+    const key=`${candidate.threadId}\0${candidate.situationId}`;
+    if(seen.has(key))continue;
+    seen.add(key);
+    const windowElapsed=Date.parse(candidate.queuedAt)+groupWindowMs<=atMs;
+    if(windowElapsed||stayEnded(candidate,candidates,livedNowStore,currentCache)){
+      first=candidate;
+      break;
+    }
+  }
+  if(first===null)return [];
   const cutoff=Date.parse(first.occurredAt)+groupWindowMs;
   return candidates
     .filter((candidate)=>
@@ -312,15 +337,14 @@ export function createExperienceConsolidationProcess({
   // What it keeps coming back to, named again when that has moved (C1).
   const groundNaming=createRepeatedGroundNaming({experienceStore,modelAdapter,log});
 
-  function claimGroups(limit,atMs){
+  function claimGroups(limit,atMs,currentCache){
     const claimed=[];
     while(claimed.length<limit){
       const candidates=experienceStore.listUnclaimedExperienceConsolidationCandidates({limit:64});
-      const group=groupCandidates(candidates,{groupLimit,groupWindowMs});
+      // Same-situation consolidation flushes at groupWindowMs (60 min) or at
+      // stay end, whichever comes first; raw Experience stays readable in between.
+      const group=groupCandidates(candidates,{groupLimit,groupWindowMs,atMs,livedNowStore,currentCache});
       if(group.length===0)break;
-      // Other World alarms may occur during the grouping window. Raw lived
-      // Experience stays immediately readable; reflection waits until due.
-      if(Date.parse(group[0].queuedAt)+groupWindowMs>atMs)break;
       const consolidation=experienceStore.createThreadExperienceConsolidation({
         threadId:group[0].threadId,
         experienceRefs:group.map((experience)=>experience.experienceId),
@@ -622,8 +646,9 @@ export function createExperienceConsolidationProcess({
       let claimed=[];
       // What was just claimed is due now, whatever moment it was stamped with.
       const dueNow=()=>[dueBy,...claimed.map((item)=>item.startedAt)].sort().at(-1);
+      const currentCache=new Map();
       if(pending.length<batchLimit){
-        claimed=claimGroups(batchLimit-pending.length,atMs);
+        claimed=claimGroups(batchLimit-pending.length,atMs,currentCache);
         if(claimed.length>0){
           pending=experienceStore.listPendingThreadExperienceConsolidations({
             limit:batchLimit,dueBy:dueNow(),
@@ -656,9 +681,13 @@ export function createExperienceConsolidationProcess({
           log?.(JSON.stringify({event:"experience-consolidation-failed",...failure}));
         }
       }
-      const next=experienceStore.listUnclaimedExperienceConsolidationCandidates({limit:1})[0];
+      const remaining=experienceStore.listUnclaimedExperienceConsolidationCandidates({limit:64});
+      const endedNow=remaining.some((candidate)=>stayEnded(candidate,remaining,livedNowStore,currentCache));
+      const nextUnclaimedDueAt=endedNow
+        ?dueBy
+        :(remaining[0]?new Date(Date.parse(remaining[0].queuedAt)+groupWindowMs).toISOString():null);
       const nextDueAt=[
-        next?new Date(Date.parse(next.queuedAt)+groupWindowMs).toISOString():null,
+        nextUnclaimedDueAt,
         experienceStore.nextExperienceConsolidationDueAt(),
       ].filter(Boolean).sort()[0]??null;
       // A failed reflection is not unfinished work now: it waits for retryAt.

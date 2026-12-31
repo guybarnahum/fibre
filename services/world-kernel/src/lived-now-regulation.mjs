@@ -734,6 +734,7 @@ export async function runLivedNowRegulationPulse({
   semanticStateStore,
   modelAdapter,
   experienceStore=null,
+  thresholdOnly=false,
 }) {
   requireMethod(worldStore, "getThread");
   requireMethod(livedNowStore, "latestPlan");
@@ -765,7 +766,7 @@ export async function runLivedNowRegulationPulse({
     : frameForSituation({ thread, situation:previousSituation, livedNowStore, experienceStore });
 
   const attention = selectRegulationAttention(previousFrame, currentFrame);
-  if (attention === null) {
+  if (attention === null || (thresholdOnly && attention.reason !== "threshold")) {
     return Object.freeze({
       attention:null,
       interpretation:null,

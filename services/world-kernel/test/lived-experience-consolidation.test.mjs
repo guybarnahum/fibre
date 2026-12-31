@@ -750,3 +750,130 @@ test("retained lived Memory, not archived history, changes a later voluntary soc
   assert.equal(retained.outward,1,"remembered encounter produced no social act");
   assert.equal(unretained.outward,0,"unremembered encounter became invented contact");
 });
+
+test("same-situation consolidation flushes at stay end or at 60 minutes, whichever comes first", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "fibre-stay-batch-"));
+  const storage = {
+    infraDriver: createSqliteStateInfraDriver({ scopes: { world: join(directory, "world.sqlite") } }),
+    stateScopeId: "world",
+  };
+  const world = openWorldStore(storage);
+  const memoryStore = openAutobiographicalMemoryStore(storage);
+  const experienceStore = openLivedExperienceStore(storage);
+  try {
+    const threadA = { ...activeThread(), threadId: "thr_stay_batch_a", identity: { ...activeThread().identity, name: "Dawit Lemma" } };
+    const threadB = { ...activeThread(), threadId: "thr_stay_batch_b", identity: { ...activeThread().identity, name: "Selamawit Desta" } };
+    world.seedThread(threadA);
+    world.seedThread(threadB);
+    const t = (minute) => new Date(Date.parse("2026-10-18T08:00:00.000Z") + minute * 60_000).toISOString();
+
+    const storyA1 = story(experienceStore, {
+      threadId: threadA.threadId, situationId: "sit_a_stay1", occurredAt: t(0),
+      text: "Morning sunlight crosses the table.",
+    });
+    const storyA2 = story(experienceStore, {
+      threadId: threadA.threadId, situationId: "sit_a_stay1", occurredAt: t(25),
+      text: "Someone sets down two fresh cups.",
+    });
+    const storyB1 = story(experienceStore, {
+      threadId: threadB.threadId, situationId: "sit_b_stay1", occurredAt: t(5),
+      text: "A neighbour waves across the street.",
+    });
+
+    const expA1 = experience(experienceStore, {
+      threadId: threadA.threadId, situationId: "sit_a_stay1", occurredAt: t(0),
+      encounterRef: storyA1.encounterId, text: "I settled in for the morning.",
+    });
+    const expA2 = experience(experienceStore, {
+      threadId: threadA.threadId, situationId: "sit_a_stay1", occurredAt: t(25),
+      encounterRef: storyA2.encounterId, text: "I smelled fresh coffee.",
+    });
+    const expB1 = experience(experienceStore, {
+      threadId: threadB.threadId, situationId: "sit_b_stay1", occurredAt: t(5),
+      encounterRef: storyB1.encounterId, text: "I waved back on my way through.",
+    });
+
+    const currentSituations = new Map([
+      [threadA.threadId, { situationId: "sit_a_stay1", threadId: threadA.threadId, establishedAt: t(0), location: { kind: "place", placeRef: "wpl_a" }, activity: "Resting.", evidenceRefs: [] }],
+      [threadB.threadId, { situationId: "sit_b_stay1", threadId: threadB.threadId, establishedAt: t(5), location: { kind: "place", placeRef: "wpl_b" }, activity: "Waiting.", evidenceRefs: [] }],
+    ]);
+    let clockMs = Date.parse(t(30));
+    const batches = [];
+    const process = createExperienceConsolidationProcess({
+      worldReader: world,
+      livedNowStore: {
+        getSituation: (id) => ({
+          situationId: id,
+          threadId: id.startsWith("sit_a") ? threadA.threadId : threadB.threadId,
+          establishedAt: t(0),
+          location: { kind: "place", placeRef: id.startsWith("sit_a") ? "wpl_a" : "wpl_b" },
+          activity: "At a place.",
+          evidenceRefs: [],
+        }),
+        getCurrentSituation: (threadId) => currentSituations.get(threadId) ?? null,
+      },
+      semanticStateStore: { listCurrentState: () => [] },
+      memoryStore,
+      experienceStore,
+      modelAdapter: {
+        async invoke(request) {
+          if (String(request?.clientRequestId).startsWith("livelihood-formation_")) {
+            return { output: { skills: [], situation: null }, provenance: { provider: "fixture", modelId: "stay-batch" } };
+          }
+          batches.push({
+            threadId: request.input.thread.threadId,
+            experiences: request.input.experiences.map((item) => item.experienceId),
+          });
+          return {
+            output: {
+              journalEntry: null,
+              afterthoughts: [],
+              memory: {
+                outcome: "not_remembered",
+                rememberedContent: null,
+                rememberedMeaning: null,
+                confidence: null,
+                salience: null,
+                uncertainty: [],
+              },
+            },
+            provenance: { provider: "fixture", modelId: "stay-batch" },
+          };
+        },
+      },
+      now: () => new Date(clockMs).toISOString(),
+      clock: () => clockMs,
+      batchLimit: 4,
+    });
+
+    // At +30 min, both stays are still open: neither should flush yet.
+    const early = await process.runOnce();
+    assert.equal(early.completed, 0, "open stays should wait up to 60 minutes before consolidating");
+    assert.equal(early.nextDueAt, t(60), "nextDueAt should point to the 60-minute window");
+
+    // Thread B leaves sit_b_stay1 at +35 min while Thread A is still in sit_a_stay1.
+    // Thread B's ended stay must flush immediately without being blocked by Thread A's open stay.
+    clockMs = Date.parse(t(35));
+    currentSituations.set(threadB.threadId, {
+      situationId: "sit_b_stay2", threadId: threadB.threadId, establishedAt: t(35),
+      location: { kind: "place", placeRef: "wpl_b2" }, activity: "Walking on.", evidenceRefs: [],
+    });
+    const afterBEnded = await process.runOnce();
+    assert.equal(afterBEnded.completed, 1, "ended stay must flush immediately even before 60 minutes");
+    assert.deepEqual(batches, [{ threadId: threadB.threadId, experiences: [expB1.experienceId] }]);
+
+    // At +60 min, Thread A is still in sit_a_stay1: both experiences flush together as one batch.
+    clockMs = Date.parse(t(60));
+    const atSixty = await process.runOnce();
+    assert.equal(atSixty.completed, 1, "open stay must flush as one cluster at 60 minutes");
+    assert.deepEqual(batches[1], {
+      threadId: threadA.threadId,
+      experiences: [expA1.experienceId, expA2.experienceId],
+    });
+  } finally {
+    memoryStore.close();
+    experienceStore.close();
+    world.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

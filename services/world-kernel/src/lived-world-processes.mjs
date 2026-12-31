@@ -100,6 +100,17 @@ export function createLivedWorldProcesses({
   async function enqueueWorldOpportunity(situation, previous = null) {
     // Actor action is already World history at the exact enacted time.
     // Plan renewals and activity refreshes are not fabricated arrivals.
+    // Leaving a situation ends that stay: wake consolidation now if the ended
+    // stay has unclaimed experiences waiting on the 60-minute window.
+    if (previous !== null && previous.situationId !== situation.situationId) {
+      const pending = openLivedExperienceStore(worldStorage);
+      try {
+        const unclaimed = pending.listUnclaimedExperienceConsolidationCandidates({ limit: 64 });
+        if (unclaimed.some((item) => item.threadId === situation.threadId && item.situationId === previous.situationId)) {
+          await reconciliationRuntime.requestWakeAt(Date.parse(situation.establishedAt));
+        }
+      } finally { pending.close(); }
+    }
     // Falling asleep: the day just lived comes back to it (world-day-lived.mjs).
     if (situation.wakefulness === "asleep" && previous !== null && previous.wakefulness !== "asleep") {
       const days = openLivedExperienceStore(worldStorage);
