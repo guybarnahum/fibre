@@ -114,6 +114,15 @@ test("World boundary indexes serve history, current presence and semantic heads"
           ORDER BY t.occurred_at DESC,t.encounter_ref DESC LIMIT 256`,
         args:["thr_other_1","thr_other_2","thr_probe","2026-10-01T12:00:00Z","2026-10-22T12:00:00Z"],
         noTempBTree:true},
+      {name:"warm-candidates-spoken-contact",index:"sqlite_autoindex_thread_encounter_story_timeline_1",
+        sql:`SELECT p.thread_id AS party,t.occurred_at AS at
+          FROM thread_encounter_story_timeline t
+          JOIN encounter_story_thread_presence p ON p.encounter_ref=t.encounter_ref AND p.thread_id<>t.thread_id
+          JOIN encounter_story_participation sp ON sp.encounter_ref=t.encounter_ref AND sp.thread_id=p.thread_id AND sp.utterances>0
+          WHERE t.thread_id=? AND t.occurred_at>=? AND t.occurred_at<?
+          ORDER BY t.occurred_at DESC,t.encounter_ref DESC LIMIT 64`,
+        args:["thr_probe","2026-10-01T12:00:00Z","2026-10-22T12:00:00Z"],
+        noTempBTree:true},
       {name:"story-appearances-partial-work-who",index:"idx_thread_happenings_work_who",
         sql:`SELECT at,appraisal,happened FROM thread_happenings
           WHERE thread_id=? AND work_ref=? AND work_ref IS NOT NULL AND who_key=? AND at>=? AND at<?

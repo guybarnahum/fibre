@@ -6,6 +6,7 @@ import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { openWorldStore } from "../src/persistence.mjs";
 import { openLivedExperienceStore } from "../src/lived-experience-store.mjs";
+import { cachedExperienceStore, createBodyReadCache, invalidateBodyReadCache } from "../src/body-read-cache.mjs";
 import { createEncounterVisualization } from "../src/lived-encounter-visualization.mjs";
 import { HAPPENINGS_TABLE_SQL } from "../src/happenings-schema.mjs";
 import { LIVE_SELF_WORDS, admitLive, keptLive, readingSchema } from "../src/happening-readings.mjs";
@@ -290,6 +291,118 @@ test("listSharedMoments returns world moments lived while another Thread was pre
       });
       const postEpoch = exp.listSharedMoments("thr_a", "thr_b", { since: "2026-12-22T00:00:00.000Z", before: "2026-12-24T00:00:00.000Z" });
       assert.deepEqual(postEpoch.map((r) => r.sourceRef), [shared2.encounterId], "listSharedMoments clamps since to life epoch");
+    } finally {
+      exp.close?.();
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("listWarmCandidateThreads returns bounded, before- and epoch-clamped Thread candidates without silent strangers, cached via BodyReadCache", () => {
+  const directory = mkdtempSync(join(tmpdir(), "fibre-warm-candidates-"));
+  const path = join(directory, "world.sqlite");
+  try {
+    const storage = installedWorldStateStorage(path);
+    const world = openWorldStore(storage);
+    const seed = JSON.parse(readFileSync(new URL("../../../fixtures/threads/mina.thread.json", import.meta.url), "utf8"));
+    for (const id of ["thr_self", "thr_friend_shared", "thr_friend_talk", "thr_friend_regard", "thr_spoken", "thr_stranger", "thr_future"]) {
+      world.seedThread({ ...seed, threadId: id });
+    }
+    world.close();
+
+    const exp = openLivedExperienceStore(storage);
+    try {
+      const addStory = (at, participants, beats) => {
+        const story = { storyVersion: "encounter-story-v0.1", beats };
+        return exp.recordEncounterStory({
+          occurredAt: at,
+          threadPresence: participants.map((threadId) => ({ threadId, situationId: `sit_${threadId}_${at}` })),
+          story,
+          visualization: createEncounterVisualization({
+            occurredAt: at, story, scene: "Shared public venue.", sourceReferences: ["sit_ref"], depictedThreadRefs: [],
+          }),
+        });
+      };
+
+      // 1. Shared world moment (Dec 22 10:00) with thr_friend_shared.
+      const sShared = addStory("2026-12-22T10:00:00.000Z", ["thr_self", "thr_friend_shared"],
+        [{ actorThreadId: null, kind: "occurrence", text: "Music begins on the floor." }]);
+      recordMoment({ experienceStore: exp, threadId: "thr_self", party: "world", moment: "delighted", channel: "witnessed",
+        at: sShared.occurredAt, sourceRef: sShared.encounterId, evidenceRef: "exp_s1", account: "Music." });
+
+      // 2. Talk moment (Dec 23 11:00) with thr_friend_talk.
+      recordMoment({ experienceStore: exp, threadId: "thr_self", party: "thr_friend_talk", moment: "moved", channel: "met",
+        at: "2026-12-23T11:00:00.000Z", sourceRef: "moment:thr_self:2026-12-23T11:00:00.000Z:0", evidenceRef: "sit_t1", account: "Talk." });
+
+      // 3. Perceived regard (Dec 23 09:00) with thr_friend_regard + non-Thread world_person regard (must be ignored).
+      exp.recordPerceivedRegard({
+        regardId: "reg_thr_1", threadId: "thr_self", personThreadId: "thr_friend_regard", act: "credited",
+        actorThreadId: "thr_friend_regard", account: "Credited my work.", evidenceRefs: ["exp_r1"], sourceRef: "enc_r1",
+        asOf: "2026-12-23T09:00:00.000Z",
+      });
+      exp.recordPerceivedRegard({
+        regardId: "reg_wp_1", threadId: "thr_self", personThreadId: "world_person:person_pl_barista", act: "credited",
+        actorThreadId: "world_person:person_pl_barista", account: "Warm barista.", evidenceRefs: ["exp_r2"], sourceRef: "enc_r2",
+        asOf: "2026-12-23T12:00:00.000Z",
+      });
+
+      // 4. Plain spoken conversation (Dec 23 14:00) with thr_spoken (ranks after moment/regard partners).
+      addStory("2026-12-23T14:00:00.000Z", ["thr_self", "thr_spoken"],
+        [{ actorThreadId: "thr_spoken", kind: "utterance", text: "Good afternoon." }]);
+
+      // 5. Silent stranger co-presence (Dec 23 15:00) with thr_stranger (no moment, no regard, no utterance -> excluded!).
+      addStory("2026-12-23T15:00:00.000Z", ["thr_self", "thr_stranger"],
+        [{ actorThreadId: null, kind: "occurrence", text: "Rain begins outside." }]);
+
+      // 6. Future talk moment (Dec 25 10:00) with thr_future -> must be excluded by before='2026-12-24T00:00:00Z'.
+      recordMoment({ experienceStore: exp, threadId: "thr_self", party: "thr_future", moment: "delighted", channel: "met",
+        at: "2026-12-25T10:00:00.000Z", sourceRef: "moment:thr_self:2026-12-25T10:00:00.000Z:0", evidenceRef: "sit_f1", account: "Future." });
+
+      const cands = exp.listWarmCandidateThreads("thr_self", {
+        since: "2026-12-20T00:00:00.000Z",
+        before: "2026-12-24T00:00:00.000Z",
+        limit: 12,
+      });
+      assert.deepEqual(cands, ["thr_friend_talk", "thr_friend_regard", "thr_friend_shared", "thr_spoken"],
+        "returns moment/regard friends most-recent first, then spoken partners; excludes silent strangers, world_persons, and future rows");
+
+      // Tight limit keeps moment/regard friends ahead of plain talks.
+      assert.deepEqual(
+        exp.listWarmCandidateThreads("thr_self", { since: "2026-12-20T00:00:00.000Z", before: "2026-12-24T00:00:00.000Z", limit: 3 }),
+        ["thr_friend_talk", "thr_friend_regard", "thr_friend_shared"],
+      );
+
+      // BodyReadCache memoizes and invalidates on moments/regard/stories.
+      let calls = 0;
+      const counted = new Proxy(exp, {
+        get(target, prop) {
+          if (prop === "listWarmCandidateThreads") return (...args) => { calls += 1; return target.listWarmCandidateThreads(...args); };
+          return typeof target[prop] === "function" ? target[prop].bind(target) : target[prop];
+        },
+      });
+      const cache = createBodyReadCache();
+      const cached = cachedExperienceStore(counted, cache);
+      const r1 = cached.listWarmCandidateThreads("thr_self", { since: "2026-12-20T00:00:00.000Z", before: "2026-12-24T00:00:00.000Z", limit: 12 });
+      const r2 = cached.listWarmCandidateThreads("thr_self", { since: "2026-12-20T00:00:00.000Z", before: "2026-12-24T00:00:00.000Z", limit: 12 });
+      assert.equal(r2, r1);
+      assert.equal(calls, 1, "listWarmCandidateThreads hits SQLite once per pass");
+      invalidateBodyReadCache(cache, { moments: true });
+      cached.listWarmCandidateThreads("thr_self", { since: "2026-12-20T00:00:00.000Z", before: "2026-12-24T00:00:00.000Z", limit: 12 });
+      assert.equal(calls, 2, "moments invalidation clears listWarmCandidateThreads");
+
+      // Epoch clamping hides pre-epoch candidates.
+      exp.recordLifeEpoch({
+        threadId: "thr_self",
+        startedAt: "2026-12-23T10:00:00.000Z",
+        reason: "pilot_re_genesis",
+        recordedAt: "2026-12-23T10:00:00.000Z",
+      });
+      assert.deepEqual(
+        exp.listWarmCandidateThreads("thr_self", { since: "2026-12-20T00:00:00.000Z", before: "2026-12-24T00:00:00.000Z", limit: 12 }),
+        ["thr_friend_talk", "thr_spoken"],
+        "life epoch hides pre-epoch warm candidates",
+      );
     } finally {
       exp.close?.();
     }

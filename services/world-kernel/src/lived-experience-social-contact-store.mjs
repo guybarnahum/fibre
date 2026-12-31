@@ -468,5 +468,82 @@ export function createSocialContactStoreMethods(database) {
       }
       return out;
     },
+
+    // Bounded, before- and epoch-clamped candidate Thread IDs for warmth/liking
+    // evaluation (wantedPeople): Threads with whom this Thread had a talk
+    // moment, shared world moment, perceived regard, or spoken conversation in
+    // [since, before). Excludes silent passersby and non-Thread parties so
+    // friends are never lost behind café strangers; ordered with moment/regard
+    // partners first, then most recent timestamp DESC.
+    listWarmCandidateThreads(threadId,{since=null,before,limit=12}={}){
+      assertId("warm candidates threadId",threadId);
+      if(since!==null&&since!==undefined)assertIsoTimestamp("warm candidates since",since);
+      assertIsoTimestamp("warm candidates before",before);
+      if(!Number.isSafeInteger(limit)||limit<1||limit>32){
+        throw new TypeError("warm candidates limit must be 1-32");
+      }
+      const epoch=threadLifeEpoch(database,threadId)??"";
+      const floor=since===null||since===undefined?epoch:clampSinceToEpoch(since,epoch||null);
+      if(floor>=before)return Object.freeze([]);
+      const candidates=new Map();
+      const note=(otherId,at,warmSignal)=>{
+        if(typeof otherId!=="string"||!otherId||otherId===threadId||otherId==="world")return;
+        if(otherId.includes(":")||otherId.startsWith("person_"))return;
+        const prev=candidates.get(otherId);
+        if(prev===undefined){
+          candidates.set(otherId,{threadId:otherId,latestAt:at,warmSignal});
+          return;
+        }
+        if(at>prev.latestAt)prev.latestAt=at;
+        if(warmSignal)prev.warmSignal=true;
+      };
+      if(worldTableExists(database,"thread_happenings")){
+        for(const row of database.prepare(`
+          SELECT party,at FROM thread_happenings
+          WHERE thread_id=? AND reading='moment' AND party<>'world' AND at>=? AND at<?
+          ORDER BY at DESC,happening_id LIMIT 96
+        `).all(threadId,floor,before)){
+          note(row.party,row.at,true);
+        }
+        for(const row of database.prepare(`
+          SELECT party,at FROM thread_happenings
+          WHERE thread_id=? AND reading='regard' AND at>=? AND at<?
+          ORDER BY at DESC,happening_id LIMIT 96
+        `).all(threadId,floor,before)){
+          note(row.party,row.at,true);
+        }
+        for(const row of database.prepare(`
+          SELECT p.thread_id AS party,m.at FROM thread_happenings m
+          JOIN encounter_story_thread_presence p ON p.encounter_ref=m.source_ref AND p.thread_id<>m.thread_id
+          WHERE m.thread_id=? AND m.reading='moment' AND m.party='world' AND m.at>=? AND m.at<?
+          ORDER BY m.at DESC,m.happening_id LIMIT 96
+        `).all(threadId,floor,before)){
+          note(row.party,row.at,true);
+        }
+      }
+      if(worldTableExists(database,"encounter_story_participation")){
+        for(const row of database.prepare(`
+          SELECT p.thread_id AS party,t.occurred_at AS at
+          FROM thread_encounter_story_timeline t
+          JOIN encounter_story_thread_presence p ON p.encounter_ref=t.encounter_ref AND p.thread_id<>t.thread_id
+          JOIN encounter_story_participation sp ON sp.encounter_ref=t.encounter_ref AND sp.thread_id=p.thread_id AND sp.utterances>0
+          WHERE t.thread_id=? AND t.occurred_at>=? AND t.occurred_at<?
+          ORDER BY t.occurred_at DESC,t.encounter_ref DESC LIMIT 64
+        `).all(threadId,floor,before)){
+          note(row.party,row.at,false);
+        }
+      }
+      if(candidates.size===0)return Object.freeze([]);
+      const ids=[...candidates.keys()];
+      const realThreads=new Set(
+        database.prepare(`SELECT thread_id FROM threads WHERE thread_id IN (${ids.map(()=>"?").join(",")})`)
+          .all(...ids).map((row)=>row.thread_id),
+      );
+      return Object.freeze([...candidates.values()]
+        .filter((item)=>realThreads.has(item.threadId))
+        .sort((a,b)=>Number(b.warmSignal)-Number(a.warmSignal)||b.latestAt.localeCompare(a.latestAt)||a.threadId.localeCompare(b.threadId))
+        .slice(0,limit)
+        .map((item)=>item.threadId));
+    },
   };
 }

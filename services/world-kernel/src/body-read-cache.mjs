@@ -23,6 +23,7 @@ const SIMPLE_CACHE_METHODS = new Set([
   "listMoments",
   "listSharedMoments",
   "listObservedPublicPlacesOf",
+  "listWarmCandidateThreads",
   "countToldOfLife",
   "getWorldPersonChildhoodHistory",
   "childhoodRegardOf",
@@ -162,7 +163,7 @@ export function invalidateBodyReadCache(cache, {
   const dropMethods = [];
   if (liveHappenings) dropMethods.push("listLiveHappenings");
   if (moments || liveHappenings) {
-    dropMethods.push("listMoments", "listSharedMoments");
+    dropMethods.push("listMoments", "listSharedMoments", "listWarmCandidateThreads");
     if (cache.momentRangeMaps instanceof Set) {
       for (const rangeMap of cache.momentRangeMaps) rangeMap.clear();
     }
@@ -170,7 +171,7 @@ export function invalidateBodyReadCache(cache, {
   if (regard) {
     cache.regard?.clear();
     cache.self?.clear();
-    dropMethods.push("listPerceivedRegard", "listRecentPerceivedRegard", "listPairActs", "listOpenDoors");
+    dropMethods.push("listPerceivedRegard", "listRecentPerceivedRegard", "listPairActs", "listOpenDoors", "listWarmCandidateThreads");
   }
   if (tones) {
     cache.regard?.clear();
@@ -179,7 +180,7 @@ export function invalidateBodyReadCache(cache, {
   if (stories) {
     cache.regard?.clear();
     cache.missing?.clear();
-    dropMethods.push("listRecentOccurrenceStories", "listSharedContact", "listSocialExposures", "listLivedExperiences", "listSharedMoments", "listObservedPublicPlacesOf");
+    dropMethods.push("listRecentOccurrenceStories", "listSharedContact", "listSocialExposures", "listLivedExperiences", "listSharedMoments", "listObservedPublicPlacesOf", "listWarmCandidateThreads");
   }
   if (development) {
     cache.development?.clear();
