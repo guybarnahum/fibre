@@ -6,7 +6,7 @@ import { observablePerson } from "./world-observable-person.mjs";
 import { createEncounterVisualization } from "./lived-encounter-visualization.mjs";
 import { queueThreadExperienceConsolidation } from "./lived-experience-consolidation-queue.mjs";
 import { planningLocalityForPlace,planningPublicDiscoveries } from "./lived-now-service.mjs";
-import { assertId,assertIsoTimestamp,assertPlainObject,canonicalJson,sha256 } from "./persistence-common.mjs";
+import { assertId,assertIsoTimestamp,assertNonEmpty,assertPlainObject,canonicalJson,sha256 } from "./persistence-common.mjs";
 import { hereOf, hereRefOf } from "./place-presence.mjs";
 import { programSittings } from "./venue-schedule.mjs";
 
@@ -43,12 +43,12 @@ export function meetingProposalIn(story){
 // World-attested public venue is a place two people can actually share.
 export function meetingPlacesFor({livedNowStore,situatedLifeStore=null,threadId,at}){
   const refs=[
-    livedNowStore.getCurrentSituation(threadId)?.location?.placeRef,
-    ...(livedNowStore.listRecentSituations?.(threadId,{limit:16})??[])
+    livedNowStore?.getCurrentSituation?.(threadId)?.location?.placeRef,
+    ...(livedNowStore?.listRecentSituations?.(threadId,{limit:16})??[])
       .map(situation=>situation.location?.placeRef),
-    ...(livedNowStore.listKnownPublicPlaces?.(threadId)??[]).map(place=>place.ref),
+    ...(livedNowStore?.listKnownPublicPlaces?.(threadId)??[]).map(place=>place.ref),
   ];
-  const current=livedNowStore.getCurrentSituation(threadId);
+  const current=livedNowStore?.getCurrentSituation?.(threadId)??null;
   if(current?.location?.kind==="place"){
     const locality=planningLocalityForPlace({livedNowStore,threadId,placeRef:current.location.placeRef,
       placeEpisodes:situatedLifeStore?.listCurrentPlaceEpisodes?.(threadId)??[]});
@@ -78,7 +78,11 @@ export function meetingContextFor({livedNowStore,situatedLifeStore=null,threadId
     ?programSittings(place.discovery.programs,{startAt:at,endAt},place.timeZone).slice(0,3).map(({day,from,to,what})=>({day,from,to,what})):[];
   const shown=places.map(place=>({place:place.displayName,on:onThere(place)}))
     .sort((a,b)=>b.on.length-a.on.length).slice(0,TALK_PLACES);
+  // Own plan end only (never another Thread's plan), so the speaker knows when
+  // its current horizon finishes and a future meeting could begin.
+  const planEnd=livedNowStore.latestPlan?.(threadId,"personal",{at})?.horizonEnd??null;
   return Object.freeze({localNow:localMoment(at,timeZone),
+    ...(typeof planEnd==="string"?{currentPlanEndsAt:localMoment(planEnd,timeZone)}:{}),
     placesYouKnow:shown.map(({place,on})=>Object.freeze({place,...(on.length===0?{}:{onThere:on})}))});
 }
 
@@ -255,6 +259,90 @@ export async function admitMeetingProposal({encounterStory,threads,livedNowStore
   });
   return Object.freeze({outcome:"agreed",appointmentId:appointment.appointmentId,
     placeRef:appointment.placeRef,startsAt:appointment.startsAt});
+}
+
+// After a private message with meetingIntent="propose": ground the proposal in
+// the proposer's own known public places, require a time after both Threads'
+// current plans end, teach the recipient the venue, supersede prior open
+// proposals between the pair, and store the open proposal (not visible to the
+// recipient until the message is actually noticed).
+export async function admitMessageMeetingProposal({
+  messageId,messageText,proposer,partner,livedNowStore,situatedLifeStore=null,
+  experienceStore,modelAdapter,at,
+}){
+  assertId("message proposal messageId",messageId);
+  assertNonEmpty("message proposal messageText",messageText);
+  if(!proposer||!partner||proposer.threadId===partner.threadId)return null;
+  const places=meetingPlacesFor({livedNowStore,situatedLifeStore,threadId:proposer.threadId,at});
+  if(places.length===0||!places[0].timeZone)return Object.freeze({outcome:"no_meeting_place"});
+  const planEnds=[proposer,partner].map(thread=>
+    Date.parse(livedNowStore.latestPlan?.(thread.threadId,"personal",{at})?.horizonEnd??at));
+  const earliest=new Date(Math.max(Date.parse(at)+MINIMUM_NOTICE_MS,...planEnds)).toISOString();
+  const latest=new Date(Date.parse(at)+LATEST_MS).toISOString();
+  const resolved=await resolveProposal({
+    thread:proposer,
+    proposal:{proposerThreadId:proposer.threadId,proposalText:messageText,agreementText:null},
+    places,at,earliest,latest,modelAdapter,
+  });
+  if(resolved===null)return Object.freeze({outcome:"unresolved"});
+  const resolvedHere=hereOf(livedNowStore,proposer.threadId,resolved.place.ref);
+  const hereRef=resolvedHere?.hereRef??resolved.place.physicalVenue?.ref??resolved.place.ref;
+  if(resolved.place.physicalVenue?.ref){
+    livedNowStore.learnPublicPlace(partner.threadId,resolved.place.ref,{
+      learnedFromThreadId:proposer.threadId,
+      sourceRef:messageId,
+      learnedAt:at,
+    });
+  }else if(typeof livedNowStore.learnPrivatePlace==="function"){
+    livedNowStore.learnPrivatePlace({
+      threadId:partner.threadId,
+      placeRef:resolved.place.ref,
+      learnedHow:"proposal",
+      learnedFromThreadId:proposer.threadId,
+      sourceRef:messageId,
+      learnedAt:at,
+    });
+  }
+  experienceStore.supersedeMeetingProposals?.({
+    proposerThreadId:proposer.threadId,partnerThreadId:partner.threadId,supersededAt:at,
+  });
+  const proposal=experienceStore.recordMeetingProposal({
+    proposalId:`mprop_${sha256(canonicalJson({messageId})).slice(0,32)}`,
+    proposerThreadId:proposer.threadId,partnerThreadId:partner.threadId,
+    messageId,placeRef:resolved.place.ref,venueRef:hereRef,
+    placeName:resolved.place.displayName,startsAt:resolved.startsAt,proposedAt:at,
+  });
+  return Object.freeze({outcome:"proposed",proposalId:proposal.proposalId,
+    placeRef:proposal.placeRef,startsAt:proposal.startsAt});
+}
+
+// After a private message with meetingIntent="agree": promote the newest
+// noticed, open, unexpired proposal from the other Thread into an appointment.
+// With no noticed open proposal, return outcome="none" without throwing.
+export function admitMessageMeetingAgreement({
+  messageId,proposerThreadId,partnerThreadId,experienceStore,at,
+}){
+  assertId("message agreement messageId",messageId);
+  assertId("message agreement proposerThreadId",proposerThreadId);
+  assertId("message agreement partnerThreadId",partnerThreadId);
+  assertIsoTimestamp("message agreement at",at);
+  const open=experienceStore.listNoticedOpenProposalsFrom?.({
+    partnerThreadId,proposerThreadId,at,limit:1,
+  })?.[0]??null;
+  if(open===null)return Object.freeze({outcome:"none"});
+  const agreed=experienceStore.agreeMeetingProposal({
+    proposalId:open.proposalId,agreedAt:at,agreedMessageId:messageId,
+  });
+  if(!agreed.updated)return Object.freeze({outcome:"none"});
+  const appointment=experienceStore.recordAppointment({
+    appointmentId:`apt_${sha256(canonicalJson({messageId})).slice(0,32)}`,
+    proposerThreadId:open.proposerThreadId,partnerThreadId:open.partnerThreadId,
+    placeRef:open.placeRef,venueRef:open.venueRef,placeName:open.placeName,
+    startsAt:open.startsAt,agreedAt:at,encounterRef:messageId,
+  });
+  return Object.freeze({outcome:"agreed",proposalId:open.proposalId,
+    appointmentId:appointment.appointmentId,placeRef:appointment.placeRef,
+    startsAt:appointment.startsAt});
 }
 
 // What a Thread's planning sees of its agreed appointments in a horizon.

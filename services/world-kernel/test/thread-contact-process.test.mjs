@@ -271,6 +271,7 @@ test("delayed residue can contact a Person, contact a Thread, or remain private"
               messageText:recipient==="person_guy"
                 ?"Hi G — I had a question about what you meant by drawing changing what you notice."
                 :"Hi Noor — do you still want to compare sketches sometime?",
+              meetingIntent:"none",
             },
             provenance:{provider:"fixture",modelId:"fixture-contact-expression"},
           };
@@ -629,6 +630,7 @@ test("delivered private contact may remain unnoticed and never become memory",as
       senderThreadId:sender.threadId,recipientPartyId:recipient.threadId,
       recipientKind:"thread",sentAt:"2026-10-07T18:25:00.000Z",
       messageText:"Hello, would you like to talk when you are free?",
+      meetingIntent:"none",
       sourceConsolidationId:source.consolidationId,
     });
     assert.equal(contactStore.listInbox(recipient.threadId).length,1);

@@ -654,6 +654,85 @@ export function createReadingStoreMethods(database) {
       if(inserted)recordAppointmentOutcomeActs(database,{appointment,absent,at:settledAt});
       return Object.freeze({appointmentId,outcome,inserted});
     });
+  },
+
+  recordMeetingProposal({proposalId,proposerThreadId,partnerThreadId,messageId,
+    placeRef,venueRef,placeName,startsAt,proposedAt}){
+    assertId("meeting proposal id",proposalId);
+    assertId("meeting proposal proposer",proposerThreadId);
+    assertId("meeting proposal partner",partnerThreadId);
+    assertId("meeting proposal messageId",messageId);
+    assertId("meeting proposal place",placeRef);
+    assertId("meeting proposal venue",venueRef);
+    assertNonEmpty("meeting proposal placeName",placeName);
+    assertIsoTimestamp("meeting proposal startsAt",startsAt);
+    assertIsoTimestamp("meeting proposal proposedAt",proposedAt);
+    if(Date.parse(startsAt)<=Date.parse(proposedAt))throw new TypeError("a meeting proposal is for later");
+    const proposal=Object.freeze({proposalId,proposerThreadId,partnerThreadId,messageId,
+      placeRef,venueRef,placeName:placeName.trim(),startsAt,proposedAt});
+    const inserted=database.prepare(`
+      INSERT INTO thread_meeting_proposals(proposal_id,proposer_thread_id,partner_thread_id,
+        message_id,place_ref,venue_ref,place_name,starts_at,proposed_at)
+      VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING
+    `).run(proposalId,proposerThreadId,partnerThreadId,messageId,placeRef,venueRef,
+      proposal.placeName,startsAt,proposedAt).changes===1;
+    return Object.freeze({...proposal,inserted});
+  },
+
+  markMeetingProposalNoticed({messageId,noticedAt}){
+    assertId("meeting proposal messageId",messageId);
+    assertIsoTimestamp("meeting proposal noticedAt",noticedAt);
+    const updated=database.prepare(`
+      UPDATE thread_meeting_proposals SET noticed_at=?
+      WHERE message_id=? AND noticed_at IS NULL AND agreed_at IS NULL AND superseded_at IS NULL
+    `).run(noticedAt,messageId).changes===1;
+    return Object.freeze({messageId,updated});
+  },
+
+  listNoticedOpenProposalsFrom({partnerThreadId,proposerThreadId,at,limit=1}){
+    assertId("meeting proposal partner",partnerThreadId);
+    assertId("meeting proposal proposer",proposerThreadId);
+    assertIsoTimestamp("meeting proposal at",at);
+    if(!Number.isSafeInteger(limit)||limit<1||limit>12)throw new TypeError("meeting proposals limit must be 1-12");
+    const floor=threadLifeEpoch(database,partnerThreadId)??"";
+    return Object.freeze(database.prepare(`
+      SELECT proposal_id,proposer_thread_id,partner_thread_id,message_id,
+        place_ref,venue_ref,place_name,starts_at,proposed_at,noticed_at
+      FROM thread_meeting_proposals
+      WHERE partner_thread_id=? AND proposer_thread_id=?
+        AND proposed_at>=? AND noticed_at IS NOT NULL
+        AND agreed_at IS NULL AND superseded_at IS NULL AND starts_at>?
+      ORDER BY proposed_at DESC,proposal_id DESC LIMIT ?
+    `).all(partnerThreadId,proposerThreadId,floor,at,limit).map((row)=>Object.freeze({
+      proposalId:row.proposal_id,proposerThreadId:row.proposer_thread_id,
+      partnerThreadId:row.partner_thread_id,messageId:row.message_id,
+      placeRef:row.place_ref,venueRef:row.venue_ref,placeName:row.place_name,
+      startsAt:row.starts_at,proposedAt:row.proposed_at,noticedAt:row.noticed_at,
+    })));
+  },
+
+  agreeMeetingProposal({proposalId,agreedAt,agreedMessageId}){
+    assertId("meeting proposal id",proposalId);
+    assertIsoTimestamp("meeting proposal agreedAt",agreedAt);
+    assertId("meeting proposal agreedMessageId",agreedMessageId);
+    const updated=database.prepare(`
+      UPDATE thread_meeting_proposals SET agreed_at=?,agreed_message_id=?
+      WHERE proposal_id=? AND noticed_at IS NOT NULL AND agreed_at IS NULL AND superseded_at IS NULL
+    `).run(agreedAt,agreedMessageId,proposalId).changes===1;
+    return Object.freeze({proposalId,updated});
+  },
+
+  supersedeMeetingProposals({proposerThreadId,partnerThreadId,supersededAt}){
+    assertId("meeting proposal proposer",proposerThreadId);
+    assertId("meeting proposal partner",partnerThreadId);
+    assertIsoTimestamp("meeting proposal supersededAt",supersededAt);
+    const superseded=database.prepare(`
+      UPDATE thread_meeting_proposals SET superseded_at=?
+      WHERE ((proposer_thread_id=? AND partner_thread_id=?)
+          OR (proposer_thread_id=? AND partner_thread_id=?))
+        AND agreed_at IS NULL AND superseded_at IS NULL
+    `).run(supersededAt,proposerThreadId,partnerThreadId,partnerThreadId,proposerThreadId).changes;
+    return Object.freeze({superseded});
   }
 
   };

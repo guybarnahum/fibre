@@ -882,7 +882,7 @@ export function scoreWorldRun({
     // Article XIV ("The catch, not the search"): summed felt_intensity away vs home, day over day
     const livedCatch = measureLivedCatch({ db, lived, living: run.living, from, to });
     // M1 gate & moments reader: moments/turn, moments/occasion, pair warmth, PROPOSE/AGREE/kept, told_about, friend-learned venues
-    const m1 = measureMomentsAndM1({ db, experience, living: run.living, from, to, costUsd: meta.costUsd ?? null });
+    const m1 = measureMomentsAndM1({ db, experience, lived, living: run.living, from, to, costUsd: meta.costUsd ?? null });
 
     const payload = {
       contract: "fibre-goal-scorecard-v0.1",

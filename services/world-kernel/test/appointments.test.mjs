@@ -12,7 +12,16 @@ import { normalizeCurrentSituation } from "../src/lived-now.mjs";
 import { canonicalJson,sha256 } from "../src/persistence-common.mjs";
 import { createEncounterVisualization } from "../src/lived-encounter-visualization.mjs";
 import { openRelationshipInspectionStore } from "../src/relationship-inspection.mjs";
-import { admitMeetingProposal,appointmentsForPlanning,createAppointmentProcess } from "../src/appointments.mjs";
+import {
+  admitMeetingProposal,
+  admitMessageMeetingAgreement,
+  admitMessageMeetingProposal,
+  appointmentsForPlanning,
+  createAppointmentProcess,
+  meetingContextFor,
+} from "../src/appointments.mjs";
+import { expressLaterContact } from "../src/lived-contact-cognition.mjs";
+import { createThreadContactPerception } from "../src/thread-contact-perception.mjs";
 
 const seed=JSON.parse(readFileSync(
   new URL("../../../fixtures/threads/mina.thread.json",import.meta.url),"utf8",
@@ -408,6 +417,234 @@ test("listObservedPublicPlacesOf returns only public venues where this Thread it
       [f.cafe.ref],
       "pre-epoch observations are hidden by the Thread's life epoch",
     );
+  } finally {
+    f.close();
+  }
+});
+
+test("whenAndWhere exposes only this Thread's own currentPlanEndsAt in local time, never the partner's", () => {
+  const f = fixture();
+  try {
+    f.enact(KADIR, AGREED_AT, f.cafe);
+    f.enact(HABIBA, AGREED_AT, f.home);
+    // Kadir's plan ends at 2026-11-09T04:00Z (Sunday 21:00 Phoenix); Habiba's ends 6 hours later.
+    const ctx = meetingContextFor({
+      livedNowStore: {
+        ...f.lived,
+        getCurrentSituation: (id) => f.lived.getCurrentSituation(id),
+        listRecentSituations: (id, opts) => f.lived.listRecentSituations(id, opts),
+        listKnownPublicPlaces: (id) => f.lived.listKnownPublicPlaces(id),
+        getPublicPlace: (ref) => f.lived.getPublicPlace(ref),
+        currentLocationTimeZone: (id) => f.lived.currentLocationTimeZone(id),
+        latestPlan: (id) => ({
+          horizonEnd: id === KADIR ? "2026-11-09T04:00:00.000Z" : "2026-11-09T10:00:00.000Z",
+        }),
+      },
+      threadId: KADIR,
+      at: AGREED_AT,
+    });
+    assert.ok(ctx !== null);
+    assert.match(ctx.currentPlanEndsAt, /21:00/u, "currentPlanEndsAt must reflect Kadir's own plan end in local time");
+    assert.equal(ctx.currentPlanEndsAt.includes("03:00"), false, "partner plan end must never leak into whenAndWhere");
+  } finally {
+    f.close();
+  }
+});
+
+test("message meeting proposals stay hidden when ignored, turn into appointments when noticed and agreed, supersede on counter-proposal, expire, and treat unbacked agree as none", async () => {
+  const f = fixture();
+  try {
+    f.enact(KADIR, AGREED_AT, f.cafe);
+    f.enact(HABIBA, AGREED_AT, f.home);
+    const proposer = f.world.getThread(KADIR);
+    const partner = f.world.getThread(HABIBA);
+
+    // 1. expressLaterContact treats agree with no pendingProposalFromThem as none without throwing.
+    const unbackedAgree = await expressLaterContact({
+      thread: partner,
+      afterthoughts: [{ kind: "question", text: "Think of Kadir." }],
+      candidate: { partyId: KADIR, recipientKind: "thread", displayName: "Kadir", relationKind: "social_contact", relationshipFacts: [] },
+      privateDecision: { decision: "contact", recipientPartyId: KADIR, reason: "Reply warmly." },
+      modelAdapter: {
+        async invoke() {
+          return { output: { messageText: "Yes, sounds good!", meetingIntent: "agree" }, provenance: { provider: "fixture", modelId: "test" } };
+        },
+      },
+    });
+    assert.equal(unbackedAgree.meetingIntent, "none", "agree with no pending proposal must normalize to none");
+
+    // Direct admitMessageMeetingAgreement with nothing pending also returns none without throwing.
+    const noneYet = admitMessageMeetingAgreement({
+      messageId: "msg_unbacked_agree",
+      proposerThreadId: KADIR,
+      partnerThreadId: HABIBA,
+      experienceStore: f.experience,
+      at: AGREED_AT,
+    });
+    assert.equal(noneYet.outcome, "none");
+
+    // 2. Unresolved proposal returns outcome=unresolved cleanly without recording a proposal.
+    const unresolved = await admitMessageMeetingProposal({
+      messageId: "msg_unresolved_1",
+      messageText: "Maybe someday!",
+      proposer,
+      partner,
+      livedNowStore: f.lived,
+      experienceStore: f.experience,
+      modelAdapter: {
+        async invoke() {
+          return { output: { placeRef: null, localStart: null }, provenance: { provider: "fixture", modelId: "test" } };
+        },
+      },
+      at: AGREED_AT,
+    });
+    assert.equal(unresolved.outcome, "unresolved");
+
+    // 3. Valid proposal from Kadir -> Habiba teaches Habiba the cafe, but stays hidden until noticed!
+    const proposed = await admitMessageMeetingProposal({
+      messageId: "msg_kadir_prop_1",
+      messageText: "Let's meet at Corner Cafe tomorrow at 10.",
+      proposer,
+      partner,
+      livedNowStore: f.lived,
+      experienceStore: f.experience,
+      modelAdapter: {
+        async invoke() {
+          return { output: { placeRef: f.cafe.ref, localStart: "2026-11-09T10:00" }, provenance: { provider: "fixture", modelId: "test" } };
+        },
+      },
+      at: AGREED_AT,
+    });
+    assert.equal(proposed.outcome, "proposed");
+    assert.equal(proposed.placeRef, f.cafe.ref);
+    assert.equal(proposed.startsAt, TEN_TOMORROW);
+    assert.ok(f.lived.listKnownPublicPlaces(HABIBA).some((p) => p.ref === f.cafe.ref),
+      "message proposal must teach the public venue to the recipient");
+
+    // Before notice (or when createThreadContactPerception passes/ignores the message):
+    // Habiba sees NO pending proposal and cannot agree.
+    const habibaSit = f.lived.getCurrentSituation(HABIBA);
+    const makePerception = (outcome, messageId, atIso) => createThreadContactPerception({
+      contactStore: {
+        listDueContactReceptions: () => [{
+          messageId,
+          senderThreadId: KADIR,
+          recipientThreadId: HABIBA,
+          messageText: "Let's meet at Corner Cafe tomorrow at 10.",
+          situationId: habibaSit.situationId,
+          perceivedAt: atIso,
+          senderName: "Abel Ali",
+        }],
+        nextContactReceptionAt: () => null,
+        claimContactReception: () => { throw new Error("already claimed"); },
+        settleContactReception: () => {},
+        failContactReception: () => false,
+      },
+      livedNow: { ensure: async () => habibaSit },
+      livedNowStore: f.lived,
+      worldReader: f.world,
+      semanticStateStore: { listCurrentState: () => [] },
+      memoryStore: { listCurrentMemories: () => [] },
+      experienceStore: f.experience,
+      modelAdapter: {
+        async invoke() {
+          return {
+            output: outcome === "noticed"
+              ? { outcome: "noticed", experienceText: "Abel suggested Corner Cafe tomorrow.", passedReason: null, safety: null, newToMe: "new", moment: null, happenings: [] }
+              : { outcome: "passed", experienceText: null, passedReason: "Busy with chores.", safety: null, newToMe: null, moment: null, happenings: [] },
+            provenance: { provider: "fixture", modelId: "perception" },
+          };
+        },
+      },
+      now: () => atIso,
+    });
+    // Ignored message leaves proposal unnoticed and invisible.
+    await makePerception("passed", "msg_kadir_prop_1", "2026-11-08T16:10:00.000Z").runOnce();
+    assert.deepEqual(
+      f.experience.listNoticedOpenProposalsFrom({ partnerThreadId: HABIBA, proposerThreadId: KADIR, at: "2026-11-08T16:10:00.000Z" }),
+      [],
+      "an ignored or unnoticed message must never surface a meeting proposal",
+    );
+    assert.equal(
+      admitMessageMeetingAgreement({
+        messageId: "msg_habiba_too_early",
+        proposerThreadId: KADIR,
+        partnerThreadId: HABIBA,
+        experienceStore: f.experience,
+        at: "2026-11-08T16:10:00.000Z",
+      }).outcome,
+      "none",
+    );
+
+    // 4. Habiba notices Kadir's message via createThreadContactPerception -> proposal surfaces; after starts_at it expires.
+    await makePerception("noticed", "msg_kadir_prop_1", "2026-11-08T16:15:00.000Z").runOnce();
+    const open = f.experience.listNoticedOpenProposalsFrom({
+      partnerThreadId: HABIBA,
+      proposerThreadId: KADIR,
+      at: "2026-11-08T16:20:00.000Z",
+    });
+    assert.equal(open.length, 1);
+    assert.equal(open[0].placeName, "Corner Cafe");
+    // Once starts_at passes, open proposal expires and is not surfaced.
+    assert.deepEqual(
+      f.experience.listNoticedOpenProposalsFrom({
+        partnerThreadId: HABIBA,
+        proposerThreadId: KADIR,
+        at: TEN_TOMORROW,
+      }),
+      [],
+      "expired proposals must not surface once starts_at passes",
+    );
+
+    // 5. Counter-proposal from Habiba -> Kadir supersedes Kadir's open proposal and records Habiba's!
+    const laterTime = "2026-11-09T20:00:00.000Z"; // 13:00 Phoenix
+    const counter = await admitMessageMeetingProposal({
+      messageId: "msg_habiba_counter_1",
+      messageText: "How about Corner Cafe at 1pm instead?",
+      proposer: partner,
+      partner: proposer,
+      livedNowStore: f.lived,
+      experienceStore: f.experience,
+      modelAdapter: {
+        async invoke() {
+          return { output: { placeRef: f.cafe.ref, localStart: "2026-11-09T13:00" }, provenance: { provider: "fixture", modelId: "test" } };
+        },
+      },
+      at: "2026-11-08T16:30:00.000Z",
+    });
+    assert.equal(counter.outcome, "proposed");
+    assert.equal(counter.startsAt, laterTime);
+    // Kadir's earlier proposal is now superseded!
+    assert.deepEqual(
+      f.experience.listNoticedOpenProposalsFrom({
+        partnerThreadId: HABIBA,
+        proposerThreadId: KADIR,
+        at: "2026-11-08T16:35:00.000Z",
+      }),
+      [],
+      "counter-proposal must supersede the earlier open proposal",
+    );
+
+    // 6. Kadir notices Habiba's counter-proposal and agrees -> real thread_appointments row!
+    f.experience.markMeetingProposalNoticed({
+      messageId: "msg_habiba_counter_1",
+      noticedAt: "2026-11-08T16:40:00.000Z",
+    });
+    const agreed = admitMessageMeetingAgreement({
+      messageId: "msg_kadir_agree_1",
+      proposerThreadId: HABIBA,
+      partnerThreadId: KADIR,
+      experienceStore: f.experience,
+      at: "2026-11-08T16:45:00.000Z",
+    });
+    assert.equal(agreed.outcome, "agreed");
+    assert.equal(agreed.startsAt, laterTime);
+    const appts = f.experience.listAppointments(KADIR);
+    assert.equal(appts.length, 1);
+    assert.equal(appts[0].proposerThreadId, HABIBA);
+    assert.equal(appts[0].partnerThreadId, KADIR);
+    assert.equal(appts[0].placeRef, f.cafe.ref);
+    assert.equal(appts[0].startsAt, laterTime);
   } finally {
     f.close();
   }

@@ -417,13 +417,19 @@ test("goal:score measures social moments, pair warmth, appointments, told_about 
         `sha256:${id}`, `evt_${id}`, "2026-12-01T00:00:00.000Z", "2026-12-01T00:00:00.000Z");
       const sitId = `sit_${id}_1`;
       const recJson = JSON.stringify({
-        situationId: sitId, phase: "at_place", wakefulness: "awake", location: { kind: "place", placeRef },
+        situationId: sitId, threadId: id, establishedAt: sitAt, phase: "at_place", wakefulness: "awake", location: { kind: "place", placeRef },
       });
       insSit.run(sitId, id, sitAt, recJson, `sha256:${sitId}`);
     };
 
     addThread("thr_a", "Dawit Lemma", "2026-12-22T09:00:00.000Z", tomoca.ref);
     addThread("thr_b", "Selamawit Desta", "2026-12-23T15:00:00.000Z", tomoca.ref);
+    // Continuous waking situations for thr_a so social_contact unmet hours build before the next-morning proposal.
+    for (const [sitId, sitAt] of [["sit_thr_a_2", "2026-12-22T18:00:00.000Z"], ["sit_thr_a_3", "2026-12-23T03:00:00.000Z"]]) {
+      insSit.run(sitId, "thr_a", sitAt, JSON.stringify({
+        situationId: sitId, threadId: "thr_a", establishedAt: sitAt, phase: "at_place", wakefulness: "awake", location: { kind: "place", placeRef: tomoca.ref },
+      }), `sha256:${sitId}`);
+    }
 
     // Shared conversation story with PROPOSE + AGREE beats.
     const talkAt = "2026-12-22T10:00:00.000Z";
@@ -481,6 +487,18 @@ test("goal:score measures social moments, pair warmth, appointments, told_about 
     db.prepare(`INSERT INTO thread_engagement_readings (reading_id, thread_id, reading, source_kind, source_ref, at)
       VALUES ('er_1', 'thr_a', 'new', 'turn', 'live:thr_a:1', ?), ('er_2', 'thr_a', 'new', 'occasion', 'exp_1', ?)`).run(talkAt, "2026-12-22T11:00:00.000Z");
 
+    // Also verify message proposals & agreements in thread_meeting_proposals count alongside live talk,
+    // recording warmth and Body pull at that exact time and counting cold proposals (warmth < 0.1) separately.
+    // enc_talk_1 (10:00Z) was thr_a's first meeting before any prior warmth (cold live proposal).
+    // mprop_1 (next morning 06:00Z, 20h after talk) is thr_a -> thr_b AFTER thr_a's delighted talk & shared moments (warmth >= 0.1, Body pull > 0).
+    // mprop_2 (next morning 07:00Z) is thr_b -> thr_a where thr_b has 0 warmth toward thr_a (cold message proposal).
+    db.prepare(`INSERT INTO thread_meeting_proposals
+      (proposal_id, proposer_thread_id, partner_thread_id, message_id, place_ref, venue_ref, place_name, starts_at, proposed_at, noticed_at, agreed_at, agreed_message_id, superseded_at)
+      VALUES
+      ('mprop_1', 'thr_a', 'thr_b', 'msg_1', ?, ?, 'Tomoca Coffee', '2026-12-23T18:00:00.000Z', '2026-12-23T06:00:00.000Z', '2026-12-23T06:05:00.000Z', '2026-12-23T06:10:00.000Z', 'msg_2', NULL),
+      ('mprop_2', 'thr_b', 'thr_a', 'msg_3', ?, ?, 'Tomoca Coffee', '2026-12-23T19:00:00.000Z', '2026-12-23T07:00:00.000Z', NULL, NULL, NULL, NULL)`)
+      .run(tomoca.ref, tomoca.physicalVenue.ref, tomoca.ref, tomoca.physicalVenue.ref);
+
     // Habiba learned Tomoca from Kadir at 2026-12-22T10:00:00Z, and visited at 2026-12-23T15:00:00Z.
     db.prepare(`INSERT INTO thread_known_places (thread_id, place_ref, learned_from_thread_id, source_ref, learned_at)
       VALUES ('thr_b', ?, 'thr_a', 'enc_talk_1', ?)`).run(tomoca.ref, talkAt);
@@ -495,8 +513,13 @@ test("goal:score measures social moments, pair warmth, appointments, told_about 
     assert.equal(m1.warmth.pairsMet, 1);
     assert.equal(m1.warmth.pairs.find((p) => p.fromThreadId === "thr_a" && p.toThreadId === "thr_b")?.sharedMoments, 1);
     assert.ok(m1.warmth.max > 0, `expected positive pair warmth from delighted talk moment, got ${m1.warmth.max}`);
-    assert.equal(m1.appointments.proposeBeats, 1);
-    assert.equal(m1.appointments.agreeBeats, 1);
+    assert.equal(m1.appointments.proposeBeats, 3, "must count live-talk and message proposals");
+    assert.equal(m1.appointments.agreeBeats, 2, "must count live-talk and message agreements");
+    assert.equal(m1.appointments.coldProposals, 2, "proposals with proposer warmth < 0.1 at that exact time must be counted separately as cold");
+    const warmProp = m1.appointments.proposals.find((p) => p.channel === "message" && p.actorThreadId === "thr_a");
+    assert.ok(warmProp && warmProp.warmth >= 0.1 && warmProp.pull > 0, `warm message proposal must record positive warmth and Body pull, got ${JSON.stringify(warmProp)}`);
+    const coldProp = m1.appointments.proposals.find((p) => p.channel === "message" && p.actorThreadId === "thr_b");
+    assert.ok(coldProp && coldProp.warmth < 0.1 && coldProp.pull === 0, "cold message proposal must record warmth < 0.1 and zero pull");
     assert.equal(m1.appointments.agreed, 1);
     assert.equal(m1.appointments.kept, 1);
     assert.equal(m1.toldAbout.felt, 2);
@@ -507,7 +530,8 @@ test("goal:score measures social moments, pair warmth, appointments, told_about 
     assert.match(rendered, /Moments & M1 Social Gate:/u);
     assert.match(rendered, /shared=1 \(delighted=1\)/u);
     assert.match(rendered, /sh=1/u);
-    assert.match(rendered, /PROPOSE=1 AGREE=1 agreed=1\/2 kept=1\/1/u);
+    assert.match(rendered, /PROPOSE=3 \(cold=2\) AGREE=2 agreed=1\/2 kept=1\/1/u);
+    assert.match(rendered, /Proposal warmth:/u);
     assert.match(rendered, /told_about=2\/2/u);
     assert.match(rendered, /friend-learned venues=1\/1/u);
   } finally {

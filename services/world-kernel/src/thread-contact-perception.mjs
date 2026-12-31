@@ -100,7 +100,13 @@ export function createThreadContactPerception({
               }):[],
             experienceStore,modelAdapter,onExperienceQueued,worldReader,
           });
-          if(attention.outcome==="noticed")noticed++;
+          if(attention.outcome==="noticed"){
+            noticed++;
+            experienceStore.markMeetingProposalNoticed?.({
+              messageId:message.messageId,
+              noticedAt:now(),
+            });
+          }
           contactStore.settleContactReception({
             messageId:message.messageId,completedAt:now(),
           });

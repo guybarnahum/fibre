@@ -51,7 +51,7 @@ test("ADR-0046 embodied consent, contact messages, and visitor replies receive f
       }
       if (req.responseSchema?.required?.includes("messageText")) {
         return {
-          output: { messageText: "Thinking of you — still resting after a long afternoon." },
+          output: { messageText: "Thinking of you — still resting after a long afternoon.", meetingIntent: "none" },
           provenance: { provider: "test", modelId: "test-model" },
         };
       }

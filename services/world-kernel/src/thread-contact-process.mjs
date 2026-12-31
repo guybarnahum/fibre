@@ -17,6 +17,12 @@ import { createExchangeMeaning } from "./exchange-meaning.mjs";
 import { socialVenueVisitSince } from "./world-social-opportunity.mjs";
 import { bookInHand } from "./scene-glance.mjs";
 import { observablePerson } from "./world-observable-person.mjs";
+import {
+  admitMessageMeetingAgreement,
+  admitMessageMeetingProposal,
+  localMoment,
+  meetingContextFor,
+} from "./appointments.mjs";
 
 const APPROACHES_PER_VISIT=3;
 
@@ -416,6 +422,19 @@ export function createThreadContactProcess({
         }))),
         ...(decisionStage.payload?.felt?.toward?.[recipientPartyId]??[]),
       ];
+      const whenAndWhere=candidate.recipientKind==="thread"
+        ?meetingContextFor({livedNowStore,situatedLifeStore,threadId:attempt.threadId,at:contactAt})
+        :null;
+      const openProposal=candidate.recipientKind==="thread"
+        ?(experienceStore?.listNoticedOpenProposalsFrom?.({
+          partnerThreadId:attempt.threadId,proposerThreadId:recipientPartyId,at:contactAt,limit:1,
+        })?.[0]??null)
+        :null;
+      const timeZone=livedNowStore.currentLocationTimeZone?.(attempt.threadId)??null;
+      const pendingProposalFromThem=openProposal===null?null:{
+        placeName:openProposal.placeName,
+        ...(timeZone===null?{startsAt:openProposal.startsAt}:{localStart:localMoment(openProposal.startsAt,timeZone)}),
+      };
       const expression=await expressLaterContact({
         thread,
         afterthoughts,
@@ -423,6 +442,8 @@ export function createThreadContactProcess({
         semanticStates,
         memories,
         body:expressionBody,
+        whenAndWhere,
+        pendingProposalFromThem,
         candidate,
         privateDecision:decisionStage.payload,
         modelAdapter,
@@ -435,6 +456,7 @@ export function createThreadContactProcess({
           recipientPartyId,
           recipientKind:candidate.recipientKind,
           messageText:expression.messageText,
+          meetingIntent:expression.meetingIntent,
           provenance:expression.provenance,
         },
       });
@@ -471,6 +493,45 @@ export function createThreadContactProcess({
       messageText:expressionStage.payload.messageText,
       sourceConsolidationId:consolidation.consolidationId,
     });
+    const meetingIntent=expressionStage.payload.meetingIntent??"none";
+    if(routeNow.recipientKind==="thread"){
+      if(meetingIntent==="propose"&&typeof experienceStore?.recordMeetingProposal==="function"){
+        try{
+          const partner=worldReader.getThread(recipientPartyId,{required:false});
+          if(partner!==null){
+            await admitMessageMeetingProposal({
+              messageId:message.messageId,
+              messageText:expressionStage.payload.messageText,
+              proposer:thread,
+              partner,
+              livedNowStore,
+              situatedLifeStore,
+              experienceStore,
+              modelAdapter,
+              at:expressionStage.recordedAt,
+            });
+          }
+        }catch(error){
+          log?.(JSON.stringify({event:"message-meeting-proposal-failed",
+            messageId:message.messageId,threadId:attempt.threadId,
+            message:String(error?.message??error).slice(0,200)}));
+        }
+      }else if(meetingIntent==="agree"&&typeof experienceStore?.recordAppointment==="function"){
+        try{
+          admitMessageMeetingAgreement({
+            messageId:message.messageId,
+            proposerThreadId:recipientPartyId,
+            partnerThreadId:attempt.threadId,
+            experienceStore,
+            at:expressionStage.recordedAt,
+          });
+        }catch(error){
+          log?.(JSON.stringify({event:"message-meeting-agreement-failed",
+            messageId:message.messageId,threadId:attempt.threadId,
+            message:String(error?.message??error).slice(0,200)}));
+        }
+      }
+    }
     const complete=contactStore.getStage(attempt.contactAttemptId,"complete")
       ??contactStore.recordStage({
         contactAttemptId:attempt.contactAttemptId,

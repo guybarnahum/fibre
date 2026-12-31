@@ -225,7 +225,7 @@ export function readWorldRun({ path, from, to, captures = [], modelCalls = [] })
         livelihood: livelihoodOf({ db, lived, threadId, to, offers }),
       };
     });
-    const m1 = measureMomentsAndM1({ db, experience, living: livingRows, from, to });
+    const m1 = measureMomentsAndM1({ db, experience, lived, living: livingRows, from, to });
     return { from, to, socialChances, chainAudit, m1, living: livingRows };
   } finally { experience.close?.(); lived.close?.(); db.close(); }
 }

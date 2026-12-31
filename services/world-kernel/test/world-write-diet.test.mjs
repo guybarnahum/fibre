@@ -348,7 +348,7 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
         return {output:call.clientRequestId.startsWith("later-contact-decision_")
           ?{decision:"contact",recipientPartyId:recipient,
             reason:"I want to ask about the passage."}
-          :{messageText:"Would you like to compare what we read?"},
+          :{messageText:"Would you like to compare what we read?",meetingIntent:"none"},
         provenance:{provider:"fixture",modelId:"write-map-contact"}};
       }},
     });
@@ -458,7 +458,7 @@ test("seven Tucson Threads one waking day has a measured World write budget",asy
         return {output:call.clientRequestId.startsWith("later-contact-decision_")
           ?{decision:"contact",recipientPartyId:quietRecipient,
             reason:"I want to exchange reading recommendations."}
-          :{messageText:"Have you found a book you would recommend?"},
+          :{messageText:"Have you found a book you would recommend?",meetingIntent:"none"},
         provenance:{provider:"fixture",modelId:"write-map-quiet-contact"}};
       }},
     });

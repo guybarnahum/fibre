@@ -523,6 +523,27 @@ export function createLivedExperienceTables(database) {
     ) STRICT;
     CREATE INDEX IF NOT EXISTS thread_appointments_by_start
       ON thread_appointments(starts_at);
+    -- Open meeting proposals carried by private messages (only visible to the
+    -- recipient once noticed; expire once starts_at passes or superseded).
+    CREATE TABLE IF NOT EXISTS thread_meeting_proposals (
+      proposal_id TEXT PRIMARY KEY,
+      proposer_thread_id TEXT NOT NULL,
+      partner_thread_id TEXT NOT NULL CHECK (partner_thread_id<>proposer_thread_id),
+      message_id TEXT NOT NULL UNIQUE,
+      place_ref TEXT NOT NULL,
+      venue_ref TEXT NOT NULL,
+      place_name TEXT NOT NULL,
+      starts_at TEXT NOT NULL,
+      proposed_at TEXT NOT NULL,
+      noticed_at TEXT,
+      agreed_at TEXT,
+      agreed_message_id TEXT,
+      superseded_at TEXT,
+      FOREIGN KEY (proposer_thread_id) REFERENCES threads(thread_id),
+      FOREIGN KEY (partner_thread_id) REFERENCES threads(thread_id)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS thread_meeting_proposals_open
+      ON thread_meeting_proposals(partner_thread_id,proposer_thread_id,proposed_at DESC);
     -- A real work at a real venue, attested by a public catalogue. A shelf is
     -- filled once, when someone is first in front of it, then kept.
     CREATE TABLE IF NOT EXISTS venue_holdings (

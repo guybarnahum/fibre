@@ -3,7 +3,8 @@
 // regardOf, PROPOSE/AGREE/kept appointments, told_about hearings, and visits to
 // venues learned from a friend) without writing state or duplicating SQL.
 import { HAPPENINGS } from "#core/src/happening.mjs";
-import { regardOf } from "#services/world-kernel/src/social-body.mjs";
+import { bodyTowardPeople } from "#services/world-kernel/src/lived-now-regulation.mjs";
+import { likedOf, regardOf } from "#services/world-kernel/src/social-body.mjs";
 import { threadLifeEpoch } from "#services/world-kernel/src/world-state-storage.mjs";
 
 const DAY_MS = 86_400_000;
@@ -26,7 +27,7 @@ function columnExists(db, table, column) {
 
 // Measure moments (per turn & per occasion), pair warmth, PROPOSE/AGREE/kept
 // appointments, told_about hearings felt, and friend-learned venue visits.
-export function measureMomentsAndM1({ db, experience = null, living = [], from, to, costUsd = null }) {
+export function measureMomentsAndM1({ db, experience = null, lived = null, living = [], from, to, costUsd = null }) {
   const livingIds = living.map((t) => t.threadId);
   const livingSet = new Set(livingIds);
   const names = new Map(living.map((t) => [t.threadId, t.name ?? t.threadId]));
@@ -145,19 +146,165 @@ export function measureMomentsAndM1({ db, experience = null, living = [], from, 
     ? round3(warmthRows.reduce((sum, r) => sum + r.warmth, 0) / warmthRows.length)
     : 0;
 
-  // 3. PROPOSE / AGREE beats in stories + agreed / kept appointments.
+  // 3. PROPOSE / AGREE beats in stories + message proposals + agreed / kept appointments.
+  // For each proposal and agreement, measure the actor's warmth and Body liking
+  // pull toward the partner at that exact time, and count cold proposals
+  // (warmth < 0.1) separately so Body-led proposals are distinguishable from
+  // model habit.
+  const COLD_WARMTH_THRESHOLD = 0.1;
+  const threadRowStmt = lived && columnExists(db, "threads", "state_json")
+    ? db.prepare("SELECT state_json FROM threads WHERE thread_id = ?")
+    : null;
+  const threadCache = new Map();
+  const threadStateFor = (threadId) => {
+    if (!threadId || !threadRowStmt) return null;
+    if (threadCache.has(threadId)) return threadCache.get(threadId);
+    const row = threadRowStmt.get(threadId);
+    const parsed = row ? JSON.parse(row.state_json) : null;
+    threadCache.set(threadId, parsed);
+    return parsed;
+  };
+  const sitAtStmt = lived && columnExists(db, "current_situation_records", "record_json")
+    ? db.prepare(`SELECT situation_id, thread_id, established_at, record_json
+        FROM current_situation_records
+        WHERE thread_id = ? AND established_at <= ?
+        ORDER BY established_at DESC, situation_id DESC LIMIT 1`)
+    : null;
+  const situationAt = (threadId, atIso) => {
+    if (!threadId || !sitAtStmt) return null;
+    const row = sitAtStmt.get(threadId, atIso);
+    if (!row) return null;
+    const parsed = JSON.parse(row.record_json);
+    return {
+      evidenceRefs: [],
+      ...parsed,
+      situationId: parsed.situationId ?? row.situation_id,
+      threadId: parsed.threadId ?? row.thread_id,
+      establishedAt: parsed.establishedAt ?? row.established_at,
+    };
+  };
+  const warmthAndPullAt = (actorId, partnerId, atIso, { present = false } = {}) => {
+    if (!experience || typeof experience.listSharedContact !== "function" || !actorId || !partnerId || actorId === partnerId) {
+      return { warmth: 0, pull: 0 };
+    }
+    const reg = regardOf({ experienceStore: experience, threadId: actorId, otherThreadId: partnerId, at: atIso });
+    const warmth = round3(reg.warmth ?? 0);
+    const thread = threadStateFor(actorId);
+    if (thread && lived) {
+      const currentSituation = present ? null : situationAt(actorId, atIso);
+      const frame = bodyTowardPeople({
+        thread,
+        people: [{ threadId: partnerId, present, evidenceRef: currentSituation?.situationId ?? "metric" }],
+        experienceStore: experience,
+        livedNowStore: lived,
+        asOf: atIso,
+        currentSituation,
+      });
+      const drive = frame?.drives?.find((item) => item.liked && item.targetRef === `person:${partnerId}`) ?? null;
+      if (drive) {
+        const raw = present ? (drive.progressError ?? 0) : (drive.felt === false ? 0 : (drive.pressure ?? 0));
+        return { warmth, pull: round3(raw) };
+      }
+      return { warmth, pull: 0 };
+    }
+    const liked = likedOf([{ person: { threadId: partnerId, present, evidenceRef: "metric" }, regard: reg }]).liked?.[0] ?? null;
+    const pull = liked ? round3(Math.min(1, liked.warmth / 0.3)) : 0;
+    return { warmth, pull };
+  };
   let proposeBeats = 0;
   let agreeBeats = 0;
+  let coldProposals = 0;
+  const proposalEvents = [];
+  const agreementEvents = [];
   if (tableExists(db, "encounter_story_records")) {
+    const hasPresence = tableExists(db, "encounter_story_thread_presence");
+    const presenceStmt = hasPresence
+      ? db.prepare("SELECT thread_id FROM encounter_story_thread_presence WHERE encounter_ref = ?")
+      : null;
     const sRows = db.prepare(`
-      SELECT occurred_at, story_json FROM encounter_story_records
+      SELECT encounter_id, occurred_at, story_json FROM encounter_story_records
       WHERE occurred_at > ? AND occurred_at <= ?
     `).all(from, to);
     for (const row of sRows) {
       const beats = JSON.parse(row.story_json)?.beats ?? [];
+      const participants = new Set(beats.map((b) => b?.actorThreadId).filter(Boolean));
+      if (presenceStmt) {
+        for (const p of presenceStmt.all(row.encounter_id)) participants.add(p.thread_id);
+      }
+      const partnerOf = (actorId) => [...participants].find((id) => id !== actorId) ?? null;
       for (const beat of beats) {
-        if (beat?.proposesMeeting === true) proposeBeats += 1;
-        if (beat?.agreesToMeet === true) agreeBeats += 1;
+        if (beat?.proposesMeeting === true) {
+          proposeBeats += 1;
+          const actorId = beat.actorThreadId ?? null;
+          const partnerId = partnerOf(actorId);
+          const { warmth, pull } = warmthAndPullAt(actorId, partnerId, row.occurred_at, { present: true });
+          if (warmth < COLD_WARMTH_THRESHOLD) coldProposals += 1;
+          proposalEvents.push({
+            channel: "live",
+            actorThreadId: actorId,
+            partnerThreadId: partnerId,
+            actor: actorId ? shortName(actorId) : "?",
+            partner: partnerId ? shortName(partnerId) : "?",
+            at: row.occurred_at,
+            warmth,
+            pull,
+          });
+        }
+        if (beat?.agreesToMeet === true) {
+          agreeBeats += 1;
+          const actorId = beat.actorThreadId ?? null;
+          const partnerId = partnerOf(actorId);
+          const { warmth, pull } = warmthAndPullAt(actorId, partnerId, row.occurred_at, { present: true });
+          agreementEvents.push({
+            channel: "live",
+            actorThreadId: actorId,
+            partnerThreadId: partnerId,
+            actor: actorId ? shortName(actorId) : "?",
+            partner: partnerId ? shortName(partnerId) : "?",
+            at: row.occurred_at,
+            warmth,
+            pull,
+          });
+        }
+      }
+    }
+  }
+  if (tableExists(db, "thread_meeting_proposals")) {
+    const pRows = db.prepare(`
+      SELECT proposer_thread_id, partner_thread_id, proposed_at, agreed_at
+      FROM thread_meeting_proposals
+      WHERE (proposed_at > ? AND proposed_at <= ?) OR (agreed_at IS NOT NULL AND agreed_at > ? AND agreed_at <= ?)
+    `).all(from, to, from, to);
+    for (const row of pRows) {
+      if (!livingSet.has(row.proposer_thread_id) && !livingSet.has(row.partner_thread_id)) continue;
+      if (row.proposed_at > from && row.proposed_at <= to && row.proposed_at >= floorFor(row.proposer_thread_id)) {
+        proposeBeats += 1;
+        const { warmth, pull } = warmthAndPullAt(row.proposer_thread_id, row.partner_thread_id, row.proposed_at, { present: false });
+        if (warmth < COLD_WARMTH_THRESHOLD) coldProposals += 1;
+        proposalEvents.push({
+          channel: "message",
+          actorThreadId: row.proposer_thread_id,
+          partnerThreadId: row.partner_thread_id,
+          actor: shortName(row.proposer_thread_id),
+          partner: shortName(row.partner_thread_id),
+          at: row.proposed_at,
+          warmth,
+          pull,
+        });
+      }
+      if (row.agreed_at && row.agreed_at > from && row.agreed_at <= to && row.agreed_at >= floorFor(row.partner_thread_id)) {
+        agreeBeats += 1;
+        const { warmth, pull } = warmthAndPullAt(row.partner_thread_id, row.proposer_thread_id, row.agreed_at, { present: false });
+        agreementEvents.push({
+          channel: "message",
+          actorThreadId: row.partner_thread_id,
+          partnerThreadId: row.proposer_thread_id,
+          actor: shortName(row.partner_thread_id),
+          partner: shortName(row.proposer_thread_id),
+          at: row.agreed_at,
+          warmth,
+          pull,
+        });
       }
     }
   }
@@ -295,6 +442,9 @@ export function measureMomentsAndM1({ db, experience = null, living = [], from, 
     appointments: {
       proposeBeats,
       agreeBeats,
+      coldProposals,
+      proposals: proposalEvents,
+      agreements: agreementEvents,
       agreed: agreedAppointments,
       kept: keptAppointments,
       broken: brokenAppointments,
@@ -331,9 +481,21 @@ export function formatMomentsAndM1Lines(m1) {
     "Moments & M1 Social Gate:",
     `  Moments: occasions=${moments.occasions} (${occRate}; ${fmtWordMap(moments.occasionByWord)}) · shared=${moments.shared} (${fmtWordMap(moments.sharedByWord)}) · talk=${moments.talk} across ${moments.talksTouched} talks (${turnRate}; ${fmtWordMap(moments.talkByWord)})`,
     `  Warmth: pairsMet=${warmth.pairsMet} · directedWarm>0=${warmth.warmPositive}/${warmth.directedPairs} (mean=${warmth.mean.toFixed(3)}, max=${warmth.max.toFixed(3)})`,
-    `  M1 gate (${gate.passed ? "PASS" : "OPEN"}): pairs=${warmth.pairsMet}/4 · PROPOSE=${appointments.proposeBeats} AGREE=${appointments.agreeBeats} agreed=${appointments.agreed}/2 kept=${appointments.kept}/1 · told_about=${toldAbout.felt}/2 · friend-learned venues=${friendVenues.visited}/${friendVenues.learned} (target >=1 visited)`
+    `  M1 gate (${gate.passed ? "PASS" : "OPEN"}): pairs=${warmth.pairsMet}/4 · PROPOSE=${appointments.proposeBeats}${appointments.proposeBeats > 0 ? ` (cold=${appointments.coldProposals ?? 0})` : ""} AGREE=${appointments.agreeBeats} agreed=${appointments.agreed}/2 kept=${appointments.kept}/1 · told_about=${toldAbout.felt}/2 · friend-learned venues=${friendVenues.visited}/${friendVenues.learned} (target >=1 visited)`
       + (costPerThreadDay === null ? "" : ` · cost=$${costPerThreadDay.toFixed(2)}/Thread-day (target <=$0.36)`),
   ];
+  const propList = appointments.proposals ?? [];
+  const agreeList = appointments.agreements ?? [];
+  if (propList.length > 0 || agreeList.length > 0) {
+    const parts = [];
+    if (propList.length > 0) {
+      parts.push(`propose=[${propList.slice(0, 6).map((p) => `${p.actor}->${p.partner}(${p.channel},w=${p.warmth.toFixed(2)},pull=${p.pull.toFixed(2)})`).join(", ")}]`);
+    }
+    if (agreeList.length > 0) {
+      parts.push(`agree=[${agreeList.slice(0, 6).map((a) => `${a.actor}->${a.partner}(${a.channel},w=${a.warmth.toFixed(2)},pull=${a.pull.toFixed(2)})`).join(", ")}]`);
+    }
+    lines.push(`  Proposal warmth: ${parts.join(" · ")}`);
+  }
   const topWarm = warmth.pairs.filter((p) => p.warmth !== 0 || p.promise > 0 || p.sharedMoments > 0).slice(0, 6);
   if (topWarm.length > 0) {
     lines.push(`  Top pairs: ${topWarm.map((p) => `${p.from}->${p.to} w=${p.warmth.toFixed(2)} pr=${p.promise.toFixed(2)}${p.sharedMoments > 0 ? ` sh=${p.sharedMoments}` : ""}`).join(" · ")}`);

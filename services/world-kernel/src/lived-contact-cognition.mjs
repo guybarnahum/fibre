@@ -159,6 +159,8 @@ export async function decideLaterContact({
   });
 }
 
+export const MEETING_INTENTS = Object.freeze(["none", "propose", "agree"]);
+
 export async function expressLaterContact({
   thread,
   afterthoughts,
@@ -166,6 +168,8 @@ export async function expressLaterContact({
   semanticStates=[],
   memories=[],
   body=[],
+  whenAndWhere=null,
+  pendingProposalFromThem=null,
   candidate,
   privateDecision,
   modelAdapter,
@@ -189,6 +193,9 @@ export async function expressLaterContact({
     autobiographicalMemories:boundedMemories(memories),
     currentSituation:situationInMind(currentSituation),
     ...(Array.isArray(body)&&body.length>0?{body:[...body]}:{}),
+    ...(whenAndWhere!==null&&whenAndWhere!==undefined?{whenAndWhere:structuredClone(whenAndWhere)}:{}),
+    ...(pendingProposalFromThem!==null&&pendingProposalFromThem!==undefined
+      ?{pendingProposalFromThem:structuredClone(pendingProposalFromThem)}:{}),
     delayedPrivateResidue:afterthoughts.map((item)=>structuredClone(item)),
     recipient:{
       partyId:candidate.partyId,
@@ -208,18 +215,27 @@ export async function expressLaterContact({
     responseSchema:{
       type:"object",
       additionalProperties:false,
-      required:["messageText"],
+      required:["messageText","meetingIntent"],
       properties:{
         messageText:{type:"string",minLength:1,maxLength:1200},
+        meetingIntent:{type:"string",enum:[...MEETING_INTENTS]},
       },
     },
     clientRequestId:requestId("later-contact-expression",input),
   });
   assertPlainObject("later contact expression",invocation.output);
-  assertExactKeys("later contact expression",invocation.output,["messageText"]);
+  assertExactKeys("later contact expression",invocation.output,["messageText","meetingIntent"]);
   assertNonEmpty("later contact messageText",invocation.output.messageText);
+  if(!MEETING_INTENTS.includes(invocation.output.meetingIntent)){
+    throw new TypeError("later contact meetingIntent must be none, propose, or agree");
+  }
+  const meetingIntent=invocation.output.meetingIntent==="agree"
+    &&(pendingProposalFromThem===null||pendingProposalFromThem===undefined)
+    ?"none"
+    :invocation.output.meetingIntent;
   return Object.freeze({
     messageText:invocation.output.messageText.trim(),
+    meetingIntent,
     provenance:Object.freeze(structuredClone(invocation.provenance??{})),
   });
 }
