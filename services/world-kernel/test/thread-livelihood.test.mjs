@@ -100,8 +100,9 @@ test("the day plan knows where its days are spent, but going there stays its own
       livedNowStore:{getWorldPlace:(_id,ref)=>({ref,placeKind:"residence",displayName:ref===home?"Home":"Stall"})},
     },
     modelAdapter:{async invoke(call){
-      assert.equal(call.input.concern.externalContext.livelihood.placeRef,stall,"the plan did not see where its days are spent");
-      return {output:{result:{stops:[{startAt:AT,endAt:"2026-11-21T15:00:00.000Z",physicalPlaceRef:home,
+      const stallKey=call.input.concern.externalContext.availablePlaces.find(place=>place.displayName==="Stall")?.ref;
+      assert.equal(call.input.concern.externalContext.livelihood.placeRef,stallKey,"the plan did not see where its days are spent");
+      return {output:{result:{stops:[{startAt:AT,endAt:"2026-11-21T15:00:00.000Z",physicalPlaceRef:call.input.concern.externalContext.startingPlaceRef,
         presenceMode:"physical",wakefulness:"awake",mediatedContext:"",activity:"Staying home with my sister today",
         outwardActivity:"resting",purpose:"I need a day off",travelFromPrevious:""}]},
       evidenceRefs:[],conflictingMotives:[],uncertainty:null},provenance:{provider:"fixture",modelId:"day"}};

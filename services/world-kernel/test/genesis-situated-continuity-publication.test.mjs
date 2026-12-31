@@ -343,9 +343,11 @@ test("a Genesis public venue bound to a real venue can become live shared World 
         const context = request.input.concern.externalContext;
         const starting = context.startingPlaceRef;
         assert.ok(starting, "first live plan should continue from admitted private history");
-        assert.equal(
-          context.availablePlaces.some((place) => place.ref === sharedLibrary.ref),
-          true,
+        const offeredLibrary = context.availablePlaces.find(
+          (place) => place.displayName === sharedLibrary.displayName,
+        );
+        assert.ok(
+          offeredLibrary,
           "Flight Planning should receive the shared public World venue as a real option",
         );
         assert.equal(context.localHorizon?.timeZone, "UTC",
@@ -371,7 +373,7 @@ test("a Genesis public venue bound to a real venue can become live shared World 
                 {
                   startAt:midpoint,
                   endAt:context.horizon.endAt,
-                  physicalPlaceRef:sharedLibrary.ref,
+                  physicalPlaceRef:offeredLibrary.ref,
                   presenceMode:"physical",
                   wakefulness:"awake",
                   mediatedContext:"",

@@ -84,14 +84,14 @@ const FLIGHT_PLAN_ADAPTER = Object.freeze({
 // Retrospective intention is composed from knowledge available at the
 // historical horizon. New place discovery belongs only to future planning.
 // Constrain *form*, never choose an activity or destination for the Thread.
-function flightPlanAdapter({materializedAt,places}){
-  const activities=[...new Set(places.flatMap(place=>place.activities??[]))];
-  const doing=activities.length===0?{type:"null"}:{anyOf:[{type:"string",enum:activities},{type:"null"}]};
-  const retrospective=materializedAt!==null;
-  const knownRefs=places.map(place=>place.ref);
+// Keep `doing` a static nullable string in the schema so the provider prompt
+// cache is never busted by per-Thread activity enums; `normalizeCognitiveStop`
+// drops any value not offered by the chosen place.
+function flightPlanAdapter({materializedAt,knownKeys}){
+  if(materializedAt===null)return FLIGHT_PLAN_ADAPTER;
   return {
     ...FLIGHT_PLAN_ADAPTER,
-    ...(retrospective?{prompt:"interior.flight-plan.retrospective"}:{}),
+    prompt:"interior.flight-plan.retrospective",
     resultSchema:{
       ...PERSONAL_PLAN_SCHEMA,
       properties:{
@@ -102,14 +102,28 @@ function flightPlanAdapter({materializedAt,places}){
             ...STOP_SCHEMA,
             properties:{
               ...STOP_SCHEMA.properties,
-              doing,
-              ...(retrospective?{physicalPlaceRef:{type:"string",enum:knownRefs},newPlace:{type:"null"}}:{}),
+              physicalPlaceRef:{type:"string",enum:knownKeys},
+              newPlace:{type:"null"},
             },
           },
         },
       },
     },
   };
+}
+
+// Short opaque keys (`p1`..`pN`) keep 68-character `wpl_` hashes out of the
+// Flight Plan prompt and output tokens, and map back to real World refs before
+// anything touches World resolution or persistence.
+function planPlaceKeys(places){
+  const refToKey=new Map();
+  const keyToRef=new Map();
+  places.forEach((place,index)=>{
+    const key=`p${index+1}`;
+    refToKey.set(place.ref,key);
+    keyToRef.set(key,place.ref);
+  });
+  return {refToKey,keyToRef};
 }
 
 const localCivilMoment = (at, timeZone) => civilMoment(at, timeZone);
@@ -566,6 +580,16 @@ export async function formPersonalLivedPlan({
   const dailyRhythm = timeZone === null
     ? null
     : projectDailyRhythm(thread?.genome?.runtimeBaselines ?? {});
+  const { refToKey, keyToRef } = planPlaceKeys(places);
+  const keyOf = (ref) => refToKey.get(ref) ?? ref;
+  const offeredPlaces = places.map((place) => {
+    const keyed = { ...place, ref: keyOf(place.ref) };
+    return placesFelt.has(place.ref) ? { ...keyed, felt: placesFelt.get(place.ref) } : keyed;
+  });
+  const keyedLivelihood = livelihood === null ? null : {
+    ...structuredClone(livelihood),
+    ...(typeof livelihood.placeRef === "string" ? { placeRef: keyOf(livelihood.placeRef) } : {}),
+  };
   const cognition = await runInteriorCognition({
     threadId,
     at:authoredAt,
@@ -579,7 +603,7 @@ export async function formPersonalLivedPlan({
         ...(planningInteroception === null ? {} : { interoception:planningInteroception }),
         // Its own Body in words, and how each place is felt (C3).
         ...(body.length === 0 ? {} : { body:[...body] }),
-        availablePlaces:places.map(place=>placesFelt.has(place.ref)?{...place,felt:placesFelt.get(place.ref)}:place),
+        availablePlaces:offeredPlaces,
         // How people get around this city (data/world/ways.json): World times
         // the journey by the way the Thread names (open-world plan, O6).
         ...(city === null ? {} : { waysOfGoing:city.ways.map(way=>({ way:way.name, ...(way.note ? { note:way.note } : {}) })) }),
@@ -589,17 +613,17 @@ export async function formPersonalLivedPlan({
         ...(materializedAt===null?{}:{retrospective:true}),
         ...(cityGuidePlaces.length===0?{}:{
           cityGuide:cityGuidePlaces.map(place=>({
-            placeRef:place.ref,description:place.description,
+            placeRef:keyOf(place.ref),description:place.description,
             activities:[...place.activities],source:{...place.source},
             lastRecommendedAt:place.lastRecommendedAt,
             ...(place.onDuringThisHorizon?{onDuringThisHorizon:place.onDuringThisHorizon.map(item=>({...item}))}:{}),
           })),
         }),
-        ...(startingPlaceRef === null ? {} : { startingPlaceRef }),
+        ...(startingPlaceRef === null ? {} : { startingPlaceRef: keyOf(startingPlaceRef) }),
         // Its own agreements to meet someone: whether to go is its own choice.
         ...(agreedAppointments.length === 0 ? {} : {
           agreedAppointments:agreedAppointments.map(item=>({
-            with:item.with,placeRef:item.placeRef,placeName:item.placeName,
+            with:item.with,placeRef:keyOf(item.placeRef),placeName:item.placeName,
             ...(timeZone===null?{startsAt:item.startsAt}:{localStart:localCivilMoment(item.startsAt,timeZone)}),
             proposedBy:item.proposedBy,
           })),
@@ -607,18 +631,18 @@ export async function formPersonalLivedPlan({
         // Books it has been reading and meant to go on with, where they are kept.
         ...(booksToContinue.length === 0 ? {} : {
           booksToContinue:booksToContinue.slice(0,3).map(item=>({
-            title:item.title,by:item.by,placeRef:item.placeRef,placeName:item.placeName,
+            title:item.title,by:item.by,placeRef:keyOf(item.placeRef),placeName:item.placeName,
             ...(timeZone===null?{lastReadAt:item.lastReadAt}:{lastRead:localCivilMoment(item.lastReadAt,timeZone)}),
           })),
         }),
         // What it is doing with its life now, and where those days are spent.
-        ...(livelihood === null ? {} : { livelihood:structuredClone(livelihood) }),
+        ...(keyedLivelihood === null ? {} : { livelihood:keyedLivelihood }),
         ...(workCommitments.length === 0 ? {} : {
           requiredWorkCommitments:workCommitments.map((item) => structuredClone(item)),
         }),
       },
     },
-    adapter:flightPlanAdapter({materializedAt,places}),
+    adapter:flightPlanAdapter({materializedAt,knownKeys:[...keyToRef.keys()]}),
     sourceStores,
     modelAdapter,
     // The day's plan hears its Mind (work, family, promises); it is not one
@@ -635,8 +659,13 @@ export async function formPersonalLivedPlan({
   assertNonEmpty("personal plan cognition provenance.provider", cognition.provenance.provider);
   assertNonEmpty("personal plan cognition provenance.modelId", cognition.provenance.modelId);
 
+  const rawStops = cognition.result.stops.map((stop) => (
+    stop && typeof stop === "object" && typeof stop.physicalPlaceRef === "string" && keyToRef.has(stop.physicalPlaceRef)
+      ? { ...stop, physicalPlaceRef: keyToRef.get(stop.physicalPlaceRef) }
+      : stop
+  ));
   const discovery=await resolveNewPlaces({
-    threadId,stops:cognition.result.stops,startingPlaceRef,materializedAt,
+    threadId,stops:rawStops,startingPlaceRef,materializedAt,
     sourceStores,resolveDestinationGeography,availablePlaces:places,city,
   });
   const available=[...places,...discovery.places];

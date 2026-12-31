@@ -974,13 +974,13 @@ test("X2 planning place meaning comes from World/situated authority, not caller 
 
     assert.deepEqual(observedPlaces,[
       {
-        ref:homeRef,
+        ref:"p1",
         displayName:"Home",
         placeKind:"residence",
         location:{ countryCode:"US",region:"Arizona",locality:"Tucson" },
       },
       {
-        ref:libraryRef,
+        ref:"p2",
         displayName:"Neighborhood library",
         placeKind:"study",
         location:{ countryCode:"US",region:"Arizona",locality:"Tucson" },
@@ -1047,7 +1047,7 @@ test("dormant Flight Plan cognition cannot request a destination outside its his
     });
     assert.deepEqual(
       observedSchema.properties.result.properties.stops.items.properties.physicalPlaceRef.enum,
-      [home],"historical planning permitted hallucinated World destinations");
+      ["p1"],"historical planning permitted hallucinated World destinations");
     assert.equal(observedContext.retrospective,true,
       "historical cognition was not told that fresh discovery is unavailable");
     assert.equal(plan.stops[0].physicalPlaceRef,home,
@@ -1091,3 +1091,259 @@ test("a known public place never yet been to is marked for the planning Body; ho
   assert.equal(cachedNeverBeen({ ref:"place.home" }), false);
   assert.equal(publicReads, 0, "per-plan placeCache eliminates redundant getPublicPlace lookups");
 });
+
+test("Flight Plan uses a static doing schema, short p1..pN place keys mapped back to World refs, drops unoffered doing, and rejects unknown keys", async () => withDatabase(async (path) => {
+  const storage = localWorldStateStorage(path);
+  const worldStore = openWorldStore(storage);
+  const threadId = "thr_plan_keys_and_schema";
+  const event = seedThread(worldStore, threadId, "Selamawit Desta", "2026-10-01T06:00:00.000Z");
+  const identityStore = openIdentityStore(storage);
+  const semanticStateStore = openSemanticStateStore(storage);
+  const memoryStore = openAutobiographicalMemoryStore(storage);
+  const situatedLifeStore = openSituatedLifeStore(storage);
+  const homeRef = "wpl_" + "a".repeat(64);
+  const cafeRef = "wpl_" + "b".repeat(64);
+  const yardRef = "wpl_" + "c".repeat(64);
+  const bookPlaceRef = "wpl_" + "d".repeat(64);
+  const placeCatalog = new Map([
+    [homeRef, { ref:homeRef, displayName:"Home", placeKind:"place", scale:"dwelling", affordances:["Resting"] }],
+    [cafeRef, { ref:cafeRef, displayName:"Corner Cafe", placeKind:"public_venue", affordances:["Drinking coffee", "Talking with regulars"] }],
+    [yardRef, { ref:yardRef, displayName:"Home Yard", placeKind:"place", parentRef:homeRef, scale:"dwelling" }],
+    [bookPlaceRef, { ref:bookPlaceRef, displayName:"Reading Room", placeKind:"public_venue", affordances:["Reading quietly"] }],
+  ]);
+  const livedNowStore = {
+    getWorldPlace: (_tid, ref) => placeCatalog.get(ref) ?? null,
+    getPrivatePlace: () => null,
+    getPublicPlace: (ref) => {
+      const p = placeCatalog.get(ref);
+      return p?.placeKind === "public_venue" ? p : null;
+    },
+  };
+  const sourceStores = { worldStore, identityStore, semanticStateStore, memoryStore, situatedLifeStore, livedNowStore };
+  const authoredAt = "2026-10-02T07:00:00.000Z";
+  const horizonEnd = "2026-10-02T15:00:00.000Z";
+  const seenSchemas = [];
+  let seenContext = null;
+
+  try {
+    const plan1 = await formPersonalLivedPlan({
+      threadId,
+      authoredAt,
+      horizonEnd,
+      startingPlaceRef:homeRef,
+      availablePlaceRefs:[homeRef, cafeRef, yardRef, bookPlaceRef],
+      cityGuidePlaces:[{
+        ref:cafeRef,
+        description:"A corner coffee house.",
+        activities:["Drinking coffee", "Talking with regulars"],
+        source:{ directory:"World-attested venue", url:"https://example.test/cafe" },
+        lastRecommendedAt:"2026-10-01",
+      }],
+      agreedAppointments:[{
+        appointmentRef:"appt_1",
+        with:"Dawit Lemma",
+        placeRef:cafeRef,
+        placeName:"Corner Cafe",
+        startsAt:"2026-10-02T10:00:00.000Z",
+        proposedBy:"them",
+      }],
+      booksToContinue:[{
+        title:"Short Stories",
+        by:"Author",
+        placeRef:bookPlaceRef,
+        placeName:"Reading Room",
+        lastReadAt:"2026-10-01T15:00:00.000Z",
+      }],
+      livelihood:{ now:"Serving at Corner Cafe.", placeRef:cafeRef, rhythm:"Mornings." },
+      sourceReferences:[event.eventId],
+      sourceStores,
+      modelAdapter:{
+        provider:"fixture",
+        modelId:"fixture-plan-keys",
+        async invoke(call) {
+          seenSchemas.push(call.responseSchema);
+          seenContext = call.input.concern.externalContext;
+          return {
+            output:{
+              result:{
+                stops:[
+                  {
+                    startAt:authoredAt,
+                    endAt:"2026-10-02T09:00:00.000Z",
+                    physicalPlaceRef:"p1",
+                    newPlace:null,
+                    presenceMode:"physical",
+                    mediatedContext:"",
+                    activity:"Have tea at home.",
+                    outwardActivity:"having tea",
+                    wakefulness:"awake",
+                    purpose:"Start the morning.",
+                    travelFromPrevious:"",
+                    wayOfGoing:"",
+                    doing:"Activity offered nowhere",
+                  },
+                  {
+                    startAt:"2026-10-02T09:20:00.000Z",
+                    endAt:horizonEnd,
+                    physicalPlaceRef:"p2",
+                    newPlace:null,
+                    presenceMode:"physical",
+                    mediatedContext:"",
+                    activity:"Meet Dawit at Corner Cafe.",
+                    outwardActivity:"drinking coffee",
+                    wakefulness:"awake",
+                    purpose:"Keep our agreement.",
+                    travelFromPrevious:"Walk to Corner Cafe.",
+                    wayOfGoing:"",
+                    doing:"Drinking coffee",
+                  },
+                ],
+              },
+              evidenceRefs:[],
+              conflictingMotives:[],
+              uncertainty:null,
+            },
+            provenance:{ provider:"fixture", modelId:"fixture-plan-keys" },
+          };
+        },
+      },
+    });
+
+    // No raw wpl_ hash reaches the Flight Plan prompt context.
+    assert.equal(JSON.stringify(seenContext).includes("wpl_"), false,
+      "raw World place hashes leaked into Flight Plan prompt");
+    assert.equal(seenContext.startingPlaceRef, "p1");
+    assert.deepEqual(seenContext.availablePlaces.map((p) => p.ref), ["p1", "p2", "p3", "p4"]);
+    assert.equal(seenContext.availablePlaces[2].partOf, "your home", "partOf should preserve the parent place label");
+    assert.equal(seenContext.cityGuide[0].placeRef, "p2");
+    assert.equal(seenContext.agreedAppointments[0].placeRef, "p2");
+    assert.equal(seenContext.booksToContinue[0].placeRef, "p4");
+    assert.equal(seenContext.livelihood.placeRef, "p2");
+
+    // Mapped back to real World refs before World persistence, unoffered doing dropped, offered doing kept.
+    assert.deepEqual(plan1.stops.map((s) => s.physicalPlaceRef), [homeRef, cafeRef]);
+    assert.equal(plan1.stops[0].doing, undefined, "unoffered doing should be dropped rather than failing the plan");
+    assert.equal(plan1.stops[1].doing, "Drinking coffee");
+    assert.deepEqual(plan1.cognition.decisionContext.offeredPlaceRefs, [homeRef, cafeRef, yardRef, bookPlaceRef]);
+    assert.deepEqual(plan1.cognition.decisionContext.cityGuidePlaceRefs, [cafeRef]);
+
+    // A second plan with completely different place activities gets the exact same static responseSchema.
+    await formPersonalLivedPlan({
+      threadId,
+      authoredAt,
+      horizonEnd,
+      startingPlaceRef:bookPlaceRef,
+      availablePlaceRefs:[bookPlaceRef],
+      sourceReferences:[event.eventId],
+      sourceStores,
+      modelAdapter:{
+        provider:"fixture",
+        modelId:"fixture-plan-keys",
+        async invoke(call) {
+          seenSchemas.push(call.responseSchema);
+          return {
+            output:{
+              result:{
+                stops:[{
+                  startAt:authoredAt,
+                  endAt:horizonEnd,
+                  physicalPlaceRef:"p1",
+                  newPlace:null,
+                  presenceMode:"physical",
+                  mediatedContext:"",
+                  activity:"Read quietly.",
+                  outwardActivity:"reading",
+                  wakefulness:"awake",
+                  purpose:"Finish a chapter.",
+                  travelFromPrevious:"",
+                  wayOfGoing:"",
+                  doing:null,
+                }],
+              },
+              evidenceRefs:[],
+              conflictingMotives:[],
+              uncertainty:null,
+            },
+            provenance:{ provider:"fixture", modelId:"fixture-plan-keys" },
+          };
+        },
+      },
+    });
+    assert.deepEqual(seenSchemas[0], seenSchemas[1],
+      "forward Flight Plan responseSchema must stay static across different place activity sets");
+    assert.deepEqual(
+      seenSchemas[0].properties.result.properties.stops.items.properties.doing,
+      { anyOf:[{ type:"string" }, { type:"null" }] },
+      "doing schema must remain a static nullable string",
+    );
+
+    // An unknown short key ("p99") is rejected through the normal unknown-place path.
+    await assert.rejects(
+      () => formPersonalLivedPlan({
+        threadId,
+        authoredAt,
+        horizonEnd,
+        startingPlaceRef:homeRef,
+        availablePlaceRefs:[homeRef, cafeRef],
+        sourceReferences:[event.eventId],
+        sourceStores,
+        modelAdapter:{
+          provider:"fixture",
+          modelId:"fixture-plan-keys",
+          async invoke() {
+            return {
+              output:{
+                result:{
+                  stops:[
+                    {
+                      startAt:authoredAt,
+                      endAt:"2026-10-02T09:00:00.000Z",
+                      physicalPlaceRef:"p1",
+                      newPlace:null,
+                      presenceMode:"physical",
+                      mediatedContext:"",
+                      activity:"Start at home.",
+                      outwardActivity:"resting",
+                      wakefulness:"awake",
+                      purpose:"Wake up.",
+                      travelFromPrevious:"",
+                      wayOfGoing:"",
+                      doing:null,
+                    },
+                    {
+                      startAt:"2026-10-02T09:30:00.000Z",
+                      endAt:horizonEnd,
+                      physicalPlaceRef:"p99",
+                      newPlace:null,
+                      presenceMode:"physical",
+                      mediatedContext:"",
+                      activity:"Go somewhere unlisted.",
+                      outwardActivity:"walking",
+                      wakefulness:"awake",
+                      purpose:"Explore.",
+                      travelFromPrevious:"Walk.",
+                      wayOfGoing:"",
+                      doing:null,
+                    },
+                  ],
+                },
+                evidenceRefs:[],
+                conflictingMotives:[],
+                uncertainty:null,
+              },
+              provenance:{ provider:"fixture", modelId:"fixture-plan-keys" },
+            };
+          },
+        },
+      }),
+      /place|resolution/iu,
+      "an unknown short place key must be rejected just like an unknown place",
+    );
+  } finally {
+    situatedLifeStore.close();
+    memoryStore.close();
+    semanticStateStore.close();
+    identityStore.close();
+    worldStore.close();
+  }
+}));

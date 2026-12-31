@@ -136,17 +136,18 @@ test("the same planning mind can choose a World-listed place or stay home",async
     };
     async function choose({visiting,memory=null}){
       const modelAdapter={async invoke(call){
-        const offered=call.input.concern.externalContext.cityGuide?.some(
-          item=>item.placeRef===place.ref)===true;
+        const ctx=call.input.concern.externalContext;
+        const venueKey=ctx.availablePlaces.find(item=>item.ref!==ctx.startingPlaceRef)?.ref;
+        const offered=ctx.cityGuide?.some(item=>item.placeRef===venueKey)===true;
         const remembered=call.input.developedSelfEvidence?.find(
           item=>item.kind==="memory")?.text??"";
         const go=offered&&visiting&&!/unwelcome/iu.test(remembered);
-        const base={physicalPlaceRef:homeRef,presenceMode:"physical",
+        const base={physicalPlaceRef:ctx.startingPlaceRef,presenceMode:"physical",
           wakefulness:"awake",mediatedContext:"",activity:"Read",
           outwardActivity:"reading",purpose:"Enjoy the day",travelFromPrevious:""};
         return {output:{result:{stops:[
           {...base,startAt:at,endAt:go?"2026-10-18T16:45:00Z":end},
-          ...(go?[{...base,physicalPlaceRef:place.ref,
+          ...(go?[{...base,physicalPlaceRef:venueKey,
             startAt:"2026-10-18T17:00:00Z",endAt:end,
             outwardActivity:"reading",
             travelFromPrevious:"Walk to the library."}]:[]),

@@ -489,8 +489,8 @@ test("a rejected instantaneous journey is reconsidered by its Thread before Worl
             &&context.planningRejection.length>0,
             "the Thread did not receive a travel rejection reason");
           const from=context.startingPlaceRef;
-          const to=from===life.homeRef?life.libraryRef:life.homeRef;
-          assert.ok(context.availablePlaces.some(place=>place.ref===to),
+          const to=context.availablePlaces.find(place=>place.ref!==from)?.ref;
+          assert.ok(to,
             "the alternative destination must be World-grounded");
           const base={
             presenceMode:"physical",wakefulness:"awake",mediatedContext:"",
@@ -563,7 +563,7 @@ test("precise travel rejection lets a Thread choose to stay without invented tra
           proposals++;
           const context=request.input.concern.externalContext;
           const from=context.startingPlaceRef;
-          const to=from===life.homeRef?life.libraryRef:life.homeRef;
+          const to=context.availablePlaces.find(place=>place.ref!==from)?.ref;
           const stop={
             presenceMode:"physical",wakefulness:"awake",mediatedContext:"",
             activity:"Draw at home.",outwardActivity:"drawing",
