@@ -1,5 +1,6 @@
 // Role in Fibre: Delivers received private messages into a Thread lived
 // experience stream so they are noticed, read, and consolidated.
+import { teachNoticedMeetingProposalPlace } from "./appointments.mjs";
 import { admitEncounterAttention } from "./lived-encounter-attention.mjs";
 import { sha256 } from "./persistence-common.mjs";
 
@@ -102,10 +103,18 @@ export function createThreadContactPerception({
           });
           if(attention.outcome==="noticed"){
             noticed++;
-            experienceStore.markMeetingProposalNoticed?.({
+            const noticedAt=now();
+            const marked=experienceStore.markMeetingProposalNoticed?.({
               messageId:message.messageId,
-              noticedAt:now(),
+              noticedAt,
             });
+            if(marked?.updated&&marked.proposal){
+              teachNoticedMeetingProposalPlace({
+                livedNowStore,
+                proposal:marked.proposal,
+                at:noticedAt,
+              });
+            }
           }
           contactStore.settleContactReception({
             messageId:message.messageId,completedAt:now(),

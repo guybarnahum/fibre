@@ -263,9 +263,10 @@ export async function admitMeetingProposal({encounterStory,threads,livedNowStore
 
 // After a private message with meetingIntent="propose": ground the proposal in
 // the proposer's own known public places, require a time after both Threads'
-// current plans end, teach the recipient the venue, supersede prior open
-// proposals between the pair, and store the open proposal (not visible to the
-// recipient until the message is actually noticed).
+// current plans end (plus notice), supersede prior open proposals between the
+// pair, and store the open proposal. Venue teaching waits until the recipient
+// actually notices the message (teachNoticedMeetingProposalPlace), so an
+// ignored or unread message never leaks knowledge.
 export async function admitMessageMeetingProposal({
   messageId,messageText,proposer,partner,livedNowStore,situatedLifeStore=null,
   experienceStore,modelAdapter,at,
@@ -277,7 +278,7 @@ export async function admitMessageMeetingProposal({
   if(places.length===0||!places[0].timeZone)return Object.freeze({outcome:"no_meeting_place"});
   const planEnds=[proposer,partner].map(thread=>
     Date.parse(livedNowStore.latestPlan?.(thread.threadId,"personal",{at})?.horizonEnd??at));
-  const earliest=new Date(Math.max(Date.parse(at)+MINIMUM_NOTICE_MS,...planEnds)).toISOString();
+  const earliest=new Date(Math.max(Date.parse(at),...planEnds)+MINIMUM_NOTICE_MS).toISOString();
   const latest=new Date(Date.parse(at)+LATEST_MS).toISOString();
   const resolved=await resolveProposal({
     thread:proposer,
@@ -287,22 +288,6 @@ export async function admitMessageMeetingProposal({
   if(resolved===null)return Object.freeze({outcome:"unresolved"});
   const resolvedHere=hereOf(livedNowStore,proposer.threadId,resolved.place.ref);
   const hereRef=resolvedHere?.hereRef??resolved.place.physicalVenue?.ref??resolved.place.ref;
-  if(resolved.place.physicalVenue?.ref){
-    livedNowStore.learnPublicPlace(partner.threadId,resolved.place.ref,{
-      learnedFromThreadId:proposer.threadId,
-      sourceRef:messageId,
-      learnedAt:at,
-    });
-  }else if(typeof livedNowStore.learnPrivatePlace==="function"){
-    livedNowStore.learnPrivatePlace({
-      threadId:partner.threadId,
-      placeRef:resolved.place.ref,
-      learnedHow:"proposal",
-      learnedFromThreadId:proposer.threadId,
-      sourceRef:messageId,
-      learnedAt:at,
-    });
-  }
   experienceStore.supersedeMeetingProposals?.({
     proposerThreadId:proposer.threadId,partnerThreadId:partner.threadId,supersededAt:at,
   });
@@ -316,11 +301,41 @@ export async function admitMessageMeetingProposal({
     placeRef:proposal.placeRef,startsAt:proposal.startsAt});
 }
 
+// Teach the recipient the proposed venue only once they actually notice the
+// message carrying the proposal, with the same friend provenance.
+export function teachNoticedMeetingProposalPlace({livedNowStore,proposal,at}){
+  if(!livedNowStore||!proposal)return false;
+  if(typeof livedNowStore.getPublicPlace==="function"&&livedNowStore.getPublicPlace(proposal.placeRef)!==null){
+    if(typeof livedNowStore.learnPublicPlace!=="function")return false;
+    livedNowStore.learnPublicPlace(proposal.partnerThreadId,proposal.placeRef,{
+      learnedFromThreadId:proposal.proposerThreadId,
+      sourceRef:proposal.messageId,
+      learnedAt:at,
+    });
+    return true;
+  }
+  if(typeof livedNowStore.learnPrivatePlace==="function"){
+    livedNowStore.learnPrivatePlace({
+      threadId:proposal.partnerThreadId,
+      placeRef:proposal.placeRef,
+      learnedHow:"proposal",
+      learnedFromThreadId:proposal.proposerThreadId,
+      sourceRef:proposal.messageId,
+      learnedAt:at,
+    });
+    return true;
+  }
+  return false;
+}
+
 // After a private message with meetingIntent="agree": promote the newest
 // noticed, open, unexpired proposal from the other Thread into an appointment.
-// With no noticed open proposal, return outcome="none" without throwing.
+// Requires startsAt to clear the agreeing Thread's own current horizonEnd
+// (plus MINIMUM_NOTICE_MS) so an unkeepable appointment is never recorded;
+// otherwise returns outcome="too_soon" and lets the message stand.
+// With no noticed open proposal, returns outcome="none" without throwing.
 export function admitMessageMeetingAgreement({
-  messageId,proposerThreadId,partnerThreadId,experienceStore,at,
+  messageId,proposerThreadId,partnerThreadId,livedNowStore=null,experienceStore,at,
 }){
   assertId("message agreement messageId",messageId);
   assertId("message agreement proposerThreadId",proposerThreadId);
@@ -330,6 +345,13 @@ export function admitMessageMeetingAgreement({
     partnerThreadId,proposerThreadId,at,limit:1,
   })?.[0]??null;
   if(open===null)return Object.freeze({outcome:"none"});
+  const atMs=Date.parse(at);
+  const partnerHorizon=livedNowStore?.latestPlan?.(partnerThreadId,"personal",{at})?.horizonEnd??null;
+  const partnerHorizonMs=partnerHorizon?Date.parse(partnerHorizon):Number.NaN;
+  const earliestMs=Math.max(atMs,Number.isFinite(partnerHorizonMs)?partnerHorizonMs:atMs)+MINIMUM_NOTICE_MS;
+  if(Date.parse(open.startsAt)<=earliestMs){
+    return Object.freeze({outcome:"too_soon",proposalId:open.proposalId,startsAt:open.startsAt});
+  }
   const agreed=experienceStore.agreeMeetingProposal({
     proposalId:open.proposalId,agreedAt:at,agreedMessageId:messageId,
   });

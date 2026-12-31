@@ -500,7 +500,7 @@ test("message meeting proposals stay hidden when ignored, turn into appointments
     });
     assert.equal(unresolved.outcome, "unresolved");
 
-    // 3. Valid proposal from Kadir -> Habiba teaches Habiba the cafe, but stays hidden until noticed!
+    // 3. Valid proposal from Kadir -> Habiba stays hidden AND teaches nothing until noticed!
     const proposed = await admitMessageMeetingProposal({
       messageId: "msg_kadir_prop_1",
       messageText: "Let's meet at Corner Cafe tomorrow at 10.",
@@ -518,8 +518,8 @@ test("message meeting proposals stay hidden when ignored, turn into appointments
     assert.equal(proposed.outcome, "proposed");
     assert.equal(proposed.placeRef, f.cafe.ref);
     assert.equal(proposed.startsAt, TEN_TOMORROW);
-    assert.ok(f.lived.listKnownPublicPlaces(HABIBA).some((p) => p.ref === f.cafe.ref),
-      "message proposal must teach the public venue to the recipient");
+    assert.ok(!f.lived.listKnownPublicPlaces(HABIBA).some((p) => p.ref === f.cafe.ref),
+      "sending a message proposal must not leak/teach the venue before the recipient notices it");
 
     // Before notice (or when createThreadContactPerception passes/ignores the message):
     // Habiba sees NO pending proposal and cannot agree.
@@ -558,8 +558,10 @@ test("message meeting proposals stay hidden when ignored, turn into appointments
       },
       now: () => atIso,
     });
-    // Ignored message leaves proposal unnoticed and invisible.
+    // Ignored message leaves proposal unnoticed, invisible, and teaches nothing.
     await makePerception("passed", "msg_kadir_prop_1", "2026-11-08T16:10:00.000Z").runOnce();
+    assert.ok(!f.lived.listKnownPublicPlaces(HABIBA).some((p) => p.ref === f.cafe.ref),
+      "an ignored message must never teach the proposed venue");
     assert.deepEqual(
       f.experience.listNoticedOpenProposalsFrom({ partnerThreadId: HABIBA, proposerThreadId: KADIR, at: "2026-11-08T16:10:00.000Z" }),
       [],
@@ -570,14 +572,19 @@ test("message meeting proposals stay hidden when ignored, turn into appointments
         messageId: "msg_habiba_too_early",
         proposerThreadId: KADIR,
         partnerThreadId: HABIBA,
+        livedNowStore: f.lived,
         experienceStore: f.experience,
         at: "2026-11-08T16:10:00.000Z",
       }).outcome,
       "none",
     );
 
-    // 4. Habiba notices Kadir's message via createThreadContactPerception -> proposal surfaces; after starts_at it expires.
+    // 4. Habiba notices Kadir's message via createThreadContactPerception -> learns venue with provenance, proposal surfaces; after starts_at it expires.
     await makePerception("noticed", "msg_kadir_prop_1", "2026-11-08T16:15:00.000Z").runOnce();
+    const learnedRow = f.lived.listFriendLearnedPublicPlaces(HABIBA).find((row) => row.placeRef === f.cafe.ref);
+    assert.equal(learnedRow?.learnedFromThreadId, KADIR, "noticing the message proposal must teach the venue with proposer provenance");
+    assert.equal(learnedRow?.sourceRef, "msg_kadir_prop_1");
+    assert.equal(learnedRow?.learnedAt, "2026-11-08T16:15:00.000Z");
     const open = f.experience.listNoticedOpenProposalsFrom({
       partnerThreadId: HABIBA,
       proposerThreadId: KADIR,
@@ -625,15 +632,52 @@ test("message meeting proposals stay hidden when ignored, turn into appointments
       "counter-proposal must supersede the earlier open proposal",
     );
 
-    // 6. Kadir notices Habiba's counter-proposal and agrees -> real thread_appointments row!
+    // 6. Kadir notices Habiba's counter-proposal; agreeing when Kadir's own current plan horizonEnd + MINIMUM_NOTICE_MS
+    // has already passed startsAt returns too_soon (no unkeepable appointment, message stands).
     f.experience.markMeetingProposalNoticed({
       messageId: "msg_habiba_counter_1",
       noticedAt: "2026-11-08T16:40:00.000Z",
     });
+    const recordKadirPlan = (planId, authoredAt, horizonEnd) => f.lived.recordPlan({
+      planId,
+      kind: "personal",
+      subjectThreadId: KADIR,
+      owner: { partyId: KADIR, kind: "thread" },
+      authoredAt,
+      horizonStart: authoredAt,
+      horizonEnd,
+      stops: [{
+        startAt: authoredAt,
+        endAt: horizonEnd,
+        physicalPlaceRef: f.library.ref,
+        mediatedContext: null,
+        activity: "Read.",
+        purpose: "Read.",
+        companionRefs: [],
+        travelFromPrevious: null,
+      }],
+      sourceReferences: [f.world.listEvents(KADIR)[0].eventId, f.library.ref],
+      cognition: { provider: "fixture", modelId: "fixture-plan", providerRequestId: null },
+    });
+    recordKadirPlan("plan_kadir_past_start", "2026-11-08T16:42:00.000Z", "2026-11-09T19:30:00.000Z");
+    const tooSoon = admitMessageMeetingAgreement({
+      messageId: "msg_kadir_too_soon",
+      proposerThreadId: HABIBA,
+      partnerThreadId: KADIR,
+      livedNowStore: f.lived,
+      experienceStore: f.experience,
+      at: "2026-11-08T16:43:00.000Z",
+    });
+    assert.equal(tooSoon.outcome, "too_soon", "agreement inside own current horizonEnd + MINIMUM_NOTICE_MS must not create an unkeepable appointment");
+    assert.equal(f.experience.listAppointments(KADIR).length, 0);
+
+    // Once Kadir's current plan ends with enough notice before laterTime, agreeing creates a real appointment!
+    recordKadirPlan("plan_kadir_before_start", "2026-11-08T16:44:00.000Z", "2026-11-09T15:00:00.000Z");
     const agreed = admitMessageMeetingAgreement({
       messageId: "msg_kadir_agree_1",
       proposerThreadId: HABIBA,
       partnerThreadId: KADIR,
+      livedNowStore: f.lived,
       experienceStore: f.experience,
       at: "2026-11-08T16:45:00.000Z",
     });

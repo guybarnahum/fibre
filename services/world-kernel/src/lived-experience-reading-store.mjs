@@ -682,11 +682,25 @@ export function createReadingStoreMethods(database) {
   markMeetingProposalNoticed({messageId,noticedAt}){
     assertId("meeting proposal messageId",messageId);
     assertIsoTimestamp("meeting proposal noticedAt",noticedAt);
-    const updated=database.prepare(`
-      UPDATE thread_meeting_proposals SET noticed_at=?
-      WHERE message_id=? AND noticed_at IS NULL AND agreed_at IS NULL AND superseded_at IS NULL
-    `).run(noticedAt,messageId).changes===1;
-    return Object.freeze({messageId,updated});
+    return database.transaction(()=>{
+      const updated=database.prepare(`
+        UPDATE thread_meeting_proposals SET noticed_at=?
+        WHERE message_id=? AND noticed_at IS NULL AND agreed_at IS NULL AND superseded_at IS NULL
+      `).run(noticedAt,messageId).changes===1;
+      if(!updated)return Object.freeze({messageId,updated:false,proposal:null});
+      const row=database.prepare(`
+        SELECT proposal_id,proposer_thread_id,partner_thread_id,message_id,
+          place_ref,venue_ref,place_name,starts_at,proposed_at,noticed_at
+        FROM thread_meeting_proposals WHERE message_id=?
+      `).get(messageId);
+      const proposal=row?Object.freeze({
+        proposalId:row.proposal_id,proposerThreadId:row.proposer_thread_id,
+        partnerThreadId:row.partner_thread_id,messageId:row.message_id,
+        placeRef:row.place_ref,venueRef:row.venue_ref,placeName:row.place_name,
+        startsAt:row.starts_at,proposedAt:row.proposed_at,noticedAt:row.noticed_at,
+      }):null;
+      return Object.freeze({messageId,updated:true,proposal});
+    });
   },
 
   listNoticedOpenProposalsFrom({partnerThreadId,proposerThreadId,at,limit=1}){

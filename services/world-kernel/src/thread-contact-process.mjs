@@ -522,6 +522,7 @@ export function createThreadContactProcess({
             messageId:message.messageId,
             proposerThreadId:recipientPartyId,
             partnerThreadId:attempt.threadId,
+            livedNowStore,
             experienceStore,
             at:expressionStage.recordedAt,
           });
