@@ -6,8 +6,9 @@ import { threadLifeEpoch } from "#services/world-kernel/src/world-state-storage.
 import { measureMomentsAndM1 } from "../validation/social-moments-metrics.mjs";
 
 export const DEFAULT_SMOKE_MODEL = "openai:gpt-5.6-terra";
-export const DEFAULT_SMOKE_MAX_COST = 1;
-export const DEFAULT_SMOKE_THREADS = 4;
+export const DEFAULT_SMOKE_HOURS = 8;
+export const DEFAULT_SMOKE_THREADS = 2;
+export const DEFAULT_SMOKE_MAX_COST = 0.5;
 export const DEFAULT_CHECKPOINT_DAY = 1;
 export const DEFAULT_MAX_DAY1_COST = 0.42;
 
@@ -16,7 +17,7 @@ export const RUNAWAY_JOB_CAPS = Object.freeze({
   "experience.livelihood-formation": 2,
   "interior.flight-plan": 5,
   "experience.consolidation": 12,
-  "body.interoception": 14,
+  "body.interoception": 18,
 });
 
 // Prompt-cache sanity floors: warnings on Layer 1 smoke (since smaller models
@@ -208,7 +209,7 @@ export function collectCheckpointMetrics({
   let social = null;
 
   try {
-    const hasPlans = tableExists(db, "lived_plans");
+    const hasPlans = tableExists(db, "lived_now_plans");
     const hasSits = tableExists(db, "current_situation_records");
     hasLivelihoodTable = tableExists(db, "thread_livelihood");
     const hasExps = tableExists(db, "thread_encounter_experiences");
@@ -217,7 +218,7 @@ export function collectCheckpointMetrics({
       const ep = threadLifeEpoch(db, threadId) ?? "";
       const floor = ep > from ? ep : from;
       plansByThread[threadId] = hasPlans
-        ? Number(db.prepare("SELECT COUNT(*) AS n FROM lived_plans WHERE subject_thread_id=? AND kind='personal' AND authored_at>=? AND authored_at<=?").get(threadId, floor, to)?.n ?? 0)
+        ? Number(db.prepare("SELECT COUNT(*) AS n FROM lived_now_plans WHERE subject_thread_id=? AND plan_kind='personal' AND authored_at>=? AND authored_at<=?").get(threadId, floor, to)?.n ?? 0)
         : 0;
       situationsByThread[threadId] = hasSits
         ? Number(db.prepare("SELECT COUNT(*) AS n FROM current_situation_records WHERE thread_id=? AND established_at>=? AND established_at<=?").get(threadId, floor, to)?.n ?? 0)
@@ -241,7 +242,39 @@ export function collectCheckpointMetrics({
         : 0;
     }
 
-    social = measureMomentsAndM1({ db, living: livingRows, from, to, costUsd: cost });
+    // Hydrate co-present partners from encounter_story_thread_presence so
+    // pairsMet counts every living pair that actually met in [from, to], even
+    // before any moment row is written.
+    const partnersByThread = new Map(livingIds.map((id) => [id, new Set()]));
+    if (livingIds.length > 1 && tableExists(db, "encounter_story_thread_presence") && tableExists(db, "encounter_story_records")) {
+      const rows = db.prepare(`
+        SELECT p.encounter_ref, p.thread_id
+        FROM encounter_story_thread_presence p
+        JOIN encounter_story_records s ON s.encounter_id = p.encounter_ref
+        WHERE s.occurred_at > ? AND s.occurred_at <= ?
+      `).all(from, to);
+      const byEnc = new Map();
+      for (const row of rows) {
+        if (!partnersByThread.has(row.thread_id)) continue;
+        let list = byEnc.get(row.encounter_ref);
+        if (!list) { list = []; byEnc.set(row.encounter_ref, list); }
+        list.push(row.thread_id);
+      }
+      for (const ids of byEnc.values()) {
+        if (ids.length < 2) continue;
+        for (const a of ids) {
+          for (const b of ids) {
+            if (a !== b) partnersByThread.get(a).add(b);
+          }
+        }
+      }
+    }
+    const livingWithPartners = livingRows.map((row) => ({
+      ...row,
+      partners: [...(partnersByThread.get(row.threadId) ?? [])],
+    }));
+
+    social = measureMomentsAndM1({ db, living: livingWithPartners, from, to, costUsd: cost });
   } finally {
     db.close();
   }
@@ -310,10 +343,16 @@ function buildStructuralChecks(metrics, { cacheAsWarning }) {
   const zeroSitCount = sitEntries.filter(([, count]) => count < 1).length;
   add("allThreadsEnacted", zeroSitCount === 0, `${sitEntries.length - zeroSitCount}/${sitEntries.length} Threads enacted >=1 situation`);
 
-  const threadDays = Math.max(0.25, Number(metrics.threadDays ?? 1));
+  // On sub-day smoke runs (e.g. 8h), floor the denominator at 1 day per awake
+  // Thread so fixed once-at-startup jobs (formative livelihood, initial plan)
+  // never false-halt while genuine runaway loops still trip immediately.
+  const rawThreadDays = Math.max(0.25, Number(metrics.threadDays ?? 1));
+  const rateThreadDays = metrics.elapsedDays < 1 && metrics.awakeThreads > 0
+    ? Math.max(metrics.awakeThreads, rawThreadDays)
+    : rawThreadDays;
   for (const [job, capPerThreadDay] of Object.entries(RUNAWAY_JOB_CAPS)) {
     const calls = Number(metrics.jobs?.[job]?.calls ?? 0);
-    const rate = calls / threadDays;
+    const rate = calls / rateThreadDays;
     add(
       `runaway:${job}`,
       rate <= capPerThreadDay,

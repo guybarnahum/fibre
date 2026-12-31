@@ -1,5 +1,5 @@
 // Role in Fibre: Orchestrates the layered fast-forward workflow (Layer 1 cheap
-// 1-day 4-Thread smoke -> Layer 2 Day-1 checkpoint -> Layer 3 full run) under
+// 8h 2-Thread smoke -> Layer 2 Day-1 checkpoint -> Layer 3 full run) under
 // the same world:fast-forward CLI, halting cleanly before expensive spend when
 // structural invariants fail.
 import { spawn } from "node:child_process";
@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
 import {
+  DEFAULT_SMOKE_HOURS,
   DEFAULT_SMOKE_MAX_COST,
   DEFAULT_SMOKE_MODEL,
   DEFAULT_SMOKE_THREADS,
@@ -24,6 +25,8 @@ export function splitLayeredArgs(argv) {
     raw: false,
     smokePass: false,
     smokeModel: DEFAULT_SMOKE_MODEL,
+    smokeHours: DEFAULT_SMOKE_HOURS,
+    smokeThreads: DEFAULT_SMOKE_THREADS,
     smokeMaxCost: DEFAULT_SMOKE_MAX_COST,
   };
   const forwardArgv = [];
@@ -37,6 +40,20 @@ export function splitLayeredArgs(argv) {
     if (name === "--smoke-model") {
       layered.smokeModel = String(inline ?? argv[++i] ?? "").trim();
       if (!layered.smokeModel) throw new TypeError("--smoke-model requires provider:model");
+      continue;
+    }
+    if (name === "--smoke-hours") {
+      layered.smokeHours = Number(inline ?? argv[++i]);
+      if (!(layered.smokeHours > 0 && layered.smokeHours <= 48)) {
+        throw new TypeError("--smoke-hours must be between 0 and 48");
+      }
+      continue;
+    }
+    if (name === "--smoke-threads") {
+      layered.smokeThreads = Number(inline ?? argv[++i]);
+      if (!Number.isSafeInteger(layered.smokeThreads) || layered.smokeThreads < 1 || layered.smokeThreads > 16) {
+        throw new TypeError("--smoke-threads must be an integer between 1 and 16");
+      }
       continue;
     }
     if (name === "--smoke-max-cost") {
@@ -63,9 +80,17 @@ export function smokeLabelFor(label) {
 }
 
 // Build isolated Layer-1 smoke argv from the caller's parsed options and raw
-// forwardArgv: 1 day, separate $1 cap, smoke model, -smoke label, no mid-run
-// checkpoint, and genome-spread 4-Thread selection (never touching the lab DB).
-export function buildSmokeArgv({ forwardArgv, parsed, selectedIds, smokeModel, smokeMaxCost }) {
+// forwardArgv: 8 simulated hours by default, separate $0.50 cap, smoke model,
+// -smoke label, no mid-run checkpoint, and genome-spread 2-Thread selection
+// (never touching the lab DB).
+export function buildSmokeArgv({
+  forwardArgv,
+  parsed,
+  selectedIds,
+  smokeModel,
+  smokeMaxCost,
+  smokeHours = DEFAULT_SMOKE_HOURS,
+}) {
   const dropWithValue = new Set([
     "--days", "--label", "--model", "--max-cost", "--only", "--rest",
     "--checkpoint-day", "--max-day1-cost", "--expect-day1",
@@ -82,9 +107,10 @@ export function buildSmokeArgv({ forwardArgv, parsed, selectedIds, smokeModel, s
     }
     kept.push(raw);
   }
+  const smokeDays = String(Math.round((smokeHours / 24) * 10000) / 10000);
   return [
     ...kept,
-    "--days", "1",
+    "--days", smokeDays,
     "--label", smokeLabelFor(parsed.label),
     "--model", smokeModel,
     "--max-cost", String(smokeMaxCost),
@@ -170,16 +196,18 @@ export async function runLayeredSmokeIfNeeded({
 
   const { snapshot, meta } = await resolveFastForwardSource({ snapshot: parsed.snapshot, lab: parsed.lab });
   const candidates = loadSmokeCandidates({ sqlitePath: snapshot, meta, parsed, resolveThreadSelection });
-  const cohort = selectSmokeCohort(candidates, { maxCount: DEFAULT_SMOKE_THREADS });
+  const cohort = selectSmokeCohort(candidates, { maxCount: layered.smokeThreads ?? DEFAULT_SMOKE_THREADS });
+  const smokeHours = layered.smokeHours ?? DEFAULT_SMOKE_HOURS;
   const smokeArgv = buildSmokeArgv({
     forwardArgv,
     parsed,
     selectedIds: cohort.selectedIds,
     smokeModel: layered.smokeModel,
     smokeMaxCost: layered.smokeMaxCost,
+    smokeHours,
   });
 
-  log(`Layer 1/3 Smoke · 1 day · ${cohort.selectedIds.length} Threads · ${layered.smokeModel} · cap $${Number(layered.smokeMaxCost).toFixed(2)}`);
+  log(`Layer 1/3 Smoke · ${smokeHours}h · ${cohort.selectedIds.length} Threads · ${layered.smokeModel} · cap $${Number(layered.smokeMaxCost).toFixed(2)}`);
   log(`  orientations: ${cohort.orientations.join(" | ")}`);
 
   const outcome = await runChild(smokeArgv);

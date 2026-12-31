@@ -51,13 +51,13 @@ Take a read-only copy of the staging World into `.fibre/snapshots/`:
 npm run world:snapshot -- --env staging
 ```
 
-Rehearse multiple simulated days locally against a lab copy or snapshot and local Library. Multi-day runs (`--days > 1`) automatically run **Layer 1 Smoke** (1 day × 4 genome-spread Threads on `openai:gpt-5.6-terra`, separate `$1` cap, `-smoke` dir) followed by a simulated-time **Layer 2 Day-1 Checkpoint** on the real model before continuing seamlessly into **Layer 3 Full Run** — halting with exit `1` if Smoke or Day 1 fails:
+Rehearse multiple simulated days locally against a lab copy or snapshot and local Library. Multi-day runs (`--days > 1`) automatically run **Layer 1 Smoke** (8h × 2 genome-spread Threads on `openai:gpt-5.6-terra`, separate `$0.50` cap, `-smoke` dir) followed by a simulated-time **Layer 2 Day-1 Checkpoint** on the real model before continuing seamlessly into **Layer 3 Full Run** — halting with exit `1` if Smoke or Day 1 fails:
 
 ```zsh
 npm run world:fast-forward -- --lab .fibre/genesis-lab/<lab-dir> --days 5 --living-loop-decisions --library .fibre/library/library.sqlite --label <run-label> --max-cost 15
 ```
 
-Fast debug smoke only (1 day × 4 Threads, `openai:gpt-5.6-terra`, ~$0.45, ~3–4 min; override model with `--smoke-model openai:gpt-5.6-luna`):
+Fast debug smoke only (8h × 2 Threads, `openai:gpt-5.6-terra`, ~$0.20, ~2 min; override with `--smoke-hours`, `--smoke-threads`, `--smoke-model`):
 
 ```zsh
 npm run world:fast-forward -- --lab .fibre/genesis-lab/<lab-dir> --days 5 --living-loop-decisions --library .fibre/library/library.sqlite --label <run-label> --smoke-only

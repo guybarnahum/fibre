@@ -5,6 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
+import { openLivedExperienceStore } from "#services/world-kernel/src/lived-experience-store.mjs";
+import { openLivedNowStore } from "#services/world-kernel/src/lived-now-store.mjs";
+import { installedWorldStateStorage } from "#services/world-kernel/test/support/world-state-storage-fixture.mjs";
 import {
   cacheStatsFromCalls,
   collectCheckpointMetrics,
@@ -128,6 +131,36 @@ test("smoke gate treats low prompt cache hit rates as warnings while halting on 
   assert.ok(runaway.failed.some((line) => line.startsWith("wallClockReads:")));
   assert.ok(runaway.failed.some((line) => line.startsWith("allThreadsPlanned:")));
   assert.ok(runaway.failed.some((line) => line.startsWith("runaway:experience.livelihood-formation:")));
+
+  // Sub-day 8h x 2-Thread smoke allows once-at-startup livelihood/plan calls
+  // without false-halting, while still catching genuine runaway loops.
+  const subDayHealthy = evaluateSmokeGate(baseMetrics({
+    elapsedDays: 0.33,
+    awakeThreads: 2,
+    threadDays: 0.67,
+    plansByThread: { thr_1: 1, thr_2: 1 },
+    situationsByThread: { thr_1: 4, thr_2: 5 },
+    jobs: {
+      "experience.livelihood-formation": { calls: 2, cost: 0.02 },
+      "interior.flight-plan": { calls: 4, cost: 0.06 },
+      "experience.consolidation": { calls: 6, cost: 0.05 },
+      "body.interoception": { calls: 12, cost: 0.02 },
+    },
+  }));
+  assert.equal(subDayHealthy.verdict, "pass", "healthy 8h smoke startup calls must not false-halt");
+
+  const subDayRunaway = evaluateSmokeGate(baseMetrics({
+    elapsedDays: 0.33,
+    awakeThreads: 2,
+    threadDays: 0.67,
+    plansByThread: { thr_1: 1, thr_2: 1 },
+    situationsByThread: { thr_1: 4, thr_2: 5 },
+    jobs: {
+      "experience.livelihood-formation": { calls: 6, cost: 0.08 },
+    },
+  }));
+  assert.equal(subDayRunaway.verdict, "fail");
+  assert.ok(subDayRunaway.failed.some((line) => line.startsWith("runaway:experience.livelihood-formation:")));
 });
 
 test("checkpoint gate halts on cache collapse, cost overrun, dead Body, missing pairs, or failing additive --expect-day1 checks", () => {
@@ -190,26 +223,42 @@ test("cacheStatsFromCalls and collectCheckpointMetrics read SQLite plans, situat
   const dir = mkdtempSync(join(tmpdir(), "fibre-rehearsal-gates-"));
   const sqlitePath = join(dir, "world.sqlite");
   try {
+    // Use the real World SQLite schema so table/column drift cannot pass vacuously.
+    const storage = installedWorldStateStorage(sqlitePath);
+    const lived = openLivedNowStore(storage);
+    const experience = openLivedExperienceStore(storage);
+    lived.close?.();
+    experience.close?.();
+    storage.close?.();
+
     const db = new DatabaseSync(sqlitePath);
-    db.exec(`
-      CREATE TABLE lived_plans (plan_id TEXT PRIMARY KEY, subject_thread_id TEXT, kind TEXT, authored_at TEXT);
-      CREATE TABLE current_situation_records (situation_id TEXT PRIMARY KEY, thread_id TEXT, established_at TEXT);
-      CREATE TABLE thread_livelihood (thread_id TEXT, revision INTEGER, as_of TEXT);
-      CREATE TABLE thread_encounter_experiences (experience_id TEXT PRIMARY KEY, thread_id TEXT, occurred_at TEXT, felt_intensity REAL);
-    `);
-    db.prepare("INSERT INTO lived_plans VALUES (?,?,?,?)").run("pl_1", "thr_syn_1", "personal", "2026-12-22T06:00:00.000Z");
-    db.prepare("INSERT INTO current_situation_records VALUES (?,?,?)").run("sit_1", "thr_syn_1", "2026-12-22T06:00:00.000Z");
-    db.prepare("INSERT INTO thread_livelihood VALUES (?,?,?)").run("thr_syn_1", 1, "2026-12-22T08:00:00.000Z");
-    db.prepare("INSERT INTO thread_encounter_experiences VALUES (?,?,?,?)").run("exp_1", "thr_syn_1", "2026-12-22T09:00:00.000Z", 0.32);
+    const insThread = db.prepare(`INSERT INTO threads (thread_id, version, status, state_json, state_hash, last_event_id, created_at, updated_at)
+      VALUES (?,?,?,?,?,?,?,?)`);
+    insThread.run("thr_syn_1", 1, "active", '{"threadId":"thr_syn_1","identity":{"name":"Dawit Lemma"},"genome":{"urgeProjection":[]}}',
+      "sha256:t1", "evt_1", "2026-12-01T00:00:00.000Z", "2026-12-01T00:00:00.000Z");
+    insThread.run("thr_syn_2", 1, "active", '{"threadId":"thr_syn_2","identity":{"name":"Selamawit Desta"},"genome":{"urgeProjection":[]}}',
+      "sha256:t2", "evt_2", "2026-12-01T00:00:00.000Z", "2026-12-01T00:00:00.000Z");
+    db.prepare(`INSERT INTO lived_now_plans (plan_id, subject_thread_id, plan_kind, owner_party_id, authored_at, record_json, record_digest)
+      VALUES (?,?,?,?,?,?,?)`).run("pl_1", "thr_syn_1", "personal", "thr_syn_1", "2026-12-22T06:00:00.000Z", "{}", "sha256:pl1");
+    db.prepare(`INSERT INTO current_situation_records (situation_id, thread_id, established_at, record_json, record_digest)
+      VALUES (?,?,?,?,?)`).run("sit_1", "thr_syn_1", "2026-12-22T06:00:00.000Z", "{}", "sha256:sit1");
+    db.prepare(`INSERT INTO thread_livelihood (thread_id, revision, livelihood_json, evidence_refs_json, formed_by, source_ref, as_of)
+      VALUES (?,?,?,?,?,?,?)`).run("thr_syn_1", 1, "{}", "[]", "formative_reflection", "src_1", "2026-12-22T08:00:00.000Z");
+    db.prepare(`INSERT INTO encounter_story_records (encounter_id, occurred_at, story_json, visualization_prompt, visualization_prompt_digest, visualization_source_refs_json, depicted_thread_refs_json, record_digest)
+      VALUES (?,?,?,?,?,?,?,?)`).run("enc_1", "2026-12-22T09:00:00.000Z", '{"beats":[]}', "p", "sha256:p", "[]", "[]", "sha256:e1");
+    db.prepare("INSERT INTO encounter_story_thread_presence (encounter_ref, thread_id, situation_id) VALUES (?,?,?)").run("enc_1", "thr_syn_1", "sit_1");
+    db.prepare("INSERT INTO encounter_story_thread_presence (encounter_ref, thread_id, situation_id) VALUES (?,?,?)").run("enc_1", "thr_syn_2", "sit_2");
+    db.prepare(`INSERT INTO thread_encounter_experiences (experience_id, thread_id, encounter_ref, situation_id, occurred_at, experience_text, record_digest, felt_intensity)
+      VALUES (?,?,?,?,?,?,?,?)`).run("exp_1", "thr_syn_1", "enc_1", "sit_1", "2026-12-22T09:00:00.000Z", "Met a friend.", "sha256:exp1", 0.32);
     db.close();
 
     const collected = collectCheckpointMetrics({
       sqlitePath,
       from: "2026-12-22T00:00:00.000Z",
       to: "2026-12-23T00:00:00.000Z",
-      living: [{ threadId: "thr_syn_1", name: "Dawit Lemma" }],
-      jobs: { "interior.flight-plan": { calls: 1, cost: 0.03 } },
-      cost: 0.25,
+      living: [{ threadId: "thr_syn_1", name: "Dawit Lemma" }, { threadId: "thr_syn_2", name: "Selamawit Desta" }],
+      jobs: { "interior.flight-plan": { calls: 2, cost: 0.06 } },
+      cost: 0.5,
       failures: 0,
       bodyFaults: 0,
       wallClockReads: [],
@@ -219,6 +268,7 @@ test("cacheStatsFromCalls and collectCheckpointMetrics read SQLite plans, situat
     assert.equal(collected.situationsByThread.thr_syn_1, 1);
     assert.equal(collected.livelihoodsFormed, 1);
     assert.equal(collected.meanFelt, 0.32);
+    assert.equal(collected.pairsMet, 1);
     assert.equal(collected.costPerThreadDay, 0.25);
   } finally {
     rmSync(dir, { recursive: true, force: true });

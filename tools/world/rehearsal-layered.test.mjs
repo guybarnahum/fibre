@@ -42,9 +42,11 @@ function seedSnapshotDb(dir, threads) {
 test("splitLayeredArgs separates layered flags and --raw appends --no-checkpoint", () => {
   const res = splitLayeredArgs([
     "--days", "5", "--label", "gate-run", "--max-cost", "15",
-    "--smoke-model", "openai:gpt-5.6-luna", "--smoke-max-cost", "0.75",
+    "--smoke-model", "openai:gpt-5.6-luna", "--smoke-hours", "12", "--smoke-threads", "3", "--smoke-max-cost", "0.75",
   ]);
   assert.equal(res.layered.smokeModel, "openai:gpt-5.6-luna");
+  assert.equal(res.layered.smokeHours, 12);
+  assert.equal(res.layered.smokeThreads, 3);
   assert.equal(res.layered.smokeMaxCost, 0.75);
   assert.deepEqual(res.forwardArgv, ["--days", "5", "--label", "gate-run", "--max-cost", "15"]);
 
@@ -94,14 +96,15 @@ test("runLayeredSmokeIfNeeded halts before full run when smoke fails, proceeds w
     });
     assert.equal(failOutcome.proceed, false);
     assert.equal(failOutcome.exitCode, 1);
-    assert.ok(capturedArgv.includes("--days") && capturedArgv[capturedArgv.indexOf("--days") + 1] === "1");
+    assert.ok(capturedArgv.includes("--days") && capturedArgv[capturedArgv.indexOf("--days") + 1] === "0.3333");
     assert.equal(capturedArgv[capturedArgv.indexOf("--label") + 1], "gate-two-smoke");
     assert.equal(capturedArgv[capturedArgv.indexOf("--model") + 1], "openai:gpt-5.6-terra");
-    assert.equal(capturedArgv[capturedArgv.indexOf("--max-cost") + 1], "1");
+    assert.equal(capturedArgv[capturedArgv.indexOf("--max-cost") + 1], "0.5");
     assert.ok(capturedArgv.includes("--smoke-pass"));
     assert.ok(capturedArgv.includes("--no-checkpoint"));
     assert.equal(capturedArgv.includes("--expect-day1"), false, "smoke must not enforce Day-1 behavioral expectations");
-    assert.equal(capturedArgv[capturedArgv.indexOf("--only") + 1].split(",").length, 4);
+    assert.equal(capturedArgv[capturedArgv.indexOf("--only") + 1].split(",").length, 2);
+    assert.ok(logs.some((line) => line.includes("8h · 2 Threads")));
     assert.ok(logs.some((line) => line.includes("orientations:")));
     assert.equal(logs.join("\n").includes("Dawit Lemma"), false, "smoke summary must print orientations, not Thread names");
 

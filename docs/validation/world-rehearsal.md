@@ -33,11 +33,11 @@ Each tier catches what the one before cannot, at a higher cost:
 
 To catch broken plumbing, runaway job loops, or cost/cache regressions in minutes instead of spending an hour on a full multi-day run, `world:fast-forward` runs three layers by default whenever `--days > 1` (implemented in `tools/world/rehearsal-gates.mjs` and `tools/world/rehearsal-layered.mjs`):
 
-1. **Layer 1 · Smoke (`<timestamp>-<label>-smoke`, 1 day, 4 Threads):**
+1. **Layer 1 · Smoke (`<timestamp>-<label>-smoke`, 8h, 2 Threads):**
    - Copies the source snapshot/lab into its own isolated run directory (never mutating the lab copy or the full run's `world.sqlite`).
-   - Uses `--smoke-model` (default `openai:gpt-5.6-terra`, ~$0.45 / ~3–4 min; override with `--smoke-model openai:gpt-5.6-luna` or any `provider:model`) and a separate `--smoke-max-cost` (default `$1`), leaving `--max-cost` for the full run.
-   - Deterministically selects up to 4 awake Threads spread across distinct `social_contact` and `exploration` urge orientations from their genomes (respecting `--only`/`--rest` when already narrowed to `≤ 4`) and logs only chosen orientations, never names.
-   - **Hard halts (exit `1`) on model-independent structural invariants only:** `failures === 0`, `bodyFaults === 0`, `wallClockReads === 0`, every awake Thread formed `≥ 1` plan and enacted `≥ 1` situation, and runaway per-Thread-day job caps (`livelihood-formation ≤ 2`, `flight-plan ≤ 5`, `consolidation ≤ 12`, `body.interoception ≤ 14`). Prompt-cache rates are logged as **`[WARN]`** only on Smoke because smaller models can have different provider cache floors.
+   - Uses `--smoke-model` (default `openai:gpt-5.6-terra`), `--smoke-hours` (default `8`), `--smoke-threads` (default `2`), and a separate `--smoke-max-cost` (default `$0.50`, aiming for ~2 min and ~$0.20), leaving `--max-cost` for the full run.
+   - Deterministically selects up to `--smoke-threads` awake Threads spread across distinct `social_contact` and `exploration` urge orientations from their genomes (respecting `--only`/`--rest` when already narrowed) and logs only chosen orientations, never names.
+   - **Hard halts (exit `1`) on model-independent structural invariants only:** `failures === 0`, `bodyFaults === 0`, `wallClockReads === 0`, every awake Thread formed `≥ 1` plan and enacted `≥ 1` situation, and runaway per-Thread-day job caps (`livelihood-formation ≤ 2`, `flight-plan ≤ 5`, `consolidation ≤ 12`, `body.interoception ≤ 18`, floored at 1 day per Thread on sub-day smoke so fixed startup calls do not false-halt). Prompt-cache rates are logged as **`[WARN]`** only on Smoke because smaller models can have different provider cache floors.
 2. **Layer 2 · Day-1 Checkpoint (Hour 24 in simulated World time, real models):**
    - Runs in-place inside `fastForward` on the real run (`<timestamp>-<label>`) once simulated World time reaches Day 1 (`--checkpoint-day`, default `1`) and after any model-outage wait (`waitingThroughOutages`) settles — never reading wall clock.
    - **Hard halts (exit `1`) on:** all Layer 1 structural checks, real-model prompt-cache sanity (`world.happening ≥ 40%`, `interior.flight-plan ≥ 20%` when `calls ≥ 5`), Day-1 runaway cost cap (`--max-day1-cost`, default `$0.42/Thread-day`, while the full-run gate stays `$0.36/Thread-day`), basic pulse (`meanFelt > 0`, `livelihoods === awakeThreads`, `pairsMet ≥ 1` when `≥ 4` awake), and any optional additive `--expect-day1 "<metric><op><N>"` checks (e.g. `proposals>=1`, `liveTurns>=4`, `toldAbout>=1`).
@@ -48,7 +48,7 @@ To catch broken plumbing, runaway job loops, or cost/cache regressions in minute
 **Flags & operator discipline:**
 - `--smoke-only` — run Layer 1 Smoke alone during rapid edit/debug loops.
 - `--expect-day1 "<metric><op><N>"` — repeatable additive Day-1 behavioral check (`proposals`, `agreed`, `kept`, `liveTurns`, `pairsMet`, `warmPairs`, `toldAbout`, `friendLearned`, `friendVisited`, `meanFelt`, `occasionMoments`, `talkMoments`, `sharedMoments`, `costPerThreadDay`, `bids`, `contracts`, `accepted`).
-- `--smoke-model <provider:model>`, `--smoke-max-cost <usd>`, `--model <provider:model>`, `--checkpoint-day <N>`, `--max-day1-cost <usd>`.
+- `--smoke-model <provider:model>`, `--smoke-hours <H>`, `--smoke-threads <N>`, `--smoke-max-cost <usd>`, `--model <provider:model>`, `--checkpoint-day <N>`, `--max-day1-cost <usd>`.
 - `--skip-smoke` — skip Layer 1 (use only when a smoke on the same code just passed); `--no-checkpoint` — disable Layer 2 only; `--raw` — disable both Smoke and Checkpoint for intentional un-gated A/B or legacy scripts. Do not pass `--raw` or `--no-checkpoint` by default.
 
 ## Goal-tree readout
