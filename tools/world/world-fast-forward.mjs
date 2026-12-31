@@ -17,14 +17,8 @@ import { pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { traceWallClock } from "./wall-clock-trace.mjs";
 import { fastForward, virtualAlarmDriver, worldClock } from "./world-time.mjs";
-import {
-  DEFAULT_CHECKPOINT_DAY,
-  DEFAULT_MAX_DAY1_COST,
-  collectCheckpointMetrics,
-  evaluateCheckpointGate,
-  formatGateReport,
-  parseExpectations,
-} from "./rehearsal-gates.mjs";
+import { DEFAULT_CHECKPOINT_DAY, DEFAULT_MAX_DAY1_COST, collectCheckpointMetrics, evaluateCheckpointGate, evaluateSmokeGate, formatGateReport, parseExpectations } from "./rehearsal-gates.mjs";
+import { runLayeredSmokeIfNeeded, splitLayeredArgs } from "./rehearsal-layered.mjs";
 
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
 const USAGE = "usage: world:fast-forward -- [--days 1] [--snapshot <file> | --lab <dir>] [--label name] [--model provider:model] [--route job=provider:model] [--checkpoint-day N | --no-checkpoint] [--max-day1-cost 0.42] [--expect-day1 metric>=N] [--provider-overrides <url|file> | --assert-no-overrides <url|file>] [--policy <json>] [--living-loop-decisions] [--only <names> | --rest thr_a,thr_b] [--wake-all] [--library <file>] [--work-offers <file>] [--city-news <file>] [--judge <model>] [--max-cost 5] [--max-outage-hours 12]";
@@ -358,7 +352,10 @@ export function ensureLabCohortStartingSituations({
 }
 
 async function main(argv) {
-  const o = options(argv);
+  const { layered, forwardArgv } = splitLayeredArgs(argv);
+  const o = options(forwardArgv);
+  const smokeStep = await runLayeredSmokeIfNeeded({ layered, forwardArgv, parsed: o, resolveFastForwardSource, resolveThreadSelection });
+  if (!smokeStep.proceed) { process.exitCode = smokeStep.exitCode; return; }
   // Before any World module loads, so none keeps the real Date to itself.
   const trace = traceWallClock({ roots: [`${ROOT}/services/`, `${ROOT}/core/`] });
   const [
@@ -712,9 +709,16 @@ async function main(argv) {
       decisionsRecorded = Number(roCheck.prepare("SELECT COUNT(*) AS n FROM thread_decision_records WHERE at>=?").get(startedAt)?.n ?? 0);
     }
   } finally { roCheck.close(); }
+  const smokeGate = layered.smokePass
+    ? evaluateSmokeGate(collectCheckpointMetrics({
+      sqlitePath: path, from: startedAt, to: clock.iso(), living: run.living, jobs, cost,
+      failures, bodyFaults, wallClockReads: trace.sites(), modelCalls, economySummary,
+    }))
+    : null;
   const report = { snapshot: { at: meta.at, gitSha: meta.gitSha, ...(meta.labDir ? { labDir: meta.labDir } : {}) }, label: o.label, ...(o.model ? { model: o.model } : {}), routes: o.routes, policy: o.policy,
     effectivePolicy, decisionsRecorded,
     ...(result.checkpoint ? { checkpoint: result.checkpoint } : {}),
+    ...(smokeGate ? { smoke: smokeGate } : {}),
     library: libraryStats === null ? null : { path: o.library, ...libraryStats },
     economy: economySummary,
     solvency,
@@ -767,8 +771,12 @@ async function main(argv) {
     console.log(`journeys: ${asked} routes timed, ${placed} neighbourhoods placed${routesKey === null ? " (no GOOGLE_MAPS_ROUTES_API_KEY: World timed none)" : ""}`);
   } finally { journeyCount.close(); }
   console.log(`evidence: ${dir.replace(`${ROOT}/`, "")}/ (report.json, events.jsonl, world.sqlite)`);
+  if (smokeGate !== null) console.log(formatGateReport("Layer 1 Smoke", smokeGate));
   if (availability.reason !== null) {
     console.error(`REHEARSAL ABORTED at ${clock.iso()}: models unavailable (${availability.reason}); what it shows after that is not a life.`);
+    process.exitCode = 1;
+  } else if (smokeGate?.verdict === "fail") {
+    console.error(`LAYER 1 SMOKE FAILED (${clock.iso()}): ${smokeGate.failed.join("; ")}`);
     process.exitCode = 1;
   } else if (result.checkpoint?.verdict === "fail") {
     console.error(`REHEARSAL HALTED at day-${result.checkpoint.day} checkpoint (${clock.iso()}): ${result.checkpoint.failed.join("; ")}`);
