@@ -167,6 +167,8 @@ test("checkpoint gate halts on cache collapse, cost overrun, dead Body, missing 
   const healthy = evaluateCheckpointGate(baseMetrics(), { day: 1, maxDay1Cost: 0.42 });
   assert.equal(healthy.verdict, "pass");
   assert.equal(healthy.failed.length, 0);
+  const renderedHealthy = formatGateReport("Day-1 checkpoint", healthy);
+  assert.match(renderedHealthy, /cost=\$0\.35\/Td · meanFelt=0\.18 · livelihoods=8\/8 · pairsMet=4 · liveTurns=12 · proposals=0/u);
 
   // Cache collapse is a hard halt on Layer 2 (real model).
   const badCache = evaluateCheckpointGate(baseMetrics({

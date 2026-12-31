@@ -439,6 +439,7 @@ export function evaluateCheckpointGate(metrics, {
     warnings: Object.freeze(warnings),
     checks: Object.freeze(checks),
     metrics: Object.freeze({
+      awakeThreads: metrics.awakeThreads,
       costPerThreadDay: metrics.costPerThreadDay,
       meanFelt: metrics.meanFelt,
       livelihoodsFormed: metrics.livelihoodsFormed,
@@ -452,6 +453,11 @@ export function evaluateCheckpointGate(metrics, {
 export function formatGateReport(title, result) {
   const tag = result.verdict === "pass" ? "PASS" : "FAIL";
   const lines = [`${title}: ${tag}${result.at ? ` (at ${result.at.slice(0, 16)}Z)` : ""}`];
+  if (result.metrics) {
+    const m = result.metrics;
+    const liv = m.awakeThreads ? `${m.livelihoodsFormed}/${m.awakeThreads}` : `${m.livelihoodsFormed}`;
+    lines.push(`  cost=$${Number(m.costPerThreadDay).toFixed(2)}/Td · meanFelt=${Number(m.meanFelt).toFixed(2)} · livelihoods=${liv} · pairsMet=${m.pairsMet} · liveTurns=${m.liveTurns} · proposals=${m.proposals}`);
+  }
   for (const line of result.failed) lines.push(`  [FAIL] ${line}`);
   for (const line of result.warnings) lines.push(`  [WARN] ${line}`);
   if (result.verdict === "pass" && result.warnings.length === 0) {

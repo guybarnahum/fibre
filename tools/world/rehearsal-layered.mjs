@@ -210,15 +210,17 @@ export async function runLayeredSmokeIfNeeded({
   log(`Layer 1/3 Smoke · ${smokeHours}h · ${cohort.selectedIds.length} Threads · ${layered.smokeModel} · cap $${Number(layered.smokeMaxCost).toFixed(2)}`);
   log(`  orientations: ${cohort.orientations.join(" | ")}`);
 
+  const startedWallMs = Date.now();
   const outcome = await runChild(smokeArgv);
+  const elapsedSec = Math.max(1, Math.round((Date.now() - startedWallMs) / 1000));
   if (outcome.code !== 0) {
-    log(`LAYER 1 SMOKE HALTED (exit ${outcome.code}): fix smoke issues before running the full rehearsal.`);
+    log(`LAYER 1 SMOKE HALTED (${elapsedSec}s, exit ${outcome.code}): fix smoke issues before running the full rehearsal.`);
     return Object.freeze({ proceed: false, exitCode: outcome.code || 1 });
   }
   if (layered.smokeOnly) {
-    log("Layer 1 Smoke PASSED (--smoke-only: full run skipped).");
+    log(`Layer 1 Smoke PASSED (${elapsedSec}s · --smoke-only: full run skipped).`);
     return Object.freeze({ proceed: false, exitCode: 0 });
   }
-  log("Layer 1 Smoke PASSED · proceeding to Layer 2 (Day-1 checkpoint) -> Layer 3 (Full run).\n");
+  log(`Layer 1 Smoke PASSED (${elapsedSec}s) · proceeding to Layer 2 (Day-1 checkpoint) -> Layer 3 (Full run).\n`);
   return Object.freeze({ proceed: true, exitCode: 0 });
 }

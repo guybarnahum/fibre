@@ -759,7 +759,7 @@ async function main(argv) {
       console.log(`    ${item.name}: earned=${item.grossEarnedCredits} FCR (net ${item.netEarnedCredits}, living -${item.livingCostDebits}, bal ${item.balance} FCR) · contracts=${item.acceptedContracts}/${item.contracts} · cost ~${rateStr}`);
     }
   }
-  printWorldRun(run, { rehearsal: true });
+  if (!layered.smokePass) printWorldRun(run, { rehearsal: true });
   if (report.wallClockReads.length > 0) {
     console.log("World code read the wall clock (a timing is harmless; World time from it is a leak):");
     for (const { site, reads } of report.wallClockReads.slice(0, 8)) console.log(`  ${reads}× ${site.replace(`${ROOT}/`, "")}`);
