@@ -23,7 +23,7 @@ const LINE_CLASSES = Object.freeze([
   { kind: "battery", role: "pressure", priority: 100, rx: /Talking (?:has begun to tire|is tiring) you|You are worn out by talk/u },
   { kind: "restore", role: "pressure", priority: 95, rx: /would restore you\.|would revive you/u },
   { kind: "weary", role: "pressure", priority: 90, rx: /You have had enough of /u },
-  { kind: "liked", role: "warm", priority: 89, rx: /Being with them is good for you|you would not mind seeing them again|like to see them again|want to see them again soon/u },
+  { kind: "liked", role: "warm", priority: 89, rx: /Being with them is good for you|you would not mind seeing them again|like to see them again|want to see them again soon|gladly see more of them/u },
   { kind: "stung", role: "pressure", priority: 88, rx: /stung|slight|short on patience|under your skin|do not give you the regard|count for little|hurts|guarded|not quite at ease/u },
   { kind: "vicarious", role: "pressure", priority: 85, rx: /afraid for |heart goes out to |galls you |not sorry to see |glad for |sorry for |sting as if/u },
   { kind: "hungry", role: "pressure", priority: 80, rx: /hungry for |hungry to be out|miss company|little real company|badly want company|You miss /u },

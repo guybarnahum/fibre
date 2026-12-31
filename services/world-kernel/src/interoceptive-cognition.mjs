@@ -374,7 +374,11 @@ const SEE_AGAIN=Object.freeze([
   [0.4,"Time with them has been good for you; you would like to see them again."],
   [1.01,"Time with them has been good for you; you want to see them again soon."],
 ]);
-const GLAD_OF="Being with them is good for you.",GLAD_FROM=0.3;
+// With them: glad of them, and, when time with them has been fully good, the
+// wish for more of it (liking-1, Dec 31: glad in 26 of 31 turns, no one
+// proposed meeting again).
+const GLAD_OF=Object.freeze([[0.3,null],[0.7,"Being with them is good for you."],
+  [1.01,"Being with them is good for you; you would gladly see more of them."]]);
 // What time with them has lately been for this Body (Article XIV: the catch, not the new).
 const PROMISING="Time with them has lately been good for you.";
 // Mastery (ADR-0041): the satisfaction of going deeper.
@@ -522,7 +526,7 @@ export function feltTowardPeople(regulationFrame){
   for(const item of regulationFrame?.drives??[]){
     // Liking (D, Dec 30): with them, glad of them; apart, wanting to see them again.
     if(item.liked&&item.felt!==false){
-      const line=item.attained?(item.progressError>=GLAD_FROM?GLAD_OF:null):item.pressure>0?band(SEE_AGAIN,item.pressure):null;
+      const line=item.attained?band(GLAD_OF,item.progressError??0):item.pressure>0?band(SEE_AGAIN,item.pressure):null;
       if(line!==null)add(item,line);
       continue;
     }
@@ -741,7 +745,7 @@ const LIVE_BODY_RULES=Object.freeze([
   {kind:"restore",priority:95,rx:/would restore you\.|would revive you/u},
   {kind:"weary",priority:90,rx:/You have had enough of /u},
   // Liking (D, Dec 30): glad of them, held level with the unease it would otherwise lose to.
-  {kind:"liked",priority:89,rx:/Being with them is good for you|you would not mind seeing them again|like to see them again|want to see them again soon/u},
+  {kind:"liked",priority:89,rx:/Being with them is good for you|you would not mind seeing them again|like to see them again|want to see them again soon|gladly see more of them/u},
   {kind:"stung",priority:88,rx:/stung|slight|short on patience|under your skin|do not give you the regard|count for little|hurts|guarded|not quite at ease|holds back with them|blown hot and cold|You brace around them|raises heat in you|go cool and want distance|keep things calm rather than clash|steer the talk somewhere else|tug at your conscience|sits heavily/u},
   // Curiosity about the person in front of it (talk-life probe, Dec 23): ranked
   // below tiredness, wanting to leave and unease it never reached a live turn

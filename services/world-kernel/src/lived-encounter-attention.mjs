@@ -14,6 +14,8 @@ import { feltIntensity as feltIntensityOf, moodMoved } from "#core/src/felt-inte
 import { livedRegulationForLivedHistory } from "./lived-now-regulation.mjs";
 import { feltSocialBody } from "./interoceptive-cognition.mjs";
 import { recordMoment } from "./happenings.mjs";
+import { interestText } from "./thread-interests.mjs";
+const INTERESTS_IN_MIND=4;
 import {
   assertExactKeys,
   assertId,
@@ -64,6 +66,7 @@ export async function appraiseEncounterAttention({
   venueName=null,
   knownAs=()=>null,
   peopleInIt=[],
+  interests=[],
   modelAdapter,
 }) {
   assertPlainObject("attention Thread", thread);
@@ -85,6 +88,9 @@ export async function appraiseEncounterAttention({
     // Stable self first and the event last, so successive appraisals share a prefix.
     semanticStates:stableSemanticStatesForPrompt(semanticStates),
     autobiographicalMemories:boundedMemories(memories),
+    // What it cares about: its own subjects and questions (B, Dec 31), so what
+    // touches it is read with its own life in view.
+    ...(interests.length===0?{}:{interests:interests.slice(0,INTERESTS_IN_MIND).map(interestText)}),
     currentSituation:situationInMind(situation,{placeName:venueName}),
     ...(Array.isArray(body) && body.length > 0 ? { body:[...body] } : {}),
     encounterStory:{
@@ -263,7 +269,7 @@ export async function admitEncounterAttention({
       thread,situation,encounterStory,semanticStates,memories,body,modelAdapter,selfRole,venueName,
       knownAs:recognitionFor({thread,worldReader,situatedLifeStore,experienceStore,
         at:encounterStory.occurredAt}),
-      peopleInIt,
+      peopleInIt,interests:experienceStore.listCurrentInterests?.(thread.threadId)??[],
     });
     const noticed=appraisal.outcome==="noticed";
     // The experience this occasion becomes, known before it is kept, so what

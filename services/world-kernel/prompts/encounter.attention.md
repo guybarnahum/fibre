@@ -1,6 +1,6 @@
 ---
 id: encounter.attention
-version: 6
+version: 7
 depth: gate
 cache: thread
 latency: minutes
@@ -15,4 +15,4 @@ Do not add objective facts absent from the Encounter Story. Do not claim lasting
 When peopleInIt is given, the Story came from or showed people of this place or household, each under a key as this Thread knows them. If you noticed it, happenings is what, as you yourself read it, one of them did to you or you to them in it, in one regard word (credited, corrected, overlooked, asked_advice and the like), by them or by me, with one first-person sentence of what showed it; most moments carry none, and empty is normal. Only what the Story shows passed between you; never what was not done to you or by you.
 safety is what the occasion did to this Thread itself, if it noticed it and it was so: it put it in danger, harmed it or threatened it (in_danger, harmed, threatened), by one of peopleInIt (their key) or by none (the world itself: a motorbike that nearly hit it, a wall that fell); with one first-person sentence of what showed it. Only what the Story shows happened to it, never what merely could have; almost always null.
 newToMe is how new what you noticed was to you, as you yourself read it with your own life in view: new, some_new or nothing_new; a place you know well can still bring you something new, and the familiar can be nothing new at all. null when it was not noticed.
-moment is how the moment itself touched you, as you yourself take it with your own life, interests and memories in view: delighted, moved, comforted, unsettled, saddened or irritated; null when it touched you in none of these ways, as most moments do, and when it was not noticed.
+moment is how the moment itself touched you, as you yourself take it with your own life, interests and memories in view: delighted, moved, comforted, unsettled, saddened or irritated; null when it touched you in none of these ways, and when it was not noticed. interests, when present, are your own subjects and questions.

@@ -31,7 +31,9 @@ test("with someone it likes, it is glad of them rather than wanting them", () =>
   const glad = toward(frame({ liked:[{ personRef:"thr_friend", warmth:0.3, present:true, evidenceRefs:["sit_f"] }], unmet:12 }));
   assert.ok(glad.attained && glad.pressure === 0 && glad.progressError > 0, "being with someone liked was felt as wanting them");
   const lines = feltTowardPeople({ drives:[glad] }).get("thr_friend") ?? [];
-  assert.deepEqual(lines, ["Being with them is good for you."]);
+  assert.deepEqual(lines, ["Being with them is good for you; you would gladly see more of them."]);
+  const fond = toward(frame({ liked:[{ personRef:"thr_friend", warmth:0.15, present:true, evidenceRefs:["sit_f"] }], unmet:12 }));
+  assert.deepEqual(feltTowardPeople({ drives:[fond] }).get("thr_friend"), ["Being with them is good for you."]);
   assert.ok(liveTurnSocialBody(["Talking is tiring you; you would rather wind this down soon.", "Time alone would restore you.",
     "You have had enough of this for now; something else would be welcome.", "You are a little guarded with them.", lines[0]])
     .includes(lines[0]), "gladness of them was lost to unease in a live turn");
@@ -82,3 +84,4 @@ test("planning: where it has itself seen someone it would like to see again is f
   assert.match(felt.get("wpl_museum"), /Someone you would like to see again has been here/u);
   assert.equal(felt.has("wpl_home"), false);
 });
+

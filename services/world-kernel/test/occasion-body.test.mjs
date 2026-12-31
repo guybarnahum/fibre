@@ -150,3 +150,27 @@ test("a moment of the world that delighted the Thread lifts its mood and weighs 
     w.close();
   }
 });
+
+test("what touches it is read with its own interests in view", async () => {
+  const w = world("interests");
+  try {
+    let seen = null;
+    const interest = { interestId:"int_1", subject:"bees", draw:"The hum of a hive draws me.", selfImage:"Someone who keeps bees.",
+      openQuestions:["Why do they swarm?"], standing:null };
+    const experienceStore = new Proxy(w.experienceStore, { get(target, prop) {
+      if (prop === "listCurrentInterests") return () => [interest];
+      return target[prop];
+    } });
+    const reading = { provider:"fixture", modelId:"fixture-attention", async invoke(request) {
+      seen = request.input;
+      return { output:{ outcome:"not_noticed", experienceText:null, passedReason:"Busy.", safety:null, newToMe:null, moment:null },
+        provenance:{ provider:"fixture", modelId:"fixture-attention" } };
+    } };
+    await admitEncounterAttention({ thread:w.thread, situation:w.here, encounterStory:story,
+      experienceStore, modelAdapter:reading, livedNowStore:w.livedNowStore, memoryStore:null });
+    assert.equal(seen.interests.length, 1);
+    assert.match(seen.interests[0], /bees/u);
+  } finally {
+    w.close();
+  }
+});

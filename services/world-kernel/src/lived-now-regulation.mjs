@@ -593,7 +593,7 @@ export function livedRegulationForLivedHistory({
       ...masteryPercept({competence,unfinished}),
       ...closurePercept(closure),
       ...(people?.urgeAvailability===undefined?{}:{urgeAvailability:people.urgeAvailability}),
-      ...(people===null?{}:{trust:people.trust}),
+      ...(people===null?{}:{trust:people.trust}),...(people?.liked===undefined?{}:{liked:people.liked}),
       ...(people?.bonds===undefined&&bookBonds.length===0?{}:{bonds:[...(people?.bonds??[]),...bookBonds]}),
       ...withMeeting(standingFrame({self,people}),meeting),
       ...(others.length===0?{}:{others:others.map(({otherRef,family,size,attitude,situation,open,closeToHome,vividness,doerRef,evidenceRefs})=>
