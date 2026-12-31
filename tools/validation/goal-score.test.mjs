@@ -499,6 +499,23 @@ test("goal:score measures social moments, pair warmth, appointments, told_about 
       ('mprop_2', 'thr_b', 'thr_a', 'msg_3', ?, ?, 'Tomoca Coffee', '2026-12-23T19:00:00.000Z', '2026-12-23T07:00:00.000Z', NULL, NULL, NULL, NULL)`)
       .run(tomoca.ref, tomoca.physicalVenue.ref, tomoca.ref, tomoca.physicalVenue.ref);
 
+    // Also seed reflection-opened and Body-opened contact decisions so readout tracks opened: reflection|body
+    // and the Body-opened funnel (messaged, proposed, agreed, kept_private).
+    db.prepare(`INSERT INTO thread_experience_consolidations (consolidation_id, thread_id, started_at, experience_refs_json, record_digest)
+      VALUES ('cons_ref_1', 'thr_a', '2026-12-22T11:30:00.000Z', '[]', 'sha256:cons1')`).run();
+    db.prepare(`INSERT INTO thread_contact_attempts (contact_attempt_id, thread_id, consolidation_id, opened_by, trigger_ref, trigger_partner_id, started_at, record_digest)
+      VALUES
+      ('cat_ref_1', 'thr_a', 'cons_ref_1', 'reflection', NULL, NULL, '2026-12-22T12:00:00.000Z', 'sha256:cat1'),
+      ('cat_body_1', 'thr_a', NULL, 'body', 'body_pull:thr_a:thr_b:2026-12-23', 'thr_b', '2026-12-23T05:55:00.000Z', 'sha256:cat2'),
+      ('cat_body_2', 'thr_b', NULL, 'body', 'body_pull:thr_b:thr_a:2026-12-23', 'thr_a', '2026-12-23T08:00:00.000Z', 'sha256:cat3')`).run();
+    db.prepare(`INSERT INTO thread_contact_attempt_stages (contact_attempt_id, stage, recorded_at, payload_json, record_digest)
+      VALUES
+      ('cat_ref_1', 'decision', '2026-12-22T12:00:00.000Z', '{"openedBy":"reflection","decision":"keep_private","recipientPartyId":null}', 'sha256:st1'),
+      ('cat_body_1', 'decision', '2026-12-23T05:56:00.000Z', '{"openedBy":"body","decision":"contact","recipientPartyId":"thr_b"}', 'sha256:st2'),
+      ('cat_body_2', 'decision', '2026-12-23T08:01:00.000Z', '{"openedBy":"body","decision":"keep_private","recipientPartyId":null}', 'sha256:st3')`).run();
+    db.prepare(`INSERT INTO thread_contact_messages (message_id, contact_attempt_id, sender_thread_id, recipient_party_id, recipient_kind, sent_at, message_text, source_consolidation_id, record_digest)
+      VALUES ('msg_1', 'cat_body_1', 'thr_a', 'thr_b', 'thread', '2026-12-23T06:00:00.000Z', 'Shall we meet at Tomoca?', NULL, 'sha256:msg1')`).run();
+
     // Habiba learned Tomoca from Kadir at 2026-12-22T10:00:00Z, and visited at 2026-12-23T15:00:00Z.
     db.prepare(`INSERT INTO thread_known_places (thread_id, place_ref, learned_from_thread_id, source_ref, learned_at)
       VALUES ('thr_b', ?, 'thr_a', 'enc_talk_1', ?)`).run(tomoca.ref, talkAt);
@@ -525,6 +542,13 @@ test("goal:score measures social moments, pair warmth, appointments, told_about 
     assert.equal(m1.toldAbout.felt, 2);
     assert.equal(m1.friendVenues.learned, 1);
     assert.equal(m1.friendVenues.visited, 1);
+    assert.equal(m1.contactDecisions.reflection.opened, 1);
+    assert.equal(m1.contactDecisions.reflection.keptPrivate, 1);
+    assert.equal(m1.contactDecisions.body.opened, 2);
+    assert.equal(m1.contactDecisions.body.messaged, 1);
+    assert.equal(m1.contactDecisions.body.proposed, 1);
+    assert.equal(m1.contactDecisions.body.agreed, 1);
+    assert.equal(m1.contactDecisions.body.keptPrivate, 1);
 
     const rendered = formatMomentsAndM1Lines(m1).join("\n");
     assert.match(rendered, /Moments & M1 Social Gate:/u);
@@ -532,6 +556,7 @@ test("goal:score measures social moments, pair warmth, appointments, told_about 
     assert.match(rendered, /sh=1/u);
     assert.match(rendered, /PROPOSE=3 \(cold=2\) AGREE=2 agreed=1\/2 kept=1\/1/u);
     assert.match(rendered, /Proposal warmth:/u);
+    assert.match(rendered, /Contact decisions: reflection=1 \(msg=0, prop=0, agr=0, priv=1\) · body=2 \(msg=1, prop=1, agr=1, priv=1\)/u);
     assert.match(rendered, /told_about=2\/2/u);
     assert.match(rendered, /friend-learned venues=1\/1/u);
   } finally {

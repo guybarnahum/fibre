@@ -66,7 +66,8 @@ function candidateContext(candidates){
 
 export async function decideLaterContact({
   thread,
-  afterthoughts,
+  afterthoughts = [],
+  openedBy = "reflection",
   currentSituation=null,
   semanticStates=[],
   memories=[],
@@ -81,7 +82,7 @@ export async function decideLaterContact({
 }={}){
   assertPlainObject("contact Thread",thread);
   assertId("contact Thread.threadId",thread.threadId);
-  if(!Array.isArray(afterthoughts)||afterthoughts.length<1){
+  if(!Array.isArray(afterthoughts)||(openedBy!=="body"&&afterthoughts.length<1)){
     throw new TypeError("contact cognition requires delayed private residue");
   }
   const routableCandidates=candidateContext(candidates);
@@ -111,7 +112,7 @@ export async function decideLaterContact({
     // How this Body feels about company now, in words (ADR-0036).
     ...(body.length===0?{}:{body:[...body]}),
     ...(prepared?.input?{livingLoop:prepared.input}:{}),
-    delayedPrivateResidue:afterthoughts.map((item)=>structuredClone(item)),
+    ...(afterthoughts.length===0?{}:{delayedPrivateResidue:afterthoughts.map((item)=>structuredClone(item))}),
     // A fact for its own judgment: whether this residue goes over ground it
     // has covered with people lately (S5b).
     ...(sameGround?{sameGround}:{}),
@@ -196,7 +197,8 @@ export async function expressLaterContact({
     ...(whenAndWhere!==null&&whenAndWhere!==undefined?{whenAndWhere:structuredClone(whenAndWhere)}:{}),
     ...(pendingProposalFromThem!==null&&pendingProposalFromThem!==undefined
       ?{pendingProposalFromThem:structuredClone(pendingProposalFromThem)}:{}),
-    delayedPrivateResidue:afterthoughts.map((item)=>structuredClone(item)),
+    ...(Array.isArray(afterthoughts)&&afterthoughts.length>0
+      ?{delayedPrivateResidue:afterthoughts.map((item)=>structuredClone(item))}:{}),
     recipient:{
       partyId:candidate.partyId,
       recipientKind:candidate.recipientKind,

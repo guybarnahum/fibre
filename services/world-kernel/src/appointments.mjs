@@ -69,7 +69,7 @@ export function meetingPlacesFor({livedNowStore,situatedLifeStore=null,threadId,
 // World facts only; whether to propose, and where, is the Thread's.
 const TALK_PLACES=4;
 const WEEK_MS=7*86_400_000;
-export function meetingContextFor({livedNowStore,situatedLifeStore=null,threadId,at}){
+export function meetingContextFor({livedNowStore,situatedLifeStore=null,experienceStore=null,threadId,otherThreadId=null,at}){
   const timeZone=livedNowStore.currentLocationTimeZone?.(threadId)??null;
   const places=meetingPlacesFor({livedNowStore,situatedLifeStore,threadId,at});
   if(places.length===0||timeZone===null)return null;
@@ -81,8 +81,19 @@ export function meetingContextFor({livedNowStore,situatedLifeStore=null,threadId
   // Own plan end only (never another Thread's plan), so the speaker knows when
   // its current horizon finishes and a future meeting could begin.
   const planEnd=livedNowStore.latestPlan?.(threadId,"personal",{at})?.horizonEnd??null;
+  // Upcoming agreed meetings with this specific person only (World fact, no rule).
+  const agreedMeetingsWithThem=experienceStore!==null&&typeof otherThreadId==="string"
+    ?(experienceStore.listAppointments?.(threadId,{from:at,limit:12})??[])
+      .filter(item=>item.outcome===null
+        &&Date.parse(item.startsAt)>Date.parse(at)
+        &&(item.proposerThreadId===otherThreadId||item.partnerThreadId===otherThreadId))
+      .sort((a,b)=>a.startsAt.localeCompare(b.startsAt))
+      .slice(0,4)
+      .map(item=>Object.freeze({place:item.placeName,when:localMoment(item.startsAt,timeZone)}))
+    :[];
   return Object.freeze({localNow:localMoment(at,timeZone),
     ...(typeof planEnd==="string"?{currentPlanEndsAt:localMoment(planEnd,timeZone)}:{}),
+    ...(agreedMeetingsWithThem.length===0?{}:{agreedMeetingsWithThem:Object.freeze(agreedMeetingsWithThem)}),
     placesYouKnow:shown.map(({place,on})=>Object.freeze({place,...(on.length===0?{}:{onThere:on})}))});
 }
 

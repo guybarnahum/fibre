@@ -265,6 +265,7 @@ export function createLivedNowService({
   const lastInteroceptionAt = new Map();
 
   async function finalizePresent(previousSituation, currentSituation) {
+    let regulationFrame = null;
     if(regulationReady){
       const pulse = await runLivedNowRegulationPulse({
         threadId:currentSituation.threadId,
@@ -276,6 +277,7 @@ export function createLivedNowService({
         modelAdapter,
         experienceStore,
       });
+      regulationFrame = pulse?.currentFrame ?? null;
       if(pulse?.interpretation?.cognition){
         lastInteroceptionAt.set(currentSituation.threadId, Date.parse(currentSituation.establishedAt));
       }
@@ -291,7 +293,7 @@ export function createLivedNowService({
         !==canonicalJson(currentSituation.sourcePlanRefs);
     if(previousSituation===null||newPlan
       ||(!sameJourney&&!sameEnactedScene(previousSituation,currentSituation))){
-      await onSituationEnacted?.(currentSituation,previousSituation);
+      await onSituationEnacted?.(currentSituation,previousSituation,regulationFrame);
     }
     // Even a plan stop whose outward activity did not change can have a
     // meaningful next boundary. Re-arm from the admitted plan, never a tick.

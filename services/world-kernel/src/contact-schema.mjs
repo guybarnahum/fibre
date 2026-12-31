@@ -1,10 +1,41 @@
 // Role in Fibre: SQLite DDL for private contact capabilities, outreach
 // attempts, stages, and delivered message inboxes.
+function upgradeContactTablesForBodyOpening(database){
+  const sql=database.prepare(`
+    SELECT sql FROM sqlite_master WHERE type='table' AND name='thread_contact_attempts'
+  `).get()?.sql??"";
+  if(sql===""||sql.includes("opened_by"))return;
+  // Child-first atomic rebuild so PRAGMA foreign_keys=ON stays valid while
+  // relaxing consolidation_id / source_consolidation_id to nullable for
+  // Body-opened contact decisions and adding opened_by / trigger columns.
+  database.exec(`
+    DROP TABLE IF EXISTS _contact_receptions_kept;
+    DROP TABLE IF EXISTS _contact_messages_kept;
+    DROP TABLE IF EXISTS _contact_stages_kept;
+    DROP TABLE IF EXISTS _contact_attempts_kept;
+    CREATE TABLE _contact_receptions_kept AS SELECT * FROM thread_contact_receptions;
+    CREATE TABLE _contact_messages_kept AS SELECT * FROM thread_contact_messages;
+    CREATE TABLE _contact_stages_kept AS SELECT * FROM thread_contact_attempt_stages;
+    CREATE TABLE _contact_attempts_kept AS SELECT * FROM thread_contact_attempts;
+    DROP TABLE thread_contact_receptions;
+    DROP TABLE thread_contact_messages;
+    DROP TABLE thread_contact_attempt_stages;
+    DROP TABLE thread_contact_attempts;
+  `);
+}
+
 export function createContactTables(database){
   const needsPendingWork=database.prepare(`
     SELECT 1 FROM sqlite_master WHERE type='table'
       AND name='thread_contact_pending_work'
   `).get()===undefined;
+  const migratingBodyOpening=(() => {
+    const sql=database.prepare(`
+      SELECT sql FROM sqlite_master WHERE type='table' AND name='thread_contact_attempts'
+    `).get()?.sql??"";
+    return sql!==""&&!sql.includes("opened_by");
+  })();
+  if(migratingBodyOpening)upgradeContactTablesForBodyOpening(database);
   database.exec(`
     CREATE TABLE IF NOT EXISTS person_contact_capabilities (
       capability_id TEXT PRIMARY KEY,
@@ -25,7 +56,10 @@ export function createContactTables(database){
     CREATE TABLE IF NOT EXISTS thread_contact_attempts (
       contact_attempt_id TEXT PRIMARY KEY,
       thread_id TEXT NOT NULL,
-      consolidation_id TEXT NOT NULL UNIQUE,
+      consolidation_id TEXT UNIQUE,
+      opened_by TEXT NOT NULL DEFAULT 'reflection' CHECK (opened_by IN ('reflection','body')),
+      trigger_ref TEXT,
+      trigger_partner_id TEXT,
       started_at TEXT NOT NULL,
       record_digest TEXT NOT NULL CHECK (record_digest LIKE 'sha256:%'),
       FOREIGN KEY (thread_id) REFERENCES threads(thread_id),
@@ -50,7 +84,7 @@ export function createContactTables(database){
       recipient_kind TEXT NOT NULL CHECK (recipient_kind IN ('thread','person')),
       sent_at TEXT NOT NULL,
       message_text TEXT NOT NULL,
-      source_consolidation_id TEXT NOT NULL,
+      source_consolidation_id TEXT,
       record_digest TEXT NOT NULL CHECK (record_digest LIKE 'sha256:%'),
       FOREIGN KEY (contact_attempt_id) REFERENCES thread_contact_attempts(contact_attempt_id),
       FOREIGN KEY (sender_thread_id) REFERENCES threads(thread_id),
@@ -115,7 +149,7 @@ export function createContactTables(database){
       AFTER INSERT ON thread_contact_attempts BEGIN
         DELETE FROM thread_contact_pending_work
         WHERE kind='afterthought' AND reference=NEW.consolidation_id;
-        INSERT INTO thread_contact_pending_work(kind,reference,due_at)
+        INSERT OR IGNORE INTO thread_contact_pending_work(kind,reference,due_at)
         VALUES ('attempt',NEW.contact_attempt_id,NEW.started_at);
       END;
     CREATE TRIGGER IF NOT EXISTS thread_contact_pending_completed
@@ -166,10 +200,29 @@ export function createContactTables(database){
         SELECT RAISE(ABORT,'thread_contact_messages is append-only');
       END;
   `);
+  if(migratingBodyOpening){
+    database.exec(`
+      INSERT INTO thread_contact_attempts(
+        contact_attempt_id,thread_id,consolidation_id,opened_by,trigger_ref,trigger_partner_id,started_at,record_digest
+      )
+      SELECT contact_attempt_id,thread_id,consolidation_id,'reflection',NULL,NULL,started_at,record_digest
+      FROM _contact_attempts_kept;
+      INSERT INTO thread_contact_attempt_stages
+      SELECT * FROM _contact_stages_kept;
+      INSERT INTO thread_contact_messages
+      SELECT * FROM _contact_messages_kept;
+      INSERT INTO thread_contact_receptions
+      SELECT * FROM _contact_receptions_kept;
+      DROP TABLE _contact_receptions_kept;
+      DROP TABLE _contact_messages_kept;
+      DROP TABLE _contact_stages_kept;
+      DROP TABLE _contact_attempts_kept;
+    `);
+  }
   if(needsPendingWork){
     // Migration only: reconcile existing unfinished work once, at deployment.
     database.exec(`
-      INSERT INTO thread_contact_pending_work(kind,reference,due_at)
+      INSERT OR IGNORE INTO thread_contact_pending_work(kind,reference,due_at)
       SELECT 'afterthought',c.consolidation_id,complete.recorded_at
       FROM thread_experience_consolidations c
       JOIN thread_experience_consolidation_stages decision
@@ -183,7 +236,7 @@ export function createContactTables(database){
       WHERE a.contact_attempt_id IS NULL
         AND json_array_length(decision.payload_json,'$.afterthoughts')>0;
 
-      INSERT INTO thread_contact_pending_work(kind,reference,due_at)
+      INSERT OR IGNORE INTO thread_contact_pending_work(kind,reference,due_at)
       SELECT 'attempt',a.contact_attempt_id,a.started_at
       FROM thread_contact_attempts a
       LEFT JOIN thread_contact_attempt_stages complete

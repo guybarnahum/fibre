@@ -272,10 +272,10 @@ export function createThreadContactProcess({
   }
 
   async function runAttempt(attempt,cachedCandidates=null){
-    const {consolidation,afterthoughts}=sourceFromConsolidation(
-      experienceStore,
-      attempt.consolidationId,
-    );
+    const openedBy=attempt.openedBy??(attempt.consolidationId===null?"body":"reflection");
+    const {consolidation,afterthoughts}=attempt.consolidationId===null
+      ?{consolidation:null,afterthoughts:Object.freeze([])}
+      :sourceFromConsolidation(experienceStore,attempt.consolidationId);
     const thread=worldReader.getThread(attempt.threadId,{required:false});
     if(thread===null)throw new TypeError(`contact Thread ${attempt.threadId} was not found`);
     let candidates=cachedCandidates??candidatesFor(attempt.threadId,meetingService===null?null:now());
@@ -327,11 +327,13 @@ export function createThreadContactProcess({
           .map(candidate=>({threadId:candidate.partyId,evidenceRef:candidate.relationRef??candidate.partyId,
             present:typeof candidate.here==="string"})),readCache,livedNowStore,currentSituation}));
       // Whether what it would write about goes over ground covered lately.
-      const ground=await createExchangeMeaning({embedder,experienceStore,log}).sameGround({threadId:thread.threadId,at:contactAt,
-        text:afterthoughts.map(item=>item.text).join(" ")});
+      const ground=afterthoughts.length===0?null
+        :await createExchangeMeaning({embedder,experienceStore,log}).sameGround({threadId:thread.threadId,at:contactAt,
+          text:afterthoughts.map(item=>item.text).join(" ")});
       const decision=await decideLaterContact({
         thread,
         afterthoughts,
+        openedBy,
         currentSituation,
         semanticStates,
         memories,
@@ -348,6 +350,8 @@ export function createThreadContactProcess({
         stage:"decision",
         recordedAt:contactAt,
         payload:{
+          openedBy,
+          ...(attempt.triggerPartnerId?{triggerPartnerId:attempt.triggerPartnerId}:{}),
           decision:decision.decision,
           recipientPartyId:decision.recipientPartyId,
           reason:decision.reason,
@@ -423,7 +427,10 @@ export function createThreadContactProcess({
         ...(decisionStage.payload?.felt?.toward?.[recipientPartyId]??[]),
       ];
       const whenAndWhere=candidate.recipientKind==="thread"
-        ?meetingContextFor({livedNowStore,situatedLifeStore,threadId:attempt.threadId,at:contactAt})
+        ?meetingContextFor({
+          livedNowStore,situatedLifeStore,experienceStore,
+          threadId:attempt.threadId,otherThreadId:recipientPartyId,at:contactAt,
+        })
         :null;
       const openProposal=candidate.recipientKind==="thread"
         ?(experienceStore?.listNoticedOpenProposalsFrom?.({
@@ -491,7 +498,7 @@ export function createThreadContactProcess({
       recipientKind:routeNow.recipientKind,
       sentAt:expressionStage.recordedAt,
       messageText:expressionStage.payload.messageText,
-      sourceConsolidationId:consolidation.consolidationId,
+      sourceConsolidationId:consolidation?.consolidationId??null,
     });
     const meetingIntent=expressionStage.payload.meetingIntent??"none";
     if(routeNow.recipientKind==="thread"){

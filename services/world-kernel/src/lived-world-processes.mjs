@@ -4,6 +4,7 @@ import { createExperienceConsolidationProcess } from "./lived-experience-consoli
 import { createExperienceConsolidationWakeScheduler } from "./lived-experience-consolidation-scheduler.mjs";
 import { createThreadContactProcess } from "./thread-contact-process.mjs";
 import { createThreadContactPerception } from "./thread-contact-perception.mjs";
+import { maybeOpenBodyLedContact } from "./body-contact-opening.mjs";
 import { createSocialMeetingService } from "./lived-social-meeting.mjs";
 import { createLivedNowService } from "./lived-now-service.mjs";
 import { createLivedBoundaryProcess, nextLivedBoundary } from "./lived-now-boundary.mjs";
@@ -62,8 +63,8 @@ export function createLivedWorldProcesses({
   const livedNowFor = ({ modelAdapter = reasoningFor("livedNow"), stores = {} } = {}) => createLivedNowService({
     resolveDestinationGeography,
     experienceStore: stores.experienceStore ?? own(openLivedExperienceStore(worldStorage)),
-    onSituationEnacted: async (situation, previous) => {
-      await enqueueWorldOpportunity(situation, previous);
+    onSituationEnacted: async (situation, previous, regulationFrame = null) => {
+      await enqueueWorldOpportunity(situation, previous, regulationFrame);
       await publishPresent(situation);
     },
     onSituationResolved: (situation) => scheduleNextLivedBoundary(situation),
@@ -97,7 +98,7 @@ export function createLivedWorldProcesses({
     }
   }
 
-  async function enqueueWorldOpportunity(situation, previous = null) {
+  async function enqueueWorldOpportunity(situation, previous = null, regulationFrame = null) {
     // Actor action is already World history at the exact enacted time.
     // Plan renewals and activity refreshes are not fabricated arrivals.
     // Leaving a situation ends that stay: wake consolidation now if the ended
@@ -144,8 +145,33 @@ export function createLivedWorldProcesses({
           placeRef: here.hereRef, ownerThreadId: here.ownerThreadId,
           threadId: situation.threadId, at: situation.establishedAt,
         });
+      const thread = worldStore.getThread(situation.threadId, { required: false });
+      // Pressing apart liked pull (social_contact person:<id>, liked:true,
+      // !attained, pressing:true) opens a bounded Body-led contact decision
+      // without adding any LLM call at the boundary.
+      if (thread !== null) {
+        const contactStore = openContactStore(worldStorage);
+        const situatedLifeStore = openSituatedLifeStore(worldStorage);
+        try {
+          const opened = maybeOpenBodyLedContact({
+            thread,
+            situation,
+            regulationFrame,
+            livedNowStore: lived,
+            experienceStore: store,
+            contactStore,
+            situatedLifeStore,
+            worldReader: worldStore,
+            at: situation.establishedAt,
+          });
+          if (opened?.opened) await reconciliationRuntime.requestWakeAt(Date.parse(situation.establishedAt));
+        } finally {
+          situatedLifeStore.close();
+          contactStore.close();
+        }
+      }
       const reconsiderationWakes = enqueueEnactedSocialReconsideration({
-        situation, previous, thread: worldStore.getThread(situation.threadId, { required: false }),
+        situation, previous, thread,
         livedNowStore: lived, experienceStore: store, nextBoundaryAt: nextLivedBoundary(lived, situation),
       });
       for (const dueAt of reconsiderationWakes) await reconciliationRuntime.requestWakeAt(Date.parse(dueAt));

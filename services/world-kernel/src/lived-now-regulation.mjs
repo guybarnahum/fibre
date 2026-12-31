@@ -752,13 +752,7 @@ export async function runLivedNowRegulationPulse({
   }
 
   const currentFrame = frameForSituation({ thread, situation:currentSituation, livedNowStore, experienceStore });
-  if (currentFrame === null) {
-    return Object.freeze({
-      attention:null,
-      interpretation:null,
-      organismTrace:null,
-    });
-  }
+  if (currentFrame === null) return Object.freeze({ attention:null, interpretation:null, organismTrace:null, currentFrame:null });
 
   // No prior lived state means there is no observed transition to interpret yet.
   const previousFrame = previousSituation === null
@@ -767,11 +761,7 @@ export async function runLivedNowRegulationPulse({
 
   const attention = selectRegulationAttention(previousFrame, currentFrame);
   if (attention === null || (thresholdOnly && attention.reason !== "threshold")) {
-    return Object.freeze({
-      attention:null,
-      interpretation:null,
-      organismTrace:null,
-    });
+    return Object.freeze({ attention:null, interpretation:null, organismTrace:null, currentFrame });
   }
 
   const interpretation = await interpretIntrinsicRegulation({
@@ -784,6 +774,7 @@ export async function runLivedNowRegulationPulse({
   return Object.freeze({
     attention:structuredClone(attention),
     interpretation,
+    currentFrame,
     organismTrace:regulationOrganismTrace({
       currentFrame,
       attention,

@@ -725,6 +725,24 @@ export function createReadingStoreMethods(database) {
     })));
   },
 
+  // True when any unexpired open or noticed meeting proposal exists between
+  // two Threads in either direction.
+  hasOpenProposalBetween({threadId,otherThreadId,at}){
+    assertId("meeting proposal threadId",threadId);
+    assertId("meeting proposal otherThreadId",otherThreadId);
+    assertIsoTimestamp("meeting proposal at",at);
+    const floorA=threadLifeEpoch(database,threadId)??"";
+    const floorB=threadLifeEpoch(database,otherThreadId)??"";
+    const floor=floorA>=floorB?floorA:floorB;
+    return database.prepare(`
+      SELECT 1 FROM thread_meeting_proposals
+      WHERE ((proposer_thread_id=? AND partner_thread_id=?)
+          OR (proposer_thread_id=? AND partner_thread_id=?))
+        AND proposed_at>=? AND agreed_at IS NULL AND superseded_at IS NULL AND starts_at>?
+      LIMIT 1
+    `).get(threadId,otherThreadId,otherThreadId,threadId,floor,at)!==undefined;
+  },
+
   agreeMeetingProposal({proposalId,agreedAt,agreedMessageId}){
     assertId("meeting proposal id",proposalId);
     assertIsoTimestamp("meeting proposal agreedAt",agreedAt);

@@ -27,6 +27,10 @@ function attemptIdFor({threadId,consolidationId}){
   return `cat_${sha256(canonicalJson({threadId,consolidationId}))}`;
 }
 
+function bodyAttemptIdFor({threadId,triggerRef}){
+  return `cat_${sha256(canonicalJson({threadId,triggerRef}))}`;
+}
+
 function messageIdFor({contactAttemptId,recipientPartyId,messageText}){
   return `cmsg_${sha256(canonicalJson({contactAttemptId,recipientPartyId,messageText}))}`;
 }
@@ -159,11 +163,86 @@ export class ContactStore {
       }
       this.#database.prepare(`
         INSERT INTO thread_contact_attempts(
-          contact_attempt_id,thread_id,consolidation_id,started_at,record_digest
-        ) VALUES (?,?,?,?,?)
+          contact_attempt_id,thread_id,consolidation_id,opened_by,started_at,record_digest
+        ) VALUES (?,?,?,'reflection',?,?)
       `).run(contactAttemptId,threadId,consolidationId,startedAt,recordDigest);
-      return Object.freeze(record);
+      return Object.freeze({...record,openedBy:"reflection",triggerRef:null,triggerPartnerId:null});
     }catch(error){ throw translateStorageError(error); }
+  }
+
+  // Open a Body-led contact attempt (from a pressing apart liked pull) without
+  // a reflection consolidation. Idempotent by triggerRef; the pending-work
+  // trigger automatically enqueues it for createThreadContactProcess.
+  openBodyAttempt({threadId,partnerThreadId,triggerRef,startedAt}={}){
+    assertId("body contact threadId",threadId);
+    assertId("body contact partnerThreadId",partnerThreadId);
+    assertNonEmpty("body contact triggerRef",triggerRef);
+    assertIsoTimestamp("body contact startedAt",startedAt);
+    const contactAttemptId=bodyAttemptIdFor({threadId,triggerRef});
+    const record={
+      contactAttemptId,threadId,consolidationId:null,
+      openedBy:"body",triggerRef,triggerPartnerId:partnerThreadId,startedAt,
+    };
+    const recordDigest=digest(record);
+    try{
+      const prior=this.#database.prepare(`
+        SELECT contact_attempt_id,thread_id,consolidation_id,opened_by,trigger_ref,trigger_partner_id,started_at
+        FROM thread_contact_attempts WHERE contact_attempt_id=?
+      `).get(contactAttemptId);
+      if(prior!==undefined){
+        return Object.freeze({
+          contactAttemptId:prior.contact_attempt_id,
+          threadId:prior.thread_id,
+          consolidationId:prior.consolidation_id,
+          openedBy:prior.opened_by,
+          triggerRef:prior.trigger_ref,
+          triggerPartnerId:prior.trigger_partner_id,
+          startedAt:prior.started_at,
+          inserted:false,
+        });
+      }
+      this.#database.prepare(`
+        INSERT INTO thread_contact_attempts(
+          contact_attempt_id,thread_id,consolidation_id,opened_by,trigger_ref,trigger_partner_id,started_at,record_digest
+        ) VALUES (?,?,NULL,'body',?,?,?,?)
+      `).run(contactAttemptId,threadId,triggerRef,partnerThreadId,startedAt,recordDigest);
+      return Object.freeze({...record,inserted:true});
+    }catch(error){ throw translateStorageError(error); }
+  }
+
+  countBodyAttemptsSince({threadId,partnerThreadId=null,since}={}){
+    assertId("body contact threadId",threadId);
+    if(partnerThreadId!==null)assertId("body contact partnerThreadId",partnerThreadId);
+    assertIsoTimestamp("body contact since",since);
+    if(partnerThreadId===null){
+      return this.#database.prepare(`
+        SELECT COUNT(*) AS n FROM thread_contact_attempts
+        WHERE thread_id=? AND opened_by='body' AND started_at>=?
+      `).get(threadId,since).n;
+    }
+    return this.#database.prepare(`
+      SELECT COUNT(*) AS n FROM thread_contact_attempts
+      WHERE thread_id=? AND opened_by='body' AND started_at>=? AND trigger_partner_id=?
+    `).get(threadId,since,partnerThreadId).n;
+  }
+
+  lastMessageBetween({threadId,otherThreadId,before}={}){
+    assertId("message pair threadId",threadId);
+    assertId("message pair otherThreadId",otherThreadId);
+    assertIsoTimestamp("message pair before",before);
+    const a=this.#database.prepare(`
+      SELECT sent_at FROM thread_contact_messages
+      WHERE sender_thread_id=? AND recipient_party_id=? AND sent_at<=?
+      ORDER BY sent_at DESC LIMIT 1
+    `).get(threadId,otherThreadId,before)?.sent_at??null;
+    const b=this.#database.prepare(`
+      SELECT sent_at FROM thread_contact_messages
+      WHERE sender_thread_id=? AND recipient_party_id=? AND sent_at<=?
+      ORDER BY sent_at DESC LIMIT 1
+    `).get(otherThreadId,threadId,before)?.sent_at??null;
+    if(a===null)return b;
+    if(b===null)return a;
+    return a>=b?a:b;
   }
 
   getAttemptByConsolidation(consolidationId){
@@ -214,7 +293,7 @@ export class ContactStore {
       throw new TypeError("contact pending limit must be 1-32");
     }
     return this.#database.prepare(`
-      SELECT a.contact_attempt_id,a.thread_id,a.consolidation_id,a.started_at
+      SELECT a.contact_attempt_id,a.thread_id,a.consolidation_id,a.opened_by,a.trigger_ref,a.trigger_partner_id,a.started_at
       FROM thread_contact_pending_work w
       JOIN thread_contact_attempts a ON a.contact_attempt_id=w.reference
       WHERE w.kind='attempt' AND NOT EXISTS (SELECT 1 FROM thread_life_rest life_rest WHERE life_rest.thread_id=a.thread_id)
@@ -224,6 +303,9 @@ export class ContactStore {
       contactAttemptId:row.contact_attempt_id,
       threadId:row.thread_id,
       consolidationId:row.consolidation_id,
+      openedBy:row.opened_by??"reflection",
+      triggerRef:row.trigger_ref??null,
+      triggerPartnerId:row.trigger_partner_id??null,
       startedAt:row.started_at,
     }));
   }
@@ -318,7 +400,10 @@ export class ContactStore {
     }
     assertIsoTimestamp("contact message sentAt",sentAt);
     assertNonEmpty("contact message text",messageText);
-    assertId("contact message sourceConsolidationId",sourceConsolidationId);
+    const normalizedConsolidationId=sourceConsolidationId??null;
+    if(normalizedConsolidationId!==null){
+      assertId("contact message sourceConsolidationId",normalizedConsolidationId);
+    }
     const messageId=messageIdFor({
       contactAttemptId,
       recipientPartyId,
@@ -332,7 +417,7 @@ export class ContactStore {
       recipientKind,
       sentAt,
       messageText:messageText.trim(),
-      sourceConsolidationId,
+      sourceConsolidationId:normalizedConsolidationId,
     };
     const recordDigest=digest(record);
     try{
@@ -346,7 +431,7 @@ export class ContactStore {
         if(prior.message_id!==messageId||prior.sender_thread_id!==senderThreadId
           ||prior.recipient_party_id!==recipientPartyId||prior.recipient_kind!==recipientKind
           ||prior.sent_at!==sentAt||prior.message_text!==record.messageText
-          ||prior.source_consolidation_id!==sourceConsolidationId||prior.record_digest!==recordDigest){
+          ||prior.source_consolidation_id!==normalizedConsolidationId||prior.record_digest!==recordDigest){
           throw new TypeError(`contact message for ${contactAttemptId} conflicts`);
         }
         return Object.freeze(record);
@@ -358,7 +443,7 @@ export class ContactStore {
         ) VALUES (?,?,?,?,?,?,?,?,?)
       `).run(
         messageId,contactAttemptId,senderThreadId,recipientPartyId,
-        recipientKind,sentAt,record.messageText,sourceConsolidationId,recordDigest,
+        recipientKind,sentAt,record.messageText,normalizedConsolidationId,recordDigest,
       );
       if(recipientKind==="thread"){
         this.#database.prepare(`
@@ -498,7 +583,7 @@ export class ContactStore {
     }
     const rows=this.#database.prepare(`
       WITH recent AS (
-        SELECT contact_attempt_id,thread_id,consolidation_id,started_at
+        SELECT contact_attempt_id,thread_id,consolidation_id,opened_by,trigger_ref,trigger_partner_id,started_at
         FROM thread_contact_attempts
         WHERE thread_id=?
         ORDER BY started_at DESC,contact_attempt_id DESC LIMIT ?
@@ -514,7 +599,9 @@ export class ContactStore {
       if(!attempt){
         attempt={
           contactAttemptId:row.contact_attempt_id,threadId:row.thread_id,
-          consolidationId:row.consolidation_id,startedAt:row.started_at,
+          consolidationId:row.consolidation_id,openedBy:row.opened_by??"reflection",
+          triggerRef:row.trigger_ref??null,triggerPartnerId:row.trigger_partner_id??null,
+          startedAt:row.started_at,
           decision:null,expression:null,complete:null,
         };
         byId.set(row.contact_attempt_id,attempt);

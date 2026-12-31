@@ -475,7 +475,7 @@ export async function formAcceptedEncounter(deps, {
         counterparts: Object.freeze([personAsPerceivedBy(self, other)]),
         bookInHand: inHand(self),
         heardLately: heardLatelyForTalk({ experienceStore, threadId: self.thread.threadId, at }),
-        whenAndWhere: meetingContextFor({ livedNowStore, situatedLifeStore, threadId: self.thread.threadId, at }),
+        whenAndWhere: meetingContextFor({ livedNowStore, situatedLifeStore, experienceStore, threadId: self.thread.threadId, otherThreadId: other.thread.threadId, at }),
       }),
     });
   };

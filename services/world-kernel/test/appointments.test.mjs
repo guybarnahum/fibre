@@ -689,6 +689,26 @@ test("message meeting proposals stay hidden when ignored, turn into appointments
     assert.equal(appts[0].partnerThreadId, KADIR);
     assert.equal(appts[0].placeRef, f.cafe.ref);
     assert.equal(appts[0].startsAt, laterTime);
+
+    // 7. whenAndWhere surfaces agreedMeetingsWithThem (upcoming only, with this person only).
+    const ctxWithHabiba = meetingContextFor({
+      livedNowStore: f.lived,
+      experienceStore: f.experience,
+      threadId: KADIR,
+      otherThreadId: HABIBA,
+      at: "2026-11-08T17:00:00.000Z",
+    });
+    assert.deepEqual(ctxWithHabiba.agreedMeetingsWithThem, [
+      { place: "Corner Cafe", when: "Monday 2026-11-09 13:00" },
+    ], "whenAndWhere must surface upcoming agreed meetings with this partner");
+    const ctxWithOther = meetingContextFor({
+      livedNowStore: f.lived,
+      experienceStore: f.experience,
+      threadId: KADIR,
+      otherThreadId: "thr_unrelated",
+      at: "2026-11-08T17:00:00.000Z",
+    });
+    assert.equal("agreedMeetingsWithThem" in ctxWithOther, false, "agreedMeetingsWithThem must omit meetings with other Threads");
   } finally {
     f.close();
   }

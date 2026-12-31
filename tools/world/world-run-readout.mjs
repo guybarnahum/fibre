@@ -332,6 +332,7 @@ function parseLiveTurn(output) {
 export function auditCapturedRun(captures = [], { modelCalls = [], applyStandIns = true, livedExperiences = null } = {}) {
   const tokenByJob = new Map(), payloadByJob = new Map(), drives = new Map();
   const liveTurns = [], socialInitiation = new Map();
+  let messageProposals = 0, messageAgreements = 0;
   const glanceFocus = { person: 0, book: 0, nullFocus: 0, other: 0 };
   const liveBodyCounts = new Map();
   let liveBodyLineSum = 0, liveBodyMin = Infinity, liveBodyMax = 0, liveWarmHits = 0, livePressureHits = 0;
@@ -421,6 +422,12 @@ export function auditCapturedRun(captures = [], { modelCalls = [], applyStandIns
         quiet: parsed.action === "SILENT" || parsed.action === "PAUSE" || parsed.action === "LEAVE",
         tiredOfTalk: bodyLines.some((l) => TIRED_TALK_RX.test(l)),
       });
+    }
+
+    if (job === "contact.message") {
+      const intent = String(cap.output?.meetingIntent ?? "none");
+      if (intent === "propose") messageProposals += 1;
+      else if (intent === "agree") messageAgreements += 1;
     }
 
     if (job.startsWith("interior.social-initiation")) {
@@ -572,7 +579,14 @@ export function auditCapturedRun(captures = [], { modelCalls = [], applyStandIns
     }
   }
   if (liveTurns.length >= 20 && pct100(liveRegard.held_ground ?? 0, liveTurns.length) < 2) {
-    findings.push({ severity: "RED", classification: "Collapsed", link: "Decisions", message: `social.live-turn held_ground ${liveRegard.held_ground ?? 0}/${liveTurns.length} (${pct100(liveRegard.held_ground ?? 0, liveTurns.length)}%); PROPOSE=${liveActions.PROPOSE ?? 0}.` });
+    const liveProp = liveActions.PROPOSE ?? 0;
+    const liveAgr = liveActions.AGREE ?? 0;
+    findings.push({
+      severity: "RED",
+      classification: "Collapsed",
+      link: "Decisions",
+      message: `social.live-turn held_ground ${liveRegard.held_ground ?? 0}/${liveTurns.length} (${pct100(liveRegard.held_ground ?? 0, liveTurns.length)}%); PROPOSE=${liveProp + messageProposals} (live=${liveProp}, message=${messageProposals}) AGREE=${liveAgr + messageAgreements} (live=${liveAgr}, message=${messageAgreements}).`,
+    });
   }
   const glanceTotal = glanceFocus.person + glanceFocus.book + glanceFocus.nullFocus + glanceFocus.other;
   if (glanceTotal >= 20 && glanceFocus.nullFocus === 0) {
@@ -594,7 +608,7 @@ export function auditCapturedRun(captures = [], { modelCalls = [], applyStandIns
 
   return {
     liveTurns: liveTurns.length, glances: glanceTotal, avgBodyLines, livedCatch,
-    liveActions, liveMoments,
+    liveActions, liveMoments, messageProposals, messageAgreements,
     redCount: findings.filter((f) => f.severity === "RED").length,
     yellowCount: findings.filter((f) => f.severity === "YELLOW").length,
     findings, promptJobs, coupling, drives: driveSummary,

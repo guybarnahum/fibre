@@ -216,4 +216,23 @@ test("world:readout parses 3-word social.live-turn v21+ headers (reading regard 
     !audit.findings.some((f) => f.link === "Decisions" && f.classification === "Collapsed"),
     "1/20 (5%) held_ground on 3-word header must clear the collapsed-decisions gate",
   );
+
+  // Also verify message proposals & agreements are counted alongside live-talk PROPOSE/AGREE (split live/message).
+  const msgCaptures = [
+    ...Array.from({ length: 20 }, () => ({
+      event: "model-capture",
+      prompt: "social.live-turn@25",
+      capture: {
+        input: { liveInteraction: { body: ["Time with them has lately been good for you."] } },
+        output: { text: "nothing_new ordinary none SAY: Good to see you." },
+      },
+    })),
+    { event: "model-capture", prompt: "contact.message@4", capture: { input: {}, output: { messageText: "Meet at Unity Park?", meetingIntent: "propose" } } },
+    { event: "model-capture", prompt: "contact.message@4", capture: { input: {}, output: { messageText: "Yes, Sunday at 11.", meetingIntent: "agree" } } },
+  ];
+  const msgAudit = auditCapturedRun(msgCaptures);
+  assert.equal(msgAudit.messageProposals, 1);
+  assert.equal(msgAudit.messageAgreements, 1);
+  const decFinding = msgAudit.findings.find((f) => f.link === "Decisions");
+  assert.match(decFinding?.message ?? "", /PROPOSE=1 \(live=0, message=1\) AGREE=1 \(live=0, message=1\)/u);
 });

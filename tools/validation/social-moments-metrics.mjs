@@ -401,6 +401,65 @@ export function measureMomentsAndM1({ db, experience = null, lived = null, livin
   }
   const friendLearnedVisited = friendLearnedItems.filter((item) => item.visited).length;
 
+  // 6. Contact decisions by opener (reflection vs body) and Body-opened funnel
+  // (messaged, proposed, agreed, kept_private).
+  const emptyBucket = () => ({ opened: 0, messaged: 0, proposed: 0, agreed: 0, keptPrivate: 0 });
+  const contactBuckets = { reflection: emptyBucket(), body: emptyBucket() };
+  const contactDecisionItems = [];
+  if (tableExists(db, "thread_contact_attempts") && tableExists(db, "thread_contact_attempt_stages")) {
+    const hasOpenedBy = columnExists(db, "thread_contact_attempts", "opened_by");
+    const hasMsgs = tableExists(db, "thread_contact_messages");
+    const hasProps = tableExists(db, "thread_meeting_proposals");
+    const rows = db.prepare(`
+      SELECT a.contact_attempt_id, a.thread_id,
+        ${hasOpenedBy ? "a.opened_by" : "'reflection'"} AS opened_by,
+        s.recorded_at, s.payload_json
+        ${hasMsgs ? ", m.message_id" : ", NULL AS message_id"}
+      FROM thread_contact_attempts a
+      JOIN thread_contact_attempt_stages s
+        ON s.contact_attempt_id = a.contact_attempt_id AND s.stage = 'decision'
+      ${hasMsgs ? "LEFT JOIN thread_contact_messages m ON m.contact_attempt_id = a.contact_attempt_id" : ""}
+      WHERE s.recorded_at > ? AND s.recorded_at <= ?
+      ORDER BY s.recorded_at, a.contact_attempt_id
+    `).all(from, to);
+    const propByMsgStmt = hasProps
+      ? db.prepare("SELECT agreed_at FROM thread_meeting_proposals WHERE message_id = ? LIMIT 1")
+      : null;
+    const agreedByMsgStmt = hasProps
+      ? db.prepare("SELECT 1 FROM thread_meeting_proposals WHERE agreed_message_id = ? LIMIT 1")
+      : null;
+    for (const row of rows) {
+      if (!livingSet.has(row.thread_id)) continue;
+      if (row.recorded_at < floorFor(row.thread_id)) continue;
+      const payload = JSON.parse(row.payload_json);
+      const opened = (row.opened_by === "body" || payload?.openedBy === "body") ? "body" : "reflection";
+      const decision = String(payload?.decision ?? "unknown");
+      const messaged = row.message_id !== null && row.message_id !== undefined;
+      const propRow = messaged && propByMsgStmt ? propByMsgStmt.get(row.message_id) : undefined;
+      const proposed = propRow !== undefined;
+      const agreedViaReply = messaged && agreedByMsgStmt ? agreedByMsgStmt.get(row.message_id) !== undefined : false;
+      const agreed = Boolean(propRow?.agreed_at) || agreedViaReply;
+      const bucket = contactBuckets[opened];
+      bucket.opened += 1;
+      if (decision === "keep_private") bucket.keptPrivate += 1;
+      if (messaged) bucket.messaged += 1;
+      if (proposed) bucket.proposed += 1;
+      if (agreed) bucket.agreed += 1;
+      contactDecisionItems.push({
+        contactAttemptId: row.contact_attempt_id,
+        threadId: row.thread_id,
+        actor: shortName(row.thread_id),
+        opened,
+        decision,
+        recipientPartyId: payload?.recipientPartyId ?? null,
+        messaged,
+        proposed,
+        agreed,
+        at: row.recorded_at,
+      });
+    }
+  }
+
   const windowDays = Math.max(0.25, (Date.parse(to) - Date.parse(from)) / DAY_MS);
   const costPerThreadDay = costUsd !== null && Number.isFinite(Number(costUsd)) && livingIds.length > 0
     ? round2(Number(costUsd) / (livingIds.length * windowDays))
@@ -459,6 +518,11 @@ export function measureMomentsAndM1({ db, experience = null, lived = null, livin
       visited: friendLearnedVisited,
       items: friendLearnedItems,
     },
+    contactDecisions: {
+      reflection: contactBuckets.reflection,
+      body: contactBuckets.body,
+      items: contactDecisionItems,
+    },
     costPerThreadDay,
     gate: {
       passed: Object.values(checks).every((c) => c.pass),
@@ -474,7 +538,7 @@ function fmtWordMap(counts) {
 
 export function formatMomentsAndM1Lines(m1) {
   if (!m1) return [];
-  const { moments, warmth, appointments, toldAbout, friendVenues, costPerThreadDay, gate } = m1;
+  const { moments, warmth, appointments, toldAbout, friendVenues, contactDecisions, costPerThreadDay, gate } = m1;
   const occRate = moments.perOccasion === null ? "—" : `${moments.perOccasion.toFixed(2)}/occ`;
   const turnRate = moments.perTurn === null ? "—" : `${moments.perTurn.toFixed(2)}/turn`;
   const lines = [
@@ -495,6 +559,14 @@ export function formatMomentsAndM1Lines(m1) {
       parts.push(`agree=[${agreeList.slice(0, 6).map((a) => `${a.actor}->${a.partner}(${a.channel},w=${a.warmth.toFixed(2)},pull=${a.pull.toFixed(2)})`).join(", ")}]`);
     }
     lines.push(`  Proposal warmth: ${parts.join(" · ")}`);
+  }
+  const cdRef = contactDecisions?.reflection;
+  const cdBody = contactDecisions?.body;
+  if ((cdRef?.opened ?? 0) + (cdBody?.opened ?? 0) > 0) {
+    lines.push(
+      `  Contact decisions: reflection=${cdRef.opened} (msg=${cdRef.messaged}, prop=${cdRef.proposed}, agr=${cdRef.agreed}, priv=${cdRef.keptPrivate})`
+      + ` · body=${cdBody.opened} (msg=${cdBody.messaged}, prop=${cdBody.proposed}, agr=${cdBody.agreed}, priv=${cdBody.keptPrivate})`,
+    );
   }
   const topWarm = warmth.pairs.filter((p) => p.warmth !== 0 || p.promise > 0 || p.sharedMoments > 0).slice(0, 6);
   if (topWarm.length > 0) {
