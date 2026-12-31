@@ -14,7 +14,8 @@ const PLACES_OFFERED=24,KNOWN=64;
 export function placesToTell({livedNowStore,tellerThreadId,listenerThreadId}){
   const known=(threadId)=>livedNowStore.listKnownPublicPlaces?.(threadId,{limit:KNOWN})??[];
   const listener=new Set(known(listenerThreadId).map(place=>place.ref));
-  return known(tellerThreadId).filter(place=>!listener.has(place.ref)&&livedNowStore.getPublicPlace?.(place.ref)?.physicalVenue?.ref)
+  return known(tellerThreadId).filter(place=>!listener.has(place.ref)
+    &&(place.physicalVenue?.ref??livedNowStore.getPublicPlace?.(place.ref)?.physicalVenue?.ref))
     .slice(0,PLACES_OFFERED);
 }
 

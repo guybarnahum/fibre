@@ -85,3 +85,15 @@ test("planning: where it has itself seen someone it would like to see again is f
   assert.equal(felt.has("wpl_home"), false);
 });
 
+
+test("whom it would like to see again is looked for among its warm candidates, never among everyone it passed", async () => {
+  const { wantedPeople } = await import("../src/wanted-people.mjs");
+  let passedBy = 0, asked = null;
+  const experienceStore = { listWarmCandidateThreads:(threadId, options) => { asked = options; return []; },
+    listSeenSince:() => { passedBy += 1; return ["thr_stranger"]; } };
+  const wanted = wantedPeople({ thread:{ threadId:"thr_self" }, livedNowStore:{}, experienceStore,
+    currentSituation:{ situationId:"sit_1" }, at:AT });
+  assert.equal(wanted.size, 0);
+  assert.equal(passedBy, 0, "strangers seen in passing were read though warm candidates were at hand");
+  assert.equal(asked.before, AT, "candidates were not bounded by the moment of planning");
+});

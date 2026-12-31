@@ -6,12 +6,18 @@
 // the Mind decides whether to seek anyone out.
 import { bodyTowardPeople } from "./lived-now-regulation.mjs";
 
-const SEEN_DAYS=7,PEOPLE_PER_FRAME=4,PLACES_EACH=2;
+const SEEN_DAYS=7,PEOPLE_PER_FRAME=4,PLACES_EACH=2,CANDIDATES=12;
 
-// The Threads it has seen this past week toward whom its want for company is felt now.
+// The Threads of this past week toward whom its want for company is felt now.
+// Its warm candidates first (Gemini's read: those it shared moments or regard
+// with, then those it spoke with, newest first), so a friend is never lost
+// behind strangers seen in passing; else whoever it saw this week.
 export function wantedPeople({thread,livedNowStore,experienceStore,currentSituation,at,readCache=null}){
-  if(typeof experienceStore?.listSeenSince!=="function"||currentSituation===null||thread===null)return new Map();
-  const seen=experienceStore.listSeenSince(thread.threadId,{since:new Date(Date.parse(at)-SEEN_DAYS*86_400_000).toISOString()});
+  if(currentSituation===null||thread===null)return new Map();
+  const since=new Date(Date.parse(at)-SEEN_DAYS*86_400_000).toISOString();
+  const seen=typeof experienceStore?.listWarmCandidateThreads==="function"
+    ?experienceStore.listWarmCandidateThreads(thread.threadId,{since,before:at,limit:CANDIDATES})
+    :typeof experienceStore?.listSeenSince==="function"?experienceStore.listSeenSince(thread.threadId,{since}):[];
   const wanted=new Map();
   for(let i=0;i<seen.length;i+=PEOPLE_PER_FRAME){
     const frame=bodyTowardPeople({thread,people:seen.slice(i,i+PEOPLE_PER_FRAME).map(threadId=>({threadId,present:false,
