@@ -33,6 +33,7 @@ import { feltSocialBody } from "./interoceptive-cognition.mjs";
 import { observablePerson } from "./world-observable-person.mjs";
 import { selectDevelopedSelfEvidence } from "./interior-cognition.mjs";
 import { admitMeetingProposal, meetingContextFor } from "./appointments.mjs";
+import { admitPlacesNamed } from "./places-named.mjs";
 import { hereOf, hereRefOf } from "./place-presence.mjs";
 import { bookInHand } from "./scene-glance.mjs";
 import { recentExchanges } from "./engagement.mjs";
@@ -601,6 +602,17 @@ export async function formAcceptedEncounter(deps, {
         message: String(error?.message ?? error).slice(0, 160),
       }));
     }
+  }
+
+  // Places each named in its own words that the other did not know (M1: a
+  // venue learned from a friend). A failure loses only the learning.
+  try {
+    const learned = await admitPlacesNamed({ encounterStory, threads: [latestInitiator.thread, latestCounterparty.thread],
+      livedNowStore, modelAdapter, at });
+    if (learned.length > 0) console.log(JSON.stringify({ event: "live-social-places-learned", learned: learned.length }));
+  } catch (error) {
+    console.warn(JSON.stringify({ event: "live-social-places-learned", outcome: "failed",
+      message: String(error?.message ?? error).slice(0, 160) }));
   }
 
   const place = latestInitiator.situation.location?.kind === "place"

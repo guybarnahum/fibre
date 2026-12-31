@@ -293,6 +293,7 @@ test("pass-scoped Body read cache produces bit-for-bit identical regulation fram
     // Someone liked who is here is in the scene's Body as toward them (liking, D):
     // the same drives the Body toward people holds.
     const likedOf = (frame) => (frame?.drives ?? []).filter((item) => item.liked).map((item) => item.targetRef);
+    assert.ok(likedOf(frameUncached).length > 0, "the fixture likes no one, so the check proves nothing");
     assert.deepEqual(likedOf(frameUncached), likedOf(towardUncached));
 
     // Bit-for-bit identical Body outputs

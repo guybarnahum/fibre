@@ -503,10 +503,21 @@ export async function formPlan({
   // Its life now and where those days are spent; whether to go is its own.
   const livelihood = materializedAt === null && experienceStore
     ? livelihoodForPlanning({ experienceStore, livedNowStore, threadId }) : null;
+  // Its Body as it plans, and, when it wants company, whom it would like to
+  // see again and where it has itself seen them (liking, D): those places are
+  // always among its own, as its livelihood is (Gemini's audit, Dec 31).
+  const readCache = createBodyReadCache();
+  const frame = planningInteroception({ livedNowStore, worldStore, experienceStore, threadId, startAt, readCache });
+  const wantsCompany = (frame?.drives ?? []).some((item) => item.targetRef === "self:connection" && item.felt !== false && item.pressure > 0);
+  const planner = materializedAt === null && experienceStore && wantsCompany ? worldStore.getThread(threadId, { required: false }) : null;
+  const wanted = planner === null ? new Map() : wantedPeople({ thread: planner, livedNowStore, experienceStore,
+    currentSituation: livedNowStore.getCurrentSituation(threadId), at: startAt, readCache });
+  const seenAgain = whereSeenAgain({ experienceStore, threadId, wanted, at: startAt });
   const knownRefs = [...new Set([
     ...ordinaryPlaceRefs, startingPlace, ...guidePlaces.map((place) => place.ref),
     ...agreedAppointments.map((item) => item.placeRef),
     ...(livelihood?.placeRef ? [livelihood.placeRef] : []),
+    ...seenAgain.keys(),
   ])];
   // Books it has been reading and means to go on with, at the known places
   // where they are kept: whether to go back to one is its own choice.
@@ -527,7 +538,6 @@ export async function formPlan({
   // What each place could bring it that would be new to it (E4), World facts.
   // Share one BodyReadCache across couldBringAt (placePeople) and planningInteroception,
   // and read physicalVenue.ref from couldBringAt's own hereCache (0 extra getPublicPlace reads).
-  const readCache = createBodyReadCache();
   const hereCache = new Map();
   const visitedPlaces = materializedAt === null ? livedNowStore.visitedPlaceKeys?.(threadId) ?? null : null;
   const couldBring = materializedAt === null
@@ -550,21 +560,8 @@ export async function formPlan({
   const potential = materializedAt === null && experienceStore
     ? experiencePotentialAt({ threadId, livedNowStore, experienceStore, placeRefs, at: startAt, couldBring,
       persistence: explorationPersistence(worldStore.getThread(threadId, { required: false })), readCache }) : new Map();
-  // Whom it would like to see again, and where it has itself seen them (liking, D).
-  const planner = materializedAt === null && experienceStore ? worldStore.getThread(threadId, { required: false }) : null;
-  const wanted = planner === null ? new Map() : wantedPeople({ thread: planner, livedNowStore, experienceStore,
-    currentSituation: livedNowStore.getCurrentSituation(threadId), at: startAt, readCache });
-  const seenAgain = whereSeenAgain({ experienceStore, threadId, wanted, at: startAt });
   const { interoception, body, placesFelt: feltLately } = planningBody({
-    couldBring, potential, liveliness, seenAgain,
-    frame: planningInteroception({
-      livedNowStore,
-      worldStore,
-      experienceStore,
-      threadId,
-      startAt,
-      readCache,
-    }),
+    couldBring, potential, liveliness, seenAgain, frame,
     livedNowStore,
     threadId,
     placeRefs,
