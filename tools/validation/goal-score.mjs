@@ -915,6 +915,7 @@ export function scoreWorldRun({
         livedCatch,
         m1,
         economy,
+        checkpoint: meta?.checkpoint ?? null,
       },
     };
   } finally {
@@ -1121,8 +1122,12 @@ export function formatScorecardReport({
 }) {
   const diff = compareScorecards(baseline, scorecard);
   const g0Delta = round2(scorecard.northStar.mean - baseline.northStar.mean);
+  const cp = diagnostics?.checkpoint ?? null;
+  const haltedTag = cp?.verdict === "fail"
+    ? ` [HALTED day-${cp.day ?? 1} checkpoint: ${(cp.failed ?? []).join("; ")}]`
+    : "";
   const lines = [
-    `FIBRE GOAL SCORECARD · ${scorecard.source} (${scorecard.environment}${scorecard.gitSha ? ` · ${shortSha(scorecard.gitSha)}` : ""})`,
+    `FIBRE GOAL SCORECARD · ${scorecard.source} (${scorecard.environment}${scorecard.gitSha ? ` · ${shortSha(scorecard.gitSha)}` : ""})${haltedTag}`,
     `G0 North Star: ${fmtScore(scorecard.northStar.mean)} (${g0Delta === 0 ? "0.00" : fmtScore(g0Delta)} vs baseline) | Min: ${scorecard.northStar.minLeafId} (${fmtScore(scorecard.northStar.minLeafScore)}) | Tested: ${scorecard.northStar.tested}/${scorecard.northStar.total} | At +1.00: ${scorecard.northStar.atTarget}/${scorecard.northStar.total}`,
     "",
     "Pillars:",

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 
+import { BASELINE_GOAL_SCORECARD, normalizeGoalScorecard } from "#apps/admin-dashboard/goal-scorecard-model.mjs";
 import { installedWorldStateStorage } from "#services/world-kernel/test/support/world-state-storage-fixture.mjs";
 import { openLivedNowStore } from "#services/world-kernel/src/lived-now-store.mjs";
 import { openLivedExperienceStore } from "#services/world-kernel/src/lived-experience-store.mjs";
@@ -512,4 +513,27 @@ test("goal:score measures social moments, pair warmth, appointments, told_about 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("goal:score marks a checkpoint-halted rehearsal on its very first header line so partial runs are never mistaken for full ones", () => {
+  const baseline = normalizeGoalScorecard(BASELINE_GOAL_SCORECARD);
+  const report = formatScorecardReport({
+    scorecard: baseline,
+    baseline,
+    diagnostics: {
+      livingThreads: 8,
+      discoveries: 0,
+      modernWorksRead: 0,
+      finishedBooks: 0,
+      peerTeachings: 0,
+      coping: { totalStressors: 0, distinctPatterns: 0 },
+      checkpoint: {
+        day: 1,
+        verdict: "fail",
+        failed: ["costPerThreadDay: cost=$0.550/Thread-day (cap <=$0.42)", "pairsMet: pairsMet=0 (expected >=1)"],
+      },
+    },
+  });
+  const firstLine = report.split("\n")[0];
+  assert.match(firstLine, /^FIBRE GOAL SCORECARD .* \[HALTED day-1 checkpoint: costPerThreadDay:/u);
 });

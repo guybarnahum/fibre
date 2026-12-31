@@ -319,3 +319,24 @@ test("ensureLabCohortStartingSituations hydrates unlocated childhood homes and a
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("options and resolveCheckpointDay parse --model, --checkpoint-day, --no-checkpoint, --max-day1-cost, and --expect-day1", async () => {
+  const { options, resolveCheckpointDay } = await import("./world-fast-forward.mjs");
+  const multi = options(["--days", "5", "--model", "openai:gpt-5.6-terra", "--max-day1-cost", "0.45", "--expect-day1", "proposals>=1", "--expect-day1", "liveTurns>=4"]);
+  assert.equal(multi.model, "openai:gpt-5.6-terra");
+  assert.equal(multi.maxDay1Cost, 0.45);
+  assert.deepEqual(multi.expectDay1, ["proposals>=1", "liveTurns>=4"]);
+  assert.equal(resolveCheckpointDay(multi), 1, "multi-day runs default to a day-1 checkpoint");
+
+  const oneDay = options(["--days", "1"]);
+  assert.equal(resolveCheckpointDay(oneDay), 0, "single-day runs do not set a mid-run checkpoint");
+
+  const disabled = options(["--days", "5", "--no-checkpoint"]);
+  assert.equal(resolveCheckpointDay(disabled), 0);
+
+  const customDay = options(["--days", "5", "--checkpoint-day", "2"]);
+  assert.equal(resolveCheckpointDay(customDay), 2);
+
+  assert.throws(() => options(["--days", "3", "--checkpoint-day", "3"]), /less than --days/u);
+  assert.throws(() => options(["--days", "3", "--expect-day1", "bogus>=1"]), /unknown --expect-day1 metric/u);
+});

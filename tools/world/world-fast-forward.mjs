@@ -17,22 +17,35 @@ import { pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { traceWallClock } from "./wall-clock-trace.mjs";
 import { fastForward, virtualAlarmDriver, worldClock } from "./world-time.mjs";
+import {
+  DEFAULT_CHECKPOINT_DAY,
+  DEFAULT_MAX_DAY1_COST,
+  collectCheckpointMetrics,
+  evaluateCheckpointGate,
+  formatGateReport,
+  parseExpectations,
+} from "./rehearsal-gates.mjs";
 
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
-const USAGE = "usage: world:fast-forward -- [--days 1] [--snapshot <file> | --lab <dir>] [--label name] [--route job=provider:model] [--provider-overrides <url|file> | --assert-no-overrides <url|file>] [--policy <json>] [--living-loop-decisions] [--only <names> | --rest thr_a,thr_b] [--wake-all] [--library <file>] [--work-offers <file>] [--city-news <file>] [--judge <model>] [--max-cost 5] [--max-outage-hours 12]";
+const USAGE = "usage: world:fast-forward -- [--days 1] [--snapshot <file> | --lab <dir>] [--label name] [--model provider:model] [--route job=provider:model] [--checkpoint-day N | --no-checkpoint] [--max-day1-cost 0.42] [--expect-day1 metric>=N] [--provider-overrides <url|file> | --assert-no-overrides <url|file>] [--policy <json>] [--living-loop-decisions] [--only <names> | --rest thr_a,thr_b] [--wake-all] [--library <file>] [--work-offers <file>] [--city-news <file>] [--judge <model>] [--max-cost 5] [--max-outage-hours 12]";
 
 export function options(argv) {
-  const o = { days: 1, snapshot: null, lab: null, label: "run", routes: [], providerOverrides: null, assertNoOverrides: null, policy: null, livingLoopDecisions: false, only: [], rest: [], wakeAll: false, library: null, workOffers: null, cityNews: null, judge: null, maxCost: 5, maxOutageHours: 12 };
+  const o = { days: 1, snapshot: null, lab: null, label: "run", model: null, routes: [], checkpointDay: null, noCheckpoint: false, maxDay1Cost: DEFAULT_MAX_DAY1_COST, expectDay1: [], providerOverrides: null, assertNoOverrides: null, policy: null, livingLoopDecisions: false, only: [], rest: [], wakeAll: false, library: null, workOffers: null, cityNews: null, judge: null, maxCost: 5, maxOutageHours: 12 };
   for (let i = 0; i < argv.length; i += 1) {
     const raw = argv[i];
     if (raw === "--wake-all") { o.wakeAll = true; continue; }
     if (raw === "--living-loop-decisions") { o.livingLoopDecisions = true; continue; }
+    if (raw === "--no-checkpoint") { o.noCheckpoint = true; continue; }
     const [name, inline] = raw.split(/=(.*)/su, 2), value = inline ?? argv[++i];
     if (name === "--days") o.days = Number(value);
     else if (name === "--snapshot") o.snapshot = value;
     else if (name === "--lab") o.lab = value;
     else if (name === "--label") o.label = value;
+    else if (name === "--model") o.model = value;
     else if (name === "--route") { const [job, spec] = String(value).split(/=(.*)/su, 2); o.routes.push({ job, spec }); }
+    else if (name === "--checkpoint-day") o.checkpointDay = Number(value);
+    else if (name === "--max-day1-cost") o.maxDay1Cost = Number(value);
+    else if (name === "--expect-day1") o.expectDay1.push(String(value));
     else if (name === "--provider-overrides") o.providerOverrides = value;
     else if (name === "--assert-no-overrides") o.assertNoOverrides = value;
     else if (name === "--policy") o.policy = value;
@@ -55,9 +68,20 @@ export function options(argv) {
   if (o.only.length > 0 && (o.rest.length > 0 || o.wakeAll)) {
     throw new TypeError("--only cannot be combined with --rest or --wake-all");
   }
+  if (o.checkpointDay !== null && (!Number.isFinite(o.checkpointDay) || o.checkpointDay < 0 || o.checkpointDay >= o.days)) {
+    throw new TypeError("--checkpoint-day must be >= 0 and less than --days");
+  }
+  if (!(o.maxDay1Cost > 0)) throw new TypeError("--max-day1-cost must be positive");
+  parseExpectations(o.expectDay1);
   if (!(o.days > 0 && o.days <= 14) || !(o.maxCost > 0) || !(o.maxOutageHours >= 0) || !/^[a-z0-9-]{1,40}$/u.test(o.label)
     || o.routes.some(({ job, spec }) => !job || !spec)) throw new TypeError(USAGE);
   return o;
+}
+
+export function resolveCheckpointDay(o) {
+  if (o.noCheckpoint || o.raw) return 0;
+  if (o.checkpointDay !== null && o.checkpointDay !== undefined) return o.checkpointDay;
+  return o.days > 1 ? DEFAULT_CHECKPOINT_DAY : 0;
 }
 
 // Seed a rehearsal fixture of ordinary civic news items into `world_city_news`
@@ -417,6 +441,13 @@ async function main(argv) {
       .resolveEffectiveServiceDeployment(manifest, "world-kernel", liveOverrides)
     : resolveServiceDeployment(manifest, "world-kernel");
   const integrations = { ...effectiveService.integrations };
+  if (o.model !== null) {
+    const parsed = parseModelSpec(o.model);
+    const override = reasoningIntegrationFor(parsed.provider, parsed.model, { maxOutputTokens: 8000, ...parsed.settings });
+    for (const port of ["livedNow", "encounter", "dignityGuardian"]) {
+      if (integrations[port]) integrations[port] = override;
+    }
+  }
   for (const { job, spec } of o.routes) {
     const parsed = parseModelSpec(spec);
     integrations[job] = reasoningIntegrationFor(parsed.provider, parsed.model, { maxOutputTokens: 8000, ...parsed.settings });
@@ -434,12 +465,13 @@ async function main(argv) {
 
   const events = createWriteStream(join(dir, "events.jsonl"));
   let calls = 0, cost = 0, failures = 0, bodyFaults = 0;
-  const jobs = {}, endings = {};
+  const jobs = {}, endings = {}, modelCalls = [];
   const log = (line) => {
     const text = typeof line === "string" ? line : JSON.stringify(line);
     events.write(`${text}\n`);
     if (!text.startsWith('{"event":"model-call"')) return;
     const call = JSON.parse(text);
+    modelCalls.push(call);
     availability.see(call);
     calls += 1;
     const price = callCost(PRICES, costOf, call) ?? 0;
@@ -567,6 +599,7 @@ async function main(argv) {
     console.log(`World ${meta.env} at ${startedAt} (snapshot ${String(meta.gitSha).slice(0, 7)}) · ${o.days} day${o.days === 1 ? "" : "s"} · ${before.living.length} living Threads · livingLoopDecisions=${effectivePolicy.livingLoopDecisions === true ? "on" : "off"}`);
     if (meta.labDir) console.log(`  lab copy: ${meta.labDir}`);
     for (const thread of before.living) console.log(`  ${thread.name} · ${thread.urges}`);
+    if (o.model !== null) console.log(`  model override: ${o.model}`);
     for (const { job, spec } of o.routes) console.log(`  ${job} thinks with ${spec}`);
     if (o.policy !== null || o.livingLoopDecisions) console.log("  organism policy overridden");
 
@@ -600,12 +633,32 @@ async function main(argv) {
       console.log(`  work-offers loaded: ${o.workOffers} (${schedule.openBriefs?.length ?? 0} open briefs, ${schedule.offers?.length ?? 0} direct offers · buyer judge ${buyerJudgeAdapter.model})`);
     }
 
+    const checkpointDay = resolveCheckpointDay(o);
+    const checkpointMs = checkpointDay > 0 && o.days > checkpointDay
+      ? Date.parse(startedAt) + checkpointDay * 86_400_000 : null;
+    const expectations = parseExpectations(o.expectDay1);
+    let checkpointResult = null;
     let lastHour = null;
     result = await fastForward({ runtime, alarm, clock, endMs,
       shouldStop: () => cost >= o.maxCost ? `spending cap $${o.maxCost} reached`
-        : availability.reason !== null ? `models unavailable: ${availability.reason}` : null,
+        : availability.reason !== null ? `models unavailable: ${availability.reason}`
+          : checkpointResult?.verdict === "fail" ? `day-${checkpointDay} checkpoint failed: ${checkpointResult.failed.join("; ")}`
+            : null,
       onPass: async ({ passes, at }) => {
         if (economy !== null) await economy.tickAt(at);
+        // Evaluate the simulated-time checkpoint once World time reaches Hour 24
+        // (and after any model-outage wait during this pass has settled).
+        if (checkpointMs !== null && checkpointResult === null && Date.parse(at) >= checkpointMs) {
+          const cpMetrics = collectCheckpointMetrics({
+            sqlitePath: path, from: startedAt, to: at, living: before.living, jobs, cost,
+            failures, bodyFaults, wallClockReads: trace.sites(), modelCalls,
+            economySummary: economy === null ? null : await economy.summary(),
+          });
+          checkpointResult = evaluateCheckpointGate(cpMetrics, {
+            day: checkpointDay, maxDay1Cost: o.maxDay1Cost, expectations,
+          });
+          console.log(`\n${formatGateReport(`Day-${checkpointDay} checkpoint`, checkpointResult)}`);
+        }
         const hour = at.slice(0, 13);
         if (hour === lastHour) return;
         lastHour = hour;
@@ -615,6 +668,7 @@ async function main(argv) {
       } });
     economySummary = economy === null ? null : await economy.summary();
     libraryStats = library === null ? null : library.stats();
+    result = { ...result, checkpoint: checkpointResult };
   } finally {
     economy?.close();
     processes.close();
@@ -658,8 +712,9 @@ async function main(argv) {
       decisionsRecorded = Number(roCheck.prepare("SELECT COUNT(*) AS n FROM thread_decision_records WHERE at>=?").get(startedAt)?.n ?? 0);
     }
   } finally { roCheck.close(); }
-  const report = { snapshot: { at: meta.at, gitSha: meta.gitSha, ...(meta.labDir ? { labDir: meta.labDir } : {}) }, label: o.label, routes: o.routes, policy: o.policy,
+  const report = { snapshot: { at: meta.at, gitSha: meta.gitSha, ...(meta.labDir ? { labDir: meta.labDir } : {}) }, label: o.label, ...(o.model ? { model: o.model } : {}), routes: o.routes, policy: o.policy,
     effectivePolicy, decisionsRecorded,
+    ...(result.checkpoint ? { checkpoint: result.checkpoint } : {}),
     library: libraryStats === null ? null : { path: o.library, ...libraryStats },
     economy: economySummary,
     solvency,
@@ -714,6 +769,9 @@ async function main(argv) {
   console.log(`evidence: ${dir.replace(`${ROOT}/`, "")}/ (report.json, events.jsonl, world.sqlite)`);
   if (availability.reason !== null) {
     console.error(`REHEARSAL ABORTED at ${clock.iso()}: models unavailable (${availability.reason}); what it shows after that is not a life.`);
+    process.exitCode = 1;
+  } else if (result.checkpoint?.verdict === "fail") {
+    console.error(`REHEARSAL HALTED at day-${result.checkpoint.day} checkpoint (${clock.iso()}): ${result.checkpoint.failed.join("; ")}`);
     process.exitCode = 1;
   }
 }
