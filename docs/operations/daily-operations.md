@@ -1,7 +1,7 @@
 ---
 id: operations-daily-operations
 status: accepted
-last-reviewed: 2026-12-12
+last-reviewed: 2026-12-31
 canonical: false
 ---
 
@@ -51,10 +51,22 @@ Take a read-only copy of the staging World into `.fibre/snapshots/`:
 npm run world:snapshot -- --env staging
 ```
 
-Rehearse multiple simulated days locally against a snapshot and local Library (`--only` keeps a small cohort awake; `--max-cost` caps model spend):
+Rehearse multiple simulated days locally against a lab copy or snapshot and local Library. Multi-day runs (`--days > 1`) automatically run **Layer 1 Smoke** (1 day × 4 genome-spread Threads on `openai:gpt-5.6-terra`, separate `$1` cap, `-smoke` dir) followed by a simulated-time **Layer 2 Day-1 Checkpoint** on the real model before continuing seamlessly into **Layer 3 Full Run** — halting with exit `1` if Smoke or Day 1 fails:
 
 ```zsh
-npm run world:fast-forward -- --days 5 --snapshot .fibre/snapshots/<snapshot>.sqlite --only Habiba,Kaleb --label <run-label> --library .fibre/library/library.sqlite --max-cost 2.5
+npm run world:fast-forward -- --lab .fibre/genesis-lab/<lab-dir> --days 5 --living-loop-decisions --library .fibre/library/library.sqlite --label <run-label> --max-cost 15
+```
+
+Fast debug smoke only (1 day × 4 Threads, `openai:gpt-5.6-terra`, ~$0.45, ~3–4 min; override model with `--smoke-model openai:gpt-5.6-luna`):
+
+```zsh
+npm run world:fast-forward -- --lab .fibre/genesis-lab/<lab-dir> --days 5 --living-loop-decisions --library .fibre/library/library.sqlite --label <run-label> --smoke-only
+```
+
+Add targeted Day-1 expectations before paying for Days 2–5 (use `--skip-smoke` only if a smoke on the same code just passed, or `--raw` to disable both smoke and checkpoint):
+
+```zsh
+npm run world:fast-forward -- --lab .fibre/genesis-lab/<lab-dir> --days 5 --living-loop-decisions --library .fibre/library/library.sqlite --label <run-label> --max-cost 15 --expect-day1 proposals>=1
 ```
 
 Score the latest rehearsal or baseline against the Goal Tree (`G0`–`G5`) and audit prompt-cache efficiency:

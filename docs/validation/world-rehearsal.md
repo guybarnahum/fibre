@@ -1,7 +1,7 @@
 ---
 id: validation-world-rehearsal
 status: proposed
-last-reviewed: 2026-11-30
+last-reviewed: 2026-12-31
 ---
 
 # Rehearsing the World before staging
@@ -28,6 +28,28 @@ Each tier catches what the one before cannot, at a higher cost:
   - **Spending.** Every model call is priced at list price, and the run stops at `--max-cost` (default $5). The report gives cost per simulated Thread-day.
   - **Readout.** For each living Thread: moments and places (how many at home), encounters and with whom, World happenings, what it noticed, books read, and its journal entries and memories. For the run: model calls and cost by job, how conversations ended, and how the World's social chances came out. The World's records themselves stay in the run's `world.sqlite` for `thread:chain`-style reading.
   - **What differs from staging.** Nothing is fetched from the public catalogue. A library's kept books are read from its own copies; a section staging never listed (a new week's display, a shelf never passed) is filled from the books the library already keeps, by topic, so a library never empties during a run; no new book is kept. Presentation and portraits are not published.
+
+## Layered fast-reject (Smoke → Day-1 Checkpoint → Full)
+
+To catch broken plumbing, runaway job loops, or cost/cache regressions in minutes instead of spending an hour on a full multi-day run, `world:fast-forward` runs three layers by default whenever `--days > 1` (implemented in `tools/world/rehearsal-gates.mjs` and `tools/world/rehearsal-layered.mjs`):
+
+1. **Layer 1 · Smoke (`<timestamp>-<label>-smoke`, 1 day, 4 Threads):**
+   - Copies the source snapshot/lab into its own isolated run directory (never mutating the lab copy or the full run's `world.sqlite`).
+   - Uses `--smoke-model` (default `openai:gpt-5.6-terra`, ~$0.45 / ~3–4 min; override with `--smoke-model openai:gpt-5.6-luna` or any `provider:model`) and a separate `--smoke-max-cost` (default `$1`), leaving `--max-cost` for the full run.
+   - Deterministically selects up to 4 awake Threads spread across distinct `social_contact` and `exploration` urge orientations from their genomes (respecting `--only`/`--rest` when already narrowed to `≤ 4`) and logs only chosen orientations, never names.
+   - **Hard halts (exit `1`) on model-independent structural invariants only:** `failures === 0`, `bodyFaults === 0`, `wallClockReads === 0`, every awake Thread formed `≥ 1` plan and enacted `≥ 1` situation, and runaway per-Thread-day job caps (`livelihood-formation ≤ 2`, `flight-plan ≤ 5`, `consolidation ≤ 12`, `body.interoception ≤ 14`). Prompt-cache rates are logged as **`[WARN]`** only on Smoke because smaller models can have different provider cache floors.
+2. **Layer 2 · Day-1 Checkpoint (Hour 24 in simulated World time, real models):**
+   - Runs in-place inside `fastForward` on the real run (`<timestamp>-<label>`) once simulated World time reaches Day 1 (`--checkpoint-day`, default `1`) and after any model-outage wait (`waitingThroughOutages`) settles — never reading wall clock.
+   - **Hard halts (exit `1`) on:** all Layer 1 structural checks, real-model prompt-cache sanity (`world.happening ≥ 40%`, `interior.flight-plan ≥ 20%` when `calls ≥ 5`), Day-1 runaway cost cap (`--max-day1-cost`, default `$0.42/Thread-day`, while the full-run gate stays `$0.36/Thread-day`), basic pulse (`meanFelt > 0`, `livelihoods === awakeThreads`, `pairsMet ≥ 1` when `≥ 4` awake), and any optional additive `--expect-day1 "<metric><op><N>"` checks (e.g. `proposals>=1`, `liveTurns>=4`, `toldAbout>=1`).
+   - On halt, writes `report.json` (with `checkpoint: { day, at, verdict: "fail", failed, warnings, checks, metrics }`), `events.jsonl`, and `world.sqlite` in the standard `<timestamp>-<label>` layout, and exits `1` so `&& npm run goal:score` chains stop. `goal:score` stamps `[HALTED day-1 checkpoint: ...]` on its first header line so a partial run is never mistaken for a full one.
+3. **Layer 3 · Full Run (Days 2..N):**
+   - If Day 1 passes, continues seamlessly in the exact same process, SQLite DB, and warm provider prompt caches through `--days N` (zero wasted re-run of Day 1).
+
+**Flags & operator discipline:**
+- `--smoke-only` — run Layer 1 Smoke alone during rapid edit/debug loops.
+- `--expect-day1 "<metric><op><N>"` — repeatable additive Day-1 behavioral check (`proposals`, `agreed`, `kept`, `liveTurns`, `pairsMet`, `warmPairs`, `toldAbout`, `friendLearned`, `friendVisited`, `meanFelt`, `occasionMoments`, `talkMoments`, `sharedMoments`, `costPerThreadDay`, `bids`, `contracts`, `accepted`).
+- `--smoke-model <provider:model>`, `--smoke-max-cost <usd>`, `--model <provider:model>`, `--checkpoint-day <N>`, `--max-day1-cost <usd>`.
+- `--skip-smoke` — skip Layer 1 (use only when a smoke on the same code just passed); `--no-checkpoint` — disable Layer 2 only; `--raw` — disable both Smoke and Checkpoint for intentional un-gated A/B or legacy scripts. Do not pass `--raw` or `--no-checkpoint` by default.
 
 ## Goal-tree readout
 
