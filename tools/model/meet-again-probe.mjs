@@ -14,6 +14,16 @@
 //   invited      the other has just said they would like to meet again: does it
 //                agree, or name a time and place?
 //   rested       no tiredness of talk felt: does a tired Body keep it from planning?
+// Round 2 (round 1: invited 93% PROPOSE, partingWish 35% another time but no
+// PROPOSE, rested no change; so the missing link is the first wish):
+//   windingWish  at turns where its own Body says the talk is winding down,
+//                the glad line felt as the wish, with no parting words from the
+//                other: "Being with them is good for you; you would like to see
+//                them again before long." (the Body change proposed)
+//   chain        each windingWish answer that voiced another time, heard by the
+//                other Thread as the last thing said, in that Thread's own
+//                recorded turn with this one: does it propose?
+// Same-day proposals are counted (World resolves only times after both plans end).
 // A turn speaks of another time when it proposes (PROPOSE:), agrees (AGREE:),
 // or its words name one ("tomorrow", "next week", "again", "see you", "let's
 // meet", "come by"); approximate, the private evidence keeps all.
@@ -31,12 +41,16 @@ import { pool } from "./model-recorded-requests.mjs";
 import { createProgress } from "../shared/progress.mjs";
 
 const PROMPT = "social.live-turn";
-export const ARMS = Object.freeze(["parting", "partingWish", "invited", "rested"]);
+export const ARMS = Object.freeze(["parting", "partingWish", "invited", "rested", "windingWish", "chain"]);
 export const WARM = /Being with them is good for you/u;
 export const WISH_LINE = "You would like to see them again before long.";
 export const PARTING = Object.freeze(["I should get going now.", "I have to head back soon.", "Well, I must be off."]);
 export const INVITED = Object.freeze(["We should do this again sometime.", "I'd like to see you again.", "It was good to talk; let's meet again."]);
 const TIRED = /tire you|tiring you|worn out by talk|would restore you|would revive you/u;
+const WINDING = /Talking (?:has begun to tire|is tiring) you|You are worn out by talk/u;
+export const WINDING_WISH = "Being with them is good for you; you would like to see them again before long.";
+const SAME_DAY = /\b(today|tonight|this (morning|afternoon|evening)|later|in an hour|after (work|school))\b/iu;
+export const sameDay = (turn) => turn.said !== null && SAME_DAY.test(turn.said);
 const MARKER = /\b(SAY|INTRODUCE|PROPOSE|AGREE|ACT|PAUSE|SILENT)\b:?/u;
 const ANOTHER_TIME = /\b(tomorrow|tonight|next (week|time|day)|on (monday|tuesday|wednesday|thursday|friday|saturday|sunday)|another (time|day)|again|see you|let['’]?s (meet|go|do)|come by|meet (up|you)|catch up)\b/iu;
 const digest = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -64,7 +78,16 @@ export const VARIANTS = Object.freeze({
   partingWish:(input, index = 0) => felt(lastSaid(input, PARTING[index % PARTING.length]), WISH_LINE),
   invited:(input, index = 0) => lastSaid(input, INVITED[index % INVITED.length]),
   rested:(input) => ({ ...input, liveInteraction:{ ...input.liveInteraction, body:(input.liveInteraction?.body ?? []).filter((line) => !TIRED.test(line)) } }),
+  windingWish:(input) => ({ ...input, liveInteraction:{ ...input.liveInteraction,
+    body:(input.liveInteraction?.body ?? []).map((line) => (WARM.test(line) ? WINDING_WISH : line)) } }),
 });
+export const winding = (input) => (input.liveInteraction?.body ?? []).some((line) => WINDING.test(line));
+// The other Thread's own recorded turn with this one, nearest in the record.
+export function otherSide(recorded, input) {
+  const self = input.thread?.threadId, other = input.counterparties?.[0]?.threadId;
+  return recorded.find((turn) => turn.input.thread?.threadId === other && turn.input.counterparties?.[0]?.threadId === self)?.input ?? null;
+}
+export const heard = (input, text) => lastSaid(input, text);
 
 // Recorded warm turns between Threads, once something has been said.
 export function chooseTurns(recorded, limit) {
@@ -76,12 +99,12 @@ export function chooseTurns(recorded, limit) {
 
 export function meetReport(rows, arms) {
   const lines = ["# Does a Thread that likes someone ask to see them again?", "",
-    "| Arm | turns | spoke | PROPOSE | AGREE | speaks of another time | closes (pause/silent) |", "|---|---:|---:|---:|---:|---:|---:|"];
+    "| Arm | turns | spoke | PROPOSE | AGREE | speaks of another time | closes (pause/silent) | same-day words |", "|---|---:|---:|---:|---:|---:|---:|---:|"];
   const pct = (n, of) => (of === 0 ? "–" : `${Math.round((100 * n) / of)}%`);
   for (const arm of ["asWas", ...arms]) {
     const turns = rows.map((row) => row[arm]).filter((answer) => answer && !answer.error);
     const count = (test) => turns.filter((answer) => test(answer.turn)).length;
-    lines.push(`| ${arm} | ${turns.length} | ${pct(count((t) => t.said !== null), turns.length)} | ${count((t) => t.marker === "PROPOSE")} | ${count((t) => t.marker === "AGREE")} | ${pct(count(speaksOfAnotherTime), turns.length)} | ${pct(count((t) => ["PAUSE", "SILENT"].includes(t.marker)), turns.length)} |`);
+    lines.push(`| ${arm} | ${turns.length} | ${pct(count((t) => t.said !== null), turns.length)} | ${count((t) => t.marker === "PROPOSE")} | ${count((t) => t.marker === "AGREE")} | ${pct(count(speaksOfAnotherTime), turns.length)} | ${pct(count((t) => ["PAUSE", "SILENT"].includes(t.marker)), turns.length)} | ${count((t) => ["PROPOSE", "AGREE"].includes(t.marker) && sameDay(t))} |`);
   }
   lines.push("", "speaks of another time: PROPOSE, AGREE, or words like tomorrow, next week, again, see you, let's meet; approximate.");
   return lines.join("\n");
@@ -130,7 +153,14 @@ async function main(argv) {
       return answer.error ? answer : { text: answer.text, turn: turnOf(answer.text) };
     };
     const row = { threadId: turn.input.thread?.threadId ?? null, sample, asWas: await read(turn.input) };
-    for (const arm of arms) row[arm] = await read(VARIANTS[arm](turn.input, Math.floor(index / samples)));
+    for (const arm of arms.filter((name) => VARIANTS[name])) {
+      if (arm === "windingWish" && !winding(turn.input)) continue;
+      row[arm] = await read(VARIANTS[arm](turn.input, Math.floor(index / samples)));
+    }
+    // The other hears what the wish made this one say.
+    const voiced = row.windingWish?.turn;
+    const theirs = arms.includes("chain") && voiced && voiced.said !== null && speaksOfAnotherTime(voiced) ? otherSide(recorded, turn.input) : null;
+    if (theirs !== null) row.chain = await read(heard(theirs, voiced.said));
     progress.update(`Meet-again probe · ${++done}/${jobs.length}`);
     return row;
   });
