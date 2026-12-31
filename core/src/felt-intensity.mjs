@@ -38,6 +38,10 @@ export function movingDrives(frame, { concerned = new Set() } = {}) {
     // How life has been going, how worn out by talk, and the hunger for
     // company are the day's, carried from moment to moment.
     if (item.family === "mood" || item.family === "social_energy" || item.targetRef === "self:connection") continue;
+    // Liking someone, glad of them here or wanting them apart, is carried from
+    // what was lived with them before (Gemini's liking audit, Dec 30); what
+    // this moment with them does is its moment's own (moodMoved).
+    if (item.liked) continue;
     if (item.family === "attachment_proximity" && !item.attained && item.targetRef?.startsWith("person:")
       && !concerned.has(item.targetRef.slice("person:".length))) continue;
     // Knowing what to expect of someone or somewhere is the Body at rest, not

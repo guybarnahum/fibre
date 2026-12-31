@@ -418,7 +418,7 @@ export function formatWorldSocialReport(evidence,evidencePath){
       (opportunity.completedAt?" · completed "+time(opportunity.completedAt):""));
     if(opportunity.outcome==="background"){
       const witness=opportunity.decision?.salience?.bodyAtGate;
-      const contact=witness?.drives?.find(drive=>drive.family==="social_contact");
+      const contact=witness?.drives?.find(drive=>drive.family==="social_contact"&&drive.targetRef==="self:connection");
       const detail=witness===undefined?"not recorded (older World)"
         :witness===null?"Body frame unavailable"
         :contact===undefined?"no evidenced social-contact drive"

@@ -172,7 +172,7 @@ const unit=value=>Math.max(-1,Math.min(1,value));
 const developed=(positions,offset)=>!offset?positions:{...positions,gain:unit((positions?.gain??0)+offset.gain),
   feltThreshold:unit((positions?.feltThreshold??0)+offset.feltThreshold),persistence:unit((positions?.persistence??0)+offset.persistence)};
 
-const LIFE_UNKNOWN_WEIGHT=0.6;
+const LIFE_UNKNOWN_WEIGHT=0.6,LIKED_FULL=0.3; // liking: warmth at which time with someone was fully good (D, Dec 30)
 const DRAWN_TO_LIFE=new Set(["closeness","familiar_person"]);
 function feltUrges({drives,policy,urgeProjection,previousUrges=[],asOf,percept=null,sensitivity=DEFAULT_SENSITIVITY,development=null}){
   const projection=new Map((urgeProjection??[]).map(item=>[item.family,item]));
@@ -609,18 +609,17 @@ function basalDrives(percept, profile, { theirShoesAttitude = false, turnAt = EN
   }
 
   // Time-supported lack of observed reciprocal contact is a Body signal,
-  // never itself a feeling, semantic loneliness, or a consent decision.
-  if (percept.contact !== null) {
-    const contactPressure = Math.min(1, percept.contact.observedUnmetHours / 24)
-      * 0.8 * profile.sensitivity.social;
-    drives.push(drive({
-      family:"social_contact",
-      targetRef:"self:connection",
-      orientation:"approach",
-      pressure:contactPressure,
-      urgency:contactPressure,
-      evidenceRefs:[...new Set([...evidenceRefs,...percept.contact.evidenceRefs])],
-    }));
+  // never itself a feeling, semantic loneliness, or a consent decision. It has
+  // an object in the people time with whom has been good for it (liking, D,
+  // Dec 30); with one of them here, it is glad of them rather than wanting.
+  const want = percept.contact === null ? 0 : Math.min(1, percept.contact.observedUnmetHours / 24) * 0.8 * profile.sensitivity.social;
+  if (percept.contact !== null) drives.push(drive({family:"social_contact",targetRef:"self:connection",orientation:"approach",
+    pressure:want,urgency:want,evidenceRefs:[...new Set([...evidenceRefs,...percept.contact.evidenceRefs])]}));
+  for (const person of percept.liked) {
+    const share = Math.min(1, person.warmth / LIKED_FULL), pull = person.present ? 0 : want * share;
+    drives.push({...drive({family:"social_contact",targetRef:`person:${person.personRef}`,orientation:"approach",pressure:pull,
+      urgency:pull,progressError:person.present ? share : 0,attained:person.present,
+      evidenceRefs:[...new Set([...evidenceRefs,...person.evidenceRefs])]}),liked:true});
   }
 
   // The social battery: depletion is a Body signal from lived exposure, never

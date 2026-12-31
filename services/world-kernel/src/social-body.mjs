@@ -10,7 +10,7 @@ import { encountersOf, NON_MET_DOORS, normalizeEntity } from "./encounters.mjs";
 import { HAPPENINGS, TONES, TRUST_KINDS, slightOf } from "#core/src/happening.mjs";
 import { SLIGHT_GAP, expectedRegard, regardShown, stingHalfLife } from "#core/src/regard.mjs";
 export { SLIGHT_GAP, expectedRegard, regardShown, stingHalfLife };
-import { episodes, personHappenings, regardHappenings, regardShownHappenings, talkHappenings } from "./happenings.mjs";
+import { episodes, momentsTogether, personHappenings, regardHappenings, regardShownHappenings, talkHappenings } from "./happenings.mjs";
 
 const days=(from,to)=>(Date.parse(to)-Date.parse(from))/DAY_MS;
 
@@ -358,6 +358,13 @@ export function warmthOf({experienceStore,threadId,otherThreadId=null,contacts,r
   return Object.freeze({warmth:rounded(warmth),promise:rounded(promise)});
 }
 
+// A moment of the world lived with them there (ADR-0041 W3, D0, Dec 30):
+// what it felt in their company, each occasion once, by its peak and end.
+const SHARED_DAYS=60;
+const sharedMomentsOf=({experienceStore,threadId,otherThreadId,at})=>typeof experienceStore?.listSharedMoments!=="function"?[]
+  :momentsTogether(experienceStore.listSharedMoments(threadId,otherThreadId,{since:new Date(Date.parse(at)-SHARED_DAYS*DAY_MS).toISOString(),
+    before:at})).map(item=>({at:item.at,tone:item.tone}));
+
 // Faint prior warmth from hearsay (ADR-0045 §6.1 / U0: ~0.08–0.12 prior that
 // real lived talks smoothly override; never inflates safety trust).
 const HEARSAY_WARMTH=0.3;
@@ -400,7 +407,7 @@ export function regardOf({experienceStore,threadId,otherThreadId,at,trustLocus=n
   return Object.freeze({knowing:rounded(knowing),staleness:rounded(knowing*(1-current)),
     trust:rounded(lived.trust),hurt:rounded(lived.hurt),revived:lived.revived,
     ...warmthOf({experienceStore,threadId,otherThreadId,contacts,regard,
-      extraFelt:heard.map(item=>({at:item.at,tone:HEARSAY_WARMTH*item.tone})),
+      extraFelt:[...heard.map(item=>({at:item.at,tone:HEARSAY_WARMTH*item.tone})),...sharedMomentsOf({experienceStore,threadId,otherThreadId,at})],
       extraValued:teachingValued,extraPromise:teachingPromise,at,attachmentLocus}),
     status:rounded(heldOf(treatedOf(regard,standingLocus?.orientation??null),standingLocus)),
     treated:rounded(treatedOf(regard,standingLocus?.orientation??null)),
@@ -501,6 +508,17 @@ const DOOR_BOND=Object.freeze({conversation:0.2,contact:0.3,time:0.3,place:0.2,
   confidence:0.4,care:0.4,romance:0.4,commitment:0.4});
 // How it felt to be with them (affective association) deepens or thins it.
 const BOND_WARMTH=0.5;
+// Liking (D, Dec 30): those time with whom has been good for it, by its
+// warmth toward them, damped by any hurt they still cause it, and none while
+// that hurt smarts. With them it is glad of them; apart, its want for
+// company is felt toward them (core).
+const LIKED_FROM=0.1,HURT_BARS=0.2;
+export function likedOf(regards){
+  const liked=regards.map(({person,regard})=>({person,warmth:(regard.hurt??0)>=HURT_BARS?0:(regard.warmth??0)*(1-(regard.hurt??0))}))
+    .filter(item=>item.warmth>=LIKED_FROM).map(({person,warmth})=>({personRef:person.threadId,warmth:rounded(Math.min(1,warmth)),
+      present:person.present!==false,evidenceRefs:[person.evidenceRef]}));
+  return liked.length===0?{}:{liked};
+}
 export function bondOf({regard,doors}){
   const opened=Math.min(1,doors.reduce((sum,door)=>sum+(DOOR_BOND[door]??0),0));
   return rounded(Math.min(1,regard.knowing*regard.trust*opened*(1+BOND_WARMTH*(regard.warmth??0))));

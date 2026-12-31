@@ -319,7 +319,7 @@ export function createThreadContactProcess({
       const toward=feltTowardPeople(bodyTowardPeople({thread,experienceStore,memoryStore,asOf:contactAt,
         people:candidates.filter(candidate=>candidate.recipientKind==="thread")
           .map(candidate=>({threadId:candidate.partyId,evidenceRef:candidate.relationRef??candidate.partyId,
-            present:typeof candidate.here==="string"})),readCache}));
+            present:typeof candidate.here==="string"})),readCache,livedNowStore,currentSituation}));
       // Whether what it would write about goes over ground covered lately.
       const ground=await createExchangeMeaning({embedder,experienceStore,log}).sameGround({threadId:thread.threadId,at:contactAt,
         text:afterthoughts.map(item=>item.text).join(" ")});

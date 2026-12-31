@@ -48,8 +48,12 @@ const livelinessScore=(liveliness,ref)=>{
 // Unlearned prior chance cues are capped to the top `maxChancePlaces` (default 3)
 // ranked by potential, active programme (`on_today`), and public liveliness so
 // the search cue singles out promising places instead of tagging half the map.
+// Where it has itself seen someone it would like to see again (liking, D, Dec 30).
+const SEEN_HERE=Object.freeze(["Someone you would like to see again has been here when you were.",
+  "People you would like to see again have been here when you were."]);
 export function feltOnPlaces(regulationFrame,{
   places=[],
+  seenAgain=new Map(),
   visits=new Map(),
   couldBring=new Map(),
   potential=new Map(),
@@ -84,7 +88,9 @@ export function feltOnPlaces(regulationFrame,{
     const answers=chance===null?[]:(couldBring.get(ref)??[])
       .filter(kind=>COULD_BRING_LINE[kind]!==undefined&&(hungry==="any"||COULD_BRING_FLAVOUR[kind]===hungry))
       .map(kind=>COULD_BRING_LINE[kind]);
+    const seen=seenAgain.get(ref)??0;
     const lines=[
+      ...(seen===0?[]:[SEEN_HERE[seen>1?1:0]]),
       ...(weary===null?[]:times>=3?["You have been here again and again lately."]:times===0?["Somewhere you have not been lately."]:[]),
       ...(chance===null?[]:[chance]),...answers,
     ];

@@ -292,7 +292,7 @@ const OPAQUE_ID_RX = /\b(?:[a-z][a-z0-9]{1,11}_)?[0-9a-f]{20,64}\b/gu;
 // Matches both 3-word headers (social.live-turn v21+: reading regard moment ACTION)
 // and legacy 2-word headers (v20 and earlier: reading regard ACTION).
 const LIVE_TURN_RX = /^\s*(\S+)\s+(\S+)(?:\s+(\S+))?\s+(SAY|INTRODUCE|PROPOSE|AGREE|ACT|PAUSE|SILENT|LEAVE)\b/u;
-const WARM_LINE_RX = /good spirits|high spirits|going well|at ease|value you|warm|lit you up|satisfaction|lifted|good to see|joy|lighter today/iu;
+const WARM_LINE_RX = /good spirits|high spirits|going well|at ease|value you|warm|lit you up|satisfaction|lifted|good to see|joy|lighter today|good for you|see them again/iu;
 const PRESSURE_LINE_RX = /tire|worn out|had enough|hungry|wary|hurt|stung|grated|soured|short on patience|under your skin|little here|not give you|alone would restore|without having to talk/iu;
 const DISENGAGE_LINE_RX = /tire|worn out|had enough|wary|hurt|stung|short on patience|under your skin|alone would restore|without having to talk/iu;
 const POSITIVE_NOVELTY_LINE_RX = /lit you up|has lifted you|deeply satisfying/iu;

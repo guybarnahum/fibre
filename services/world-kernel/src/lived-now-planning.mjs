@@ -37,6 +37,7 @@ import { booksToContinueAt } from "./scene-glance.mjs";
 import { programSittings } from "./venue-schedule.mjs";
 import { livelihoodForPlanning } from "./thread-livelihood.mjs";
 import { unboundContext } from "./live-world-place.mjs";
+import { wantedPeople, whereSeenAgain } from "./wanted-people.mjs";
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 export const FORWARD_PLAN_MS = 12 * 60 * 60 * 1000;
@@ -447,7 +448,7 @@ const explorationPersistence = (thread) => thread === null ? 0 : socialBodyLoci(
 // The Body as the day is planned (Body-drives plan C3): its signals, its
 // own words, and how each place it could go is felt, from where World has
 // enacted it lately.
-function planningBody({ frame, livedNowStore, threadId, placeRefs, couldBring, potential, liveliness = new Map() }) {
+function planningBody({ frame, livedNowStore, threadId, placeRefs, couldBring, potential, liveliness = new Map(), seenAgain = new Map() }) {
   if (frame === null) return { interoception: null, body: [], placesFelt: new Map() };
   const visits = new Map();
   for (const situation of livedNowStore.listRecentSituations?.(threadId, { limit: 16 }) ?? []) {
@@ -457,7 +458,7 @@ function planningBody({ frame, livedNowStore, threadId, placeRefs, couldBring, p
   return {
     interoception: projectInteroception(frame),
     body: feltSocialBody(frame),
-    placesFelt: feltOnPlaces(frame, { places: placeRefs, visits, couldBring, potential, liveliness }),
+    placesFelt: feltOnPlaces(frame, { places: placeRefs, visits, couldBring, potential, liveliness, seenAgain }),
   };
 }
 
@@ -549,8 +550,13 @@ export async function formPlan({
   const potential = materializedAt === null && experienceStore
     ? experiencePotentialAt({ threadId, livedNowStore, experienceStore, placeRefs, at: startAt, couldBring,
       persistence: explorationPersistence(worldStore.getThread(threadId, { required: false })), readCache }) : new Map();
+  // Whom it would like to see again, and where it has itself seen them (liking, D).
+  const planner = materializedAt === null && experienceStore ? worldStore.getThread(threadId, { required: false }) : null;
+  const wanted = planner === null ? new Map() : wantedPeople({ thread: planner, livedNowStore, experienceStore,
+    currentSituation: livedNowStore.getCurrentSituation(threadId), at: startAt, readCache });
+  const seenAgain = whereSeenAgain({ experienceStore, threadId, wanted, at: startAt });
   const { interoception, body, placesFelt: feltLately } = planningBody({
-    couldBring, potential, liveliness,
+    couldBring, potential, liveliness, seenAgain,
     frame: planningInteroception({
       livedNowStore,
       worldStore,

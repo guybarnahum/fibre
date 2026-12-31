@@ -9,15 +9,8 @@ import { selectRegulationAttention } from "#core/src/regulation-attention.mjs";
 import { HAPPENINGS } from "#core/src/happening.mjs";
 import { momentsTogether } from "./happenings.mjs";
 import { bodyLevel, HOUR_MS, inheritedHalfLife } from "#core/src/body-level.mjs";
-import {
-  assessFlightPlanPresence,
-  observationFromCurrentSituation,
-} from "./flight-plan-regulation.mjs";
-import {
-  feltPlaceAmbience,
-  interpretIntrinsicRegulation,
-  projectInteroception,
-} from "./interoceptive-cognition.mjs";
+import { assessFlightPlanPresence, observationFromCurrentSituation } from "./flight-plan-regulation.mjs";
+import { feltPlaceAmbience, interpretIntrinsicRegulation, projectInteroception } from "./interoceptive-cognition.mjs";
 import { regulationOrganismTrace } from "./regulation-cycle.mjs";
 import { wearinessOf } from "./engagement.mjs";
 import { latelyLivedByFamily, othersInMind, vicariousMoodMoments } from "./vicarious.mjs";
@@ -27,7 +20,7 @@ import { livedOut } from "./lived-out.mjs";
 import { repeatedGroundName } from "./repeated-ground.mjs";
 import { standingPercept } from "#core/src/regard.mjs";
 import { inheritedLocus } from "#core/src/inherited-locus.mjs";
-import { bondOf, conversationDepletion, longingOf, missingMoments, moodOf, READING_DOORS, regardOf, regardOfOther, reunionJoy, selfStanding,
+import { bondOf, conversationDepletion, likedOf, longingOf, missingMoments, moodOf, READING_DOORS, regardOf, regardOfOther, reunionJoy, selfStanding,
   socialEnergyEvidence } from "./social-body.mjs";
 import {
   classifyExplorationContinuity,
@@ -406,7 +399,7 @@ function peoplePercept({thread,people=[],experienceStore,livedNowStore=null,memo
     evidenceRefs:[...new Set(regards.map(({person})=>person.evidenceRef))],
     trust:regards.map(({person,regard})=>({personRef:person.threadId,trust:regard.trust,
       hurt:regard.hurt,revived:regard.revived,evidenceRefs:[person.evidenceRef]})),
-    ...(bonds.length===0?{}:{bonds}),
+    ...(bonds.length===0?{}:{bonds}),...likedOf(regards),
     ...(memoryJoy.length===0?{}:{memoryJoy}),
     ...(standing.people.length===0?{}:{standingPeople:standing.people}),
     ...(standing.triggers.length===0?{}:{urgeTriggers:standing.triggers}),
@@ -671,15 +664,18 @@ export function socialBodyBeforeTalk({thread,otherThreadId,experienceStore,asOf,
 
 // How this Thread's Body takes the people it perceives now: how far it
 // trusts each, and curiosity toward anyone it hardly knows.
-export function bodyTowardPeople({thread,people,experienceStore,livedNowStore=null,memoryStore=null,asOf,readCache=null}){
+export function bodyTowardPeople({thread,people,experienceStore,livedNowStore=null,memoryStore=null,asOf,readCache=null,currentSituation=null}){
   const cache=readCache??createBodyReadCache();
   const store=cachedExperienceStore(experienceStore,cache);
   const self=selfOf({thread,experienceStore:store,at:asOf,readCache:cache});
   const percept=peoplePercept({thread,people,experienceStore:store,livedNowStore,memoryStore,at:asOf,self,readCache:cache});
   if(percept===null)return null;
   const {standingPeople,urgeTriggers,memoryJoy:_mj,...rest}=percept;
+  // Apart from someone it likes, its want for company is felt toward them (liking, D, Dec 30).
+  const contact=currentSituation===null||livedNowStore===null||!people.some(person=>person.present===false)?null
+    :socialContactEvidenceForLivedHistory({threadId:thread.threadId,currentSituation,livedNowStore,experienceStore:store,asOf,thread,readCache:cache});
   return evaluateIntrinsicRegulation({threadId:thread.threadId,where:"toward people",
-    perceptFrame:{asOf,...rest,...standingFrame({self:null,people:{standingPeople,urgeTriggers}})},
+    perceptFrame:{asOf,...rest,...(contact===null?{}:{contact}),...standingFrame({self:null,people:{standingPeople,urgeTriggers}})},
     runtimeBaselines:thread.genome?.runtimeBaselines??{},
     urgeProjection:thread.genome?.urgeProjection??null,
     organismPolicy,

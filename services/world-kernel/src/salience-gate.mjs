@@ -6,6 +6,9 @@ import {
   assertPlainObject,
 } from "./persistence-common.mjs";
 
+// Glad of someone liked from this far toward full (as GLAD_FROM in interoceptive-cognition).
+const GLAD_FROM = 0.3;
+
 function observedEventInvolves(event, subjectRefs) {
   if (typeof event?.counterpartyThreadId === "string") {
     return subjectRefs.has(event.counterpartyThreadId);
@@ -99,10 +102,13 @@ export function evaluateSalience({ opportunity, situatedPercept, regulationFrame
   // Body to people (curiosity about them, missing them, where it stands with
   // them): worth considering, never an obligation to approach. Wariness keeps
   // away and earns nothing here.
+  // Someone it likes, here: glad of them, which presses nothing (liking, D;
+  // Gemini's audit, Dec 30) yet is worth noticing as any pull is.
   const legacyPull = (drive) => drive.attained ? drive.pressure >= 0.05 : drive.felt !== false && drive.pressure > 0;
+  const gladOf = (drive) => drive.liked === true && drive.attained === true && drive.felt !== false && (drive.progressError ?? 0) >= GLAD_FROM;
   const towardPresent = drives.filter((drive) => subjectRefs.has(personOf(drive))
     && drive.orientation === "approach" && directedAtPeople(drive)
-    && (drive.pressing === undefined ? legacyPull(drive) : drive.pressing));
+    && (gladOf(drive) || (drive.pressing === undefined ? legacyPull(drive) : drive.pressing)));
   if (towardPresent.length > 0) anchors.push("felt_toward_person");
   // Its own need for company, when it presses.
   const socialContact = drives.find((drive) => drive.family === "social_contact"

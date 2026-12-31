@@ -367,6 +367,14 @@ const SHARE=Object.freeze([[0.1,null],[0.3,"Something you came across is still w
 const ON_YOUR_MIND=({title,heard=false,subjects})=>title===null&&heard
   ?`What you heard lately is on your mind${subjects.length?`: ${subjects.join(", ")}`:""}.`
   :`It is "${title}" on your mind${subjects.length?`: ${subjects.join(", ")}`:""}.`;
+// Liking (D, Dec 30): how the want for company is felt toward someone time
+// with whom has been good for it, and, with them, being glad of them.
+const SEE_AGAIN=Object.freeze([
+  [0.15,"Time with them has been good for you; you would not mind seeing them again."],
+  [0.4,"Time with them has been good for you; you would like to see them again."],
+  [1.01,"Time with them has been good for you; you want to see them again soon."],
+]);
+const GLAD_OF="Being with them is good for you.",GLAD_FROM=0.3;
 // What time with them has lately been for this Body (Article XIV: the catch, not the new).
 const PROMISING="Time with them has lately been good for you.";
 // Mastery (ADR-0041): the satisfaction of going deeper.
@@ -512,6 +520,12 @@ export function feltTowardPeople(regulationFrame){
     felt.set(person,[...(felt.get(person)??[]),line]);
   };
   for(const item of regulationFrame?.drives??[]){
+    // Liking (D, Dec 30): with them, glad of them; apart, wanting to see them again.
+    if(item.liked&&item.felt!==false){
+      const line=item.attained?(item.progressError>=GLAD_FROM?GLAD_OF:null):item.pressure>0?band(SEE_AGAIN,item.pressure):null;
+      if(line!==null)add(item,line);
+      continue;
+    }
     if(item.targetRef?.startsWith("person:")&&item.family==="standing"){
       const stands=STANDS(item.status??0);
       if(stands!==null)add(item,stands);
@@ -726,6 +740,8 @@ const LIVE_BODY_RULES=Object.freeze([
   {kind:"battery",priority:100,rx:/Talking (?:has begun to tire|is tiring) you|You are worn out by talk/u},
   {kind:"restore",priority:95,rx:/would restore you\.|would revive you/u},
   {kind:"weary",priority:90,rx:/You have had enough of /u},
+  // Liking (D, Dec 30): glad of them, held level with the unease it would otherwise lose to.
+  {kind:"liked",priority:89,rx:/Being with them is good for you|you would not mind seeing them again|like to see them again|want to see them again soon/u},
   {kind:"stung",priority:88,rx:/stung|slight|short on patience|under your skin|do not give you the regard|count for little|hurts|guarded|not quite at ease|holds back with them|blown hot and cold|You brace around them|raises heat in you|go cool and want distance|keep things calm rather than clash|steer the talk somewhere else|tug at your conscience|sits heavily/u},
   // Curiosity about the person in front of it (talk-life probe, Dec 23): ranked
   // below tiredness, wanting to leave and unease it never reached a live turn

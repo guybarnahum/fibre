@@ -275,6 +275,21 @@ function normalizeBonds(value) {
   });
 }
 
+// People time with whom has been good for this Thread (liking, D, Dec 30),
+// as World measured it: its warmth toward each (damped by any hurt), and
+// whether they are here now.
+function normalizeLiked(value) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > 8) throw new TypeError("perceptFrame.liked must list at most eight people");
+  return value.map((person, index) => {
+    const name = `perceptFrame.liked[${index}]`;
+    plainObject(name, person);
+    if (typeof person.present !== "boolean") throw new TypeError(`${name}.present must be boolean`);
+    return { personRef: nonEmpty(`${name}.personRef`, person.personRef), warmth: unit(`${name}.warmth`, person.warmth),
+      present: person.present, evidenceRefs: normalizeRefs(`${name}.evidenceRefs`, person.evidenceRefs) };
+  });
+}
+
 // Others this Thread has in mind (their shoes, ADR-0043 / ADR-0052): what is
 // happening or just happened to someone it knows of, as World measured it, felt
 // through the family its own life would feel it through; the size is signed
@@ -483,6 +498,7 @@ export function normalizePerceptFrame(value) {
     socialEnergy: normalizeSocialEnergy(value.socialEnergy),
     trust: normalizeTrust(value.trust),
     bonds: normalizeBonds(value.bonds),
+    liked: normalizeLiked(value.liked),
     standing: normalizeStanding(value.standing),
     others: normalizeOthers(value.others),
     provocation: normalizeProvocation(value.provocation),
