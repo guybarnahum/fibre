@@ -93,6 +93,8 @@ export async function journeyBy({ threadId, fromRef, toRef, way, city, at, lived
 }
 
 const minutes = (ms) => Math.max(1, Math.round(ms / MINUTE));
+const meetingThere = (n, item) => item === null || item === undefined ? ""
+  : `Stop ${n} is at ${item.placeName}, where the Thread agreed to meet ${item.with} at ${item.startsAt}. `;
 
 // World enacts each journey the plan names: the Thread sets off when the stop
 // before ends and the next stop starts on arrival, unless it left more time.
@@ -100,8 +102,11 @@ const minutes = (ms) => Math.max(1, Math.round(ms / MINUTE));
 // Thread to replan. A way the city does not have, or a journey World cannot
 // time, leaves the Thread's own timing as it was.
 // A stop held to its time (accepted work) is never moved: a journey that would
-// make it late is refused the same way.
-export async function enactJourneys({ threadId, stops, ways, city, at, livedNowStore, cache = null, folds = () => false, fixed = () => false }) {
+// make it late is refused the same way. A refusal also says when to leave to
+// arrive as the stop starts, and names a meeting the Thread agreed to there
+// (m1 appointment probe, Jan 1: told only "leave earlier", the replan dropped it).
+export async function enactJourneys({ threadId, stops, ways, city, at, livedNowStore, cache = null, folds = () => false, fixed = () => false,
+  meeting = () => null }) {
   if (city === null) return stops;
   for (let i = 1; i < stops.length; i += 1) {
     const previous = stops[i - 1], next = stops[i];
@@ -111,11 +116,20 @@ export async function enactJourneys({ threadId, stops, ways, city, at, livedNowS
     const journey = await journeyBy({ threadId, fromRef: previous.physicalPlaceRef, toRef: next.physicalPlaceRef, way, city, at, livedNowStore, cache });
     if (journey === null) continue;
     const arrives = Date.parse(previous.endAt) + journey.ms;
-    const late = fixed(next) ? arrives > Date.parse(next.startAt) : arrives >= Date.parse(next.endAt);
+    // A stop planned to be there by an agreed meeting that the journey would
+    // make late is refused like held work: moved silently, the Thread never
+    // learns it is late (m1-gate-8: planned 07:00, walked in at 07:36).
+    const meets = meeting(next) ?? null;
+    const lateForMeeting = meets !== null && Date.parse(next.startAt) <= Date.parse(meets.startsAt) && arrives > Date.parse(meets.startsAt);
+    const late = lateForMeeting || (fixed(next) ? arrives > Date.parse(next.startAt) : arrives >= Date.parse(next.endAt));
     if (late) {
+      const by = lateForMeeting ? meets.startsAt : next.startAt;
       throw invalidFlightPlanTravel(`Getting from stop ${i} to stop ${i + 1} ${way.name} takes about ${minutes(journey.ms)} minutes, `
         + `so leaving at ${previous.endAt} the Thread would arrive at ${new Date(arrives).toISOString()}, `
-        + `${fixed(next) ? `after stop ${i + 1} must start at ${next.startAt}` : `after stop ${i + 1} ends at ${next.endAt}`}. `
+        + `${lateForMeeting ? `after the meeting there starts at ${meets.startsAt}`
+          : fixed(next) ? `after stop ${i + 1} must start at ${next.startAt}` : `after stop ${i + 1} ends at ${next.endAt}`}. `
+        + `To arrive by ${by}, it would leave by ${new Date(Date.parse(by) - journey.ms).toISOString()}. `
+        + meetingThere(i + 1, meets)
         + "Leave earlier, go another way, or stay where you are.");
     }
     if (arrives > Date.parse(next.startAt)) next.startAt = new Date(arrives).toISOString();

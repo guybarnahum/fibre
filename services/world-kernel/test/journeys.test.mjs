@@ -76,3 +76,43 @@ test("World enacts the journey: the next stop starts on arrival; a stop it would
   await ride(unnamed, ["", "a flying carpet"]);
   assert.equal(unnamed[1].startAt, "2026-12-22T05:00:00.000Z", "a way the city does not have was timed");
 });
+
+test("a refused journey says when to leave to arrive, and names a meeting agreed there", async () => {
+  const known = facts();
+  known.recordJourney({ fromRef: "wpl_kirkos", toRef: "wpl_merkato", wayClass: "foot", ms: 75 * 60_000, source: { provider: "google-routes" }, askedAt: AT });
+  const stop = (ref, startAt, endAt) => ({ physicalPlaceRef: ref, startAt, endAt, travelFromPrevious: null });
+  const { configureJourneys } = await import("../src/journeys.mjs");
+  configureJourneys({ facts: known, route: null });
+  const short = () => [stop("wpl_home", "2026-12-22T02:30:00.000Z", "2026-12-22T05:00:00.000Z"), stop("wpl_merkato", "2026-12-22T05:00:00.000Z", "2026-12-22T06:00:00.000Z")];
+  try {
+    await assert.rejects(enactJourneys({ threadId: "t", stops: short(), ways: ["", "on foot"], city, at: AT, livedNowStore }),
+      (error) => /To arrive by 2026-12-22T05:00:00.000Z, it would leave by 2026-12-22T03:45:00.000Z\./u.test(error.message)
+        && !/agreed to meet/u.test(error.message));
+    const meeting = (next) => next.physicalPlaceRef === "wpl_merkato"
+      ? { placeName: "the market café", with: "a friend", startsAt: "2026-12-22T05:00:00.000Z" } : null;
+    await assert.rejects(enactJourneys({ threadId: "t", stops: short(), ways: ["", "on foot"], city, at: AT, livedNowStore, meeting }),
+      (error) => /Stop 2 is at the market café, where the Thread agreed to meet a friend at 2026-12-22T05:00:00.000Z\. Leave earlier/u.test(error.message));
+  } finally { configureJourneys({}); }
+});
+
+test("a journey that would make the Thread late for a meeting it planned to be on time for is refused, not moved", async () => {
+  const known = facts();
+  known.recordJourney({ fromRef: "wpl_kirkos", toRef: "wpl_merkato", wayClass: "foot", ms: 36 * 60_000, source: { provider: "google-routes" }, askedAt: AT });
+  const stop = (ref, startAt, endAt) => ({ physicalPlaceRef: ref, startAt, endAt, travelFromPrevious: null });
+  const meeting = (next) => next.physicalPlaceRef === "wpl_merkato"
+    ? { placeName: "the market café", with: "a friend", startsAt: "2026-12-22T07:00:00.000Z" } : null;
+  const day = (startAt) => [stop("wpl_home", "2026-12-22T05:00:00.000Z", "2026-12-22T07:00:00.000Z"), stop("wpl_merkato", startAt, "2026-12-22T09:30:00.000Z")];
+  const { configureJourneys } = await import("../src/journeys.mjs");
+  configureJourneys({ facts: known, route: null });
+  try {
+    await assert.rejects(enactJourneys({ threadId: "t", stops: day("2026-12-22T07:00:00.000Z"), ways: ["", "on foot"], city, at: AT, livedNowStore, meeting }),
+      (error) => error.fibreReason === "flight_plan_travel_infeasible"
+        && /would arrive at 2026-12-22T07:36:00\.000Z, after the meeting there starts at 2026-12-22T07:00:00\.000Z\. To arrive by 2026-12-22T07:00:00\.000Z, it would leave by 2026-12-22T06:24:00\.000Z\./u.test(error.message));
+    const late = day("2026-12-22T07:40:00.000Z");
+    await enactJourneys({ threadId: "t", stops: late, ways: ["", "on foot"], city, at: AT, livedNowStore, meeting });
+    assert.equal(late[1].startAt, "2026-12-22T07:40:00.000Z", "a Thread that chose to come late is its own choice");
+    const plain = day("2026-12-22T07:00:00.000Z");
+    await enactJourneys({ threadId: "t", stops: plain, ways: ["", "on foot"], city, at: AT, livedNowStore });
+    assert.equal(plain[1].startAt, "2026-12-22T07:36:00.000Z", "with no meeting there, the stop starts on arrival as before");
+  } finally { configureJourneys({}); }
+});

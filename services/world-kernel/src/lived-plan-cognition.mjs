@@ -689,7 +689,8 @@ export async function formPersonalLivedPlan({
   const livedNowStore=sourceStores?.livedNowStore??null;
   await enactJourneys({threadId,stops,ways:discovery.stops.map(stop=>String(stop.wayOfGoing??"").trim()),city,at:authoredAt,livedNowStore,cache:placeCache,
     folds:(previous,next)=>walkFolds({threadId,fromRef:previous.physicalPlaceRef,toRef:next.physicalPlaceRef,availableMs:0,livedNowStore,cache:placeCache})!==null,
-    fixed:(stop)=>workCommitments.some(item=>item.startAt===stop.startAt&&item.endAt===stop.endAt)});
+    fixed:(stop)=>workCommitments.some(item=>item.startAt===stop.startAt&&item.endAt===stop.endAt),
+    meeting:(stop)=>agreedAppointments.find(item=>item.placeRef===stop.physicalPlaceRef)??null});
   checkPlanTravel({threadId,stops,livedNowStore,cache:placeCache});
   if (stops[0].startAt !== authoredAt) {
     throw new TypeError("personal plan cognition must cover the horizon start");
