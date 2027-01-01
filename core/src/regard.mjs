@@ -18,7 +18,7 @@ export const stingHalfLife = (standingLocus) => inheritedHalfLife(STING_HALF_LIF
 const liftOf = (act) => HAPPENINGS[act]?.self?.lift;
 // The sting an act leaves is the act's own (core/src/happening.mjs).
 const stingOf = (act) => HAPPENINGS[act]?.self?.sting;
-const rounded = (value) => Math.round(value * 1e6) / 1e6;
+const rounded = (value) => Math.round(value * 1e6) / 1e6 || 0; // never -0 (m1-gate-5)
 
 // The regard this Body expects from a person: more from one it feels below
 // it, more from one it is close to, more when it feels it counts here.

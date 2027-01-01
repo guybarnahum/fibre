@@ -15,3 +15,10 @@ test("a Body signal that rounds to nothing is 0, never -0", () => {
     }
   }
 });
+
+test("a drive carrying -0 reaches the frame as 0, not as a fault and not as -0", async () => {
+  const { withoutFaults } = await import("../src/regulation-faults.mjs");
+  const { drives, faults } = withoutFaults([{ family:"mood", targetRef:"self:mood", pressure:0, urgency:0, progressError:-0, predictionError:0 }], {});
+  assert.equal(faults.length, 0);
+  assert.ok(Object.is(drives[0].progressError, 0));
+});

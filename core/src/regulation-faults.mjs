@@ -19,9 +19,14 @@ const slice = (value) => {
   return text === undefined ? null : text.length > MAX_INPUT_CHARS ? `${text.slice(0, MAX_INPUT_CHARS)}…` : text;
 };
 
+// -0 is a number that rounds to nothing: passed on as 0, never a fault and
+// never through (m1-gate-5, Jan 1: -0 blocked a Thread's planning while no
+// fault was named).
+const unsigned = (item) => (NUMBERS.some((key) => Object.is(item[key], -0))
+  ? { ...item, ...Object.fromEntries(NUMBERS.filter((key) => Object.is(item[key], -0)).map((key) => [key, 0])) } : item);
 export function withoutFaults(drives, percept) {
   const faults = [];
-  const sound = drives.filter((item) => {
+  const sound = drives.map(unsigned).filter((item) => {
     const bad = NUMBERS.filter((key) => !Number.isFinite(item[key]));
     if (bad.length === 0) return true;
     const input = item.vicarious ? "others" : INPUTS[item.family] ?? null;

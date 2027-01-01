@@ -38,7 +38,7 @@ export function selectRegulationAttention(previousFrame, currentFrame) {
       orientation: drive.orientation,
       previousPressure,
       pressure: drive.pressure,
-      delta: Math.round(delta * 1_000_000) / 1_000_000,
+      delta: Math.round(delta * 1_000_000) / 1_000_000 || 0,
       urgency: drive.urgency,
       evidenceRefs: [...(drive.evidenceRefs ?? [])],
     });

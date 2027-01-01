@@ -28,7 +28,7 @@ import { movingDrives } from "./felt-intensity.mjs";
 
 const DAY_MS = 86_400_000;
 const YEAR_MS = 365.2425 * DAY_MS;
-const round = (value) => Math.round(value * 1000) / 1000;
+const round = (value) => Math.round(value * 1000) / 1000 || 0; // never -0 (m1-gate-5)
 const strengthOf = (item) => Math.max(item.pressure ?? 0, item.attained ? (item.progressError ?? 0) : 0);
 
 // Species constants, tuned by the development dry run (tools/dry-run/development.mjs).
