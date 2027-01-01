@@ -23,7 +23,7 @@ test("extractPendingProposalDecisions selects only contact.decision captures car
       capture: JSON.stringify({
         input: {
           thread: { threadId: "thr_syn_a", name: "Abel Ali" },
-          currentSituation: { establishedAt: "2026-12-27T11:10:00.000Z" },
+          currentSituation: { since: "2026-12-27T11:10:00.000Z" },
           routableKnownParties: [{
             partyId: "thr_syn_b",
             displayName: "Tigist Noor",

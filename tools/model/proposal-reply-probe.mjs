@@ -58,7 +58,7 @@ export function extractPendingProposalDecisions(eventLines = []) {
     if (proposers.length === 0) continue;
     out.push({
       prompt: event.prompt ?? "contact.decision",
-      at: input.currentSituation?.establishedAt ?? event.at ?? null,
+      at: input.currentSituation?.since ?? input.currentSituation?.establishedAt ?? event.at ?? null,
       threadId: input.thread?.threadId ?? null,
       threadName: input.thread?.name ?? input.thread?.threadId ?? "unknown",
       proposers: proposers.map((p) => ({
@@ -308,6 +308,46 @@ const MESSAGE_SCHEMA = Object.freeze({
   },
 });
 
+// Match each captured contact.decision to its exact recorded_at in
+// thread_contact_attempt_stages so replayed contact.message calls receive the
+// true civil time (not report.to). Falls back to currentSituation.since.
+export function resolveDecisionTimestamps(sqlitePath, decisions) {
+  if (decisions.length === 0) return decisions;
+  const db = new DatabaseSync(sqlitePath, { readOnly: true });
+  try {
+    if (!tableExists(db, "thread_contact_attempts") || !tableExists(db, "thread_contact_attempt_stages")) {
+      return decisions;
+    }
+    const rows = db.prepare(`
+      SELECT a.thread_id, s.recorded_at, s.payload_json
+      FROM thread_contact_attempts a
+      JOIN thread_contact_attempt_stages s
+        ON s.contact_attempt_id = a.contact_attempt_id AND s.stage = 'decision'
+      ORDER BY s.recorded_at
+    `).all().map((row) => {
+      let payload = null;
+      try { payload = JSON.parse(row.payload_json); } catch {}
+      return { threadId: row.thread_id, recordedAt: row.recorded_at, reason: payload?.reason ?? null, used: false };
+    });
+    return decisions.map((item) => {
+      const origReason = item.originalOutput?.reason ?? null;
+      let match = origReason
+        ? rows.find((r) => !r.used && r.threadId === item.threadId && r.reason === origReason)
+        : null;
+      if (!match && item.at) {
+        match = rows.find((r) => !r.used && r.threadId === item.threadId && r.recordedAt >= item.at);
+      }
+      if (match) {
+        match.used = true;
+        return { ...item, at: match.recordedAt };
+      }
+      return item;
+    });
+  } finally {
+    db.close();
+  }
+}
+
 async function main(argv) {
   const arg = (name, fallback = null) => { const i = argv.indexOf(name); return i < 0 ? fallback : argv[i + 1]; };
   const hasFlag = (name) => argv.includes(name);
@@ -321,7 +361,7 @@ async function main(argv) {
   const eventLines = (await readFile(join(runDir, "events.jsonl"), "utf8")).split("\n");
   const sqlitePath = join(runDir, "world.sqlite");
   const worldAudit = auditRunWorldPhysics(sqlitePath, { from: report.from ?? null });
-  const pendingDecisions = extractPendingProposalDecisions(eventLines);
+  const pendingDecisions = resolveDecisionTimestamps(sqlitePath, extractPendingProposalDecisions(eventLines));
 
   if (worldOnly || pendingDecisions.length === 0) {
     console.log(formatProbeReport({ runDir: runArg, worldAudit }));
