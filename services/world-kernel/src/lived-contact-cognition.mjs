@@ -60,6 +60,8 @@ function candidateContext(candidates){
       // them; and whether it can write to them (presence).
       ...(typeof candidate.here==="string"?{here:candidate.here}:{}),
       canWrite:candidate.canWrite!==false,
+      ...(candidate.pendingProposalFromThem!==null&&candidate.pendingProposalFromThem!==undefined
+        ?{pendingProposalFromThem:structuredClone(candidate.pendingProposalFromThem)}:{}),
     };
   });
 }

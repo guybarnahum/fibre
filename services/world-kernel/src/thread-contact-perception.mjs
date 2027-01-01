@@ -1,12 +1,50 @@
 // Role in Fibre: Delivers received private messages into a Thread lived
-// experience stream so they are noticed, read, and consolidated.
+// experience stream so they are noticed, read, and consolidated. Unread
+// messages wait in the recipient's inbox across sleep or busy moments and
+// re-surface at the next awake lived boundary (bounded to 24 h from sending).
 import { teachNoticedMeetingProposalPlace } from "./appointments.mjs";
 import { admitEncounterAttention } from "./lived-encounter-attention.mjs";
+import { nextLivedBoundary } from "./lived-now-boundary.mjs";
 import { sha256 } from "./persistence-common.mjs";
+
+const INBOX_WINDOW_MS = 24 * 3_600_000;
+const FALLBACK_DEFER_MS = 60 * 60_000;
+const BOUNDARY_SETTLE_OFFSET_MS = 1_000;
 
 function requirePort(owner,name){
   if(typeof owner?.[name]!=="function")
     throw new TypeError(`recipient perception requires ${name}()`);
+}
+
+// Compute the next awake lived boundary strictly after `at` so unread
+// messages wait until the recipient wakes up or moves to a new situation,
+// never firing twice in the same situation or looping while asleep.
+function nextInboxBoundaryAt(livedNowStore,situation,at){
+  const nowMs=Date.parse(at);
+  const candidates=[];
+  if(typeof livedNowStore.latestPlan==="function"){
+    const personal=livedNowStore.latestPlan(situation.threadId,"personal",{at});
+    if(personal!==null){
+      for(const stop of personal.stops??[]){
+        const startMs=Date.parse(stop.startAt);
+        if(Number.isFinite(startMs)&&startMs>nowMs&&stop.wakefulness!=="asleep"){
+          candidates.push(startMs+BOUNDARY_SETTLE_OFFSET_MS);
+        }
+      }
+      const horizonMs=Date.parse(personal.horizonEnd);
+      if(Number.isFinite(horizonMs)&&horizonMs>=nowMs){
+        candidates.push(horizonMs+2*BOUNDARY_SETTLE_OFFSET_MS);
+      }
+    }
+    const next=nextLivedBoundary(livedNowStore,situation);
+    const nextMs=next===null?NaN:Date.parse(next);
+    if(Number.isFinite(nextMs)&&nextMs>nowMs){
+      candidates.push(nextMs+BOUNDARY_SETTLE_OFFSET_MS);
+    }
+  }
+  candidates.sort((a,b)=>a-b);
+  const chosen=candidates[0]??(nowMs+FALLBACK_DEFER_MS);
+  return new Date(Math.max(chosen,nowMs+BOUNDARY_SETTLE_OFFSET_MS)).toISOString();
 }
 
 // A delivered private message is an exterior fact for its addressee only.
@@ -42,18 +80,54 @@ export function createThreadContactPerception({
         try{
           const sender=worldReader.getThread(message.senderThreadId,{required:false});
           if(sender===null)throw new TypeError("addressed message sender no longer exists");
+          const canDefer=typeof contactStore.deferContactReception==="function";
+          const sentMs=message.sentAt?Date.parse(message.sentAt):NaN;
+          const deadlineMs=Number.isFinite(sentMs)?sentMs+INBOX_WINDOW_MS:NaN;
           let claim={
             situationId:message.situationId,perceivedAt:message.perceivedAt,
             senderName:message.senderName,
           };
           if(claim.situationId===null){
-            const situation=await livedNow.ensure({
+            const current=await livedNow.ensure({
               threadId:message.recipientThreadId,at,
             });
+            // World physics: a written message waits while the recipient is
+            // asleep (no attention call burned) and is offered at most once per
+            // lived boundary/situation.
+            if(canDefer&&(current.wakefulness==="asleep"
+              ||(message.lastSituationId!==null&&message.lastSituationId===current.situationId))){
+              const nextDue=nextInboxBoundaryAt(livedNowStore,current,at);
+              const withinWindow=!Number.isFinite(deadlineMs)||Date.parse(nextDue)<=deadlineMs;
+              if(withinWindow){
+                const asleep=current.wakefulness==="asleep";
+                contactStore.deferContactReception({
+                  messageId:message.messageId,
+                  dueAt:nextDue,
+                  lastSituationId:current.situationId,
+                  countReoffer:asleep,
+                });
+                results.push({
+                  messageId:message.messageId,
+                  recipientThreadId:message.recipientThreadId,
+                  outcome:asleep?"deferred_asleep":"deferred_same_situation",
+                  nextDueAt:nextDue,
+                });
+                continue;
+              }
+              contactStore.settleContactReception({
+                messageId:message.messageId,completedAt:now(),noticedAt:null,
+              });
+              results.push({
+                messageId:message.messageId,
+                recipientThreadId:message.recipientThreadId,
+                outcome:"expired_unread",
+              });
+              continue;
+            }
             claim=contactStore.claimContactReception({
               messageId:message.messageId,
               threadId:message.recipientThreadId,
-              situationId:situation.situationId,perceivedAt:at,
+              situationId:current.situationId,perceivedAt:at,
               senderName:sender.identity?.name??message.senderThreadId,
             });
           }
@@ -115,10 +189,37 @@ export function createThreadContactPerception({
                 at:noticedAt,
               });
             }
+            contactStore.settleContactReception({
+              messageId:message.messageId,completedAt:noticedAt,noticedAt,
+            });
+          }else if(canDefer&&Number.isFinite(deadlineMs)){
+            const nextDue=nextInboxBoundaryAt(livedNowStore,situation,at);
+            if(Date.parse(nextDue)<=deadlineMs){
+              contactStore.deferContactReception({
+                messageId:message.messageId,
+                dueAt:nextDue,
+                lastSituationId:situation.situationId,
+                countReoffer:true,
+              });
+              results.push({
+                messageId:message.messageId,
+                recipientThreadId:message.recipientThreadId,
+                outcome:attention.outcome,
+                deferred:true,
+                nextDueAt:nextDue,
+                encounterId:encounter.encounterId,
+                experienceId:null,
+              });
+              continue;
+            }
+            contactStore.settleContactReception({
+              messageId:message.messageId,completedAt:now(),noticedAt:null,
+            });
+          }else{
+            contactStore.settleContactReception({
+              messageId:message.messageId,completedAt:now(),noticedAt:null,
+            });
           }
-          contactStore.settleContactReception({
-            messageId:message.messageId,completedAt:now(),
-          });
           results.push({
             messageId:message.messageId,recipientThreadId:message.recipientThreadId,
             outcome:attention.outcome,encounterId:encounter.encounterId,

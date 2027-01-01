@@ -330,6 +330,7 @@ export function createThreadContactProcess({
       const ground=afterthoughts.length===0?null
         :await createExchangeMeaning({embedder,experienceStore,log}).sameGround({threadId:thread.threadId,at:contactAt,
           text:afterthoughts.map(item=>item.text).join(" ")});
+      const decisionTimeZone=livedNowStore.currentLocationTimeZone?.(attempt.threadId)??null;
       const decision=await decideLaterContact({
         thread,
         afterthoughts,
@@ -337,8 +338,22 @@ export function createThreadContactProcess({
         currentSituation,
         semanticStates,
         memories,
-        candidates:candidates.map(candidate=>toward.has(candidate.partyId)
-          ?{...candidate,felt:toward.get(candidate.partyId).join(" ")}:candidate),
+        candidates:candidates.map((candidate)=>{
+          const open=candidate.recipientKind==="thread"
+            ?(experienceStore?.listNoticedOpenProposalsFrom?.({
+              partnerThreadId:attempt.threadId,proposerThreadId:candidate.partyId,at:contactAt,limit:1,
+            })?.[0]??null)
+            :null;
+          const pendingProposalFromThem=open===null?null:{
+            placeName:open.placeName,
+            ...(decisionTimeZone===null?{startsAt:open.startsAt}:{localStart:localMoment(open.startsAt,decisionTimeZone)}),
+          };
+          return {
+            ...candidate,
+            ...(toward.has(candidate.partyId)?{felt:toward.get(candidate.partyId).join(" ")}:{}),
+            ...(pendingProposalFromThem===null?{}:{pendingProposalFromThem}),
+          };
+        }),
         body,
         sameGround:ground,
         modelAdapter,

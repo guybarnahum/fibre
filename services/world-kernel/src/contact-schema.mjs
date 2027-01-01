@@ -101,6 +101,9 @@ export function createContactTables(database){
       completed_at TEXT,
       blocked_reason TEXT,
       failed_attempts INTEGER NOT NULL DEFAULT 0,
+      reoffered_count INTEGER NOT NULL DEFAULT 0,
+      last_situation_id TEXT,
+      noticed_at TEXT,
       FOREIGN KEY (message_id) REFERENCES thread_contact_messages(message_id),
       FOREIGN KEY (recipient_thread_id) REFERENCES threads(thread_id)
     ) STRICT;
@@ -211,13 +214,30 @@ export function createContactTables(database){
       SELECT * FROM _contact_stages_kept;
       INSERT INTO thread_contact_messages
       SELECT * FROM _contact_messages_kept;
-      INSERT INTO thread_contact_receptions
-      SELECT * FROM _contact_receptions_kept;
+      INSERT INTO thread_contact_receptions(
+        message_id,recipient_thread_id,due_at,situation_id,perceived_at,
+        sender_name,completed_at,blocked_reason,failed_attempts
+      )
+      SELECT message_id,recipient_thread_id,due_at,situation_id,perceived_at,
+        sender_name,completed_at,blocked_reason,failed_attempts
+      FROM _contact_receptions_kept;
       DROP TABLE _contact_receptions_kept;
       DROP TABLE _contact_messages_kept;
       DROP TABLE _contact_stages_kept;
       DROP TABLE _contact_attempts_kept;
     `);
+  }
+  const receptionCols=new Set(
+    database.prepare("PRAGMA table_info(thread_contact_receptions)").all().map((c)=>c.name),
+  );
+  if(!receptionCols.has("reoffered_count")){
+    database.exec("ALTER TABLE thread_contact_receptions ADD COLUMN reoffered_count INTEGER NOT NULL DEFAULT 0;");
+  }
+  if(!receptionCols.has("last_situation_id")){
+    database.exec("ALTER TABLE thread_contact_receptions ADD COLUMN last_situation_id TEXT;");
+  }
+  if(!receptionCols.has("noticed_at")){
+    database.exec("ALTER TABLE thread_contact_receptions ADD COLUMN noticed_at TEXT;");
   }
   if(needsPendingWork){
     // Migration only: reconcile existing unfinished work once, at deployment.

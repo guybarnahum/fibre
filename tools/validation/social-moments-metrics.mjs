@@ -522,6 +522,35 @@ export function measureMomentsAndM1({ db, experience = null, lived = null, livin
     }),
   };
 
+  // 5b. Message inbox physics: unread, re-offered, and noticed-late counts
+  // over Thread-to-Thread messages sent in the run window.
+  const inbox = { sent: 0, noticed: 0, unread: 0, waiting: 0, expired: 0, reoffered: 0, noticedLate: 0 };
+  if (
+    tableExists(db, "thread_contact_receptions")
+    && tableExists(db, "thread_contact_messages")
+    && columnExists(db, "thread_contact_receptions", "reoffered_count")
+  ) {
+    const inboxRows = db.prepare(`
+      SELECT r.completed_at, r.blocked_reason, r.reoffered_count, r.noticed_at
+      FROM thread_contact_receptions r
+      JOIN thread_contact_messages m ON m.message_id = r.message_id
+      WHERE m.sent_at > ? AND m.sent_at <= ?
+    `).all(from, to);
+    for (const row of inboxRows) {
+      inbox.sent += 1;
+      const reoffered = Number(row.reoffered_count ?? 0) > 0;
+      if (reoffered) inbox.reoffered += 1;
+      if (row.noticed_at) {
+        inbox.noticed += 1;
+        if (reoffered) inbox.noticedLate += 1;
+      } else {
+        inbox.unread += 1;
+        if (row.completed_at === null && row.blocked_reason === null) inbox.waiting += 1;
+        else inbox.expired += 1;
+      }
+    }
+  }
+
   return {
     moments: {
       occasions: occasionMoments,
@@ -573,6 +602,7 @@ export function measureMomentsAndM1({ db, experience = null, lived = null, livin
       body: contactBuckets.body,
       items: contactDecisionItems,
     },
+    inbox,
     costPerThreadDay,
     gate: {
       passed: Object.values(checks).every((c) => c.pass),
@@ -588,7 +618,7 @@ function fmtWordMap(counts) {
 
 export function formatMomentsAndM1Lines(m1) {
   if (!m1) return [];
-  const { moments, warmth, appointments, toldAbout, friendVenues, contactDecisions, costPerThreadDay, gate } = m1;
+  const { moments, warmth, appointments, toldAbout, friendVenues, contactDecisions, inbox, costPerThreadDay, gate } = m1;
   const occRate = moments.perOccasion === null ? "—" : `${moments.perOccasion.toFixed(2)}/occ`;
   const turnRate = moments.perTurn === null ? "—" : `${moments.perTurn.toFixed(2)}/turn`;
   const lines = [
@@ -623,6 +653,12 @@ export function formatMomentsAndM1Lines(m1) {
     lines.push(
       `  Contact decisions: reflection=${cdRef.opened} (msg=${cdRef.messaged}, prop=${cdRef.proposed}, agr=${cdRef.agreed}, priv=${cdRef.keptPrivate})`
       + ` · body=${cdBody.opened} (msg=${cdBody.messaged}, prop=${cdBody.proposed}, agr=${cdBody.agreed}, priv=${cdBody.keptPrivate})`,
+    );
+  }
+  if ((inbox?.sent ?? 0) > 0) {
+    lines.push(
+      `  Message inbox: sent=${inbox.sent} noticed=${inbox.noticed} (noticed-late=${inbox.noticedLate}) · re-offered=${inbox.reoffered} · unread=${inbox.unread}`
+      + (inbox.unread > 0 ? ` (waiting=${inbox.waiting}, expired=${inbox.expired})` : ""),
     );
   }
   const topWarm = warmth.pairs.filter((p) => p.warmth !== 0 || p.promise > 0 || p.sharedMoments > 0).slice(0, 6);
