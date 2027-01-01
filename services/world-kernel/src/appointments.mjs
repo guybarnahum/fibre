@@ -21,6 +21,7 @@ export const APPOINTMENT_EARLY_MS=15*60_000;
 export const APPOINTMENT_LATE_MS=30*60_000;
 const LATEST_MS=3*86_400_000;
 const MINIMUM_NOTICE_MS=60*60_000;
+const PLAN_BOUNDARY_BUFFER_MS=30*60_000;
 // How long a check waits for a life not yet enacted through the window.
 const SETTLE_PATIENCE_MS=6*3_600_000;
 const RETRY_MS=10*60_000;
@@ -63,6 +64,42 @@ export function meetingPlacesFor({livedNowStore,situatedLifeStore=null,threadId,
   return [...places.values()].slice(0,MEETING_PLACE_LIMIT);
 }
 
+// One earliest-meeting bound shared by live talk proposals, message proposals,
+// and message agreements: at least MINIMUM_NOTICE_MS (60m) from now, and at
+// least PLAN_BOUNDARY_BUFFER_MS (30m) past each relevant Thread's current
+// personal plan horizonEnd so the meeting can enter the next plan with travel
+// headroom (e.g. a 16:00 programme after a 15:01 plan rollover).
+export function earliestMeetingAt({livedNowStore,threadIds,at}){
+  const atMs=Date.parse(at);
+  let earliestMs=atMs+MINIMUM_NOTICE_MS;
+  for(const threadId of threadIds){
+    const horizonEnd=livedNowStore?.latestPlan?.(threadId,"personal",{at})?.horizonEnd??null;
+    const horizonMs=horizonEnd?Date.parse(horizonEnd):Number.NaN;
+    if(Number.isFinite(horizonMs)){
+      earliestMs=Math.max(earliestMs,horizonMs+PLAN_BOUNDARY_BUFFER_MS);
+    }
+  }
+  return new Date(earliestMs).toISOString();
+}
+
+// Qualify a place's displayName with its parentRef's displayName when the name
+// is ambiguous among offered places or at neighbourhood precision (and does not
+// already contain the parent's name). Unique city venues stay unchanged.
+export function qualifiedPlaceName(livedNowStore,place,allPlaces=null){
+  const base=String(place?.displayName??"").trim();
+  if(!base)return base;
+  const lower=base.toLowerCase();
+  const ambiguous=Array.isArray(allPlaces)
+    &&allPlaces.filter(item=>String(item?.displayName??"").trim().toLowerCase()===lower).length>1;
+  const neighbourhood=place?.mapPrecision==="neighbourhood";
+  if(!ambiguous&&!neighbourhood)return base;
+  const parentRef=typeof place?.parentRef==="string"?place.parentRef:null;
+  if(!parentRef)return base;
+  const parentName=livedNowStore?.getPublicPlace?.(parentRef)?.displayName?.trim()??null;
+  if(!parentName||lower.includes(parentName.toLowerCase()))return base;
+  return `${base} (${parentName})`;
+}
+
 // What a Thread in talk knows of when and where it could meet someone again
 // (M1): its local day and time, and a few public places it knows, each with
 // what is on there in the coming week, as the place's own programme says.
@@ -76,7 +113,7 @@ export function meetingContextFor({livedNowStore,situatedLifeStore=null,experien
   const endAt=new Date(Date.parse(at)+WEEK_MS).toISOString();
   const onThere=(place)=>place.discovery?.programs&&typeof place.timeZone==="string"
     ?programSittings(place.discovery.programs,{startAt:at,endAt},place.timeZone).slice(0,3).map(({day,from,to,what})=>({day,from,to,what})):[];
-  const shown=places.map(place=>({place:place.displayName,on:onThere(place)}))
+  const shown=places.map(place=>({place:qualifiedPlaceName(livedNowStore,place,places),on:onThere(place)}))
     .sort((a,b)=>b.on.length-a.on.length).slice(0,TALK_PLACES);
   // Own plan end only (never another Thread's plan), so the speaker knows when
   // its current horizon finishes and a future meeting could begin.
@@ -89,7 +126,11 @@ export function meetingContextFor({livedNowStore,situatedLifeStore=null,experien
         &&(item.proposerThreadId===otherThreadId||item.partnerThreadId===otherThreadId))
       .sort((a,b)=>a.startsAt.localeCompare(b.startsAt))
       .slice(0,4)
-      .map(item=>Object.freeze({place:item.placeName,when:localMoment(item.startsAt,timeZone)}))
+      .map(item=>{
+        const pub=livedNowStore.getPublicPlace?.(item.placeRef)??null;
+        const placeLabel=pub!==null?qualifiedPlaceName(livedNowStore,pub,places):item.placeName;
+        return Object.freeze({place:placeLabel,when:localMoment(item.startsAt,timeZone)});
+      })
     :[];
   return Object.freeze({localNow:localMoment(at,timeZone),
     ...(typeof planEnd==="string"?{currentPlanEndsAt:localMoment(planEnd,timeZone)}:{}),
@@ -180,8 +221,9 @@ export function learnMentionedPublicPlaces({
 }
 
 // The proposer turns its own spoken words into one of the places it knows and
-// a local time. Words it cannot ground stay just talk.
-async function resolveProposal({thread,proposal,places,offeredPlaces=null,at,earliest,latest,modelAdapter}){
+// a local time. Words it cannot ground stay just talk, with a structured drop
+// reason (`place_unknown`, `time_missing`, `time_too_soon`, `time_too_late`).
+async function resolveProposal({thread,proposal,places,livedNowStore=null,offeredPlaces=null,at,earliest,latest,modelAdapter}){
   const timeZone=places[0].timeZone;
   const keyToRef=normalizeOfferedKeyMap(offeredPlaces);
   const refToKey=new Map();
@@ -195,7 +237,7 @@ async function resolveProposal({thread,proposal,places,offeredPlaces=null,at,ear
     now:localMoment(at,timeZone),
     earliest:localMoment(earliest,timeZone),
     latest:localMoment(latest,timeZone),
-    places:places.map(place=>({placeRef:place.ref,name:place.displayName,
+    places:places.map(place=>({placeRef:place.ref,name:qualifiedPlaceName(livedNowStore,place,places),
       ...(refToKey.has(place.ref)?{key:refToKey.get(place.ref)}:{}),
       ...(place.locality?{city:place.locality}:{})})),
   };
@@ -214,11 +256,13 @@ async function resolveProposal({thread,proposal,places,offeredPlaces=null,at,ear
   const chosenToken=invocation.output.placeRef;
   const resolvedRef=typeof chosenToken==="string"?(keyToRef.get(chosenToken)??chosenToken):null;
   const place=places.find(item=>item.ref===resolvedRef)??null;
-  if(place===null)return null;
+  if(place===null)return Object.freeze({ok:false,reason:"place_unknown"});
   const startsAt=instantOfLocal(invocation.output.localStart,place.timeZone??timeZone);
-  if(startsAt===null||Date.parse(startsAt)<Date.parse(earliest)||Date.parse(startsAt)>Date.parse(latest))
-    return null;
-  return Object.freeze({place,startsAt});
+  if(startsAt===null)return Object.freeze({ok:false,reason:"time_missing"});
+  if(Date.parse(startsAt)<Date.parse(earliest))return Object.freeze({ok:false,reason:"time_too_soon"});
+  if(Date.parse(startsAt)>Date.parse(latest))return Object.freeze({ok:false,reason:"time_too_late"});
+  const placeName=qualifiedPlaceName(livedNowStore,place,places);
+  return Object.freeze({ok:true,place,placeName,startsAt});
 }
 
 // After a conversation: a proposal names a place the other is now told of,
@@ -233,12 +277,10 @@ export async function admitMeetingProposal({encounterStory,threads,livedNowStore
   if(proposer===undefined||partner===undefined)return null;
   const places=meetingPlacesFor({livedNowStore,situatedLifeStore,threadId:proposer.threadId,at});
   if(places.length===0||!places[0].timeZone)return Object.freeze({outcome:"no_meeting_place"});
-  const planEnds=[proposer,partner].map(thread=>
-    Date.parse(livedNowStore.latestPlan?.(thread.threadId,"personal",{at})?.horizonEnd??at));
-  const earliest=new Date(Math.max(Date.parse(at)+MINIMUM_NOTICE_MS,...planEnds)).toISOString();
+  const earliest=earliestMeetingAt({livedNowStore,threadIds:[proposer.threadId,partner.threadId],at});
   const latest=new Date(Date.parse(at)+LATEST_MS).toISOString();
-  const resolved=await resolveProposal({thread:proposer,proposal,places,offeredPlaces,at,earliest,latest,modelAdapter});
-  if(resolved===null)return Object.freeze({outcome:"unresolved"});
+  const resolved=await resolveProposal({thread:proposer,proposal,places,livedNowStore,offeredPlaces,at,earliest,latest,modelAdapter});
+  if(!resolved.ok)return Object.freeze({outcome:"unresolved",reason:resolved.reason});
   // Being told where is learning a place, whether or not one agrees to go.
   // Public venues enter `thread_known_places` with friend provenance; private
   // places (e.g. a home) carry factual provenance in `thread_known_private_places` (N1).
@@ -265,7 +307,7 @@ export async function admitMeetingProposal({encounterStory,threads,livedNowStore
     appointmentId:`apt_${sha256(canonicalJson({encounterRef:encounterStory.encounterId})).slice(0,32)}`,
     proposerThreadId:proposer.threadId,partnerThreadId:partner.threadId,
     placeRef:resolved.place.ref,venueRef:hereRef,
-    placeName:resolved.place.displayName,startsAt:resolved.startsAt,agreedAt:at,
+    placeName:resolved.placeName,startsAt:resolved.startsAt,agreedAt:at,
     encounterRef:encounterStory.encounterId,
   });
   return Object.freeze({outcome:"agreed",appointmentId:appointment.appointmentId,
@@ -273,11 +315,11 @@ export async function admitMeetingProposal({encounterStory,threads,livedNowStore
 }
 
 // After a private message with meetingIntent="propose": ground the proposal in
-// the proposer's own known public places, require a time after both Threads'
-// current plans end (plus notice), supersede prior open proposals between the
-// pair, and store the open proposal. Venue teaching waits until the recipient
-// actually notices the message (teachNoticedMeetingProposalPlace), so an
-// ignored or unread message never leaks knowledge.
+// the proposer's own known public places, require a time clearing earliestMeetingAt,
+// supersede prior open proposals between the pair, and store the open proposal.
+// Venue teaching waits until the recipient actually notices the message
+// (teachNoticedMeetingProposalPlace), so an ignored or unread message never
+// leaks knowledge.
 export async function admitMessageMeetingProposal({
   messageId,messageText,proposer,partner,livedNowStore,situatedLifeStore=null,
   experienceStore,modelAdapter,at,
@@ -287,16 +329,14 @@ export async function admitMessageMeetingProposal({
   if(!proposer||!partner||proposer.threadId===partner.threadId)return null;
   const places=meetingPlacesFor({livedNowStore,situatedLifeStore,threadId:proposer.threadId,at});
   if(places.length===0||!places[0].timeZone)return Object.freeze({outcome:"no_meeting_place"});
-  const planEnds=[proposer,partner].map(thread=>
-    Date.parse(livedNowStore.latestPlan?.(thread.threadId,"personal",{at})?.horizonEnd??at));
-  const earliest=new Date(Math.max(Date.parse(at),...planEnds)+MINIMUM_NOTICE_MS).toISOString();
+  const earliest=earliestMeetingAt({livedNowStore,threadIds:[proposer.threadId,partner.threadId],at});
   const latest=new Date(Date.parse(at)+LATEST_MS).toISOString();
   const resolved=await resolveProposal({
     thread:proposer,
     proposal:{proposerThreadId:proposer.threadId,proposalText:messageText,agreementText:null},
-    places,at,earliest,latest,modelAdapter,
+    places,livedNowStore,at,earliest,latest,modelAdapter,
   });
-  if(resolved===null)return Object.freeze({outcome:"unresolved"});
+  if(!resolved.ok)return Object.freeze({outcome:"unresolved",reason:resolved.reason});
   const resolvedHere=hereOf(livedNowStore,proposer.threadId,resolved.place.ref);
   const hereRef=resolvedHere?.hereRef??resolved.place.physicalVenue?.ref??resolved.place.ref;
   experienceStore.supersedeMeetingProposals?.({
@@ -306,10 +346,10 @@ export async function admitMessageMeetingProposal({
     proposalId:`mprop_${sha256(canonicalJson({messageId})).slice(0,32)}`,
     proposerThreadId:proposer.threadId,partnerThreadId:partner.threadId,
     messageId,placeRef:resolved.place.ref,venueRef:hereRef,
-    placeName:resolved.place.displayName,startsAt:resolved.startsAt,proposedAt:at,
+    placeName:resolved.placeName,startsAt:resolved.startsAt,proposedAt:at,
   });
   return Object.freeze({outcome:"proposed",proposalId:proposal.proposalId,
-    placeRef:proposal.placeRef,startsAt:proposal.startsAt});
+    placeRef:proposal.placeRef,placeName:proposal.placeName,startsAt:proposal.startsAt});
 }
 
 // Teach the recipient the proposed venue only once they actually notice the
@@ -356,21 +396,20 @@ export function admitMessageMeetingAgreement({
     partnerThreadId,proposerThreadId,at,limit:1,
   })?.[0]??null;
   if(open===null)return Object.freeze({outcome:"none"});
-  const atMs=Date.parse(at);
-  const partnerHorizon=livedNowStore?.latestPlan?.(partnerThreadId,"personal",{at})?.horizonEnd??null;
-  const partnerHorizonMs=partnerHorizon?Date.parse(partnerHorizon):Number.NaN;
-  const earliestMs=Math.max(atMs,Number.isFinite(partnerHorizonMs)?partnerHorizonMs:atMs)+MINIMUM_NOTICE_MS;
-  if(Date.parse(open.startsAt)<=earliestMs){
+  const earliest=earliestMeetingAt({livedNowStore,threadIds:[partnerThreadId],at});
+  if(Date.parse(open.startsAt)<Date.parse(earliest)){
     return Object.freeze({outcome:"too_soon",proposalId:open.proposalId,startsAt:open.startsAt});
   }
   const agreed=experienceStore.agreeMeetingProposal({
     proposalId:open.proposalId,agreedAt:at,agreedMessageId:messageId,
   });
   if(!agreed.updated)return Object.freeze({outcome:"none"});
+  const pub=livedNowStore?.getPublicPlace?.(open.placeRef)??null;
+  const placeName=pub!==null?qualifiedPlaceName(livedNowStore,pub):open.placeName;
   const appointment=experienceStore.recordAppointment({
     appointmentId:`apt_${sha256(canonicalJson({messageId})).slice(0,32)}`,
     proposerThreadId:open.proposerThreadId,partnerThreadId:open.partnerThreadId,
-    placeRef:open.placeRef,venueRef:open.venueRef,placeName:open.placeName,
+    placeRef:open.placeRef,venueRef:open.venueRef,placeName,
     startsAt:open.startsAt,agreedAt:at,encounterRef:messageId,
   });
   return Object.freeze({outcome:"agreed",proposalId:open.proposalId,

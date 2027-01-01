@@ -18,7 +18,9 @@ import {
   admitMessageMeetingProposal,
   appointmentsForPlanning,
   createAppointmentProcess,
+  earliestMeetingAt,
   meetingContextFor,
+  qualifiedPlaceName,
 } from "../src/appointments.mjs";
 import { expressLaterContact } from "../src/lived-contact-cognition.mjs";
 import { createThreadContactPerception } from "../src/thread-contact-perception.mjs";
@@ -659,7 +661,7 @@ test("message meeting proposals stay hidden when ignored, turn into appointments
       sourceReferences: [f.world.listEvents(KADIR)[0].eventId, f.library.ref],
       cognition: { provider: "fixture", modelId: "fixture-plan", providerRequestId: null },
     });
-    recordKadirPlan("plan_kadir_past_start", "2026-11-08T16:42:00.000Z", "2026-11-09T19:30:00.000Z");
+    recordKadirPlan("plan_kadir_past_start", "2026-11-08T16:42:00.000Z", "2026-11-09T19:40:00.000Z");
     const tooSoon = admitMessageMeetingAgreement({
       messageId: "msg_kadir_too_soon",
       proposerThreadId: HABIBA,
@@ -668,7 +670,7 @@ test("message meeting proposals stay hidden when ignored, turn into appointments
       experienceStore: f.experience,
       at: "2026-11-08T16:43:00.000Z",
     });
-    assert.equal(tooSoon.outcome, "too_soon", "agreement inside own current horizonEnd + MINIMUM_NOTICE_MS must not create an unkeepable appointment");
+    assert.equal(tooSoon.outcome, "too_soon", "agreement inside own current horizonEnd + PLAN_BOUNDARY_BUFFER_MS must not create an unkeepable appointment");
     assert.equal(f.experience.listAppointments(KADIR).length, 0);
 
     // Once Kadir's current plan ends with enough notice before laterTime, agreeing creates a real appointment!
@@ -709,6 +711,163 @@ test("message meeting proposals stay hidden when ignored, turn into appointments
       at: "2026-11-08T17:00:00.000Z",
     });
     assert.equal("agreedMeetingsWithThem" in ctxWithOther, false, "agreedMeetingsWithThem must omit meetings with other Threads");
+  } finally {
+    f.close();
+  }
+});
+
+test("qualifiedPlaceName disambiguates neighbourhood places from parentRef, earliestMeetingAt admits 16:00 after 15:01 rollover, and drop reasons classify failures", async () => {
+  const f = fixture();
+  try {
+    const tek = f.lived.admitPublicPlace({
+      venueIdentity: "fixture:area:teklehaimanot",
+      displayName: "Teklehaimanot",
+      streetAddress: "Teklehaimanot, Lideta, Addis Ababa",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.02,
+      long: 38.74,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "https://example.org/tek",
+      affordances: ["Walking"],
+    });
+    const balcha = f.lived.admitPublicPlace({
+      venueIdentity: "fixture:area:balcha",
+      displayName: "Balcha",
+      streetAddress: "Balcha, Lideta, Addis Ababa",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.01,
+      long: 38.73,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "https://example.org/balcha",
+      affordances: ["Walking"],
+    });
+    const roomsTek = f.lived.admitPublicPlace({
+      venueIdentity: "fixture:rooms:tek",
+      displayName: "the coffee and tea rooms",
+      streetAddress: "Teklehaimanot, Lideta, Addis Ababa",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.02,
+      long: 38.74,
+      timeZone: "Africa/Addis_Ababa",
+      mapPrecision: "neighbourhood",
+      parentRef: tek.ref,
+      evidenceRef: "https://example.org/rooms-tek",
+      affordances: ["Coffee"],
+    });
+    const roomsBalcha = f.lived.admitPublicPlace({
+      venueIdentity: "fixture:rooms:balcha",
+      displayName: "the coffee and tea rooms",
+      streetAddress: "Balcha, Lideta, Addis Ababa",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.01,
+      long: 38.73,
+      timeZone: "Africa/Addis_Ababa",
+      mapPrecision: "neighbourhood",
+      parentRef: balcha.ref,
+      evidenceRef: "https://example.org/rooms-balcha",
+      affordances: ["Coffee"],
+    });
+    const marketTek = f.lived.admitPublicPlace({
+      venueIdentity: "fixture:market:tek",
+      displayName: "Teklehaimanot market",
+      streetAddress: "Teklehaimanot, Lideta, Addis Ababa",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 9.02,
+      long: 38.74,
+      timeZone: "Africa/Addis_Ababa",
+      mapPrecision: "neighbourhood",
+      parentRef: tek.ref,
+      evidenceRef: "https://example.org/market-tek",
+      affordances: ["Shop"],
+    });
+
+    assert.equal(qualifiedPlaceName(f.lived, roomsTek, [roomsTek, roomsBalcha]), "the coffee and tea rooms (Teklehaimanot)");
+    assert.equal(qualifiedPlaceName(f.lived, roomsBalcha, [roomsTek, roomsBalcha]), "the coffee and tea rooms (Balcha)");
+    assert.equal(qualifiedPlaceName(f.lived, marketTek, [marketTek]), "Teklehaimanot market", "already-qualified neighbourhood names must not duplicate parent");
+    assert.equal(qualifiedPlaceName(f.lived, f.cafe, [f.cafe]), "Corner Cafe", "unique city venues stay unchanged");
+
+    // Enact in Addis time zone; both plans roll over at 15:01 local (12:01Z).
+    const nowAt = "2026-12-27T05:31:00.000Z"; // 08:31 Addis
+    const planRollover = "2026-12-27T12:01:00.000Z"; // 15:01 Addis
+    f.enact(KADIR, nowAt, roomsTek);
+    f.enact(HABIBA, nowAt, roomsBalcha);
+    f.lived.learnPublicPlace(KADIR, roomsTek.ref);
+    f.lived.learnPublicPlace(KADIR, roomsBalcha.ref);
+    for (const id of [KADIR, HABIBA]) {
+      f.lived.recordPlan({
+        planId: `plan_addis_${id}`,
+        kind: "personal",
+        subjectThreadId: id,
+        owner: { partyId: id, kind: "thread" },
+        authoredAt: nowAt,
+        horizonStart: nowAt,
+        horizonEnd: planRollover,
+        stops: [{
+          startAt: nowAt, endAt: planRollover, physicalPlaceRef: roomsTek.ref,
+          mediatedContext: null, activity: "Work.", purpose: "Work.", companionRefs: [], travelFromPrevious: null,
+        }],
+        sourceReferences: [f.world.listEvents(id)[0].eventId, roomsTek.ref],
+        cognition: { provider: "fixture", modelId: "fixture-plan", providerRequestId: null },
+      });
+    }
+
+    // earliestMeetingAt is 15:01 + 30m = 15:31 Addis (12:31Z), so a 16:00 Addis (13:00Z) programme is admitted!
+    assert.equal(
+      earliestMeetingAt({ livedNowStore: f.lived, threadIds: [KADIR, HABIBA], at: nowAt }),
+      "2026-12-27T12:31:00.000Z",
+    );
+
+    const ctx = meetingContextFor({ livedNowStore: f.lived, experienceStore: f.experience, threadId: KADIR, otherThreadId: HABIBA, at: nowAt });
+    assert.ok(ctx.placesYouKnow.some((p) => p.place === "the coffee and tea rooms (Teklehaimanot)"));
+    assert.ok(ctx.placesYouKnow.some((p) => p.place === "the coffee and tea rooms (Balcha)"));
+
+    const proposer = f.world.getThread(KADIR);
+    const partner = f.world.getThread(HABIBA);
+    let seenNames = [];
+    const admitted = await admitMessageMeetingProposal({
+      messageId: "msg_football_1600",
+      messageText: "Watch the football at the coffee and tea rooms (Teklehaimanot) at 4?",
+      proposer,
+      partner,
+      livedNowStore: f.lived,
+      experienceStore: f.experience,
+      modelAdapter: {
+        async invoke(req) {
+          seenNames = req.input.places.map((p) => p.name);
+          return { output: { placeRef: roomsTek.ref, localStart: "2026-12-27T16:00" }, provenance: { provider: "fixture", modelId: "test" } };
+        },
+      },
+      at: nowAt,
+    });
+    assert.equal(admitted.outcome, "proposed", "16:00 Addis after 15:01 plan rollover must be admitted");
+    assert.equal(admitted.placeName, "the coffee and tea rooms (Teklehaimanot)");
+    assert.ok(seenNames.includes("the coffee and tea rooms (Teklehaimanot)") && seenNames.includes("the coffee and tea rooms (Balcha)"));
+
+    // All 4 drop reasons classify cleanly.
+    const dropCase = async (out) => admitMessageMeetingProposal({
+      messageId: `msg_drop_${JSON.stringify(out).length}`,
+      messageText: "Let's meet sometime.",
+      proposer,
+      partner,
+      livedNowStore: f.lived,
+      experienceStore: f.experience,
+      modelAdapter: { async invoke() { return { output: out, provenance: { provider: "fixture", modelId: "test" } }; } },
+      at: nowAt,
+    });
+    assert.equal((await dropCase({ placeRef: null, localStart: "2026-12-27T16:00" })).reason, "place_unknown");
+    assert.equal((await dropCase({ placeRef: roomsTek.ref, localStart: null })).reason, "time_missing");
+    assert.equal((await dropCase({ placeRef: roomsTek.ref, localStart: "2026-12-27T15:15" })).reason, "time_too_soon");
+    assert.equal((await dropCase({ placeRef: roomsTek.ref, localStart: "2027-01-05T16:00" })).reason, "time_too_late");
   } finally {
     f.close();
   }

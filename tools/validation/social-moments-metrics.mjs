@@ -214,6 +214,11 @@ export function measureMomentsAndM1({ db, experience = null, lived = null, livin
   let proposeBeats = 0;
   let agreeBeats = 0;
   let coldProposals = 0;
+  let liveProposeBeats = 0;
+  let messageProposalsAdmitted = 0;
+  let messageProposalsIntended = 0;
+  let messageProposalsDropped = 0;
+  const proposalDropReasons = {};
   const proposalEvents = [];
   const agreementEvents = [];
   if (tableExists(db, "encounter_story_records")) {
@@ -235,6 +240,7 @@ export function measureMomentsAndM1({ db, experience = null, lived = null, livin
       for (const beat of beats) {
         if (beat?.proposesMeeting === true) {
           proposeBeats += 1;
+          liveProposeBeats += 1;
           const actorId = beat.actorThreadId ?? null;
           const partnerId = partnerOf(actorId);
           const { warmth, pull } = warmthAndPullAt(actorId, partnerId, row.occurred_at, { present: true });
@@ -279,6 +285,7 @@ export function measureMomentsAndM1({ db, experience = null, lived = null, livin
       if (!livingSet.has(row.proposer_thread_id) && !livingSet.has(row.partner_thread_id)) continue;
       if (row.proposed_at > from && row.proposed_at <= to && row.proposed_at >= floorFor(row.proposer_thread_id)) {
         proposeBeats += 1;
+        messageProposalsAdmitted += 1;
         const { warmth, pull } = warmthAndPullAt(row.proposer_thread_id, row.partner_thread_id, row.proposed_at, { present: false });
         if (warmth < COLD_WARMTH_THRESHOLD) coldProposals += 1;
         proposalEvents.push({
@@ -308,6 +315,45 @@ export function measureMomentsAndM1({ db, experience = null, lived = null, livin
       }
     }
   }
+  // Count intended vs admitted vs dropped message proposals and drop reasons
+  // directly from durable contact attempt stages (no capture-file parsing needed).
+  if (tableExists(db, "thread_contact_attempts") && tableExists(db, "thread_contact_attempt_stages")) {
+    const hasMsgs = tableExists(db, "thread_contact_messages");
+    const hasProps = tableExists(db, "thread_meeting_proposals");
+    const exprRows = db.prepare(`
+      SELECT a.contact_attempt_id, a.thread_id, expr.recorded_at, expr.payload_json AS expr_json,
+        comp.payload_json AS comp_json
+        ${hasMsgs ? ", m.message_id" : ", NULL AS message_id"}
+      FROM thread_contact_attempts a
+      JOIN thread_contact_attempt_stages expr
+        ON expr.contact_attempt_id = a.contact_attempt_id AND expr.stage = 'expression'
+      LEFT JOIN thread_contact_attempt_stages comp
+        ON comp.contact_attempt_id = a.contact_attempt_id AND comp.stage = 'complete'
+      ${hasMsgs ? "LEFT JOIN thread_contact_messages m ON m.contact_attempt_id = a.contact_attempt_id" : ""}
+      WHERE expr.recorded_at > ? AND expr.recorded_at <= ?
+        AND json_extract(expr.payload_json, '$.meetingIntent') = 'propose'
+    `).all(from, to);
+    const hasPropStmt = hasProps
+      ? db.prepare("SELECT 1 FROM thread_meeting_proposals WHERE message_id = ? LIMIT 1")
+      : null;
+    for (const row of exprRows) {
+      if (!livingSet.has(row.thread_id)) continue;
+      if (row.recorded_at < floorFor(row.thread_id)) continue;
+      messageProposalsIntended += 1;
+      const admitted = row.message_id !== null && row.message_id !== undefined
+        && hasPropStmt !== null && hasPropStmt.get(row.message_id) !== undefined;
+      if (!admitted) {
+        messageProposalsDropped += 1;
+        const comp = row.comp_json ? JSON.parse(row.comp_json) : null;
+        const reason = String(comp?.proposalDropReason ?? "unresolved");
+        proposalDropReasons[reason] = (proposalDropReasons[reason] ?? 0) + 1;
+      }
+    }
+  }
+  const proposalsIntended = liveProposeBeats + Math.max(messageProposalsIntended, messageProposalsAdmitted + messageProposalsDropped);
+  const proposalsAdmitted = liveProposeBeats + messageProposalsAdmitted;
+  const proposalsDropped = Math.max(0, messageProposalsDropped);
+
   let agreedAppointments = 0;
   let keptAppointments = 0;
   let brokenAppointments = 0;
@@ -502,6 +548,10 @@ export function measureMomentsAndM1({ db, experience = null, lived = null, livin
       proposeBeats,
       agreeBeats,
       coldProposals,
+      intended: proposalsIntended,
+      admitted: proposalsAdmitted,
+      dropped: proposalsDropped,
+      dropReasons: proposalDropReasons,
       proposals: proposalEvents,
       agreements: agreementEvents,
       agreed: agreedAppointments,
@@ -548,6 +598,13 @@ export function formatMomentsAndM1Lines(m1) {
     `  M1 gate (${gate.passed ? "PASS" : "OPEN"}): pairs=${warmth.pairsMet}/4 · PROPOSE=${appointments.proposeBeats}${appointments.proposeBeats > 0 ? ` (cold=${appointments.coldProposals ?? 0})` : ""} AGREE=${appointments.agreeBeats} agreed=${appointments.agreed}/2 kept=${appointments.kept}/1 · told_about=${toldAbout.felt}/2 · friend-learned venues=${friendVenues.visited}/${friendVenues.learned} (target >=1 visited)`
       + (costPerThreadDay === null ? "" : ` · cost=$${costPerThreadDay.toFixed(2)}/Thread-day (target <=$0.36)`),
   ];
+  if ((appointments.intended ?? 0) > 0 || (appointments.dropped ?? 0) > 0) {
+    const reasons = fmtWordMap(appointments.dropReasons);
+    lines.push(
+      `  Proposals: intended=${appointments.intended ?? appointments.proposeBeats} admitted=${appointments.admitted ?? appointments.proposeBeats} dropped=${appointments.dropped ?? 0}`
+      + ((appointments.dropped ?? 0) > 0 ? ` (${reasons})` : ""),
+    );
+  }
   const propList = appointments.proposals ?? [];
   const agreeList = appointments.agreements ?? [];
   if (propList.length > 0 || agreeList.length > 0) {

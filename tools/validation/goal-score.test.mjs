@@ -512,7 +512,11 @@ test("goal:score measures social moments, pair warmth, appointments, told_about 
       VALUES
       ('cat_ref_1', 'decision', '2026-12-22T12:00:00.000Z', '{"openedBy":"reflection","decision":"keep_private","recipientPartyId":null}', 'sha256:st1'),
       ('cat_body_1', 'decision', '2026-12-23T05:56:00.000Z', '{"openedBy":"body","decision":"contact","recipientPartyId":"thr_b"}', 'sha256:st2'),
-      ('cat_body_2', 'decision', '2026-12-23T08:01:00.000Z', '{"openedBy":"body","decision":"keep_private","recipientPartyId":null}', 'sha256:st3')`).run();
+      ('cat_body_1', 'expression', '2026-12-23T05:58:00.000Z', '{"recipientPartyId":"thr_b","messageText":"Shall we meet at Tomoca?","meetingIntent":"propose"}', 'sha256:st2e'),
+      ('cat_body_1', 'complete', '2026-12-23T06:00:00.000Z', '{"outcome":"delivered","recipientPartyId":"thr_b","messageId":"msg_1","proposalOutcome":"proposed"}', 'sha256:st2c'),
+      ('cat_body_2', 'decision', '2026-12-23T08:01:00.000Z', '{"openedBy":"body","decision":"keep_private","recipientPartyId":null}', 'sha256:st3'),
+      ('cat_body_2', 'expression', '2026-12-23T08:02:00.000Z', '{"recipientPartyId":"thr_a","messageText":"Coffee at 4?","meetingIntent":"propose"}', 'sha256:st3e'),
+      ('cat_body_2', 'complete', '2026-12-23T08:03:00.000Z', '{"outcome":"delivered","recipientPartyId":"thr_a","messageId":"msg_drop_1","proposalOutcome":"unresolved","proposalDropReason":"time_too_soon"}', 'sha256:st3c')`).run();
     db.prepare(`INSERT INTO thread_contact_messages (message_id, contact_attempt_id, sender_thread_id, recipient_party_id, recipient_kind, sent_at, message_text, source_consolidation_id, record_digest)
       VALUES ('msg_1', 'cat_body_1', 'thr_a', 'thr_b', 'thread', '2026-12-23T06:00:00.000Z', 'Shall we meet at Tomoca?', NULL, 'sha256:msg1')`).run();
 
@@ -533,6 +537,8 @@ test("goal:score measures social moments, pair warmth, appointments, told_about 
     assert.equal(m1.appointments.proposeBeats, 3, "must count live-talk and message proposals");
     assert.equal(m1.appointments.agreeBeats, 2, "must count live-talk and message agreements");
     assert.equal(m1.appointments.coldProposals, 2, "proposals with proposer warmth < 0.1 at that exact time must be counted separately as cold");
+    assert.equal(m1.appointments.dropped, 1, "dropped message proposal must be counted");
+    assert.equal(m1.appointments.dropReasons.time_too_soon, 1, "dropped message proposal must preserve structured drop reason");
     const warmProp = m1.appointments.proposals.find((p) => p.channel === "message" && p.actorThreadId === "thr_a");
     assert.ok(warmProp && warmProp.warmth >= 0.1 && warmProp.pull > 0, `warm message proposal must record positive warmth and Body pull, got ${JSON.stringify(warmProp)}`);
     const coldProp = m1.appointments.proposals.find((p) => p.channel === "message" && p.actorThreadId === "thr_b");
@@ -555,6 +561,7 @@ test("goal:score measures social moments, pair warmth, appointments, told_about 
     assert.match(rendered, /shared=1 \(delighted=1\)/u);
     assert.match(rendered, /sh=1/u);
     assert.match(rendered, /PROPOSE=3 \(cold=2\) AGREE=2 agreed=1\/2 kept=1\/1/u);
+    assert.match(rendered, /Proposals: intended=4 admitted=3 dropped=1 \(time_too_soon=1\)/u);
     assert.match(rendered, /Proposal warmth:/u);
     assert.match(rendered, /Contact decisions: reflection=1 \(msg=0, prop=0, agr=0, priv=1\) · body=2 \(msg=1, prop=1, agr=1, priv=1\)/u);
     assert.match(rendered, /told_about=2\/2/u);

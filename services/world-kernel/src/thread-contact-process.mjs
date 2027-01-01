@@ -501,12 +501,15 @@ export function createThreadContactProcess({
       sourceConsolidationId:consolidation?.consolidationId??null,
     });
     const meetingIntent=expressionStage.payload.meetingIntent??"none";
+    let proposalOutcome=null;
+    let proposalDropReason=null;
+    let agreementOutcome=null;
     if(routeNow.recipientKind==="thread"){
       if(meetingIntent==="propose"&&typeof experienceStore?.recordMeetingProposal==="function"){
         try{
           const partner=worldReader.getThread(recipientPartyId,{required:false});
           if(partner!==null){
-            await admitMessageMeetingProposal({
+            const res=await admitMessageMeetingProposal({
               messageId:message.messageId,
               messageText:expressionStage.payload.messageText,
               proposer:thread,
@@ -517,6 +520,13 @@ export function createThreadContactProcess({
               modelAdapter,
               at:expressionStage.recordedAt,
             });
+            proposalOutcome=res?.outcome??null;
+            proposalDropReason=res?.reason??(res?.outcome==="no_meeting_place"?"place_unknown":null);
+            if(proposalOutcome==="unresolved"||proposalOutcome==="no_meeting_place"){
+              log?.(JSON.stringify({event:"message-meeting-proposal-dropped",
+                messageId:message.messageId,threadId:attempt.threadId,
+                outcome:proposalOutcome,reason:proposalDropReason}));
+            }
           }
         }catch(error){
           log?.(JSON.stringify({event:"message-meeting-proposal-failed",
@@ -525,7 +535,7 @@ export function createThreadContactProcess({
         }
       }else if(meetingIntent==="agree"&&typeof experienceStore?.recordAppointment==="function"){
         try{
-          admitMessageMeetingAgreement({
+          const res=admitMessageMeetingAgreement({
             messageId:message.messageId,
             proposerThreadId:recipientPartyId,
             partnerThreadId:attempt.threadId,
@@ -533,6 +543,7 @@ export function createThreadContactProcess({
             experienceStore,
             at:expressionStage.recordedAt,
           });
+          agreementOutcome=res?.outcome??null;
         }catch(error){
           log?.(JSON.stringify({event:"message-meeting-agreement-failed",
             messageId:message.messageId,threadId:attempt.threadId,
@@ -549,6 +560,9 @@ export function createThreadContactProcess({
           outcome:"delivered",
           recipientPartyId,
           messageId:message.messageId,
+          ...(proposalOutcome!==null?{proposalOutcome}:{}),
+          ...(proposalDropReason!==null?{proposalDropReason}:{}),
+          ...(agreementOutcome!==null?{agreementOutcome}:{}),
         },
       });
     return Object.freeze({
