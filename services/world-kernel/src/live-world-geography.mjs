@@ -483,6 +483,41 @@ export function getWorldPublicPlace(db,placeRef){
   ).get(placeRef),db);
 }
 
+// Look up a place's displayName across both public venues (`world_public_places`)
+// and geographic parent areas (`world_places`, such as neighbourhoods like
+// Saris Abo or Balcha) by primary key.
+export function getWorldPlaceDisplayName(db,placeRef){
+  if(typeof placeRef!=="string"||!placeRef.startsWith("wpl_"))return null;
+  const pub=db.prepare(
+    "SELECT json_extract(record_json,'$.displayName') AS name FROM world_public_places WHERE place_ref=?",
+  ).get(placeRef);
+  if(typeof pub?.name==="string"&&pub.name.trim())return pub.name.trim();
+  const area=db.prepare(
+    "SELECT json_extract(record_json,'$.displayName') AS name FROM world_places WHERE place_ref=?",
+  ).get(placeRef);
+  return typeof area?.name==="string"&&area.name.trim()?area.name.trim():null;
+}
+
+// Qualify a place's displayName with its parentRef's displayName when the name
+// is ambiguous among offered places or at neighbourhood precision (and does not
+// already contain the parent's name). Unique city venues stay unchanged.
+export function qualifiedPlaceName(livedNowStore,place,allPlaces=null){
+  const base=String(place?.displayName??"").trim();
+  if(!base)return base;
+  const lower=base.toLowerCase();
+  const ambiguous=Array.isArray(allPlaces)
+    &&allPlaces.filter(item=>String(item?.displayName??"").trim().toLowerCase()===lower).length>1;
+  const neighbourhood=place?.mapPrecision==="neighbourhood";
+  if(!ambiguous&&!neighbourhood)return base;
+  const parentRef=typeof place?.parentRef==="string"?place.parentRef:null;
+  if(!parentRef)return base;
+  const parentName=livedNowStore?.getPlaceDisplayName?.(parentRef)?.trim()
+    ??livedNowStore?.getPublicPlace?.(parentRef)?.displayName?.trim()
+    ??null;
+  if(!parentName||lower.includes(parentName.toLowerCase()))return base;
+  return `${base} (${parentName})`;
+}
+
 // A visual seed describes one possible view; it never becomes evidence of
 // the place's actual geometry or of events that happened there.
 export function setWorldPublicPlaceAppearance(db,{placeRef,appearance}={}){

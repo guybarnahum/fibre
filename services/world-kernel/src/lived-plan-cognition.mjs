@@ -17,7 +17,7 @@ import {
 } from "./persistence-common.mjs";
 import { runInteriorCognition } from "./interior-cognition.mjs";
 import { placeEpisodeRevisionRef } from "./situated-life-evidence.mjs";
-import { NEW_PLACE_SCHEMA, proposedPlace } from "./live-world-geography.mjs";
+import { NEW_PLACE_SCHEMA, proposedPlace, qualifiedPlaceName } from "./live-world-geography.mjs";
 import {
   livedPlanId,
   normalizeLivedPlan,
@@ -165,12 +165,15 @@ function planningPlaceFromEpisode(reference, episode, privatelyKnownPlace = null
   });
 }
 
-function planningPlaceFromWorld(reference, place) {
+function planningPlaceFromWorld(reference, place, displayName = place.displayName) {
+  const description = place.description === undefined || place.description === null || place.description === place.displayName
+    ? displayName
+    : place.description;
   return Object.freeze({
     ref:reference,
-    displayName:place.displayName,
+    displayName,
     placeKind:place.placeKind,
-    description:place.description??place.displayName,
+    description,
     // What it offers to do, as the World holds it (E4).
     ...(Array.isArray(place.affordances)&&place.affordances.length>0?{activities:[...place.affordances]}:{}),
     ...(place.locality&&place.country?{
@@ -233,6 +236,13 @@ function resolvedPlaces(threadId, references, sourceStores) {
   );
 
   let genesisDescriptions=null;
+  const resolvedWorldPlaces=new Map();
+  for(const reference of references){
+    if(situated.has(reference))continue;
+    const worldPlace=livedNowStore.getWorldPlace(threadId,reference,{required:false});
+    if(worldPlace!==null)resolvedWorldPlaces.set(reference,worldPlace);
+  }
+  const allWorldPlaces=[...resolvedWorldPlaces.values()];
   return references.map((reference) => {
     const episode = situated.get(reference);
     if (episode !== undefined) {
@@ -246,8 +256,13 @@ function resolvedPlaces(threadId, references, sourceStores) {
           ?genesisDescriptions.get(episode.place.placeId)??null:null,
       );
     }
-    const worldPlace = livedNowStore.getWorldPlace(threadId, reference, { required:false });
-    if (worldPlace !== null) return planningPlaceFromWorld(reference, worldPlace);
+    const worldPlace = resolvedWorldPlaces.get(reference) ?? null;
+    if (worldPlace !== null) {
+      const displayName = worldPlace.placeKind === "public_venue"
+        ? qualifiedPlaceName(livedNowStore, worldPlace, allWorldPlaces)
+        : worldPlace.displayName;
+      return planningPlaceFromWorld(reference, worldPlace, displayName);
+    }
     throw new TypeError(`personal plan available place ${reference} lacks World/situated authority`);
   });
 }

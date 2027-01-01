@@ -62,6 +62,7 @@ import {
   setWorldPublicPlaceAppearance,
   getWorldPrivatePlace,
   getWorldPublicPlace,
+  getWorldPlaceDisplayName,
   getWorldPlaceEntity,
   getSharedWorldPlace,
   publicVenueOf,
@@ -571,9 +572,8 @@ export class LivedNowStore {
     return getWorldPrivatePlace(this.#database, threadId, placeRef);
   }
 
-  getPublicPlace(placeRef) {
-    return getWorldPublicPlace(this.#database, placeRef);
-  }
+  getPublicPlace(placeRef) { return getWorldPublicPlace(this.#database, placeRef); }
+  getPlaceDisplayName(placeRef) { return getWorldPlaceDisplayName(this.#database, placeRef); }
 
   listPublicPlacesByLocality({ locality, countryCode, limit = 12 }) {
     return listLocalWorldPublicPlaces(this.#database, { locality, countryCode, limit });

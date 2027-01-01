@@ -5,6 +5,7 @@ import { promptRequest } from "./cognition-prompts.mjs";
 import { observablePerson } from "./world-observable-person.mjs";
 import { createEncounterVisualization } from "./lived-encounter-visualization.mjs";
 import { queueThreadExperienceConsolidation } from "./lived-experience-consolidation-queue.mjs";
+import { qualifiedPlaceName } from "./live-world-geography.mjs";
 import { planningLocalityForPlace,planningPublicDiscoveries } from "./lived-now-service.mjs";
 import { assertId,assertIsoTimestamp,assertNonEmpty,assertPlainObject,canonicalJson,sha256 } from "./persistence-common.mjs";
 import { hereOf, hereRefOf } from "./place-presence.mjs";
@@ -82,23 +83,7 @@ export function earliestMeetingAt({livedNowStore,threadIds,at}){
   return new Date(earliestMs).toISOString();
 }
 
-// Qualify a place's displayName with its parentRef's displayName when the name
-// is ambiguous among offered places or at neighbourhood precision (and does not
-// already contain the parent's name). Unique city venues stay unchanged.
-export function qualifiedPlaceName(livedNowStore,place,allPlaces=null){
-  const base=String(place?.displayName??"").trim();
-  if(!base)return base;
-  const lower=base.toLowerCase();
-  const ambiguous=Array.isArray(allPlaces)
-    &&allPlaces.filter(item=>String(item?.displayName??"").trim().toLowerCase()===lower).length>1;
-  const neighbourhood=place?.mapPrecision==="neighbourhood";
-  if(!ambiguous&&!neighbourhood)return base;
-  const parentRef=typeof place?.parentRef==="string"?place.parentRef:null;
-  if(!parentRef)return base;
-  const parentName=livedNowStore?.getPublicPlace?.(parentRef)?.displayName?.trim()??null;
-  if(!parentName||lower.includes(parentName.toLowerCase()))return base;
-  return `${base} (${parentName})`;
-}
+export { qualifiedPlaceName };
 
 // What a Thread in talk knows of when and where it could meet someone again
 // (M1): its local day and time, and a few public places it knows, each with

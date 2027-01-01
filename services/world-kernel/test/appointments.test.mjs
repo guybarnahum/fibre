@@ -868,6 +868,34 @@ test("qualifiedPlaceName disambiguates neighbourhood places from parentRef, earl
     assert.equal((await dropCase({ placeRef: roomsTek.ref, localStart: null })).reason, "time_missing");
     assert.equal((await dropCase({ placeRef: roomsTek.ref, localStart: "2026-12-27T15:15" })).reason, "time_too_soon");
     assert.equal((await dropCase({ placeRef: roomsTek.ref, localStart: "2027-01-05T16:00" })).reason, "time_too_late");
+
+    // Neighbourhood parent stored in `world_places` (kind: "place", not `world_public_places`) also qualifies!
+    const sarisResolved = f.lived.resolvePlace({
+      threadId: KADIR,
+      name: "Saris Abo",
+      city: "Addis Ababa",
+      country: "Ethiopia",
+      kind: "neighbourhood",
+    });
+    const sarisArea = sarisResolved.place ?? sarisResolved;
+    const sarisCoffee = f.lived.admitPublicPlace({
+      venueIdentity: "fixture:coffee-saris",
+      displayName: "the coffee rooms",
+      streetAddress: "Saris Abo",
+      locality: "Addis Ababa",
+      country: "Ethiopia",
+      countryCode: "ET",
+      lat: 8.95,
+      long: 38.76,
+      timeZone: "Africa/Addis_Ababa",
+      evidenceRef: "https://example.org/coffee-saris",
+      affordances: ["Coffee"],
+      parentRef: sarisArea.ref,
+      mapPrecision: "neighbourhood",
+    });
+    assert.equal(f.lived.getPublicPlace(sarisArea.ref), null, "neighbourhood area lives in world_places, not world_public_places");
+    assert.equal(f.lived.getPlaceDisplayName(sarisArea.ref), "Saris Abo");
+    assert.equal(qualifiedPlaceName(f.lived, sarisCoffee), "the coffee rooms (Saris Abo)");
   } finally {
     f.close();
   }
