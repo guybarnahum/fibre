@@ -85,12 +85,14 @@ export async function appraiseEncounterAttention({
       selfModel:thread.currentState?.selfModel ?? "",
       unresolvedIntentions:[...(thread.currentState?.unresolvedIntentions ?? [])],
     },
-    // Stable self first and the event last, so successive appraisals share a prefix.
-    semanticStates:stableSemanticStatesForPrompt(semanticStates),
+    // Stable self (identity, memories, interests) first so successive appraisals
+    // across a stay share a single cacheable prefix; faster-moving semantic
+    // states, scene, body, and the event follow.
     autobiographicalMemories:boundedMemories(memories),
     // What it cares about: its own subjects and questions (B, Dec 31), so what
     // touches it is read with its own life in view.
     ...(interests.length===0?{}:{interests:interests.slice(0,INTERESTS_IN_MIND).map(interestText)}),
+    semanticStates:stableSemanticStatesForPrompt(semanticStates),
     currentSituation:situationInMind(situation,{placeName:venueName}),
     ...(Array.isArray(body) && body.length > 0 ? { body:[...body] } : {}),
     encounterStory:{
@@ -121,8 +123,11 @@ export async function appraiseEncounterAttention({
 
   const invocation = await modelAdapter.invoke({
     ...promptRequest("encounter.attention",{threadId:thread.threadId}),
-    // A Thread's appraisals in one scene share everything up to the event.
-    cacheThrough:"currentSituation",
+    // Appraisals across a stay burst within minutes share identity, memories,
+    // and interests; explicit caching reuses that prefix without waiting for
+    // the short developer+schema header to exceed the implicit threshold.
+    cacheMode:"explicit",
+    cacheThrough:interests.length>0?"interests":"autobiographicalMemories",
     input,
     responseSchema:{
       type:"object",

@@ -226,7 +226,9 @@ export async function takeLiveSocialTurn({
   const events=modelAdapter.streamExpression({
     ...promptRequest("social.live-turn",{threadId:thread.threadId}),
     // Within one conversation the Thread, its present and the person it faces
-    // stay the same; only what has been said grows.
+    // stay the same across back-to-back turns; explicit caching reuses that
+    // prefix across turns while only what has been said grows.
+    cacheMode:"explicit",
     cacheThrough:"counterparties",
     input,
     clientRequestId:requestId("social-live-turn",input),

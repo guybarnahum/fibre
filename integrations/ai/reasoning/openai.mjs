@@ -196,12 +196,25 @@ function parseOutput(text) {
 }
 
 // A caller may name which of its prompts share a stable prefix (one cognitive job
-// for one Thread) so the provider can route them to the same prompt cache. The
-// key is opaque and bounded; it never changes what the model sees.
-function promptCacheField(cacheKey) {
+// for one Thread) so the provider can route them to the same prompt cache. In
+// implicit mode the provider only caches the shared developer/schema prefix, so
+// routing by the job prefix (before `:threadId`) avoids splitting one identical
+// prefix across N per-Thread buckets. The key is opaque and never changes what
+// the model sees.
+function promptCacheField(cacheKey, { explicit = false } = {}) {
   if (cacheKey === undefined || cacheKey === null) return {};
   assertNonEmpty("model cacheKey", cacheKey);
-  return { prompt_cache_key: `fibre_${sha256(cacheKey).slice(0, 40)}` };
+  const colon = cacheKey.indexOf(":");
+  const effective = explicit || colon <= 0 ? cacheKey : cacheKey.slice(0, colon);
+  return { prompt_cache_key: `fibre_${sha256(effective).slice(0, 40)}` };
+}
+
+function resolveExplicit(requestCacheMode, adapterExplicit) {
+  if (requestCacheMode === undefined || requestCacheMode === null) return adapterExplicit;
+  if (!["implicit", "explicit"].includes(requestCacheMode)) {
+    throw new TypeError("OpenAI request cacheMode must be implicit or explicit");
+  }
+  return requestCacheMode === "explicit";
 }
 
 // Roughly the provider's 1,024-token minimum for a cacheable prefix.
@@ -330,7 +343,6 @@ export function createOpenAIModelAdapter({
   if (deferredServiceTier !== null) assertId("OpenAI deferredServiceTier", deferredServiceTier);
   if (!["implicit", "explicit"].includes(cacheMode)) throw new TypeError("OpenAI cacheMode must be implicit or explicit");
   const explicit = cacheMode === "explicit";
-  const cacheOptions = explicit ? { prompt_cache_options: { mode: "explicit" } } : {};
 
   const endpoint = "https://api.openai.com/v1/responses";
   // Do not add the provider-schema projection to this object: the durable journal
@@ -361,13 +373,15 @@ export function createOpenAIModelAdapter({
     provider: "openai",
     modelId,
     configuration,
-    async *streamExpression({ systemPrompt, input, clientRequestId, cacheKey = null, cacheThrough = null, signal = null }) {
+    async *streamExpression({ systemPrompt, input, clientRequestId, cacheKey = null, cacheThrough = null, cacheMode: requestCacheMode = null, signal = null }) {
       assertNonEmpty("expression systemPrompt", systemPrompt);
       assertPlainObject("expression input", input);
       assertId("expression clientRequestId", clientRequestId);
       if (signal !== null && typeof signal?.addEventListener !== "function") {
         throw new TypeError("expression signal must be an AbortSignal");
       }
+      const useExplicit = resolveExplicit(requestCacheMode, explicit);
+      const cacheOptions = useExplicit ? { prompt_cache_options: { mode: "explicit" } } : {};
       circuit.check();
       if (signal?.aborted) return;
 
@@ -392,7 +406,7 @@ export function createOpenAIModelAdapter({
               model:modelId,
               store:false,
               stream:true,
-              ...promptCacheField(cacheKey),
+              ...promptCacheField(cacheKey, { explicit: useExplicit }),
               ...cacheOptions,
               ...(maxOutputTokens === null ? {} : { max_output_tokens:maxOutputTokens }),
               ...(temperature === null ? {} : { temperature }),
@@ -400,7 +414,7 @@ export function createOpenAIModelAdapter({
               reasoning:{ effort:reasoningEffort },
               input:[
                 { role:"developer", content:[{ type:"input_text", text:systemPrompt }] },
-                { role:"user", content:inputContent(systemPrompt, input, { explicit, cacheThrough }) },
+                { role:"user", content:inputContent(systemPrompt, input, { explicit: useExplicit, cacheThrough }) },
               ],
             }),
             signal:controller.signal,
@@ -467,11 +481,13 @@ export function createOpenAIModelAdapter({
     // A request whose answer may take minutes is first offered at the deferred
     // service tier (for example flex). If that tier is busy or slow, the same
     // request is sent at once at the default tier, so the cognition still happens.
-    async invoke({ systemPrompt, input, responseSchema, clientRequestId, cacheKey = null, cacheThrough = null, latency = "live" }) {
+    async invoke({ systemPrompt, input, responseSchema, clientRequestId, cacheKey = null, cacheThrough = null, cacheMode: requestCacheMode = null, latency = "live" }) {
       assertNonEmpty("model systemPrompt", systemPrompt);
       assertPlainObject("model input", input);
       assertPlainObject("model responseSchema", responseSchema);
       assertId("model clientRequestId", clientRequestId);
+      const useExplicit = resolveExplicit(requestCacheMode, explicit);
+      const cacheOptions = useExplicit ? { prompt_cache_options: { mode: "explicit" } } : {};
       circuit.check();
 
       const providerResponseSchema = projectOpenAIStructuredOutputSchema(responseSchema);
@@ -499,7 +515,7 @@ export function createOpenAIModelAdapter({
               body: JSON.stringify({
                 model: modelId,
                 store: false,
-                ...promptCacheField(cacheKey),
+                ...promptCacheField(cacheKey, { explicit: useExplicit }),
                 ...cacheOptions,
                 ...(serviceTier === null ? {} : { service_tier: serviceTier }),
                 ...(maxOutputTokens === null ? {} : { max_output_tokens: maxOutputTokens }),
@@ -508,7 +524,7 @@ export function createOpenAIModelAdapter({
                 reasoning: { effort: reasoningEffort },
                 input: [
                   { role: "developer", content: [{ type: "input_text", text: systemPrompt }] },
-                  { role: "user", content: inputContent(systemPrompt, input, { explicit, cacheThrough }) },
+                  { role: "user", content: inputContent(systemPrompt, input, { explicit: useExplicit, cacheThrough }) },
                 ],
                 text: {
                   format: {

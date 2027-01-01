@@ -301,3 +301,81 @@ test("explicit caching marks only a named stable prefix, and the model reads the
     "only the stable prefix should be marked for reuse");
   assert.equal(bodies[0].prompt_cache_options?.mode, "explicit");
 });
+
+test("implicit adapter shares job-level cache keys across Threads and honours per-request explicit cacheMode", async () => {
+  const bodies = [];
+  const sseBody = () => new Response(
+    'data: {"type":"response.output_text.delta","delta":"SAY: hi"}\n\n'
+    + 'data: {"type":"response.completed","response":{"model":"gpt-test","id":"resp_stream_1","usage":{"input_tokens":12,"output_tokens":3,"total_tokens":15}}}\n\n',
+    { status: 200, headers: { "content-type": "text/event-stream" } },
+  );
+  const adapter = createOpenAIModelAdapter({
+    environment: { OPENAI_API_KEY: "test-key" },
+    modelId: "gpt-test",
+    cacheMode: "implicit",
+    fetchImpl: async (_url, init) => {
+      const parsed = JSON.parse(init.body);
+      bodies.push(parsed);
+      return parsed.stream ? sseBody() : response(200, openAICompleted());
+    },
+  });
+  const input = { thread: { self: "steady ".repeat(800) }, story: { heard: "one more line" } };
+  await adapter.invoke({
+    systemPrompt: "Consolidate.",
+    input,
+    responseSchema: SCHEMA,
+    clientRequestId: "implicit-shared-a",
+    cacheKey: "experience.consolidation:thr_alpha",
+    cacheThrough: "thread",
+  });
+  await adapter.invoke({
+    systemPrompt: "Consolidate.",
+    input,
+    responseSchema: SCHEMA,
+    clientRequestId: "implicit-shared-b",
+    cacheKey: "experience.consolidation:thr_beta",
+    cacheThrough: "thread",
+  });
+  await adapter.invoke({
+    systemPrompt: "Notice.",
+    input,
+    responseSchema: SCHEMA,
+    clientRequestId: "explicit-override-a",
+    cacheKey: "encounter.attention:thr_alpha",
+    cacheMode: "explicit",
+    cacheThrough: "thread",
+  });
+  await adapter.invoke({
+    systemPrompt: "Notice.",
+    input,
+    responseSchema: SCHEMA,
+    clientRequestId: "explicit-override-b",
+    cacheKey: "encounter.attention:thr_beta",
+    cacheMode: "explicit",
+    cacheThrough: "thread",
+  });
+  for await (const _event of adapter.streamExpression({
+    systemPrompt: "Speak.",
+    input,
+    clientRequestId: "explicit-stream-a",
+    cacheKey: "social.live-turn:thr_alpha",
+    cacheMode: "explicit",
+    cacheThrough: "thread",
+  })) {
+    // consume stream
+  }
+
+  const [impA, impB, expA, expB, expStream] = bodies;
+  assert.equal(impA.prompt_cache_key, impB.prompt_cache_key, "implicit calls for the same job should share one provider cache bucket");
+  assert.equal(impA.prompt_cache_options, undefined, "implicit call should not send explicit cache options");
+  assert.ok(impA.input[1].content.every((part) => !part.prompt_cache_breakpoint), "implicit call should not mark user breakpoints");
+
+  assert.notEqual(expA.prompt_cache_key, expB.prompt_cache_key, "explicit per-Thread calls should keep distinct Thread cache buckets");
+  assert.equal(expA.prompt_cache_options?.mode, "explicit");
+  assert.deepEqual(expA.input[1].content.map((part) => Boolean(part.prompt_cache_breakpoint)), [true, false]);
+  assert.equal(expA.input[1].content.map((part) => part.text).join(""), JSON.stringify(input));
+
+  assert.equal(expStream.prompt_cache_options?.mode, "explicit");
+  assert.deepEqual(expStream.input[1].content.map((part) => Boolean(part.prompt_cache_breakpoint)), [true, false]);
+  assert.equal(expStream.input[1].content.map((part) => part.text).join(""), JSON.stringify(input));
+});
