@@ -364,7 +364,7 @@ async function main(argv) {
     { openLivedNowStore }, { openSituatedLifeStore }, { establishReGenesisStartingSituation },
     { configureWorldOrganismPolicy }, { loadDeploymentManifest, resolveServiceDeployment },
     { meteredReasoningIntegration, routedReasoningIntegration, selectMeaningIntegration, reasoningIntegrationFor },
-    { parseModelSpec }, { resolveGeoNamesLocality }, { parseJsonc }, { PRICES, costOf }, { readWorldRun, printWorldRun },
+    { parseModelSpec }, { resolveGeoNamesLocality }, { parseJsonc }, { PRICES, costOf }, { extractWorldFailures, readWorldRun, printWorldRun },
     { readGutenbergPassage }, { installWorldSchemas }, { readWorldSchemaDigest },
     { ensureCohortNeighbourhoodPlaces }, { ensureCohortHouseholdWorldPeople },
     { cohortCountryCodesFromWorld, loadWiderWorldNewsFromLibrary },
@@ -466,6 +466,10 @@ async function main(argv) {
   const log = (line) => {
     const text = typeof line === "string" ? line : JSON.stringify(line);
     events.write(`${text}\n`);
+    if (text.startsWith('{"event":"lived-boundary-failed"')) {
+      try { if (JSON.parse(text).blocked === true) failures += 1; } catch {}
+      return;
+    }
     if (!text.startsWith('{"event":"model-call"')) return;
     const call = JSON.parse(text);
     modelCalls.push(call);
@@ -677,9 +681,10 @@ async function main(argv) {
     await new Promise((done) => events.end(done));
   }
 
-  const captures = (await readFile(join(dir, "events.jsonl"), "utf8")).split("\n")
-    .filter((line) => line.startsWith('{"event":"model-capture"')).map((line) => JSON.parse(line));
-  const run = readWorldRun({ path, from: startedAt, to: clock.iso(), captures });
+  const eventLines = (await readFile(join(dir, "events.jsonl"), "utf8")).split("\n");
+  const captures = eventLines.filter((line) => line.startsWith('{"event":"model-capture"')).map((line) => JSON.parse(line));
+  const worldFailures = extractWorldFailures(eventLines);
+  const run = readWorldRun({ path, from: startedAt, to: clock.iso(), captures, modelCalls, worldFailures });
   const days = (clock.ms() - Date.parse(startedAt)) / 86_400_000;
   const judgeCost = jobs["economic.buyer-judge"]?.cost ?? 0;
   const threadOperatingCost = Math.max(0, cost - judgeCost);

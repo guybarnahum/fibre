@@ -7,7 +7,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { ambienceComparison, printWorldRun, readWorldRun } from "./world-run-readout.mjs";
+import { ambienceComparison, extractWorldFailures, printWorldRun, readWorldRun } from "./world-run-readout.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const USAGE = "usage: world:readout -- [--snapshot <file> | --run <dir> [--against <control run dir>]] [--hours 48]";
@@ -35,8 +35,9 @@ async function main(argv) {
       const eventLines = (await readFile(join(dir, "events.jsonl"), "utf8")).split("\n");
       const captures = eventLines.filter((line) => line.startsWith('{"event":"model-capture"')).map((line) => JSON.parse(line));
       const modelCalls = eventLines.filter((line) => line.startsWith('{"event":"model-call"')).map((line) => JSON.parse(line));
+      const worldFailures = extractWorldFailures(eventLines);
       const from = new Date(Math.max(Date.parse(report.from), Date.parse(report.to) - o.hours * 3_600_000)).toISOString();
-      return { report, from, run: readWorldRun({ path: join(dir, "world.sqlite"), from, to: report.to, captures, modelCalls }) };
+      return { report, from, run: readWorldRun({ path: join(dir, "world.sqlite"), from, to: report.to, captures, modelCalls, worldFailures }) };
     };
     const treatment = await rehearsal(o.run);
     console.log(`Rehearsal ${treatment.report.label} · ${treatment.from.slice(0, 16)}Z → ${treatment.report.to.slice(0, 16)}Z`);

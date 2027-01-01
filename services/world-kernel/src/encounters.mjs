@@ -122,7 +122,7 @@ function mapStoryAppearances(entityRef, rows, weight = 1) {
     at: item.at,
     depth: 1,
     ...(weight < 1 ? { weight: Math.round(weight * 1e6) / 1e6 } : {}),
-    ...(STRUCK[item.struck] !== undefined ? { tone: Math.round(STRUCK[item.struck] * weight * 1e6) / 1e6 } : {}),
+    ...(STRUCK[item.struck] !== undefined ? { tone: (Math.round(STRUCK[item.struck] * weight * 1e6) / 1e6) || 0 } : {}),
     ...(item.happened ? { happened: item.happened } : {}),
   }));
 }
@@ -299,7 +299,7 @@ export function encountersOf({ experienceStore, livedNowStore = null, threadId, 
       }
       if (at) {
         for (const item of experienceStore.heardEncounters?.(threadId, { entity: link.targetEntity, until: at, limit: 16 }) ?? []) {
-          linked.push(...mapHeard(target.ref, [{ ...item, tone: Math.round(item.tone * strength * 1e6) / 1e6 }]));
+          linked.push(...mapHeard(target.ref, [{ ...item, tone: (Math.round(item.tone * strength * 1e6) / 1e6) || 0 }]));
         }
       }
     }

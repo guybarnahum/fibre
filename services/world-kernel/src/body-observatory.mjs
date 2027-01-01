@@ -10,7 +10,7 @@ import { learningBodyAt, missingKeeps, socialBodyLoci } from "./lived-now-regula
 import { learningFelt } from "./interoceptive-cognition.mjs";
 
 const iso=(ms)=>new Date(ms).toISOString();
-const round=(value)=>Math.round(value*1000)/1000;
+const round=(value)=>(Math.round(value*1000)/1000)||0;
 
 // The Body's records as they stood at any earlier moment: each kind read
 // once at `now`, newest first and bounded, then sliced in memory. Bounded

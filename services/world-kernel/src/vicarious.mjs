@@ -140,4 +140,4 @@ export function vicariousMoodMoments({experienceStore,threadId,at,attachmentLocu
   }
   return Object.freeze(moments.sort((a,b)=>a.at.localeCompare(b.at)));
 }
-const round=(value)=>Math.round(value*1e6)/1e6;
+const round=(value)=>(Math.round(value*1e6)/1e6)||0;

@@ -69,3 +69,9 @@ test("a good moment never sours the mood, and a run of them does not carry it aw
   assert.ok(moodOf({ people:[...hardWeek, { at:hoursBefore(1), value:-0.5 }], at }).level < moodOf({ people:hardWeek, at }).level - 0.15,
     "a sting in a hard life was hardly felt");
 });
+
+test("faded negative mood never emits -0 into World records", () => {
+  const faded = moodOf({ people:[{ at:hoursBefore(160), value:-1e-8 }], at });
+  assert.equal(Object.is(faded.level, -0), false, "mood level must never be -0");
+  assert.equal(Object.is(faded.baseline, -0), false, "mood baseline must never be -0");
+});

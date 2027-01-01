@@ -13,8 +13,8 @@ const MOMENT_WORDS = Object.freeze(
 );
 const MOMENT_WORDS_SQL = MOMENT_WORDS.map((word) => `'${word}'`).join(",");
 
-const round2 = (n) => Math.round(n * 100) / 100;
-const round3 = (n) => Math.round(n * 1000) / 1000;
+const round2 = (n) => (Math.round(n * 100) / 100) || 0;
+const round3 = (n) => (Math.round(n * 1000) / 1000) || 0;
 
 function tableExists(db, name) {
   return db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name) !== undefined;

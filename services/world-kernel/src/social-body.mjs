@@ -292,7 +292,7 @@ export function moodOf({people=[],doing=[],at,moodLocus=null}){
   const mood=moodAt(spikes,at,moments);
   return Object.freeze({level:rounded(mood.level),baseline:rounded(mood.baseline)});
 }
-const rounded=(value)=>Math.round(value*1e6)/1e6;
+const rounded=(value)=>(Math.round(value*1e6)/1e6)||0;
 
 // Affective association (ADR-0041 W3): what this Body felt in someone's
 // company becomes part of how it takes them. A talk is felt as a whole, as

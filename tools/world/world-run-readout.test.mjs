@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { auditCapturedRun, formatChainAuditLines } from "./world-run-readout.mjs";
+import { auditCapturedRun, extractWorldFailures, formatChainAuditLines } from "./world-run-readout.mjs";
 
 const bareHex = (n) => `${String(n).padStart(40, "a")}`;
 
@@ -235,4 +235,28 @@ test("world:readout parses 3-word social.live-turn v21+ headers (reading regard 
   assert.equal(msgAudit.messageAgreements, 1);
   const decFinding = msgAudit.findings.find((f) => f.link === "Decisions");
   assert.match(decFinding?.message ?? "", /PROPOSE=1 \(live=0, message=1\) AGREE=1 \(live=0, message=1\)/u);
+});
+
+test("auditCapturedRun surfaces World failures, blocked boundaries, and -0 field paths", () => {
+  const events = [
+    JSON.stringify({ event: "lived-boundary-failed", threadId: "thr_a", attempts: 3, blocked: true, message: "personal plan interoception.drives[2].progressError must be a finite number (got -0)" }),
+    JSON.stringify({ event: "world-reconciliation-failed", kind: "world_social_opportunity", message: "Interior Cognition concern.externalContext.interoception.drives[3].progressError must be a finite number (got -0)" }),
+    JSON.stringify({ event: "model-call", prompt: "social.live-turn@25" }),
+  ];
+  const worldFailures = extractWorldFailures(events);
+  assert.equal(worldFailures.length, 2);
+
+  const audit = auditCapturedRun([
+    {
+      event: "model-capture",
+      prompt: "lived.flight-plan@1",
+      capture: { input: { interoception: { drives: [{ progressError: -0 }] } }, output: {} },
+    },
+  ], { worldFailures });
+  const finding = audit.findings.find((f) => f.link === "World failures");
+  assert.ok(finding, "must emit a RED World failures finding");
+  assert.equal(finding.severity, "RED");
+  assert.match(finding.message, /1 reconciliation, 1 boundary \(1 blocked\)/u);
+  assert.match(finding.message, /lived\.flight-plan\.interoception\.drives\[0\]\.progressError/u);
+  assert.match(finding.message, /personal plan interoception\.drives\[2\]\.progressError/u);
 });

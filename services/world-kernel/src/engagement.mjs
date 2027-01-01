@@ -143,8 +143,8 @@ export function wearinessLevel({experienceStore,threadId,at,persistence=0}){
       // does; one that irritated or unsettled it wears on it. A talk or an
       // occasion counts once, by its peak and its end.
       ...momentsTogether(experienceStore?.listMoments?.(threadId,null,{since:new Date(Date.parse(at)-RECENT_MS).toISOString(),
-        before:at,limit:96})??[]).map(item=>({at:item.at,size:-item.tone}))],
+        before:at,limit:96})??[]).map(item=>({at:item.at,size:(-item.tone)||0}))],
     halfLife,baseline:{accumulate:{share:0,halfLife}},bound:{saturate:WEARINESS_SCALE}});
-  return Object.freeze({level:Math.round(level.level*1e6)/1e6,baseline:Math.round(saturate(level.baseline,WEARINESS_SCALE)*1e6)/1e6});
+  return Object.freeze({level:(Math.round(level.level*1e6)/1e6)||0,baseline:(Math.round(saturate(level.baseline,WEARINESS_SCALE)*1e6)/1e6)||0});
 }
 export const wearinessOf=(options)=>wearinessLevel(options).level;

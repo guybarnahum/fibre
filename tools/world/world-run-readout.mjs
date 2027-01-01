@@ -150,7 +150,7 @@ export function livelihoodOffers(captures) {
   return offers;
 }
 
-export function readWorldRun({ path, from, to, captures = [], modelCalls = [] }) {
+export function readWorldRun({ path, from, to, captures = [], modelCalls = [], worldFailures = [] }) {
   const db = new DatabaseSync(path, { readOnly: true });
   const storage = { ...localWorldStateStorage(path, { driverId: "sqlite-world-readout" }), schemaReady: true };
   const lived = openLivedNowInspectionStore(storage), experience = openLivedExperienceInspectionStore(storage);
@@ -193,7 +193,9 @@ export function readWorldRun({ path, from, to, captures = [], modelCalls = [] })
         }
       }
     }
-    const chainAudit = captures.length > 0 ? auditCapturedRun(captures, { modelCalls, livedExperiences }) : null;
+    const chainAudit = captures.length > 0 || worldFailures.length > 0
+      ? auditCapturedRun(captures, { modelCalls, worldFailures, livedExperiences })
+      : null;
     const livingRows = living.map(({ thread_id: threadId, state_json: state }) => {
       const thread = JSON.parse(state);
       const urges = URGES.map((family) => `${family} ${(thread.genome?.urgeProjection ?? [])
@@ -301,9 +303,44 @@ const FLAT_REGARDS = new Set(["ordinary", "none", "other"]);
 const MOVED_INTENSITY = 0.35;
 const FLAT_INTENSITY = 0.25;
 
-const round1 = (n) => Math.round(n * 10) / 10;
-const round2 = (n) => Math.round(n * 100) / 100;
+const round1 = (n) => (Math.round(n * 10) / 10) || 0;
+const round2 = (n) => (Math.round(n * 100) / 100) || 0;
 const pct100 = (part, total) => (total > 0 ? round1((100 * part) / total) : 0);
+
+const FAILURE_PREFIXES = [
+  '{"event":"world-reconciliation-failed"',
+  '{"event":"lived-boundary-failed"',
+  '{"event":"body-drive-fault"',
+];
+
+export function extractWorldFailures(eventLines = []) {
+  const out = [];
+  for (const line of eventLines) {
+    if (!FAILURE_PREFIXES.some((prefix) => line.startsWith(prefix))) continue;
+    try { out.push(JSON.parse(line)); } catch {}
+  }
+  return out;
+}
+
+function findNegativeZeroPaths(value, prefix = "", out = [], limit = 8) {
+  if (out.length >= limit || value === null || value === undefined) return out;
+  if (typeof value === "number") {
+    if (Object.is(value, -0)) out.push(prefix || "<root>");
+    return out;
+  }
+  if (typeof value !== "object") return out;
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length && out.length < limit; i += 1) {
+      findNegativeZeroPaths(value[i], `${prefix}[${i}]`, out, limit);
+    }
+    return out;
+  }
+  for (const [k, v] of Object.entries(value)) {
+    if (out.length >= limit) break;
+    findNegativeZeroPaths(v, prefix ? `${prefix}.${k}` : k, out, limit);
+  }
+  return out;
+}
 
 function normalizeDriveKey(drive) {
   const ref = String(drive.targetRef ?? "");
@@ -329,9 +366,10 @@ function parseLiveTurn(output) {
 // starvation and lift-line contradictions are judged by measured felt
 // intensity (livedExperiences or per-turn feltIntensity), never purely by
 // nothing_new: a moving talk with someone familiar is not starved.
-export function auditCapturedRun(captures = [], { modelCalls = [], applyStandIns = true, livedExperiences = null } = {}) {
+export function auditCapturedRun(captures = [], { modelCalls = [], worldFailures = [], applyStandIns = true, livedExperiences = null } = {}) {
   const tokenByJob = new Map(), payloadByJob = new Map(), drives = new Map();
   const liveTurns = [], socialInitiation = new Map();
+  const negativeZeroPaths = new Set();
   let messageProposals = 0, messageAgreements = 0;
   const glanceFocus = { person: 0, book: 0, nullFocus: 0, other: 0 };
   const liveBodyCounts = new Map();
@@ -350,6 +388,11 @@ export function auditCapturedRun(captures = [], { modelCalls = [], applyStandIns
     const job = String(event.prompt ?? event.kind ?? "unknown").split("@")[0];
     const cap = typeof event.capture === "string" ? JSON.parse(event.capture) : (event.capture ?? {});
     const input = cap.input ?? {};
+    if (typeof event.capture !== "string" && negativeZeroPaths.size < 8) {
+      for (const pathFound of findNegativeZeroPaths(input, job, [], 8 - negativeZeroPaths.size)) {
+        negativeZeroPaths.add(pathFound);
+      }
+    }
     const inFullByDesign = ASKED_IN_FULL.includes(job);
     const seenInput = applyStandIns && !inFullByDesign ? standInsFor(input).input : input;
     const text = JSON.stringify(seenInput);
@@ -605,10 +648,36 @@ export function auditCapturedRun(captures = [], { modelCalls = [], applyStandIns
       findings.push({ severity: "RED", classification: "Context-only", link: "Felt->Action", message: `"${c.line}" quiet/silent lift ${c.liftPp} pp (${c.quietWithPct}% felt n=${c.presentN} vs ${c.quietWithoutPct}% absent n=${c.absentN}).` });
     }
   }
+  if (worldFailures.length > 0 || negativeZeroPaths.size > 0) {
+    let recon = 0, boundary = 0, blocked = 0, faults = 0;
+    const byReason = new Map();
+    for (const item of worldFailures) {
+      if (item.event === "world-reconciliation-failed") recon += 1;
+      else if (item.event === "lived-boundary-failed") { boundary += 1; if (item.blocked === true) blocked += 1; }
+      else if (item.event === "body-drive-fault") faults += 1;
+      const reason = item.event === "body-drive-fault"
+        ? `${item.family ?? "?"}:${item.targetRef ?? "?"} [${(item.fields ?? []).join(",")}]`
+        : String(item.message ?? item.errorName ?? item.event ?? "unknown").slice(0, 140);
+      byReason.set(reason, (byReason.get(reason) ?? 0) + 1);
+    }
+    const counts = [];
+    if (recon > 0) counts.push(`${recon} reconciliation`);
+    if (boundary > 0) counts.push(`${boundary} boundary (${blocked} blocked)`);
+    if (faults > 0) counts.push(`${faults} body-drive-fault`);
+    if (negativeZeroPaths.size > 0) counts.push(`${negativeZeroPaths.size} -0 field(s): ${[...negativeZeroPaths].join(", ")}`);
+    const topReasons = [...byReason.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3)
+      .map(([msg, n]) => `${msg}${n > 1 ? ` ×${n}` : ""}`).join("; ");
+    findings.push({
+      severity: "RED",
+      classification: "Failed",
+      link: "World failures",
+      message: `${counts.join(", ")}${topReasons ? `: ${topReasons}` : ""}.`,
+    });
+  }
 
   return {
     liveTurns: liveTurns.length, glances: glanceTotal, avgBodyLines, livedCatch,
-    liveActions, liveMoments, messageProposals, messageAgreements,
+    liveActions, liveMoments, messageProposals, messageAgreements, worldFailures: worldFailures.length,
     redCount: findings.filter((f) => f.severity === "RED").length,
     yellowCount: findings.filter((f) => f.severity === "YELLOW").length,
     findings, promptJobs, coupling, drives: driveSummary,

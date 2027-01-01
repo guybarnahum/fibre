@@ -65,7 +65,10 @@ export function assertStringArray(name, value) {
 }
 
 export function assertFiniteNumber(name, value, { integer = false, minimum } = {}) {
-  if (typeof value !== "number" || !Number.isFinite(value) || Object.is(value, -0)) {
+  if (Object.is(value, -0)) {
+    throw new TypeError(`${name} must be a finite number (got -0)`);
+  }
+  if (typeof value !== "number" || !Number.isFinite(value)) {
     throw new TypeError(`${name} must be a finite number`);
   }
   if (integer && !Number.isSafeInteger(value)) {

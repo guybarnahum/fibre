@@ -355,7 +355,7 @@ const unknownNow=(regard)=>(1-regard.knowing)+0.5*regard.staleness;
 const LIFE_UNKNOWN_ABOVE=0.4;
 export const lifeKnownFrom=(told)=>1-2**(-Math.max(0,told)/3);
 const lifeUnknownOf=(regard,told)=>regard.knowing*(1-lifeKnownFrom(told));
-const rounded=(value)=>Math.round(value*1e6)/1e6;
+const rounded=(value)=>(Math.round(value*1e6)/1e6)||0;
 function peoplePercept({thread,people=[],experienceStore,livedNowStore=null,memoryStore=null,at,known=null,self=null,readCache=null,toldOfLife=null,development=null}){
   const regards=people.slice(0,4).filter(person=>person.threadId!==thread.threadId).map(person=>({person,
     regard:known??regardWithDoors({thread,otherThreadId:person.threadId,household:person.household,experienceStore,livedNowStore,at,readCache,development})}));

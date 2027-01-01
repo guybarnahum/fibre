@@ -29,7 +29,7 @@ import { threadLifeEpoch } from "#services/world-kernel/src/world-state-storage.
 import { localWorldStateStorage } from "../shared/local-world-state.mjs";
 import { shortSha } from "../shared/repo-root.mjs";
 import { buildRehearsalAbReport } from "../world/cockpit-export.mjs";
-import { formatChainAuditLines, readWorldRun } from "../world/world-run-readout.mjs";
+import { extractWorldFailures, formatChainAuditLines, readWorldRun } from "../world/world-run-readout.mjs";
 import { formatMomentsAndM1Lines, measureMomentsAndM1 } from "./social-moments-metrics.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
@@ -524,12 +524,13 @@ export function scoreWorldRun({
   label = "goal:score",
   captures = [],
   modelCalls = [],
+  worldFailures = [],
   socialFriction = null,
   controlRun = null,
   ambienceAb = false,
   meta = {},
 }) {
-  const run = readWorldRun({ path: sqlitePath, from, to, captures, modelCalls });
+  const run = readWorldRun({ path: sqlitePath, from, to, captures, modelCalls, worldFailures });
   const db = new DatabaseSync(sqlitePath, { readOnly: true });
   const storage = { ...localWorldStateStorage(sqlitePath, { driverId: "sqlite-goal-score" }), schemaReady: true };
   const lived = openLivedNowInspectionStore(storage);
@@ -1185,12 +1186,13 @@ async function loadRehearsalDir(dirPath, hours) {
   const lines = (await readFile(join(dir, "events.jsonl"), "utf8")).split("\n");
   const captures = lines.filter((line) => line.startsWith('{"event":"model-capture"')).map((line) => JSON.parse(line));
   const modelCalls = lines.filter((line) => line.startsWith('{"event":"model-call"')).map((line) => JSON.parse(line));
+  const worldFailures = extractWorldFailures(lines);
   let socialFriction = null;
   try { socialFriction = JSON.parse(await readFile(join(dir, "social-friction.json"), "utf8")); } catch {}
   const from = hours === null
     ? report.from
     : new Date(Math.max(Date.parse(report.from), Date.parse(report.to) - hours * HOUR_MS)).toISOString();
-  return { dir, report, from, to: report.to, captures, modelCalls, socialFriction, sqlitePath: join(dir, "world.sqlite") };
+  return { dir, report, from, to: report.to, captures, modelCalls, worldFailures, socialFriction, sqlitePath: join(dir, "world.sqlite") };
 }
 
 async function latestEntry(dir, predicate) {
@@ -1263,7 +1265,7 @@ async function main(argv) {
     let controlRun = null;
     if (opts.against) {
       const ctrl = await loadRehearsalDir(opts.against, opts.hours);
-      controlRun = readWorldRun({ path: ctrl.sqlitePath, from: ctrl.from, to: ctrl.to, captures: ctrl.captures, modelCalls: ctrl.modelCalls });
+      controlRun = readWorldRun({ path: ctrl.sqlitePath, from: ctrl.from, to: ctrl.to, captures: ctrl.captures, modelCalls: ctrl.modelCalls, worldFailures: ctrl.worldFailures });
       const ctrlDb = new DatabaseSync(ctrl.sqlitePath, { readOnly: true });
       const ctrlStorage = { ...localWorldStateStorage(ctrl.sqlitePath, { driverId: "sqlite-goal-score-ctrl" }), schemaReady: true };
       const ctrlLived = openLivedNowInspectionStore(ctrlStorage);
@@ -1284,6 +1286,7 @@ async function main(argv) {
       label: `rehearsal:${treat.report.label ?? "run"}`,
       captures: treat.captures,
       modelCalls: treat.modelCalls,
+      worldFailures: treat.worldFailures,
       socialFriction: treat.socialFriction,
       controlRun,
       ambienceAb: opts.ambience,

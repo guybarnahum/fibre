@@ -75,7 +75,7 @@ test("canonical JSON is stable and rejects lossy JSON values", () => {
   assert.throws(() => canonicalJson({ value: undefined }), /undefined/);
   assert.throws(() => canonicalJson({ value: Number.NaN }), /finite number/);
   assert.throws(() => canonicalJson({ value: Number.POSITIVE_INFINITY }), /finite number/);
-  assert.throws(() => canonicalJson({ value: -0 }), /finite number/);
+  assert.throws(() => canonicalJson({ value: -0 }), /finite number \(got -0\)/);
 });
 
 test("schema version and busy timeout are explicit", () =>
