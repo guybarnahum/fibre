@@ -415,7 +415,7 @@ async function main(argv) {
     console.log(`Seeded appointment ${appointmentId}: ${selected.proposer.name.split(" ")[0]} <-> ${selected.partner.name.split(" ")[0]} at "${placeName}" · ${startsAt.slice(0, 16)}Z (${civilMomentText(startsAt, timeZone)}) · running ${neededHours}h on ${o.model} (cap $${o.maxCost.toFixed(2)})`);
     if (o.drySeed) return;
 
-    const label = "appt-probe";
+    const label = `appt-probe-${Date.now().toString(36)}`;
     const daysArg = (neededHours / 24).toFixed(4);
     const childArgs = [
       "--env-file-if-exists=.env",
@@ -431,17 +431,13 @@ async function main(argv) {
       "--label", label,
     ];
     const startedMs = Date.now();
-    let capturedEvidenceDir = null;
     progress.update(`Running ${neededHours}h fast-forward for ${selected.proposer.name.split(" ")[0]} & ${selected.partner.name.split(" ")[0]}...`);
     await new Promise((resolveDone, rejectDone) => {
       const child = spawn(process.execPath, childArgs, { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] });
       let stderr = "";
       child.stdout.on("data", (chunk) => {
-        const text = chunk.toString("utf8");
-        const ev = /evidence:\s+(\S+?\/)/u.exec(text);
-        if (ev) capturedEvidenceDir = resolve(ROOT, ev[1]);
-        const prog = /day \d+ [0-9:]+Z[^\n]*/u.exec(text);
-        if (prog) progress.update(`appt-probe · ${prog[0]}`);
+        const line = chunk.toString("utf8").split("\n").find((l) => l.includes("PROGRESS "));
+        if (line) progress.update(`appt-probe · ${line.trim()}`);
       });
       child.stderr.on("data", (chunk) => { stderr += chunk.toString("utf8"); });
       child.on("close", (code) => {
@@ -451,7 +447,10 @@ async function main(argv) {
     });
     progress.done();
 
-    if (!capturedEvidenceDir) throw new Error("could not locate evidence directory from fast-forward output");
+    const ffRoot = join(ROOT, ".fibre", "fast-forward");
+    const matchedDir = (await readdir(ffRoot)).filter((name) => name.endsWith(`-${label}`)).sort().at(-1) ?? null;
+    if (!matchedDir) throw new Error(`could not locate fast-forward run directory ending in -${label}`);
+    const capturedEvidenceDir = join(ffRoot, matchedDir);
     const runReport = JSON.parse(await readFile(join(capturedEvidenceDir, "report.json"), "utf8"));
     const outcome = inspectAppointmentOutcome({
       sqlitePath: join(capturedEvidenceDir, "world.sqlite"),
