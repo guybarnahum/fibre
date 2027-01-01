@@ -10,6 +10,7 @@ import { sha256 } from "./persistence-common.mjs";
 const INBOX_WINDOW_MS = 24 * 3_600_000;
 const FALLBACK_DEFER_MS = 60 * 60_000;
 const BOUNDARY_SETTLE_OFFSET_MS = 1_000;
+const MAX_AWAKE_REOFFERS = 3;
 
 function requirePort(owner,name){
   if(typeof owner?.[name]!=="function")
@@ -21,29 +22,31 @@ function requirePort(owner,name){
 // never firing twice in the same situation or looping while asleep.
 function nextInboxBoundaryAt(livedNowStore,situation,at){
   const nowMs=Date.parse(at);
-  const candidates=[];
+  const arrivals=[];
+  const fallbacks=[];
   if(typeof livedNowStore.latestPlan==="function"){
     const personal=livedNowStore.latestPlan(situation.threadId,"personal",{at});
     if(personal!==null){
       for(const stop of personal.stops??[]){
         const startMs=Date.parse(stop.startAt);
         if(Number.isFinite(startMs)&&startMs>nowMs&&stop.wakefulness!=="asleep"){
-          candidates.push(startMs+BOUNDARY_SETTLE_OFFSET_MS);
+          arrivals.push(startMs+BOUNDARY_SETTLE_OFFSET_MS);
         }
       }
       const horizonMs=Date.parse(personal.horizonEnd);
       if(Number.isFinite(horizonMs)&&horizonMs>=nowMs){
-        candidates.push(horizonMs+2*BOUNDARY_SETTLE_OFFSET_MS);
+        fallbacks.push(horizonMs+2*BOUNDARY_SETTLE_OFFSET_MS);
       }
     }
     const next=nextLivedBoundary(livedNowStore,situation);
     const nextMs=next===null?NaN:Date.parse(next);
     if(Number.isFinite(nextMs)&&nextMs>nowMs){
-      candidates.push(nextMs+BOUNDARY_SETTLE_OFFSET_MS);
+      fallbacks.push(nextMs+BOUNDARY_SETTLE_OFFSET_MS);
     }
   }
-  candidates.sort((a,b)=>a-b);
-  const chosen=candidates[0]??(nowMs+FALLBACK_DEFER_MS);
+  arrivals.sort((a,b)=>a-b);
+  fallbacks.sort((a,b)=>a-b);
+  const chosen=arrivals[0]??fallbacks[0]??(nowMs+FALLBACK_DEFER_MS);
   return new Date(Math.max(chosen,nowMs+BOUNDARY_SETTLE_OFFSET_MS)).toISOString();
 }
 
@@ -92,24 +95,26 @@ export function createThreadContactPerception({
               threadId:message.recipientThreadId,at,
             });
             // World physics: a written message waits while the recipient is
-            // asleep (no attention call burned) and is offered at most once per
-            // lived boundary/situation.
-            if(canDefer&&(current.wakefulness==="asleep"
-              ||(message.lastSituationId!==null&&message.lastSituationId===current.situationId))){
+            // asleep or in transit (no attention call burned) and is offered at
+            // most once per lived boundary/situation.
+            const asleep=current.wakefulness==="asleep";
+            const inTransit=current.phase==="in_transit";
+            const sameSituation=message.lastSituationId!==null&&message.lastSituationId===current.situationId;
+            if(canDefer&&(asleep||inTransit||sameSituation)){
               const nextDue=nextInboxBoundaryAt(livedNowStore,current,at);
               const withinWindow=!Number.isFinite(deadlineMs)||Date.parse(nextDue)<=deadlineMs;
               if(withinWindow){
-                const asleep=current.wakefulness==="asleep";
                 contactStore.deferContactReception({
                   messageId:message.messageId,
                   dueAt:nextDue,
                   lastSituationId:current.situationId,
-                  countReoffer:asleep,
+                  countReoffer:false,
+                  countAsleep:asleep,
                 });
                 results.push({
                   messageId:message.messageId,
                   recipientThreadId:message.recipientThreadId,
-                  outcome:asleep?"deferred_asleep":"deferred_same_situation",
+                  outcome:asleep?"deferred_asleep":inTransit?"deferred_in_transit":"deferred_same_situation",
                   nextDueAt:nextDue,
                 });
                 continue;
@@ -192,7 +197,7 @@ export function createThreadContactPerception({
             contactStore.settleContactReception({
               messageId:message.messageId,completedAt:noticedAt,noticedAt,
             });
-          }else if(canDefer&&Number.isFinite(deadlineMs)){
+          }else if(canDefer&&Number.isFinite(deadlineMs)&&(message.reofferedCount??0)<MAX_AWAKE_REOFFERS){
             const nextDue=nextInboxBoundaryAt(livedNowStore,situation,at);
             if(Date.parse(nextDue)<=deadlineMs){
               contactStore.deferContactReception({

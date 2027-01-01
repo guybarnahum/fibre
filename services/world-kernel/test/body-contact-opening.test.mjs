@@ -486,9 +486,10 @@ test("createContactTables migrates legacy non-null consolidation contact tables 
     assert.equal(migrated.contact_attempt_id, "cat_1");
     assert.equal(migrated.opened_by, "reflection");
     assert.equal(migrated.consolidation_id, "cons_1");
-    const migratedRec = db.prepare("SELECT message_id, reoffered_count, last_situation_id, noticed_at FROM thread_contact_receptions").get();
+    const migratedRec = db.prepare("SELECT message_id, reoffered_count, asleep_deferred_count, last_situation_id, noticed_at FROM thread_contact_receptions").get();
     assert.equal(migratedRec.message_id, "cmsg_1");
     assert.equal(migratedRec.reoffered_count, 0);
+    assert.equal(migratedRec.asleep_deferred_count, 0);
     assert.equal(migratedRec.last_situation_id, null);
     assert.equal(migratedRec.noticed_at, null);
     // Now inserting a Body-opened attempt with NULL consolidation_id succeeds.

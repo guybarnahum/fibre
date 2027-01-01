@@ -202,11 +202,15 @@ test("unread messages wait across sleep and busy moments, respect 1 re-offer per
     });
 
     // 1. Arrives while asleep: deferred to awake boundary 06:00:01Z, 0 LLM calls, 0 stories, proposal hidden & venue untaught.
+    //    Asleep deferral counts in asleepDeferredCount, NOT in reofferedCount.
     const asleepRun = await perception.runOnce();
     assert.equal(asleepRun.results[0].outcome, "deferred_asleep");
     assert.equal(asleepRun.results[0].nextDueAt, "2026-12-25T06:00:01.000Z");
     assert.equal(attentionCalls, 0, "asleep deferral must burn zero encounter.attention calls");
     assert.equal(experience.listEncounterStories(recipient.threadId).length, 0);
+    const afterAsleep = contact.inspectContactReceptions(recipient.threadId).find((r) => r.messageId === msg1.messageId);
+    assert.equal(afterAsleep.asleepDeferredCount, 1, "asleep deferral must increment asleepDeferredCount");
+    assert.equal(afterAsleep.reofferedCount, 0, "asleep deferral must not inflate reofferedCount");
     assert.deepEqual(
       experience.listNoticedOpenProposalsFrom({ partnerThreadId: recipient.threadId, proposerThreadId: sender.threadId, at: clock }),
       [],
@@ -233,6 +237,26 @@ test("unread messages wait across sleep and busy moments, respect 1 re-offer per
     const sameSitRun = await perception.runOnce();
     assert.equal(sameSitRun.results[0].outcome, "deferred_same_situation");
     assert.equal(attentionCalls, 1, "must not re-offer twice in the same lived situation");
+
+    // 3b. In-transit deferral: while walking/riding a minibus, message defers to next awake arrival with 0 attention calls.
+    clock = "2026-12-25T10:00:05.000Z";
+    activeSit = Object.freeze({
+      ...sitChores,
+      situationId: "sit_inbox_transit",
+      establishedAt: "2026-12-25T10:00:02.000Z",
+      phase: "in_transit",
+      wakefulness: "unknown",
+    });
+    byId.set(activeSit.situationId, activeSit);
+    contact.deferContactReception({
+      messageId: msg1.messageId,
+      dueAt: "2026-12-25T10:00:05.000Z",
+      countReoffer: false,
+      countAsleep: false,
+    });
+    const transitRun = await perception.runOnce();
+    assert.equal(transitRun.results[0].outcome, "deferred_in_transit");
+    assert.equal(attentionCalls, 1, "in-transit deferral must burn zero encounter.attention calls");
 
     // 4. New awake situation (sitReading) at 14:00:02Z -> re-offered and noticed -> proposal + venue taught!
     clock = "2026-12-25T14:00:02.000Z";
@@ -354,12 +378,13 @@ test("unread messages wait across sleep and busy moments, respect 1 re-offer per
         unread: 1,
         waiting: 0,
         expired: 1,
+        waitedAsleep: 1,
         reoffered: 1,
         noticedLate: 1,
       });
       const lines = formatMomentsAndM1Lines(m1);
       assert.ok(
-        lines.some((line) => line.includes("Message inbox: sent=2 noticed=1 (noticed-late=1) · re-offered=1 · unread=1 (waiting=0, expired=1)")),
+        lines.some((line) => line.includes("Message inbox: sent=2 noticed=1 (noticed-late=1) · waited-asleep=1 · re-offered=1 · unread=1 (waiting=0, expired=1)")),
         `missing Message inbox line in: ${lines.join("\n")}`,
       );
     } finally {

@@ -522,16 +522,19 @@ export function measureMomentsAndM1({ db, experience = null, lived = null, livin
     }),
   };
 
-  // 5b. Message inbox physics: unread, re-offered, and noticed-late counts
-  // over Thread-to-Thread messages sent in the run window.
-  const inbox = { sent: 0, noticed: 0, unread: 0, waiting: 0, expired: 0, reoffered: 0, noticedLate: 0 };
+  // 5b. Message inbox physics: unread, waited-asleep, re-offered, and
+  // noticed-late counts over Thread-to-Thread messages sent in the run window.
+  const inbox = { sent: 0, noticed: 0, unread: 0, waiting: 0, expired: 0, waitedAsleep: 0, reoffered: 0, noticedLate: 0 };
   if (
     tableExists(db, "thread_contact_receptions")
     && tableExists(db, "thread_contact_messages")
     && columnExists(db, "thread_contact_receptions", "reoffered_count")
   ) {
+    const hasAsleep = columnExists(db, "thread_contact_receptions", "asleep_deferred_count");
     const inboxRows = db.prepare(`
-      SELECT r.completed_at, r.blocked_reason, r.reoffered_count, r.noticed_at
+      SELECT r.completed_at, r.blocked_reason, r.reoffered_count,
+        ${hasAsleep ? "r.asleep_deferred_count" : "0 AS asleep_deferred_count"},
+        r.noticed_at
       FROM thread_contact_receptions r
       JOIN thread_contact_messages m ON m.message_id = r.message_id
       WHERE m.sent_at > ? AND m.sent_at <= ?
@@ -539,6 +542,8 @@ export function measureMomentsAndM1({ db, experience = null, lived = null, livin
     for (const row of inboxRows) {
       inbox.sent += 1;
       const reoffered = Number(row.reoffered_count ?? 0) > 0;
+      const waitedAsleep = Number(row.asleep_deferred_count ?? 0) > 0;
+      if (waitedAsleep) inbox.waitedAsleep += 1;
       if (reoffered) inbox.reoffered += 1;
       if (row.noticed_at) {
         inbox.noticed += 1;
@@ -657,7 +662,8 @@ export function formatMomentsAndM1Lines(m1) {
   }
   if ((inbox?.sent ?? 0) > 0) {
     lines.push(
-      `  Message inbox: sent=${inbox.sent} noticed=${inbox.noticed} (noticed-late=${inbox.noticedLate}) · re-offered=${inbox.reoffered} · unread=${inbox.unread}`
+      `  Message inbox: sent=${inbox.sent} noticed=${inbox.noticed} (noticed-late=${inbox.noticedLate})`
+      + ` · waited-asleep=${inbox.waitedAsleep ?? 0} · re-offered=${inbox.reoffered} · unread=${inbox.unread}`
       + (inbox.unread > 0 ? ` (waiting=${inbox.waiting}, expired=${inbox.expired})` : ""),
     );
   }

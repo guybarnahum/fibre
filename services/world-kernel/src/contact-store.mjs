@@ -474,7 +474,7 @@ export class ContactStore {
     return this.#database.prepare(`
       SELECT m.message_id,m.sender_thread_id,m.recipient_party_id,
         m.sent_at,m.message_text,r.due_at,r.situation_id,r.perceived_at,
-        r.sender_name,r.reoffered_count,r.last_situation_id
+        r.sender_name,r.reoffered_count,r.asleep_deferred_count,r.last_situation_id
       FROM thread_contact_receptions r
       JOIN thread_contact_messages m ON m.message_id=r.message_id
       WHERE r.completed_at IS NULL AND r.blocked_reason IS NULL AND r.due_at<=?
@@ -487,6 +487,7 @@ export class ContactStore {
       messageText:row.message_text,situationId:row.situation_id,
       perceivedAt:row.perceived_at,senderName:row.sender_name,
       reofferedCount:Number(row.reoffered_count??0),
+      asleepDeferredCount:Number(row.asleep_deferred_count??0),
       lastSituationId:row.last_situation_id??null,
     }));
   }
@@ -514,18 +515,20 @@ export class ContactStore {
     });
   }
 
-  deferContactReception({messageId,dueAt,lastSituationId=null,countReoffer=true}){
+  deferContactReception({messageId,dueAt,lastSituationId=null,countReoffer=true,countAsleep=false}){
     assertId("contact reception messageId",messageId);
     assertIsoTimestamp("contact reception dueAt",dueAt);
     if(lastSituationId!==null)assertId("contact reception lastSituationId",lastSituationId);
-    const delta=countReoffer?1:0;
+    const reofferDelta=countReoffer?1:0;
+    const asleepDelta=countAsleep?1:0;
     this.#database.prepare(`
       UPDATE thread_contact_receptions
       SET due_at=?,situation_id=NULL,perceived_at=NULL,sender_name=NULL,
         last_situation_id=COALESCE(?,last_situation_id),
-        reoffered_count=reoffered_count+?
+        reoffered_count=reoffered_count+?,
+        asleep_deferred_count=asleep_deferred_count+?
       WHERE message_id=? AND completed_at IS NULL AND blocked_reason IS NULL
-    `).run(dueAt,lastSituationId,delta,messageId);
+    `).run(dueAt,lastSituationId,reofferDelta,asleepDelta,messageId);
   }
 
   settleContactReception({messageId,completedAt,noticedAt=null}){
@@ -560,7 +563,8 @@ export class ContactStore {
       throw new TypeError("contact reception inspection limit must be 1-40");
     return this.#database.prepare(`
       SELECT message_id,due_at,situation_id,perceived_at,completed_at,
-        blocked_reason,failed_attempts,reoffered_count,last_situation_id,noticed_at
+        blocked_reason,failed_attempts,reoffered_count,asleep_deferred_count,
+        last_situation_id,noticed_at
       FROM thread_contact_receptions
       WHERE recipient_thread_id=?
       ORDER BY due_at DESC,message_id DESC LIMIT ?
@@ -570,6 +574,7 @@ export class ContactStore {
       completedAt:row.completed_at,blockedReason:row.blocked_reason,
       failedAttempts:row.failed_attempts,
       reofferedCount:Number(row.reoffered_count??0),
+      asleepDeferredCount:Number(row.asleep_deferred_count??0),
       lastSituationId:row.last_situation_id??null,
       noticedAt:row.noticed_at??null,
     }));

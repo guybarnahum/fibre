@@ -102,6 +102,7 @@ export function createContactTables(database){
       blocked_reason TEXT,
       failed_attempts INTEGER NOT NULL DEFAULT 0,
       reoffered_count INTEGER NOT NULL DEFAULT 0,
+      asleep_deferred_count INTEGER NOT NULL DEFAULT 0,
       last_situation_id TEXT,
       noticed_at TEXT,
       FOREIGN KEY (message_id) REFERENCES thread_contact_messages(message_id),
@@ -232,6 +233,9 @@ export function createContactTables(database){
   );
   if(!receptionCols.has("reoffered_count")){
     database.exec("ALTER TABLE thread_contact_receptions ADD COLUMN reoffered_count INTEGER NOT NULL DEFAULT 0;");
+  }
+  if(!receptionCols.has("asleep_deferred_count")){
+    database.exec("ALTER TABLE thread_contact_receptions ADD COLUMN asleep_deferred_count INTEGER NOT NULL DEFAULT 0;");
   }
   if(!receptionCols.has("last_situation_id")){
     database.exec("ALTER TABLE thread_contact_receptions ADD COLUMN last_situation_id TEXT;");
