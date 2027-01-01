@@ -41,7 +41,7 @@ test("extractPendingProposalDecisions selects only contact.decision captures car
   assert.equal(extracted[0].proposers[0].pendingProposalFromThem.placeName, "Unity Park");
 });
 
-test("formatProbeReport summarizes $0 World physics and live replay outcomes cleanly", () => {
+test("formatProbeReport summarizes $0 World physics and counts-only replay rates without Thread words", () => {
   const report = formatProbeReport({
     runDir: ".fibre/fast-forward/sample-run",
     decisionVersion: 8,
@@ -52,20 +52,35 @@ test("formatProbeReport summarizes $0 World physics and live replay outcomes cle
       proposals: [{
         from: "Abel", to: "Tigist", storedPlaceName: "Unity Park", qualifiedPlaceName: "Unity Park",
         startsAt: "2026-12-27T13:00:00.000Z", noticedAt: "2026-12-27T05:00:00.000Z", marginMin: 120, keepableAtNotice: true,
+        preNotice: { awakeAtPlace: 3, inTransit: 3, asleep: 0 },
       }],
     },
-    replays: [{
-      threadName: "Tigist",
-      proposerName: "Abel",
-      placeName: "Unity Park",
-      originalDecision: "keep_private",
-      replayedDecision: { decision: "contact", recipientPartyId: "thr_syn_a", reason: "Answer their proposal." },
-      toProposer: true,
-      message: { meetingIntent: "agree", messageText: "Yes, Sunday at 4 works well for me." },
-      agreementKeepable: true,
-    }],
+    replays: [
+      {
+        threadName: "Tigist",
+        proposerName: "Abel",
+        placeName: "Unity Park",
+        originalDecision: "keep_private",
+        replayedDecision: { decision: "contact", recipientPartyId: "thr_syn_a", reason: "SECRET_RATIONALE_DO_NOT_PRINT" },
+        toProposer: true,
+        message: { meetingIntent: "agree", messageText: "SECRET_MESSAGE_DO_NOT_PRINT" },
+        agreementKeepable: true,
+      },
+      {
+        threadName: "Tigist",
+        proposerName: "Abel",
+        placeName: "Unity Park",
+        originalDecision: "keep_private",
+        replayedDecision: { decision: "keep_private", recipientPartyId: null, reason: "We already have a plan." },
+        toProposer: false,
+        message: null,
+        agreementKeepable: false,
+      },
+    ],
   });
   assert.match(report, /Neighbourhood qualification: 3 qualified, 1 already named, 0 unqualified/u);
-  assert.match(report, /chose contact->proposer=1\/1 · meetingIntent=agree=1 \(keepable=1\)/u);
-  assert.match(report, /Tigist \(from Abel, Unity Park\): keep_private -> contact -> msg intent=agree \(keepable\)/u);
+  assert.match(report, /pre-notice not_noticed: awake_at_place=3, in_transit=3, asleep=0/u);
+  assert.match(report, /agree=1\/2 \(50%, keepable=1\) · propose-other=0\/2 \(0%\) · contact-none=0\/2 \(0%\) · keep_private=1\/2 \(50%, assumed-set=1\)/u);
+  assert.equal(report.includes("SECRET_RATIONALE_DO_NOT_PRINT"), false, "probe stdout must never print Thread private rationale");
+  assert.equal(report.includes("SECRET_MESSAGE_DO_NOT_PRINT"), false, "probe stdout must never print Thread message text");
 });

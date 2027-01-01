@@ -8,13 +8,14 @@
 //      run's real situation timeline to verify zero sleep/in_transit attention
 //      calls and bounded re-offers, and checks earliestMeetingAt on every
 //      recorded proposal.
-//   2. Live recorded-capture replay (~15s, ~$0.05-$0.10): replays every
-//      contact.decision capture from the run where pendingProposalFromThem was
-//      present through the current contact.decision prompt, and for any
-//      resulting `contact` toward the proposer chains directly into
-//      contact.message + earliestMeetingAt agreement checks.
+//   2. Live recorded-capture replay (~15-30s): replays every contact.decision
+//      capture from the run where pendingProposalFromThem was present through
+//      the current contact.decision prompt (default 3 samples per capture), and
+//      for any resulting `contact` toward the proposer chains into
+//      contact.message + earliestMeetingAt checks. Reports counts and rates
+//      only, never Thread words.
 //
-//   node --env-file-if-exists=.env tools/model/proposal-reply-probe.mjs --run <fast-forward dir> [--model provider:model] [--samples 1] [--world-only]
+//   node --env-file-if-exists=.env tools/model/proposal-reply-probe.mjs --run <fast-forward dir> [--model provider:model] [--samples 3] [--world-only]
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -117,6 +118,34 @@ export function auditRunWorldPhysics(sqlitePath, { from = null } = {}) {
           at: checkAt,
         });
         const marginMin = Math.round((Date.parse(row.starts_at) - Date.parse(earliest)) / 60_000);
+        // Count how many pre-notice not_noticed attention calls occurred while
+        // awake at a place vs in transit vs asleep for this exact proposal.
+        const preNotice = { awakeAtPlace: 0, inTransit: 0, asleep: 0 };
+        if (
+          tableExists(db, "thread_contact_messages")
+          && tableExists(db, "thread_encounter_attention")
+          && tableExists(db, "current_situation_records")
+        ) {
+          const msgRow = db.prepare("SELECT message_text FROM thread_contact_messages WHERE message_id = ?").get(row.message_id);
+          const snippet = msgRow?.message_text ? String(msgRow.message_text).slice(0, 40) : null;
+          if (snippet) {
+            const untilAt = row.noticed_at ?? "9999-12-31T23:59:59.999Z";
+            const attRows = db.prepare(`
+              SELECT a.outcome, s.record_json
+              FROM thread_encounter_attention a
+              JOIN encounter_story_records e ON e.encounter_id = a.encounter_ref
+              JOIN current_situation_records s ON s.situation_id = a.situation_id
+              WHERE a.thread_id = ? AND a.occurred_at >= ? AND a.occurred_at <= ?
+                AND a.outcome = 'not_noticed' AND e.story_json LIKE ?
+            `).all(row.partner_thread_id, row.proposed_at, untilAt, `%${snippet}%`);
+            for (const att of attRows) {
+              const sit = JSON.parse(att.record_json);
+              if (sit.wakefulness === "asleep") preNotice.asleep += 1;
+              else if (sit.phase === "in_transit") preNotice.inTransit += 1;
+              else preNotice.awakeAtPlace += 1;
+            }
+          }
+        }
         proposals.push({
           proposalId: row.proposal_id,
           from: shortName(row.proposer_thread_id),
@@ -132,6 +161,7 @@ export function auditRunWorldPhysics(sqlitePath, { from = null } = {}) {
           earliestAtNotice: earliest,
           marginMin,
           keepableAtNotice: marginMin >= 0,
+          preNotice,
         });
       }
     }
@@ -197,28 +227,54 @@ export function formatProbeReport({ runDir, worldAudit, replays = [], decisionVe
   } else {
     lines.push(`  Recorded proposals (${worldAudit.proposals.length}):`);
     for (const p of worldAudit.proposals) {
-      lines.push(`    ${p.from}->${p.to}: "${p.storedPlaceName}" -> qualified "${p.qualifiedPlaceName}" · starts ${p.startsAt.slice(0, 16)}Z · noticed ${p.noticedAt ? p.noticedAt.slice(0, 16) + "Z" : "never"} · margin=${p.marginMin}m (${p.keepableAtNotice ? "keepable" : "too_soon"})`);
+      const pre = p.preNotice
+        ? ` · pre-notice not_noticed: awake_at_place=${p.preNotice.awakeAtPlace}, in_transit=${p.preNotice.inTransit}, asleep=${p.preNotice.asleep}`
+        : "";
+      lines.push(`    ${p.from}->${p.to}: "${p.storedPlaceName}" -> qualified "${p.qualifiedPlaceName}" · starts ${p.startsAt.slice(0, 16)}Z · noticed ${p.noticedAt ? p.noticedAt.slice(0, 16) + "Z" : "never"} · margin=${p.marginMin}m (${p.keepableAtNotice ? "keepable" : "too_soon"})${pre}`);
     }
   }
 
   if (replays.length > 0) {
-    const contacted = replays.filter((r) => r.replayedDecision?.decision === "contact" && r.toProposer).length;
-    const agreed = replays.filter((r) => r.message?.meetingIntent === "agree").length;
-    const keepableAgreed = replays.filter((r) => r.message?.meetingIntent === "agree" && r.agreementKeepable).length;
-    const assumedSet = replays.filter((r) => r.replayedDecision?.decision === "keep_private" && ASSUMED_SET_RX.test(r.replayedDecision?.reason ?? "")).length;
+    const pct = (n, of) => (of === 0 ? "0%" : `${Math.round((100 * n) / of)}%`);
+    const tally = (items) => {
+      const n = items.length;
+      const errors = items.filter((r) => Boolean(r.error)).length;
+      const valid = items.filter((r) => !r.error);
+      const vn = valid.length;
+      const agree = valid.filter((r) => r.toProposer && r.message?.meetingIntent === "agree").length;
+      const agreeKeepable = valid.filter((r) => r.toProposer && r.message?.meetingIntent === "agree" && r.agreementKeepable).length;
+      const proposeOther = valid.filter((r) => r.toProposer && r.message?.meetingIntent === "propose").length;
+      const contactNone = valid.filter((r) => r.toProposer && r.message?.meetingIntent === "none").length;
+      const contactOtherParty = valid.filter((r) => r.replayedDecision?.decision === "contact" && !r.toProposer).length;
+      const goOver = valid.filter((r) => r.replayedDecision?.decision === "go_over").length;
+      const keepPrivate = valid.filter((r) => r.replayedDecision?.decision === "keep_private").length;
+      const assumedSet = valid.filter((r) => r.replayedDecision?.decision === "keep_private" && ASSUMED_SET_RX.test(r.replayedDecision?.reason ?? "")).length;
+      return { n, vn, errors, agree, agreeKeepable, proposeOther, contactNone, contactOtherParty, goOver, keepPrivate, assumedSet };
+    };
+    const all = tally(replays);
     lines.push(
       "",
-      `2. Live Recorded-Capture Replay (contact.decision v${decisionVersion ?? "?"}, contact.message v${messageVersion ?? "?"}):`,
-      `  Summary: ${replays.length} runs · chose contact->proposer=${contacted}/${replays.length} · meetingIntent=agree=${agreed} (keepable=${keepableAgreed}) · keep_private-assuming-set=${assumedSet}`,
+      `2. Live Recorded-Capture Replay (contact.decision v${decisionVersion ?? "?"}, contact.message v${messageVersion ?? "?"}; counts & rates only):`,
+      `  Cohort (n=${all.vn}${all.errors ? `, errors=${all.errors}` : ""}):`
+        + ` agree=${all.agree}/${all.vn} (${pct(all.agree, all.vn)}, keepable=${all.agreeKeepable})`
+        + ` · propose-other=${all.proposeOther}/${all.vn} (${pct(all.proposeOther, all.vn)})`
+        + ` · contact-none=${all.contactNone}/${all.vn} (${pct(all.contactNone, all.vn)})`
+        + ` · keep_private=${all.keepPrivate}/${all.vn} (${pct(all.keepPrivate, all.vn)}, assumed-set=${all.assumedSet})`
+        + (all.contactOtherParty + all.goOver > 0 ? ` · other=${all.contactOtherParty + all.goOver}` : ""),
     );
+    const byPair = new Map();
     for (const r of replays) {
-      const orig = r.originalDecision ?? "?";
-      const next = r.replayedDecision?.decision ?? "error";
-      const msgPart = r.message
-        ? ` -> msg intent=${r.message.meetingIntent} (${r.agreementKeepable ? "keepable" : "too_soon"}): "${String(r.message.messageText ?? "").slice(0, 90)}"`
-        : "";
-      const why = String(r.replayedDecision?.reason ?? r.error ?? "").replace(/\s+/gu, " ").slice(0, 110);
-      lines.push(`    ${r.threadName} (from ${r.proposerName}, ${r.placeName}): ${orig} -> ${next}${msgPart} | why: ${why}`);
+      const key = `${r.threadName}<-${r.proposerName}`;
+      byPair.set(key, [...(byPair.get(key) ?? []), r]);
+    }
+    for (const [pair, group] of byPair.entries()) {
+      const g = tally(group);
+      lines.push(
+        `    ${pair} (n=${g.vn}): agree=${g.agree} (${pct(g.agree, g.vn)}, keepable=${g.agreeKeepable})`
+        + ` · propose-other=${g.proposeOther} (${pct(g.proposeOther, g.vn)})`
+        + ` · contact-none=${g.contactNone} (${pct(g.contactNone, g.vn)})`
+        + ` · keep_private=${g.keepPrivate} (${pct(g.keepPrivate, g.vn)}, assumed-set=${g.assumedSet})`,
+      );
     }
   }
   return lines.join("\n");
@@ -256,9 +312,9 @@ async function main(argv) {
   const arg = (name, fallback = null) => { const i = argv.indexOf(name); return i < 0 ? fallback : argv[i + 1]; };
   const hasFlag = (name) => argv.includes(name);
   const runArg = arg("--run");
-  if (!runArg) throw new Error("usage: node --env-file-if-exists=.env tools/model/proposal-reply-probe.mjs --run <fast-forward dir> [--model provider:model] [--samples 1] [--world-only]");
+  if (!runArg) throw new Error("usage: node --env-file-if-exists=.env tools/model/proposal-reply-probe.mjs --run <fast-forward dir> [--model provider:model] [--samples 3] [--world-only]");
   const runDir = resolve(runArg);
-  const samples = Math.max(1, Number(arg("--samples", 1)));
+  const samples = Math.max(1, Number(arg("--samples", 3)));
   const worldOnly = hasFlag("--world-only");
 
   const report = JSON.parse(await readFile(join(runDir, "report.json"), "utf8"));

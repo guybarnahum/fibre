@@ -10,7 +10,6 @@ import { sha256 } from "./persistence-common.mjs";
 const INBOX_WINDOW_MS = 24 * 3_600_000;
 const FALLBACK_DEFER_MS = 60 * 60_000;
 const BOUNDARY_SETTLE_OFFSET_MS = 1_000;
-const MAX_AWAKE_REOFFERS = 3;
 
 function requirePort(owner,name){
   if(typeof owner?.[name]!=="function")
@@ -197,7 +196,7 @@ export function createThreadContactPerception({
             contactStore.settleContactReception({
               messageId:message.messageId,completedAt:noticedAt,noticedAt,
             });
-          }else if(canDefer&&Number.isFinite(deadlineMs)&&(message.reofferedCount??0)<MAX_AWAKE_REOFFERS){
+          }else if(canDefer&&Number.isFinite(deadlineMs)){
             const nextDue=nextInboxBoundaryAt(livedNowStore,situation,at);
             if(Date.parse(nextDue)<=deadlineMs){
               contactStore.deferContactReception({
