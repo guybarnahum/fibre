@@ -93,6 +93,12 @@ export async function journeyBy({ threadId, fromRef, toRef, way, city, at, lived
 }
 
 const minutes = (ms) => Math.max(1, Math.round(ms / MINUTE));
+// The agreed meeting a stop is there for: at the stop's place, starting no
+// later than the stop ends; the earliest such (Gemini's audit, Jan 1: a morning
+// stop at the same place must not name an afternoon meeting).
+export const agreedMeetingAt = (appointments = []) => (stop) => appointments
+  .filter((item) => item.placeRef === stop.physicalPlaceRef && Date.parse(item.startsAt) <= Date.parse(stop.endAt))
+  .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0] ?? null;
 const meetingThere = (n, item) => item === null || item === undefined ? ""
   : `Stop ${n} is at ${item.placeName}, where the Thread agreed to meet ${item.with} at ${item.startsAt}. `;
 

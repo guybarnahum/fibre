@@ -1,6 +1,6 @@
 // Role in Fibre: Thread-owned daily Flight Plan formation grounded in Body
 // interoception, livelihood, appointments, city venues, and unfinished books.
-import { enactJourneys, waysOfGoing } from "./journeys.mjs";
+import { agreedMeetingAt, enactJourneys, waysOfGoing } from "./journeys.mjs";
 import { partOf, walkFolds } from "./place-containment.mjs";
 import { civilMoment, isTimeZone } from "#core/src/civil-time.mjs";
 import { projectDailyRhythm } from "./daily-rhythm.mjs";
@@ -690,7 +690,7 @@ export async function formPersonalLivedPlan({
   await enactJourneys({threadId,stops,ways:discovery.stops.map(stop=>String(stop.wayOfGoing??"").trim()),city,at:authoredAt,livedNowStore,cache:placeCache,
     folds:(previous,next)=>walkFolds({threadId,fromRef:previous.physicalPlaceRef,toRef:next.physicalPlaceRef,availableMs:0,livedNowStore,cache:placeCache})!==null,
     fixed:(stop)=>workCommitments.some(item=>item.startAt===stop.startAt&&item.endAt===stop.endAt),
-    meeting:(stop)=>agreedAppointments.find(item=>item.placeRef===stop.physicalPlaceRef)??null});
+    meeting:agreedMeetingAt(agreedAppointments)});
   checkPlanTravel({threadId,stops,livedNowStore,cache:placeCache});
   if (stops[0].startAt !== authoredAt) {
     throw new TypeError("personal plan cognition must cover the horizon start");

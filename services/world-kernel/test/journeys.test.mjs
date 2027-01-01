@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { createJourneyTables, journeyFacts } from "../src/journey-store.mjs";
-import { enactJourneys, journeyBy, locatedEnd, waysOfGoing } from "../src/journeys.mjs";
+import { agreedMeetingAt, enactJourneys, journeyBy, locatedEnd, waysOfGoing } from "../src/journeys.mjs";
 
 // A city, two neighbourhoods in it, a home and a stall in one of them, and a
 // venue at its address (as childhood admission and the City Guide make them).
@@ -115,4 +115,15 @@ test("a journey that would make the Thread late for a meeting it planned to be o
     await enactJourneys({ threadId: "t", stops: plain, ways: ["", "on foot"], city, at: AT, livedNowStore });
     assert.equal(plain[1].startAt, "2026-12-22T07:36:00.000Z", "with no meeting there, the stop starts on arrival as before");
   } finally { configureJourneys({}); }
+});
+
+test("a stop is there for the earliest agreed meeting at its place that starts before it ends", () => {
+  const at = (placeRef, startsAt) => ({ placeRef, startsAt, placeName: "p", with: "w" });
+  const find = agreedMeetingAt([at("wpl_cafe", "2026-12-22T12:00:00.000Z"), at("wpl_cafe", "2026-12-22T09:00:00.000Z"), at("wpl_park", "2026-12-22T06:00:00.000Z")]);
+  const stop = (physicalPlaceRef, startAt, endAt) => ({ physicalPlaceRef, startAt, endAt });
+  assert.equal(find(stop("wpl_cafe", "2026-12-22T05:00:00.000Z", "2026-12-22T06:00:00.000Z")), null, "a morning stop named an afternoon meeting");
+  assert.equal(find(stop("wpl_cafe", "2026-12-22T08:30:00.000Z", "2026-12-22T13:00:00.000Z")).startsAt, "2026-12-22T09:00:00.000Z");
+  assert.equal(find(stop("wpl_park", "2026-12-22T06:00:00.000Z", "2026-12-22T07:00:00.000Z")).startsAt, "2026-12-22T06:00:00.000Z");
+  assert.equal(find(stop("wpl_home", "2026-12-22T06:00:00.000Z", "2026-12-22T07:00:00.000Z")), null);
+  assert.equal(agreedMeetingAt()(stop("wpl_cafe", "2026-12-22T06:00:00.000Z", "2026-12-22T13:00:00.000Z")), null);
 });
