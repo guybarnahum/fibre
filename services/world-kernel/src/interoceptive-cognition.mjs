@@ -50,10 +50,11 @@ function driveContext(drive) {
     orientation: drive.orientation,
     ...(drive.inheritedDirection===undefined?{}:{feltDirection:drive.inheritedDirection}),
     ...(drive.targetAvailability===undefined?{}:{targetAvailability:drive.targetAvailability}),
-    pressure: drive.pressure,
-    urgency: drive.urgency,
-    progressError: drive.progressError,
-    predictionError: drive.predictionError,
+    // A Body signal of -0 is 0 (World's finite-number check refuses -0).
+    pressure: drive.pressure || 0,
+    urgency: drive.urgency || 0,
+    progressError: drive.progressError || 0,
+    predictionError: drive.predictionError || 0,
     attained: drive.attained,
   };
 }

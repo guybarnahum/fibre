@@ -72,8 +72,9 @@ function round(value) {
   return Math.round(clamp01(value) * 1_000_000) / 1_000_000;
 }
 
+// Never -0 (m1-gate-5, Jan 1: -0 failed World's finite-number check, blocking a plan).
 function roundSigned(value) {
-  return Math.round(Math.max(-1, Math.min(1, value)) * 1_000_000) / 1_000_000;
+  return Math.round(Math.max(-1, Math.min(1, value)) * 1_000_000) / 1_000_000 || 0;
 }
 
 function excess(value, comfort) {
