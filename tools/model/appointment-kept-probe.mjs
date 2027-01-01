@@ -46,7 +46,7 @@ function parseArgs(argv) {
     aheadHours: 4,
     hours: 8,
     model: "openai:gpt-5.6-terra",
-    maxCost: 0.8,
+    maxCost: null,
     drySeed: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -64,6 +64,34 @@ function parseArgs(argv) {
     else throw new TypeError(`unknown argument: ${raw}`);
   }
   return o;
+}
+
+export function probeCostRatePerHour(model = "") {
+  const lower = String(model).toLowerCase();
+  if (lower.includes("luna")) return 0.02;
+  if (lower.includes("terra")) return 0.05;
+  return 0.12;
+}
+
+// Scale the default spending cap with probe duration and model (~$0.12/h on
+// sol, ~$0.05/h on terra, floor $0.80), and warn when an explicit --max-cost
+// is below the expected spend for the required horizon.
+export function resolveProbeMaxCost({ model = "openai:gpt-5.6-terra", neededHours = 8, explicitMaxCost = null } = {}) {
+  const rate = probeCostRatePerHour(model);
+  const expectedCost = Math.ceil(Math.max(1, Number(neededHours) || 1) * rate * 10) / 10;
+  if (explicitMaxCost === null || explicitMaxCost === undefined) {
+    return {
+      maxCost: Math.max(0.8, expectedCost),
+      expectedCost,
+      rate,
+      warning: null,
+    };
+  }
+  const cap = Number(explicitMaxCost);
+  const warning = cap < expectedCost
+    ? `Warning: --max-cost $${cap.toFixed(2)} may stop early for ${neededHours}h on ${model} (~$${expectedCost.toFixed(2)} expected at $${rate.toFixed(2)}/h).`
+    : null;
+  return { maxCost: cap, expectedCost, rate, warning };
 }
 
 // Pick an appointment start at least `aheadHours` after `startIso`, shifted
@@ -281,7 +309,7 @@ export function inspectAppointmentOutcome({ sqlitePath, appointmentId, from, to 
   }
 }
 
-export function formatAppointmentProbeReport(result, { costUsd = null, elapsedSec = null } = {}) {
+export function formatAppointmentProbeReport(result, { costUsd = null, elapsedSec = null, stopped = null, reachedAt = null } = {}) {
   const lines = [
     `Appointment Kept Probe · ${result.proposer} <-> ${result.partner} at "${result.placeName}"`,
     `  Scheduled: ${result.startsAt.slice(0, 16)}Z (window ${result.windowStart.slice(11, 16)}Z..${result.windowEnd.slice(11, 16)}Z)`,
@@ -297,10 +325,18 @@ export function formatAppointmentProbeReport(result, { costUsd = null, elapsedSe
   }
   lines.push(
     `  Together there: ${result.togetherThere ? "yes" : "no"} (overlap=${result.overlapMinutes}m, shared_stories=${result.sharedStories})`,
-    `  Outcome row: outcome=${result.outcome} · settled_at=${result.settledAt ? result.settledAt.slice(0, 16) + "Z" : "null"}${result.absent.length > 0 ? ` · absent=[${result.absent.join(",")}]` : ""}`,
   );
-  if (costUsd !== null || elapsedSec !== null) {
-    lines.push(`  Run: cost=$${Number(costUsd ?? 0).toFixed(2)}${elapsedSec === null ? "" : ` · elapsed=${Math.round(elapsedSec)}s`}`);
+  const cutShort = Boolean(stopped) && (result.outcome === "pending" || (reachedAt !== null && Date.parse(reachedAt) < Date.parse(result.windowEnd)));
+  if (cutShort) {
+    const atTxt = reachedAt ? ` at ${reachedAt.slice(0, 16)}Z` : "";
+    lines.push(`  Outcome row: INCOMPLETE (stopped${atTxt}: ${stopped}; window ends ${result.windowEnd.slice(0, 16)}Z)`);
+  } else {
+    lines.push(
+      `  Outcome row: outcome=${result.outcome} · settled_at=${result.settledAt ? result.settledAt.slice(0, 16) + "Z" : "null"}${result.absent.length > 0 ? ` · absent=[${result.absent.join(",")}]` : ""}`,
+    );
+  }
+  if (costUsd !== null || elapsedSec !== null || stopped) {
+    lines.push(`  Run: cost=$${Number(costUsd ?? 0).toFixed(2)}${elapsedSec === null ? "" : ` · elapsed=${Math.round(elapsedSec)}s`}${stopped ? ` · stopped=${stopped}` : ""}`);
   }
   return lines.join("\n");
 }
@@ -383,6 +419,8 @@ async function main(argv) {
     const timeZone = selected.venue.timeZone ?? "Africa/Addis_Ababa";
     const startsAt = chooseAppointmentStart({ startIso, aheadHours: o.aheadHours, timeZone });
     const neededHours = Math.max(o.hours, Math.ceil((Date.parse(startsAt) + APPOINTMENT_LATE_MS + 30 * MINUTE_MS - Date.parse(startIso)) / HOUR_MS));
+    const budget = resolveProbeMaxCost({ model: o.model, neededHours, explicitMaxCost: o.maxCost });
+    const maxCost = budget.maxCost;
 
     const storage = { ...localWorldStateStorage(seededPath, { driverId: "sqlite-appt-probe-seed" }), schemaReady: true };
     const lived = openLivedNowStore(storage);
@@ -412,7 +450,8 @@ async function main(argv) {
       gitSha: metaGitSha,
     }, null, 2));
 
-    console.log(`Seeded appointment ${appointmentId}: ${selected.proposer.name.split(" ")[0]} <-> ${selected.partner.name.split(" ")[0]} at "${placeName}" · ${startsAt.slice(0, 16)}Z (${civilMomentText(startsAt, timeZone)}) · running ${neededHours}h on ${o.model} (cap $${o.maxCost.toFixed(2)})`);
+    console.log(`Seeded appointment ${appointmentId}: ${selected.proposer.name.split(" ")[0]} <-> ${selected.partner.name.split(" ")[0]} at "${placeName}" · ${startsAt.slice(0, 16)}Z (${civilMomentText(startsAt, timeZone)}) · running ${neededHours}h on ${o.model} (cap $${maxCost.toFixed(2)})`);
+    if (budget.warning) console.log(`  ${budget.warning}`);
     if (o.drySeed) return;
 
     const label = `appt-probe-${Date.now().toString(36)}`;
@@ -427,7 +466,7 @@ async function main(argv) {
       "--model", o.model,
       "--living-loop-decisions",
       "--no-checkpoint",
-      "--max-cost", String(o.maxCost),
+      "--max-cost", String(maxCost),
       "--label", label,
     ];
     const startedMs = Date.now();
@@ -461,6 +500,8 @@ async function main(argv) {
     console.log(formatAppointmentProbeReport(outcome, {
       costUsd: runReport.cost,
       elapsedSec: (Date.now() - startedMs) / 1000,
+      stopped: runReport.stopped ?? null,
+      reachedAt: runReport.to ?? null,
     }));
     console.log(`evidence: ${capturedEvidenceDir.replace(`${ROOT}/`, "")}/`);
   } finally {

@@ -15,6 +15,7 @@ import {
   chooseAppointmentStart,
   formatAppointmentProbeReport,
   inspectAppointmentOutcome,
+  resolveProbeMaxCost,
   selectPairAndSharedVenue,
 } from "./appointment-kept-probe.mjs";
 
@@ -146,10 +147,35 @@ test("selectPairAndSharedVenue and inspectAppointmentOutcome report plan stops, 
     const text = formatAppointmentProbeReport(outcome, { costUsd: 0.42, elapsedSec: 95 });
     assert.match(text, /Together there: yes \(overlap=55m/u);
     assert.match(text, /Outcome row: outcome=kept/u);
+
+    const cutShort = formatAppointmentProbeReport(
+      { ...outcome, outcome: "pending", settledAt: null },
+      { costUsd: 0.81, elapsedSec: 110, stopped: "spending cap $0.8 reached", reachedAt: "2026-12-28T00:01:00.000Z" },
+    );
+    assert.match(cutShort, /Outcome row: INCOMPLETE \(stopped at 2026-12-28T00:01Z: spending cap \$0\.8 reached; window ends 2026-12-28T07:30Z\)/u);
+    assert.doesNotMatch(cutShort, /outcome=pending/u);
+    assert.match(cutShort, /stopped=spending cap \$0\.8 reached/u);
   } finally {
     experience.close?.();
     lived.close?.();
     world.close?.();
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("resolveProbeMaxCost scales default cap by duration and model and warns on tight explicit caps", () => {
+  const sol18 = resolveProbeMaxCost({ model: "openai:gpt-5.6-sol", neededHours: 18 });
+  assert.equal(sol18.maxCost, 2.2);
+  assert.equal(sol18.warning, null);
+
+  const terra8 = resolveProbeMaxCost({ model: "openai:gpt-5.6-terra", neededHours: 8 });
+  assert.equal(terra8.maxCost, 0.8);
+  assert.equal(terra8.warning, null);
+
+  const terra20 = resolveProbeMaxCost({ model: "openai:gpt-5.6-terra", neededHours: 20 });
+  assert.equal(terra20.maxCost, 1.0);
+
+  const tight = resolveProbeMaxCost({ model: "openai:gpt-5.6-sol", neededHours: 18, explicitMaxCost: 0.8 });
+  assert.equal(tight.maxCost, 0.8);
+  assert.match(tight.warning, /--max-cost \$0\.80 may stop early for 18h/u);
 });
